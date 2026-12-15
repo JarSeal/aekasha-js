@@ -55,8 +55,6 @@ type RunnerState = {
    * far */
   lieOn: 'BACK' | 'FRONT' | null;
   tumbleSteps: number;
-  /** How many times it went round its legs (p386: the row arms its copies every second loop) */
-  loops: number;
 };
 
 const pose = new Float64Array(7);
@@ -139,7 +137,6 @@ const updateLie = (world: ECSWorld, state: RunnerState, character: CharacterObje
 /** Moves to the next leg (round to the first after the last) from `step` */
 const nextLeg = (state: RunnerState, step: number) => {
   state.leg = (state.leg + 1) % state.legs.length;
-  if (state.leg === 0) state.loops++;
   state.legStart = step;
   state.hasStarted = false;
 };
@@ -235,8 +232,7 @@ const driveRunner = (world: ECSWorld, state: RunnerState, step: number) => {
 /**
  * Starts the script for `runners` in `world`'s steps (an `APP_PHYSICS_STEP` system, before the
  * characters' controllers), each from its first step with a controller.
- * @returns its stop, and each runner's leg's label and its loops round the legs so far (by
- * index) for the row's labels
+ * @returns its stop, and each runner's leg's label (by index) for the row's labels
  */
 export const startLocomotionScript = (world: ECSWorld, runners: LocomotionRunner[]) => {
   const states: RunnerState[] = runners.map((runner) => ({
@@ -247,7 +243,6 @@ export const startLocomotionScript = (world: ECSWorld, runners: LocomotionRunner
     hasStarted: false,
     lieOn: null,
     tumbleSteps: 0,
-    loops: 0,
   }));
   world.addSystem(ECSSystemStage.APP_PHYSICS_STEP, SYSTEM_ID, () => {
     const step = getPhysicsSubStepIndex();
@@ -259,6 +254,5 @@ export const startLocomotionScript = (world: ECSWorld, runners: LocomotionRunner
       const state = states[index];
       return state ? state.legs[state.leg].label : '';
     },
-    getLoop: (index: number) => states[index]?.loops ?? 0,
   };
 };

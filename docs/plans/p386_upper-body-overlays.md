@@ -670,6 +670,63 @@ As built (section 5, 2026-12-15): **the rifle gate fails** (U8).
 - **Nothing committed but this plan.** The scratch scripts and the logs are in `.cache/runs/`
   (gitignored); the renders and the scratch GLBs were in the session's scratchpad.
 
+As built (section 6, 2026-12-15):
+
+- **The stance clock** (`animationShowcaseStances.ts`, its test `animationShowcaseStances.test.ts`):
+  `getLocomotionStance(seconds, isArmedFirst)` turns every `LOCOMOTION_STANCE_SECONDS` (12) of the
+  frame clock through `UNARMED`, `PISTOL`, `CARRY`, `CARRY_ONE_HAND`, apart from the legs' loop;
+  `?animationShowcaseArmed=true` starts it at `PISTOL`. The script's `getLoop` (Phase 1's arming
+  every second loop) is gone from `animationShowcaseLocomotion.ts`.
+- **The row** (`animationShowcase.ts`' `showLocomotionRow`): once a copy's graph answers, its
+  library's three stance sets go on under their names (`pistol`, `carry`, `carryOneHand`; the scene
+  JSON lists the carry sets now), then `setAnimationFact(…, 'stance', …)` at each turn. The label:
+  `name: <base AnimState>`, then a line with the stance and the upper layers' AnimState
+  (`pistol · pistolIdle`, `unarmed · pistolUnequip`; none unarmed and holstered), the feet, the leg.
+  The first try put the stance in the first line, `name (pistol · pistolIdle): idle`: the two
+  copies' labels met in the scene runner's frame.
+- **The items**, per copy: the pistol (as section 2's; its mesh entity, the one with the
+  `BONE_SOCKET`, is `<character id>:pistol/Pistol`, the GLB's node), a crate (a 0.38 × 0.3 ×
+  0.32 m box, `animationShowcaseCrateGeo`, `animationShowcaseCrate`) and a lantern (0.12 × 0.2 ×
+  0.12 m, `animationShowcaseLanternGeo`, `animationShowcaseLantern`), both made hidden. An
+  `onAnimationNotify` listener moves the pistol to `weaponR` on `Pistol_Draw`'s `grip` and to
+  `holsterR` on `Pistol_Holster`'s; each frame also places it by the AnimState (section 4's note:
+  a notify under the full-body gate isn't told): `weaponR` in `pistolIdle`, `holsterR` outside the
+  draw and the holster. The crate at `carryFront` while `carryIdle` plays, the lantern at `carryR`
+  0.14 m down while `carryOneHandIdle` does, else detached and hidden. An item is attached again
+  only when its socket changes.
+- **The look** (WebGPU in the Windows Chrome, AMD RDNA 3; scratch scripts in `.cache/look/`:
+  `p386p2s6.mts` (a frame log of each copy's upper AnimStates and items, close-ups at times),
+  `p386p2s6grip.mts` (per frame of the draw and the holster, the distance and angle between the
+  `weaponR` and `holsterR` sockets, the switch frame marked), `p386p2s6gate.mts` (a whole loop,
+  close-ups at each full-body AnimState under a stance and at the one-hand carry's jog and
+  sprint)). On both copies the frame log runs the round as scripted: the draw, the pistol in
+  `weaponR` 0.34 s in, `pistolIdle`; at the switch the holster, the pistol in `holsterR` 0.81 s
+  in, `holstered` for a frame, `carryIdle` with the crate; the one-hand carry with the lantern;
+  everything hidden at unarmed. No console error. The fits (section 2's `carryFront` and `carryR`
+  untried until now) need no change: the crate between the hands (the MPFB human's right hand at
+  its side), the lantern under the fist with the left arm swinging free at the walk, the jog and
+  the sprint.
+- **The grip, measured** (the socket gap at the switch): the mannequin's draw at a stand
+  **0.2 cm, 0°** (the hand on the holster from 1.81 to 1.95 s, the grip inside it); its holster
+  walking 4.9 cm, 7°. The MPFB human's draw at a stand **10.6 cm, 2°**: its hand stops there for
+  the same frames, so the time is right and the place isn't. It reaches where the UAL rigs'
+  holster is, inside its wider thigh (section 3's note), and its own `holsterR` is out from it.
+  Its holster walking 4.7 cm, 35° (the base's hips against the masked upper body, section 3's
+  note). Left for p400's hand IK; a holster moved in would put the pistol in the thigh.
+- **The full-body gate** (`landHard`, `tumble`, `tumbleBrace`, the get-ups, `slide`,
+  `slideExit`): the upper layers at 0, the arms the base's. The items stay in their sockets, as
+  the upper AnimState does: the pistol and the lantern ride their hand through a tumble, the crate
+  stays on the chest while the hands go to the floor (a hard landing, the slide).
+- **`yarn verify:scenes --only animationShowcase`** against the baseline recorded before
+  section 1: no probe hash or character path changed. Every run fails the system order
+  (`boneSocketSystem@-0.45` added, section 1), every `debugger` run the `animationControls` shot
+  (each locomotion copy's instance line a line longer with section 4's `upperOneHand off`, the
+  entity ids 6 higher: the items), and `locomotionArmed`'s snapshot (the pistol in hand, the
+  label). `locomotion` (unarmed at the probe) unchanged. Recorded again (`--update`).
+- **Tests and docs:** `animationShowcaseStances.test.ts`; `tsc` and lint clean; the Animation
+  CLAUDE.md's locomotion row (the stance clock and the items, for Phase 1's arming);
+  `scenes.config.ts`' note on `locomotionArmed`.
+
 ### Phase 3: Aim offsets
 
 Aim offsets (an additive blend space over the aim) and the aim Facts; how far the spine and the

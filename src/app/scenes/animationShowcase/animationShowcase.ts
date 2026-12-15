@@ -2,6 +2,7 @@ import type * as THREE from 'three/webgpu';
 import {
   cameraLookAtPoint,
   ComponentType,
+  createMeshEntity,
   ECSSystemStage,
   existsOrThrow,
   getActionMap,
@@ -14,6 +15,7 @@ import {
 import {
   attachToBone,
   crossFadeTo,
+  detachFromBone,
   getAnimFootLock,
   getAnimState,
   getAnimStatePart,
@@ -27,11 +29,17 @@ import {
   setAnimationFact,
   unregisterClipNotifies,
   type AnimationClipEvent,
+  type BoneSocketOffset,
 } from 'aekasha/animation';
 import { createLabel, createText, type TextObject } from 'aekasha/text';
 import { createGraphRow } from './animationShowcaseGraph';
 import { startLocomotionScript } from './animationShowcaseLocomotion';
 import { startShowcaseRunner } from './animationShowcaseRunner';
+import {
+  getLocomotionStance,
+  LOCOMOTION_STANCE_LABELS,
+  type LocomotionStance,
+} from './animationShowcaseStances';
 import {
   getCopyX,
   getRowPose,
@@ -50,9 +58,10 @@ import {
 // scene JSON's, runs on the physics steps, `animationShowcaseRunner.ts`), and in front of that the
 // locomotion row (p385: two JSON characters on the toolkit's `humanoidLocomotion` graph, run by a
 // script on the physics steps, `animationShowcaseLocomotion.ts`, each labelled with its AnimState,
-// its Phrase part, its drift, its tilt, its feet's locks and its leg; p386: armed with the pistol on
-// the graph's upper layer every second loop of the script, `?animationShowcaseArmed=true` from its
-// first). Keys 1-9 and - move the camera to a row's preset, 0 back to the overview;
+// its Phrase part, its drift, its tilt, its feet's locks and its leg; p386: its stances on the
+// graph's upper layers every 12 s, unarmed, pistol, carry and one-hand carry, holding the toolkit's
+// pistol, a crate or a lantern box at its rig's sockets, `?animationShowcaseArmed=true` from the
+// pistol). Keys 1-9 and - move the camera to a row's preset, 0 back to the overview;
 // `?animationShowcaseView=<row id>|overview` starts it there (the scene runner's variants).
 // Everything runs on the animation clock and the frame clock, which the test bridge's fixed frames
 // make the same on every run, or on the physics steps.
@@ -62,7 +71,7 @@ const CAMERA_APP_ID = 'animationShowcaseCamera';
 const SYSTEM_ID = 'animationShowcase:frame';
 const FONT = 'plexSans';
 const VIEW_PARAM = 'animationShowcaseView';
-/** `?animationShowcaseArmed=true`: the locomotion row armed from its script's first loop */
+/** `?animationShowcaseArmed=true`: the locomotion row's stances from the pistol */
 const ARMED_PARAM = 'animationShowcaseArmed';
 /** Seconds a camera move takes */
 const MOVE_SECONDS = 0.8;
@@ -98,8 +107,7 @@ type Visit = {
   graphRow: ReturnType<typeof createGraphRow>;
   /** The locomotion row's label updates (the frame system's) */
   locomotionLabels: (() => void)[];
-  /** Whether the locomotion row is armed on its script's even loops (the first included) rather
-   * than its odd ones */
+  /** Whether the locomotion row's stances start at the pistol rather than unarmed */
   isArmedFirst: boolean;
 };
 
@@ -272,44 +280,132 @@ const describeFootLock = (entityId: number, foot: 'LEFT' | 'RIGHT') => {
   return `${foot === 'LEFT' ? 'L' : 'R'} ${shown}`;
 };
 
-/** The pistol's clip set of a locomotion copy's library (p386), by its character: the toolkit
- * graph's upper layer plays its draw, idle and holster for the copy's stance `PISTOL`, the set put
- * on under the stance's name (`pistol`) */
-const LOCOMOTION_PISTOL_SETS: Record<string, string> = {
-  animationShowcaseLocomotion: 'humanoidPistol',
-  animationShowcaseLocomotionMpfb: 'humanoidPistolMpfb',
+/** A locomotion copy's library's suffix on the stance sets' names (p386: `humanoidPistol`,
+ * `humanoidPistolMpfb`), by its character */
+const LOCOMOTION_SET_SUFFIXES: Record<string, string> = {
+  animationShowcaseLocomotion: '',
+  animationShowcaseLocomotionMpfb: 'Mpfb',
+};
+/** The stances' clip sets (without the library's suffix), each put on under its name once: the
+ * toolkit graph's upper layers play them for the `stance` Fact */
+const STANCE_SETS = {
+  pistol: 'humanoidPistol',
+  carry: 'humanoidCarry',
+  carryOneHand: 'humanoidCarryOneHand',
+} as const;
+/** The lantern-sized box hangs from the hand at `carryR` (the socket is the grip, upright) */
+const LANTERN_OFFSET = { position: { x: 0, y: -0.14, z: 0 } };
+
+type PistolSocket = 'weaponR' | 'holsterR';
+
+/** A locomotion copy's items: the toolkit's pistol (spawned, so maybe not there yet), the crate
+ * and the lantern box (the scene's own meshes, hidden while not carried) */
+type CopyItems = {
+  instance: number;
+  pistol: number | undefined;
+  /** Where the pistol is to be, and where it's attached (null: not yet) */
+  pistolSocket: PistolSocket;
+  pistolAttached: PistolSocket | null;
+  crate: number;
+  lantern: number;
+  isCrateCarried: boolean;
+  isLanternCarried: boolean;
 };
 
-/** Spawns a locomotion copy's pistol (the toolkit's prop) and puts it in the holster or the hand
- * by `isArmed()` (asked when it arrives: the stance may have changed meanwhile); returns its
- * entity's place for the stance's later changes */
-const spawnPistol = (character: string, instance: number, isArmed: () => boolean, visit: Visit) => {
-  const holder = { entityId: undefined as number | undefined };
+/** Puts the copy's pistol in a socket (attached once it's spawned; again only on a change) */
+const placePistol = (items: CopyItems, socket: PistolSocket) => {
+  items.pistolSocket = socket;
+  if (items.pistol === undefined || items.pistolAttached === socket) return;
+  items.pistolAttached = socket;
+  attachToBone(items.pistol, { instance: items.instance, socket });
+};
+
+/** Shows a carried item at its socket, or hides it and takes it off */
+const carryItem = (
+  item: number,
+  instance: number,
+  isCarried: boolean,
+  socket: string,
+  offset?: BoneSocketOffset
+) => {
+  const object = getECSWorld().getComponent(item, ComponentType.OBJECT3D)?.value;
+  if (isCarried) attachToBone(item, { instance, socket, offset });
+  else detachFromBone(item);
+  if (object) object.visible = isCarried;
+};
+
+/** A copy's items, the crate and the lantern box made hidden and the pistol spawned (in its
+ * holster till the graph says otherwise) */
+const createCopyItems = (character: string, instance: number, visit: Visit): CopyItems => {
+  const hidden = (appId: string, geo: string, mat: string) => {
+    const entityId = createMeshEntity({ geo, mat, castShadow: true }, { appId });
+    const object = getECSWorld().getComponent(entityId, ComponentType.OBJECT3D)?.value;
+    if (object) object.visible = false;
+    return entityId;
+  };
+  const items: CopyItems = {
+    instance,
+    pistol: undefined,
+    pistolSocket: 'holsterR',
+    pistolAttached: null,
+    crate: hidden(`${character}:crate`, 'animationShowcaseCrateGeo', 'animationShowcaseCrate'),
+    lantern: hidden(
+      `${character}:lantern`,
+      'animationShowcaseLanternGeo',
+      'animationShowcaseLantern'
+    ),
+    isCrateCarried: false,
+    isLanternCarried: false,
+  };
   void spawnImportedAsset('pistol', {
     material: 'animationShowcaseVertexColors',
     castShadow: true,
     entityOpts: { appId: `${character}:pistol` },
   }).then(({ meshEntityIds }) => {
     if (!visit.isCurrent || meshEntityIds[0] === undefined) return;
-    holder.entityId = meshEntityIds[0];
-    holdPistol(holder.entityId, instance, isArmed());
+    items.pistol = meshEntityIds[0];
+    placePistol(items, items.pistolSocket);
   });
-  return holder;
+  return items;
 };
 
-/** A pistol in its character's hand, armed, else in its holster: the rig's sockets */
-const holdPistol = (pistol: number, instance: number, isArmed: boolean) => {
-  attachToBone(pistol, { instance, socket: isArmed ? 'weaponR' : 'holsterR' });
+/**
+ * A copy's items by its upper layers' AnimStates, each frame: the pistol in the hand while its idle
+ * plays and in the holster outside the draw and the holster (whose `grip` notifies move it: a
+ * draw or a holster under a full-body AnimState, the layer at 0, tells none), the crate at
+ * `carryFront` in the two-hand carry and the box at `carryR` in the one-hand carry.
+ */
+const updateCopyItems = (items: CopyItems, upper: string | undefined, oneHand?: string) => {
+  if (upper === 'pistolIdle') placePistol(items, 'weaponR');
+  else if (upper !== 'pistolEquip' && upper !== 'pistolUnequip') placePistol(items, 'holsterR');
+  const isCrateCarried = upper === 'carryIdle';
+  if (isCrateCarried !== items.isCrateCarried) {
+    items.isCrateCarried = isCrateCarried;
+    carryItem(items.crate, items.instance, isCrateCarried, 'carryFront');
+  }
+  const isLanternCarried = oneHand === 'carryOneHandIdle';
+  if (isLanternCarried !== items.isLanternCarried) {
+    items.isLanternCarried = isLanternCarried;
+    carryItem(items.lantern, items.instance, isLanternCarried, 'carryR', LANTERN_OFFSET);
+  }
+};
+
+/** The upper layers' AnimState, when one of them isn't holstered: `pistolEquip` */
+const describeUpperState = (upper: string | undefined, oneHand: string | undefined) => {
+  if (upper && upper !== 'holstered') return upper;
+  if (oneHand && oneHand !== 'holstered') return oneHand;
+  return '';
 };
 
 /** The locomotion row's JSON characters (made by the scene load, on the toolkit graph by their
- * `animation`): the script on the steps, and a label over each, its AnimState, its feet's locks
- * and its leg. Each is armed with the pistol every second loop of the script: its library's
- * pistol set put on once under the name `pistol` (unseen while unarmed: the upper layer is at 0),
- * its `stance` Fact set at each loop's change (the graph draws and holsters, the layer fading in
- * and out by itself), on the frame clock (a look, not the
- * simulation); the toolkit's pistol prop in its rig's `weaponR` socket while armed, else in its
- * `holsterR` (p386 Phase 2) */
+ * `animation`): the script on the steps, and a label over each, its stance and upper AnimState,
+ * its base AnimState, its feet's locks and its leg. Their stance on the frame clock (a look, not
+ * the simulation; `animationShowcaseStances.ts`): each copy's library's stance sets put on once
+ * under their names (`pistol`, `carry`, `carryOneHand`; unseen while the upper layers are at 0),
+ * its `stance` Fact set at each turn (the graph draws, holsters and switches, the layers easing
+ * in and out by themselves); its pistol moved between the rig's `holsterR` and `weaponR` sockets on
+ * the draw's and the holster's `grip` notifies, the crate at `carryFront` and the lantern box at
+ * `carryR` while carried (p386 Phase 2) */
 const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
   const world = getECSWorld();
   const script = startLocomotionScript(
@@ -321,6 +417,16 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
     })
   );
   visit.removers.push(script.stop);
+  const itemsByInstance = new Map<number, CopyItems>();
+  // The pistol in the hand at the draw's grip, back in the holster at the holster's
+  visit.removers.push(
+    onAnimationNotify(({ notify, clip, entityId }) => {
+      const items = itemsByInstance.get(entityId);
+      if (!items || notify !== 'grip') return;
+      if (clip === 'Pistol_Draw') placePistol(items, 'weaponR');
+      else if (clip === 'Pistol_Holster') placePistol(items, 'holsterR');
+    })
+  );
   row.copies.forEach(({ character, label: name }, i) => {
     const entityId = getEntityIdByAppId(character!, world);
     if (entityId === undefined || !world.getComponent(entityId, ComponentType.ANIMATION)) {
@@ -337,25 +443,37 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       offset: { x: 0, y: LOCOMOTION_LABEL_Y, z: 0 },
       align: 'LEFT',
     });
+    const items = createCopyItems(character!, entityId, visit);
+    itemsByInstance.set(entityId, items);
     let shown = '';
-    let hasPistolSet = false;
-    let isArmed: boolean | null = null;
-    const pistol = spawnPistol(character!, entityId, () => isArmed === true, visit);
+    let hasSets = false;
+    let stance: LocomotionStance | null = null;
     visit.locomotionLabels.push(() => {
-      // Once its graph is on (`getAnimState` answers), its pistol set, then its stance by the loop
-      if (!hasPistolSet && getAnimState(entityId, 'base') !== undefined) {
-        hasPistolSet = true;
-        setAnimationClipSet(entityId, 'pistol', LOCOMOTION_PISTOL_SETS[character!]);
+      // Once its graph is on (`getAnimState` answers), its stance sets, then its stance by the clock
+      if (!hasSets && getAnimState(entityId, 'base') !== undefined) {
+        hasSets = true;
+        const suffix = LOCOMOTION_SET_SUFFIXES[character!] ?? '';
+        for (const [setName, set] of Object.entries(STANCE_SETS))
+          setAnimationClipSet(entityId, setName, `${set}${suffix}`);
       }
-      const isArmedNow = (script.getLoop(i) % 2 === 0) === visit.isArmedFirst;
-      if (hasPistolSet && isArmedNow !== isArmed) {
-        isArmed = isArmedNow;
-        setAnimationFact(entityId, 'stance', isArmed ? 'PISTOL' : 'UNARMED');
-        if (pistol.entityId !== undefined) holdPistol(pistol.entityId, entityId, isArmed);
+      const stanceNow = getLocomotionStance(visit.time, visit.isArmedFirst);
+      if (hasSets && stanceNow !== stance) {
+        stance = stanceNow;
+        setAnimationFact(entityId, 'stance', stance);
       }
+      const upper = getAnimState(entityId, 'upper');
+      const oneHand = getAnimState(entityId, 'upperOneHand');
+      updateCopyItems(items, upper, oneHand);
+      const word = stance ? LOCOMOTION_STANCE_LABELS[stance] : '';
+      const upperState = describeUpperState(upper, oneHand);
+      // The stance on a line of its own (none unarmed and holstered): on the first, the two
+      // copies' labels met at the row's framing
+      const stanceLine =
+        word || upperState
+          ? `${[word || 'unarmed', upperState].filter(Boolean).join(' · ')}\n`
+          : '';
       const feet = `feet ${describeFootLock(entityId, 'LEFT')} · ${describeFootLock(entityId, 'RIGHT')}`;
-      const stance = isArmed ? ' (pistol)' : '';
-      const text = `${name}${stance}: ${describeLocomotionState(entityId)}\n${feet}\n${script.getLegLabel(i)}`;
+      const text = `${name}: ${describeLocomotionState(entityId)}\n${stanceLine}${feet}\n${script.getLegLabel(i)}`;
       if (text === shown) return;
       shown = text;
       label.setText(text);
