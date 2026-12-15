@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../../.schemas/importedAsset.schema.json",
+  "id": "pistol",
+  "fileName": "./pistol.glb",
+  "debugData": {
+    "name": "Pistol",
+    "description": "A compact low-poly pistol (our own, CC0), the upper-body overlays' held prop: 376 triangles, 0.22 m long, 0.15 m tall. Its frame is the hand's grip: the origin where the hand closes on the grip, the barrel along +z, its top +y, so a rig's socket (weaponR in its *.rig.json) holds it with attachToBone; the muzzle at (0, 0.064, 0.181). One node, one material whose colour is the vertex colours; the rear sight's cyan dot faces the shooter. Built by devTools/blender/weaponProps.py (pistol)."
+  }
+}

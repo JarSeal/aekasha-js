@@ -12,6 +12,7 @@ import {
   spawnImportedAsset,
 } from 'aekasha';
 import {
+  attachToBone,
   crossFadeTo,
   getAnimFootLock,
   getAnimState,
@@ -278,12 +279,35 @@ const LOCOMOTION_PISTOL_SETS: Record<string, string> = {
   animationShowcaseLocomotionMpfb: 'humanoidPistolMpfb',
 };
 
+/** Spawns a locomotion copy's pistol (the toolkit's prop) and puts it in the holster or the hand
+ * by `isArmed()` (asked when it arrives: the stance may have changed meanwhile); returns its
+ * entity's place for the stance's later changes */
+const spawnPistol = (character: string, instance: number, isArmed: () => boolean, visit: Visit) => {
+  const holder = { entityId: undefined as number | undefined };
+  void spawnImportedAsset('pistol', {
+    material: 'animationShowcaseVertexColors',
+    castShadow: true,
+    entityOpts: { appId: `${character}:pistol` },
+  }).then(({ meshEntityIds }) => {
+    if (!visit.isCurrent || meshEntityIds[0] === undefined) return;
+    holder.entityId = meshEntityIds[0];
+    holdPistol(holder.entityId, instance, isArmed());
+  });
+  return holder;
+};
+
+/** A pistol in its character's hand, armed, else in its holster: the rig's sockets */
+const holdPistol = (pistol: number, instance: number, isArmed: boolean) => {
+  attachToBone(pistol, { instance, socket: isArmed ? 'weaponR' : 'holsterR' });
+};
+
 /** The locomotion row's JSON characters (made by the scene load, on the toolkit graph by their
  * `animation`): the script on the steps, and a label over each, its AnimState, its feet's locks
  * and its leg. Each is armed with the pistol every second loop of the script: its library's
  * pistol set put on once (unseen while unarmed: the upper layer is at 0), its `stance` Fact set at
  * each loop's change (the layer fades in and out by itself), on the frame clock (a look, not the
- * simulation) */
+ * simulation); the toolkit's pistol prop in its rig's `weaponR` socket while armed, else in its
+ * `holsterR` (p386 Phase 2) */
 const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
   const world = getECSWorld();
   const script = startLocomotionScript(
@@ -314,6 +338,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
     let shown = '';
     let hasPistolSet = false;
     let isArmed: boolean | null = null;
+    const pistol = spawnPistol(character!, entityId, () => isArmed === true, visit);
     visit.locomotionLabels.push(() => {
       // Once its graph is on (`getAnimState` answers), its pistol set, then its stance by the loop
       if (!hasPistolSet && getAnimState(entityId, 'base') !== undefined) {
@@ -324,6 +349,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       if (hasPistolSet && isArmedNow !== isArmed) {
         isArmed = isArmedNow;
         setAnimationFact(entityId, 'stance', isArmed ? 'PISTOL' : 'UNARMED');
+        if (pistol.entityId !== undefined) holdPistol(pistol.entityId, entityId, isArmed);
       }
       const feet = `feet ${describeFootLock(entityId, 'LEFT')} · ${describeFootLock(entityId, 'RIGHT')}`;
       const stance = isArmed ? ' (pistol)' : '';

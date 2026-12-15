@@ -11836,6 +11836,9 @@
           "__codec": "uastc"
         }
       ],
+      "rigs": [
+        "aekashaMannequin"
+      ],
       "__features": [
         "physics",
         "character",
@@ -18967,6 +18970,9 @@
       "id": "animationBench",
       "sceneFile": "./scenes/animationBench/animationBench.ts",
       "__sourcePath": "src/app/scenes/animationBench/animationBench.scene.json",
+      "rigs": [
+        "ualMannequin"
+      ],
       "__inlineAssets": {
         "cameras": [
           "animationBenchCamera"
@@ -42099,6 +42105,25 @@
                 }
               }
             ]
+          }
+        },
+        {
+          "id": "pistol",
+          "fileName": "./pistol.glb",
+          "debugData": {
+            "name": "Pistol",
+            "description": "A compact low-poly pistol (our own, CC0), the upper-body overlays' held prop: 376 triangles, 0.22 m long, 0.15 m tall. Its frame is the hand's grip: the origin where the hand closes on the grip, the barrel along +z, its top +y, so a rig's socket (weaponR in its *.rig.json) holds it with attachToBone; the muzzle at (0, 0.064, 0.181). One node, one material whose colour is the vertex colours; the rear sight's cyan dot faces the shooter. Built by devTools/blender/weaponProps.py (pistol)."
+          },
+          "__fileSize": 22424,
+          "__sourceUrl": "/toolkit/models/props/pistol/pistol.glb",
+          "__url": "/aek-assets/toolkit/models/props/pistol/pistol.af26d46c.glb",
+          "__bytes": {
+            "in": 22424,
+            "out": 5736
+          },
+          "__vramBytes": {
+            "in": 21264,
+            "out": 16512
           }
         }
       ],
@@ -66131,6 +66156,9 @@
       "id": "skinnedBounds",
       "sceneFile": "./scenes/skinnedBounds/skinnedBounds.ts",
       "__sourcePath": "src/app/scenes/skinnedBounds/skinnedBounds.scene.json",
+      "rigs": [
+        "ualMannequin"
+      ],
       "__inlineAssets": {
         "cameras": [
           "skinnedBoundsCamera"
@@ -135671,6 +135699,26 @@
         "out": 56480
       }
     },
+    "pistol": {
+      "id": "pistol",
+      "fileName": "./pistol.glb",
+      "debugData": {
+        "name": "Pistol",
+        "description": "A compact low-poly pistol (our own, CC0), the upper-body overlays' held prop: 376 triangles, 0.22 m long, 0.15 m tall. Its frame is the hand's grip: the origin where the hand closes on the grip, the barrel along +z, its top +y, so a rig's socket (weaponR in its *.rig.json) holds it with attachToBone; the muzzle at (0, 0.064, 0.181). One node, one material whose colour is the vertex colours; the rear sight's cyan dot faces the shooter. Built by devTools/blender/weaponProps.py (pistol)."
+      },
+      "__sourcePath": "src/toolkit/models/props/pistol/pistol.importedAsset.json",
+      "__fileSize": 22424,
+      "__sourceUrl": "/toolkit/models/props/pistol/pistol.glb",
+      "__url": "/aek-assets/toolkit/models/props/pistol/pistol.af26d46c.glb",
+      "__bytes": {
+        "in": 22424,
+        "out": 5736
+      },
+      "__vramBytes": {
+        "in": 21264,
+        "out": 16512
+      }
+    },
     "treasureChest": {
       "id": "treasureChest",
       "fileName": "./treasureChest.glb",
@@ -145342,6 +145390,60 @@
         "RIGHT_FOOT": "foot_r",
         "RIGHT_TOES": "ball_r"
       },
+      "sockets": {
+        "weaponR": {
+          "role": "RIGHT_HAND",
+          "position": {
+            "x": -0.0199,
+            "y": 0.0703,
+            "z": -0.0002
+          },
+          "rotation": {
+            "x": -96.2,
+            "y": -5.1,
+            "z": 180
+          }
+        },
+        "holsterR": {
+          "role": "HIPS",
+          "position": {
+            "x": -0.1946,
+            "y": -0.0717,
+            "z": 0.0582
+          },
+          "rotation": {
+            "x": 80.9,
+            "y": 0,
+            "z": -13.3
+          }
+        },
+        "carryFront": {
+          "role": "SPINE_3",
+          "position": {
+            "x": -0.0005,
+            "y": -0.1023,
+            "z": 0.3433
+          },
+          "rotation": {
+            "x": 0.6,
+            "y": -4.2,
+            "z": 5.1
+          }
+        },
+        "carryR": {
+          "role": "RIGHT_HAND",
+          "position": {
+            "x": -0.0028,
+            "y": 0.1208,
+            "z": 0.0138
+          },
+          "rotation": {
+            "x": -110.6,
+            "y": -2.4,
+            "z": -92.8
+          }
+        }
+      },
       "__sourcePath": "src/toolkit/models/characters/aekashaMannequin/aekashaMannequin.rig.json"
     },
     "mpfbHuman": {
@@ -145408,6 +145510,60 @@
         "RIGHT_LOWER_LEG_TWIST": "lowerleg02.R",
         "RIGHT_FOOT": "foot.R"
       },
+      "sockets": {
+        "weaponR": {
+          "role": "RIGHT_HAND",
+          "position": {
+            "x": -0.0188,
+            "y": 0.0618,
+            "z": -0.0056
+          },
+          "rotation": {
+            "x": -104.2,
+            "y": -1.7,
+            "z": -177.9
+          }
+        },
+        "holsterR": {
+          "role": "HIPS",
+          "position": {
+            "x": -0.2384,
+            "y": 0.0383,
+            "z": 0.0901
+          },
+          "rotation": {
+            "x": 12.2,
+            "y": 0,
+            "z": -13.3
+          }
+        },
+        "carryFront": {
+          "role": "SPINE_3",
+          "position": {
+            "x": -0.0005,
+            "y": 0.0337,
+            "z": 0.4643
+          },
+          "rotation": {
+            "x": -17.6,
+            "y": -4.2,
+            "z": 5.1
+          }
+        },
+        "carryR": {
+          "role": "RIGHT_HAND",
+          "position": {
+            "x": 0.0019,
+            "y": 0.1126,
+            "z": 0.0007
+          },
+          "rotation": {
+            "x": -118.7,
+            "y": 0.4,
+            "z": -90.1
+          }
+        }
+      },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHuman.rig.json"
     },
     "ualMannequin": {
@@ -145467,6 +145623,60 @@
         "RIGHT_LOWER_LEG": "calf_r",
         "RIGHT_FOOT": "foot_r",
         "RIGHT_TOES": "ball_r"
+      },
+      "sockets": {
+        "weaponR": {
+          "role": "RIGHT_HAND",
+          "position": {
+            "x": -0.0199,
+            "y": 0.0703,
+            "z": -0.0002
+          },
+          "rotation": {
+            "x": -96.2,
+            "y": -5.1,
+            "z": 180
+          }
+        },
+        "holsterR": {
+          "role": "HIPS",
+          "position": {
+            "x": -0.1946,
+            "y": -0.0717,
+            "z": 0.0582
+          },
+          "rotation": {
+            "x": 80.9,
+            "y": 0,
+            "z": -13.3
+          }
+        },
+        "carryFront": {
+          "role": "SPINE_3",
+          "position": {
+            "x": -0.0005,
+            "y": -0.1023,
+            "z": 0.3433
+          },
+          "rotation": {
+            "x": 0.6,
+            "y": -4.2,
+            "z": 5.1
+          }
+        },
+        "carryR": {
+          "role": "RIGHT_HAND",
+          "position": {
+            "x": -0.0028,
+            "y": 0.1208,
+            "z": 0.0138
+          },
+          "rotation": {
+            "x": -110.6,
+            "y": -2.4,
+            "z": -92.8
+          }
+        }
       },
       "__sourcePath": "src/toolkit/models/characters/ualMannequin/ualMannequin.rig.json"
     }
@@ -145844,7 +146054,8 @@
           "mpfbHuman",
           "mpfbHumanClips",
           "mpfbHumanGapClips",
-          "horse"
+          "horse",
+          "pistol"
         ],
         "inputMaps": [
           "animationShowcaseKeys"
@@ -148729,6 +148940,12 @@
       "id": "namaqualandStones01",
       "name": "Namaqualand stones 01 (scatter rocks)",
       "sourcePath": "src/toolkit/models/nature/namaqualandStones01/namaqualandStones01.importedAsset.json"
+    },
+    {
+      "type": "importedAsset",
+      "id": "pistol",
+      "name": "Pistol",
+      "sourcePath": "src/toolkit/models/props/pistol/pistol.importedAsset.json"
     },
     {
       "type": "importedAsset",

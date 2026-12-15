@@ -63,7 +63,8 @@
     "mpfbHuman",
     "mpfbHumanClips",
     "mpfbHumanGapClips",
-    "horse"
+    "horse",
+    "pistol"
   ],
   "fonts": ["plexSans"],
   "inputMaps": ["animationShowcaseKeys"],

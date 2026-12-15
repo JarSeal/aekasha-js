@@ -21913,6 +21913,15 @@
       "ktxVersion": "4.4.2",
       "recipeKey": "a0e12eaa03ce0aaeecbfbbc4322bbf1c22c3002171ec2cd1a0773083c0eac483"
     },
+    "d037b1aa734cca8445249e20ea475f3f36d1570e320fc097a160bd33bf45d8da": {
+      "source": "src/toolkit/models/props/pistol/pistol.glb",
+      "url": "/aek-assets/toolkit/models/props/pistol/pistol.af26d46c.glb",
+      "bytes": 5736,
+      "geometryBytes": {
+        "in": 21264,
+        "out": 16512
+      }
+    },
     "d3a4be112a4d93f1354668bc819b63f4197d930359273c7ee075976317eae5b4": {
       "source": "src/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_albedoHeight.texture.json",
       "url": "/aek-assets/toolkit/textures/namaqualandBoulder02/namaqualandBoulder02_albedoHeight.pack.0c090401.ktx2",

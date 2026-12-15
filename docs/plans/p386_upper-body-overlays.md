@@ -197,7 +197,8 @@ What the engine and the toolkit graph have, read from the code
   `models/props/pistol/` (low poly, its origin at the grip where the hand closes, a `muzzle` node
   for Phase 4's fire), and after U8's gate `models/props/rifle/`, each its GLB and import JSON,
   our own (CC0). The rigs' sockets: `weaponR` (the right hand's grip), `holsterR` (the right hip),
-  `carryFront` (on `SPINE_3`, in front of the chest), `handL` (the left hand), and after the gate
+  `carryFront` (on `SPINE_3`, in front of the chest), `carryR` (the right hand: `Idle_Lantern_Loop`
+  holds its lantern in the right, section 2 found; U12 said `handL`), and after the gate
   `rifleBack`. The carries' items are the showcase's own code meshes (a crate, a lantern-sized
   box).
 
@@ -362,7 +363,7 @@ Sections, each stopped for review:
    `SystemStages.ts`' order comment, the root CLAUDE.md's `animation()` line.
 2. **The pistol and the rigs' sockets (U12).** `weaponProps.py` (the pistol; `--renders`), its
    GLB and import JSON through `yarn assets`, `models/CREDITS.md`'s "our own" line; the sockets
-   `weaponR`, `holsterR`, `carryFront`, `handL` in `ualMannequin.rig.json`,
+   `weaponR`, `holsterR`, `carryFront`, `carryR` in `ualMannequin.rig.json`,
    `aekashaMannequin.rig.json` and `mpfbHuman.rig.json`; the showcase's armed copies holding the
    pistol at `weaponR` (Phase 1's arming, unchanged otherwise), the offsets tuned by eye on WebGPU
    on both models over the pistol idle (the grip in the closed hand, the barrel along the
@@ -392,7 +393,7 @@ Sections, each stopped for review:
 6. **The showcase.** The row's stance on the frame clock (every 12 s or so, independent of the
    legs' loop: unarmed, pistol, a switch pistol → rifle or carry straight, the carries; the label
    showing it); each copy's item entities, the pistol moved from `holsterR` to `weaponR` on the
-   draw's `grip` notify and back on the holster's (the crate at `carryFront`, the box at `handL`
+   draw's `grip` notify and back on the holster's (the crate at `carryFront`, the box at `carryR`
    while carried, hidden otherwise); `locomotionArmed` armed from the start as now. Checked by eye
    on WebGPU on both models (the draw and the holster at a stand and on the move, a switch between
    two stances, the one-hand carry's free arm against the walk, jog and sprint, the full-body
@@ -437,6 +438,48 @@ As built (section 1, 2026-12-15):
 - **Docs:** the Animation CLAUDE.md (the install, the three systems, Bone sockets, the rig asset,
   the overlay and the section), the gather's CLAUDE.md (the rig rule), the root's `animation()`
   line, `SystemStages.ts`' order comment.
+
+As built (section 2, 2026-12-15):
+
+- **The pistol** (`devTools/blender/weaponProps.py`, a runner like `buildAnimationTests.py`:
+  `blender -b --factory-startup --python-exit-code 1 --python weaponProps.py -- <repo root>
+  [--renders <dir>] [pistol]`, then `yarn assets --only pistol`): 376 triangles, 0.22 m long,
+  built from `modelParts.py`' lofts (the slide with its serrations and sights, the rear sight's
+  cyan dot toward the shooter, the frame and its rail, the trigger guard, the trigger, a grip
+  raked 16°, the magazine's base), one node and one vertex-colour material, its origin at the
+  grip's centre, the barrel +z, its top +y. `src/toolkit/models/props/pistol/` (the GLB and
+  `pistol.importedAsset.json`), encoded 22.4 → 5.7 KB; `models/CREDITS.md`'s "our own" line.
+  **No `muzzle` node** (U12): an empty node isn't a spawned entity, so the muzzle's point, (0,
+  0.064, 0.181) in the pistol's frame, is in the import JSON's description for Phase 4.
+- **The sockets** in the three rigs (`weaponR`, `holsterR` on `HIPS`, `carryFront` on
+  `SPINE_3`, `carryR` on `RIGHT_HAND`; the two UAL rigs alike), fitted from the bones, not by
+  hand: a scratch script (`.cache/runs/socketFit.ts`, not committed) read each character's rest
+  and its library's clip at frame 0 from the GLBs (`@gltf-transform/core`). `weaponR` in
+  `Pistol_Idle_Loop`: the barrel along the forearm (the wrist straight), the side across the
+  knuckles (index to pinky) and the forearm, the grip's centre 2.2 cm from the knuckles' middle
+  toward the palm and 4.2 cm back into the fist. A first fit, the grip's rake along the knuckles,
+  pointed the barrel 17° over the forearm and put the grip ahead of the fist: changed after the
+  look. `holsterR` in `Idle_Loop`: 0.2 m to the right of the hips and 8 cm down in the visual's
+  frame, the muzzle down, the slide's top forward, the grip back; the MPFB human's at 0.245 m
+  (its thigh is wider: the pistol was inside it), fitted in the page from the engine's own
+  `getBoneWorldMatrix` (`.cache/look/p386holster.mts`; within 1.4° of the GLB fit). `carryFront`
+  (between the hands in `Walk_Carry_Loop`, on the chest) and `carryR` (the knuckles' middle in
+  `Idle_Lantern_Loop`, the item upright) are fits not looked at yet: section 6 does.
+- **The showcase:** each locomotion copy spawns the toolkit's pistol (the scene's
+  `animationShowcaseVertexColors`, as its other imports; app id `<character id>:pistol`) and
+  attaches it to `weaponR` while armed, else `holsterR`, at the stance's change (section 6 moves
+  it on the draw's `grip` notify). The scene JSON lists `pistol`.
+- **The look** (`.cache/look/p386p2s2.mts`, WebGPU in the Windows Chrome, AMD RDNA 3; close-ups
+  of both copies from the front quarter, the side and the right, armed and unarmed, standing and
+  walking): the pistol in the closed hand along the aim on both rigs (the MPFB human's two-hand
+  hold included), the holster beside the right thigh, both following the walk; no console error
+  but the look script's own reload attempt.
+- **Not run yet:** `yarn verify:scenes --only animationShowcase`: the pistols change the
+  locomotion row's shots (`locomotion`, `locomotionArmed`, and any configuration framing it),
+  recorded in section 6, which changes the row again. `yarn test` 715 files, `tsc` and lint
+  clean.
+- **Docs:** the root CLAUDE.md's toolkit models (`props/pistol`, the rigs' sockets), the
+  Animation CLAUDE.md's locomotion row.
 
 ### Phase 3: Aim offsets
 

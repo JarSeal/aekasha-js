@@ -62,5 +62,59 @@
     "RIGHT_LOWER_LEG": "lowerleg01.R",
     "RIGHT_LOWER_LEG_TWIST": "lowerleg02.R",
     "RIGHT_FOOT": "foot.R"
+  },
+  "sockets": {
+    "weaponR": {
+      "role": "RIGHT_HAND",
+      "position": {
+        "x": -0.0188,
+        "y": 0.0618,
+        "z": -0.0056
+      },
+      "rotation": {
+        "x": -104.2,
+        "y": -1.7,
+        "z": -177.9
+      }
+    },
+    "holsterR": {
+      "role": "HIPS",
+      "position": {
+        "x": -0.2384,
+        "y": 0.0383,
+        "z": 0.0901
+      },
+      "rotation": {
+        "x": 12.2,
+        "y": 0,
+        "z": -13.3
+      }
+    },
+    "carryFront": {
+      "role": "SPINE_3",
+      "position": {
+        "x": -0.0005,
+        "y": 0.0337,
+        "z": 0.4643
+      },
+      "rotation": {
+        "x": -17.6,
+        "y": -4.2,
+        "z": 5.1
+      }
+    },
+    "carryR": {
+      "role": "RIGHT_HAND",
+      "position": {
+        "x": 0.0019,
+        "y": 0.1126,
+        "z": 0.0007
+      },
+      "rotation": {
+        "x": -118.7,
+        "y": 0.4,
+        "z": -90.1
+      }
+    }
   }
 }
