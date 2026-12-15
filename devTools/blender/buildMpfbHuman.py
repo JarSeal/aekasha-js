@@ -536,6 +536,9 @@ GAP_RENDER_POSES = (
     ("Jump_Start_Running", 18),
     ("Tumble_Loop", 30),
     ("GetUp_Front", 14),
+    ("Pistol_Draw", 14),
+    ("Pistol_Holster", 12),
+    ("Idle_Carry_Loop", 30),
 )
 RENDER_POSES = (
     ("Idle_Loop", 0),

@@ -4468,14 +4468,14 @@
           "fileName": "./ualHumanoid_gapClips.glb",
           "debugData": {
             "name": "UAL humanoid gap clips",
-            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, and getting up from the front), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, getting up from the front, and the upper body's: the pistol's draw and holster and a two-hand carry idle), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
           },
-          "__fileSize": 1652044,
+          "__fileSize": 1847888,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.3eb66be6.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.738d0007.glb",
           "__bytes": {
-            "in": 1652044,
-            "out": 490348
+            "in": 1847888,
+            "out": 537368
           },
           "__vramBytes": {
             "in": 0,
@@ -6032,6 +6032,23 @@
                 }
               },
               {
+                "name": "Idle_Carry_Loop",
+                "duration": 2.5,
+                "frameRate": 30,
+                "frames": 75,
+                "tracks": 48,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
                 "name": "Jog_Pivot_L",
                 "duration": 2.733333,
                 "frameRate": 30,
@@ -6198,6 +6215,40 @@
                   ],
                   "distance": 6.6071,
                   "speed": 5.3571,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Draw",
+                "duration": 1,
+                "frameRate": 30,
+                "frames": 30,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Holster",
+                "duration": 1.2,
+                "frameRate": 30,
+                "frames": 36,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
                   "turn": 0
                 }
               },
@@ -24781,14 +24832,14 @@
           "fileName": "./ualHumanoid_gapClips.glb",
           "debugData": {
             "name": "UAL humanoid gap clips",
-            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, and getting up from the front), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, getting up from the front, and the upper body's: the pistol's draw and holster and a two-hand carry idle), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
           },
-          "__fileSize": 1652044,
+          "__fileSize": 1847888,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.3eb66be6.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.738d0007.glb",
           "__bytes": {
-            "in": 1652044,
-            "out": 490348
+            "in": 1847888,
+            "out": 537368
           },
           "__vramBytes": {
             "in": 0,
@@ -26345,6 +26396,23 @@
                 }
               },
               {
+                "name": "Idle_Carry_Loop",
+                "duration": 2.5,
+                "frameRate": 30,
+                "frames": 75,
+                "tracks": 48,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
                 "name": "Jog_Pivot_L",
                 "duration": 2.733333,
                 "frameRate": 30,
@@ -26511,6 +26579,40 @@
                   ],
                   "distance": 6.6071,
                   "speed": 5.3571,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Draw",
+                "duration": 1,
+                "frameRate": 30,
+                "frames": 30,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Holster",
+                "duration": 1.2,
+                "frameRate": 30,
+                "frames": 36,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
                   "turn": 0
                 }
               },
@@ -36731,12 +36833,12 @@
             "name": "MPFB human gap clips",
             "description": "Test quality: ualHumanoid_gapClips' clips (our own movement clips for the library's gaps, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame, as mpfbHumanClips is: root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid_gapClips.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
           },
-          "__fileSize": 3329504,
+          "__fileSize": 3725112,
           "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-          "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.ec21bfb6.glb",
+          "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.5c56a8d7.glb",
           "__bytes": {
-            "in": 3329504,
-            "out": 554324
+            "in": 3725112,
+            "out": 607028
           },
           "__vramBytes": {
             "in": 0,
@@ -40471,6 +40573,23 @@
                 }
               },
               {
+                "name": "Idle_Carry_Loop",
+                "duration": 2.5,
+                "frameRate": 30,
+                "frames": 75,
+                "tracks": 55,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
                 "name": "Jog_Pivot_L",
                 "duration": 2.733333,
                 "frameRate": 30,
@@ -40637,6 +40756,40 @@
                   ],
                   "distance": 6.58,
                   "speed": 5.3352,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Draw",
+                "duration": 1,
+                "frameRate": 30,
+                "frames": 30,
+                "tracks": 55,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Holster",
+                "duration": 1.2,
+                "frameRate": 30,
+                "frames": 36,
+                "tracks": 55,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
                   "turn": 0
                 }
               },
@@ -92278,14 +92431,14 @@
           "fileName": "./ualHumanoid_gapClips.glb",
           "debugData": {
             "name": "UAL humanoid gap clips",
-            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, and getting up from the front), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, getting up from the front, and the upper body's: the pistol's draw and holster and a two-hand carry idle), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
           },
-          "__fileSize": 1652044,
+          "__fileSize": 1847888,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.3eb66be6.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.738d0007.glb",
           "__bytes": {
-            "in": 1652044,
-            "out": 490348
+            "in": 1847888,
+            "out": 537368
           },
           "__vramBytes": {
             "in": 0,
@@ -93842,6 +93995,23 @@
                 }
               },
               {
+                "name": "Idle_Carry_Loop",
+                "duration": 2.5,
+                "frameRate": 30,
+                "frames": 75,
+                "tracks": 48,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
                 "name": "Jog_Pivot_L",
                 "duration": 2.733333,
                 "frameRate": 30,
@@ -94008,6 +94178,40 @@
                   ],
                   "distance": 6.6071,
                   "speed": 5.3571,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Draw",
+                "duration": 1,
+                "frameRate": 30,
+                "frames": 30,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pistol_Holster",
+                "duration": 1.2,
+                "frameRate": 30,
+                "frames": 36,
+                "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
                   "turn": 0
                 }
               },
@@ -115989,20 +116193,20 @@
       "fileName": "./ualHumanoid_gapClips.glb",
       "debugData": {
         "name": "UAL humanoid gap clips",
-        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, and getting up from the front), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, getting up from the front, and the upper body's: the pistol's draw and holster and a two-hand carry idle), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
       },
       "optimize": {
         "budget": {
-          "downloadMB": 0.55
+          "downloadMB": 0.6
         }
       },
       "__sourcePath": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.importedAsset.json",
-      "__fileSize": 1652044,
+      "__fileSize": 1847888,
       "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.3eb66be6.glb",
+      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.738d0007.glb",
       "__bytes": {
-        "in": 1652044,
-        "out": 490348
+        "in": 1847888,
+        "out": 537368
       },
       "__vramBytes": {
         "in": 0,
@@ -117559,6 +117763,23 @@
             }
           },
           {
+            "name": "Idle_Carry_Loop",
+            "duration": 2.5,
+            "frameRate": 30,
+            "frames": 75,
+            "tracks": 48,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
             "name": "Jog_Pivot_L",
             "duration": 2.733333,
             "frameRate": 30,
@@ -117725,6 +117946,40 @@
               ],
               "distance": 6.6071,
               "speed": 5.3571,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Pistol_Draw",
+            "duration": 1,
+            "frameRate": 30,
+            "frames": 30,
+            "tracks": 50,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Pistol_Holster",
+            "duration": 1.2,
+            "frameRate": 30,
+            "frames": 36,
+            "tracks": 50,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
               "turn": 0
             }
           },
@@ -128083,16 +128338,16 @@
       },
       "optimize": {
         "budget": {
-          "downloadMB": 0.6
+          "downloadMB": 0.7
         }
       },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.importedAsset.json",
-      "__fileSize": 3329504,
+      "__fileSize": 3725112,
       "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.ec21bfb6.glb",
+      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.5c56a8d7.glb",
       "__bytes": {
-        "in": 3329504,
-        "out": 554324
+        "in": 3725112,
+        "out": 607028
       },
       "__vramBytes": {
         "in": 0,
@@ -131827,6 +132082,23 @@
             }
           },
           {
+            "name": "Idle_Carry_Loop",
+            "duration": 2.5,
+            "frameRate": 30,
+            "frames": 75,
+            "tracks": 55,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
             "name": "Jog_Pivot_L",
             "duration": 2.733333,
             "frameRate": 30,
@@ -131993,6 +132265,40 @@
               ],
               "distance": 6.58,
               "speed": 5.3352,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Pistol_Draw",
+            "duration": 1,
+            "frameRate": 30,
+            "frames": 30,
+            "tracks": 55,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Pistol_Holster",
+            "duration": 1.2,
+            "frameRate": 30,
+            "frames": 36,
+            "tracks": 55,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
               "turn": 0
             }
           },

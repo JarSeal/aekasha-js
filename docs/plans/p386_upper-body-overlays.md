@@ -481,6 +481,71 @@ As built (section 2, 2026-12-15):
 - **Docs:** the root CLAUDE.md's toolkit models (`props/pistol`, the rigs' sockets), the
   Animation CLAUDE.md's locomotion row.
 
+As built (section 3, 2026-12-15):
+
+- **The sources** (read on the control rig first): `Idle_Loop` and `Walk_Carry_Loop` key both
+  arms in FK (`IK_FK` 1), `Pistol_Idle_Loop` both in IK (`IK_FK` 0: a two-hand hold, the right
+  arm out past its reach, its hand 1.2 cm short of `hand_ik.R`). `SOURCES` gets
+  `Pistol_Idle_Loop` and `Walk_Carry_Loop`.
+- **`Pistol_Draw`** (`gapClips.py`' `pistol_draw`, 31 frames, 1.0 s; `PISTOL_DRAW`: reach 10,
+  hold 2, pull 5, lift 13): from `Idle_Loop`'s first frame the right arm switches to IK over 4
+  frames (as `GetUp_Front`'s arms), `hand_ik.R` reaches the holstered pistol's grip and follows
+  the hips there, pulls the pistol 0.14 m out against its barrel, then lifts it on an arc 0.15 m
+  forward of the straight line into `Pistol_Idle_Loop`'s first frame. The left arm switches to IK
+  as the lift starts and its hand comes up on the same arc with it (the first build started it at
+  the grip's end: it led the pistol; changed after the sheets). Per bone (`blend_bones`): the FK
+  arms stay the idle's, the right fingers close over the 4 frames before the grip, the
+  shoulders, the elbows' IK twist and the left fingers move with the lift, the body from the
+  grip on; the feet (root-relative) with the body. On the spot, no root motion.
+- **The grip is the sockets'**: the hand's target is `pelvis × holsterR × weaponR⁻¹` from
+  `ualMannequin.rig.json` (`build` takes the rig JSON; `Sockets`, `socket_matrix` composing as
+  the engine does: Rx Ry Rz in degrees). The GLB's joints keep Blender's bone axes (the
+  exporter turns only the armature +Y up: the mannequin GLB's rest matrices are `C × M`, within
+  1e-7), so a socket's offset is the same matrix on the control rig's deform bone. **Retuning the
+  UAL rigs' `weaponR` or `holsterR` means making the clips again.** The check
+  (`grip_offset`, in the report as `gripOffMmDeg`): at the grip frame the pistol `weaponR` puts
+  in the hand is 1.3 mm and 0° from the holstered one, both clips.
+- **`Pistol_Holster`** (37 frames, 1.2 s; `PISTOL_HOLSTER`: reach 12, hold 3, pull 6, lift 15):
+  the same, played backwards: the pistol lowered, pushed into the holster, the hand back to the
+  idle's side.
+- **The grip frames** (`pistol_grips`, section 4's notifies): `Pistol_Draw` **10** (the hand
+  takes the pistol: it's on the grip 10-12), `Pistol_Holster` **24** (the hand leaves it: on the
+  grip 21-24).
+- **`Idle_Carry_Loop`** (`idle_carry`, 76 frames, 2.5 s: `Idle_Loop`'s): the idle frame by frame
+  with `Walk_Carry_Loop`'s arm and finger controls at their cycle's mean (`swing_mean`), and its
+  chest held where the walk leans it on average, root-relative in armature space (the walk tilts
+  its hips, 31° from the idle's at its first frame: its chest's local rotation alone would lean the idle's wrong),
+  turned by the idle's own chest motion (its breath). Hips, legs and head the idle's: no bob.
+  Measured against the walk on the rig: the hands 0.44 m apart (the walk's 0.43-0.45) and within
+  2 mm of the walk's mean against `spine_03`; the loop closes (0 mm).
+- **The checks** (`clipCheck.py`, `.cache/runs/p386s3-gapClips.log`): the three clips' joins 0
+  mm at both ends, no root motion, the feet still; the 24 movement clips' reports identical to
+  the last build's. The encode (`checkUalPlayback.py gap`): within 0.44 / 0.42 / 0.72 mm (draw,
+  holster, carry) on the UAL skeleton, 0.35 / 0.40 / 0.56 mm on the MPFB human's (the old clips'
+  worst, `Jog_Stop_L`'s 2.7 mm, as before).
+- **The sheets** (`--renders`): `buildUalHumanoid.py`' `render_gap_sheets` imports the toolkit's
+  pistol and puts it in the holster or the hand per frame as the grips say (`gapClips.sheet_props`;
+  `render_clip_sheets` takes a `place` hook), removed before the .blend's save; looked at from the
+  side and the front: the reach to the hip, the pull, the lift, the left hand meeting the pistol
+  at the aim, the holster the reverse; the carry idle beside `Walk_Carry_Loop` on the same
+  mannequin.
+- **The MPFB human** (`buildMpfbHuman.py clips`): `mpfbHumanGapClips.glb` with the three (its
+  renders `GAP_RENDER_POSES` get them); `mpfbHumanClips.glb` came out byte-identical. **Its hand
+  reaches the UAL rigs' holster** (retargeted, scaled), while its own `holsterR` is 4.5 cm further
+  out (section 2 widened it for its thigh): the pistol will shift a few cm at its `grip` switch
+  on that rig. Section 6 looks; a holster fitted per rig is p400's hand IK.
+- **In the engine** the draw's hand reaches where the idle's hips hold the holster; on the move
+  the holster follows the base's hips while the reaching hand is the upper layer's (`MESH`), so
+  the hand meets the pistol only roughly while walking (section 6 looks; p400's hand IK).
+- **Encoded** (`yarn assets`): `ualHumanoid_gapClips` 537 KB (its budget 0.55 → 0.6 MB),
+  `mpfbHumanGapClips` 607 KB (0.6 → 0.7 MB: it was over), the budgets ~10 % over as before. The
+  gap clips' import JSON has no keep list (every clip of the GLB is kept): nothing to add there.
+  The dev server running meanwhile encoded the first build too; the full run pruned it.
+- **`set_hand_ik`** takes a subset of the hands (`GetUp_Front` passes both: unchanged).
+- **Docs:** the gap clips' import JSON description, `animations/CREDITS.md`, the root
+  CLAUDE.md's toolkit `animations/` line and the Hub's Toolkit page (27 clips; `yarn hub:build`
+  passes). `yarn test` 715 files.
+
 ### Phase 3: Aim offsets
 
 Aim offsets (an additive blend space over the aim) and the aim Facts; how far the spine and the

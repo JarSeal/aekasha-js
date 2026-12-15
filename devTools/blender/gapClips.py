@@ -33,10 +33,22 @@ output; how a clip is sampled, blended, placed and keyed is `clipSynthesis.py`'s
 - **Getting up from the front** (`get_up_front`): from Death02's end (face down) the body props
   itself on its forearms into the crawl's prone pose, the hands sliding up the floor on IK targets,
   then the library's `Crawl_Exit` stands it up into the idle.
+- **The pistol's draw and holster** (`pistol_draw`, p386 U9, upper-body clips): from the idle's
+  first frame the right arm switches to IK and its hand reaches the holstered pistol's grip (where
+  the rig JSON's sockets put it: `holsterR` on the hips, the hand at `weaponR`'s inverse from it),
+  holds, pulls the pistol out along its barrel and raises it on a forward arc into
+  `Pistol_Idle_Loop`'s first frame, the left hand coming up to support it. The holster is the same
+  with its own timing, played backwards. Each clip's `grip` frame (`pistol_grips`) is where the
+  hand takes or leaves the pistol, its clip set's notify. Retuning the UAL rigs' `weaponR` or
+  `holsterR` means making the clips again.
+- **A two-hand carry idle** (`idle_carry`, p386 U9): `Idle_Loop` with `Walk_Carry_Loop`'s arms held
+  at their cycle's mean and its chest's lean (in armature space, so the idle's hips don't turn it)
+  with the idle's breathing on it; the walk's bob isn't taken.
 """
 
 import itertools
 import math
+from collections import namedtuple
 
 import bpy
 
@@ -58,6 +70,7 @@ from clipSynthesis import (
     ball_point,
     compose,
     ease_root,
+    evaluate,
     foot_down,
     foot_heading,
     foot_name,
@@ -90,6 +103,8 @@ SOURCES = (
     "Jump_Loop",
     "Death02",
     "Crawl_Exit",
+    "Pistol_Idle_Loop",
+    "Walk_Carry_Loop",
 )
 # The crouch turns and the standing turns they're made from
 CROUCH_TURNS = {f"Crouch_{turn}": turn for turn in ("Turn90_L", "Turn90_R", "Turn180_L", "Turn180_R")}
@@ -208,6 +223,32 @@ GET_UP_REACH = (4, 22)
 GET_UP_HAND_LIFT = 0.07
 IK_SWITCH = "IK_FK"
 HAND_IK = tuple(f"hand_ik.{side}" for side in SIDES)
+# The pistol's draw and holster: the hand's sockets in the rig JSON (the UAL rigs'), and each clip's
+# timing in frames: the right hand reaching from the idle's side to the holstered pistol's grip,
+# holding it there, pulling it out PISTOL_PULL metres along its barrel, and lifting it into
+# Pistol_Idle_Loop's first frame on an arc PISTOL_ARC forward of the straight line (the left hand's
+# too, over the same lift: it meets the pistol); the right arm switches to IK over the first
+# PISTOL_IK_FRAMES, the left over as many from the lift's start; the right fingers close over the
+# PISTOL_FINGERS frames before the grip; the body (spine, head, legs) blends into the pistol idle's
+# from the grip, the arms' shoulders and elbow twists and the left fingers over the lift
+WEAPON_SOCKET, HOLSTER_SOCKET = "weaponR", "holsterR"
+PistolTiming = namedtuple("PistolTiming", "reach hold pull lift")
+PISTOL_DRAW = PistolTiming(reach=10, hold=2, pull=5, lift=13)
+PISTOL_HOLSTER = PistolTiming(reach=12, hold=3, pull=6, lift=15)
+PISTOL_PULL = 0.14
+PISTOL_ARC = 0.15
+PISTOL_IK_FRAMES = 4
+PISTOL_FINGERS = 4
+# The character's forward in armature space (it faces -y)
+FORWARD = Vector((0, -1, 0))
+# The FK arm controls: a draw keeps the idle's (the arms are in IK once they move)
+FK_ARM = tuple(f"{bone}.{side}" for bone in ("upper_arm_fk", "forearm_fk", "hand_fk") for side in SIDES)
+# The carry idle's arms: the controls Walk_Carry_Loop holds the crate with (the fingers too)
+CARRY_ARM = tuple(f"{bone}.{side}" for bone in ("shoulder", "upper_arm_fk", "forearm_fk", "hand_fk") for side in SIDES)
+# The bones the draw and the carry idle read off their sources (`Source.bone_at`)
+PISTOL_BONES = ("chest", "hand_r", "hand_l", "hand_ik.R", "hand_ik.L")
+# glTF's axes from Blender's: an object imported from a GLB has its vertices in Blender's
+GLTF_FROM_BLENDER = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
 
 
 def start(rig, name, idle, cycle, lead, lift_at):
@@ -907,10 +948,12 @@ def bone_matrices(rig, values, root, names):
 
 
 def set_hand_ik(rig, values, root, targets):
-    """`values` with each IK hand target's (HAND_IK) location and rotation channels putting it at its
-    side's matrix in `targets` (armature space), as the rig poses `values` with the root at `root`"""
+    """`values` with the IK hand target (HAND_IK) of each side in `targets` keyed to put it at that
+    side's matrix (armature space), as the rig poses `values` with the root at `root`"""
     posed(rig, values, root)
     for side, name in zip(SIDES, HAND_IK):
+        if side not in targets:
+            continue
         path = f'pose.bones["{name}"].'
         if not any((path + channel, 0) in values for channel in ("rotation_quaternion", "rotation_euler")):
             raise SystemExit(f"{name}'s rotation isn't keyed by the sources")
@@ -988,10 +1031,248 @@ def get_up_front(rig, death, crawl, idle):
     return frames, {"joins": [(death.name, death.length), (idle.name, idle.start)]}
 
 
-def build(armature, actions, progress):
-    """The gap clips, in the table's order (p381 Phase 5): `actions` the library's SOURCES by name;
+def socket_matrix(socket):
+    """A rig JSON socket's offset in its bone's space, composed as the engine does (the position,
+    then the rotation in degrees as three's Euler XYZ: Rx Ry Rz, then a uniform scale). The glTF
+    exporter keeps Blender's bone axes (only the armature's are turned +Y up), so it's the same
+    matrix on the control rig's deform bone"""
+    p, r = socket.get("position", {}), socket.get("rotation", {})
+    rotation = Matrix.Identity(4)
+    for axis in ("X", "Y", "Z"):
+        rotation = rotation @ Matrix.Rotation(math.radians(r.get(axis.lower(), 0.0)), 4, axis)
+    position = Vector([p.get(axis, 0.0) for axis in ("x", "y", "z")])
+    return Matrix.Translation(position) @ rotation @ Matrix.Scale(socket.get("scale", 1.0), 4)
+
+
+class Sockets:
+    """A rig JSON's sockets (its `roles` and `sockets`) on the control rig's deform bones"""
+
+    def __init__(self, rig_json):
+        roles = rig_json["roles"]
+        self.found = {}
+        for name, socket in rig_json.get("sockets", {}).items():
+            bone = socket["bone"] if "bone" in socket else roles[socket["role"]]
+            self.found[name] = (bone, socket_matrix(socket))
+
+    def bone(self, name):
+        return self.found[name][0]
+
+    def offset(self, name):
+        return self.found[name][1]
+
+    def place(self, name, pose_bones):
+        """Where socket `name` is as the armature is posed (armature space)"""
+        bone, offset = self.found[name]
+        return pose_bones[bone].matrix @ offset
+
+
+def bone_side(bone):
+    """A control's side (`L`, `R`) by its name (`hand_ik.R`, `f_index.01.L.001`), or None"""
+    for side in SIDES:
+        if f".{side}" in bone and (bone.endswith(f".{side}") or f".{side}." in bone):
+            return side
+    return None
+
+
+def is_finger(bone):
+    return bone.startswith(("f_", "thumb"))
+
+
+def window(t, start, end):
+    """0 before frame `start`, 1 after `end`, eased between"""
+    return smootherstep((t - start) / max(end - start, 1))
+
+
+def blend_bones(rig, a, frame_a, b, frame_b, weight_of):
+    """Every channel of either source as `Rig.blend` mixes them, each bone's by its own weight
+    (`weight_of(bone)`), its channels together (a bone whose rotation mode the two differ on stays
+    one source's)"""
+    blends, values = {}, {}
+    for key in set(a.channels) | set(b.channels):
+        weight = weight_of(CHANNEL.match(key[0]).group(1))
+        if weight not in blends:
+            blends[weight] = rig.blend(a, frame_a, b, frame_b, weight)
+        values[key] = blends[weight][key]
+    return values
+
+
+def arc(start, end, s, bulge):
+    """A point `s` (0 to 1) along a quadratic curve from `start` to `end` whose middle is `bulge`
+    (a vector) off the straight line"""
+    control = (start + end) / 2 + bulge * 2
+    return start * (1 - s) ** 2 + control * 2 * s * (1 - s) + end * s * s
+
+
+def pistol_count(timing):
+    return sum(timing) + 1
+
+
+def pistol_grips():
+    """Each pistol clip's grip: (its frame, whether the hand takes the pistol there; else it leaves
+    it). The draw's is the frame the hand reaches the holster; the holster, played backwards, leaves
+    it where its own reach began"""
+    return {
+        "Pistol_Draw": (PISTOL_DRAW.reach, True),
+        "Pistol_Holster": (pistol_count(PISTOL_HOLSTER) - 1 - PISTOL_HOLSTER.reach, False),
+    }
+
+
+def pistol_draw(rig, idle, pistol, sockets, timing):
+    """`Pistol_Draw`'s frames (`timing` a PistolTiming): from `idle`'s first frame into `pistol`'s
+    (Pistol_Idle_Loop), on the spot. The right arm switches to IK while its target is where the FK
+    hand is; the hand reaches the holstered pistol's grip (`holsterR` on the hips, the hand where
+    `weaponR` puts the pistol there, followed as the hips move), holds, pulls it out along its
+    barrel, then lifts it on an arc forward into the pistol idle's target; the left arm switches to
+    IK as the lift starts and its hand comes up on an arc into the pistol idle's with it. The other
+    channels blend by bone (`blend_bones`): the FK arms stay the idle's, the right fingers close
+    before the grip, the shoulders, the elbows' IK twist and the left fingers move with the lift,
+    the rest from the grip on; the feet (root-relative) with the body, a step where they move"""
+    reach, hold, pull, lift = timing
+    grip_end, out = reach + hold, reach + hold + pull
+    count = pistol_count(timing)
+    end = count - 1
+    if sockets.bone(WEAPON_SOCKET) != "hand_r":
+        raise SystemExit(f"{WEAPON_SOCKET} isn't on hand_r: the draw's right hand can't hold it")
+    holster_bone = sockets.bone(HOLSTER_SOCKET)
+    # The hand on the holstered pistol's grip, relative to the holster's bone
+    to_grip = sockets.offset(HOLSTER_SOCKET) @ sockets.offset(WEAPON_SOCKET).inverted()
+    # The IK target's matrix where the deform hand's is (they share their rest but may differ)
+    rest = rig.armature.data.bones
+    ik_offset = {s: rest[f"hand_{s.lower()}"].matrix_local.inverted() @ rest[f"hand_ik.{s}"].matrix_local for s in SIDES}
+    idle_root, pistol_root = idle.root_at(idle.start).inverted(), pistol.root_at(pistol.start).inverted()
+    start_hand = {s: idle_root @ idle.bone_at(f"hand_{s.lower()}", idle.start) @ ik_offset[s] for s in SIDES}
+    aim = {s: pistol_root @ pistol.bone_at(f"hand_ik.{s}", pistol.start) for s in SIDES}
+    start_feet = {s: split(local_foot(idle, s, idle.start)) for s in SIDES}
+    end_feet = {s: split(local_foot(pistol, s, pistol.start)) for s in SIDES}
+    switches = {s: (f'pose.bones["upper_arm_parent.{s}"]["{IK_SWITCH}"]', 0) for s in SIDES}
+    for key in switches.values():
+        if key not in idle.channels or key not in pistol.channels:
+            raise SystemExit(f"{key[0]} isn't keyed by {idle.name} and {pistol.name}")
+
+    def weight_of(t):
+        def weight(bone):
+            if bone in FK_ARM:
+                return 0.0
+            side = bone_side(bone)
+            if is_finger(bone):
+                return window(t, reach - PISTOL_FINGERS, reach) if side == "R" else window(t, out, end)
+            if side and bone.startswith(("shoulder", "upper_arm_ik", "upper_arm_parent")):
+                return window(t, out, end)
+            return window(t, reach, end)
+
+        return weight
+
+    frames, lifted = [], None
+    for t in range(count):
+        values = blend_bones(rig, idle, idle.start, pistol, pistol.start, weight_of(t))
+        values[switches["R"]] = 1 - window(t, 0, PISTOL_IK_FRAMES)
+        values[switches["L"]] = 1 - window(t, out, out + PISTOL_IK_FRAMES)
+        holster = bone_matrices(rig, values, Matrix(), (holster_bone,))[holster_bone]
+        grip = holster @ to_grip @ ik_offset["R"]
+        if t <= reach:
+            k = window(t, 0, reach)
+            (p0, q0), (p1, q1) = split(start_hand["R"]), split(grip)
+            right = compose(p0.lerp(p1, k), q0.slerp(q1, k))
+        elif t <= grip_end:
+            right = grip
+        elif t <= out:
+            # Out of the holster: against the barrel (the pistol's +z, the muzzle down in it)
+            barrel = (holster @ sockets.offset(HOLSTER_SOCKET)).col[2].xyz.normalized()
+            right = Matrix.Translation(-barrel * PISTOL_PULL * window(t, grip_end, out)) @ grip
+            if t == out:
+                lifted = split(right)
+        else:
+            k = window(t, out, end)
+            (p0, q0), (p1, q1) = lifted, split(aim["R"])
+            right = compose(arc(p0, p1, k, FORWARD * PISTOL_ARC), q0.slerp(q1, k))
+        k = window(t, out, end)
+        (p0, q0), (p1, q1) = split(start_hand["L"]), split(aim["L"])
+        left = compose(arc(p0, p1, k, FORWARD * PISTOL_ARC), q0.slerp(q1, k))
+        values = set_hand_ik(rig, values, Matrix(), {"R": right, "L": left})
+        w = window(t, reach, end)
+        feet = {}
+        for s in SIDES:
+            (p0, q0), (p1, q1) = start_feet[s], end_feet[s]
+            position = p0.lerp(p1, w)
+            if (p1 - p0).length > GET_UP_FOOT_MOVE:
+                position.z += GET_UP_FOOT_LIFT * math.sin(math.pi * w)
+            feet[s] = (position, q0.slerp(q1, w))
+        frames.append(Frame(values, Matrix(), feet))
+    return frames
+
+
+def grip_offset(rig, action, frame, sockets):
+    """How far the baked `action`'s hand is from gripping the holstered pistol at `frame`: the
+    pistol `weaponR` puts in the hand against the one `holsterR` puts on the hips (mm, degrees)"""
+    data = rig.armature.animation_data
+    rig.clear_pose()
+    data.action, data.action_slot = action, action.slots[0]
+    evaluate(rig.scene, round(action.frame_range[0]) + frame)
+    held, holstered = (sockets.place(name, rig.bones) for name in (WEAPON_SOCKET, HOLSTER_SOCKET))
+    data.action = None
+    rig.clear_pose()
+    angle = held.to_quaternion().rotation_difference(holstered.to_quaternion()).angle
+    return round((held.translation - holstered.translation).length * 1000, 1), round(math.degrees(angle), 1)
+
+
+def idle_carry(rig, idle, carry):
+    """`Idle_Carry_Loop`: `idle` (Idle_Loop) frame by frame with `carry`'s (Walk_Carry_Loop) arms
+    and fingers (CARRY_ARM and the finger controls, keyed in FK as the idle's are) at their cycle's
+    mean (`swing_mean`), and its chest held where the carry walk leans it on average, root-relative
+    in armature space (the walk tilts its hips, the idle doesn't), turned by the idle's own chest
+    motion since its first frame (its breath). The idle's hips, legs, feet and head: the walk's bob
+    stays out"""
+    keys = [
+        key for key in carry.channels if (bone := CHANNEL.match(key[0]).group(1)) in CARRY_ARM or is_finger(bone)
+    ]
+    for key in keys:
+        if key[0].endswith(".rotation_mode") and len({round(v) for v in carry.channels[key]}) > 1:
+            raise SystemExit(f"{carry.name}: {key[0]} changes over its cycle")
+    held = swing_mean(carry, keys)
+
+    def chest(source, frame):
+        return split(source.root_at(frame).inverted() @ source.bone_at("chest", frame))[1]
+
+    lean = weighted_rotation([(chest(carry, f), 1.0) for f in range(carry.start, carry.start + carry.length)])
+    first = chest(idle, idle.start)
+    frames = []
+    for f in range(idle.start, idle.end + 1):
+        values = {key: idle.value(key, f) for key in idle.channels}
+        values.update(held)
+        root = idle.root_at(f)
+        posed(rig, values, root)
+        wanted = root.to_quaternion() @ lean @ first.inverted() @ chest(idle, f)
+        at = Matrix.Translation(rig.bones["chest"].matrix.translation) @ wanted.to_matrix().to_4x4()
+        set_rotation(values, "chest", rig.local("chest", at).to_quaternion().normalized())
+        rig.clear_pose()
+        frames.append(Frame(values, root, {s: split(idle.foot_at(s, f)) for s in SIDES}))
+    return frames, {"joins": [("Idle_Carry_Loop", 0), ("Idle_Carry_Loop", 0)]}
+
+
+def sheet_props(armature, rig_json, pistol):
+    """The contact sheets' pistol (`pistol`, an object imported from its GLB): a function (clip
+    name, frame) putting it in the holster or in the hand as the draw's and the holster's grips
+    say, hidden in every other clip"""
+    sockets, grips = Sockets(rig_json), pistol_grips()
+
+    def place(clip, frame):
+        pistol.hide_render = clip not in grips
+        if clip not in grips:
+            return
+        grip, takes = grips[clip]
+        in_hand = frame >= grip if takes else frame < grip
+        socket = sockets.place(WEAPON_SOCKET if in_hand else HOLSTER_SOCKET, armature.pose.bones)
+        pistol.matrix_world = armature.matrix_world @ socket @ GLTF_FROM_BLENDER
+
+    return place
+
+
+def build(armature, actions, progress, rig_json):
+    """The gap clips, in the table's order (p381 Phase 5; the upper-body ones, p386): `actions` the
+    library's SOURCES by name, `rig_json` the UAL rigs' rig JSON (its sockets: the pistol's);
     returns the new actions and each one's check"""
-    rig = Rig(armature, actions, progress, bones=UPPER_ARMS + GROUND_PLACE_BONES)
+    rig = Rig(armature, actions, progress, bones=UPPER_ARMS + GROUND_PLACE_BONES + PISTOL_BONES)
+    sockets = Sockets(rig_json)
     idle, walk = rig.sources["Idle_Loop"], rig.sources["Walk_Fwd_Loop"]
     jog = rig.sources["Jog_Fwd_Loop"]
     made = {
@@ -1009,10 +1290,20 @@ def build(armature, actions, progress):
     made["Tumble_Loop"] = tumble_loop(rig, log)
     made["Tumble_Start"] = tumble_start(rig, jump_air, log)
     made["GetUp_Front"] = get_up_front(rig, rig.sources["Death02"], rig.sources["Crawl_Exit"], idle)
+    pistol = rig.sources["Pistol_Idle_Loop"]
+    grips = pistol_grips()
+    draw = pistol_draw(rig, idle, pistol, sockets, PISTOL_DRAW)
+    made["Pistol_Draw"] = (draw, {"joins": [(idle.name, 0), (pistol.name, 0)], "grip": grips["Pistol_Draw"][0]})
+    holster = pistol_draw(rig, idle, pistol, sockets, PISTOL_HOLSTER)[::-1]
+    made["Pistol_Holster"] = (holster, {"joins": [(pistol.name, 0), (idle.name, 0)], "grip": grips["Pistol_Holster"][0]})
+    made["Idle_Carry_Loop"] = idle_carry(rig, idle, rig.sources["Walk_Carry_Loop"])
     clips, report = [], {}
     for name, (frames, info) in made.items():
         action = rig.bake(name, frames)
         report[action.name] = check(rig, action, info["joins"])
+        if "grip" in info:
+            report[action.name]["gripFrame"] = info["grip"]
+            report[action.name]["gripOffMmDeg"] = grip_offset(rig, action, info["grip"], sockets)
         progress(f"{action.name}: { {k: v for k, v in report[action.name].items() if not k.endswith('sMs')} }")
         clips.append(action)
     return clips, report
