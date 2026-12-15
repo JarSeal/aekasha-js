@@ -7,9 +7,10 @@
  * bones and a clip set's clips, markers, notifies and contacts are checked against its skeleton and
  * clips.
  * The scene pass writes the graphs and clip sets a scene lists (its characters' appended by
- * `sceneCharacters.ts`) in place of their ids, appends the sets' imports to `importedAssets`, and
- * writes `rigs`: the rig of each import the scene then lists, when its graphs' masks or pose
- * modifiers or its sets' notifies name a role.
+ * `sceneCharacters.ts`) as their ids each once, appends the sets' imports to `importedAssets`, and
+ * writes `rigs`: the ids of the rig of each import the scene then lists, when its graphs' masks or
+ * pose modifiers or its sets' notifies name a role. The definitions are the data's tables by id,
+ * once each however many scenes list them (`selectAnimationTables`, p385 Phase 5).
  */
 import {
   type AnimGraphAsset,
@@ -18,7 +19,6 @@ import {
   type RigAsset,
   type SceneAnimGraphDef,
   type SceneClipSetDef,
-  type SceneRigDef,
   AnimGraphAssetSchema,
   ClipSetAssetSchema,
   RigAssetSchema,
@@ -35,6 +35,7 @@ import {
   type TakenIds,
 } from './context';
 import { getIdFromFileName } from './gatheredJson';
+import { selectAnimationTables, type AnimationTables } from './output';
 import type { SceneRun } from './sceneAssets';
 
 /** The bone roles, for a notify's `bone` that names one */
@@ -317,8 +318,8 @@ export const readAnimationAssets = (ctx: GatherContext, reg: Registries, taken: 
   });
 };
 
-/** An asset as a scene's data holds it: production drops its file, name and description (the
- * debug views' and the dev index's) */
+/** An asset as the data holds it: production drops its file, name and description (the debug
+ * views' and the dev index's) */
 const toSceneData = <T extends { __sourcePath?: string; name?: string; description?: string }>(
   ctx: GatherContext,
   asset: T
@@ -334,18 +335,18 @@ const appendListed = (scene: SceneRun['scene'], key: 'importedAssets', id: strin
   if (!list.includes(id)) scene[key] = [...list, id] as never;
 };
 
-/** The scene's graphs, each once, in place of their ids */
-const resolveGraphs = ({ ctx, reg, scene, reportUnknownId }: SceneRun) => {
+/** The scene's graphs, their ids each once (the definitions are the data's `animGraphs`) */
+const resolveGraphs = ({ reg, scene, reportUnknownId }: SceneRun) => {
   if (!Array.isArray(scene.animGraphs)) return [];
-  const defs: SceneAnimGraphDef[] = [];
-  for (const graphId of new Set(scene.animGraphs)) {
+  const graphs: SceneAnimGraphDef[] = [];
+  const ids = [...new Set(scene.animGraphs)];
+  for (const graphId of ids) {
     const graph = reg.animGraphs[graphId];
-    if (graph) defs.push(toSceneData(ctx, graph));
+    if (graph) graphs.push(graph);
     else reportUnknownId('animation graph', graphId);
   }
-  // The generated data's shape: the definitions in place of the ids
-  scene.animGraphs = defs as unknown as string[];
-  return defs;
+  scene.animGraphs = ids;
+  return graphs;
 };
 
 /**
@@ -363,44 +364,60 @@ export const getClipSetNotifyRoles = (set: Pick<ClipSetAsset, 'clips'>) => [
   ),
 ];
 
-/** The scene's clip sets, each once, in place of their ids, their imports appended */
-const resolveClipSets = ({ ctx, reg, scene, reportUnknownId }: SceneRun) => {
+/** The scene's clip sets, their ids each once (the definitions are the data's `clipSets`), their
+ * imports appended */
+const resolveClipSets = ({ reg, scene, reportUnknownId }: SceneRun) => {
   if (!Array.isArray(scene.clipSets)) return [];
-  const defs: SceneClipSetDef[] = [];
-  for (const setId of new Set(scene.clipSets)) {
+  const sets: SceneClipSetDef[] = [];
+  const ids = [...new Set(scene.clipSets)];
+  for (const setId of ids) {
     const set = reg.clipSets[setId];
     if (!set) {
       reportUnknownId('clip set', setId);
       continue;
     }
-    defs.push(toSceneData(ctx, set));
+    sets.push(set);
     for (const importId of getClipSetImportIds(set))
       appendListed(scene, 'importedAssets', importId);
   }
-  scene.clipSets = defs as unknown as string[];
-  return defs;
+  scene.clipSets = ids;
+  return sets;
 };
 
-/** The rig of each import the scene lists, once each */
-const resolveRigs = ({ ctx, reg, scene }: SceneRun) => {
-  const rigs: SceneRigDef[] = [];
+/** The id of the rig of each import the scene lists, once each (the rigs are the data's `rigs`) */
+const resolveRigs = ({ reg, scene }: SceneRun) => {
+  const rigIds: string[] = [];
   for (const entry of scene.importedAssets ?? []) {
     const importId = typeof entry === 'string' ? entry : entry.id;
     const rigId = importId === undefined ? undefined : reg.rigsByImport[importId];
-    if (rigId && !rigs.some((rig) => rig.id === rigId)) {
-      rigs.push(toSceneData(ctx, reg.rigs[rigId]));
-    }
+    if (rigId && !rigIds.includes(rigId)) rigIds.push(rigId);
   }
-  if (rigs.length) (scene as { rigs?: SceneRigDef[] }).rigs = rigs;
+  if (rigIds.length) (scene as { rigs?: string[] }).rigs = rigIds;
 };
 
 /**
- * The scene pass (after the characters, before the imports): the graphs and clip sets the scene
- * lists, each once, in place of their ids (an unknown id fails the gather), the sets' imports
- * appended to `importedAssets`, and, when one of its graphs names a Bone mask role or has a pose
- * modifier or one of its sets' notifies a bone by role, `rigs`: the rig of each import the scene then lists. Not
- * otherwise: the data is in the first download, and a graph without a role reads none (a code
- * graph's role masks in a scene without one take their `roles` from the code).
+ * A production build's animation tables: what its scenes list, without the debug fields
+ * (`toSceneData`).
+ * @internal
+ */
+export const getProductionAnimationTables = (
+  ctx: GatherContext,
+  reg: Pick<Registries, 'animGraphs' | 'clipSets' | 'rigs'>,
+  scenes: Record<string, unknown>
+) =>
+  selectAnimationTables({
+    scenes,
+    tables: reg as AnimationTables,
+    prepare: (def) => toSceneData(ctx, def),
+  });
+
+/**
+ * The scene pass (after the characters, before the imports): the ids of the graphs and clip sets
+ * the scene lists, each once (an unknown id fails the gather), the sets' imports appended to
+ * `importedAssets`, and, when one of its graphs names a Bone mask role or has a pose modifier or
+ * one of its sets' notifies a bone by role, `rigs`: the ids of the rig of each import the scene
+ * then lists. Not otherwise: the data is in the first download, and a graph without a role reads
+ * none (a code graph's role masks in a scene without one take their `roles` from the code).
  */
 export const resolveSceneAnimation = (run: SceneRun) => {
   const graphs = resolveGraphs(run);

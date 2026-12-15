@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-5 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p386_upper-body-overlays.md (shares its branch and graph)
@@ -1939,7 +1939,7 @@ As built (section 6, 2026-12-13):
   locks' `maxDistance` default and the toolkit graph's lock weight with the contacts and
   `FOOT_LOCK` in Phase 6; its Facts table's `groundGap` line holds as written.
 
-### Phase 5: The gym's player and the Character example
+### Phase 5: The gym's player and the Character example — done
 
 1. A character asset for the mannequin (`src/app/characters/`) with the graph; the gym's player
    switched to it (its beaked capsule kept as an option for comparison); the top-down scene's and
@@ -1988,16 +1988,91 @@ As built (section 1, 2026-12-15):
   place on A; `crouchEnter` → `crouchIdle` → `crouchMove` and back to the loop; a jump. The visual
   stands on the ground, on the ramp stairs' treads and crouched in the crouch, and casts its shadow.
   No page errors.
-- **The warning it shows** (from Phase 4's data, the showcase too): "the clip `Crouch_Idle_Loop` …
-  in the sync group `feet`: it has no markers". `crouchMove`'s centre point is synced on `feet` and
-  an idle has no plants, so it plays as one cycle.
-- **Not yet:** the top-down scene and the course keep their capsules (L17: after a look).
-- **`yarn sbp`:** the gym's copy of the graph and its clip set is +6.4 KiB gzip in the first
-  download (`app` 49.1 → 55.7 KiB), over three budgets (initial 460.7 against 456, `assets/index.js`
-  456.0 against 451, `app` 55.7 against 50). A scene's data holds its graphs and clip sets resolved,
-  and every scene's data is in the first download, so each scene on the toolkit graph pays it again
-  (section 2's example would too). Open: raise the budgets, or keep one copy of a graph and a clip
-  set in the production data that the scenes name by id.
+- **The warning it showed** (from Phase 4's data, the showcase too): "the clip `Crouch_Idle_Loop` …
+  in the sync group `feet`: it has no markers", at every attach. `crouchMove`'s centre point is
+  synced on `feet` and an idle has no plants, so it played as one cycle over its length. The build
+  table's slots take `syncMarkers` now (markers with no plant: no notify), and `crouchIdle` has
+  `footL` 0 and `footR` 1.467 (half its 2.933 s): the same cycle, no warning, no footstep.
+- **The top-down scene and the course keep their capsules** (the user, 2026-12-15): the gym shows
+  the animated player, and the capsule stays those scenes' controller visual.
+- **`yarn sbp` found the data's cost:** the gym's copy of the graph and its clip set was +6.4 KiB
+  gzip in the first download (`app` 49.1 → 55.7 KiB), over three budgets (initial 460.7 against
+  456, `assets/index.js` 456.0 against 451, `app` 55.7 against 50). A scene's data held its graphs,
+  clip sets and rigs resolved, and every scene's data is in the first download, so each scene on
+  the toolkit graph paid it again. Hence L39.
+
+- **L39. One copy of each graph, clip set and rig in the data** (the user, 2026-12-15; engine
+  minor):
+  - **A scene's data lists ids:** `SceneData.animGraphs`, `clipSets` and `rigs` are `string[]`,
+    each once (the gather's scene pass, `resolveSceneAnimation`), still what that scene uses.
+  - **The definitions are the data's tables by id:** the top-level `animGraphs`, `clipSets` and
+    `rigs`. A production build's hold what its shipped scenes list, without `name`, `description`
+    and `__sourcePath` (`getProductionAnimationTables`); an embed profile's what its scenes list
+    (`selectAnimationTables` in `devTools/gather/output.ts`, from `selectProfileOutput`); the
+    development data's are the registries it had already.
+  - **The runtime** (`AnimGraphSceneData.ts`) finds an id in the tables only when the loading or
+    current scene lists it, so a missing id warns with the list to add it to, as before.
+  - **`getSceneAnimGraph(id)`** (on `aekasha/animation`): the definition the same way, undefined
+    without. The showcase's graph row read the scene's data for the graph it derives its copies
+    from, and reads it there now.
+  - **Measured:** every budget within, initial 453.7 KiB (`app` 48.5 KiB: below its 49.1 before the
+    gym's player, the showcase's copy shared too); the gym's chunk +0.2 kB (the attach).
+  - **Tests:** `devTools/gather/animation.test.ts` (the ids, a second scene sharing the tables, an
+    unlisted graph left out of production), `output.test.ts` (a profile's tables),
+    `AnimationSceneSpawn.test.ts` (an id in the tables the scene doesn't list), and
+    `AnimationSceneCharacters.test.ts` and `AnimationPlayer.test.ts` on the new shape.
+  - **`yarn verify:scenes --only animationShowcase,exampleEvents,thirdPersonGymScene`:** 64 passed,
+    nothing re-recorded.
+  - **Docs:** the Animation CLAUDE.md (The data assets, the entry's list, the toolkit set's
+    `crouchIdle`) and the gather CLAUDE.md. The Hub's Animation page gets `getSceneAnimGraph` in
+    Phase 6.
+- **`yarn verify:baselines`:** the gym's chunk +0.2 kB and `aekasha/animation`'s
+  `getSceneAnimGraph` recorded; no debug code in the production build or the embeds.
+
+As built (section 2, 2026-12-15):
+
+- **The load:** in the scene's JSON (L7's fallback). The import path loads every import a scene's
+  data lists at its load, and none named in the data but loaded later, so the example lists
+  `aekashaMannequin`, `humanoidLocomotion` (graph and clip set) and `mannequinVertexColors`. Its
+  load fetches the mannequin (28.6 kB) and the clip libraries (1.23 MB and 0.49 MB) with the capsule
+  shown; the graph's runtime and the spawn's evaluators are lazy chunks as ever. The data is ids
+  (L39): nothing in the first download. Imports on demand (a scene's data naming an import that its
+  load leaves to a later call) is a follow-up.
+- **One controller, two visuals** (`exampleCharacter.ts`):
+  - `createMannequinAsync(root, character)`: the import spawned with `group` (app id
+    `exampleCharacterMannequin`, casting and receiving shadows), the group hidden and put in the
+    visual's root beside the capsule (`root.add`: an import's grouped pieces nest the same way),
+    then `setAnimationGraphAsync(…, 'humanoidLocomotion', { clipSets, character })`, the mount
+    derived from the default 1.6 m capsule.
+  - **The hidden look costs nothing:** the capsule's `followCrouchPose` returns while the capsule
+    is hidden (its last blend kept, so it catches up on the first shown frame), and the
+    mannequin's graph doesn't run while its group is hidden (the update gate) and settles from the
+    character's state when shown.
+  - Written after the regions the Hub shows (`character-visual`, `dynamic-character`); only
+    `crouch-pose` changed, by the skip and its doc's "while the capsule is shown". The new code
+    gets its `#region`s with the walkthrough in Phase 6.
+- **The switch** (`createLookSwitch`): the kit's `createSegmentedControl` ("Look": Capsule,
+  Mannequin) in a row under the HUD panel's text (`pointerEvents: 'auto'`, the kit's dark theme),
+  and the input map's `look` action (V) through `onPressed`, calling the field's `setValue`, so the
+  key and the pointer take one path (its `onChange`). The help line adds "V: the look".
+  `?exampleCharacterLook=mannequin` starts with the mannequin.
+- **Found in the browser, beyond the plan:** after a click on the switch the focus stayed on its
+  radio, and the arrows (the move keys too) went to the radio and flipped the look, the character
+  standing; W A S D still moved it. A pick with the pointer now blurs the switch once its click is
+  done (`pointerup`, then a frame), so the keys are the game's again; a switch reached with Tab
+  keeps the focus and its arrows.
+- **The look** (the throwaway page script in the Windows Chrome on WebGPU): V and a click switch
+  the looks; the mannequin's idle, a jog start, the loop, a stop, the crouch enter, idle and walk,
+  and back to the capsule where the body is. No page errors.
+- **The scene runner** (`scenes.config.ts`' `exampleCharacter`, new): the plain run first, against
+  the old baseline (recorded at `2505845c`): the path hash `48892fe7` and the snapshot unchanged,
+  and one system added, `characterStepEventSystem`, which p379 Phase 2 registers for every world
+  (the baseline predates it, nothing had run the example since). Then the variants `capsule` (no
+  params) and `mannequin` (`exampleCharacterLook=mannequin`), recorded: the capsule's snapshot is
+  the old baseline's to the byte, both looks' path hash is `48892fe7`.
+- **The Hub image** stays: the first frame is the capsule's.
+- **Docs:** the Animation CLAUDE.md's toolkit graph line (its users), the character CLAUDE.md's
+  crouch line (the example's follower while the capsule is shown).
 
 ### Phase 6: Hub
 
@@ -2013,6 +2088,9 @@ drift's height (section 4); `getAnimFootLock` (section 6); the toolkit graph's c
 ground ahead, its modifiers' weights and the crouch walk's gate; the Facts `wantsCrouch`,
 `groundGap`, `fallSpeed`, `timeToGround`, `impactSpeed` and `tumbleSpeed` (the Facts table has
 them).
+
+From Phase 5: `getSceneAnimGraph` and the data's one copy of each graph, clip set and rig (L39:
+what a second scene on the same graph costs).
 
 ### Phase 7: Versions
 

@@ -30,6 +30,7 @@ import { setTextureSetGeneratorLoaders } from './gather/textureSets';
 import { buildDevIndex } from './gather/devIndex';
 import { DEV_INDEX_KEY } from '../src/_engine/debug/DevFilesProtocol';
 import { getAppInputMaps, writeInputMapsDeclaration } from './gather/inputMaps';
+import { getProductionAnimationTables } from './gather/animation';
 import { collectFontChars, reportStaleFonts, toSceneFont, writeFontCharsets } from './gather/fonts';
 import { ROOT, SRC_DIR } from './paths';
 import { checkSbpProfiles, type SbpProfile } from './sbp/config';
@@ -109,11 +110,11 @@ const runGather = (ctx: GatherContext, opts: GatherOptions, outDir: string): Gat
   const appInputMaps = getAppInputMaps(ctx, reg);
   const appWide = appInputMaps.length ? { appInputMaps } : {};
 
-  // The app's output (a production build's the scenes and the app's input maps), then each embed
-  // profile's
+  // The app's output (a production build's the scenes, the app's input maps and the animation
+  // tables the scenes list), then each embed profile's
   const appOutput: GeneratedOutput = {
     json: isProduction
-      ? { scenes, ...appWide }
+      ? { scenes, ...appWide, ...getProductionAnimationTables(ctx, reg, scenes) }
       : {
           scenes,
           ...appWide,
@@ -146,7 +147,8 @@ const runGather = (ctx: GatherContext, opts: GatherOptions, outDir: string): Gat
           // file there (p846 D4)
           characters: reg.characters,
           // Each file's with its `__sourcePath` (p384 G18): the debugger's views and p387's
-          // editor; the runtime resolves ids in the scene's own lists only
+          // editor; the runtime's tables too, an id resolving only when the scene lists it
+          // (production holds the listed ones, p385 Phase 5)
           animGraphs: reg.animGraphs,
           clipSets: reg.clipSets,
           rigs: reg.rigs,

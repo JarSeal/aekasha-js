@@ -35,6 +35,7 @@ declare module 'aekasha' {
       jump: { type: 'BUTTON' };
       run: { type: 'BUTTON' };
       crouch: { type: 'BUTTON' };
+      look: { type: 'BUTTON' };
     };
     exampleGameHud: {
       interact: { type: 'BUTTON' };

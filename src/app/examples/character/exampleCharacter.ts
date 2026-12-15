@@ -5,22 +5,31 @@ import {
   createMeshEntity,
   ECSSystemStage,
   existsOrThrow,
+  getActionMap,
   getCameraByAppId,
   getECSWorld,
   getGroupByAppId,
   getMeshByAppId,
   registerOnSceneExit,
+  spawnImportedAsset,
 } from 'aekasha';
+import { setAnimationGraphAsync } from 'aekasha/animation';
 import { createDynamicCharacter } from 'aekasha/character';
-import type { CharacterCrouchPose, DynamicCharacterController } from 'aekasha/character';
+import type {
+  CharacterCrouchPose,
+  CharacterObject,
+  DynamicCharacterController,
+} from 'aekasha/character';
 import { createPhysicsEntity } from 'aekasha/physics';
 import { createFollowObjectCameraRig } from 'aekasha/toolkit/ecs';
+import { createSegmentedControl } from 'aekasha/ui';
 import { createExampleHud } from '../exampleHud';
 
 const SCENE_ID = 'exampleCharacter';
 const CHARACTER_ID = 'exampleCharacterPlayer';
 const CAMERA_RIG_ID = 'exampleCharacterCam';
 const CROUCH_POSE_SYSTEM_ID = 'exampleCharacterCrouchPose';
+const MANNEQUIN_APP_ID = 'exampleCharacterMannequin';
 /** Where the character starts: the ground's top is at y = 0, the capsule's centre 0.8 above it */
 const SPAWN = { x: 0, y: 1, z: 3 };
 
@@ -207,8 +216,8 @@ const _pose: CharacterCrouchPose = {
 const _turnedPivot = new THREE.Vector3();
 
 /** Leans the capsule mesh as the controller leans the collider: the body plan's crouch pose at
- * the controller's `crouchBlend`, set on every frame the blend has changed, before the frame's
- * poses are read (the camera rig's included) */
+ * the controller's `crouchBlend`, set on every frame the blend has changed while the capsule is
+ * shown, before the frame's poses are read (the camera rig's included) */
 const followCrouchPose = (capsule: THREE.Object3D, controller: DynamicCharacterController) => {
   const { body, dims } = controller.probes;
   let shownBlend = 0;
@@ -218,7 +227,7 @@ const followCrouchPose = (capsule: THREE.Object3D, controller: DynamicCharacterC
     CROUCH_POSE_SYSTEM_ID,
     () => {
       const blend = controller.state.crouchBlend;
-      if (blend === shownBlend) return;
+      if (blend === shownBlend || !capsule.visible) return;
       shownBlend = blend;
       const pose = body.getCrouchPose?.(dims, blend, _pose);
       if (!pose) return;
@@ -238,6 +247,87 @@ const followCrouchPose = (capsule: THREE.Object3D, controller: DynamicCharacterC
   registerOnSceneExit(SCENE_ID, () => world.removeSystem(CROUCH_POSE_SYSTEM_ID));
 };
 // #endregion crouch-pose
+
+/** The character's two looks: the capsule (the default) and the mannequin */
+type Look = 'CAPSULE' | 'MANNEQUIN';
+
+/**
+ * The character's second look: the Ækasha mannequin (the toolkit's, which the scene JSON lists
+ * with the toolkit's locomotion graph and its clip set) in the visual's root beside the capsule,
+ * hidden until it's picked. Its pieces are a group, the animated instance's root, which the body
+ * moves through the visual's root. On the graph the character's state fills its Facts, and it
+ * stands on the body: down half the capsule's height, turned to its +x, scaled to its 1.6 m.
+ */
+const createMannequinAsync = async (root: THREE.Object3D, character: CharacterObject) => {
+  const { groupEntityId } = await spawnImportedAsset('aekashaMannequin', {
+    group: true,
+    material: 'mannequinVertexColors',
+    castShadow: true,
+    receiveShadow: true,
+    entityOpts: { appId: MANNEQUIN_APP_ID },
+  });
+  const mannequin = existsOrThrow(getGroupByAppId(MANNEQUIN_APP_ID), 'No mannequin');
+  mannequin.visible = false;
+  root.add(mannequin);
+  await setAnimationGraphAsync(
+    existsOrThrow(groupEntityId, 'No mannequin entity'),
+    'humanoidLocomotion',
+    { clipSets: { locomotion: 'humanoidLocomotion' }, character }
+  );
+  return mannequin;
+};
+
+/**
+ * The look's switch in the HUD panel, and its key (V, the input map's `look`): shows one look and
+ * hides the other. The body, the brain and the camera never change, so a switch mid-walk keeps
+ * the path. A hidden look costs nothing: the capsule's crouch pose isn't followed, the mannequin's
+ * graph doesn't run, and shown again it starts from the character's state as it is then.
+ */
+const createLookSwitch = (
+  looks: { [look in Look]: THREE.Object3D },
+  hud: ReturnType<typeof createExampleHud>
+) => {
+  const show = (look: Look) => {
+    looks.CAPSULE.visible = look === 'CAPSULE';
+    looks.MANNEQUIN.visible = look === 'MANNEQUIN';
+  };
+  // ?exampleCharacterLook=mannequin starts with the mannequin
+  const isMannequin =
+    new URLSearchParams(window.location.search).get('exampleCharacterLook') === 'mannequin';
+  const settings: { look: Look } = { look: isMannequin ? 'MANNEQUIN' : 'CAPSULE' };
+  show(settings.look);
+  const lookSwitch = createSegmentedControl<Look>({
+    label: 'Look',
+    target: settings,
+    key: 'look',
+    options: [
+      { value: 'CAPSULE', label: 'Capsule' },
+      { value: 'MANNEQUIN', label: 'Mannequin' },
+    ],
+    onChange: show,
+  });
+  // The panel takes no pointer: its row does. The kit's dark theme, as the panel is dark
+  const row = hud.add({
+    style: { display: 'flex', justifyContent: 'center', marginTop: '6px', pointerEvents: 'auto' },
+    attr: { 'data-aek-theme': 'dark' },
+  });
+  row.add(lookSwitch.cmp);
+  // A pick with the pointer gives the keys back to the game once its click is done: the focus
+  // left on the switch would take the arrows (they pick a segment), which move the character. A
+  // switch reached with Tab keeps the focus, and its arrows
+  const { elem } = row;
+  elem.addEventListener('pointerup', () =>
+    requestAnimationFrame(() => {
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && elem.contains(focused)) focused.blur();
+    })
+  );
+  // The input map's `look`, at the key's event
+  existsOrThrow(getActionMap('exampleCharacterPlayer'), 'No example input map').onPressed(
+    'look',
+    () => lookSwitch.setValue(settings.look === 'CAPSULE' ? 'MANNEQUIN' : 'CAPSULE')
+  );
+};
 
 export const scene = async () => {
   await createLevel();
@@ -296,5 +386,11 @@ export const scene = async () => {
   });
   // #endregion follow-camera
 
-  createExampleHud('W A S D or the arrows: move · Space: jump · Shift (hold): run · C: crouch');
+  const mannequin = await createMannequinAsync(visual.root, character);
+  createLookSwitch(
+    { CAPSULE: visual.capsule, MANNEQUIN: mannequin },
+    createExampleHud(
+      'W A S D or the arrows: move · Space: jump · Shift (hold): run · C: crouch · V: the look'
+    )
+  );
 };

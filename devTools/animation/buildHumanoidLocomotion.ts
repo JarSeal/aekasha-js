@@ -34,11 +34,13 @@ type Plant = readonly ['footL' | 'footR', number];
 type Contact = readonly ['footL' | 'footR', number, number];
 
 /** A slot's clip: its name in the library (`gap`: in the gap clips), its plants, its contacts, and
- * its variants' weight */
+ * its variants' weight; `syncMarkers` are markers without a plant (no notify): a clip that doesn't
+ * step in a synced blend space, its cycle over its length */
 type SlotClip = {
   readonly name: string;
   readonly gap?: boolean;
   readonly plants?: readonly Plant[];
+  readonly syncMarkers?: readonly Plant[];
   readonly contacts?: readonly Contact[];
   readonly weight?: number;
 };
@@ -683,6 +685,12 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
   },
   crouchIdle: {
     name: 'Crouch_Idle_Loop',
+    // crouchMove's centre, synced on `feet`: a cycle over its length, which it played as without
+    // markers (warned at every attach, p385 Phase 5), and no footstep
+    syncMarkers: [
+      ['footL', 0],
+      ['footR', 1.467],
+    ],
     contacts: [
       ['footL', 0, 2.933],
       ['footR', 0, 2.933],
@@ -852,11 +860,14 @@ const FOOT_ROLE = { footL: 'LEFT_FOOT', footR: 'RIGHT_FOOT' } as const;
 /** A notify is told for the AnimState in front of a crossfade only */
 const NOTIFY_MIN_WEIGHT = 0.5;
 
-const toClip = ({ name, gap, plants, contacts }: SlotClip, library: Library) => {
+const toClip = ({ name, gap, plants, syncMarkers, contacts }: SlotClip, library: Library) => {
   const clip = gap ? { importId: library.gapImportId, name } : name;
-  if (!plants && !contacts) return clip;
+  if (!plants && !syncMarkers && !contacts) return clip;
   return {
     clip,
+    ...(syncMarkers && {
+      markers: syncMarkers.map(([marker, time]) => ({ name: marker, time })),
+    }),
     ...(plants && {
       markers: plants.map(([marker, time]) => ({ name: marker, time })),
       notifies: plants.map(([marker, time]) => ({

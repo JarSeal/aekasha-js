@@ -10,6 +10,11 @@
       "type": "BUTTON",
       "name": "Crouch",
       "description": "A press switches crouching on or off."
+    },
+    "look": {
+      "type": "BUTTON",
+      "name": "Switch the look",
+      "description": "Shows the mannequin in place of the capsule, or the capsule again."
     }
   },
   "bindings": {
@@ -25,6 +30,7 @@
     ],
     "jump": [{ "device": "KEYBOARD", "keys": [" "] }],
     "run": [{ "device": "KEYBOARD", "keys": ["Shift"] }],
-    "crouch": [{ "device": "KEYBOARD", "keys": ["c"] }]
+    "crouch": [{ "device": "KEYBOARD", "keys": ["c"] }],
+    "look": [{ "device": "KEYBOARD", "keys": ["v"] }]
   }
 }

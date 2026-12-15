@@ -386,7 +386,7 @@ export const scene = async () => {
     scheduled: [],
     removers: [],
     onClipEvent: new Map(),
-    graphRow: createGraphRow(ANIMATION_SHOWCASE_SCENE_ID),
+    graphRow: createGraphRow(),
     locomotionLabels: [],
   };
   const schedule: Schedule = (delaySeconds, fn) => {

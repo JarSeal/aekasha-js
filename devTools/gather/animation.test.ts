@@ -252,22 +252,20 @@ const FILES = {
 };
 
 describe('the gather', () => {
-  it('writes a character’s graph and sets into its scene once, their imports and the rig', () => {
+  it('lists a character’s graph and sets in its scene once, their imports and the rig', () => {
     const { isGathered, json, errors } = gather(FILES);
     expect(errors).toBe('');
     expect(isGathered).toBe(true);
     const scene = json!.scenes.a;
-    expect((scene.animGraphs as { id: string }[]).map(({ id }) => id)).toEqual(['walkRun']);
+    expect(scene.animGraphs).toEqual(['walkRun']);
     // The scene's own set first, then the character's (the listed one once)
-    expect((scene.clipSets as { id: string }[]).map(({ id }) => id)).toEqual(['tired', 'base']);
+    expect(scene.clipSets).toEqual(['tired', 'base']);
     expect((scene.importedAssets as { id: string }[]).map(({ id }) => id).sort()).toEqual([
       'extra',
       'library',
       'mannequin',
     ]);
-    expect(scene.rigs).toEqual([
-      expect.objectContaining({ id: 'mannequin', importedAsset: 'mannequin' }),
-    ]);
+    expect(scene.rigs).toEqual(['mannequin']);
     expect(scene.__features).toContain('animation');
     expect((scene.characters as { animation: unknown }[])[0].animation).toEqual({
       graph: 'walkRun',
@@ -308,7 +306,7 @@ describe('the gather', () => {
       },
     });
     expect(errors).toBe('');
-    expect(json!.scenes.a.rigs).toEqual([expect.objectContaining({ id: 'mannequin' })]);
+    expect(json!.scenes.a.rigs).toEqual(['mannequin']);
   });
 
   it('keeps each file in the development data and the dev index, and neither in production', () => {
@@ -324,12 +322,31 @@ describe('the gather', () => {
       expect.objectContaining({ type: 'clipSet', id: 'tired' }),
       expect.objectContaining({ type: 'animGraph', id: 'walkRun', name: 'Walk and run' }),
     ]);
-    const production = gather(FILES, { isProduction: true }).json!;
-    expect(production).not.toHaveProperty('animGraphs');
-    // Nor the file, the name and the description (the debug views')
+    // Production: the definitions the scenes list, once however many list them, without the
+    // file, the name and the description (the debug views')
+    const production = gather(
+      {
+        ...FILES,
+        'app/scenes/b/b.ts': SCENE_FILE['app/scenes/a/a.ts'],
+        'app/scenes/b/b.scene.json': {
+          id: 'b',
+          sceneFile: 'scenes/b/b.ts',
+          animGraphs: ['walkRun'],
+          clipSets: ['base'],
+        },
+        'app/animation/unused.animGraph.json': GRAPH,
+      },
+      { isProduction: true }
+    ).json!;
+    expect(production.scenes.b.animGraphs).toEqual(['walkRun']);
+    expect(Object.keys(production.animGraphs!)).toEqual(['walkRun']);
+    expect(Object.keys(production.clipSets!)).toEqual(['base', 'tired']);
+    expect(Object.keys(production.rigs!)).toEqual(['mannequin']);
     for (const key of ['__sourcePath', 'name', 'description']) {
-      expect((production.scenes.a.animGraphs as object[])[0]).not.toHaveProperty(key);
+      expect(production.animGraphs!.walkRun).not.toHaveProperty(key);
+      expect(production.rigs!.mannequin).not.toHaveProperty(key);
     }
+    expect(production).not.toHaveProperty('__index');
   });
 
   it('fails on a graph’s compile problem, a second rig of an import and an unknown id', () => {

@@ -473,6 +473,30 @@ const setCheckedFact = (
 };
 
 /**
+ * An animation graph of the gathered data by its id (an `*.animGraph.json`'s), as
+ * {@link setAnimationGraphAsync} finds an id: listed by the loading scene (while its code and hooks
+ * run), else by the current one. The same object on every call, so a graph derived from it can be
+ * cached by it.
+ * @returns the definition, or undefined when the scene doesn't list the id (its `animGraphs`, or
+ *   a character's `animation`)
+ * @example
+ * ```ts
+ * import { getSceneAnimGraph, setAnimationGraphAsync } from 'aekasha/animation';
+ *
+ * // The JSON's graph with a slower walk, for one character
+ * const graph = getSceneAnimGraph('walkRun');
+ * if (graph) {
+ *   const slow = { ...graph, layers: graph.layers.map((layer) => ({ ...layer })) };
+ *   await setAnimationGraphAsync(entityId, slow, { clipSets: { base: 'walkRunBase' } });
+ * }
+ * ```
+ */
+export const getSceneAnimGraph = (id: string): AnimGraphDef | undefined => {
+  const graph = findSceneAnimGraph(id);
+  return typeof graph === 'string' ? undefined : graph;
+};
+
+/**
  * The current AnimState of a layer of the graph driving an instance: the one it's in or fading
  * into.
  * @returns its name, or undefined for an entity without a graph or a layer the graph lacks

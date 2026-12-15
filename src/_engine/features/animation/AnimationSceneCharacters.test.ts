@@ -59,20 +59,10 @@ beforeAll(async () => {
   setAnimationRuntime(graphTestRuntime);
 });
 
-/** The scene's data as the gather writes it: a character on the graph, the graph and its set */
-const SCENE = {
-  id: 'p384Graph',
-  sceneFile: 'p384Graph.ts',
-  characters: [
-    {
-      id: 'animatedMan',
-      controller: { kind: 'DYNAMIC_CHARACTER' },
-      visual: { mesh: 'animated', __imported: true },
-      animation: { graph: 'walk', clipSets: ['base'], mount: { scale: 0.5 } },
-    },
-  ],
-  animGraphs: [
-    {
+/** The data's graph and its set, by id, as the gather writes them */
+const ANIMATION_TABLES = {
+  animGraphs: {
+    walk: {
       id: 'walk',
       facts: { speed: { type: 'NUMBER' } },
       layers: [
@@ -87,8 +77,24 @@ const SCENE = {
         },
       ],
     },
+  },
+  clipSets: { base: { id: 'base', clips: { idle: 'idle', walk: 'walk' } } },
+};
+
+/** The scene's data as the gather writes it: a character on the graph, the ids it lists */
+const SCENE = {
+  id: 'p384Graph',
+  sceneFile: 'p384Graph.ts',
+  characters: [
+    {
+      id: 'animatedMan',
+      controller: { kind: 'DYNAMIC_CHARACTER' },
+      visual: { mesh: 'animated', __imported: true },
+      animation: { graph: 'walk', clipSets: ['base'], mount: { scale: 0.5 } },
+    },
   ],
-  clipSets: [{ id: 'base', clips: { idle: 'idle', walk: 'walk' } }],
+  animGraphs: ['walk'],
+  clipSets: ['base'],
 } as SceneData;
 
 /** The load's steps physics, characters and animation take part in, in its order (the animation
@@ -110,7 +116,7 @@ const loadAsync = async (sceneData: SceneData) => {
 
 test("a scene's character gets its graph, its Facts from its state once it's made", async () => {
   setAppData({
-    json: { scenes: { [SCENE.id]: SCENE } },
+    json: { scenes: { [SCENE.id]: SCENE }, ...ANIMATION_TABLES },
     sceneFiles: {},
     tslMaterialFiles: {},
     postFxFiles: {},

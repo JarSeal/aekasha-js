@@ -910,13 +910,16 @@ export const RigAssetSchema = z
 /** A rig asset JSON ({@link RigAssetSchema}). */
 export type RigAsset = z.infer<typeof RigAssetSchema>;
 
-/** A graph as a scene's data holds it, resolved by the gatherer: the asset with its id. */
+/** A graph as the gathered data holds it (its `animGraphs` table, by id; a scene's data lists the
+ * ids it uses): the asset with its id. */
 export type SceneAnimGraphDef = Omit<AnimGraphAsset, '$schema' | 'id'> & { id: string };
 
-/** A clip set as a scene's data holds it, resolved by the gatherer: the asset with its id. */
+/** A clip set as the gathered data holds it (its `clipSets` table, by id; a scene's data lists the
+ * ids it uses): the asset with its id. */
 export type SceneClipSetDef = Omit<ClipSetAsset, '$schema' | 'id'> & { id: string };
 
-/** A rig as a scene's data holds it (one per import the scene lists that has one). */
+/** A rig as the gathered data holds it (its `rigs` table, by id; a scene's data lists the ids of
+ * its imports' rigs). */
 export type SceneRigDef = Omit<RigAsset, '$schema' | 'id'> & { id: string };
 
 /** A list of ids, each once */

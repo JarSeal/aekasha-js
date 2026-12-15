@@ -565,10 +565,12 @@ describe('the clip notifies', () => {
     setAppData({
       ...previous,
       json: {
-        scenes: {
-          a: {
-            id: 'a',
-            rigs: [{ id: 'characterRig', importedAsset: 'character', roles: { LEFT_FOOT: 'arm' } }],
+        scenes: { a: { id: 'a', rigs: ['characterRig'] } },
+        rigs: {
+          characterRig: {
+            id: 'characterRig',
+            importedAsset: 'character',
+            roles: { LEFT_FOOT: 'arm' },
           },
         },
       },

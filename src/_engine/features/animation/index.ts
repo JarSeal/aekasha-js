@@ -39,6 +39,7 @@ export {
   getAnimStatePart,
   getAnimTilt,
   getAnimYawDrift,
+  getSceneAnimGraph,
   setAnimationClipSet,
   setAnimationFact,
   setAnimationGraphAsync,

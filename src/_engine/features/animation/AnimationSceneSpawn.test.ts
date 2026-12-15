@@ -8,7 +8,12 @@ import type { CharacterObject } from '../character/CharacterTypes';
 import { attachSceneCharacterGraphsAsync } from './AnimationSceneSpawn';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from './AnimationSystem';
 import type { AnimationData } from './AnimationTypes';
-import { getAnimState, setAnimationClipSet, setAnimationGraphAsync } from './graph/AnimGraphApi';
+import {
+  getAnimState,
+  getSceneAnimGraph,
+  setAnimationClipSet,
+  setAnimationGraphAsync,
+} from './graph/AnimGraphApi';
 import type { AnimGraphDef, ClipSetDef } from './graph/AnimGraphTypes';
 import { createGraphTestInstance, graphTestRuntime } from './graph/AnimGraphTestRig';
 import { clearClipSetMetadata } from './graph/ClipSets';
@@ -59,17 +64,27 @@ const GRAPH = {
 const BASE = { id: 'base', clips: { idle: 'idle', walk: 'walk', wave: 'wave' } };
 const RUNNING = { id: 'running', clips: { walk: 'run' } } satisfies ClipSetDef & { id: string };
 
-/** The app's data: one scene with the graph, the sets and the test character's rig */
+/** The app's data: one scene listing the graph, the sets and the test character's rig, their
+ * definitions in the data's tables by id */
 const setSceneData = (scene: Partial<SceneData> = {}) => {
   setAppData({
     json: {
       scenes: {
         a: {
           id: 'a',
-          animGraphs: [GRAPH],
-          clipSets: [BASE, RUNNING],
-          rigs: [{ id: 'characterRig', importedAsset: 'character', roles: { SPINE_1: 'spine' } }],
+          animGraphs: ['walk'],
+          clipSets: ['base', 'running'],
+          rigs: ['characterRig'],
           ...scene,
+        },
+      },
+      animGraphs: { walk: GRAPH },
+      clipSets: { base: BASE, running: RUNNING },
+      rigs: {
+        characterRig: {
+          id: 'characterRig',
+          importedAsset: 'character',
+          roles: { SPINE_1: 'spine' },
         },
       },
     },
@@ -138,6 +153,30 @@ describe('ids in the scene’s data', () => {
       false
     );
     expect(warn.mock.lastCall![0]).toContain('no scene is loading or current');
+  });
+
+  test('finds an id in the data’s tables only when the scene lists it', async () => {
+    expect(getSceneAnimGraph('walk')).toBe(GRAPH);
+    // The data has the graph and the set (another scene lists them), this scene doesn't
+    setSceneData({ animGraphs: [], clipSets: ['running'], rigs: [] });
+    expect(getSceneAnimGraph('walk')).toBeUndefined();
+    expect(await setAnimationGraphAsync(entityId, 'walk', { clipSets: { base: 'base' } })).toBe(
+      false
+    );
+    expect(warn).toHaveBeenLastCalledWith(
+      `setAnimationGraphAsync: entity ${entityId}: no animation graph "walk" in the scene "a"'s data (list it in its animGraphs).`
+    );
+    expect(await setAnimationGraphAsync(entityId, GRAPH, { clipSets: { base: 'base' } })).toBe(
+      false
+    );
+    expect(warn.mock.lastCall![0]).toContain(
+      `no clip set "base" in the scene "a"'s data (list it in its clipSets)`
+    );
+    expect(
+      await setAnimationGraphAsync(entityId, GRAPH, { clipSets: { base: BASE, mood: 'running' } })
+    ).toBe(true);
+    // No rig listed: the mask's role names no bone
+    expect([...data.graph!.layers[1].mask!]).toEqual([0, 0, 0, 0]);
   });
 
   test('given roles over the rig’s, and no rig: the role names no bone', async () => {

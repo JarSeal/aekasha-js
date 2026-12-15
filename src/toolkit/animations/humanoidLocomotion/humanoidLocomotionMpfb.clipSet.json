@@ -2295,6 +2295,16 @@
     },
     "crouchIdle": {
       "clip": "Crouch_Idle_Loop",
+      "markers": [
+        {
+          "name": "footL",
+          "time": 0
+        },
+        {
+          "name": "footR",
+          "time": 1.467
+        }
+      ],
       "contacts": [
         {
           "foot": "LEFT_FOOT",

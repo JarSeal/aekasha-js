@@ -736,6 +736,18 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
     ],
     debugger: { tabs: ['animationControls'] },
   },
+  // p385 Phase 5: the Character example's two looks of one character, the capsule (the default,
+  // its Hub image) and the mannequin on the toolkit's locomotion graph; the same body either way
+  exampleCharacter: {
+    variants: [
+      { id: 'capsule', params: {}, reason: 'The capsule, the example’s default look' },
+      {
+        id: 'mannequin',
+        params: { exampleCharacterLook: 'mannequin' },
+        reason: 'The Ækasha mannequin on the humanoidLocomotion graph (the HUD’s Look switch)',
+      },
+    ],
+  },
   // p379 Phase 4: the engine events' example. 5 s: the walker stands to 0.5 s, walks (a print per
   // foot notify), jumps at 3 s and lands about 0.7 s later, and walks again; the counts are the
   // footprints' notifies, the landing's step events and the app's own channel, one per print

@@ -1,6 +1,6 @@
-import { getGeneratedSceneData } from 'aekasha';
 import {
   getAnimState,
+  getSceneAnimGraph,
   setAnimationClipSet,
   setAnimationFact,
   setAnimationGraphAsync,
@@ -78,9 +78,9 @@ export const deriveShowcaseGraph = (
 });
 
 /** A copy's graph: the JSON's id for its own variant, else one derived from its definition */
-const getCopyGraph = (sceneId: string, variant: GraphVariant): AnimGraphDef | string => {
+const getCopyGraph = (variant: GraphVariant): AnimGraphDef | string => {
   if (variant.kind === 'INERTIALIZE' && variant.isSynced) return GRAPH_ID;
-  const graph = getGeneratedSceneData(sceneId)?.animGraphs?.find(({ id }) => id === GRAPH_ID);
+  const graph = getSceneAnimGraph(GRAPH_ID);
   if (!graph) return GRAPH_ID; // setAnimationGraphAsync warns, naming the scene's list
   let byVariant = derivedGraphs.get(graph);
   if (!byVariant) derivedGraphs.set(graph, (byVariant = new Map()));
@@ -150,7 +150,7 @@ type GraphCopy = {
  * `addCharacter` shows the JSON character (on its graph already), `step` (the frame clock) drives
  * the scripted ones once every one is attached.
  */
-export const createGraphRow = (sceneId: string) => {
+export const createGraphRow = () => {
   const copies: GraphCopy[] = [];
   let scriptedCount = 0;
   let title: TextObject | null = null;
@@ -173,7 +173,7 @@ export const createGraphRow = (sceneId: string) => {
     /** Puts the row's `index`th copy on its graph; false when it didn't take it (warned) */
     attachAsync: async (index: number, entityId: number, label: TextObject) => {
       const def = GRAPH_COPIES[index];
-      const isAttached = await setAnimationGraphAsync(entityId, getCopyGraph(sceneId, def), {
+      const isAttached = await setAnimationGraphAsync(entityId, getCopyGraph(def), {
         clipSets: { base: BASE_SET_ID },
         id: `animationShowcase_graph_${index}`,
       });

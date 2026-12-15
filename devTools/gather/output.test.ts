@@ -76,6 +76,38 @@ describe('selectProfileOutput', () => {
   });
 });
 
+describe('selectAnimationTables', () => {
+  it('gives a profile the graphs, clip sets and rigs its scenes list, once each', () => {
+    const withAnimation: GeneratedOutput = {
+      json: {
+        scenes: {
+          a: { id: 'a', animGraphs: ['walk'], clipSets: ['base', 'tired'], rigs: ['man'] },
+          b: { id: 'b', animGraphs: ['walk'], clipSets: ['base'] },
+          c: { id: 'c', animGraphs: ['other'] },
+        },
+        animGraphs: { walk: { id: 'walk' }, other: { id: 'other' } },
+        clipSets: { base: { id: 'base' }, tired: { id: 'tired' } },
+        rigs: { man: { id: 'man' } },
+      },
+      loaders: EMPTY,
+    };
+    const select = (scenes: string[]) =>
+      selectProfileOutput({
+        profile: profile(scenes),
+        app: withAnimation,
+        debugSceneIds: new Set(),
+      }).output.json;
+    expect(select(['b'])).toEqual({
+      scenes: { b: withAnimation.json.scenes.b },
+      animGraphs: { walk: { id: 'walk' } },
+      clipSets: { base: { id: 'base' } },
+    });
+    expect(Object.keys(select(['a', 'b']).clipSets as object)).toEqual(['base', 'tired']);
+    expect(select(['a', 'b']).rigs).toEqual({ man: { id: 'man' } });
+    expect(Object.keys(select(['c']))).toEqual(['scenes', 'animGraphs']);
+  });
+});
+
 describe('getEmbedProfiles', () => {
   it('leaves the app’s full-page build out', () => {
     expect(
