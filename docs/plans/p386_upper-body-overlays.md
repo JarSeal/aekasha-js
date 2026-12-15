@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md (the graph it adds layers to; one branch), _DONE_p384_animation-graph.md (Body layers, Bone masks, Clip sets, additive layers), _DONE_p381_animation-test-assets-and-rig-standard.md (the library's gun, carry and interact clips), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (aim IK and hand IK on weapons)
@@ -344,7 +344,7 @@ As built (section 4, 2026-12-15):
 - **Phase 2 waits on open questions 1 and 2** (the rifle and the missing clips, a bone socket):
   its steps are written once they're answered (done: U8-U12).
 
-### Phase 2: Stances and equipping
+### Phase 2: Stances and equipping — done
 
 The weapon in the hand (bone sockets, a pistol prop), the draw and the holster, the carries, and
 the rifle if a CC0 source holds up; every stance switched on the showcase's row on both models.
@@ -726,6 +726,30 @@ As built (section 6, 2026-12-15):
 - **Tests and docs:** `animationShowcaseStances.test.ts`; `tsc` and lint clean; the Animation
   CLAUDE.md's locomotion row (the stance clock and the items, for Phase 1's arming);
   `scenes.config.ts`' note on `locomotionArmed`.
+
+As built (section 7, 2026-12-15):
+
+- **`yarn test`:** 716 files pass (7207 tests, 1 skipped).
+- **`yarn verify:scenes --only thirdPersonGymScene,exampleCharacter`:** all 13 runs fail on one
+  line only, the system order (`APP_RENDER_SYNC: added boneSocketSystem@-0.45`, section 1's,
+  in every world; the showcase's runs failed on it in section 6). The probe hashes, the character
+  path hashes (the gym's `20deb1d7`, the example's `48892fe7`), the snapshots and the gym's
+  debugger shots pass. Recorded again (`--update`, 13 runs).
+- **`yarn verify:baselines`:** the API's additions are section 1's (`aekasha/animation` exports
+  `attachToBone`, `detachFromBone`, `AttachToBoneOptions`, `BoneSocketData`, `BoneSocketOffset`,
+  `RigSocketDef`; the rest `@internal`), the docs 100 %. The bundle: `animationShowcase.js` 8.9 →
+  11.0 kB gzip (section 6's stance clock, items and listener); the main bundle's app group 49.98
+  → 50.82 kB gzip, `generatedAppData.json` (the showcase's carry sets, the rigs' sockets, the
+  pistol, crate and lantern); the lazy chunk `AnimGraphSceneData.js` named `AnimGraphSeam.js` by
+  Rollup now (the same three modules, 1884 → 1964 B). The embeds' main files +31 B (the
+  kernel's `BONE_SOCKET` key and the stage's order), recorded with the rest; no debug code in any
+  build. Recorded (`--update`).
+- **Docs:** the Animation CLAUDE.md's toolkit graph line says there's no rifle set (U8's gate)
+  and what `RIFLE`'s slots play until an app fills them. The root CLAUDE.md's toolkit lines (the
+  pistol, the rigs' sockets, the 27 gap clips, the stance sets) were current from sections 2-4.
+  `readme.md` (not in the section's list; the root's Workflow asks for it with a new toolkit
+  asset): the Animation feature's `attachToBone` and sockets, the pistol among the models and the
+  CC0 assets, the 27 gap clips, the graph's upper body in a stance.
 
 ### Phase 3: Aim offsets
 
