@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../.schemas/clipSet.schema.json",
+  "name": "Humanoid pistol (UAL)",
+  "description": "The humanoidLocomotion graph's upper-body clips for the PISTOL stance (the Fact stance) from ualHumanoid, put on with setAnimationClipSet over humanoidLocomotion. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+  "importId": "ualHumanoid",
+  "clips": {
+    "upperIdle": "Pistol_Idle_Loop"
+  }
+}

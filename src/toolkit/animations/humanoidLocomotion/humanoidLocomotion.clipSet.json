@@ -2749,6 +2749,7 @@
           "end": 1.667
         }
       ]
-    }
+    },
+    "upperIdle": "Idle_Loop"
   }
 }

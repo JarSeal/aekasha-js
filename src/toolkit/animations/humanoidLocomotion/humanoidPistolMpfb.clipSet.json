@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../.schemas/clipSet.schema.json",
+  "name": "Humanoid pistol (MPFB human)",
+  "description": "The humanoidLocomotion graph's upper-body clips for the PISTOL stance (the Fact stance) from mpfbHumanClips, put on with setAnimationClipSet over humanoidLocomotionMpfb. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+  "importId": "mpfbHumanClips",
+  "clips": {
+    "upperIdle": "Pistol_Idle_Loop"
+  }
+}

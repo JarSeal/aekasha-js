@@ -7,7 +7,9 @@
  * human's retargeted copy, corrected by hand where noted), written as two clip sets,
  * one per library: `humanoidLocomotion.clipSet.json` (`ualHumanoid` and its gap clips: the Ækasha
  * and UAL mannequins) and `humanoidLocomotionMpfb.clipSet.json` (`mpfbHumanClips` and
- * `mpfbHumanGapClips`: the MPFB human). Each plant is a sync marker and a notify at the foot's role
+ * `mpfbHumanGapClips`: the MPFB human), and the stances' sets for the graph's upper layer (p386
+ * U5: `humanoidPistol.clipSet.json`, `humanoidPistolMpfb.clipSet.json`), which an app puts on over
+ * the library's set with `setAnimationClipSet`. Each plant is a sync marker and a notify at the foot's role
  * (`LEFT_FOOT`, `RIGHT_FOOT`), `minWeight` 0.5: the footsteps a game's sounds and decals hear on
  * `animation.notify`. Each contact (p385 L32) is a clip set's `contacts` entry at the foot's role,
  * which a `FOOT_LOCK` holds the foot over: a foot that's down, from its plant (or the clip's start)
@@ -831,6 +833,14 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 0, 1.667],
     ],
   },
+  // p386 U5: the upper layer's slots, filled for the attach (it needs a clip in every slot); the
+  // upper layer is at weight 0 unarmed, so these are never sampled
+  upperIdle: { name: 'Idle_Loop' },
+};
+
+/** The stances' sets (p386 U5): the upper layer's slots each stance fills over the base set's */
+const STANCE_SLOTS: Readonly<Record<string, Readonly<Record<string, SlotClip>>>> = {
+  pistol: { upperIdle: { name: 'Pistol_Idle_Loop' } },
 };
 
 /** The two libraries the sets are written for: their file, name, description and imports */
@@ -842,6 +852,8 @@ export const LOCOMOTION_LIBRARIES = [
       "The humanoidLocomotion graph's clips from Quaternius' Universal Animation Library (ualHumanoid) and its gap clips, for the rigs on its skeleton (the Ækasha and UAL mannequins). Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
     importId: 'ualHumanoid',
     gapImportId: 'ualHumanoid_gapClips',
+    suffix: '',
+    label: 'UAL',
   },
   {
     file: 'humanoidLocomotionMpfb.clipSet.json',
@@ -850,6 +862,8 @@ export const LOCOMOTION_LIBRARIES = [
       "The humanoidLocomotion graph's clips retargeted onto the MPFB human (mpfbHumanClips, mpfbHumanGapClips), the same slots and plants as humanoidLocomotion.clipSet.json. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
     importId: 'mpfbHumanClips',
     gapImportId: 'mpfbHumanGapClips',
+    suffix: 'Mpfb',
+    label: 'MPFB human',
   },
 ] as const;
 
@@ -908,19 +922,45 @@ export const buildLocomotionClipSet = (library: Library) => ({
 export const formatLocomotionClipSet = (library: Library) =>
   `${JSON.stringify(buildLocomotionClipSet(library), null, 2)}\n`;
 
+/** The stances' names (`STANCE_SLOTS`' keys: `pistol`) */
+export const HUMANOID_STANCES = Object.keys(STANCE_SLOTS);
+
+/** A stance's set for a library, as its JSON file holds it */
+export const buildStanceClipSet = (library: Library, stance: string) => {
+  const upper = stance.toUpperCase();
+  return {
+    $schema: '../../../../.schemas/clipSet.schema.json',
+    name: `Humanoid ${stance} (${library.label})`,
+    description: `The humanoidLocomotion graph's upper-body clips for the ${upper} stance (the Fact stance) from ${library.importId}, put on with setAnimationClipSet over ${library.file.replace('.clipSet.json', '')}. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.`,
+    importId: library.importId,
+    clips: Object.fromEntries(
+      Object.entries(STANCE_SLOTS[stance]).map(([slot, def]) => [slot, toClip(def, library)])
+    ),
+  };
+};
+
+/** Every set the script writes: its file's name and text */
+export const listHumanoidClipSetFiles = () =>
+  LOCOMOTION_LIBRARIES.flatMap((library) => [
+    { file: library.file, text: formatLocomotionClipSet(library) },
+    ...HUMANOID_STANCES.map((stance) => ({
+      file: `humanoid${stance[0].toUpperCase()}${stance.slice(1)}${library.suffix}.clipSet.json`,
+      text: `${JSON.stringify(buildStanceClipSet(library, stance), null, 2)}\n`,
+    })),
+  ]);
+
 const main = () => {
   const isCheck = process.argv.includes('--check');
   let stale = 0;
-  for (const library of LOCOMOTION_LIBRARIES) {
-    const file = path.join(HUMANOID_LOCOMOTION_DIR, library.file);
-    const text = formatLocomotionClipSet(library);
+  for (const { file: name, text } of listHumanoidClipSetFiles()) {
+    const file = path.join(HUMANOID_LOCOMOTION_DIR, name);
     if (isCheck) {
       const isSame = fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text;
       if (!isSame) stale++;
-      console.log(`${isSame ? '✓' : '✗'} ${library.file}`);
+      console.log(`${isSame ? '✓' : '✗'} ${name}`);
     } else {
       fs.mkdirSync(HUMANOID_LOCOMOTION_DIR, { recursive: true });
-      console.log(`${writeFileIfChanged(file, text) ? 'wrote' : 'unchanged'} ${library.file}`);
+      console.log(`${writeFileIfChanged(file, text) ? 'wrote' : 'unchanged'} ${name}`);
     }
   }
   if (stale) process.exitCode = 1;

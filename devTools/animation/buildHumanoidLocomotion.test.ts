@@ -5,16 +5,24 @@ import { compileAnimGraph } from '../../src/_engine/features/animation/graph/Ani
 import type { AnimGraphDef } from '../../src/_engine/features/animation/graph/AnimGraphTypes';
 import {
   buildLocomotionClipSet,
-  formatLocomotionClipSet,
+  buildStanceClipSet,
   HUMANOID_LOCOMOTION_DIR,
+  HUMANOID_STANCES,
+  listHumanoidClipSetFiles,
   LOCOMOTION_LIBRARIES,
 } from './buildHumanoidLocomotion';
 
 describe("the humanoid locomotion graph's clip sets", () => {
   it('are the table, as written (change the table, then run the script)', () => {
-    for (const library of LOCOMOTION_LIBRARIES) {
-      const text = fs.readFileSync(path.join(HUMANOID_LOCOMOTION_DIR, library.file), 'utf8');
-      expect(text, library.file).toBe(formatLocomotionClipSet(library));
+    const files = listHumanoidClipSetFiles();
+    expect(files.map(({ file }) => file)).toEqual([
+      'humanoidLocomotion.clipSet.json',
+      'humanoidPistol.clipSet.json',
+      'humanoidLocomotionMpfb.clipSet.json',
+      'humanoidPistolMpfb.clipSet.json',
+    ]);
+    for (const { file, text } of files) {
+      expect(fs.readFileSync(path.join(HUMANOID_LOCOMOTION_DIR, file), 'utf8'), file).toBe(text);
     }
   });
 
@@ -90,5 +98,31 @@ describe("the humanoid locomotion graph's clip sets", () => {
         library.file
       ).toEqual([]);
     }
+  });
+
+  it("fill the stances' upper-layer slots only, the same on both libraries", () => {
+    const graph = JSON.parse(
+      fs.readFileSync(
+        path.join(HUMANOID_LOCOMOTION_DIR, 'humanoidLocomotion.animGraph.json'),
+        'utf8'
+      )
+    ) as AnimGraphDef;
+    const compiled = compileAnimGraph(graph);
+    const upper = compiled.layers.find(({ name }) => name === 'upper')!;
+    const upperSlots = new Set(
+      upper.states.flatMap(({ slots }) => Array.from(slots, (slot) => compiled.slots[slot]))
+    );
+    expect(HUMANOID_STANCES).toEqual(['pistol']);
+    for (const stance of HUMANOID_STANCES) {
+      const [ual, mpfb] = LOCOMOTION_LIBRARIES.map((library) =>
+        buildStanceClipSet(library, stance)
+      );
+      expect(Object.keys(ual.clips).filter((slot) => !upperSlots.has(slot))).toEqual([]);
+      expect(mpfb.clips).toEqual(ual.clips);
+      expect(mpfb.importId).toBe('mpfbHumanClips');
+    }
+    expect(buildStanceClipSet(LOCOMOTION_LIBRARIES[0], 'pistol').clips).toEqual({
+      upperIdle: 'Pistol_Idle_Loop',
+    });
   });
 });

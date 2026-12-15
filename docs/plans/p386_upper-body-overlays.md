@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 started (section 1 of 4 done)
+Status: in progress | Phase 1 started (sections 1-2 of 4 done)
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md (the graph it adds layers to; one branch), _DONE_p384_animation-graph.md (Body layers, Bone masks, Clip sets, additive layers), _DONE_p381_animation-test-assets-and-rig-standard.md (the library's gun, carry and interact clips), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (aim IK and hand IK on weapons)
@@ -92,7 +92,9 @@ What the engine and the toolkit graph have, read from the code
   mannequin and the showcase's row keep their pose, their cost (a layer's rows at 0 are a few
   condition programs) and their baselines.
 - **U2. The layers' order:** `base`, `upper` (`OVERRIDE`, `MESH`, the mask `upperBody`:
-  `SPINE_1` 0.3 and `SPINE_2` 0.6 alone, `SPINE_3` 1 with everything under it), then the additive
+  `SPINE_1` 0.3, `SPINE_2` 0.6, `SPINE_3` 1, each over everything under it, a later entry
+  overriding: the MPFB rig's unmapped `spine03`, between its `SPINE_1` and `SPINE_2`, takes 0.3),
+  then the additive
   ones (`impact`, Phase 3's `aim`, Phase 5's hits and breath). The impact goes after `upper` so a
   landing's dip shows in the torso while armed; the graph's test finds it by name, not
   `layers[1]`.
@@ -179,6 +181,37 @@ As built (section 1, 2026-12-15):
   clean. The gather wrote `.schemas/animGraph.schema.json` again.
 - **The Animation CLAUDE.md:** the definition's layer and the frame's combine.
 - The Hub's Layers and Bone masks section gets `weightBlendTime` in Phase 6.
+
+As built (section 2, 2026-12-15):
+
+- **The graph** (`humanoidLocomotion.animGraph.json`, edited by a one-off script and prettier):
+  the Fact `stance` (`ENUM`: `UNARMED` first, the default, `PISTOL`, `RIFLE`, `CARRY`), the Var
+  `fullBody`, the mask `upperBody` after `vars`, and the layers `base`, `upper`, `impact`.
+  `upper`: `MESH`, weight `stance != 'UNARMED' && !fullBody`, `weightBlendTime` 0.25, one
+  AnimState `relaxed` on the slot `upperIdle`. Every base AnimState's `onEnter` writes `fullBody`:
+  true in `tumbleBrace`, `landHard`, `roll`, `slide`, `slideExit`, `tumble`, `getUpFront`,
+  `getUpBack`; false in the rest (the turns, pivots, crouch, take-offs, air and `landReach`
+  included: section 3 checks them by eye). The graph's description has a sentence on the upper
+  layer.
+- **The mask** isn't U2's draft (`children: false` on the two lower spine entries): each entry
+  is over its subtree, a later one overriding. The MPFB rig maps `SPINE_1` `spine04`, `SPINE_2`
+  `spine02`, `SPINE_3` `spine01`, so the draft left its `spine03` at 0; nested, it takes 0.3.
+  The UAL rigs' weights are the same either way.
+- **The sets** (`buildHumanoidLocomotion.ts`): the base table's `upperIdle` (`Idle_Loop`, a bare
+  name, so no metadata: the idle's contacts stay the clip's), `STANCE_SLOTS` (`pistol`:
+  `upperIdle` = `Pistol_Idle_Loop`), the libraries' `suffix` and `label`, `buildStanceClipSet`,
+  `HUMANOID_STANCES` and `listHumanoidClipSetFiles` (every file and its text: the base set and
+  then each stance's, per library), which `main` and `--check` walk. New files
+  `humanoidPistol.clipSet.json` and `humanoidPistolMpfb.clipSet.json` (ids by their names; no
+  scene lists them yet: section 3's showcase does).
+- **Tests:** `humanoidLocomotionGraph.test.ts` (the layers by name; `upper`'s space, rate and mask,
+  the mask's roles in the three rigs' JSONs, its weight unarmed, armed and in a full-body state,
+  every base AnimState but a Phrase's stops writing `fullBody`, and which write true);
+  `buildHumanoidLocomotion.test.ts` (the four files as written; a stance's slots only the upper
+  layer's, the same on both libraries). `--check` passes; the gather passes without warnings
+  (`generatedAppData.json` written again); `yarn test` 714 files; `tsc` and lint clean.
+- **The root CLAUDE.md:** the build command's line and the toolkit's `animations/` line name the
+  stance sets.
 
 ### Phase 2: Stances and equipping
 

@@ -14,11 +14,12 @@ import {
 } from '../../src/_engine/features/animation/graph/AnimGraphCompile';
 import type { AnimGraphDef } from '../../src/_engine/features/animation/graph/AnimGraphTypes';
 import { resolveChoice } from '../../src/_engine/features/animation/graph/Phrases';
+import { SRC_DIR } from '../paths';
 import { HUMANOID_LOCOMOTION_DIR } from './buildHumanoidLocomotion';
 
 // p385 Phase 2 (L16, L21): the toolkit locomotion graph's starts, stops, pivots and turns in
 // place, Phase 3 (L22, L28): its air, landings, slide, tumble and get-ups, and Phase 4 (L30, L31,
-// L37): its crouch and the ground ahead, its compiled rows
+// L37): its crouch and the ground ahead; p386 Phase 1 (U2, U4, U5): its upper layer; its compiled rows
 // and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
 // checks the graph's data says what the plan decided)
 
@@ -27,7 +28,9 @@ const definition = JSON.parse(
 ) as AnimGraphDef;
 const graph = compileAnimGraph(definition);
 const base = graph.layers[0];
-const impact = graph.layers[1];
+const layerOf = (name: string) => graph.layers[graph.layers.findIndex((l) => l.name === name)];
+const impact = layerOf('impact');
+const upper = layerOf('upper');
 const stack = new Float64Array(graph.stackSize);
 
 type Values = Record<string, number | boolean | string>;
@@ -373,6 +376,59 @@ describe('the humanoid locomotion graph', () => {
     // Off (not sampled) once the dip has played
     expect(weightOf({ landSpeed: 6.21, sinceLand: 1.1 })).toBeCloseTo(0.903 * 0.8, 3);
     expect(weightOf({ landSpeed: 6.21, sinceLand: 1.3 })).toBe(0);
+  });
+
+  it('plays the stance on the upper layer in MESH, eased, off unarmed and in the full-body AnimStates', () => {
+    expect(graph.layers.map(({ name }) => name)).toEqual(['base', 'upper', 'impact']);
+    expect(upper).toMatchObject({ maskName: 'upperBody', isMeshSpace: true, isAdditive: false });
+    expect(upper.weightRate).toBe(4);
+    expect(upper.mask).toEqual([
+      { role: 'SPINE_1', weight: 0.3 },
+      { role: 'SPINE_2', weight: 0.6 },
+      { role: 'SPINE_3', weight: 1 },
+    ]);
+    // Every rig on the graph maps the mask's roles (the MPFB human's spine03, between its SPINE_1
+    // and SPINE_2, takes SPINE_1's 0.3 through its subtree)
+    for (const rig of ['aekashaMannequin', 'ualMannequin', 'mpfbHuman']) {
+      const { roles } = JSON.parse(
+        fs.readFileSync(
+          path.join(SRC_DIR, `toolkit/models/characters/${rig}/${rig}.rig.json`),
+          'utf8'
+        )
+      ) as { roles: Record<string, string> };
+      for (const { role } of upper.mask!) expect(roles[role!], `${rig} ${role}`).toBeTruthy();
+    }
+
+    const expression = graph.expressions.find(({ slot }) => slot === upper.weightSlot);
+    const weightOf = (set: Values) => {
+      evaluateAnimValue(expression!.program, valuesOf(set), stack);
+      return stack[0];
+    };
+    expect(weightOf({})).toBe(0);
+    expect(weightOf({ stance: 'PISTOL' })).toBe(1);
+    expect(weightOf({ stance: 'CARRY' })).toBe(1);
+    expect(weightOf({ stance: 'PISTOL', fullBody: true })).toBe(0);
+
+    // Every base AnimState writes fullBody (a Phrase's stops after its loop, which writes it)
+    const fullBody = graph.valueSlots.get('fullBody')!;
+    const written = base.states.map((state, s) => {
+      const k = Array.from(state.onEnterSlots).indexOf(fullBody);
+      return [nameOf(s), k < 0 ? null : state.onEnterValues[k]] as const;
+    });
+    expect(written.filter(([name, value]) => value === null && !name.includes(' stop: '))).toEqual(
+      []
+    );
+    expect(written.filter(([, value]) => value === 1).map(([name]) => name.split(' ')[0])).toEqual([
+      'tumbleBrace',
+      'landHard',
+      'roll',
+      'slide',
+      'slide',
+      'slideExit',
+      'tumble',
+      'getUpFront',
+      'getUpBack',
+    ]);
   });
 
   it("slides past 0.05 s of SLIDE, riding out the body's short falls and steps", () => {
