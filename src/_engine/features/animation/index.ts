@@ -75,6 +75,7 @@ export type {
   AnimStateDef,
   AnimStrideWarpDef,
   AnimSyncGroupDef,
+  AnimTiltMode,
   AnimTransitionDef,
   AnimTransitionKind,
   AnimVarDef,

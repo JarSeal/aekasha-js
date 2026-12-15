@@ -114,7 +114,8 @@ stopClip(hero, 'Walk_L_Loop', { fadeOut: 0.2 });
 
 A weight per bone (the upper body from one clip, the legs from another), additive clips and
 switches that react at once without evaluating both poses are the
-[animation graph](#the-animation-graph)'s. Root motion isn't there yet (see [In place](#in-place)).
+[animation graph](#the-animation-graph)'s. A clip's travel doesn't move the character (see
+[In place](#in-place)).
 
 ## In place
 
@@ -123,6 +124,9 @@ left out, and their height and rotation play (a jump still rises, a crouch still
 character with its controller or its transform. This is the default for a model with skins,
 `inPlace: false` plays the clip's travel as it is. A model without skins (a prop) plays its
 travel by default: a chest hopping as it rattles is its clip.
+
+The travel left out isn't lost: an animation graph reads it to time its clips to the body that
+moves the character (see [Matching the body](#matching-the-body)).
 
 ## Clip events and notifies
 
@@ -540,6 +544,151 @@ changes any of the three (`scale: 1` keeps the rig's own size), and
 [`setAnimationMount`](api:setAnimationMount) places any animated instance's meshes in its root.
 :::
 
+### Matching the body
+
+A character's capsule reaches a jog in a tenth of a second and stops within a metre, where a
+clip takes a second or more to get going or to stop. An AnimState's `match` times its clips to the
+body instead of the clock, from their **root motion**: how far, which way and how fast each clip's
+root bone travels, read from the clip itself the first time it plays (the travel
+[in place](#in-place) leaves out of the pose). A walk's start, loop and stops on one character:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: {
+    speed: { type: 'NUMBER' },
+    targetSpeed: { type: 'NUMBER' },
+    stopDistance: { type: 'NUMBER' },
+    crouchBlend: { type: 'NUMBER' },
+    isCrouching: { type: 'BOOL' },
+  },
+  syncGroups: { feet: { markers: ['footL', 'footR'] } },
+  layers: [
+    {
+      name: 'base',
+      entry: 'idle',
+      states: [
+        { name: 'idle', motion: { slot: 'idle' } },
+        {
+          name: 'walk',
+          sync: 'feet',
+          // The loop: its clip at the body's speed
+          match: { speed: 'speed' },
+          motion: {
+            phrase: {
+              // The start: its clip as far along its path as the body has gone
+              start: [{ slot: 'walkStart', when: 'speed < 1', match: { distance: 'START' } }],
+              loop: { slot: 'walk' },
+              // The stops: the foot lands where the body stops (stopDistance from now)
+              stop: [
+                { slot: 'walkStopL', after: 'footL', match: { distance: 'STOP' } },
+                { slot: 'walkStopR', after: 'footR', match: { distance: 'STOP' } },
+              ],
+              stopWhen: 'targetSpeed < 0.3',
+              then: 'idle',
+            },
+          },
+        },
+        // Down as far as the capsule is: the clip's phase is the crouch's blend
+        {
+          name: 'crouchDown',
+          motion: { slot: 'crouchEnter' },
+          loop: 'ONCE',
+          match: { phase: 'crouchBlend' },
+        },
+      ],
+      transitions: [
+        { from: 'idle', to: 'walk', when: 'targetSpeed > 0.3', duration: 0.2, kind: 'INERTIALIZE' },
+        { from: 'idle', to: 'crouchDown', when: 'isCrouching', duration: 0.1, kind: 'INERTIALIZE' },
+        { from: 'crouchDown', to: 'idle', when: '!isCrouching', duration: 0.1 },
+      ],
+    },
+  ],
+});
+```
+
+- **A speed match**, `{ speed, clamp? }` ([`AnimSpeedMatchDef`](api:AnimSpeedMatchDef)): the clips
+  play at the value (a numeric Fact or Var, m/s) over their own speed (a blend's, by its weights;
+  × the visual's mount scale), the rate kept within `clamp` (default `[0.8, 1.25]`). The speed
+  that's left past the clamp is the stride a `STRIDE_WARP` pose modifier takes up; without one,
+  the feet slide. In a blend space whose points sit at their clips' speeds the rate is about 1
+  already, so the match serves its ends (slower than the walk, faster than the sprint) and a
+  scaled visual. Clips under 0.05 m/s (an idle) play at the AnimState's `speed` alone.
+- **A clip set's `speed`** (m/s) on a clip replaces its root's: a sideways or backward walk's
+  root may sway or travel at another speed than its feet.
+- **A distance match**, `{ distance, remaining?, clamp? }`
+  ([`AnimDistanceMatchDef`](api:AnimDistanceMatchDef)), one clip (`{ slot }`) played `ONCE`: its
+  time is the point of its root's path that has gone as far as the body:
+  - `'START'`: as far as the body since the AnimState's entry. A body that starts quickly takes the
+    clip's push-off with it.
+  - `'STOP'`: the path its clip has left is `remaining` (a numeric Fact or Var, default
+    `stopDistance`, which a character fills: how far its body still goes), so the stop's last
+    step lands where the body stops. Once the body is still, the clip plays on to its end.
+  - `'PIVOT'`: a `'STOP'` to the clip's turning point, then a `'START'` from it once the body
+    turns back: a jog's reversal.
+
+  Its first frame jumps to its distance (a seek: the notifies before it aren't told), and after
+  that its time goes at a rate within `clamp` (default `[0.5, 3]`), so a body blocked by a wall
+  doesn't freeze the clip and one much faster than the clip leaves its feet behind. A Phrase's
+  starts and stops take a `match` of their own over the Phrase's: the loop matches the speed,
+  they the distance.
+- **A phase match**, `{ phase }` ([`AnimPhaseMatchDef`](api:AnimPhaseMatchDef)), one clip played
+  `ONCE` and not synced: its phase is the value (a numeric Fact or Var, or an expression:
+  `'1 - crouchBlend'`), clamped to 0-1, each frame, forward or back. A transition clip follows a
+  blend the game owns: the crouch above goes down in the capsule's 0.25 s rather than the clip's
+  0.83, and goes back up with the blend when the crouch is let go before it's down. Its notifies
+  are told only while the phase moves forward; it takes no `startPhase`, its `speed` plays no part,
+  and a Phrase's parts can't have one.
+
+### The visual against the body
+
+A character's visual is mounted on its body and turns, tilts and rises with it. Three settings of
+a base layer's AnimState let it part from the body for a while, and the body never knows:
+
+- **`yaw`** ([`AnimYawMode`](api:AnimYawMode)), how the visual turns against the body. The
+  difference is the **drift**: the built-in `yawDrift` in conditions and expressions (radians,
+  positive left, the visual's yaw less the body's), and
+  [`getAnimYawDrift`](api:getAnimYawDrift) in code.
+  - `'BODY'` (the default): the drift eases back to 0 at the graph's `drift.yawRate` (degrees a
+    second, default 180).
+  - `'HOLD'`: the visual keeps its yaw in the world while the body turns, up to `drift.maxYaw`
+    (degrees, default 120), past which it turns with the body. An idle that turns in place: rows on
+    `abs(yawDrift)` play a turn clip once the lag is large enough.
+  - `'CLIP'`: the clips' root turn is taken out of their pose, and the visual turns from where it
+    was to the body by the share of its clip's turn played. It ends facing the body whatever the
+    clip's angle and however far the body turned meanwhile: a 90° turn clip serves a 60° lag, a
+    start at an angle and a pivot alike. A clip turning under 1° counts as `'BODY'`.
+  - `'TRAVEL'`: the visual turns at `drift.yawRate` so that its clip's travel goes along the body's
+    ground velocity, whichever way the body faces: a slide down a slope, a roll. It holds under
+    0.5 m/s, and without a character it's `'BODY'`.
+- **`tilt`** ([`AnimTiltMode`](api:AnimTiltMode)), how the visual tilts against the body:
+  - `'BODY'` (the default): with the body (a tumble rolls it).
+  - `'UPRIGHT'`: upright on the ground under the body, facing the way the body will face once it's
+    righted, its clip's root path played into its place so the clip's end lands on the body: a
+    get-up from lying, as the body rights itself.
+  - `'GROUND'`: its up along the ground's normal, standing where the capsule touches the slope: a
+    slide lying on it.
+
+  The tilt blends in over the row's `duration` into the AnimState, and out over the one out of it.
+  [`getAnimTilt`](api:getAnimTilt) reads the angle it's turned by.
+- **`height`** ([`AnimHeightMode`](api:AnimHeightMode)), where the visual stands:
+  - `'BODY'` (the default): on its body, the capsule's bottom.
+  - `'GROUND'`: on the floor the character's floor ray sees under the body. A dynamic character's
+    capsule bounces up to 0.3 m going up steps, and hops up to 0.45 m walking and 0.8 m running
+    down a slope, while the floor under it is steady. While the floor is more than
+    `drift.groundReach` under the capsule (metres, default 0.8: a fall, not a hop), the ray
+    misses or there's no character, it's the body's.
+
+  The height eases toward its target with `drift.heightHalfLife` (seconds to go half the way,
+  default 0.05), so a step's edge rises over a few frames, and so does a switch between the two.
+  It's for the upright AnimStates: a `'GROUND'` tilt places the visual itself.
+
+A Phrase's start and stop take their own `yaw`; its loop, and all of them for `tilt` and
+`height`, the Phrase's. The settings are the base layer's only (an error on another layer), and a
+graph that uses none of them costs nothing for them. The graph's `drift`
+([`AnimDriftDef`](api:AnimDriftDef)) holds the four rates and limits.
+
 ## Bones: sockets and attachments
 
 ```ts
@@ -700,6 +849,11 @@ its Facts call for.
   [`defineAnimGraph`](api:defineAnimGraph) with [`AnimGraphDef`](api:AnimGraphDef),
   [`AnimLayerDef`](api:AnimLayerDef), [`AnimStateDef`](api:AnimStateDef),
   [`AnimPhraseDef`](api:AnimPhraseDef) and [`AnimTransitionDef`](api:AnimTransitionDef);
+  the matches [`AnimSpeedMatchDef`](api:AnimSpeedMatchDef),
+  [`AnimDistanceMatchDef`](api:AnimDistanceMatchDef) and
+  [`AnimPhaseMatchDef`](api:AnimPhaseMatchDef); the visual against the body
+  [`AnimYawMode`](api:AnimYawMode), [`AnimTiltMode`](api:AnimTiltMode),
+  [`AnimHeightMode`](api:AnimHeightMode) and [`AnimDriftDef`](api:AnimDriftDef);
   [`defineClipSet`](api:defineClipSet) with [`ClipSetDef`](api:ClipSetDef);
   [`BONE_ROLES`](api:BONE_ROLES).
 - [`getBoneIndex`](api:getBoneIndex) and [`getBoneWorldMatrix`](api:getBoneWorldMatrix);

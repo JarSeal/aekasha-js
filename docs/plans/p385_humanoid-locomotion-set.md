@@ -2092,6 +2092,57 @@ them).
 From Phase 5: `getSceneAnimGraph` and the data's one copy of each graph, clip set and rig (L39:
 what a second scene on the same graph costs).
 
+Also owed from Phases 2-3: the yaw modes with `drift`, the distance match and the tilt (Phase 2's
+sections 2-3 and Phase 3's section 3 left them to this phase).
+
+Sections (2026-12-15), each stopped for review:
+
+1. **The Animation page: matching and the visual's place.** After A character on a graph:
+   `### Matching the body` (the speed match with a clip set's `speed`, the distance match's three
+   kinds and its clamp, the phase match) and `### The visual against the body` (the yaw modes
+   with `drift`'s `yawRate` / `maxYaw` and `yawDrift`, the tilt, the height with
+   `heightHalfLife` / `groundReach`; `getAnimYawDrift`, `getAnimTilt`); Key APIs. `AnimTiltMode`
+   onto `aekasha/animation`: `AnimStateDef.tilt` names it and the entry doesn't export it, where
+   `AnimYawMode` and `AnimHeightMode` are.
+2. **The Animation page: the feet.** `### Pose modifiers`: the list (`weight`, `layer`, the roles,
+   a missing role refusing the attach), `STRIDE_WARP`, `ORIENTATION_WARP`, a clip set's
+   `contacts` (`findSyncMarkers.ts --contacts`), `FOOT_LOCK` (`maxDistance` 0.15, `blendTime`,
+   the teleports by speed), `FOOT_IK` (the floor's plane, never under it, `maxDrop`,
+   `dropHalfLife`, the planted feet's tilt; no cast per foot), `getAnimFootLock`; the Debugging
+   section's Drift and modifier rows.
+3. **The locomotion graph and the data.** The Animation page's section on the toolkit graph (what
+   it plays, a character on it in JSON and in code, the Facts it reads, the crouch, the ground and
+   the ground ahead, its modifiers' weights, the two clip sets, what a scene on it loads);
+   `getSceneAnimGraph` and the data's one copy of each graph, clip set and rig. The toolkit page's
+   Models (the mannequins) and its clip libraries and graph; the Characters page's animated
+   character (the crouch's skinned line, an `animation` visual).
+4. **The Character example.** `#region`s for the mannequin and the switch (each marker's note
+   naming the page), the walkthrough's section on the second look (one controller, two visuals,
+   the hidden look's cost, the load in the scene's JSON and why, the focus after a pointer pick,
+   `?exampleCharacterLook=mannequin`), the intro and the tags.
+5. **The checks:** `yarn hub:build` (no warnings), `yarn verify:baselines` (`AnimTiltMode`), the
+   Animation CLAUDE.md's pointer to the page's new sections, the plan.
+
+As built (section 1, 2026-12-15):
+
+- **The Animation page**, after A character on a graph's mount note:
+  - **`### Matching the body`:** a `defineAnimGraph` example (a walk Phrase whose loop matches the
+    speed, its start `START`, its stops by foot `STOP`; a crouch down by `phase: 'crouchBlend'`),
+    then the speed match (the clamp, the stride left to a `STRIDE_WARP`, where it serves in a blend
+    space, the idle's 0.05 m/s), a clip set's `speed`, the distance match's three kinds, its seek
+    and clamp, a Phrase's own `match`, and the phase match.
+  - **`### The visual against the body`:** `yaw`'s four modes with the drift (`yawDrift`,
+    `getAnimYawDrift`, `yawRate`, `maxYaw`), `tilt`'s three (its blend over the rows' durations,
+    `getAnimTilt`), `height`'s two (the measured bounce and hops, `groundReach`,
+    `heightHalfLife`), the Phrase's parts, the base layer only, `AnimDriftDef`.
+  - **In place** says the travel left out times a graph's clips; Blends no longer says root motion
+    "isn't there yet".
+  - **Key APIs:** the three match types, `AnimYawMode`, `AnimTiltMode`, `AnimHeightMode`,
+    `AnimDriftDef`.
+- **`AnimTiltMode` on `aekasha/animation`** (the entry's types beside `AnimSyncGroupDef`). The API
+  baseline is section 5's.
+- **`yarn hub:build`:** no warnings.
+
 ### Phase 7: Versions
 
 Toolkit minor (the graph), engine minor (the modifiers), app minor (the gym); mark done (the PR waits
