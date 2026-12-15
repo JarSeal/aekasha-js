@@ -16,6 +16,7 @@ import {
   attachToBone,
   crossFadeTo,
   detachFromBone,
+  getAimAngles,
   getAnimFootLock,
   getAnimState,
   getAnimStatePart,
@@ -28,8 +29,10 @@ import {
   setAnimationClipSet,
   setAnimationFact,
   unregisterClipNotifies,
+  type AimAngles,
   type AnimationClipEvent,
   type BoneSocketOffset,
+  type GetAimAnglesOptions,
 } from 'aekasha/animation';
 import { createLabel, createText, type TextObject } from 'aekasha/text';
 import { createGraphRow } from './animationShowcaseGraph';
@@ -38,6 +41,8 @@ import { startShowcaseRunner } from './animationShowcaseRunner';
 import {
   getLocomotionStance,
   LOCOMOTION_STANCE_LABELS,
+  parseHeldStance,
+  writeAimTargetOffset,
   type LocomotionStance,
 } from './animationShowcaseStances';
 import {
@@ -61,7 +66,8 @@ import {
 // its Phrase part, its drift, its tilt, its feet's locks and its leg; p386: its stances on the
 // graph's upper layers every 12 s, unarmed, pistol, carry and one-hand carry, holding the toolkit's
 // pistol, a crate or a lantern box at its rig's sockets, `?animationShowcaseArmed=true` from the
-// pistol). Keys 1-9 and - move the camera to a row's preset, 0 back to the overview;
+// pistol, `?animationShowcaseStance=<name>` one stance held; armed, each aims at a target sweeping
+// round it, its aim Facts from `getAimAngles`). Keys 1-9 and - move the camera to a row's preset, 0 back to the overview;
 // `?animationShowcaseView=<row id>|overview` starts it there (the scene runner's variants).
 // Everything runs on the animation clock and the frame clock, which the test bridge's fixed frames
 // make the same on every run, or on the physics steps.
@@ -73,6 +79,8 @@ const FONT = 'plexSans';
 const VIEW_PARAM = 'animationShowcaseView';
 /** `?animationShowcaseArmed=true`: the locomotion row's stances from the pistol */
 const ARMED_PARAM = 'animationShowcaseArmed';
+/** `?animationShowcaseStance=<name>`: the locomotion row held in one stance (`PISTOL`, …) */
+const STANCE_PARAM = 'animationShowcaseStance';
 /** Seconds a camera move takes */
 const MOVE_SECONDS = 0.8;
 
@@ -109,6 +117,8 @@ type Visit = {
   locomotionLabels: (() => void)[];
   /** Whether the locomotion row's stances start at the pistol rather than unarmed */
   isArmedFirst: boolean;
+  /** The locomotion row's stance held for the visit, null: by the clock */
+  heldStance: LocomotionStance | null;
 };
 
 /** The player row's behaviours, by copy (`PLAYER_ROW_LABELS`' order) */
@@ -310,6 +320,9 @@ type CopyItems = {
   lantern: number;
   isCrateCarried: boolean;
   isLanternCarried: boolean;
+  /** The aim target's sphere (shown while armed) */
+  target: number;
+  isAiming: boolean;
 };
 
 /** Puts the copy's pistol in a socket (attached once it's spawned; again only on a change) */
@@ -356,6 +369,8 @@ const createCopyItems = (character: string, instance: number, visit: Visit): Cop
     ),
     isCrateCarried: false,
     isLanternCarried: false,
+    target: hidden(`${character}:target`, 'animationShowcaseTargetGeo', 'animationShowcaseTarget'),
+    isAiming: false,
   };
   void spawnImportedAsset('pistol', {
     material: 'animationShowcaseVertexColors',
@@ -388,6 +403,52 @@ const updateCopyItems = (items: CopyItems, upper: string | undefined, oneHand?: 
     items.isLanternCarried = isLanternCarried;
     carryItem(items.lantern, items.instance, isLanternCarried, 'carryR', LANTERN_OFFSET);
   }
+};
+
+// p386 Phase 3
+/** Where an aim is taken from: the right hand, which the barrel's line runs close by (the wrist
+ * about 8 cm under the bore: 8-9 cm of miss at the target; from the chest, the default, 22-26 cm,
+ * the barrel's line running that far right of the chest's) */
+const AIM_FROM: GetAimAnglesOptions = { role: 'RIGHT_HAND' };
+const aimTarget = { x: 0, y: 0, z: 0 };
+const aimAngles: AimAngles = { yaw: 0, pitch: 0 };
+
+/** Whole degrees of an angle and its side: `34° left`, `12° up` */
+const describeAngle = (radians: number, positive: string, negative: string) => {
+  const degrees = Math.round((radians * 180) / Math.PI);
+  return degrees === 0 ? '0°' : `${Math.abs(degrees)}° ${degrees > 0 ? positive : negative}`;
+};
+
+/**
+ * A copy's aim, each frame: while it's armed, its target placed round its body by the clock
+ * (`writeAimTargetOffset`) and shown, its `aimYaw` and `aimPitch` Facts from `getAimAngles` to it
+ * (the graph's aim layer and `AIM_YAW` turn the pistol onto it); else the target hidden.
+ * @returns the aim's words for the label (`aim 34° left 12° up`), '' unarmed
+ */
+const updateCopyAim = (
+  items: CopyItems,
+  entityId: number,
+  isAiming: boolean,
+  seconds: number,
+  isMirrored: boolean
+) => {
+  const world = getECSWorld();
+  if (isAiming !== items.isAiming) {
+    items.isAiming = isAiming;
+    const target = world.getComponent(items.target, ComponentType.OBJECT3D)?.value;
+    if (target) target.visible = isAiming;
+  }
+  const body = world.getComponent(entityId, ComponentType.OBJECT3D)?.value;
+  if (!isAiming || !body) return '';
+  writeAimTargetOffset(seconds, isMirrored, aimTarget);
+  aimTarget.x += body.position.x;
+  aimTarget.y += body.position.y;
+  aimTarget.z += body.position.z;
+  world.setTransform(items.target, { pos: aimTarget });
+  if (!getAimAngles(entityId, aimTarget, aimAngles, AIM_FROM)) return '';
+  setAnimationFact(entityId, 'aimYaw', aimAngles.yaw);
+  setAnimationFact(entityId, 'aimPitch', aimAngles.pitch);
+  return `aim ${describeAngle(aimAngles.yaw, 'left', 'right')} ${describeAngle(aimAngles.pitch, 'up', 'down')}`;
 };
 
 /** The upper layers' AnimState, when one of them isn't holstered: `pistolEquip` */
@@ -445,6 +506,8 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
     });
     const items = createCopyItems(character!, entityId, visit);
     itemsByInstance.set(entityId, items);
+    // The copy running its script mirrored aims round the other way
+    const isMirrored = getCopyX(row, i) < 0;
     let shown = '';
     let hasSets = false;
     let stance: LocomotionStance | null = null;
@@ -456,7 +519,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
         for (const [setName, set] of Object.entries(STANCE_SETS))
           setAnimationClipSet(entityId, setName, `${set}${suffix}`);
       }
-      const stanceNow = getLocomotionStance(visit.time, visit.isArmedFirst);
+      const stanceNow = visit.heldStance ?? getLocomotionStance(visit.time, visit.isArmedFirst);
       if (hasSets && stanceNow !== stance) {
         stance = stanceNow;
         setAnimationFact(entityId, 'stance', stance);
@@ -464,6 +527,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       const upper = getAnimState(entityId, 'upper');
       const oneHand = getAnimState(entityId, 'upperOneHand');
       updateCopyItems(items, upper, oneHand);
+      const aim = updateCopyAim(items, entityId, stance === 'PISTOL', visit.time, isMirrored);
       const word = stance ? LOCOMOTION_STANCE_LABELS[stance] : '';
       const upperState = describeUpperState(upper, oneHand);
       // The stance on a line of its own (none unarmed and holstered): on the first, the two
@@ -472,8 +536,10 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
         word || upperState
           ? `${[word || 'unarmed', upperState].filter(Boolean).join(' · ')}\n`
           : '';
+      // The aim on a line of its own too: beside the stance, the two copies' labels met again
+      const aimLine = aim ? `${aim}\n` : '';
       const feet = `feet ${describeFootLock(entityId, 'LEFT')} · ${describeFootLock(entityId, 'RIGHT')}`;
-      const text = `${name}: ${describeLocomotionState(entityId)}\n${stanceLine}${feet}\n${script.getLegLabel(i)}`;
+      const text = `${name}: ${describeLocomotionState(entityId)}\n${stanceLine}${aimLine}${feet}\n${script.getLegLabel(i)}`;
       if (text === shown) return;
       shown = text;
       label.setText(text);
@@ -567,6 +633,7 @@ export const scene = async () => {
     graphRow: createGraphRow(),
     locomotionLabels: [],
     isArmedFirst: new URLSearchParams(window.location.search).get(ARMED_PARAM) === 'true',
+    heldStance: parseHeldStance(new URLSearchParams(window.location.search).get(STANCE_PARAM)),
   };
   const schedule: Schedule = (delaySeconds, fn) => {
     visit.scheduled.push({ at: visit.time + delaySeconds, fn });

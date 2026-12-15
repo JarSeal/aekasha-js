@@ -592,8 +592,9 @@ describe('the humanoid locomotion graph', () => {
         'pistolAimNeutral',
         'pistolAimUp',
       ]);
-      // At the barrel's pitch in each pose (section 2's measure), radians
-      expect(Array.from(pistolAim.blend1D!.ats)).toEqual([-1.415, 0.082, 1.456]);
+      // At the barrel's pitch in each pose (-81.1°, 4.7°, 83.4°), the ends moved out so the blend's
+      // barrel follows the Fact (section 3's measure: 6.8 % steeper above the neutral, 2 % below)
+      expect(Array.from(pistolAim.blend1D!.ats)).toEqual([-1.445, 0.082, 1.549]);
       // Both held at their first frame: a set without the poses (the base's idles) adds nothing
       expect([off.speed, pistolAim.speed]).toEqual([0, 0]);
       expect(fireAt('off', { stance: 'PISTOL' }, 0.5, aim)).toBe('pistolAim');

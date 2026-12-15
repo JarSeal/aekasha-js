@@ -952,6 +952,63 @@ As built (section 2, 2026-12-15):
   clean.
 - **Docs:** the Animation CLAUDE.md's toolkit graph (the aim), the root CLAUDE.md's stance sets.
 
+As built (section 3, 2026-12-15):
+
+- **The target** (`animationShowcaseStances.ts`' `AIM_TARGET` and `writeAimTargetOffset`, tested):
+  per copy, against its body (the capsule's centre, 0.9 m up), on the frame clock: 4 m out on the
+  ground, its yaw swinging 70° either way of +z over 9 s (toward −x for the mirrored copy), its
+  pitch 12° ± 30° over 5.5 s (18° down at its lowest: 10 cm over the floor). It stays in the world's
+  axes, not the body's, so the body's turns, the visual's drift and the turn clips play against
+  it. **The pitch's centre moved from 10° to 12°** so its lowest stays over the floor from the
+  body's centre.
+- **The scene** (`animationShowcase.ts`): a red sphere per copy (`<character id>:target`, the scene
+  JSON's `animationShowcaseTargetGeo`, `animationShowcaseTarget`), shown while the stance is
+  `PISTOL`; each frame then the target placed, `aimYaw` and `aimPitch` from `getAimAngles(…, {
+  role: 'RIGHT_HAND' })`, and a label line of its own (`aim 34° left 12° up`: beside the stance
+  the two copies' labels met in `locomotionArmed`'s frame). **`?animationShowcaseStance=<name>`**
+  (`parseHeldStance`) holds one stance for the visit, so a stance is seen over every leg of the
+  script; the scene JSON's description says so.
+- **The measure** (`.cache/look/p386p3s3.mts`, WebGPU in the Windows Chrome, AMD RDNA 3; held at
+  the pistol; per frame per copy the barrel, the pistol's +z from its muzzle point, against the
+  line from the muzzle to the target: the angle, the miss at the target, the signed yaw and pitch
+  errors; summarized per base AnimState over the frames `pistolIdle` plays with the aim layer at 1
+  and the aim within `maxAngle`).
+  - **The pitch points tuned:** the first run's barrel pitched 6.8 % past the Fact above the
+    neutral and 2 % below (the layer blends each bone's local rotation, and a chain of partial
+    rotations doesn't turn the barrel by the pose's pitch × the weight), on both models. The ends
+    moved out by those ratios, Up 1.456 → **1.549** rad (88.8°), Down −1.415 → **−1.445**
+    (−82.8°); after, the barrel's pitch is within ±0.13° of the Fact in every 10° band from −20° to
+    +45°, both models. The graph's test and description and the CLAUDE.md carry the points.
+  - **The origin:** from the right hand (the wrist, about 8 cm under the bore) the Fact asks
+    about 1° more pitch than the muzzle's line at 4 m: a parallel offset, 8-9 cm of miss at any
+    distance. From the chest (the default `SPINE_3`, a 25 s run with `AIM_FROM` swapped and put
+    back) 22-26 cm, its yaw 3-4° off at 4 m. The showcase aims from the hand.
+  - **Over the script's whole loop** (380 s, about 106,000 frames, both models): the barrel 1.1-1.8°
+    off the line on average and under 3° at p95 in every AnimState (idle, the walk, jog and sprint,
+    the starts, stops and turns in place, the crouch and its turns, the air, the reach, the take-offs)
+    but the pivots (p95 8-9.6°: the visual turning fast) and the 180° turns (p95 4-6°); the yaw's
+    bias under 1°, the pitch's about 1° (the origin). 8,400 frames clamped (left out): the starts'
+    170° turns put the target past 90° until the legs come round.
+  - **The bursts:** after the jumps and the drops (the Ækasha copy here; the MPFB copy's landings
+    at the same legs show none, not looked into) the barrel swings up to 25° off for about 0.3 s:
+    the `impact` layer at 0.52 every time (a second run logging the impact's weight, the tilt and
+    the drift: the error averages 6.6° with the impact over 0.3, 1.5° at 0). Its `Jump_Land` dip
+    is additive on the whole body, the arms too (U2 put it after `upper` so the dip shows in the
+    torso while armed). The drops' teleports leave a few frames up to 150° off, a frame of lag on
+    a body moved 1-5 m at once.
+  - **Nothing else tuned:** `maxAngle` 90°, the aim layer on `upperBody`'s spine, 0.25 s. By eye
+    (profile close-ups every 30 s over the loop) the pistol points at the sphere on both models
+    with both hands on it.
+- **`yarn verify:scenes --only animationShowcase`** against the baselines committed with Phase 2:
+  every probe hash, character path hash and system order passed; failed only the debugger
+  configuration's Animation tab shot (all 11 variants: the `aim off` row) and `locomotionArmed`'s
+  snapshot (the aim and the spheres). Looked at, then recorded (`--update`, 60 runs, no error).
+- **Tests and checks:** `animationShowcaseStances.test.ts` (the held stance, the sweep: its
+  start, its distance, its swings, the mirror, over the floor), `humanoidLocomotionGraph.test.ts`
+  (the tuned points); the row's tests, `tsc` and lint clean.
+- **Docs:** the Animation CLAUDE.md's locomotion row (the target, the held stance, the measure),
+  the points in its toolkit graph line; `scenes.config.ts`' note on `locomotionArmed`.
+
 ### Phase 4: Actions
 
 Fire, reload, pick up and put down (the carries' way in and out), interact, throw, emotes; the action request API and its events (an

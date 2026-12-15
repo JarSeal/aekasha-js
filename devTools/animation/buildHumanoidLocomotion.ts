@@ -879,8 +879,8 @@ const STANCE_SLOTS: Readonly<Record<string, Readonly<Record<string, SlotClip>>>>
       gap: true,
       notifies: [['grip', 0.8, 'RIGHT_HAND']],
     },
-    // p386 U14: the aim's pitch poses (the barrel at -81.1°, 4.7° and 83.4°: the aim layer's blend
-    // points), added against the neutral, which is the idle's first frame
+    // p386 U14: the aim's pitch poses (the barrel at -81.1°, 4.7° and 83.4°, the aim layer's blend
+    // points from them), added against the neutral, which is the idle's first frame
     pistolAimUp: { name: 'Pistol_Aim_Up' },
     pistolAimNeutral: { name: 'Pistol_Aim_Neutral' },
     pistolAimDown: { name: 'Pistol_Aim_Down' },
