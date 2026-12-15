@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: in progress | Phases 1-6 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p386_upper-body-overlays.md (shares its branch and graph)
@@ -2074,7 +2074,7 @@ As built (section 2, 2026-12-15):
 - **Docs:** the Animation CLAUDE.md's toolkit graph line (its users), the character CLAUDE.md's
   crouch line (the example's follower while the capsule is shown).
 
-### Phase 6: Hub
+### Phase 6: Hub — done
 
 The feature page's locomotion section, the Characters page's animated-character section, the toolkit
 page's graph; the Character example's walkthrough (`hub/pages/examples/character/walkthrough.md`):
@@ -2199,6 +2199,20 @@ As built (section 4, 2026-12-15):
   the closing line names the mannequin and the switch; the intro (the switch and V, the second
   look), the page's description and tags. The Animation and Characters pages link
   `#the-second-look`.
+
+As built (section 5, 2026-12-15):
+
+- **`yarn verify:baselines`:** two changes, both recorded. `aekasha/animation`'s `AnimTiltMode`
+  (section 1), and `assets/exampleCharacter.js` 2.0 → 2.7 kB gzip: Phase 5 section 2's mannequin
+  and switch, which that section hadn't recorded. Docs 100 %; no debug code in the production
+  build or the embeds.
+- **`yarn test`:** 714 files pass. Run beside `verify:baselines`' production build,
+  `devTools/hub/buildGuard.test.ts`' "leaves the last output as it was when a write step throws"
+  failed once (its promise resolved instead of rejecting, after 14.7 s); alone, and in the full
+  run after the build, it passes. The two runs' outputs met, not a change of this phase's.
+- **`yarn hub:build`:** no warnings after each section.
+- **The Animation CLAUDE.md's** pointer to the Hub page names its new sections and the pages that
+  point to them.
 
 ### Phase 7: Versions
 
