@@ -9,7 +9,9 @@
 // of the lines feature (a line has one colour), made on the first show and kept (persistent: a
 // scene change empties them, it doesn't dispose them), refilled at `APP_RENDER_SYNC`'s
 // `DEBUG_DRAW` (after the animation and the culling) in the default world while anything is
-// shown. Shown per instance (the Animation tab's rows) or for all of them.
+// shown. Shown per instance (the Animation tab's rows) or for all of them. A rig's named sockets
+// (p386 U11, its `*.rig.json`'s) are drawn too: a segment from the bone to the socket in a sixth
+// colour and the socket's axis ticks, three times a node's.
 import { markDebugHelper } from '../../../debug/Profiler';
 import { getECSWorld } from '../../../kernel/ecs/ECS';
 import { APP_RENDER_SYNC_ORDER, ECSSystemStage } from '../../../kernel/loop/SystemStages';
@@ -19,6 +21,7 @@ import type { LineObject } from '../../lines/LineObject';
 import type { LineWriter } from '../../lines/LineWriter';
 import { getAnimationInstances } from '../AnimationSystem';
 import type { AnimationData, AnimationRig } from '../AnimationTypes';
+import { resolveRigSockets } from '../BoneSockets';
 import { multiplyMatrices } from '../RigMatrices';
 
 const SYSTEM_ID = 'animationSkeletonOverlay';
@@ -31,7 +34,7 @@ const MATRIX_FLOATS = 16;
  * The overlay's lines by what they draw.
  * @internal
  */
-export type SkeletonLineId = 'joints' | 'nodes' | 'axisX' | 'axisY' | 'axisZ';
+export type SkeletonLineId = 'joints' | 'nodes' | 'axisX' | 'axisY' | 'axisZ' | 'sockets';
 
 const LINE_COLORS: Record<SkeletonLineId, number> = {
   joints: 0xffc844,
@@ -39,7 +42,10 @@ const LINE_COLORS: Record<SkeletonLineId, number> = {
   axisX: 0xff4d4d,
   axisY: 0x4dff6a,
   axisZ: 0x4d8cff,
+  sockets: 0xff66e0,
 };
+/** A socket's axis ticks against a node's */
+const SOCKET_TICK_SCALE = 3;
 const LINE_IDS = Object.keys(LINE_COLORS) as SkeletonLineId[];
 
 /**
@@ -164,6 +170,57 @@ export const writeSkeletonSegments = (
   }
 };
 
+/** Each rig's sockets as an instance resolved them (the scene's data, so per instance) */
+const instanceSockets = new WeakMap<AnimationData, ReturnType<typeof resolveRigSockets>>();
+/** A bone's root-space matrix × its socket's offset, then the world's */
+const socketMatrix = new Float32Array(MATRIX_FLOATS);
+const socketWorld = new Float32Array(MATRIX_FLOATS);
+
+/** Appends a socket's axis tick: from its origin along its world matrix's column `c`, its length
+ * in the root's space (as a node's tick: scaled by the root's) */
+const writeSocketTick = (writer: LineWriter, column: number, length: number) => {
+  const o = column * 4;
+  const r = socketMatrix;
+  const size = Math.hypot(r[o], r[o + 1], r[o + 2]);
+  if (!(size > 0)) return;
+  const k = length / size;
+  const m = socketWorld;
+  writer.segment(m[12], m[13], m[14], m[12] + m[o] * k, m[13] + m[o + 1] * k, m[14] + m[o + 2] * k);
+};
+
+/**
+ * Appends an instance's rig's named sockets: a segment from each socket's bone to it into
+ * `sockets` and its three axis ticks (`tickLength` × 3), in the world's space from the root's
+ * world matrix. Call after `writeSkeletonSegments`, whose node positions it reads.
+ * @internal
+ */
+export const writeSocketSegments = (
+  data: AnimationData,
+  rootElements: ArrayLike<number>,
+  tickLength: number,
+  writers: SkeletonWriters
+) => {
+  let sockets = instanceSockets.get(data);
+  if (!sockets) instanceSockets.set(data, (sockets = resolveRigSockets(data)));
+  for (const { bone, offset } of sockets) {
+    multiplyMatrices(data.worldMatrices, bone * MATRIX_FLOATS, offset, 0, socketMatrix, 0);
+    multiplyMatrices(rootElements, 0, socketMatrix, 0, socketWorld, 0);
+    const p = bone * 3;
+    writers.sockets.segment(
+      nodePositions[p],
+      nodePositions[p + 1],
+      nodePositions[p + 2],
+      socketWorld[12],
+      socketWorld[13],
+      socketWorld[14]
+    );
+    const length = tickLength * SOCKET_TICK_SCALE;
+    writeSocketTick(writers.axisX, 0, length);
+    writeSocketTick(writers.axisY, 1, length);
+    writeSocketTick(writers.axisZ, 2, length);
+  }
+};
+
 const writers = {} as SkeletonWriters;
 
 /** Refills the lines with the shown instances' skeletons (the overlay's system) */
@@ -179,6 +236,7 @@ const refill = () => {
     const frame = data[i].skinFrame;
     frame.updateWorldMatrix(true, false);
     writeSkeletonSegments(data[i], frame.matrixWorld.elements, tickLength, writers);
+    writeSocketSegments(data[i], frame.matrixWorld.elements, tickLength, writers);
   }
   for (const id of LINE_IDS) lines[id].endWrite();
 };

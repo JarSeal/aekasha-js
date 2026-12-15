@@ -8,6 +8,7 @@ import {
   RigAssetSchema,
 } from './AnimationSchema';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './graph/AnimGraphTypes';
+import type { RigSocketDef } from './AnimationTypes';
 
 // p384 Phase 4: the animation assets' schemas. The gather's own tests are
 // devTools/gather/animation.test.ts.
@@ -285,6 +286,31 @@ describe('RigAssetSchema', () => {
     expect(
       getIssues(RigAssetSchema, { importedAsset: 'aekashaMannequin', roles: { TAIL: 'tail_01' } })
     ).toEqual([expect.stringMatching(/^roles\.TAIL: Invalid option: expected one of "ROOT"/)]);
+  });
+
+  it('takes named sockets by role or bone with an offset, and refuses one naming neither', () => {
+    const rig = { importedAsset: 'aekashaMannequin', roles: { RIGHT_HAND: 'hand_r' } };
+    const weaponR = {
+      role: 'RIGHT_HAND',
+      position: { x: 0.08, y: 0.03, z: 0 },
+      rotation: { x: 0, y: 0, z: -90 },
+      scale: 1,
+    };
+    expect(
+      getIssues(RigAssetSchema, { ...rig, sockets: { weaponR, back: { bone: 'spine_03' } } })
+    ).toEqual([]);
+    expectTypeOf<z.output<typeof RigAssetSchema>['sockets']>().toExtend<
+      Record<string, RigSocketDef> | undefined
+    >();
+    expect(
+      getIssues(RigAssetSchema, {
+        ...rig,
+        sockets: { hip: { position: { x: 0, y: 0, z: 0 } }, big: { bone: 'pelvis', scale: 0 } },
+      })
+    ).toEqual([
+      'sockets.hip: A socket names its bone: give role or bone.',
+      'sockets.big.scale: Too small: expected number to be >0',
+    ]);
   });
 });
 

@@ -5,6 +5,7 @@ import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
 import type { BoundClip } from './ClipBinding';
 import type { ClipRootMotion } from './RootMotion';
 import type { AnimGraphInstance } from './graph/AnimGraphSeam';
+import type { BoneRole } from './graph/AnimGraphTypes';
 import type { SyncMap } from './graph/SyncMarkers';
 import type { RigidBodyAPI } from '../physics/types/PhysicsBodyTypes';
 
@@ -355,4 +356,46 @@ export type AnimationPlayer = {
   timeScale: number;
   /** Paused, the next evaluation advances this many seconds once (the debugger's step), then 0. */
   stepSeconds: number;
+};
+
+// p386 U11
+/**
+ * Where an attachment sits on its bone: a move in the bone's space (metres), a turn (Euler angles
+ * in degrees, XYZ order) and a uniform scale. A rig's socket (its `*.rig.json`'s `sockets`) holds
+ * one, and `attachToBone`'s `offset` goes on after it.
+ */
+export type BoneSocketOffset = {
+  /** The move in the bone's space, metres. Default none. */
+  position?: { x: number; y: number; z: number };
+  /** The turn after the move, Euler angles in degrees (XYZ). Default none. */
+  rotation?: { x: number; y: number; z: number };
+  /** A uniform scale. Default 1. */
+  scale?: number;
+};
+
+/**
+ * A rig's named socket: the bone it's on (by humanoid role or by the bone's name) and where on
+ * it, so one item attaches to the same socket on every rig, each rig's offset its own.
+ */
+export type RigSocketDef = BoneSocketOffset & {
+  /** The bone by role (its rig's `roles`). */
+  role?: BoneRole;
+  /** The bone by its name in the file (over `role`). */
+  bone?: string;
+};
+
+/**
+ * An entity attached to an instance's bone (`attachToBone`): the `BONE_SOCKET` component. Its
+ * Object3D and `TRANSFORM` are written each frame after the animation, at the bone × `offset`.
+ * Read it; don't add it.
+ */
+export type BoneSocketData = {
+  /** The animated instance's entity (its `ANIMATION` root). */
+  readonly instanceId: number;
+  /** The bone's index in the instance's rig. */
+  readonly bone: number;
+  /** The socket's name, else the bone's (for the debugger). */
+  readonly name: string;
+  /** The offset's matrix in the bone's space (column-major, 16 floats); null for none. */
+  readonly offset: Float32Array | null;
 };

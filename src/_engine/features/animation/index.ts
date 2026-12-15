@@ -22,6 +22,8 @@ export {
 } from './AnimationPlayer';
 export type { CrossFadeOptions, PlayClipOptions, StopClipOptions } from './AnimationPlayer';
 export { setAnimationMount } from './AnimationMount';
+export { attachToBone, detachFromBone } from './BoneSockets';
+export type { AttachToBoneOptions } from './BoneSockets';
 export type {
   AnimationClipEvent,
   AnimationClipRef,
@@ -29,6 +31,9 @@ export type {
   AnimationLoop,
   AnimationMount,
   AnimationRig,
+  BoneSocketData,
+  BoneSocketOffset,
+  RigSocketDef,
 } from './AnimationTypes';
 export {
   clearAnimationGraph,

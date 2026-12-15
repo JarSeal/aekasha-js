@@ -6,10 +6,13 @@ import type { ECSWorld } from '../../kernel/ecs/ECS';
 import type { SceneHooks } from '../../kernel/scene/SceneHooks';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import {
+  detachInstanceSockets,
   installAnimationSystem,
   runAnimationSceneExit,
   trackAnimationInstance,
+  trackBoneSocket,
   untrackAnimationInstance,
+  untrackBoneSocket,
 } from './AnimationSystem';
 
 /**
@@ -31,11 +34,12 @@ export const animationImportExtension: ImportExtension = {
   },
 };
 
-/** Releases an instance's skeletons and unlists it: the `ANIMATION` component's removal and its
- * entity's delete (each runs only its own hooks) */
+/** Releases an instance's skeletons, detaches what's attached to its bones and unlists it: the
+ * `ANIMATION` component's removal and its entity's delete (each runs only its own hooks) */
 const disposeInstance = (entityId: number, world: ECSWorld) => {
   const data = world.getComponent(entityId, ComponentType.ANIMATION);
   if (data) for (const skeleton of data.skeletons) skeleton.dispose();
+  detachInstanceSockets(entityId, world);
   untrackAnimationInstance(entityId, world);
 };
 
@@ -89,6 +93,11 @@ export const animation = (): EngineFeature => ({
       onAddComponent: trackAnimationInstance,
       onRemoveComponent: disposeInstance,
       onDeleteEntity: disposeInstance,
+    });
+    ctx.registerComponentHooks(ComponentType.BONE_SOCKET, {
+      onAddComponent: trackBoneSocket,
+      onRemoveComponent: untrackBoneSocket,
+      onDeleteEntity: untrackBoneSocket,
     });
     if (IS_DEBUG_ENV) ctx.onDebug(registerAnimationDebugAsync);
   },

@@ -27,7 +27,7 @@ type Json = {
   scenes: Record<string, Record<string, unknown> & { __features: string[] }>;
   animGraphs?: Record<string, { id: string; __sourcePath?: string }>;
   clipSets?: Record<string, { id: string }>;
-  rigs?: Record<string, { id: string }>;
+  rigs?: Record<string, { id: string; sockets?: unknown }>;
   __index?: { type: string; id: string }[];
 };
 
@@ -134,6 +134,25 @@ describe('the checks against an import’s animation manifest', () => {
     ).toEqual(['roles.HEAD: the import "mannequin" has no bone "head"']);
     // No manifest (a production gather, no run): the import alone
     expect(getRigErrors(reg, { importedAsset: 'noManifest', roles: { HEAD: 'head' } })).toEqual([]);
+  });
+
+  it('refuses a socket’s role the rig lacks and a bone its skeleton lacks', () => {
+    const sockets = {
+      weaponR: { role: 'RIGHT_HAND' as const },
+      hip: { role: 'HIPS' as const, position: { x: 0.2, y: 0, z: 0 } },
+      back: { bone: 'spine_03' },
+      chest: { bone: 'pelvis', role: 'SPINE_3' as const },
+    };
+    expect(
+      getRigErrors(reg, { importedAsset: 'mannequin', roles: { HIPS: 'pelvis' }, sockets })
+    ).toEqual([
+      'sockets.weaponR.role: the rig has no role RIGHT_HAND',
+      'sockets.back.bone: the import "mannequin" has no bone "spine_03"',
+    ]);
+    // Without a manifest, the roles still
+    expect(
+      getRigErrors(reg, { importedAsset: 'noManifest', roles: { HIPS: 'pelvis' }, sockets })
+    ).toEqual(['sockets.weaponR.role: the rig has no role RIGHT_HAND']);
   });
 
   it('refuses a clip set’s unknown import, a clip the import lacks and a time past its end', () => {
@@ -284,6 +303,24 @@ describe('the gather', () => {
     });
     expect(errors).toBe('');
     expect(json!.scenes.a).not.toHaveProperty('rigs');
+  });
+
+  it('writes the rigs with sockets for a scene whose graphs name no role', () => {
+    const { masks, ...noMasks } = GRAPH;
+    const { json, errors } = gather({
+      ...FILES,
+      'app/animation/walkRun.animGraph.json': { ...noMasks, layers: [GRAPH.layers[0]] },
+      'toolkit/mannequin/mannequin.rig.json': {
+        importedAsset: 'mannequin',
+        roles: { HIPS: 'pelvis', SPINE_1: 'spine_01' },
+        sockets: { holster: { role: 'HIPS', rotation: { x: 0, y: 90, z: 0 } } },
+      },
+    });
+    expect(errors).toBe('');
+    expect(json!.scenes.a.rigs).toEqual(['mannequin']);
+    expect(json!.rigs!.mannequin).toMatchObject({
+      sockets: { holster: { role: 'HIPS', rotation: { x: 0, y: 90, z: 0 } } },
+    });
   });
 
   it("writes the rigs for a scene whose sets' notifies name a bone by role", () => {

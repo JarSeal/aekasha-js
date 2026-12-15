@@ -435,3 +435,23 @@ export const formatNotifies = (records: readonly EventRecord[], now: number) => 
   }
   return lines.join('\n');
 };
+
+// p386 U11
+/**
+ * The entities attached to the instance's bones, one a line ("pistol → weaponR (hand_r)", the
+ * bone alone when attached by it): each its name (its debug name, else `#<id>`), its socket and
+ * its bone's name in `boneNames`.
+ * @internal
+ */
+export const formatAttachments = (
+  attachments: readonly { name: string; socket: string; bone: number }[],
+  boneNames: readonly string[]
+) => {
+  if (!attachments.length) return 'none';
+  return attachments
+    .map(({ name, socket, bone }) => {
+      const boneName = boneNames[bone] ?? `bone ${bone}`;
+      return `${name} → ${socket === boneName ? boneName : `${socket} (${boneName})`}`;
+    })
+    .join('\n');
+};

@@ -28,6 +28,7 @@ import type { EventRecord } from '../../../kernel/events/debug/_dbg__EventRecord
 import { readStatsClock } from '../../../utils/StatsClock';
 import { pauseAnimation, resumeAnimation } from '../AnimationPlayer';
 import type { AnimationData } from '../AnimationTypes';
+import { listInstanceAttachments } from '../BoneSockets';
 import { ANIM_VALUE_KIND, getAnimGraphRuntime, LAYER_VALUE } from '../graph/AnimGraphSeam';
 import { lwarn } from '../../../utils/Logger';
 import {
@@ -48,6 +49,7 @@ import {
   updateAnimationView,
   type AnimationLayerView,
   type AnimationView,
+  formatAttachments,
 } from './_dbg__AnimationSectionView';
 import { toggleAnimGraphTableWindow } from './_dbg__AnimGraphTableWindow';
 import { canShowSkeletons, isSkeletonShown, setSkeletonShown } from './_dbg__SkeletonOverlay';
@@ -350,6 +352,8 @@ const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSec
   /** The notifies as the last update read them, and when: a frozen window keeps its moment */
   let shownNotifies: EventRecord[] = [];
   let shownAt = 0;
+  /** The attachments as the last update read them */
+  let shownAttachments: { name: string; socket: string; bone: number }[] = [];
   const disposers: (() => void)[] = [notifies.dispose];
   const items: PropertyGridItem[] = [...getPlaybackItems(ctx, data, view)];
   if (view.graph) {
@@ -381,6 +385,15 @@ const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSec
     items.push({ ...monitor('Clips', () => formatPlayerClips(view)), multiline: true, rows: 4 });
   }
   items.push({
+    ...monitor(
+      'Attached',
+      () => formatAttachments(shownAttachments, data.rig.names),
+      'The entities attachToBone placed on its bones: each at its socket (its bone)'
+    ),
+    multiline: true,
+    rows: 2,
+  });
+  items.push({
     type: 'folder',
     id: `${ANIMATION_SECTION_ID}.notifies`,
     title: 'Last notifies',
@@ -398,6 +411,13 @@ const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSec
       updateAnimationView(view);
       shownNotifies = notifies.getRecords();
       shownAt = readStatsClock();
+      shownAttachments = listInstanceAttachments(entityId, world).map(
+        ({ entityId: id, socket }) => ({
+          name: world.getComponent(id, ComponentType.DEBUG_DATA)?.name || `#${id}`,
+          socket: socket.name,
+          bone: socket.bone,
+        })
+      );
     },
     // A graph set, cleared or replaced: its folders are another graph's
     needsRebuild: () =>

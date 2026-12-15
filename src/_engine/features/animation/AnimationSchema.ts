@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { JsonSchemaRefSchema, SourcePathSchema } from '../../schemas/_SaveDataSchema';
+import type { RigSocketDef } from './AnimationTypes';
 import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import {
   BONE_ROLES,
@@ -886,9 +887,45 @@ export const ClipSetAssetSchema = z
 /** A clip set asset JSON ({@link ClipSetAssetSchema}). */
 export type ClipSetAsset = z.infer<typeof ClipSetAssetSchema>;
 
+/** An `{ x, y, z }` of a socket's offset */
+const socketVector = (description: string) =>
+  z
+    .strictObject({
+      /** The x component. */
+      x: z.number().describe('The x component.'),
+      /** The y component. */
+      y: z.number().describe('The y component.'),
+      /** The z component. */
+      z: z.number().describe('The z component.'),
+    })
+    .describe(description);
+
+// p386 U11
+/** A rig's named socket: its bone by role or name, and where on it. */
+const RigSocketSchema = z
+  .strictObject({
+    /** The bone by humanoid role (the rig's `roles`). */
+    role: z.enum(BONE_ROLES).optional().describe("The bone by humanoid role (the rig's roles)."),
+    /** The bone by its name in the file, over `role`. */
+    bone: z.string().min(1).optional().describe('The bone by its name in the file, over role.'),
+    /** The move in the bone's space, metres. */
+    position: socketVector("The move in the bone's space, metres.").optional(),
+    /** The turn after the move, Euler angles in degrees (XYZ). */
+    rotation: socketVector('The turn after the move, Euler angles in degrees (XYZ).').optional(),
+    /** A uniform scale. Default 1. */
+    scale: z.number().positive().optional().describe('A uniform scale. Default 1.'),
+  } satisfies Record<keyof RigSocketDef, z.ZodType>)
+  .refine((socket) => socket.role !== undefined || socket.bone !== undefined, {
+    message: 'A socket names its bone: give role or bone.',
+  })
+  .describe(
+    "A named socket: its bone by role or name, and where on it (an item's place on the rig)."
+  );
+
 /**
  * The rig asset (`*.rig.json`): an imported asset's bone name per humanoid role, so a graph's
- * Bone masks by role work on its skeleton. One per import; an instance of it takes its roles.
+ * Bone masks by role work on its skeleton, and its named sockets, where items attach
+ * (`attachToBone`'s `socket`). One per import; an instance of it takes its roles and sockets.
  */
 export const RigAssetSchema = z
   .strictObject({
@@ -906,10 +943,17 @@ export const RigAssetSchema = z
     roles: z
       .partialRecord(z.enum(BONE_ROLES), z.string().min(1))
       .describe("Its bone's name per humanoid role (HIPS, SPINE_1, …); a role it lacks left out."),
+    /** Its named sockets: where items attach (`attachToBone`'s `socket`), by name. */
+    sockets: z
+      .record(z.string().min(1), RigSocketSchema)
+      .optional()
+      .describe("Its named sockets, where items attach (attachToBone's socket): weaponR, …"),
     /** Set by the gatherer: the file it came from. */
     __sourcePath: SourcePathSchema.optional(),
   })
-  .describe("A rig: an imported asset's bone name per humanoid role, for Bone masks by role.");
+  .describe(
+    "A rig: an imported asset's bone name per humanoid role, for Bone masks by role, and its named sockets."
+  );
 
 /** A rig asset JSON ({@link RigAssetSchema}). */
 export type RigAsset = z.infer<typeof RigAssetSchema>;

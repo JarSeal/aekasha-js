@@ -13,6 +13,7 @@ import {
   getLoadingSceneId,
 } from '../../../kernel/scene/Scene';
 import type { SceneAnimGraphDef, SceneClipSetDef, SceneRigDef } from '../AnimationSchema';
+import type { RigSocketDef } from '../AnimationTypes';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
 
 /** The gathered data's animation tables, by id */
@@ -62,13 +63,25 @@ export const findSceneClipSet = (id: string): ClipSetDef | string => {
   return set ?? getMissing(sceneId, 'clip set', id, 'clipSets');
 };
 
+/** An import's rig in the scene's data */
+const findSceneRig = (importId: string) => {
+  const { rigs } = getTables();
+  const rigId = getSceneData().data?.rigs?.find((id) => rigs?.[id]?.importedAsset === importId);
+  return rigId === undefined ? undefined : rigs?.[rigId];
+};
+
 /**
  * The bone names by role of an import's rig (its `*.rig.json`) in the scene's data, if it has
  * one.
  * @internal
  */
-export const findSceneRigRoles = (importId: string): BoneRoleMap | undefined => {
-  const { rigs } = getTables();
-  const rigId = getSceneData().data?.rigs?.find((id) => rigs?.[id]?.importedAsset === importId);
-  return rigId === undefined ? undefined : rigs?.[rigId]?.roles;
-};
+export const findSceneRigRoles = (importId: string): BoneRoleMap | undefined =>
+  findSceneRig(importId)?.roles;
+
+/**
+ * The named sockets of an import's rig (its `*.rig.json`) in the scene's data, if it has some.
+ * @internal
+ */
+export const findSceneRigSockets = (
+  importId: string
+): Readonly<Record<string, RigSocketDef>> | undefined => findSceneRig(importId)?.sockets;

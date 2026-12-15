@@ -9,7 +9,7 @@
  * The scene pass writes the graphs and clip sets a scene lists (its characters' appended by
  * `sceneCharacters.ts`) as their ids each once, appends the sets' imports to `importedAssets`, and
  * writes `rigs`: the ids of the rig of each import the scene then lists, when its graphs' masks or
- * pose modifiers or its sets' notifies name a role. The definitions are the data's tables by id,
+ * pose modifiers or its sets' notifies name a role, else those of the rigs with sockets. The definitions are the data's tables by id,
  * once each however many scenes list them (`selectAnimationTables`, p385 Phase 5).
  */
 import {
@@ -133,19 +133,27 @@ export const getClipSetErrors = (
  */
 export const getRigErrors = (
   reg: Pick<Registries, 'importedAssets'>,
-  rig: Pick<RigAsset, 'importedAsset' | 'roles'>
+  rig: Pick<RigAsset, 'importedAsset' | 'roles' | 'sockets'>
 ) => {
   if (!reg.importedAssets[rig.importedAsset]) {
     return [`importedAsset: no *.importedAsset.json has the id "${rig.importedAsset}"`];
   }
+  // p386 U11: a socket's role must be the rig's
+  const errors = Object.entries(rig.sockets ?? {})
+    .filter(([, socket]) => socket.bone === undefined && !(socket.role! in rig.roles))
+    .map(([name, socket]) => `sockets.${name}.role: the rig has no role ${socket.role}`);
   const manifest = getAnimationManifest(reg as Registries, rig.importedAsset);
-  if (!manifest) return [];
+  if (!manifest) return errors;
   const names = new Set(manifest.nodes.map((node) => node.name));
-  return Object.entries(rig.roles)
-    .filter(([, bone]) => !names.has(bone))
-    .map(
-      ([role, bone]) => `roles.${role}: the import "${rig.importedAsset}" has no bone "${bone}"`
-    );
+  const missing = (bone: string) => `the import "${rig.importedAsset}" has no bone "${bone}"`;
+  for (const [role, bone] of Object.entries(rig.roles)) {
+    if (!names.has(bone)) errors.push(`roles.${role}: ${missing(bone)}`);
+  }
+  for (const [name, { bone }] of Object.entries(rig.sockets ?? {})) {
+    if (bone !== undefined && !names.has(bone))
+      errors.push(`sockets.${name}.bone: ${missing(bone)}`);
+  }
+  return errors;
 };
 
 /**
@@ -384,13 +392,16 @@ const resolveClipSets = ({ reg, scene, reportUnknownId }: SceneRun) => {
   return sets;
 };
 
-/** The id of the rig of each import the scene lists, once each (the rigs are the data's `rigs`) */
-const resolveRigs = ({ reg, scene }: SceneRun) => {
+/** The id of the rig of each import the scene lists, once each (the rigs are the data's `rigs`):
+ * every one's, or with `isSocketsOnly` those with sockets */
+const resolveRigs = ({ reg, scene }: SceneRun, isSocketsOnly: boolean) => {
   const rigIds: string[] = [];
   for (const entry of scene.importedAssets ?? []) {
     const importId = typeof entry === 'string' ? entry : entry.id;
     const rigId = importId === undefined ? undefined : reg.rigsByImport[importId];
-    if (rigId && !rigIds.includes(rigId)) rigIds.push(rigId);
+    if (!rigId || rigIds.includes(rigId)) continue;
+    if (isSocketsOnly && !Object.keys(reg.rigs[rigId].sockets ?? {}).length) continue;
+    rigIds.push(rigId);
   }
   if (rigIds.length) (scene as { rigs?: string[] }).rigs = rigIds;
 };
@@ -416,16 +427,15 @@ export const getProductionAnimationTables = (
  * the scene lists, each once (an unknown id fails the gather), the sets' imports appended to
  * `importedAssets`, and, when one of its graphs names a Bone mask role or has a pose modifier or
  * one of its sets' notifies a bone by role, `rigs`: the ids of the rig of each import the scene
- * then lists. Not otherwise: the data is in the first download, and a graph without a role reads
- * none (a code graph's role masks in a scene without one take their `roles` from the code).
+ * then lists; otherwise only the rigs with sockets (p386 U11: `attachToBone`'s `socket` reads
+ * them), since the data is in the first download, and a graph without a role reads none (a code
+ * graph's role masks in a scene without one take their `roles` from the code).
  */
 export const resolveSceneAnimation = (run: SceneRun) => {
   const graphs = resolveGraphs(run);
   const sets = resolveClipSets(run);
-  if (
+  const needsRoles =
     graphs.some((graph) => getAnimGraphRoles(graph).length) ||
-    sets.some((set) => getClipSetNotifyRoles(set).length)
-  ) {
-    resolveRigs(run);
-  }
+    sets.some((set) => getClipSetNotifyRoles(set).length);
+  resolveRigs(run, !needsRoles);
 };

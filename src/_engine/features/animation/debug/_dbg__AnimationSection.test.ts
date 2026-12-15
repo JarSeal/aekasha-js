@@ -32,6 +32,7 @@ import {
 import { registerAnimationInstanceWindow } from './_dbg__AnimationInstanceWindow';
 import { animationSection } from './_dbg__AnimationSection';
 import {
+  formatAttachments,
   formatLayerWeight,
   formatNotifies,
   type AnimationLayerView,
@@ -310,6 +311,19 @@ describe('the Animation section', () => {
       'n1 (walk) 0.6 s ago',
       'n0 (walk) 0.9 s ago',
     ]);
+  });
+
+  test('the attachments: each at its socket and bone, the bone alone by name, none without', () => {
+    expect(formatAttachments([], ['hips'])).toBe('none');
+    expect(
+      formatAttachments(
+        [
+          { name: 'pistol', socket: 'weaponR', bone: 1 },
+          { name: '#12', socket: 'hips', bone: 0 },
+        ],
+        ['hips', 'hand_r']
+      ).split('\n')
+    ).toEqual(['pistol → weaponR (hand_r)', '#12 → hips']);
   });
 
   test("shows its entity's last 8 notifies as the window's update read them, and stops with it", () => {

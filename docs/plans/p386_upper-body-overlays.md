@@ -116,7 +116,7 @@ What the engine and the toolkit graph have, read from the code
   with the idle (never sampled unarmed; the attach needs a clip in each), and each stance has a set
   per library, written by `buildHumanoidLocomotion.ts` from its table (`humanoidPistol` /
   `humanoidPistolMpfb`, …). Whether the toolkit adds a call doing both (the Fact and the set) is
-  Phase 2's.
+  Phase 2's: it doesn't, since U10 names the slots by stance and puts each set on once.
 - **U6. Actions never hold up the body** (open question 3; the epic's rule that animation never
   holds up the simulation, p380 C6). An action plays on the upper layer (or full body, by U4's
   gate) over whatever the legs do; a game that wants the character still while it opens a chest
@@ -127,6 +127,79 @@ What the engine and the toolkit graph have, read from the code
   every leg is seen both ways. A scene runner variant
   `locomotionArmed` (a URL parameter the showcase reads, armed from the start) records the gun idle
   over the idle at the probe; the existing variants' baselines don't change.
+- **U8. The rifle from KayKit, behind a gate** (open question 1: look for a CC0 source). The
+  search (2026-12-15) found one candidate: Kay Lousberg's KayKit Character Animations 1.1
+  (itch.io `kaylousberg.itch.io/kaykit-character-animations`, the "Free 1.1" download, CC0, 150+
+  humanoid clips on its `Rig_Medium`, its ranged category "shooting, aiming, reloading for
+  one-handed, two-handed weapons"; the page names no clips, so an equip isn't confirmed).
+  Quaternius' UAL 1 and 2 (the library's packs) have no rifle; his Animated Guns pack animates
+  the guns alone; KinemIQ's 35 CC0 clips have none; haroldguidry's Shooter Animations has the set
+  but is paid and not CC0. KayKit's rig is stylized (short arms, a large head), and nothing puts
+  the off hand on the rifle before p400's hand IK, so a two-hand grip retargeted onto the UAL
+  skeleton may miss the rifle. Section 5 is the gate: the download (by the user, through
+  itch.io's name-your-own-price page, into the gitignored
+  `src/toolkit/animations/kaykitRanged/source/raw/`), its two-hand ranged clips retargeted onto
+  the UAL skeleton and checked on both rigs holding the rifle prop. **Pass:**
+  `ualHumanoid_rifleClips` beside the library (and the MPFB human's by its retarget), the `rifle`
+  stance's sets, the rifle prop, a row in `animations/CREDITS.md`, and the clips KayKit lacks
+  (an equip and an unequip at least) scripted as U9's. **Fail:** the toolkit ships unarmed,
+  pistol and the carries; `RIFLE`'s slots stay the base set's idle (U10 makes that the
+  default), documented for an app to fill, the Hub's walkthrough a pistol, and the plan records
+  why.
+- **U9. The upper-body gaps by script, test quality** (open question 1's smaller gaps: as p381's
+  gap clips, `gapClips.py` into `ualHumanoid_gapClips`, the MPFB human's by `buildMpfbHuman.py`'s
+  retarget): `Pistol_Draw` (from the idle's arms, the right hand to a holster at the right hip,
+  then up into `Pistol_Idle_Loop`'s first frame), `Pistol_Holster` (its reverse), and
+  `Idle_Carry_Loop` (a two-hand carry idle: `Walk_Carry_Loop`'s arms and chest held, the walk's
+  bob taken out, a breath). The draw's and the holster's clip sets give each a notify `grip` at
+  the frame the hand takes or leaves the pistol (U11's socket switches on it). **The one-hand
+  carry walk isn't a clip** (a change from the answer): an overlay's free arm is the overlay
+  clip's, and a walk clip's swing on it would run out of step with the legs at any other gait
+  (sync groups don't reach across layers). The one-hand carry instead leaves the free arm to the
+  base: a second mask `upperOneHand` (`upperBody`'s entries, then `LEFT_SHOULDER` at 0 over the
+  left arm's subtree) on a layer of its own, `upperOneHand`, playing `Idle_Lantern_Loop`'s right
+  arm and spine while the left arm swings with whatever the legs do. Its stance is a fifth
+  `stance` name, `CARRY_ONE_HAND`, added after the four (no rename; `CARRY` is two hands).
+- **U10. A stance's slots are its own, and its set goes on beside the others** (refines U5). The
+  slots are named by stance (`pistolIdle`, `pistolEquip`, `pistolUnequip`, `carryIdle`,
+  `carryOneHandIdle`, `rifleIdle`, …; Phase 1's `upperIdle` becomes `pistolIdle`), the base sets
+  fill each with `Idle_Loop`, and a stance's set goes on under the stance's own name
+  (`setAnimationClipSet(entityId, 'pistol', set)`) once, when the character gets the item, not at
+  each switch. So a switch from one stance to another (the holster, then the draw) is the graph's
+  rows alone: no set swapped by the app at the right moment (a swap mid-holster would change the
+  clip under the playing AnimState), and U5's toolkit call doing both isn't needed: the app sets
+  the Fact. A character without a stance's set plays the idle there (U8's fallback). The upper
+  layer's weight becomes a Var, `upperOn` (BOOL, true in every stance AnimState, false in
+  `holstered`), so `upperOn && !fullBody`: the holster plays out at weight 1 after the Fact says
+  `UNARMED`, then `holstered` eases the layer out from the idle's arms the holster ends in. The
+  machine: `holstered` (the entry, slot `unarmedIdle`), per stance `<s>Equip` (`ONCE`) →
+  `<s>Idle` → `<s>Unequip` (`ONCE`) → `holstered`, each into the next at its end or when `stance`
+  isn't the AnimState's; a stance without equip clips (the carries) goes `holstered` ↔
+  `<s>Idle`, its fade the layer's ease. `upperOneHand`'s machine is the same for
+  `CARRY_ONE_HAND` alone, its weight Var `oneHandOn`.
+- **U11. Bone sockets in the engine** (open question 2: here, not in p400; engine minor, on
+  `aekasha/animation`). `attachToBone(entityId, { instance, socket? | bone?, offset?, world? })`
+  → boolean and `detachFromBone(entityId, world?)`: the kernel's `BONE_SOCKET` component
+  (runtime-only, its data type the feature's, as `ANIMATION`), and the feature's system at a new
+  `APP_RENDER_SYNC_ORDER.BONE_SOCKETS` (-0.45: after `ANIMATION`, before `POSE_CONSUMERS`, so a
+  camera rig framing the weapon sees it placed), writing the attached entity's Object3D (the
+  bone's `getBoneWorldMatrix` × the offset, taken into the Object3D's parent's space), not its
+  `TRANSFORM`: a socket is presentation (the animation clock), and an entity with a physics body
+  is refused. **A rig's sockets:** a `*.rig.json` names them (`sockets: { [name]: { role | bone,
+  position?, rotation? } }`, metres and degrees as a scene JSON's transforms), so one pistol
+  attaches to `weaponR` on any rig, each rig's offset its own; read from the instance's rig as its
+  roles are (`AnimGraphSceneData.ts`), and the gather lists the rig of each import a scene lists
+  when the rig has sockets. An instance's delete removes its attachments' sockets (the entities
+  stay where they were). Debug: the skeleton overlay draws a shown instance's sockets, the
+  Animation section lists its attachments. Not here: a character asset's attachments in JSON,
+  hand IK (p400).
+- **U12. The props by script** (`devTools/blender/weaponProps.py`, as `treasureChest.py`):
+  `models/props/pistol/` (low poly, its origin at the grip where the hand closes, a `muzzle` node
+  for Phase 4's fire), and after U8's gate `models/props/rifle/`, each its GLB and import JSON,
+  our own (CC0). The rigs' sockets: `weaponR` (the right hand's grip), `holsterR` (the right hip),
+  `carryFront` (on `SPINE_3`, in front of the chest), `handL` (the left hand), and after the gate
+  `rifleBack`. The carries' items are the showcase's own code meshes (a crate, a lantern-sized
+  box).
 
 ## Phases
 
@@ -267,12 +340,103 @@ As built (section 4, 2026-12-15):
   files, rewritten with a byte or two of gzip jitter, left as committed); no debug code in any
   build.
 - **Phase 2 waits on open questions 1 and 2** (the rifle and the missing clips, a bone socket):
-  its steps are written once they're answered.
+  its steps are written once they're answered (done: U8-U12).
 
 ### Phase 2: Stances and equipping
 
-Clip sets per stance and the stance Fact's rows; equip and unequip transitions. Needs open
-questions 1 and 2 answered first.
+The weapon in the hand (bone sockets, a pistol prop), the draw and the holster, the carries, and
+the rifle if a CC0 source holds up; every stance switched on the showcase's row on both models.
+
+Sections, each stopped for review:
+
+1. **Bone sockets, engine (U11).** `BoneSockets.ts` (`attachToBone`, `detachFromBone`, the system
+   at `APP_RENDER_SYNC_ORDER.BONE_SOCKETS`, its scratch matrices, the parent's inverse once per
+   attachment a frame), the kernel's `BONE_SOCKET` key and `import type` of its data, the
+   instance's delete hook; `RigAssetSchema`'s `sockets` (`SceneRigDef` with it), resolved per
+   instance with its roles; the gather's rig rule (`devTools/gather/animation.ts`); the skeleton
+   overlay's sockets and the Animation section's attachments. Tests: `BoneSockets.test.ts` (on
+   `AnimGraphTestRig.ts`' humanoid: placed at the bone after the animation system, with an offset,
+   under a moved parent, by socket name and by role, a missing socket or bone refused and
+   warned, a body refused, the instance deleted), `AnimationSchema.test.ts`, the gather's test.
+   The Animation CLAUDE.md (The evaluator and the clip player's bones line, the data assets),
+   `SystemStages.ts`' order comment, the root CLAUDE.md's `animation()` line.
+2. **The pistol and the rigs' sockets (U12).** `weaponProps.py` (the pistol; `--renders`), its
+   GLB and import JSON through `yarn assets`, `models/CREDITS.md`'s "our own" line; the sockets
+   `weaponR`, `holsterR`, `carryFront`, `handL` in `ualMannequin.rig.json`,
+   `aekashaMannequin.rig.json` and `mpfbHuman.rig.json`; the showcase's armed copies holding the
+   pistol at `weaponR` (Phase 1's arming, unchanged otherwise), the offsets tuned by eye on WebGPU
+   on both models over the pistol idle (the grip in the closed hand, the barrel along the
+   forearm's aim).
+3. **The gap clips (U9).** `gapClips.py`'s `Pistol_Draw`, `Pistol_Holster` and `Idle_Carry_Loop`
+   (on the control rig, as the others; the draw's hand on an IK target to the holster), into
+   `ualHumanoid_gapClips.glb` and `.blend` (`buildUalHumanoid.py`), its import JSON's keep; the
+   MPFB human's `mpfbHumanGapClips.glb` again (`buildMpfbHuman.py`, its `gapReport.json`); the
+   renders checked beside the library's pistol idle; the `grip` frames read off them.
+4. **The graph (U9, U10).** `humanoidLocomotion.animGraph.json`: the `stance` name
+   `CARRY_ONE_HAND`, the Vars `upperOn` and `oneHandOn`, the mask `upperOneHand`, the `upper`
+   layer's machine (`holstered`, the pistol's, `RIFLE`'s and `CARRY`'s AnimStates and rows) and
+   the `upperOneHand` layer after it (before `impact`); `buildHumanoidLocomotion.ts`' slots
+   (`upperIdle` → `pistolIdle`, the base sets' idles in every stance slot) and stance sets
+   (`humanoidPistol*`: idle, draw, holster and their `grip` notifies; `humanoidCarry*`:
+   `Idle_Carry_Loop`; `humanoidCarryOneHand*`: `Idle_Lantern_Loop`); the showcase's sets put on
+   under the stances' names (Phase 1's `'stance'` name goes). Tests:
+   `humanoidLocomotionGraph.test.ts` (the machine's paths per stance and between two, the holster
+   at weight 1 after `UNARMED`, the one-hand mask's left arm at 0 on the three rigs, every base
+   AnimState still writing `fullBody`), `buildHumanoidLocomotion.test.ts`; `--check`, the gather.
+5. **The rifle gate (U8).** Starts with the user's download. A script listing KayKit's clips
+   (names, lengths, the rig's bones), a retarget onto the UAL skeleton (`retarget.py`'s, a map for
+   `Rig_Medium`), the two-hand clips rendered on both rigs with a scratch rifle; the verdict in
+   the plan. Pass: `weaponProps.py`'s rifle, `ualHumanoid_rifleClips` and the MPFB human's,
+   KayKit's missing clips scripted, the `rifle` sets, `rifleBack`, `CREDITS.md`, the graph test's
+   rifle paths. Fail: the verdict and the reason, nothing else.
+6. **The showcase.** The row's stance on the frame clock (every 12 s or so, independent of the
+   legs' loop: unarmed, pistol, a switch pistol → rifle or carry straight, the carries; the label
+   showing it); each copy's item entities, the pistol moved from `holsterR` to `weaponR` on the
+   draw's `grip` notify and back on the holster's (the crate at `carryFront`, the box at `handL`
+   while carried, hidden otherwise); `locomotionArmed` armed from the start as now. Checked by eye
+   on WebGPU on both models (the draw and the holster at a stand and on the move, a switch between
+   two stances, the one-hand carry's free arm against the walk, jog and sprint, the full-body
+   gate), `yarn verify:scenes --only animationShowcase` (`locomotionArmed` recorded again with the
+   pistol in hand; the others unchanged), `animationShowcaseLocomotion.test.ts`.
+7. **The checks and the plan:** `yarn test`, the gym's and the Character example's baselines
+   unchanged (`yarn verify:scenes --only thirdPersonGymScene,exampleCharacter`),
+   `yarn verify:baselines`, the Animation CLAUDE.md, the root CLAUDE.md's toolkit lines (the props,
+   the clip libraries), the plan's As built.
+
+As built (section 1, 2026-12-15):
+
+- **The API** (`BoneSockets.ts`, on `aekasha/animation`): `attachToBone(entityId, { instance,
+  socket? | role? | bone?, offset?, world? })` → boolean and `detachFromBone(entityId, world?)` →
+  whether it was attached. A `role` option beside U11's `socket` and `bone` (the graph's roles,
+  else the import's rig's), exactly one of the three. The offset (`BoneSocketOffset`) has a
+  uniform `scale` too; the call's goes on after the socket's (an item's grip on a shared socket).
+  Refused and warned: not alive or no Object3D, `TAG_IS_PHYSICS_OBJECT`, the instance itself, a
+  non-instance, a socket, role or bone not found. Attached again it moves; the attach places it
+  at once (a call after the frame's system).
+- **Unlike U11, the `TRANSFORM` is written too**, as a piece's (`writePieces`): what gameplay code
+  reads (a muzzle's place for Phase 4's fire) is the shown pose, and the next frame's Object3D
+  sync copies the same values. The pose is still presentation (no body may be attached).
+- **The rotation is degrees, `{ x, y, z }`** (Euler XYZ), not "as a scene JSON's transforms"
+  (radians): a socket is tuned by hand, and the animation JSONs' angles are degrees.
+- **The engine:** the kernel's `BONE_SOCKET` key (`BoneSocketData`: the instance, the bone's
+  index, the socket's or bone's name, the offset's 16 floats or null);
+  `APP_RENDER_SYNC_ORDER.BONE_SOCKETS` -0.45; `AnimationSystem.ts`' per-world attachment arrays
+  (`getBoneSocketList`, kept by the feature's `BONE_SOCKET` hooks), `boneSocketSystem` and the
+  writer seam `setBoneSocketWriter` (the first download stays three-free), `detachInstanceSockets`
+  from `disposeInstance`. `RigAssetSchema`'s `sockets` (`RigSocketDef`: `role` or `bone`, the
+  offset's fields), `findSceneRigSockets` beside `findSceneRigRoles`.
+- **The gather:** a socket whose role the rig lacks, or whose bone its import's manifest lacks,
+  fails it; a scene whose graphs and sets need no role still gets the rigs with sockets in `rigs`.
+  No rig has sockets yet, so the generated data is unchanged (section 2 adds them).
+- **The debugger:** the skeleton overlay draws a rig's sockets (a magenta segment from the bone,
+  axis ticks three times a node's; `writeSocketSegments`, resolved once per instance), the
+  Animation section has an Attached row (`entity → socket (bone)`).
+- **Tests:** `BoneSockets.test.ts` (10), `AnimationSchema.test.ts`, `animation.test.ts` (the
+  gather's socket errors and rigs), `_dbg__SkeletonOverlay.test.ts`, `_dbg__AnimationSection.test.ts`.
+  `yarn test` 715 files pass; `tsc`, lint and the docs ratchet (100 %) clean.
+- **Docs:** the Animation CLAUDE.md (the install, the three systems, Bone sockets, the rig asset,
+  the overlay and the section), the gather's CLAUDE.md (the rig rule), the root's `animation()`
+  line, `SystemStages.ts`' order comment.
 
 ### Phase 3: Aim offsets
 
@@ -284,7 +448,7 @@ blend axes), an engine change of this phase.
 
 ### Phase 4: Actions
 
-Fire, reload, carry, interact, throw, emotes; the action request API and its events (an
+Fire, reload, pick up and put down (the carries' way in and out), interact, throw, emotes; the action request API and its events (an
 `animation.action` channel: start, end, cut; U6).
 
 ### Phase 5: Hits and breathing
@@ -296,7 +460,8 @@ Grounding's one reference a layer), an engine change of this phase.
 ### Phase 6: Hub
 
 The Animation page's layers section, the Humanoid locomotion section's upper body, a walkthrough
-of "a rifle over the locomotion" (or a pistol, by open question 1).
+of "a rifle over the locomotion" (or a pistol, by U8's gate), the sockets (`attachToBone`, a
+rig's `sockets`).
 
 ### Phase 7: Versions
 
@@ -307,16 +472,10 @@ branch's PR into `main` (the epic's Branches and PRs).
 
 ## Open questions
 
-1. **The rifle and the missing clips** (before Phase 2). The library has no rifle clip, no pistol
-   equip or unequip, no carry idle and no one-hand carry walk. p381 left it here, "with another
-   CC0 source in view". Options: keyframed test-quality gap clips by script (as p381's 23
-   movement clips, though p381 found the rifle set too large for that); another CC0 source; or
-   the toolkit ships unarmed, pistol and carry, and the rifle stance is a named slot set an app
-   fills (the Hub's walkthrough then a pistol).
-2. **A bone socket** (before Phase 2): whether the weapon's model follows a hand here (a socket
-   component and a system at the animation's end, so neither the showcase nor an app copies
-   `getBoneWorldMatrix` by hand) or in the IK epic with hand IK. Without one, the showcase's and the
-   walkthrough's pistol stance has no pistol.
+1. ~~The rifle and the missing clips.~~ A CC0 source for the rifle, behind a gate (U8); the
+   pistol's draw and holster and a carry idle by script, the one-hand carry's free arm the base's
+   (U9).
+2. ~~A bone socket.~~ Here, in the engine (U11), with a scripted pistol (U12).
 3. ~~Whether one-shot actions block locomotion's start.~~ Never (U6).
 4. **Aim yaw** (before Phase 3): a pose modifier turning the spine and the head (as
    `ORIENTATION_WARP` turns the hips, and as p381 suggested) over the library's pitch poses, or a
