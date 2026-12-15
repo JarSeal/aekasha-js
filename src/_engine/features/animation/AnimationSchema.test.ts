@@ -117,6 +117,7 @@ const GRAPH = {
       blend: 'ADDITIVE',
       space: 'MESH',
       weight: 'lean',
+      weightBlendTime: 0.25,
       reference: { slot: 'leanRef', time: 0 },
       entry: 'lean',
       states: [{ name: 'lean', motion: { slot: 'lean' } }],
@@ -176,6 +177,9 @@ describe('AnimGraphAssetSchema', () => {
     );
     expect(getIssues(AnimGraphAssetSchema, idle({ match: { phase: '' } }))).toEqual([
       'layers.0.states.0.match.phase: Too small: expected string to have >=1 characters',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withBase({ weightBlendTime: -0.1 }))).toEqual([
+      'layers.0.weightBlendTime: Too small: expected number to be >=0',
     ]);
     expect(getIssues(AnimGraphAssetSchema, { ...GRAPH, extra: 1 })).toEqual([
       ': Unrecognized key: "extra"',

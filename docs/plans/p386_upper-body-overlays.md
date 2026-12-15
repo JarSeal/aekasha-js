@@ -1,4 +1,4 @@
-Status: draft | not-implemented (grounded 2026-12-15; Phase 1 next)
+Status: in progress | Phase 1 started (section 1 of 4 done)
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md (the graph it adds layers to; one branch), _DONE_p384_animation-graph.md (Body layers, Bone masks, Clip sets, additive layers), _DONE_p381_animation-test-assets-and-rig-standard.md (the library's gun, carry and interact clips), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (aim IK and hand IK on weapons)
@@ -158,6 +158,27 @@ Sections, each stopped for review:
 4. **The checks and the plan:** `yarn test`, the gym's and the Character example's path hashes
    and baselines unchanged (`yarn verify:scenes --only thirdPersonGymScene,exampleCharacter`), the
    Animation CLAUDE.md, the plan's As built.
+
+As built (section 1, 2026-12-15):
+
+- **`AnimLayerDef.weightBlendTime`** (seconds, default 0) in the types, the schema (`seconds`,
+  so a negative one is the schema's error) and the compile (a negative one a problem at
+  `layers[i].weightBlendTime`; `CompiledAnimLayer.weightRate`, 1 / the time, `Infinity` for 0).
+- **The runtime:** the applied weight is the layer's `LAYER_VALUE.WEIGHT` (the seam's
+  `LAYER_VALUE_COUNT` 9). `updateLayerWeight` runs first in each layer's turn of `evaluate`, so
+  every reader in that frame (the sampling, the notifies' share, the combine) sees one value. It
+  reads `dt` from `syncNumbers` (no double crosses the call), so a paused instance's weight waits.
+  A settle, or no blend time, puts the weight at its value. `getLayerWeight(layer)` returns the
+  slot; its unused `instance` parameter is gone.
+- **The debugger:** the layer's Weight row shows the applied weight, and while it eases
+  `0.40 → 1.00` (`formatLayerWeight`; the view's `layerTarget` beside `layerWeight`).
+- **Tests:** `AnimGraphRuntime.test.ts` (eased in over 1 s at 0.25 s frames, sampled at 0.25 on the
+  way down, at 0 not sampled, waiting at `dt` 0, settled at its value when shown again),
+  `AnimGraphCompile.test.ts` (the rate, the problem), `AnimationSchema.test.ts`,
+  `_dbg__AnimationSection.test.ts` (the row's text). `yarn test`: 714 files pass. `tsc` and lint
+  clean. The gather wrote `.schemas/animGraph.schema.json` again.
+- **The Animation CLAUDE.md:** the definition's layer and the frame's combine.
+- The Hub's Layers and Bone masks section gets `weightBlendTime` in Phase 6.
 
 ### Phase 2: Stances and equipping
 

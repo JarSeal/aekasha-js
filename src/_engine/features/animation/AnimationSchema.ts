@@ -458,6 +458,10 @@ const LAYER_SHAPE = {
     .describe(
       "Its weight over the layers under it, 0-1: a number, a Fact's or Var's name, or an expression ('clamp(landSpeed / 9, 0, 1)')."
     ),
+  /** The seconds its weight takes from 0 to 1 or back (default 0: at once). */
+  weightBlendTime: seconds(
+    'The seconds its weight takes to go from 0 to 1 or back when its value changes, eased linearly (default 0: at once).'
+  ).optional(),
   /** An additive layer's reference pose. */
   reference: z
     .union([

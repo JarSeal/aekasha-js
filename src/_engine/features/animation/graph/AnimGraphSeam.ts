@@ -42,8 +42,9 @@ export const ACTIVE_STATES = 4;
  * `AnimLayerInstance.values`' slots: the seconds the layer has been in its current AnimState, the
  * current one's fade rate (weight a second, 0 when it's in at 1), how many of its outputs the
  * history holds (0-2) and the seconds between them, whether an inertialization waits for this
- * frame's pose (1), a `FROZEN` switch's held pose's weight and its fall a second, and whether the
- * debugger holds it (1: its rows don't run).
+ * frame's pose (1), a `FROZEN` switch's held pose's weight and its fall a second, whether the
+ * debugger holds it (1: its rows don't run), and the layer's applied weight (0-1: its weight's value
+ * eased by its `weightBlendTime`).
  * @internal
  */
 export const LAYER_VALUE = {
@@ -55,13 +56,14 @@ export const LAYER_VALUE = {
   FROZEN_WEIGHT: 5,
   FROZEN_RATE: 6,
   HELD: 7,
+  WEIGHT: 8,
 } as const;
 
 /**
  * How many slots `AnimLayerInstance.values` has.
  * @internal
  */
-export const LAYER_VALUE_COUNT = 8;
+export const LAYER_VALUE_COUNT = 9;
 
 // p385 L18, L26, L35
 /**

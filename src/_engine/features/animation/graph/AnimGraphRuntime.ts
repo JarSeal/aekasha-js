@@ -323,11 +323,35 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
 
 // --- The machine ---
 
-/** A layer's weight over the layers under it, 0-1 */
-const getLayerWeight = (instance: AnimGraphInstance, layer: AnimLayerInstance) => {
-  const { weight, weightSlot } = layer.layer;
+/** A layer's weight over the layers under it, 0-1: as applied this frame (`updateLayerWeight`) */
+const getLayerWeight = (layer: AnimLayerInstance) => layer.values[LAYER_VALUE.WEIGHT];
+
+// p386 U3: a layer's weight eased toward its value
+/** Moves a layer's applied weight toward its weight's value (clamped 0-1) at its `weightRate`, by
+ * this frame's `dt` (`syncNumbers`); a settle, or no blend time, puts it there */
+const updateLayerWeight = (
+  instance: AnimGraphInstance,
+  layer: AnimLayerInstance,
+  isSettling: boolean
+) => {
+  const { weight, weightSlot, weightRate } = layer.layer;
   const value = weightSlot >= 0 ? instance.values[weightSlot] : weight;
-  return value > 1 ? 1 : value > 0 ? value : 0;
+  const target = value > 1 ? 1 : value > 0 ? value : 0;
+  const { values } = layer;
+  if (isSettling || weightRate === Infinity) {
+    values[LAYER_VALUE.WEIGHT] = target;
+    return;
+  }
+  const current = values[LAYER_VALUE.WEIGHT];
+  const step = weightRate * syncNumbers[SYNC_NUMBER.DT];
+  values[LAYER_VALUE.WEIGHT] =
+    target > current
+      ? current + step < target
+        ? current + step
+        : target
+      : current - step > target
+        ? current - step
+        : target;
 };
 
 /** An AnimState's clips' weights from its blend space and the current values */
@@ -671,7 +695,7 @@ const advanceLayer = (
   // A phase match's phase is its value's (p385 L30)
   if (layer.layer.hasPhaseMatch) advancePhaseMatches(instance, layer, phasesBefore);
 
-  const layerWeight = getLayerWeight(instance, layer);
+  const layerWeight = getLayerWeight(layer);
   for (let k = 0; k < count; k++) {
     const stateIndex = activeStates[k];
     const state = states[stateIndex];
@@ -834,6 +858,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
   }
   for (let l = 0; l < layers.length; l++) {
     const layer = layers[l];
+    updateLayerWeight(instance, layer, isSettling);
     // A held layer keeps the AnimState the debugger forced
     const isAdvanced = !(isSettling && layer.values[LAYER_VALUE.HELD] === 0);
     if (isAdvanced) advanceLayer(data, instance, layer, entityId, isListening, isNotifying);
@@ -843,7 +868,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
       updateDrift(data, instance, isAdvanced ? phasesBefore : layer.activePhases);
     }
     runRows(instance, layer, isSettling ? SETTLE_ROWS : 1, isSettling);
-    if (l === 0 || getLayerWeight(instance, layer) > 0) {
+    if (l === 0 || getLayerWeight(layer) > 0) {
       sampleLayer(data, instance, layer, l === 0);
       finishLayerPose(layer, isSettling);
       // The tilt by the AnimState its rows left, its clip's time as sampled
@@ -860,7 +885,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
   const { parents } = data.rig;
   for (let l = 1; l < layers.length; l++) {
     const layer = layers[l];
-    const weight = getLayerWeight(instance, layer);
+    const weight = getLayerWeight(layer);
     if (!(weight > 0)) continue;
     const { isAdditive, isMeshSpace } = layer.layer;
     const mode = isAdditive

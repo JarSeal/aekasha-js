@@ -31,7 +31,11 @@ import {
 } from '../graph/AnimGraphTestRig';
 import { registerAnimationInstanceWindow } from './_dbg__AnimationInstanceWindow';
 import { animationSection } from './_dbg__AnimationSection';
-import { formatNotifies } from './_dbg__AnimationSectionView';
+import {
+  formatLayerWeight,
+  formatNotifies,
+  type AnimationLayerView,
+} from './_dbg__AnimationSectionView';
 import { emitEvent, getEventChannel, hasEventListeners } from '../../../kernel/events/EventChannel';
 import type { EventRecord } from '../../../kernel/events/debug/_dbg__EventRecorder';
 import type { AnimationNotifyEvent } from '../AnimationNotifies';
@@ -287,6 +291,13 @@ describe('the Animation section', () => {
     await attach();
     const plain = openSections();
     expect(() => getField(plain.root, 'Drift')).toThrow();
+  });
+
+  test("a layer's weight: as applied, with its value while it eases toward it", () => {
+    const view = { layerWeight: 0.4, layerTarget: 1 } as AnimationLayerView;
+    expect(formatLayerWeight(view)).toBe('0.40 → 1.00');
+    view.layerWeight = 1;
+    expect(formatLayerWeight(view)).toBe('1.00');
   });
 
   test('the notifies: newest first with their ages, none yet without', () => {

@@ -526,6 +526,11 @@
             }
           ]
         },
+        "weightBlendTime": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The seconds its weight takes to go from 0 to 1 or back when its value changes, eased linearly (default 0: at once)."
+        },
         "reference": {
           "description": "An additive layer's reference pose: REST (default) or { slot, time }.",
           "allOf": [

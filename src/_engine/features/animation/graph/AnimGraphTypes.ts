@@ -438,6 +438,11 @@ export type AnimLayerDef = {
    * expression over them (a condition's language, its functions too: `'clamp(landSpeed / 9, 0,
    * 1)'`; see {@link AnimStateDef}'s `speed`) (default 1). */
   weight?: number | string;
+  /** The seconds its weight takes to go from 0 to 1 or back when its value changes (a stance
+   * switched, an aim raised), eased linearly as a crossfade is (default 0: at once). Once it's
+   * down to 0 the layer isn't sampled. A settle (a new instance, one shown again) puts it at its
+   * value. */
+  weightBlendTime?: number;
   /** An additive layer's reference pose: the rig's rest pose (`REST`, default), or a clip slot's
    * pose at a time in seconds. */
   reference?: 'REST' | { slot: string; time: number };

@@ -187,6 +187,9 @@ export type CompiledAnimLayer = {
   /** Its weight, or the value slot it reads (-1: the number). */
   readonly weight: number;
   readonly weightSlot: number;
+  /** How fast its applied weight follows its value, a second (1 / `weightBlendTime`; Infinity:
+   * at once). */
+  readonly weightRate: number;
   /** An additive layer's reference: a clip slot and its time, or -1 for the rest pose. */
   readonly referenceSlot: number;
   readonly referenceTime: number;
@@ -761,6 +764,10 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     const weight = layer.weight ?? 1;
     const weightSlot =
       typeof weight === 'string' ? numericValue(`${path}.weight`, weight, true) : -1;
+    const weightBlendTime = layer.weightBlendTime ?? 0;
+    if (!(weightBlendTime >= 0)) {
+      problem(`${path}.weightBlendTime`, 'a blend time is 0 or more seconds');
+    }
     let referenceSlot = -1;
     let referenceTime = 0;
     if (layer.reference !== undefined && layer.reference !== 'REST') {
@@ -929,6 +936,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       isMeshSpace: layer.space === 'MESH',
       weight: typeof weight === 'number' ? weight : 1,
       weightSlot,
+      weightRate: weightBlendTime > 0 ? 1 / weightBlendTime : Infinity,
       referenceSlot,
       referenceTime,
       entry,

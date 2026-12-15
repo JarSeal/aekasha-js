@@ -40,8 +40,10 @@ export type AnimationLayerView = {
   readonly weights: Float64Array;
   readonly phases: Float64Array;
   count: number;
-  /** The layer's weight (a number, or its Fact's or Var's value) */
+  /** The layer's weight as applied, and its value (a number, or its Fact's, Var's or expression's)
+   * that the applied one eases toward by the layer's `weightBlendTime` */
   layerWeight: number;
+  layerTarget: number;
   timeInState: number;
   fadeRate: number;
   /** An inertialization's seconds left, 0 for none */
@@ -99,6 +101,7 @@ const createLayerView = (layer: AnimLayerInstance): AnimationLayerView => {
     phases: new Float64Array(ACTIVE_STATES),
     count: 0,
     layerWeight: 1,
+    layerTarget: 1,
     timeInState: 0,
     fadeRate: 0,
     inertiaLeft: 0,
@@ -150,7 +153,8 @@ const readLayer = (
   view.weights.set(layer.activeWeights);
   view.phases.set(layer.activePhases);
   const { weight, weightSlot } = layer.layer;
-  view.layerWeight = weightSlot >= 0 ? Math.min(1, Math.max(0, graph.values[weightSlot])) : weight;
+  view.layerWeight = values[LAYER_VALUE.WEIGHT];
+  view.layerTarget = weightSlot >= 0 ? Math.min(1, Math.max(0, graph.values[weightSlot])) : weight;
   view.timeInState = values[LAYER_VALUE.TIME_IN_STATE];
   view.fadeRate = values[LAYER_VALUE.FADE_RATE];
   const { input } = layer.inertia;
@@ -235,6 +239,13 @@ export const formatStateTime = (view: AnimationLayerView) =>
   view.count
     ? `${view.timeInState.toFixed(2)} s · phase ${view.phases[view.count - 1].toFixed(2)}`
     : '–';
+
+/** A layer's weight as applied ("0.40"), with the value it eases toward while they differ
+ * ("0.40 → 1.00") */
+export const formatLayerWeight = (view: AnimationLayerView) =>
+  Math.abs(view.layerTarget - view.layerWeight) < 0.005
+    ? view.layerWeight.toFixed(2)
+    : `${view.layerWeight.toFixed(2)} → ${view.layerTarget.toFixed(2)}`;
 
 /** The crossfade in progress ("idle → walk, 40 %, 0.12 s left"), or "none" */
 export const formatTransition = (view: AnimationLayerView) => {

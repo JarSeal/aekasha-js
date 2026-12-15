@@ -65,6 +65,7 @@ const GRAPH = defineAnimGraph({
       mask: 'upperBody',
       space: 'MESH',
       weight: 'aim',
+      weightBlendTime: 0.25,
       entry: 'aiming',
       states: [
         {
@@ -195,9 +196,15 @@ describe('compileAnimGraph', () => {
       isMeshSpace: true,
       isAdditive: false,
       weightSlot: 5,
+      weightRate: 4,
       referenceSlot: -1,
     });
-    expect(graph.layers[0]).toMatchObject({ mask: null, weight: 1, weightSlot: -1 });
+    expect(graph.layers[0]).toMatchObject({
+      mask: null,
+      weight: 1,
+      weightSlot: -1,
+      weightRate: Infinity,
+    });
   });
 
   test('cached per definition', () => {
@@ -231,6 +238,7 @@ describe('compileAnimGraph', () => {
           },
           {
             name: 'base',
+            weightBlendTime: -1,
             reference: { slot: 'ref', time: 0 },
             entry: 'x',
             states: [
@@ -275,6 +283,7 @@ describe('compileAnimGraph', () => {
       "- layers[0].transitions[1].kind: unknown kind 'FADE'",
       "- layers[0].transitions[1].when: 'mode == 'C'' at 9: 'C' isn't one of mode's names (A, A)",
       "- layers[1]: 'base' is a layer already",
+      '- layers[1].weightBlendTime: a blend time is 0 or more seconds',
       '- layers[1].reference: only an additive layer has a reference',
       '- layers[1].states[0].motion.blend2D.points[1].at: another point is there already',
     ]);

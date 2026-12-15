@@ -29,6 +29,7 @@ import {
   turn,
 } from './AnimGraphTestRig';
 import { isInertializing } from './Inertialization';
+import { LAYER_VALUE } from './AnimGraphSeam';
 
 const warn = vi.hoisted(() => vi.fn());
 vi.mock(import('../../../utils/Logger'), async (importOriginal) => ({
@@ -411,6 +412,40 @@ describe('the layers', () => {
     expect(arm.angleTo(new THREE.Quaternion(...turn(45)))).toBeLessThan(1e-3);
     // The legs walk on under it
     expect(angle(LEG)).toBeCloseTo(45, 3);
+  });
+
+  test("an eased weight: sampled on the way down until it's 0, put at its value by a settle", async () => {
+    const [baseLayer, upper, lean] = UPPER.layers;
+    await attach({ ...UPPER, layers: [baseLayer, { ...upper, weightBlendTime: 1 }, lean] });
+    const layerWeight = () => data.graph!.layers[1].values[LAYER_VALUE.WEIGHT];
+    run(1);
+    expect(layerWeight()).toBe(0);
+    setAnimationFact(entityId, 'waving', true);
+    run(1);
+    expect(layerWeight()).toBeCloseTo(0.25, 12);
+    expect(angle(ARM)).toBeGreaterThan(5);
+    expect(angle(ARM)).toBeLessThan(20);
+    run(3);
+    expect(layerWeight()).toBe(1);
+    expect(angle(ARM)).toBeCloseTo(45, 3);
+    setAnimationFact(entityId, 'waving', false);
+    run(3);
+    expect(layerWeight()).toBeCloseTo(0.25, 12);
+    expect(angle(ARM)).toBeGreaterThan(5);
+    run(1);
+    expect(layerWeight()).toBe(0);
+    expect(angle(ARM)).toBeCloseTo(0, 4);
+    // Paused, it waits
+    setAnimationFact(entityId, 'waving', true);
+    run(2, 0);
+    expect(layerWeight()).toBe(0);
+    // Hidden and shown again, it settles at its value at once
+    root.visible = false;
+    run(1);
+    root.visible = true;
+    run(1);
+    expect(layerWeight()).toBe(1);
+    expect(angle(ARM)).toBeCloseTo(45, 3);
   });
 
   test('an additive layer adds its difference from the rest pose', async () => {

@@ -35,6 +35,7 @@ import {
   formatCurrentState,
   formatDrift,
   formatLastRow,
+  formatLayerWeight,
   formatModifier,
   formatNotifies,
   formatPlayerClips,
@@ -258,7 +259,7 @@ const getLayerFolder = (
     items: [
       monitor('AnimState', () => formatCurrentState(layerView)),
       monitor('Time in it', () => formatStateTime(layerView)),
-      ...(l > 0 ? [monitor('Weight', () => layerView.layerWeight.toFixed(2))] : []),
+      ...(l > 0 ? [monitor('Weight', () => formatLayerWeight(layerView))] : []),
       monitor('Crossfade', () => formatTransition(layerView)),
       monitor('Switch', () => formatSwitch(layerView)),
       getBarItem('Active AnimStates', (parts) => {
