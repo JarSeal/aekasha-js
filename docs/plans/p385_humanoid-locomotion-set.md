@@ -2181,6 +2181,25 @@ As built (section 3, 2026-12-15):
   section's skinned line (the graph's crouch at `crouchBlend`, no lean) and "while the capsule is
   shown"; the tags. The Animation page's tags too.
 
+As built (section 4, 2026-12-15):
+
+- **The regions** (`exampleCharacter.ts`, each note naming `hub/pages/examples/character/`):
+  `character-mannequin` (the `Look` type and `createMannequinAsync`), `look-switch`
+  (`createLookSwitch`) and `character-looks` (the scene function's two calls, with a comment).
+  The code is unchanged.
+- **The walkthrough's `## The second look`** (after The crouch, before The camera): the toolkit
+  graph; the mannequin's region (one character, two visuals; the group into the visual's root; the
+  graph by id with `character` and the derived mount; the hidden look's cost; its crouch without
+  the lean); the scene JSON included whole; the load in the scene's JSON (every listed import at
+  the load, none later: the model and the clip libraries, about 1.7 MB, with the capsule shown;
+  the graph's code at its first call; ids only in the first download); the switch's region (the
+  kit's segmented control, the row taking the pointer, the key and the pointer on one path, the
+  focus dropped after a pointer pick, `?exampleCharacterLook=mannequin`); the calls' region.
+- **Also:** The look points to it, The crouch says its follower waits while the capsule is hidden,
+  the closing line names the mannequin and the switch; the intro (the switch and V, the second
+  look), the page's description and tags. The Animation and Characters pages link
+  `#the-second-look`.
+
 ### Phase 7: Versions
 
 Toolkit minor (the graph), engine minor (the modifiers), app minor (the gym); mark done (the PR waits

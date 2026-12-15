@@ -470,7 +470,7 @@ with the humanoid roles.
 - **In code:** spawn the model as a group, make it the character's visual, then
   [`setAnimationGraphAsync`](api:setAnimationGraphAsync) on the character's entity with its
   `character` (see [A character on a graph](hub:features/animation#a-character-on-a-graph)).
-- **Two looks on one body:** the [Character example](hub:examples/character) keeps its capsule
+- **Two looks on one body:** the [Character example](hub:examples/character#the-second-look) keeps its capsule
   and the mannequin in one visual root and shows one at a time; the hidden one costs nothing.
 
 The animation never moves the body: the controller's path is the same with any visual, so a

@@ -248,6 +248,7 @@ const followCrouchPose = (capsule: THREE.Object3D, controller: DynamicCharacterC
 };
 // #endregion crouch-pose
 
+// #region character-mannequin (shown in the Hub: hub/pages/examples/character/)
 /** The character's two looks: the capsule (the default) and the mannequin */
 type Look = 'CAPSULE' | 'MANNEQUIN';
 
@@ -276,7 +277,9 @@ const createMannequinAsync = async (root: THREE.Object3D, character: CharacterOb
   );
   return mannequin;
 };
+// #endregion character-mannequin
 
+// #region look-switch (shown in the Hub: hub/pages/examples/character/)
 /**
  * The look's switch in the HUD panel, and its key (V, the input map's `look`): shows one look and
  * hides the other. The body, the brain and the camera never change, so a switch mid-walk keeps
@@ -328,6 +331,7 @@ const createLookSwitch = (
     () => lookSwitch.setValue(settings.look === 'CAPSULE' ? 'MANNEQUIN' : 'CAPSULE')
   );
 };
+// #endregion look-switch
 
 export const scene = async () => {
   await createLevel();
@@ -386,6 +390,8 @@ export const scene = async () => {
   });
   // #endregion follow-camera
 
+  // #region character-looks (shown in the Hub: hub/pages/examples/character/)
+  // The mannequin beside the capsule in the visual's root, and the switch between them
   const mannequin = await createMannequinAsync(visual.root, character);
   createLookSwitch(
     { CAPSULE: visual.capsule, MANNEQUIN: mannequin },
@@ -393,4 +399,5 @@ export const scene = async () => {
       'W A S D or the arrows: move · Space: jump · Shift (hold): run · C: crouch · V: the look'
     )
   );
+  // #endregion character-looks
 };

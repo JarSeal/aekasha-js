@@ -31,7 +31,8 @@ a capsule of the body's default size (1.6 m tall, 0.5 m radius) and a nose in it
 a character faces +X, so that's where the nose goes. The capsule and the nose are made outside
 the scene (`doNotAddToScene`): the nose goes into the capsule, so it turns with it, and the
 capsule into the group ([`createGroupEntity`](api:createGroupEntity)), which the body moves, so
-the capsule can lean in it when the character crouches (below).
+the capsule can lean in it when the character crouches (below). The group holds the second look
+too, the mannequin ([The second look](#the-second-look)).
 
 ## The character
 
@@ -89,8 +90,57 @@ the body plan's [`getCrouchPose`](api:CharacterBodyPlan) gives the pose at the c
 `state.crouchBlend` (0 standing, 1 crouched) as a [`CharacterCrouchPose`](api:CharacterCrouchPose),
 a turn about a pivot and a move, which the system applies to the capsule in its group. It runs
 in `APP_RENDER_SYNC`, among the pose producers, so the camera rig reads the pose of the frame
-it's drawn in, and the scene's exit removes it. The controller's `probes` hold the body plan and
+it's drawn in, and the scene's exit removes it. While the capsule is hidden (the mannequin's look,
+below) it does nothing, keeping its last blend, so the first frame the capsule is shown again
+catches up. The controller's `probes` hold the body plan and
 its dimensions; read them, never write them.
+
+## The second look
+
+The switch under the HUD's line (or V) shows the toolkit's Ækasha mannequin in place of the
+capsule, on the toolkit's [humanoid locomotion](hub:features/animation#humanoid-locomotion)
+graph: it starts, stops, turns in place, crouches, jumps and lands as the body does.
+
+<<< src/app/examples/character/exampleCharacter.ts#character-mannequin
+
+- **One character, two visuals.** The mannequin goes into the same visual root as the capsule,
+  so the body moves both, and the switch shows one and hides the other. The body, the brain and
+  the camera never change: switching mid-walk keeps the path, and no visual is swapped in the
+  character.
+- [`spawnImportedAsset`](api:spawnImportedAsset) with `group: true` puts the model's pieces in a
+  group, the animated instance's root, which `root.add` moves into the visual's root, hidden.
+- [`setAnimationGraphAsync`](api:setAnimationGraphAsync) puts it on the graph by id, with the
+  toolkit's clip set, and with `character` the character's state fills the graph's Facts each
+  frame (its speed, its move, the crouch, the landings). The graph mounts the model on the body
+  by itself: down half the capsule's height, its +Z turned to the body's +X, scaled from its
+  1.82 m to the capsule's 1.6 m.
+- **The hidden look costs nothing.** A hidden graph isn't evaluated, and shown again it settles
+  straight into what the character is doing then; the capsule's crouch pose waits the same way.
+- The mannequin crouches by its crouch clip at the controller's `crouchBlend`, the clip as fast as
+  the capsule, and its crouched pose fits inside the leaned capsule: it doesn't lean.
+
+The scene's JSON lists the model, its material, the graph and its clip set:
+
+<<< src/app/examples/character/exampleCharacter.scene.json
+
+A scene's load fetches every import its data lists, and none later, so the mannequin and the
+clip libraries the clip set names (which the gather adds to the scene's imports) load with the
+scene, about 1.7 MB, while the capsule is the look; the graph's code loads with its first call.
+The data holds only the ids: nothing is added to the first download.
+
+<<< src/app/examples/character/exampleCharacter.ts#look-switch
+
+- The switch is the UI kit's [`createSegmentedControl`](api:createSegmentedControl), bound to
+  `settings.look`, in a row of its own under the HUD's line: the panel lets the pointer through to
+  the game, and the row takes it back.
+- **The key and the pointer take one path:** the input map's `look` action (V, in the map above)
+  calls the switch's `setValue`, which calls its `onChange`, as a click does.
+- **The keys stay the game's.** After a click the focus would stay on the switch, and the arrow
+  keys (which move the character) would pick its segments. So a pick with the pointer drops the
+  focus once its click is done; a switch reached with Tab keeps it, with its arrows.
+- `?exampleCharacterLook=mannequin` in the URL starts with the mannequin.
+
+<<< src/app/examples/character/exampleCharacter.ts#character-looks
 
 ## The camera
 
@@ -110,7 +160,7 @@ registered once for every world, in the app's `AppECSPlugins.ts`.
   with the scene. Without one, [`deleteFollowObjectCameraRig`](api:deleteFollowObjectCameraRig)
   deletes it.
 
-The scene's `scene` function makes the level, the character and the camera, then the HUD line
-(`createExampleHud`, the examples' own).
+The scene's `scene` function makes the level, the character and the camera, then the mannequin
+and the HUD line (`createExampleHud`, the examples' own) with the switch.
 
 Back to the [examples](hub:examples).

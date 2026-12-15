@@ -854,7 +854,7 @@ if (visual) {
 
 The scene lists the model, the graph and its clip set (the JSON character's are added by the
 gather); the set's clip libraries are added to its imports. The
-[Character example](hub:examples/character) switches between a capsule and the mannequin on it.
+[Character example](hub:examples/character#the-second-look) switches between a capsule and the mannequin on it.
 
 ### What it plays
 
