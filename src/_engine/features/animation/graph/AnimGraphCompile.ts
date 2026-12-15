@@ -520,7 +520,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     } else if ('blend1D' in motion) {
       kind = ANIM_MOTION.BLEND_1D;
       const { x, points } = motion.blend1D;
-      xSlot = numericSlot(`${motionPath}.blend1D.x`, x, false);
+      xSlot = numericValue(`${motionPath}.blend1D.x`, x, false);
       stateSlots = points.map((p, i) =>
         slotIndex(`${motionPath}.blend1D.points[${i}].slot`, p.slot)
       );
@@ -534,8 +534,8 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     } else if ('blend2D' in motion) {
       kind = ANIM_MOTION.BLEND_2D;
       const { x, y, points } = motion.blend2D;
-      xSlot = numericSlot(`${motionPath}.blend2D.x`, x, false);
-      ySlot = numericSlot(`${motionPath}.blend2D.y`, y, false);
+      xSlot = numericValue(`${motionPath}.blend2D.x`, x, false);
+      ySlot = numericValue(`${motionPath}.blend2D.y`, y, false);
       stateSlots = points.map((p, i) =>
         slotIndex(`${motionPath}.blend2D.points[${i}].slot`, p.slot)
       );

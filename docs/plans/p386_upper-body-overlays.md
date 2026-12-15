@@ -16,7 +16,8 @@ masks with a mesh-space spine (p380's Research), and Clip sets swapped per stanc
 - Clip sets per stance: `unarmed`, `pistol` (one hand), `rifle` (two hands), `carry` (one and two
   hands); the app switches with a Fact (`stance`) and `setAnimationClipSet`.
 - Aim offsets: an additive grid of poses over yaw and pitch, from Facts the app sets (`aimYaw`,
-  `aimPitch`), so the aim follows a target while the legs walk.
+  `aimPitch`), so the aim follows a target while the legs walk (U13, U14: the library's pitch
+  poses on an additive layer, the yaw a pose modifier).
 - Additive layers: directional hit reactions (a trigger Fact with a direction), breathing, leans.
 - One-shot actions (interact, throw, emote) as a request API (`requestAnimationAction(entity, name)`)
   with an end event, presentation side.
@@ -202,6 +203,69 @@ What the engine and the toolkit graph have, read from the code
   holds its lantern in the right, section 2 found; U12 said `handL`), and after the gate
   `rifleBack`. The carries' items are the showcase's own code meshes (a crate, a lantern-sized
   box).
+- **U13. Aim yaw is a pose modifier, `AIM_YAW`** (open question 4; engine minor). A yaw grid of
+  made clips would be the library's three pitch poses with the spine turned by script
+  (`gapClips.py` has no other source for a yaw): six more clips a library and the MPFB human's
+  retarget of them, a grid that ends at its outer poses and nlerps between its steps, and the
+  visual's drift taken out on a blend axis. The modifier turns the same spine on any rig with the
+  spine's roles, in any stance (an app's rifle too), by any angle up to its largest, against the
+  visual itself. `{ type: 'AIM_YAW', yaw, weight?, layer?, maxAngle? }`: `yaw` a value (a numeric
+  Fact's or Var's name or an expression: the aim against the body's facing, radians, positive
+  left) less the drift's yaw (the visual against the body, as `ORIENTATION_WARP` takes it out),
+  wrapped, clamped to `maxAngle` (degrees, default 90), × the weight × the applied weight of its
+  `layer` (default the base; the toolkit's names its `aim` layer, so the yaw eases in and out with
+  the pitch by U3's ease, with no ease of its own). Its roles: `SPINE_1`, and `SPINE_2`, `SPINE_3`
+  when mapped, each turned about the root's up by an even share of the angle in the root's space,
+  so the last spine bone, and the arms, the neck and the head under it, turn by the whole angle and
+  the hips and legs not at all. It runs on the combined pose, so the additive pitch under it turns
+  with it (a pitch stays a pitch). It doesn't add to the `ORIENTATION_WARP`s' applied yaw (the
+  hips' turn, which a `STRIDE_WARP` reads). Not here: a look-at, the head and the eyes apart from
+  the chest, the off hand on a weapon, a target in the world (p400's aim and look-at IK, on the
+  same list after it).
+- **U14. The pitch from the library's poses, on an additive `aim` layer.** `Pistol_Aim_Up` /
+  `_Neutral` / `_Down` (2-key poses, in both libraries) in the pistol sets' slots `pistolAimUp`,
+  `pistolAimNeutral`, `pistolAimDown`; the base sets fill them with `Idle_Loop` (U10: nothing
+  added). The layer `aim`, after `impact` (U2's order): `ADDITIVE`, `MESH`, the mask `upperBody`,
+  its reference `{ slot: 'pistolAimNeutral', time: 0 }`, its weight `aimOn && !fullBody` eased
+  over 0.25 s. `aimOn` (BOOL) is a Var every `upper` AnimState writes: true in `pistolIdle` and
+  `rifleIdle`, false in the rest, so the draw and the holster go from and to the neutral and the
+  aim eases in once the draw ends. Its AnimStates: `off` (the entry: `pistolAimNeutral` at speed 0,
+  its reference, so it adds nothing) and `pistolAim` (a 1D blend over `aimPitch` of the three
+  poses, each at its measured pitch: the idle's barrel's pitch plus the pose's against the
+  neutral's, section 2), `off` ↔ `pistolAim` on `stance == 'PISTOL'`. So an app's rifle gets the
+  yaw (`rifleIdle` turns the layer on, in `off`) and not the pitch: an additive layer has one
+  reference (the Grounding), and Phase 5's reference per AnimState lets a `rifleAim` join the
+  layer over the rifle set's own neutral. The Facts `aimYaw` and `aimPitch` (`NUMBER`, radians,
+  positive left and up, against the body's facing, default 0) are the app's; the character source
+  doesn't fill them (U16 makes them from a point). The toolkit's `AIM_YAW` goes after its
+  `ORIENTATION_WARP`, `layer: 'aim'`, its yaw `aimYaw` (less the idle barrel's yaw if section 2
+  finds it over 1°). **The blend axes take expressions too** (the Grounding's gap: the compile's
+  three `numericSlot`s for an axis become `numericValue`). The toolkit graph doesn't need it (its
+  yaw is the modifier's, its pitch has no drift), but an app's rifle with an authored grid of yaw
+  and pitch poses does (`aimYaw - yawDrift` on its axis), and every other numeric value of a graph
+  takes one already.
+- **U15. The legs turn with the body, never with the aim.** The aim is presentation: the graph
+  never turns the body or the visual toward it (U6; p380 C6). An app keeps its body's facing
+  within `maxAngle` of the aim (a shooter faces its aim and strafes), and p385's drift does the
+  rest. In `idle` (`HOLD`) the visual stays while the body turns and the spine takes the angle up
+  (the aim less the drift); past 60° of drift a turn in place brings the legs round, and the
+  spine's share falls as the drift closes, so the gun stays on the target through the turn.
+  Moving, `ORIENTATION_WARP` turns the hips to the move with the chest kept on the facing, and
+  `AIM_YAW` turns the chest on to the aim. Past `maxAngle` the aim stops following until the body
+  turns. How far the spine and the head take the aim before the legs turn is `maxAngle`, tuned in
+  section 3.
+- **U16. `getAimAngles`: the Facts from a point** (engine, on `aekasha/animation`,
+  `AnimGraphApi.ts` beside `getAnimYawDrift`). `getAimAngles(entityId, target, out, { from?,
+  world? })` → boolean writes `out.yaw` and `out.pitch` from a bone of the last shown pose to a
+  world point. `from` is a role (default `SPINE_3`, through the graph's roles, else the import's
+  rig's) or a bone name. The angles are taken in the visual's frame (the skin frame's world matrix:
+  the rig's +z forward and +y up, with the mount, the drift and the tilt in it), and the drift's
+  yaw is added back, so the yaw is against the body's facing as `aimYaw` is read and `AIM_YAW`
+  takes the drift out again: exact, whatever the mount. A frame behind (the last pose); no
+  allocation (the caller's `out`); false, `out` untouched, for a non-instance or a bone not found;
+  without a graph the drift is 0. The showcase uses it and the Hub's walkthrough shows it
+  (Phase 6). The chest isn't the gun: the right hand's line runs parallel to the chest's, about
+  0.25 m beside it, which section 3 measures as the barrel's miss at the target.
 
 ## Phases
 
@@ -753,11 +817,97 @@ As built (section 7, 2026-12-15):
 
 ### Phase 3: Aim offsets
 
-Aim offsets (an additive blend space over the aim) and the aim Facts; how far the spine and the
-head take the aim before the legs turn (orientation warping, p385 L1). The library's aim is pitch
-only (three poses), so the yaw is a pose modifier or made clips (open question 4). The aim against
-the visual needs a blend space's axes to take expressions (`aimYaw - yawDrift`: the Grounding's
-blend axes), an engine change of this phase.
+The pistol's aim over the locomotion: the library's three pitch poses on an additive `aim` layer
+(U14), the yaw an `AIM_YAW` pose modifier on the spine against the visual (U13), the Facts
+`aimYaw` and `aimPitch` from a point (`getAimAngles`, U16), the legs turning with the body (U15);
+checked on the showcase's row aiming at a moving target on both models.
+
+Sections, each stopped for review:
+
+1. **`AIM_YAW`, `getAimAngles` and the blend axes, engine (U13, U14, U16).** `AnimAimYawDef` in
+   `AnimModifierDef`'s union with its JSDoc, `AnimationSchema.ts`, `PoseModifierCompile.ts` (the
+   roles `SPINE_1` and optional `SPINE_2`, `SPINE_3`; the `yaw` value's slot by `numericValue`;
+   `maxAngle` 0-180°, default 90; the `layer`), `ANIM_MODIFIER.AIM_YAW` and its `MODIFIER_VALUE`
+   slots (the turn, and the aim against the visual before the clamp), `PoseModifiers.ts`'
+   `applyAimYaw` (the drift out, the clamp, × the weight × the layer's `LAYER_VALUE.WEIGHT`, the
+   spine bones turned about the root's up in even shares by `writeChainMesh`, `writeYawed` and
+   `writeLocalRotation`, no double across a call), the Animation section's modifier row
+   (`formatModifier`: the turn, the aim, "clamped"), and the gather's modifier roles if
+   `getAnimGraphModifierRoles` doesn't read `ANIM_MODIFIER_ROLES` already; `getAimAngles` in
+   `AnimGraphApi.ts` and the entry; the compile's blend axes through `numericValue`. Tests:
+   `PoseModifiers.test.ts` (on the test humanoid: the last spine bone turned by the whole angle in
+   the root's space and the hips and legs untouched, the drift taken out, the clamp, the weight
+   and the layer's applied weight, a rig without `SPINE_2` and `SPINE_3`, after an
+   `ORIENTATION_WARP` the chest at the aim and the hips at the move), `AnimGraphCompile.test.ts`
+   (the problems, an axis expression and its value), `AnimationSchema.test.ts`,
+   `_dbg__AnimationSection.test.ts`, `getAimAngles`' test (a point ahead, left and up; a drift; a
+   turned, mounted and scaled root; a bone not found). The Animation CLAUDE.md (Pose modifiers,
+   the entry's list, the value expressions' list).
+2. **The poses measured and the toolkit graph (U14, U15).** A scratch script (as Phase 2's
+   `socketFit.ts`: the GLBs through `@gltf-transform/core`) reading the pistol's barrel through
+   `weaponR` in `Pistol_Idle_Loop` (over its loop) and in the three aim poses, on the UAL rig and
+   on the MPFB human: each one's yaw and pitch in the rig's frame, and the left hand's place
+   against the right in each (whether the poses keep the idle's two-hand hold); the blend points'
+   `at` and the yaw's offset from them, in the plan. The graph: the Facts `aimYaw` and
+   `aimPitch`, the Var `aimOn` in every `upper` AnimState's `onEnter`, the layer `aim` after
+   `impact`, `AIM_YAW` after `ORIENTATION_WARP`, the description's aim sentences.
+   `buildHumanoidLocomotion.ts`: the base table's `pistolAimUp`, `pistolAimNeutral`,
+   `pistolAimDown` (`Idle_Loop`), the pistol sets' three poses. Tests:
+   `humanoidLocomotionGraph.test.ts` (the five layers by name; `aim`'s blend, space, mask and
+   reference; its weight in each `upper` AnimState and under the full-body gate; `off` ↔
+   `pistolAim` by the stance; every `upper` AnimState writing `aimOn`; the modifier's place, layer
+   and yaw), `buildHumanoidLocomotion.test.ts` (the pistol sets' poses, the base's idles);
+   `--check`, the gather.
+3. **The showcase.** Each locomotion copy gets a target marker (a code mesh, as the crate), moving
+   on the frame clock in the world around it: about 6 m out, its yaw within 80° of the facing the
+   script holds, its pitch over the poses' range. While the copy is armed, its `aimYaw` and
+   `aimPitch` come from `getAimAngles` each frame and the label shows them; unarmed, the marker
+   hides. Checked by eye on WebGPU on both models over the stance clock's pistol turn and
+   `locomotionArmed`: the idle, the walk, jog and sprint rings, the starts' turns (the target out
+   of range: the clamp), the turns in place, the crouch, the jumps, and the full-body gate's fade.
+   The barrel's miss is logged per frame per leg (the line from the pistol's muzzle point along
+   its barrel against the target). Tuned there: `maxAngle`, the aim layer's mask (the
+   `upperBody` spine's 0.3 / 0.6 / 1, or a mask of its own), the blend time, and `from`.
+   `yarn verify:scenes --only animationShowcase` (`locomotionArmed` recorded again with the aim;
+   the system order unchanged; the debugger's Animation tab shot with the new layer), the row's
+   tests.
+4. **The checks and the plan:** `yarn test`; the gym's and the Character example's baselines
+   (`yarn verify:scenes --only thirdPersonGymScene,exampleCharacter`: unarmed, the aim layer and
+   the modifier at 0, so the probe hashes and path hashes unchanged, and the gym's Animation tab
+   shot with `aim off` within or past its tolerance); `yarn verify:baselines`; the Animation
+   CLAUDE.md's toolkit graph and locomotion row; the plan's As built.
+
+As built (section 1, 2026-12-15):
+
+- **`AIM_YAW`** as U13: `AnimAimYawDef` (on the entry), its schema shape, `ANIM_MODIFIER.AIM_YAW`
+  4, `MODIFIER_VALUE.AIM_TURN` (the turn) and `AIM_ANGLE` (the aim against the visual before the
+  clamp), `ANIM_MODIFIER_ROLES.AIM_YAW` (the gather's role counts read that table, so nothing
+  there changed), `CompiledAnimModifier.yawSlot` by `numericValue` (a name or an expression; a
+  layer's built-ins refused), `maxAngle` default 90° for this type. `applyAimYaw`: each spine
+  bone's local rotation set against its parent's mesh rotation from before the turn, so the shares
+  add (an unmapped bone between two, the MPFB rig's `spine03`, included); no double crosses a call.
+- **The debugger:** the modifier's row "weight 1.00 · chest 57.3° left (aim 57.3° left)", and
+  ", clamped" past `maxAngle`.
+- **`getAimAngles(entityId, target, out, { role?, bone?, world? })`** as U16, with `role` and
+  `bone` options as `attachToBone`'s (`bone` a name or an index, over `role`; default role
+  `SPINE_3`) in place of U16's `from`, and `AimAngles` / `GetAimAnglesOptions` on the entry.
+  Three-free: the bone's place is its `worldMatrices` translation in the skin frame, the direction
+  is taken back by the frame's transpose (a rotation and a uniform scale). **The drift is added
+  back only when the skin frame isn't the root:** a skinned instance's skin frame is its first
+  skinned mesh, which the presentation (mount, drift, tilt) places; an instance drawn at its root
+  (the test rig, a prop) is in the body's frame already, and adding the drift there was wrong.
+- **The blend axes** through `numericValue` (U14).
+- **Tests:** `PoseModifiers.test.ts` (5: the shares with the hips and feet kept, the clamp and the
+  wrap, the weight and the layer's applied weight, the drift, after an `ORIENTATION_WARP`, one
+  spine bone), `AnimGraphCompile.test.ts` (the compiled values, the problems, a blend axis
+  expression and a refused one), `AnimationSchema.test.ts`, `_dbg__AnimationSection.test.ts` (the
+  row, clamped), a new `AnimGraphApi.test.ts` (`getAimAngles`: ahead, left and up, behind; a moved,
+  turned and scaled root; a skin frame turned by the drift, and an `AIM_YAW` fed its yaw landing on
+  the point within 0.05°; the root as the frame; by name, index and role; the refusals).
+  `yarn test` 717 files (7217 tests); `tsc`, lint and the docs ratchet (100 %) clean; the gather
+  wrote `.schemas/animGraph.schema.json` again, the generated data unchanged.
+- **Docs:** the Animation CLAUDE.md (the entry's list, the value expressions, Pose modifiers'
+  `AIM_YAW` and `getAimAngles`), the root CLAUDE.md's `animation()` line.
 
 ### Phase 4: Actions
 
@@ -768,15 +918,18 @@ Fire, reload, pick up and put down (the carries' way in and out), interact, thro
 
 Additive hit reactions (a trigger Fact with a direction) and breathing. The hit clips are full body
 and each additive against its own first frame: an additive reference per AnimState (the
-Grounding's one reference a layer), an engine change of this phase.
+Grounding's one reference a layer), an engine change of this phase. With it a `rifleAim` can join
+Phase 3's `aim` layer over the rifle set's own neutral (U14), for an app's rifle set to fill.
 
 ### Phase 6: Hub
 
 The Animation page's layers section, the Humanoid locomotion section's upper body, a walkthrough
-of "a pistol over the locomotion" (U8's gate failed: no rifle), the sockets (`attachToBone`, a
-rig's `sockets`). The `RIFLE` stance as an app's to fill: its three slots (`rifleEquip`,
-`rifleIdle`, `rifleUnequip`) in a set put on under `'rifle'`, all three, since the base's
-`Idle_Loop` in a `ONCE` slot holds a switch for 2.5 s.
+of "a pistol over the locomotion" (U8's gate failed: no rifle) with its aim (`getAimAngles`, the
+Facts, U15's rule that the app turns the body), the sockets (`attachToBone`, a rig's `sockets`),
+the Pose modifiers section's `AIM_YAW`, and blend axes taking expressions. The `RIFLE` stance as
+an app's to fill: its three slots (`rifleEquip`, `rifleIdle`, `rifleUnequip`) in a set put on
+under `'rifle'`, all three, since the base's `Idle_Loop` in a `ONCE` slot holds a switch for
+2.5 s.
 
 ### Phase 7: Versions
 
@@ -792,6 +945,5 @@ branch's PR into `main` (the epic's Branches and PRs).
    (U9).
 2. ~~A bone socket.~~ Here, in the engine (U11), with a scripted pistol (U12).
 3. ~~Whether one-shot actions block locomotion's start.~~ Never (U6).
-4. **Aim yaw** (before Phase 3): a pose modifier turning the spine and the head (as
-   `ORIENTATION_WARP` turns the hips, and as p381 suggested) over the library's pitch poses, or a
-   yaw grid of made clips.
+4. ~~Aim yaw.~~ A pose modifier, `AIM_YAW`, over the library's pitch poses on an additive layer
+   (U13, U14), the legs turning with the body (U15), the Facts from a point (U16).

@@ -635,6 +635,32 @@ export type AnimFootIkDef = {
 };
 
 /**
+ * An `AIM_YAW` pose modifier: the chest turned about the vertical toward an aim, the spine taking
+ * the turn in even shares, so the arms, the neck and the head under it follow and the hips and
+ * legs don't. The angle is `yaw` (the aim against the body's facing) less the drift (the visual
+ * against the body: a `HOLD` idle's visual left behind), up to `maxAngle`, × the weight × its
+ * `layer`'s applied weight, so it eases in and out with an aim layer (`weightBlendTime`). It turns
+ * the combined pose, an additive pitch included, so run it after an `ORIENTATION_WARP`, whose
+ * chest kept on the facing it turns on. Past `maxAngle` the aim stops following until the body
+ * turns: the graph never turns the body. Bones by role: `SPINE_1`, and `SPINE_2` and `SPINE_3`
+ * when the rig has them.
+ */
+export type AnimAimYawDef = {
+  type: 'AIM_YAW';
+  /** How much of the angle it turns, 0-1: a number, a numeric or boolean Fact's or Var's name,
+   * or an expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose applied weight it turns by (default the base, always 1): an aim layer's, so
+   * the turn eases in and out with the layer. */
+  layer?: string;
+  /** The aim against the body's facing, radians, positive left: a numeric Fact's or Var's name
+   * (`aimYaw`), or an expression over them. */
+  yaw: string;
+  /** The largest turn from the visual's facing, degrees, 0-180 (default 90). */
+  maxAngle?: number;
+};
+
+/**
  * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
  * bones are written. Bones by role (the rig's `*.rig.json`): a rig without one the modifier needs
  * refuses the graph.
@@ -643,7 +669,8 @@ export type AnimModifierDef =
   | AnimStrideWarpDef
   | AnimOrientationWarpDef
   | AnimFootLockDef
-  | AnimFootIkDef;
+  | AnimFootIkDef
+  | AnimAimYawDef;
 
 /** A pose modifier's type (see {@link AnimModifierDef}). */
 export type AnimModifierType = AnimModifierDef['type'];

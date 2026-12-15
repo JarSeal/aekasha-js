@@ -33,10 +33,10 @@
       "$ref": "#/definitions/__schema98"
     },
     "drift": {
-      "$ref": "#/definitions/__schema129"
+      "$ref": "#/definitions/__schema135"
     },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema135"
+      "$ref": "#/definitions/__schema141"
     }
   },
   "required": [
@@ -1488,6 +1488,9 @@
           },
           {
             "$ref": "#/definitions/__schema122"
+          },
+          {
+            "$ref": "#/definitions/__schema129"
           }
         ],
         "description": "A pose modifier, run on the layers' pose before the bones are written."
@@ -1761,21 +1764,74 @@
       "exclusiveMinimum": 0
     },
     "__schema129": {
-      "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema130"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema102"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema131"
+        },
+        "yaw": {
+          "$ref": "#/definitions/__schema132"
+        },
+        "maxAngle": {
+          "$ref": "#/definitions/__schema133"
+        }
+      },
+      "required": [
+        "type",
+        "yaw"
+      ],
+      "additionalProperties": false,
+      "description": "AIM_YAW: the chest turned about the vertical toward the aim (its yaw less the drift, up to maxAngle, × its layer's applied weight), the spine taking it in even shares, the hips and legs not at all (roles SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
+    },
+    "__schema130": {
+      "type": "string",
+      "const": "AIM_YAW"
+    },
+    "__schema131": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose applied weight it turns by (default the base): an aim layer's, so the turn eases with it."
+    },
+    "__schema132": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The aim against the body's facing, radians, positive left: a numeric Fact's or Var's name (aimYaw) or an expression."
+    },
+    "__schema133": {
+      "description": "The largest turn from the visual's facing, degrees, 0-180 (default 90).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema130"
+          "$ref": "#/definitions/__schema134"
         }
       ]
     },
-    "__schema130": {
+    "__schema134": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 180
+    },
+    "__schema135": {
+      "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema136"
+        }
+      ]
+    },
+    "__schema136": {
       "type": "object",
       "properties": {
         "yawRate": {
           "description": "Degrees a second a BODY AnimState's drift eases back at (default 180).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema131"
+              "$ref": "#/definitions/__schema137"
             }
           ]
         },
@@ -1783,7 +1839,7 @@
           "description": "The most a HOLD AnimState lets the visual lag the body, degrees (default 120).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema132"
+              "$ref": "#/definitions/__schema138"
             }
           ]
         },
@@ -1791,7 +1847,7 @@
           "description": "The seconds the visual's height takes to go half the way to its target (a step's edge, a switch between BODY and GROUND; default 0.05).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema133"
+              "$ref": "#/definitions/__schema139"
             }
           ]
         },
@@ -1799,31 +1855,31 @@
           "description": "How far the floor may be under the capsule's bottom, metres, for a GROUND AnimState to stand the visual on it (default 0.8: a hop, not a fall).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema134"
+              "$ref": "#/definitions/__schema140"
             }
           ]
         }
       },
       "additionalProperties": false
     },
-    "__schema131": {
+    "__schema137": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema132": {
+    "__schema138": {
       "type": "number",
       "minimum": 0,
       "maximum": 180
     },
-    "__schema133": {
+    "__schema139": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema134": {
+    "__schema140": {
       "type": "number",
       "minimum": 0
     },
-    "__schema135": {
+    "__schema141": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

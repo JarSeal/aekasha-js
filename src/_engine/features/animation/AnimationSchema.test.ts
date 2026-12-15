@@ -135,6 +135,7 @@ const GRAPH = {
     },
     { type: 'FOOT_LOCK', weight: 'lean', maxDistance: 0.25, blendTime: 0.2 },
     { type: 'FOOT_IK', weight: 'lean', maxDrop: 0.2, dropHalfLife: 0.1 },
+    { type: 'AIM_YAW', weight: 'lean', layer: 'lean', yaw: 'speed - yawDrift', maxAngle: 75 },
   ],
 };
 
@@ -214,12 +215,15 @@ describe('AnimGraphAssetSchema', () => {
           { type: 'ORIENTATION_WARP', direction: { left: 'speed' } },
           { type: 'STRIDE_WARP', maxAngle: 30 },
           { type: 'FOOT_LOCK', maxDistance: 0 },
+          { type: 'AIM_YAW', maxAngle: 270 },
         ],
       })
     ).toEqual([
       'modifiers.0.direction.forward: Invalid input: expected string, received undefined',
       'modifiers.1: Unrecognized key: "maxAngle"',
       'modifiers.2.maxDistance: Too small: expected number to be >0',
+      'modifiers.3.yaw: Invalid input: expected string, received undefined',
+      'modifiers.3.maxAngle: Too big: expected number to be <=180',
     ]);
     expect(getIssues(AnimGraphAssetSchema, { ...GRAPH, layers: [] })).toEqual([
       'layers: Too small: expected array to have >=1 items',

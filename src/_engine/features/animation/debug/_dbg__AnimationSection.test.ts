@@ -231,6 +231,7 @@ describe('the Animation section', () => {
         { type: 'ORIENTATION_WARP', direction: { left: 'left', forward: 'forward' } },
         { type: 'FOOT_LOCK' },
         { type: 'FOOT_IK' },
+        { type: 'AIM_YAW', yaw: 'forward', maxAngle: 60 },
       ],
     });
     // The left foot down throughout, the right never
@@ -260,6 +261,13 @@ describe('the Animation section', () => {
     );
     // No character: no floor
     expect(getText(root, '4. FOOT_IK')).toBe('weight 1.00 · no floor');
+    // The aim (here the Fact forward, 1 rad) within its largest turn
+    expect(getText(root, '5. AIM_YAW')).toBe('weight 1.00 · chest 57.3° left (aim 57.3° left)');
+    go(1, 0, -2);
+    update();
+    expect(getText(root, '5. AIM_YAW')).toBe(
+      'weight 1.00 · chest 60.0° right (aim 114.6° right, clamped)'
+    );
     go(1, 0, 0);
     update();
     expect(getText(root, '1. STRIDE_WARP')).toBe('weight 1.00 · stride 1 (the rate matches)');

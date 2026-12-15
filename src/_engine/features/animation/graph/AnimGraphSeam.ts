@@ -192,6 +192,7 @@ export const ANIM_MODIFIER = {
   ORIENTATION_WARP: 1,
   FOOT_LOCK: 2,
   FOOT_IK: 3,
+  AIM_YAW: 4,
 } as const;
 
 /**
@@ -204,7 +205,8 @@ export const ANIM_MODIFIER = {
  * the world from the pose's foot to its lock, 0 unlocked), and its pelvis drop; a `FOOT_IK`'s per
  * foot its planted share, its lift (metres in the world from the pose's foot to its target, NaN
  * without a floor) and its tilt (radians toward the floor's normal), and its pelvis drop (metres in
- * the world, eased).
+ * the world, eased); an `AIM_YAW`'s turn and the aim against the visual's facing before its clamp
+ * (radians, positive left).
  * @internal
  */
 export const MODIFIER_VALUE = {
@@ -222,6 +224,8 @@ export const MODIFIER_VALUE = {
   FOOT_LIFT: 2,
   FOOT_TILT: 3,
   IK_DROP: 7,
+  AIM_TURN: 1,
+  AIM_ANGLE: 2,
 } as const;
 
 /**

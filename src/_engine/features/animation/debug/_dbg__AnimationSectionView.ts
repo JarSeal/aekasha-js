@@ -405,6 +405,13 @@ export const formatModifier = (view: AnimationView, m: number) => {
     const pelvis = drop > 0 ? ` · pelvis ${(drop * 100).toFixed(1)} cm down` : '';
     return `${head} · ${formatFoot(values, o, 0)} · ${formatFoot(values, o, 1)}${pelvis}`;
   }
+  if (type === ANIM_MODIFIER.AIM_YAW) {
+    const turn = values[o + MODIFIER_VALUE.AIM_TURN];
+    const aim = values[o + MODIFIER_VALUE.AIM_ANGLE];
+    const maxAngle = view.graph!.modifiers[m].modifier.maxAngle;
+    const clamped = Math.abs(aim) > maxAngle ? ', clamped' : '';
+    return `${head} · chest ${formatTurn(turn)} (aim ${formatTurn(aim)}${clamped})`;
+  }
   const move = values[o + MODIFIER_VALUE.MOVE_YAW];
   if (Number.isNaN(move)) return `${head} · no move or no travelling clip`;
   const clips = values[o + MODIFIER_VALUE.CLIPS_YAW];

@@ -39,6 +39,7 @@ export {
   clearAnimationGraph,
   defineAnimGraph,
   defineClipSet,
+  getAimAngles,
   getAnimFootLock,
   getAnimState,
   getAnimStatePart,
@@ -50,12 +51,15 @@ export {
   setAnimationGraphAsync,
 } from './graph/AnimGraphApi';
 export type {
+  AimAngles,
   CheckedAnimLayers,
+  GetAimAnglesOptions,
   SetAnimationClipSetOptions,
   SetAnimationGraphOptions,
 } from './graph/AnimGraphApi';
 export { BONE_ROLES } from './graph/AnimGraphTypes';
 export type {
+  AnimAimYawDef,
   AnimBlend1DPoint,
   AnimBlend2DPoint,
   AnimClipMotionDef,

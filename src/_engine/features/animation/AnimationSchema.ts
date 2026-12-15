@@ -5,6 +5,7 @@ import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import {
   BONE_ROLES,
   type AnimFactDef,
+  type AnimAimYawDef,
   type AnimFootIkDef,
   type AnimFootLockDef,
   type AnimGraphDef,
@@ -580,6 +581,30 @@ const FOOT_IK_SHAPE = {
     ),
 } satisfies Record<keyof AnimFootIkDef, z.ZodType>;
 
+const AIM_YAW_SHAPE = {
+  type: z.literal('AIM_YAW'),
+  /** How much of the angle it turns. */
+  weight: modifierWeight,
+  /** The layer whose applied weight it turns by. */
+  layer: name(
+    "The layer whose applied weight it turns by (default the base): an aim layer's, so the turn eases with it."
+  ).optional(),
+  /** The aim against the body's facing. */
+  yaw: z
+    .string()
+    .min(1)
+    .describe(
+      "The aim against the body's facing, radians, positive left: a numeric Fact's or Var's name (aimYaw) or an expression."
+    ),
+  /** The largest turn, degrees. */
+  maxAngle: z
+    .number()
+    .positive()
+    .max(180)
+    .optional()
+    .describe("The largest turn from the visual's facing, degrees, 0-180 (default 90)."),
+} satisfies Record<keyof AnimAimYawDef, z.ZodType>;
+
 /** A pose modifier (`AnimModifierDef`) */
 const AnimModifierSchema = z
   .discriminatedUnion('type', [
@@ -602,6 +627,11 @@ const AnimModifierSchema = z
       .strictObject(FOOT_IK_SHAPE)
       .describe(
         "FOOT_IK: the feet on the floor the character's floor ray sees, at their height over the visual's ground in the pose and never under their rest height, the pelvis lowered as a leg needs, each planted foot turned to the floor's normal (roles HIPS, each side's UPPER_LEG, LOWER_LEG, FOOT, and TOES when mapped)."
+      ),
+    z
+      .strictObject(AIM_YAW_SHAPE)
+      .describe(
+        "AIM_YAW: the chest turned about the vertical toward the aim (its yaw less the drift, up to maxAngle, × its layer's applied weight), the spine taking it in even shares, the hips and legs not at all (roles SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");

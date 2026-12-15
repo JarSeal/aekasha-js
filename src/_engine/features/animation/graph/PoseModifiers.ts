@@ -14,6 +14,9 @@
 //   largest turn, × the moving clips' share, the spine bones turned back in even steps so the last
 //   keeps its rotation in the root's space: the chest keeps the facing.
 // - `FOOT_LOCK` and `FOOT_IK` (p385 L33, L34): `FootModifiers.ts`.
+// - `AIM_YAW` (p386 U13): the spine turned about the root's up toward the aim (its value less the
+//   drift's yaw, clamped, × its weight and its layer's applied weight) in even shares, so the
+//   last spine bone and what hangs from it turn by the whole angle; the hips aren't touched.
 // The direction a `STRIDE_WARP` scales along is the clips' turned by the `ORIENTATION_WARP`s before
 // it, so the two go in either order. Nothing allocates, and no double crosses a call (each
 // modifier's weight and results go through its `values`).
@@ -22,6 +25,7 @@ import { ANIM_YAW } from './AnimGraphCompile';
 import {
   ANIM_MODIFIER,
   DRIFT,
+  LAYER_VALUE,
   MODIFIER_VALUE,
   MODIFIER_VALUE_COUNT,
   type AnimGraphInstance,
@@ -347,6 +351,43 @@ const applyOrientationWarp = (
   }
 };
 
+// p386 U13
+const applyAimYaw = (
+  instance: AnimGraphInstance,
+  modifier: AnimModifierInstance,
+  pose: Float32Array,
+  parents: Int16Array,
+  mesh: Float64Array
+) => {
+  const { values, bones, chain } = modifier;
+  const compiled = modifier.modifier;
+  // The aim against the visual's facing: the yaw is the body's, the drift turns the visual
+  let aim = instance.values[compiled.yawSlot] - instance.drift[DRIFT.YAW];
+  aim -= 2 * Math.PI * Math.floor((aim + Math.PI) / (2 * Math.PI));
+  values[MODIFIER_VALUE.AIM_ANGLE] = aim;
+  const max = compiled.maxAngle;
+  let yaw = aim > max ? max : aim < -max ? -max : aim;
+  const layerWeight = instance.layers[compiled.layer].values[LAYER_VALUE.WEIGHT];
+  yaw *= values[MODIFIER_VALUE.WEIGHT] * (layerWeight > 1 ? 1 : layerWeight > 0 ? layerWeight : 0);
+  values[MODIFIER_VALUE.AIM_TURN] = yaw;
+  if (!(Math.abs(yaw) > 1e-6)) return;
+
+  writeChainMesh(pose, parents, chain, mesh);
+  // Each spine bone by an even share: its local rotation against its parent's mesh rotation from
+  // before the turn, so each takes its own share on top of its parents' (the turns are all about
+  // the root's up, so they add)
+  let spines = 0;
+  for (let i = 0; i < bones.length; i++) if (bones[i] >= 0) spines++;
+  const share = yaw / spines;
+  for (let i = 0; i < bones.length; i++) {
+    const bone = bones[i];
+    if (bone < 0) continue;
+    turned[3] = share;
+    writeYawed(mesh, bone);
+    writeLocalRotation(pose, bone, parents, mesh, turned, 0);
+  }
+};
+
 /**
  * Forgets what an instance's pose modifiers kept (a `FOOT_LOCK`'s locks): a settle starts afresh.
  * @internal
@@ -387,6 +428,8 @@ export const applyPoseModifiers = (data: AnimationData, instance: AnimGraphInsta
       applyFootLock(data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.FOOT_IK) {
       applyFootIk(data, instance, modifier, mesh);
+    } else if (type === ANIM_MODIFIER.AIM_YAW) {
+      applyAimYaw(instance, modifier, pose, parents, mesh);
     }
   }
 };

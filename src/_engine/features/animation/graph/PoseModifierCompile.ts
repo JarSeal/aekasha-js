@@ -25,6 +25,7 @@ export const ANIM_MODIFIER_ROLES = {
   ORIENTATION_WARP: { required: ['HIPS', 'SPINE_1'], optional: ['SPINE_2', 'SPINE_3'] },
   FOOT_LOCK: { required: LEG_ROLES, optional: [] },
   FOOT_IK: { required: LEG_ROLES, optional: ['LEFT_TOES', 'RIGHT_TOES'] },
+  AIM_YAW: { required: ['SPINE_1'], optional: ['SPINE_2', 'SPINE_3'] },
 } as const satisfies Record<
   AnimModifierType,
   { required: readonly BoneRole[]; optional: readonly BoneRole[] }
@@ -50,7 +51,9 @@ export type CompiledAnimModifier = {
   /** An `ORIENTATION_WARP`'s move: its left and forward value slots (-1 for another type). */
   readonly leftSlot: number;
   readonly forwardSlot: number;
-  /** An `ORIENTATION_WARP`'s largest turn, radians (0 for another type). */
+  /** An `AIM_YAW`'s aim: its value slot (-1 for another type). */
+  readonly yawSlot: number;
+  /** An `ORIENTATION_WARP`'s or an `AIM_YAW`'s largest turn, radians (0 for another type). */
   readonly maxAngle: number;
   /** A `FOOT_LOCK`'s farthest the pose's foot may get from its lock (metres) and its release's
    * blend (seconds); 0 for another type. */
@@ -65,6 +68,8 @@ export type CompiledAnimModifier = {
 const DEFAULT_STRIDE_CLAMP = [0.5, 1.5] as const;
 /** An `ORIENTATION_WARP`'s default largest turn, degrees */
 const DEFAULT_MAX_ANGLE = 45;
+/** An `AIM_YAW`'s default largest turn, degrees: past a quarter turn a body turns to its aim */
+const DEFAULT_AIM_MAX_ANGLE = 90;
 /** A `FOOT_LOCK`'s defaults: its farthest stretch, metres (past 0.15 a held humanoid leg drags the
  * pelvis down toward its cap), and its release's blend, seconds */
 const DEFAULT_MAX_DISTANCE = 0.15;
@@ -106,6 +111,7 @@ export const compileAnimModifiers = (
     let strideMax = 1;
     let leftSlot = -1;
     let forwardSlot = -1;
+    let yawSlot = -1;
     let maxAngle = 0;
     let maxDistance = 0;
     let blendTime = 0;
@@ -124,6 +130,11 @@ export const compileAnimModifiers = (
       leftSlot = numericSlot(`${path}.direction.left`, direction.left, false);
       forwardSlot = numericSlot(`${path}.direction.forward`, direction.forward, false);
       const degrees = modifier.maxAngle ?? DEFAULT_MAX_ANGLE;
+      if (!(degrees > 0 && degrees <= 180)) problem(`${path}.maxAngle`, 'an angle is 0-180°');
+      maxAngle = (degrees * Math.PI) / 180;
+    } else if (modifier.type === 'AIM_YAW') {
+      yawSlot = numericSlot(`${path}.yaw`, modifier.yaw, false);
+      const degrees = modifier.maxAngle ?? DEFAULT_AIM_MAX_ANGLE;
       if (!(degrees > 0 && degrees <= 180)) problem(`${path}.maxAngle`, 'an angle is 0-180°');
       maxAngle = (degrees * Math.PI) / 180;
     } else if (modifier.type === 'FOOT_LOCK') {
@@ -147,6 +158,7 @@ export const compileAnimModifiers = (
       strideMax,
       leftSlot,
       forwardSlot,
+      yawSlot,
       maxAngle,
       maxDistance,
       blendTime,

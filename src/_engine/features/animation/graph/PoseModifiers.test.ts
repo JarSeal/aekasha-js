@@ -246,6 +246,117 @@ describe('ORIENTATION_WARP', () => {
   });
 });
 
+// p386 U13
+describe('AIM_YAW', () => {
+  /** Walking, an OVERRIDE layer `over` at the Fact `on` (the same clip: the pose unchanged), and
+   * `modifiers` */
+  const aiming = (modifiers: readonly AnimModifierDef[], yaw: 'BODY' | 'HOLD' = 'BODY') =>
+    defineAnimGraph({
+      facts: {
+        aim: { type: 'NUMBER' },
+        left: { type: 'NUMBER' },
+        forward: { type: 'NUMBER' },
+        on: { type: 'NUMBER', default: 1 },
+        warp: { type: 'NUMBER', default: 1 },
+      },
+      drift: { maxYaw: 90 },
+      layers: [
+        {
+          name: 'base',
+          entry: 'walk',
+          states: [{ name: 'walk', motion: { slot: 'walk' }, yaw }],
+        },
+        {
+          name: 'over',
+          weight: 'on',
+          entry: 'walk',
+          states: [{ name: 'walk', motion: { slot: 'walk' } }],
+        },
+      ],
+      modifiers,
+    });
+  const AIM: AnimModifierDef = { type: 'AIM_YAW', yaw: 'aim', weight: 'warp', layer: 'over' };
+  const attachAim = async (
+    modifiers: readonly AnimModifierDef[],
+    yaw: 'BODY' | 'HOLD' = 'BODY',
+    roles = HUMANOID_ROLES
+  ) => setAnimationGraphAsync(entityId, aiming(modifiers, yaw), { clips: { walk: 'walk' }, roles });
+
+  test('turns the spine in even shares: the chest by the whole angle, the hips and legs not at all', async () => {
+    expect(await attachAim([AIM])).toBe(true);
+    pose({ aim: 0 });
+    const hips = rotationOf(HUMANOID.hips);
+    const footL = positionOf(HUMANOID.footL);
+    const chest = positionOf(HUMANOID.chest);
+    expect(values(0)[MODIFIER_VALUE.AIM_TURN]).toBe(0);
+
+    // 30° left
+    pose({ aim: Math.PI / 6 });
+    expect(values(0)[MODIFIER_VALUE.AIM_ANGLE]).toBeCloseTo(Math.PI / 6);
+    expect(values(0)[MODIFIER_VALUE.AIM_TURN]).toBeCloseTo(Math.PI / 6);
+    expect(yawOf(HUMANOID.spine1)).toBeCloseTo(10, 4);
+    expect(yawOf(HUMANOID.spine2)).toBeCloseTo(20, 4);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(30, 4);
+    expect(rotationOf(HUMANOID.hips).angleTo(hips)).toBeCloseTo(0, 5);
+    expect(positionOf(HUMANOID.footL).distanceTo(footL)).toBeCloseTo(0, 5);
+    // The spine turns about its own bones: the chest's height kept
+    expect(positionOf(HUMANOID.chest).y).toBeCloseTo(chest.y, 5);
+  });
+
+  test('clamped to its largest turn; by its weight and its layer’s applied weight', async () => {
+    expect(await attachAim([{ ...AIM, maxAngle: 60 }])).toBe(true);
+    pose({ aim: 2 });
+    expect(values(0)[MODIFIER_VALUE.AIM_ANGLE]).toBeCloseTo(2);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(60, 4);
+    pose({ aim: -2 });
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(-60, 4);
+    // Past a half turn: wrapped (300° left is 60° right)
+    pose({ aim: (5 * Math.PI) / 3 });
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(-60, 4);
+
+    pose({ aim: Math.PI / 6, warp: 0.5 });
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(15, 4);
+    pose({ aim: Math.PI / 6, warp: 1, on: 0.5 });
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(15, 4);
+    pose({ aim: Math.PI / 6, on: 0 });
+    expect(values(0)[MODIFIER_VALUE.AIM_TURN]).toBe(0);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(0, 4);
+    // At weight 0 it's skipped
+    pose({ aim: Math.PI / 6, on: 1, warp: 0 });
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBe(0);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(0, 4);
+  });
+
+  test("takes the aim against the visual: the drift out of the body's", async () => {
+    expect(await attachAim([AIM], 'HOLD')).toBe(true);
+    pose({ aim: 0 });
+    // The body (the root) turns 30° right; the visual holds its yaw, 30° left of it
+    root.rotation.y = -Math.PI / 6;
+    animationSystem(world, 0.25);
+    expect(data.graph!.drift[DRIFT.YAW]).toBeCloseTo(Math.PI / 6);
+    // Straight ahead of the body is 30° right of the visual
+    expect(values(0)[MODIFIER_VALUE.AIM_ANGLE]).toBeCloseTo(-Math.PI / 6);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(-30, 4);
+  });
+
+  test('after an ORIENTATION_WARP: the hips at the move, the chest at the aim', async () => {
+    expect(await attachAim([ORIENT, AIM])).toBe(true);
+    pose({ left: 1, forward: 1, aim: -Math.PI / 6 });
+    expect(yawOf(HUMANOID.hips)).toBeCloseTo(45, 4);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(-30, 4);
+  });
+
+  test('a rig without SPINE_2 and SPINE_3: the one spine bone takes it all', async () => {
+    const { SPINE_2, SPINE_3, ...oneSpine } = HUMANOID_ROLES;
+    expect([SPINE_2, SPINE_3]).toEqual(['spine2', 'chest']);
+    expect(await attachAim([AIM], 'BODY', oneSpine)).toBe(true);
+    expect(data.graph!.modifiers[0].bones).toEqual(Int16Array.of(HUMANOID.spine1, -1, -1));
+    pose({ aim: Math.PI / 6 });
+    expect(yawOf(HUMANOID.spine1)).toBeCloseTo(30, 4);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(30, 4);
+  });
+});
+
 describe('the attach', () => {
   test('a rig without a role refuses the graph, warned', async () => {
     const { LEFT_FOOT, ...withoutFoot } = HUMANOID_ROLES;

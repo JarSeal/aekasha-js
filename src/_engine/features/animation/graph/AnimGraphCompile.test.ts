@@ -725,6 +725,8 @@ describe('compileAnimGraph', () => {
         { type: 'FOOT_LOCK' },
         { type: 'FOOT_LOCK', maxDistance: 0.2, blendTime: 0 },
         { type: 'FOOT_IK', weight: 'on', maxDrop: 0.1 },
+        { type: 'AIM_YAW', layer: 'upper', yaw: 'left' },
+        { type: 'AIM_YAW', yaw: 'left - forward', maxAngle: 60 },
       ],
     });
     expect(graph.modifiers[0]).toMatchObject({
@@ -757,6 +759,16 @@ describe('compileAnimGraph', () => {
       maxDrop: 0.1,
       dropHalfLife: 0.08,
     });
+    expect(graph.modifiers[5]).toMatchObject({
+      type: ANIM_MODIFIER.AIM_YAW,
+      typeName: 'AIM_YAW',
+      layer: 1,
+      yawSlot: graph.valueSlots.get('left'),
+    });
+    expect(graph.modifiers[5].maxAngle).toBeCloseTo(Math.PI / 2);
+    expect(graph.modifiers[6].yawSlot).toBe(graph.expressions[0].slot);
+    expect(graph.modifiers[6].maxAngle).toBeCloseTo(Math.PI / 3);
+    expect(graph.modifiers[0].yawSlot).toBe(-1);
     expect(graph.layers.map((l) => l.strideWarp)).toEqual([0, -1]);
     expect(
       problemsOf({
@@ -775,6 +787,8 @@ describe('compileAnimGraph', () => {
           { type: 'TWIST' as 'STRIDE_WARP' },
           { type: 'FOOT_LOCK', maxDistance: 0, blendTime: -1 },
           { type: 'FOOT_IK', maxDrop: -1, dropHalfLife: 0 },
+          { type: 'AIM_YAW', yaw: 'mode', maxAngle: 200 },
+          { type: 'AIM_YAW', yaw: 'phase + 1' },
         ],
       })
     ).toEqual([
@@ -791,6 +805,9 @@ describe('compileAnimGraph', () => {
       '- modifiers[5].blendTime: a time is 0 or more',
       '- modifiers[6].maxDrop: a distance is 0 or more',
       '- modifiers[6].dropHalfLife: a time is over 0',
+      "- modifiers[7].yaw: 'mode' isn't a number",
+      '- modifiers[7].maxAngle: an angle is 0-180°',
+      "- modifiers[8].yaw: 'phase + 1' at 1: no Fact, Var or built-in 'phase'",
     ]);
   });
 
@@ -1018,6 +1035,68 @@ describe('compileAnimGraph', () => {
     ).toEqual([
       "- layers[0].states[0].speed: 'phase * 2' at 1: no Fact, Var or built-in 'phase'",
       "- layers[0].states[1].speed: 'max(speed, ' at 12: unexpected the end",
+    ]);
+  });
+
+  // p386 U14
+  test("a blend space's axes: a Fact's or Var's name, or an expression", () => {
+    const graph = compileAnimGraph({
+      facts: { aimYaw: { type: 'NUMBER' }, aimPitch: { type: 'NUMBER' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'one',
+          states: [
+            {
+              name: 'one',
+              motion: { blend1D: { x: 'aimPitch', points: [{ slot: 'a', at: 0 }] } },
+            },
+            {
+              name: 'two',
+              motion: {
+                blend2D: {
+                  x: 'aimYaw - yawDrift',
+                  y: 'aimPitch',
+                  points: [
+                    { slot: 'a', at: [0, 0] },
+                    { slot: 'b', at: [1, 0] },
+                    { slot: 'c', at: [0, 1] },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const [one, two] = graph.layers[0].states;
+    expect(one.xSlot).toBe(graph.valueSlots.get('aimPitch'));
+    expect(two.xSlot).toBe(graph.expressions[0].slot);
+    expect(graph.valueNames[two.xSlot]).toBe('aimYaw - yawDrift');
+    expect(two.ySlot).toBe(graph.valueSlots.get('aimPitch'));
+    expect(
+      problemsOf({
+        facts: { on: { type: 'BOOL' } },
+        layers: [
+          {
+            name: 'base',
+            entry: 'one',
+            states: [
+              {
+                name: 'one',
+                motion: { blend1D: { x: 'on', points: [{ slot: 'a', at: 0 }] } },
+              },
+              {
+                name: 'two',
+                motion: { blend1D: { x: 'timeInState * 2', points: [{ slot: 'a', at: 0 }] } },
+              },
+            ],
+          },
+        ],
+      })
+    ).toEqual([
+      "- layers[0].states[0].motion.blend1D.x: 'on' isn't a number",
+      "- layers[0].states[1].motion.blend1D.x: 'timeInState * 2' at 1: no Fact, Var or built-in 'timeInState'",
     ]);
   });
 

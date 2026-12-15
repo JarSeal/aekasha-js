@@ -612,3 +612,99 @@ export const getAnimFootLock = (
   }
   return undefined;
 };
+
+// p386 U16
+/** An aim's angles, radians: what {@link getAimAngles} writes, an `AIM_YAW`'s `aimYaw` and an
+ * aim layer's `aimPitch`. */
+export type AimAngles = {
+  /** Against the body's facing, positive left (-π to π). */
+  yaw: number;
+  /** Against the visual's horizontal, positive up (-π/2 to π/2). */
+  pitch: number;
+};
+
+/** {@link getAimAngles}' options. */
+export type GetAimAnglesOptions = {
+  /** The bone aimed from by role, through the instance's graph's roles, else its import's rig's
+   * (default `SPINE_3`, the chest: what an `AIM_YAW` turns). */
+  role?: keyof BoneRoleMap;
+  /** The bone aimed from by name, or by index (no lookup); over `role`. */
+  bone?: number | string;
+  /** The ECS world (default the current one). */
+  world?: ECSWorld;
+};
+
+/** The default bone an aim is taken from */
+const AIM_ROLE = 'SPINE_3';
+
+/**
+ * The aim from a bone of an animated instance to a point in the world, as an `AIM_YAW` and an aim
+ * layer read it: the yaw against the body's facing (the visual's yaw and the drift, so the
+ * modifier's taking the drift out again lands on the point whatever the visual lags) and the pitch
+ * against the visual's horizontal (the rig's frame, its tilt in it), from the last shown pose. Set
+ * them as the graph's Facts each frame. The graph never turns the body: past the modifier's
+ * `maxAngle` the aim stops following, so turn the body toward it (a shooter faces its aim).
+ * @param target the point aimed at, in the world
+ * @param out written with the angles (left untouched on false)
+ * @returns false for an entity that isn't an animated instance, or a bone or role it lacks
+ * @remarks A frame behind: it reads the last shown pose and drift. The aim runs from the chest; a
+ * gun in a hand runs parallel to it, a hand's width beside, so it misses by that much at any
+ * distance. Allocates nothing: keep `out` and the options object.
+ * @example
+ * ```ts
+ * import { getAimAngles, setAnimationFact } from 'aekasha/animation';
+ *
+ * const aim = { yaw: 0, pitch: 0 };
+ * if (getAimAngles(entityId, target, aim)) {
+ *   setAnimationFact(entityId, 'aimYaw', aim.yaw);
+ *   setAnimationFact(entityId, 'aimPitch', aim.pitch);
+ * }
+ * ```
+ */
+export const getAimAngles = (
+  entityId: number,
+  target: Readonly<{ x: number; y: number; z: number }>,
+  out: AimAngles,
+  opts?: GetAimAnglesOptions
+): boolean => {
+  const data = (opts?.world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION);
+  if (!data) return false;
+  const { rig } = data;
+  const given = opts?.bone;
+  let bone: number;
+  if (typeof given === 'number') {
+    bone = Number.isInteger(given) && given < rig.names.length ? given : -1;
+  } else {
+    const name =
+      given ?? (data.graph?.roles ?? findSceneRigRoles(data.importId))?.[opts?.role ?? AIM_ROLE];
+    bone = name === undefined ? -1 : rig.names.indexOf(name);
+  }
+  if (bone < 0) return false;
+  const { skinFrame } = data;
+  skinFrame.updateWorldMatrix(true, false);
+  const e = skinFrame.matrixWorld.elements;
+  // The bone's place in the rig's frame, then in the world
+  const m = data.worldMatrices;
+  const o = bone * 16;
+  const bx = m[o + 12];
+  const by = m[o + 13];
+  const bz = m[o + 14];
+  const dx = target.x - (e[0] * bx + e[4] * by + e[8] * bz + e[12]);
+  const dy = target.y - (e[1] * bx + e[5] * by + e[9] * bz + e[13]);
+  const dz = target.z - (e[2] * bx + e[6] * by + e[10] * bz + e[14]);
+  // Back into the rig's frame: the frame is a rotation and a uniform scale, whose transpose turns
+  // the direction back (scaled, which the angles don't see)
+  const rx = e[0] * dx + e[1] * dy + e[2] * dz;
+  const ry = e[4] * dx + e[5] * dy + e[6] * dz;
+  const rz = e[8] * dx + e[9] * dy + e[10] * dz;
+  const flat = Math.sqrt(rx * rx + rz * rz);
+  let yaw = flat > 0 ? Math.atan2(rx, rz) : 0;
+  // The presentation (the mount, the drift, the tilt) places a skinned instance's frame, its first
+  // skinned mesh, in the root: the drift added back is the body's facing. Drawn at its root, the
+  // frame is the body's already.
+  if (data.skinFrame !== data.root) yaw += data.graph?.drift[DRIFT.YAW] ?? 0;
+  yaw -= 2 * Math.PI * Math.floor((yaw + Math.PI) / (2 * Math.PI));
+  out.yaw = yaw;
+  out.pitch = flat > 0 || ry !== 0 ? Math.atan2(ry, flat) : 0;
+  return true;
+};
