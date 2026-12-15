@@ -1,8 +1,8 @@
 Status: draft | not-implemented (refined as the other plans land)
 Category: Animation, Hub
 Epic: p380_animation-epic.md
-Blocked by: p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md (what the showcase and the guides show); p383_animation-editor-view.md (the editor the guides use)
-Related: `hub/CLAUDE.md` (feature pages and `aek:covers`, Techniques pages), `hub/pages/techniques/blender-prop/guide.md` (the tutorial the rigging guide follows; its last line promises rigging and animation), `devTools/verify/CLAUDE.md` (`scenes.config.ts`)
+Blocked by: p386_upper-body-overlays.md (what the showcase and the guides show); p383_animation-editor-view.md (the editor the guides use)
+Related: _DONE_p385_humanoid-locomotion-set.md (the locomotion graph the showcase and the guides show), `hub/CLAUDE.md` (feature pages and `aek:covers`, Techniques pages), `hub/pages/techniques/blender-prop/guide.md` (the tutorial the rigging guide follows; its last line promises rigging and animation), `devTools/verify/CLAUDE.md` (`scenes.config.ts`)
 
 # Animation Showcase and Handbook
 

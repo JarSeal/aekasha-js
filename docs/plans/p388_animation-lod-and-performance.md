@@ -1,8 +1,7 @@
 Status: draft | not-implemented (refined when p385 lands)
 Category: Animation, Performance
 Epic: p380_animation-epic.md
-Blocked by: p385_humanoid-locomotion-set.md (a real graph to measure)
-Related: p420_npc-simulation-tiers.md (animation per tier; vertex animation textures for `CROWD`), `src/_engine/features/lod/CLAUDE.md` (LOD chains refuse skinned geometry; skinned meshes don't cross-fade), `devTools/bench/` (the bench tools' pattern), the `perf-auditor` agent (per-frame allocations)
+Related: _DONE_p385_humanoid-locomotion-set.md (a real graph to measure: `humanoidLocomotion`), p420_npc-simulation-tiers.md (animation per tier; vertex animation textures for `CROWD`), `src/_engine/features/lod/CLAUDE.md` (LOD chains refuse skinned geometry; skinned meshes don't cross-fade), `devTools/bench/` (the bench tools' pattern), the `perf-auditor` agent (per-frame allocations)
 
 # Animation LOD and Performance
 

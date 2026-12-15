@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-6 implemented
+Status: implemented (Phases 1-7)
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Blocks: p386_upper-body-overlays.md (shares its branch and graph)
@@ -2214,7 +2214,7 @@ As built (section 5, 2026-12-15):
 - **The Animation CLAUDE.md's** pointer to the Hub page names its new sections and the pages that
   point to them.
 
-### Phase 7: Versions
+### Phase 7: Versions — done
 
 Toolkit minor (the graph), engine minor (the modifiers), app minor (the gym); mark done (the PR waits
 for p386, one branch).
@@ -2229,6 +2229,37 @@ Sections (2026-12-15), each stopped for review:
    references to the old name (p386's `Blocked by`, the epic, the CLAUDE.md files, the code's
    comments, the issues); the root and nested CLAUDE.md files and `readme.md` checked against what
    the plan changed; `yarn hub:build` (the roadmap reads the plans).
+
+As built (section 1, 2026-12-15):
+
+- **The versions:** as listed; `yarn checkVersions --against main` passes.
+- **The entry:** `## 2026-12-15 — p385-p386_locomotion-and-upper-body (p385 Phases 1-7)`.
+  - **Engine:** the matches, the mount and the drift, the modifiers and contacts, the graph's
+    values, the readers and the Facts. Changed: one notify per blend, the scene's data as ids
+    (L39), the rigs by role, the shadows, the presentation's write, the chunks. Fixed: a spawn's
+    rotation.
+  - **L39 stays an engine minor** (as decided there), though `SceneData.animGraphs`, `clipSets`
+    and `rigs` on `aekasha` changed type: only the gatherer writes that data.
+  - **Toolkit:** the graph, its two sets, `Tumble_Start`; `Tumble_Loop` made again.
+  - **App:** the locomotion row, the gym's player, the example's second look; the stand-ins
+    gone.
+  - **Project:** the tools, the tests, the gather, the scene runner, the two issues, the budgets.
+- **`yarn hub:build`:** no warnings (the Versions page reads the changelog).
+
+As built (section 2, 2026-12-15):
+
+- **The references:** p385 left the `Blocked by` lines of p386 and p388 (which pointed only at
+  it) and p389, each reason moved into its `Related` line; the `Blocks` lines of the epic and
+  p384, and the Animation CLAUDE.md's pointer to the tuning's figures, name `_DONE_`. No code
+  comment or issue named the file.
+- **The root CLAUDE.md:** the Bootstrap flow's `animation()` has p385's parts, and the map's line
+  for the Animation CLAUDE.md names the matches, the drift and the modifiers. Its tool lines and
+  the toolkit's `animations/` were the phases'.
+- **`readme.md`:** the Animation feature (the matches, the drift, the modifiers, the toolkit
+  graph), the toolkit's animations (the graph and its clip sets), the commands (`findSyncMarkers.ts`'
+  flags, `buildHumanoidLocomotion.ts`), the tree and the CC0 list.
+- **Time for the PR:** not yet. `p385-p386_locomotion-and-upper-body` goes into `main` when p386
+  is done (the epic's Branches and PRs).
 
 ## Open questions
 
