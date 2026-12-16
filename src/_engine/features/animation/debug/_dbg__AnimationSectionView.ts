@@ -5,14 +5,22 @@
 import { PLAYBACK } from '../AnimationPlayer';
 import type { AnimationData } from '../AnimationTypes';
 import {
+  ANIM_HEIGHT,
+  ANIM_TILT,
   ANIM_TRANSITION_KIND,
+  ANIM_YAW,
   type CompiledAnimLayer,
   type CompiledAnimTransition,
 } from '../graph/AnimGraphCompile';
 import {
+  ANIM_MODIFIER,
   ACTIVE_STATES,
   ANIM_VALUE_KIND,
+  DRIFT,
+  DRIFT_COUNT,
   LAYER_VALUE,
+  MODIFIER_VALUE,
+  MODIFIER_VALUE_COUNT,
   type AnimGraphInstance,
   type AnimLayerInstance,
 } from '../graph/AnimGraphSeam';
@@ -32,14 +40,18 @@ export type AnimationLayerView = {
   readonly weights: Float64Array;
   readonly phases: Float64Array;
   count: number;
-  /** The layer's weight (a number, or its Fact's or Var's value) */
+  /** The layer's weight as applied, and its value (a number, or its Fact's, Var's or expression's)
+   * that the applied one eases toward by the layer's `weightBlendTime` */
   layerWeight: number;
+  layerTarget: number;
   timeInState: number;
   fadeRate: number;
   /** An inertialization's seconds left, 0 for none */
   inertiaLeft: number;
   /** A `FROZEN` switch's held pose's weight, 0 for none */
   frozenWeight: number;
+  /** The current AnimState's difference's turn, radians (an additive layer's; 0 for none) */
+  turn: number;
   isHeld: boolean;
   lastRow: number;
   /** The last marker of the current AnimState's sync group passed (`markerNames`' index), -1 */
@@ -64,6 +76,12 @@ export type AnimationView = {
   /** The graph's Facts, Vars and built-ins */
   readonly values: Float64Array;
   readonly layers: AnimationLayerView[];
+  /** The pose modifiers' last frames (`MODIFIER_VALUE_COUNT` each: `AnimModifierInstance.values`) */
+  readonly modifierValues: Float64Array;
+  /** The drift's slots (`DRIFT`: the yaw, the tilt's weight and target) */
+  readonly drift: Float64Array;
+  /** Per action of the graph, its request's wait left (-1: none waiting) */
+  readonly actionWaits: Float64Array;
   /** The clip player's playbacks: each one's clip, weight, time and duration */
   readonly playerNames: string[];
   playerWeights: Float64Array;
@@ -87,10 +105,12 @@ const createLayerView = (layer: AnimLayerInstance): AnimationLayerView => {
     phases: new Float64Array(ACTIVE_STATES),
     count: 0,
     layerWeight: 1,
+    layerTarget: 1,
     timeInState: 0,
     fadeRate: 0,
     inertiaLeft: 0,
     frozenWeight: 0,
+    turn: 0,
     isHeld: false,
     lastRow: -1,
     syncMarker: -1,
@@ -115,6 +135,9 @@ export const createAnimationView = (data: AnimationData): AnimationView => {
     isHidden: false,
     values: new Float64Array(graph?.values.length ?? 0),
     layers: graph ? graph.layers.map(createLayerView) : [],
+    modifierValues: new Float64Array((graph?.modifiers.length ?? 0) * MODIFIER_VALUE_COUNT),
+    drift: new Float64Array(DRIFT_COUNT),
+    actionWaits: new Float64Array(graph?.actionWaits.length ?? 0),
     playerNames: [],
     playerWeights: new Float64Array(4),
     playerTimes: new Float64Array(4),
@@ -136,7 +159,8 @@ const readLayer = (
   view.weights.set(layer.activeWeights);
   view.phases.set(layer.activePhases);
   const { weight, weightSlot } = layer.layer;
-  view.layerWeight = weightSlot >= 0 ? Math.min(1, Math.max(0, graph.values[weightSlot])) : weight;
+  view.layerWeight = values[LAYER_VALUE.WEIGHT];
+  view.layerTarget = weightSlot >= 0 ? Math.min(1, Math.max(0, graph.values[weightSlot])) : weight;
   view.timeInState = values[LAYER_VALUE.TIME_IN_STATE];
   view.fadeRate = values[LAYER_VALUE.FADE_RATE];
   const { input } = layer.inertia;
@@ -144,6 +168,7 @@ const readLayer = (
     ? Math.max(0, input[INERTIA_INPUT.END] - input[INERTIA_INPUT.ELAPSED])
     : 0;
   view.frozenWeight = values[LAYER_VALUE.FROZEN_WEIGHT];
+  view.turn = layer.turns?.[layer.activeStates[layer.activeCount - 1]] ?? 0;
   view.isHeld = values[LAYER_VALUE.HELD] > 0;
   view.lastRow = layer.lastRow;
   view.syncMarker = getSyncMarker(layer, graph.graph.syncGroups);
@@ -180,6 +205,11 @@ export const updateAnimationView = (view: AnimationView) => {
     view.isHidden = graph.needsSettle;
     view.values.set(graph.values);
     for (let l = 0; l < view.layers.length; l++) readLayer(view.layers[l], graph.layers[l], graph);
+    graph.modifiers.forEach(({ values }, m) =>
+      view.modifierValues.set(values, m * MODIFIER_VALUE_COUNT)
+    );
+    view.drift.set(graph.drift);
+    view.actionWaits.set(graph.actionWaits);
     return;
   }
   const { playbacks } = data.player;
@@ -204,12 +234,16 @@ export const formatStateName = (layer: CompiledAnimLayer, state: number) => {
   return part ? `${name} · ${part}` : name;
 };
 
-/** The layer's current AnimState with its time in it and its phase */
-export const formatCurrentState = (view: AnimationLayerView) => {
+/** The layer's current AnimState, the action it plays (`actions`, the graph's), an additive one's
+ * turn and whether the debugger holds it ("hitChest · action hit · turned 90.0° left · held") */
+export const formatCurrentState = (view: AnimationLayerView, actions: readonly string[] = []) => {
   const top = view.count - 1;
   if (top < 0) return '–';
+  const action = view.layer.states[view.states[top]].action;
+  const played = action >= 0 ? ` · action ${actions[action]}` : '';
   const held = view.isHeld ? ' · held' : '';
-  return `${formatStateName(view.layer, view.states[top])}${held}`;
+  const turned = view.turn ? ` · turned ${formatTurn(view.turn)}` : '';
+  return `${formatStateName(view.layer, view.states[top])}${played}${turned}${held}`;
 };
 
 /** The current AnimState's time and phase ("1.25 s · phase 0.42") */
@@ -217,6 +251,13 @@ export const formatStateTime = (view: AnimationLayerView) =>
   view.count
     ? `${view.timeInState.toFixed(2)} s · phase ${view.phases[view.count - 1].toFixed(2)}`
     : '–';
+
+/** A layer's weight as applied ("0.40"), with the value it eases toward while they differ
+ * ("0.40 → 1.00") */
+export const formatLayerWeight = (view: AnimationLayerView) =>
+  Math.abs(view.layerTarget - view.layerWeight) < 0.005
+    ? view.layerWeight.toFixed(2)
+    : `${view.layerWeight.toFixed(2)} → ${view.layerTarget.toFixed(2)}`;
 
 /** The crossfade in progress ("idle → walk, 40 %, 0.12 s left"), or "none" */
 export const formatTransition = (view: AnimationLayerView) => {
@@ -280,6 +321,116 @@ export const formatValue = (view: AnimationView, slot: number) => {
   }
 };
 
+/** An angle in degrees, its side named ("12.5° left") */
+const formatTurn = (radians: number) => {
+  const degrees = (radians * 180) / Math.PI;
+  if (Math.abs(degrees) < 0.05) return '0°';
+  return `${Math.abs(degrees).toFixed(1)}° ${degrees > 0 ? 'left' : 'right'}`;
+};
+
+const YAW_MODE_NAMES = Object.keys(ANIM_YAW);
+const TILT_MODE_NAMES = Object.keys(ANIM_TILT);
+
+const HEIGHT_MODE_NAMES = Object.keys(ANIM_HEIGHT);
+
+/** A length in centimetres, signed ("+3.2 cm", "-40.0 cm") */
+const formatCentimetres = (metres: number) =>
+  `${metres >= 0 ? '+' : '-'}${Math.abs(metres * 100).toFixed(1)} cm`;
+
+/** The drift as last read, the visual's yaw against the body's with the base layer's current
+ * AnimState's yaw mode ("12.5° right · HOLD"; `yawDrift`); for a graph that tilts, the tilt: its
+ * mode, its target's angle and its weight ("tilt UPRIGHT 86.0° × 0.60"); for one that places the
+ * visual, its height and the mode ("height -40.0 cm GROUND") */
+export const formatDrift = (view: AnimationView) => {
+  const { graph } = view.graph!;
+  const base = view.layers[0];
+  const state = base.count ? graph.layers[0].states[base.states[base.count - 1]] : null;
+  const { drift } = view;
+  let text = `${formatTurn(view.values[graph.yawDriftSlot])} · ${YAW_MODE_NAMES[state?.yaw ?? 0]}`;
+  if (graph.usesTilt) {
+    const weight = drift[DRIFT.TILT_WEIGHT];
+    if (!(weight > 0)) text += ' · no tilt';
+    else {
+      const w = Math.min(Math.abs(drift[DRIFT.TILT_W]), 1);
+      const angle = (2 * Math.acos(w) * 180) / Math.PI;
+      const mode = TILT_MODE_NAMES[state?.tilt ?? 0];
+      text += ` · tilt ${mode} ${angle.toFixed(1)}° × ${weight.toFixed(2)}`;
+    }
+  }
+  if (graph.usesHeight) {
+    const mode = HEIGHT_MODE_NAMES[state?.height ?? 0];
+    text += ` · height ${formatCentimetres(drift[DRIFT.HEIGHT])} ${mode}`;
+  }
+  return text;
+};
+
+/** A `FOOT_LOCK`'s foot: "L held 0.80 · 3.2 cm", "R free 0.20", "R back 0.45 · 0.00" (its planted
+ * share, and its lock's weight blending back or its stretch held) */
+const formatFoot = (values: Float64Array, o: number, side: number) => {
+  const v = o + side * MODIFIER_VALUE.FOOT_SIDE;
+  const share = values[v + MODIFIER_VALUE.FOOT_SHARE].toFixed(2);
+  const lock = values[v + MODIFIER_VALUE.FOOT_LOCK];
+  const stretch = values[v + MODIFIER_VALUE.FOOT_STRETCH];
+  const name = side ? 'R' : 'L';
+  if (lock >= 1) return `${name} held ${share} · ${(stretch * 100).toFixed(1)} cm`;
+  if (lock > 0) return `${name} back ${share} · ${lock.toFixed(2)}`;
+  return `${name} free ${share}`;
+};
+
+/** A `FOOT_IK`'s foot: "L +3.2 cm 25.0°" (its lift, and its tilt when it has one) */
+const formatIkFoot = (values: Float64Array, o: number, side: number) => {
+  const v = o + side * MODIFIER_VALUE.FOOT_SIDE;
+  const degrees = (values[v + MODIFIER_VALUE.FOOT_TILT] * 180) / Math.PI;
+  const tilt = degrees >= 0.05 ? ` ${degrees.toFixed(1)}°` : '';
+  return `${side ? 'R' : 'L'} ${formatCentimetres(values[v + MODIFIER_VALUE.FOOT_LIFT])}${tilt}`;
+};
+
+/** What a pose modifier did in the last frame read: a `STRIDE_WARP`'s "weight 1.00 · stride 1.32
+ * · pelvis 4.1 cm down", an `ORIENTATION_WARP`'s "weight 1.00 · hips 12.5° left (move 30.0° left,
+ * clips 17.5° left)", a `FOOT_LOCK`'s "weight 1.00 · L held 0.80 · 3.2 cm · R free 0.20" (each
+ * foot's planted share, then its stretch held or its weight blending back; the pelvis' drop when
+ * a held leg needed one), a `FOOT_IK`'s "weight 1.00 · L +3.2 cm 25.0° · R -1.0 cm · pelvis 4.1 cm
+ * down" (each foot's lift onto the floor and its tilt; the pelvis' eased drop) or "no floor", or
+ * why it did nothing */
+export const formatModifier = (view: AnimationView, m: number) => {
+  const { type } = view.graph!.modifiers[m].modifier;
+  const o = m * MODIFIER_VALUE_COUNT;
+  const values = view.modifierValues;
+  const weight = values[o + MODIFIER_VALUE.WEIGHT];
+  if (!(weight > 0)) return 'skipped (weight 0)';
+  const head = `weight ${weight.toFixed(2)}`;
+  if (type === ANIM_MODIFIER.STRIDE_WARP) {
+    const stride = values[o + MODIFIER_VALUE.STRIDE];
+    if (stride === 1) return `${head} · stride 1 (the rate matches)`;
+    const drop = values[o + MODIFIER_VALUE.PELVIS_DROP];
+    const pelvis = drop > 0 ? `pelvis ${(drop * 100).toFixed(1)} cm down` : 'pelvis kept';
+    return `${head} · stride ${stride.toFixed(2)} · ${pelvis}`;
+  }
+  if (type === ANIM_MODIFIER.FOOT_IK) {
+    const drop = values[o + MODIFIER_VALUE.IK_DROP];
+    const pelvis = drop > 0 ? ` · pelvis ${(drop * 100).toFixed(1)} cm down` : '';
+    if (Number.isNaN(values[o + MODIFIER_VALUE.FOOT_LIFT])) return `${head} · no floor${pelvis}`;
+    return `${head} · ${formatIkFoot(values, o, 0)} · ${formatIkFoot(values, o, 1)}${pelvis}`;
+  }
+  if (type === ANIM_MODIFIER.FOOT_LOCK) {
+    const drop = values[o + MODIFIER_VALUE.LOCK_DROP];
+    const pelvis = drop > 0 ? ` · pelvis ${(drop * 100).toFixed(1)} cm down` : '';
+    return `${head} · ${formatFoot(values, o, 0)} · ${formatFoot(values, o, 1)}${pelvis}`;
+  }
+  if (type === ANIM_MODIFIER.AIM_YAW) {
+    const turn = values[o + MODIFIER_VALUE.AIM_TURN];
+    const aim = values[o + MODIFIER_VALUE.AIM_ANGLE];
+    const maxAngle = view.graph!.modifiers[m].modifier.maxAngle;
+    const clamped = Math.abs(aim) > maxAngle ? ', clamped' : '';
+    return `${head} · chest ${formatTurn(turn)} (aim ${formatTurn(aim)}${clamped})`;
+  }
+  const move = values[o + MODIFIER_VALUE.MOVE_YAW];
+  if (Number.isNaN(move)) return `${head} · no move or no travelling clip`;
+  const clips = values[o + MODIFIER_VALUE.CLIPS_YAW];
+  const yaw = values[o + MODIFIER_VALUE.YAW];
+  return `${head} · hips ${formatTurn(yaw)} (move ${formatTurn(move)}, clips ${formatTurn(clips)})`;
+};
+
 /** The clip player's clips, one a line ("Walk 0.70 · 0.31 / 1.03 s") */
 export const formatPlayerClips = (view: AnimationView) => {
   if (!view.playerCount) return 'at rest';
@@ -302,4 +453,54 @@ export const formatNotifies = (records: readonly EventRecord[], now: number) => 
     lines.push(`${event.notify} (${event.clip}) ${((now - timeMs) / 1000).toFixed(1)} s ago`);
   }
   return lines.join('\n');
+};
+
+// p386 U18, U19
+/**
+ * The requests waiting for their action, one a line with the wait left ("fire 0.15 s"), or
+ * "none".
+ * @internal
+ */
+export const formatActionWaits = (view: AnimationView) => {
+  const actions = view.graph?.graph.actions ?? [];
+  const lines: string[] = [];
+  for (let i = 0; i < view.actionWaits.length; i++) {
+    if (view.actionWaits[i] >= 0) lines.push(`${actions[i]} ${view.actionWaits[i].toFixed(2)} s`);
+  }
+  return lines.length ? lines.join('\n') : 'none';
+};
+
+/**
+ * The entity's last action events, newest first, each its line and its age ("START fire (upper ·
+ * pistolFire) 0.3 s ago").
+ * @internal
+ */
+export const formatActionEvents = (records: readonly EventRecord[], now: number) => {
+  if (!records.length) return 'none yet';
+  const lines: string[] = [];
+  for (let i = records.length - 1; i >= 0; i--) {
+    const { line, timeMs } = records[i];
+    lines.push(`${line} ${((now - timeMs) / 1000).toFixed(1)} s ago`);
+  }
+  return lines.join('\n');
+};
+
+// p386 U11
+/**
+ * The entities attached to the instance's bones, one a line ("pistol → weaponR (hand_r)", the
+ * bone alone when attached by it): each its name (its debug name, else `#<id>`), its socket and
+ * its bone's name in `boneNames`.
+ * @internal
+ */
+export const formatAttachments = (
+  attachments: readonly { name: string; socket: string; bone: number }[],
+  boneNames: readonly string[]
+) => {
+  if (!attachments.length) return 'none';
+  return attachments
+    .map(({ name, socket, bone }) => {
+      const boneName = boneNames[bone] ?? `bone ${bone}`;
+      return `${name} → ${socket === boneName ? boneName : `${socket} (${boneName})`}`;
+    })
+    .join('\n');
 };

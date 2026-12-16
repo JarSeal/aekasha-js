@@ -1,0 +1,25 @@
+{
+  "$schema": "../../../../.schemas/character.schema.json",
+  "name": "The armed character example's hero",
+  "controller": {
+    "kind": "DYNAMIC_CHARACTER",
+    "params": {
+      "config": {
+        "height": 1.8,
+        "radius": 0.3,
+        "groundDetectorOffset": 0.18,
+        "maxVelocity": 1.8,
+        "runningMultiplier": 2
+      }
+    }
+  },
+  "brain": {
+    "kind": "WORLD_FIXED",
+    "params": { "inputMap": "exampleArmedCharacterPlayer", "runMode": "HOLD" }
+  },
+  "visual": { "mesh": "aekashaMannequin", "material": "mannequinVertexColors" },
+  "animation": {
+    "graph": "humanoidLocomotion",
+    "clipSets": ["humanoidLocomotion", "humanoidPistol"]
+  }
+}

@@ -1,6 +1,7 @@
 The toolkit, `src/toolkit/`, ships with the engine: ECS effects, TSL materials, procedural
-geometry, models and a terrain texture library, each written the way your own code would be. Use one as it is, or copy it
-into `src/app/` and change it: it's a starting point, not a black box.
+geometry, models, clip libraries with a locomotion graph, and a terrain texture library, each
+written the way your own code would be. Use one as it is, or copy it into `src/app/` and change
+it: it's a starting point, not a black box.
 
 ::: scene exampleToolkit
 The Æ symbol model with the triplanar checkerboard material in two colours, hovering with

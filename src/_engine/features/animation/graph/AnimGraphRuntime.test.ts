@@ -29,6 +29,7 @@ import {
   turn,
 } from './AnimGraphTestRig';
 import { isInertializing } from './Inertialization';
+import { LAYER_VALUE } from './AnimGraphSeam';
 
 const warn = vi.hoisted(() => vi.fn());
 vi.mock(import('../../../utils/Logger'), async (importOriginal) => ({
@@ -413,6 +414,40 @@ describe('the layers', () => {
     expect(angle(LEG)).toBeCloseTo(45, 3);
   });
 
+  test("an eased weight: sampled on the way down until it's 0, put at its value by a settle", async () => {
+    const [baseLayer, upper, lean] = UPPER.layers;
+    await attach({ ...UPPER, layers: [baseLayer, { ...upper, weightBlendTime: 1 }, lean] });
+    const layerWeight = () => data.graph!.layers[1].values[LAYER_VALUE.WEIGHT];
+    run(1);
+    expect(layerWeight()).toBe(0);
+    setAnimationFact(entityId, 'waving', true);
+    run(1);
+    expect(layerWeight()).toBeCloseTo(0.25, 12);
+    expect(angle(ARM)).toBeGreaterThan(5);
+    expect(angle(ARM)).toBeLessThan(20);
+    run(3);
+    expect(layerWeight()).toBe(1);
+    expect(angle(ARM)).toBeCloseTo(45, 3);
+    setAnimationFact(entityId, 'waving', false);
+    run(3);
+    expect(layerWeight()).toBeCloseTo(0.25, 12);
+    expect(angle(ARM)).toBeGreaterThan(5);
+    run(1);
+    expect(layerWeight()).toBe(0);
+    expect(angle(ARM)).toBeCloseTo(0, 4);
+    // Paused, it waits
+    setAnimationFact(entityId, 'waving', true);
+    run(2, 0);
+    expect(layerWeight()).toBe(0);
+    // Hidden and shown again, it settles at its value at once
+    root.visible = false;
+    run(1);
+    root.visible = true;
+    run(1);
+    expect(layerWeight()).toBe(1);
+    expect(angle(ARM)).toBeCloseTo(45, 3);
+  });
+
   test('an additive layer adds its difference from the rest pose', async () => {
     await attach(UPPER);
     setAnimationFact(entityId, 'leaning', 0.5);
@@ -536,5 +571,215 @@ describe('the graph and its instance', () => {
     offNotify();
     offEvent();
     unregisterClipNotifies({ importId: 'character', name: 'walk' });
+  });
+});
+
+describe('the speed match and the notifies of a blend', () => {
+  /** One AnimState playing `slot`, its playback matched to the Fact `speed` */
+  const matched = (slot: string, clamp?: [number, number]) =>
+    defineAnimGraph({
+      facts: { speed: { type: 'NUMBER' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'go',
+          states: [{ name: 'go', motion: { slot }, match: { speed: 'speed', clamp } }],
+        },
+      ],
+    });
+
+  /** The base layer's phase after a settle and one frame of 0.25 s at `speed` */
+  const phaseAt = (speed: number) => {
+    setAnimationFact(entityId, 'speed', speed);
+    data.graph!.needsSettle = true;
+    run(2);
+    return base().activePhases[0];
+  };
+
+  test('plays its clips at the rate that moves them at the speed, clamped; the rest is stride', async () => {
+    // `stride` moves its root 2 m in 1 s
+    await attach(matched('stride'));
+    expect(phaseAt(2)).toBeCloseTo(0.25);
+    expect(base().strideRatios[0]).toBeCloseTo(1);
+    expect(phaseAt(2.2)).toBeCloseTo(0.25 * 1.1);
+    // 1.5 wanted: the clamp's 1.25, the rest a longer stride
+    expect(phaseAt(3)).toBeCloseTo(0.25 * 1.25);
+    expect(base().stateRates[0]).toBeCloseTo(1.25);
+    expect(base().strideRatios[0]).toBeCloseTo(1.2);
+    // 0.5 wanted: the clamp's 0.8
+    expect(phaseAt(1)).toBeCloseTo(0.25 * 0.8);
+    expect(base().strideRatios[0]).toBeCloseTo(0.625);
+    // A visual shown at half size: its clips move at half the speed
+    data.graph!.visualScale = 0.5;
+    expect(phaseAt(1)).toBeCloseTo(0.25);
+  });
+
+  test("a clamp of its own, and clips that don't move play at their rate", async () => {
+    await attach(matched('stride', [0.5, 3]));
+    expect(phaseAt(6)).toBeCloseTo(0.25 * 3);
+    await attach(matched('walk'));
+    expect(phaseAt(6)).toBeCloseTo(0.25);
+    expect(base().strideRatios[0]).toBe(1);
+  });
+
+  test("a blend tells its heaviest clip's notifies at the AnimState's share", async () => {
+    const told: string[] = [];
+    // At their clips' phase 0.6 (walk 1 s, run 0.5 s), each over any weight
+    registerClipNotifies({ importId: 'character', name: 'walk' }, [
+      { name: 'walkStep', time: 0.6 },
+    ]);
+    registerClipNotifies({ importId: 'character', name: 'run' }, [{ name: 'runStep', time: 0.3 }]);
+    const off = onAnimationNotify(({ notify, weight }) => told.push(`${notify} ${weight}`));
+    await attach(LOCOMOTION);
+    // 0.7 walk, 0.3 run
+    setAnimationFact(entityId, 'speed', 1.6);
+    run(4);
+    expect(told).toEqual(['walkStep 1']);
+    // 0.2 walk, 0.8 run: 2.2 cycles in 1 s, two of its steps
+    setAnimationFact(entityId, 'speed', 2.6);
+    run(4);
+    expect(told).toEqual(['walkStep 1', 'runStep 1', 'runStep 1']);
+    off();
+    unregisterClipNotifies({ importId: 'character', name: 'walk' });
+    unregisterClipNotifies({ importId: 'character', name: 'run' });
+  });
+});
+
+// p385 L23, L24
+describe('a start phase and a speed expression', () => {
+  /** `takeOff` plays `jump` (the spine 0-60° over 1 s) from its middle, at a speed from `rate`;
+   * the trigger `go` enters it from idle, and again from itself */
+  const TAKE_OFF = defineAnimGraph({
+    facts: { go: { type: 'TRIGGER' }, rate: { type: 'NUMBER', default: 1 } },
+    layers: [
+      {
+        name: 'base',
+        entry: 'idle',
+        states: [
+          { name: 'idle', motion: { slot: 'idle' } },
+          {
+            name: 'takeOff',
+            motion: { slot: 'jump' },
+            loop: 'ONCE',
+            startPhase: 0.5,
+            speed: 'clamp(rate * 2, 0, 1)',
+          },
+        ],
+        transitions: [
+          { from: 'idle', to: 'takeOff', when: 'go', duration: 0 },
+          { from: 'takeOff', to: 'takeOff', when: 'go', duration: 0 },
+        ],
+      },
+    ],
+  });
+
+  test('enters at its start phase, a seek: the notifies before it untold, those after it told', async () => {
+    const told: string[] = [];
+    registerClipNotifies({ importId: 'character', name: 'jump' }, [
+      { name: 'crouch', time: 0.25 },
+      { name: 'leave', time: 0.7 },
+    ]);
+    const off = onAnimationNotify((event) => told.push(event.notify));
+    await attach(TAKE_OFF);
+    run(1);
+    setAnimationFact(entityId, 'go', true);
+    run(1, 0.1);
+    // Entered after the advance: shown at its start phase
+    expect(getAnimState(entityId, 'base')).toBe('takeOff');
+    expect(base().activePhases[0]).toBe(0.5);
+    expect(angle(SPINE)).toBeCloseTo(30, 4);
+    run(1, 0.25);
+    expect(base().activePhases[0]).toBeCloseTo(0.75, 9);
+    expect(told).toEqual(['leave']);
+    // Entered again from itself: from its start phase, not 0
+    setAnimationFact(entityId, 'go', true);
+    run(1, 0.1);
+    expect(base().activePhases[0]).toBe(0.5);
+    expect(angle(SPINE)).toBeCloseTo(30, 4);
+    expect(told).toEqual(['leave']);
+    off();
+    unregisterClipNotifies({ importId: 'character', name: 'jump' });
+  });
+
+  test("an expression's value is worked out each frame from the Facts", async () => {
+    await attach(TAKE_OFF);
+    run(1);
+    setAnimationFact(entityId, 'go', true);
+    run(1, 0.1);
+    // rate 1: clamped to 1
+    run(1, 0.2);
+    expect(base().activePhases[0]).toBeCloseTo(0.7, 9);
+    // rate 0.25: half speed from this frame on
+    setAnimationFact(entityId, 'rate', 0.25);
+    run(1, 0.2);
+    expect(base().activePhases[0]).toBeCloseTo(0.8, 9);
+    const graph = data.graph!.graph;
+    const slot = graph.expressions[0].slot;
+    expect(data.graph!.values[slot]).toBe(0.5);
+  });
+});
+
+// p385 L30
+describe('a phase match', () => {
+  /** `enter` plays `jump` (the spine 0-60° over 1 s) at the phase `blend` gives, entered from idle
+   * once it's over 0; its `speed` plays no part */
+  const ENTER = defineAnimGraph({
+    facts: { blend: { type: 'NUMBER', default: 0 } },
+    layers: [
+      {
+        name: 'base',
+        entry: 'idle',
+        states: [
+          { name: 'idle', motion: { slot: 'idle' } },
+          {
+            name: 'enter',
+            motion: { slot: 'jump' },
+            loop: 'ONCE',
+            speed: 3,
+            match: { phase: 'blend' },
+          },
+        ],
+        transitions: [{ from: 'idle', to: 'enter', when: 'blend > 0', duration: 0 }],
+      },
+    ],
+  });
+
+  test('its phase is the value, forward and back; only a forward move tells its notifies', async () => {
+    const told: string[] = [];
+    registerClipNotifies({ importId: 'character', name: 'jump' }, [
+      { name: 'crouch', time: 0.25 },
+      { name: 'mid', time: 0.5 },
+    ]);
+    const off = onAnimationNotify((event) => told.push(event.notify));
+    await attach(ENTER);
+    run(1);
+    // Entered at the value: a seek, the notify before it untold
+    setAnimationFact(entityId, 'blend', 0.3);
+    run(1, 0.1);
+    expect(getAnimState(entityId, 'base')).toBe('enter');
+    expect(base().activePhases[0]).toBeCloseTo(0.3, 9);
+    expect(angle(SPINE)).toBeCloseTo(18, 4);
+    // The value held: the time doesn't move it, whatever the speed
+    run(2, 0.25);
+    expect(base().activePhases[0]).toBeCloseTo(0.3, 9);
+    expect(told).toEqual([]);
+    setAnimationFact(entityId, 'blend', 0.6);
+    run(1, 0.1);
+    expect(angle(SPINE)).toBeCloseTo(36, 4);
+    expect(told).toEqual(['mid']);
+    // Back: nothing told
+    setAnimationFact(entityId, 'blend', 0.2);
+    run(1, 0.1);
+    expect(base().activePhases[0]).toBeCloseTo(0.2, 9);
+    expect(angle(SPINE)).toBeCloseTo(12, 4);
+    expect(told).toEqual(['mid']);
+    // Forward again past both, and clamped at the end
+    setAnimationFact(entityId, 'blend', 1.5);
+    run(1, 0.1);
+    expect(base().activePhases[0]).toBe(1);
+    expect(angle(SPINE)).toBeCloseTo(60, 4);
+    expect(told).toEqual(['mid', 'crouch', 'mid']);
+    off();
+    unregisterClipNotifies({ importId: 'character', name: 'jump' });
   });
 });

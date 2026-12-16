@@ -140,11 +140,27 @@ const profiles: SbpProfile[] = [
     // (`_engine/kernel/events` 0.5 KiB, `character` +0.5 KiB: `character()` checks a channel
     // every frame) and the `exampleEvents` scene's data (`app` +1.8 KiB, below) took the initial
     // to 446.5 and `assets/index.js` to 441.8 KiB: 445 → 448 and 441 → 443 KiB (at least 1 KiB
-    // over each)
+    // over each). p385 Phase 1: `animationShowcase`'s locomotion row in the scenes' data (`app`
+    // +2.4 KiB, below: the toolkit's locomotion graph, its two clip sets, the rigs their role
+    // notifies need, two characters) took the initial to 448.8 and `assets/index.js` to 444.1 KiB:
+    // 448 → 450 and 443 → 446 KiB (at least 1 KiB over each). p385 Phase 2: the toolkit graph's
+    // starts, stops, pivots and turns and its clip sets' 20 new slots (`app` +2.0 KiB, below) took
+    // the initial to 450.8 and `assets/index.js` to 446.1 KiB: 450 → 452 and 446 → 448 KiB (at
+    // least 1 KiB over each). p385 Phase 3: the toolkit graph's air, landings, slides, tumble and
+    // get-ups, its sets' 11 new slots, and the showcase's ledges, ramps and row config in its scene
+    // data (`app` +1.3 KiB, below) took the initial to 452.1 and `assets/index.js` to 447.4 KiB:
+    // 452 → 454 and 448 → 449 KiB. p385 Phase 4: the toolkit graph's crouch, its ground and the
+    // ground ahead, both sets' crouch slots, `tumbleStart` and every slot's contacts, and the
+    // showcase's hill and low roof in its scene data (`app` +2.2 KiB, below) took the initial to
+    // 454.3 and `assets/index.js` to 449.6 KiB: 454 → 456 and 449 → 451 KiB (at least 1 KiB over
+    // each). p386: the toolkit graph's upper body (its stances, aim, actions, hits and breath), its
+    // sets' 40 new slots and six stance sets, the rigs' sockets and the `exampleArmedCharacter`
+    // scene (`app` +4.2 KiB, below) took the initial to 458.3 and `assets/index.js` to 453.7 KiB:
+    // 456 → 460 and 451 → 455 KiB (at least 1 KiB over each)
     budgets: {
-      initial: 448 * KIB,
+      initial: 460 * KIB,
       chunks: {
-        'assets/index.js': 443 * KIB,
+        'assets/index.js': 455 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -289,8 +305,20 @@ const profiles: SbpProfile[] = [
         // (35.8 KiB): the `physicsJson` scene's data (every body, collider and joint in its JSON)
         // and `physicsJsonCode`'s. p382 Phase 5: 37 → 40 KiB (38.1 KiB): the `animationShowcase`
         // scene's data (1.3 KiB, most of it its 11 imports' entries). p379 Phase 4: 40 → 42 KiB
-        // (41.2 KiB): the `exampleEvents` scene's data (its graph, clip set and character)
-        app: 42 * KIB,
+        // (41.2 KiB): the `exampleEvents` scene's data (its graph, clip set and character). p385
+        // Phase 1: 42 → 45 KiB (43.6 KiB): `animationShowcase`'s locomotion row (the toolkit's
+        // `humanoidLocomotion` graph and its two clip sets, the three rigs their role notifies
+        // need, two characters, a ground body). p385 Phase 2: 45 → 47 KiB (45.6 KiB): the toolkit
+        // graph's starts, stops, pivots and turns, and both clip sets' 20 new slots with their
+        // markers and role notifies. p385 Phase 3: 47 → 48 KiB (46.9 KiB): the toolkit graph's
+        // air, landings, slides, tumble and get-ups, both sets' 11 new slots, and the showcase's
+        // ledges and ramps. p385 Phase 4: 48 → 50 KiB (49.1 KiB): the toolkit graph's crouch,
+        // ground and ground-ahead AnimStates and rows, both sets' crouch slots, `tumbleStart` and
+        // every slot's contacts, and the showcase's hill and low roof. p386: 50 → 54 KiB (52.8 KiB):
+        // the toolkit graph's six upper layers and full-body actions, both sets' 40 new slots, the
+        // six stance sets, the rigs' sockets, the showcase's items and the `exampleArmedCharacter`
+        // scene
+        app: 54 * KIB,
         toolkit: 7 * KIB,
       },
       modules: {

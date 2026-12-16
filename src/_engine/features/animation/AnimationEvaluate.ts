@@ -15,6 +15,7 @@ import type { ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { getImportedAnimation } from '../../kernel/assets/import/ImportRegistry';
 import { lwarn } from '../../utils/Logger';
+import { findSceneRigRoles } from './graph/AnimGraphSceneData';
 import {
   emitAnimationNotify,
   hasAnimationNotifyListeners,
@@ -29,11 +30,12 @@ import {
   type AnimationInstances,
   type AnimationRuntime,
 } from './AnimationSystem';
-import type {
-  AnimationClipEvent,
-  AnimationData,
-  AnimationRig,
-  ClipPlayback,
+import {
+  PRESENTATION,
+  type AnimationClipEvent,
+  type AnimationData,
+  type AnimationRig,
+  type ClipPlayback,
 } from './AnimationTypes';
 import type { TransferableClip } from './AnimationGLTF';
 import { bindClip, type BoundClip } from './ClipBinding';
@@ -145,6 +147,93 @@ export const writePieces = (data: AnimationData, world: ECSWorld) => {
   }
 };
 
+/**
+ * The skinned meshes' transform in the root a presentation's values make, written by
+ * `writePresentationTransform`: a position (x, y, z), a rotation (x, y, z, w) and a uniform scale.
+ * @internal
+ */
+export const presentationTransform = new Float64Array(8);
+
+/**
+ * The skinned meshes' transform in the root from a presentation's values into
+ * `presentationTransform`: the drift's move + the tilt × the mount's place, turned by the tilt ×
+ * the mount's and the drift's yaws, at the mount's scale. A `FOOT_LOCK` composes the visual's
+ * world transform from it.
+ * @internal
+ */
+export const writePresentationTransform = (values: Float64Array) => {
+  // The tilt (a unit quaternion) turns the mount's place about the root's origin, then its yaw
+  const tx = values[PRESENTATION.TILT_X];
+  const ty = values[PRESENTATION.TILT_Y];
+  const tz = values[PRESENTATION.TILT_Z];
+  const tw = values[PRESENTATION.TILT_W];
+  const mx = values[PRESENTATION.X];
+  const my = values[PRESENTATION.Y];
+  const mz = values[PRESENTATION.Z];
+  // v + 2w (t × v) + 2 t × (t × v)
+  const cx = 2 * (ty * mz - tz * my);
+  const cy = 2 * (tz * mx - tx * mz);
+  const cz = 2 * (tx * my - ty * mx);
+  const out = presentationTransform;
+  out[0] = mx + tw * cx + (ty * cz - tz * cy) + values[PRESENTATION.DRIFT_X];
+  out[1] = my + tw * cy + (tz * cx - tx * cz) + values[PRESENTATION.DRIFT_Y];
+  out[2] = mz + tw * cz + (tx * cy - ty * cx) + values[PRESENTATION.DRIFT_Z];
+  const half = (values[PRESENTATION.YAW] + values[PRESENTATION.DRIFT_YAW]) / 2;
+  const sy = Math.sin(half);
+  const cw = Math.cos(half);
+  // tilt × yaw
+  out[3] = tx * cw - tz * sy;
+  out[4] = ty * cw + tw * sy;
+  out[5] = tz * cw + tx * sy;
+  out[6] = tw * cw - ty * sy;
+  out[7] = values[PRESENTATION.SCALE];
+};
+
+/**
+ * Writes an instance's presentation (its mount and drift) into its skinned meshes' transforms in
+ * the root: their Object3Ds, for this frame, and their `TRANSFORM`s, the pose gameplay reads.
+ * @internal
+ */
+export const writePresentation = (data: AnimationData, world: ECSWorld) => {
+  const presentation = data.presentation!;
+  presentation.dirty = false;
+  writePresentationTransform(presentation.values);
+  const out = presentationTransform;
+  const x = out[0];
+  const y = out[1];
+  const z = out[2];
+  const qx = out[3];
+  const qy = out[4];
+  const qz = out[5];
+  const qw = out[6];
+  const scale = out[7];
+  const store = world.getTypedTransformStore();
+  const transforms = store ? null : world.getStorage(ComponentType.TRANSFORM);
+  const { meshEntityIds } = data;
+  for (let i = 0; i < meshEntityIds.length; i++) {
+    const entityId = meshEntityIds[i];
+    const object = world.getComponent(entityId, ComponentType.OBJECT3D)?.value;
+    if (!object) continue;
+    object.position.set(x, y, z);
+    object.quaternion.set(qx, qy, qz, qw);
+    object.scale.set(scale, scale, scale);
+    if (store) {
+      const slot = store.getSlot(entityId);
+      if (slot === -1) continue;
+      store.setPosition(slot, x, y, z);
+      store.setQuaternion(slot, qx, qy, qz, qw);
+      store.setScale(slot, scale, scale, scale);
+      continue;
+    }
+    const transform = transforms?.get(entityId);
+    if (!transform) continue;
+    transform.position.copy(object.position);
+    transform.quaternion.copy(object.quaternion);
+    transform.scale.copy(object.scale);
+    transform.setDirty();
+  }
+};
+
 /** Whether an idle instance's root moved since its world-space pieces were posed (they're top
  * level entities: moving the root doesn't move them) */
 const hasPieceRootMoved = (data: AnimationData) => {
@@ -211,7 +300,7 @@ export const stepDelta = new Float64Array(1);
  * A playback's advance this frame on its clip's phase, for its notifies (`NOTIFY_SPAN`).
  * @internal
  */
-export const notifySpan = new Float64Array(4);
+export const notifySpan = new Float64Array(5);
 
 // The frame's clip events and notifies, dispatched once every instance is posed (a listener may
 // change the playbacks); the slots are reused
@@ -253,13 +342,13 @@ export const queueEvent = (entityId: number, playback: ClipPlayback, type: numbe
 
 /**
  * Queues the notifies of a playback its advance passed (`notifySpan`), in the direction it
- * played, those its weight is over.
+ * played, those the weight they're told at (`notifySpan[WEIGHT]`) is over.
  * @internal
  */
 export const queueNotifies = (entityId: number, playback: ClipPlayback, data: AnimationData) => {
-  const { notifies, values } = playback;
+  const { notifies } = playback;
   const count = notifies.times.length;
-  const weight = values[PLAYBACK.WEIGHT];
+  const weight = notifySpan[NOTIFY_SPAN.WEIGHT];
   const isForward = notifySpan[NOTIFY_SPAN.TO] >= notifySpan[NOTIFY_SPAN.FROM];
   for (let i = 0; i < count; i++) {
     const n = isForward ? i : count - 1 - i;
@@ -305,18 +394,21 @@ const resolveNotifyBones = (
     if (warnedNotifyBones.has(key)) continue;
     warnedNotifyBones.add(key);
     lwarn(
-      `animation notifies: "${data.importId}" has no bone "${bone}" (nor a role of its graph naming one): a notify of "${clip}" is told without it.`
+      `animation notifies: "${data.importId}" has no bone "${bone}" (nor a role of its graph or its import's rig naming one): a notify of "${clip}" is told without it.`
     );
   }
   return indices;
 };
 
 /** A playback's notifies' bone indices in its instance's rig (a bone name, else a role of the
- * instance's graph), kept on the playback until the clip's notifies are registered again */
+ * instance's graph, or without one of its import's rig in the scene's data: a clip the player
+ * plays), kept on the playback until the clip's notifies are registered again */
 const getNotifyBones = (data: AnimationData, playback: ClipPlayback) => {
   const { bones } = playback.notifies;
   if (playback.notifyBones && playback.notifyBonesOf === bones) return playback.notifyBones;
-  const roles = data.graph?.roles as Readonly<Record<string, string>> | undefined;
+  const roles = (data.graph ? data.graph.roles : findSceneRigRoles(data.importId)) as
+    | Readonly<Record<string, string>>
+    | undefined;
   let byRig = notifyBoneCache.get(bones);
   if (!byRig) notifyBoneCache.set(bones, (byRig = new WeakMap()));
   let byRoles = byRig.get(data.rig);
@@ -464,7 +556,10 @@ export const advancePlaybacks = (
     }
     const reached = advanceTime(playback);
     if (reached >= 0 && isListening) queueEvent(entityId, playback, reached);
-    if (isNotifying && playback.notifies.times.length) queueNotifies(entityId, playback, data);
+    if (isNotifying && playback.notifies.times.length) {
+      notifySpan[NOTIFY_SPAN.WEIGHT] = values[PLAYBACK.WEIGHT];
+      queueNotifies(entityId, playback, data);
+    }
   }
 };
 
@@ -517,16 +612,19 @@ const poseGraphInstance = (
  * Advances every instance's clips by the world's animation clock and poses it (the animation
  * system, through the runtime). An instance with nothing playing, or paused, is skipped unless a
  * change wants it posed (`player.dirty`), or only its pieces are posed again when its root moved.
- * A simulated instance is left to the steps. The clip events and notifies go out after the last
- * instance (a simulated instance's queued at its steps too).
+ * A simulated instance is left to the steps. The clip events, notifies and graphs' action events
+ * go out after the last instance (a simulated instance's queued at its steps too).
  * @internal
  */
 export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: AnimationInstances) => {
   const frameDelta = getAnimationClock(world).delta;
   const isListening = hasAnimationClipListeners();
   const isNotifying = hasAnimationNotifyListeners();
+  const graphRuntime = getAnimGraphRuntime();
+  graphRuntime?.beginActionFrame();
   for (let i = 0; i < data.length; i++) {
     const instance = data[i];
+    if (instance.presentation?.dirty) writePresentation(instance, world);
     // Posed at the steps (AnimationStep.ts)
     if (instance.isSimulated) continue;
     const { player } = instance;
@@ -538,6 +636,8 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
       const isPosed =
         (!player.paused || player.dirty || isStepping) &&
         poseGraphInstance(instance, entityIds[i], world, isListening, isNotifying);
+      // The graph's drift (p385 L18) shows in the frame it was evaluated
+      if (instance.presentation?.dirty) writePresentation(instance, world);
       player.dirty = false;
       player.stepSeconds = 0;
       animationFrameCounts[isPosed ? ANIMATION_COUNT.POSED : ANIMATION_COUNT.IDLE]++;
@@ -558,6 +658,9 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
   }
   if (eventCount) emitEvents();
   if (notifyCount) emitNotifies();
+  // A graph's actions (p386 U19): after the notifies, so an action's last notify comes before its
+  // end
+  graphRuntime?.emitActionEvents();
 };
 
 /**

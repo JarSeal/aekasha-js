@@ -6,6 +6,7 @@ import { getBoneWorldMatrix } from '../AnimationPlayer';
 import type { AnimationNotifyEvent } from '../AnimationNotifies';
 import { createGraphTestInstance } from '../graph/AnimGraphTestRig';
 import {
+  describeAnimationAction,
   describeAnimationClipEvent,
   describeAnimationNotify,
   getAnimationNotifyPosition,
@@ -36,6 +37,18 @@ describe("the animation channels' descriptions", () => {
     expect(
       describeAnimationClipEvent({ type: 'LOOP', entityId, importId: 'test', clip: 'walk' })
     ).toBe('LOOP walk');
+    expect(
+      describeAnimationAction({
+        type: 'START',
+        entityId,
+        action: 'fire',
+        layer: 'upper',
+        state: 'pistolFire',
+      })
+    ).toBe('START fire (upper · pistolFire)');
+    expect(
+      describeAnimationAction({ type: 'REFUSED', entityId, action: 'throw', layer: '', state: '' })
+    ).toBe('REFUSED throw');
   });
 
   test("a notify is placed at its bone, else at the instance's root, and nowhere once gone", () => {

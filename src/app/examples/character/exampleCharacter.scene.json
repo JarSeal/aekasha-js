@@ -3,10 +3,14 @@
   "id": "exampleCharacter",
   "sceneFile": "./examples/character/exampleCharacter.ts",
   "name": "Example: Character",
-  "description": "A dynamic character on a WORLD_FIXED player brain (W A S D or the arrows: North, West, South, East; Space jumps, Shift runs, C crouches), turning to its last heading, on a ground with crates, stairs, a ramp, a ledge across a gap (coyote time), a trampoline pad and a low tunnel to crouch through. The toolkit's follow camera rig keeps a fixed view direction and leads the character a little.",
+  "description": "A dynamic character on a WORLD_FIXED player brain (W A S D or the arrows: North, West, South, East; Space jumps, Shift runs, C crouches), turning to its last heading, on a ground with crates, stairs, a ramp, a ledge across a gap (coyote time), a trampoline pad and a low tunnel to crouch through. The toolkit's follow camera rig keeps a fixed view direction and leads the character a little. Its look is a capsule leaning with the crouch, or (the HUD's switch, V, or ?exampleCharacterLook=mannequin) the Ækasha mannequin on the toolkit's humanoidLocomotion graph: one character, two visuals.",
   "backgroundColor": "#1c212b",
   "cameras": ["exampleCharacterCamera"],
   "lights": ["exampleCharacterAmbient", "exampleCharacterSun"],
+  "materials": ["mannequinVertexColors"],
+  "importedAssets": ["aekashaMannequin"],
+  "animGraphs": ["humanoidLocomotion"],
+  "clipSets": ["humanoidLocomotion"],
   "worldBounds": { "min": { "y": -20 } },
   "inputMaps": ["exampleCharacterPlayer"]
 }

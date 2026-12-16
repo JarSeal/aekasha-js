@@ -143,9 +143,10 @@ export type AnimBlend2DPoint = {
 /**
  * Clips an AnimState (or a Phrase's loop) plays:
  * - `{ slot }`: one clip slot.
- * - `{ blend1D }`: the clips at points on one parameter (a Fact or a Var), the two around its
- *   value blended by their distance to it, the end ones held past the ends.
- * - `{ blend2D }`: the clips at points on two parameters, blended in the triangle of points
+ * - `{ blend1D }`: the clips at points on one parameter (a numeric Fact's or Var's name, or an
+ *   expression over them: `'aimYaw - yawDrift'`), the two around its value blended by their
+ *   distance to it, the end ones held past the ends.
+ * - `{ blend2D }`: the clips at points on two such parameters, blended in the triangle of points
  *   around the value (the points triangulated once), the nearest edge's two outside them.
  *
  * A state's clips share its normalized phase, so a blend's feet stay together.
@@ -167,6 +168,12 @@ export type AnimPhraseStartDef = {
   kind?: AnimTransitionKind;
   /** The phase it goes on into the loop at, 0-1 (default 1: its end). */
   exitPhase?: number;
+  /** The phase its clip starts at (see {@link AnimStateDef}'s `startPhase`; default 0). */
+  startPhase?: number;
+  /** How the visual's yaw follows the body's in it (default: the Phrase's AnimState's). */
+  yaw?: AnimYawMode;
+  /** Its clip's match (default: the Phrase's AnimState's): a distance, where the loop's is a speed. */
+  match?: AnimSpeedMatchDef | AnimDistanceMatchDef;
 };
 
 /** A Phrase's stop: a clip slot played once, and the planted foot it's for. */
@@ -183,6 +190,12 @@ export type AnimPhraseStopDef = {
   kind?: AnimTransitionKind;
   /** The phase it goes on into `then` at, 0-1 (default 1: its end). */
   exitPhase?: number;
+  /** The phase its clip starts at (see {@link AnimStateDef}'s `startPhase`; default 0). */
+  startPhase?: number;
+  /** How the visual's yaw follows the body's in it (default: the Phrase's AnimState's). */
+  yaw?: AnimYawMode;
+  /** Its clip's match (default: the Phrase's AnimState's): a distance, where the loop's is a speed. */
+  match?: AnimSpeedMatchDef | AnimDistanceMatchDef;
 };
 
 /**
@@ -221,9 +234,14 @@ export type AnimStateDef = {
   name: string;
   /** What it plays. */
   motion: AnimMotionDef;
-  /** Its clips' speed, × the animation clock: a number or a numeric Fact's or Var's name
-   * (default 1). */
+  /** Its clips' speed, × the animation clock: a number, a numeric Fact's or Var's name, or an
+   * expression over Facts and Vars (`'max(speed / 4, 0.5)'`), worked out once a frame before the
+   * layers run (`yawDrift` the last frame's; the per-layer built-ins aren't allowed) (default 1). */
   speed?: number | string;
+  /** The phase its clip starts at, 0 to under 1, at every entry but one fading back in (default
+   * 0): a take-off from the frame it leaves the ground. A seek: the clip's notifies before it
+   * aren't told. A Phrase's loop starts there; its starts and stops take their own. */
+  startPhase?: number;
   /** How its clips go on at their end (default `LOOP`). */
   loop?: AnimationLoop;
   /** The Vars it sets when it's entered (a `TIMER` restarts from the value). */
@@ -232,6 +250,156 @@ export type AnimStateDef = {
    * stay in step and a row from another AnimState of the group lands on the same foot. A looping
    * AnimState's phase then counts the group's cycles; a `ONCE` one's stays its clip's 0-1. */
   sync?: string;
+  /** Its clips' playback matched to a speed (see {@link AnimSpeedMatchDef}), or its clip's time to a
+   * distance (see {@link AnimDistanceMatchDef}) or to a value (see {@link AnimPhaseMatchDef}). */
+  match?: AnimSpeedMatchDef | AnimDistanceMatchDef | AnimPhaseMatchDef;
+  /** How the visual's yaw follows the body's while it's the base layer's current AnimState (see
+   * {@link AnimYawMode}; default `'BODY'`). A base layer's AnimState only. */
+  yaw?: AnimYawMode;
+  /** How the visual tilts against the body while it's the base layer's current AnimState (see
+   * {@link AnimTiltMode}; default `'BODY'`). A base layer's AnimState only; a Phrase's parts take
+   * the Phrase's. */
+  tilt?: AnimTiltMode;
+  /** Where the visual stands while it's the base layer's current AnimState (see
+   * {@link AnimHeightMode}; default `'BODY'`). A base layer's AnimState only; a Phrase's parts take
+   * the Phrase's. */
+  height?: AnimHeightMode;
+  /** The action it plays: a `TRIGGER` Fact's name, which `requestAnimationAction` sets and its
+   * rows read. While it's its layer's current AnimState the action plays, and the channel
+   * `animation.action` tells its start, its end (left at or past its end) or its cut (left before,
+   * or entered again). Several AnimStates may name one action (a pistol's shot and a rifle's); one
+   * played on two layers at once is named on one of them. Not a Phrase. */
+  action?: string;
+  /** The pose its difference is taken from, on an `ADDITIVE` layer only (default: the layer's
+   * `reference`): the rig's rest pose (`REST`), its own clip's first or last frame (`START`,
+   * `END`: a hit's clip that ends where the idle stands, taken from its end; each of a slot's
+   * variants from its own; one clip, not a blend space), or a clip slot's pose at a time in
+   * seconds. A layer's AnimStates may each have their own: a switch between two blends their
+   * differences. A Phrase's parts take the Phrase's. */
+  reference?: 'REST' | 'START' | 'END' | { slot: string; time: number };
+  /** Its difference turned about the root's up, radians, positive left, on an `ADDITIVE` `MESH`
+   * layer only: a number, a numeric Fact's or Var's name, or an expression (as `speed`) (default
+   * 0). A hit's clip made for one direction then plays from any: the chest leaning back from a hit
+   * ahead leans right when it's turned a quarter left (a hit from the left). Read when the
+   * AnimState is entered, but for one fading back in, and held while it plays: the next hit's
+   * Facts don't swing it. */
+  turn?: number | string;
+};
+
+/**
+ * Where an instance's visual stands while an AnimState is the base layer's current one: the
+ * drift's height, a move up or down in the world, eased with the graph's `drift.heightHalfLife`.
+ * - `'BODY'`: on its root (a character's capsule's bottom, the mount's place).
+ * - `'GROUND'`: on the floor a character's floor ray sees under its root (the ray's hit, the plane
+ *   through it along its normal under the root's centre), so a body bouncing over steps or hopping
+ *   down a slope doesn't carry the visual with it. While the floor is farther under the capsule
+ *   than the graph's `drift.groundReach` (a real fall), or the ray misses, or there's no
+ *   character, it's the body's. For an upright AnimState: a `'GROUND'` tilt places the visual
+ *   itself.
+ */
+export type AnimHeightMode = 'BODY' | 'GROUND';
+
+/**
+ * How an instance's visual tilts against its root (a character's body) while an AnimState is the
+ * base layer's current one: the drift's tilt, a rotation about the root's origin, blended in over
+ * the switch into the AnimState and out over the switch out of it.
+ * - `'BODY'`: none: the visual tilts with the body (a tumble rolls it).
+ * - `'UPRIGHT'`: the body's tilt taken out by the shortest rotation that rights it, so the visual
+ *   stands upright facing the yaw the body has once righted that way (a get-up from lying: righted
+ *   so, a body on its back faces its feet and one on its front its head, as getting-up clips
+ *   stand). It stands on the ground under the body (a character's capsule's lowest point at its
+ *   tilt), its clip's root path played into its place so the clip's end lands on the body.
+ * - `'GROUND'`: its up along the ground's normal (a character's `groundNormal`), standing where the
+ *   capsule touches the slope (a slide lying on it).
+ */
+export type AnimTiltMode = 'BODY' | 'UPRIGHT' | 'GROUND';
+
+/**
+ * How an instance's visual turns against its root (a character's body) while an AnimState is the
+ * base layer's current one, through the drift: the visual's yaw less the body's, which the
+ * built-in `yawDrift` reads (radians, positive left).
+ * - `'BODY'`: the drift eases back to 0 at the graph's `drift.yawRate`.
+ * - `'HOLD'`: the visual keeps its yaw in the world while the body turns (an idle's turn in
+ *   place), up to the graph's `drift.maxYaw`, past which it turns with the body.
+ * - `'CLIP'`: its clips' root yaw is taken out of their pose, and the visual turns from its yaw at
+ *   the entry to the body's by the share of its clip's turn played (its heaviest clip's root yaw over
+ *   its whole turn): a turn in place, a start or a pivot ends facing the body, whatever its clip's
+ *   angle and however far the body turned meanwhile. A clip turning under 1° counts as `'BODY'`.
+ * - `'TRAVEL'`: the visual turns, at the graph's `drift.yawRate`, so its heaviest clip's travel
+ *   (its root's way from its start to its end) goes along the body's ground velocity, whichever
+ *   way the body faces (a slide down a slope, a roll); under 0.5 m/s it holds. It reads a
+ *   character's velocity: without one, `'BODY'`.
+ */
+export type AnimYawMode = 'BODY' | 'HOLD' | 'CLIP' | 'TRAVEL';
+
+/**
+ * The drift's settings (see {@link AnimYawMode}).
+ */
+export type AnimDriftDef = {
+  /** Degrees a second a `'BODY'` AnimState's drift eases back at (default 180). */
+  yawRate?: number;
+  /** The most a `'HOLD'` AnimState lets the visual lag the body, degrees (default 120). */
+  maxYaw?: number;
+  /** The seconds the visual's height takes to go half the way to its target (a step's edge, a
+   * switch between `'BODY'` and `'GROUND'`; default 0.05). See {@link AnimHeightMode}. */
+  heightHalfLife?: number;
+  /** How far the floor may be under the capsule's bottom, metres, for a `'GROUND'` AnimState to
+   * stand the visual on it (default 0.8: a hop, not a fall). */
+  groundReach?: number;
+};
+
+/**
+ * An AnimState's speed match: its clips play at the rate that moves them at `speed` (a numeric
+ * Fact's or Var's name, metres a second: the character's `speed`), against their speed blended
+ * by their weights (each clip's root motion's, or its clip set's `speed`, × the visual's scale),
+ * clamped to `clamp` (default `[0.8, 1.25]`); the share past the clamp is the stride a
+ * `STRIDE_WARP` takes up, and past the warp's own clamp the rate leaves this one. Its clips' speed
+ * under 0.05 m/s (an idle) plays at 1. × its `speed`.
+ */
+export type AnimSpeedMatchDef = {
+  /** The speed to match: a numeric Fact's or Var's name. */
+  speed: string;
+  /** The playback rate's range, `[min, max]`, 0 < min ≤ max (default `[0.8, 1.25]`). */
+  clamp?: readonly [number, number];
+};
+
+/**
+ * An AnimState's distance match: its clip's time is where its root's ground path (× the visual's
+ * scale) has gone as far as its root (the instance's, a character's body) has. One clip
+ * (`{ slot }`), played `ONCE`; the first frame jumps there (no notifies for what it skips), then
+ * the time goes on at a rate within `clamp` × its `speed`.
+ * - `'START'`: the path the root has gone since the AnimState's entry (a start).
+ * - `'STOP'`: the path its clip has left to the end of its travel is `remaining` (a stop); once
+ *   there, it plays on by its time (the settle).
+ * - `'PIVOT'`: `'STOP'` to its clip's turning point (where its path is farthest along the way it
+ *   started), then `'START'` from it once the root turns back (`remaining` near 0, or growing
+ *   again).
+ */
+export type AnimDistanceMatchDef = {
+  /** What it matches: `'START'`, `'STOP'` or `'PIVOT'`. */
+  distance: AnimDistanceMatchKind;
+  /** The distance left to stop or turn in, metres: a numeric Fact's or Var's name (default
+   * `'stopDistance'`, the character's); `'STOP'` and `'PIVOT'` only. */
+  remaining?: string;
+  /** The time's rate's range, `[min, max]`, 0 < min ≤ max (default `[0.5, 3]`). */
+  clamp?: readonly [number, number];
+};
+
+/** What a distance match matches (see {@link AnimDistanceMatchDef}). */
+export type AnimDistanceMatchKind = 'START' | 'STOP' | 'PIVOT';
+
+/**
+ * An AnimState's phase match: its clip's phase is a value, 0-1 (clamped), each frame: a transition
+ * clip following the game's own blend (a crouch's `Crouch_Enter` at the character's `crouchBlend`,
+ * so the mesh crouches exactly as fast as the body, and back with the blend). One clip
+ * (`{ slot }`), played `ONCE`, not synced, without a `startPhase`; its `speed` plays no part. An
+ * entry starts at the value (a seek: no notifies for what it skips), and its notifies are told
+ * only while the phase moves forward. An AnimState's only, not a Phrase's.
+ */
+export type AnimPhaseMatchDef = {
+  /** The phase, 0-1: a numeric Fact's or Var's name, or an expression over Facts and Vars
+   * (`'1 - crouchBlend'`). */
+  phase: string;
 };
 
 /** How a Transition table row switches AnimStates (see `AnimTransitionDef.kind`). */
@@ -287,9 +455,15 @@ export type AnimLayerDef = {
   /** Where its rotations blend: `LOCAL` (default) each bone's to its parent, `MESH` in the root's
    * space, so a masked spine keeps its direction while the hips under it turn. */
   space?: 'LOCAL' | 'MESH';
-  /** Its weight over the layers under it, 0-1: a number or a numeric Fact's or Var's name
-   * (default 1). */
+  /** Its weight over the layers under it, 0-1: a number, a numeric Fact's or Var's name, or an
+   * expression over them (a condition's language, its functions too: `'clamp(landSpeed / 9, 0,
+   * 1)'`; see {@link AnimStateDef}'s `speed`) (default 1). */
   weight?: number | string;
+  /** The seconds its weight takes to go from 0 to 1 or back when its value changes (a stance
+   * switched, an aim raised), eased linearly as a crossfade is (default 0: at once). Once it's
+   * down to 0 the layer isn't sampled. A settle (a new instance, one shown again) puts it at its
+   * value. */
+  weightBlendTime?: number;
   /** An additive layer's reference pose: the rig's rest pose (`REST`, default), or a clip slot's
    * pose at a time in seconds. */
   reference?: 'REST' | { slot: string; time: number };
@@ -310,9 +484,23 @@ export type ClipMarker = {
 };
 
 /**
- * A clip in a Clip set: a clip (as `playClip` takes it), or the clip with its sync markers and
- * notifies. Markers and notifies are the clip's, whichever set names them: a second set giving
- * the same clip others is warned and the first kept.
+ * A foot's contact with the ground in a clip: from the time it's down to the time it lifts, which
+ * a `FOOT_LOCK` holds it in place over.
+ */
+export type ClipContact = {
+  /** The foot: a bone name, or a role (`LEFT_FOOT`) on a graph's instance with a role map. */
+  foot: string;
+  /** Seconds from the clip's start it's down at. */
+  start: number;
+  /** Seconds from the clip's start it lifts at; a looping clip's may be before `start` (a contact
+   * across the loop's end). */
+  end: number;
+};
+
+/**
+ * A clip in a Clip set: a clip (as `playClip` takes it), or the clip with its sync markers,
+ * notifies, speed and feet's contacts. They're the clip's, whichever set names them: a second set
+ * giving the same clip others is warned and the first kept.
  */
 export type ClipDef =
   | AnimationClipRef
@@ -323,6 +511,13 @@ export type ClipDef =
       markers?: readonly ClipMarker[];
       /** Its notifies (as `registerClipNotifies` takes them). */
       notifies?: readonly ClipNotify[];
+      /** Its speed in metres a second, which an AnimState's `match` takes for it over its root
+       * motion's (the feet's speed, where the root's isn't: a sideways clip whose planted foot
+       * slides). */
+      speed?: number;
+      /** Its feet's contacts with the ground, which a `FOOT_LOCK` holds the feet over (a clip
+       * without them locks nothing). */
+      contacts?: readonly ClipContact[];
     };
 
 /** One of a slot's variants: a clip and its chance against the others. */
@@ -362,6 +557,145 @@ export type AnimSyncGroupDef = {
   markers: readonly string[];
 };
 
+/**
+ * A `STRIDE_WARP` pose modifier: the legs' stride scaled where the speed match's clamp left the
+ * clips' speed short of the body's (`AnimSpeedMatchDef`), so the feet keep up without a faster
+ * rate. Each foot's distance from the hips along the direction the clips travel is scaled by its
+ * layer's stride ratio (the speed wanted over the speed played, × the modifier's weight), the
+ * pelvis lowered as far as the longer stride needs, the legs bent to the feet by a two-bone solve,
+ * the feet's heights and rotations kept. The stride ratio is clamped to `clamp`; past it the layer's
+ * rate leaves its own clamp instead (a faster rate, no sliding). Bones by role: `HIPS`, and each
+ * side's `UPPER_LEG`, `LOWER_LEG` and `FOOT`.
+ */
+export type AnimStrideWarpDef = {
+  type: 'STRIDE_WARP';
+  /** How much of the stride it takes, 0-1: a number, a numeric or boolean Fact's or Var's name,
+   * or an expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose AnimStates' speed matches it reads (default the base). One a layer. */
+  layer?: string;
+  /** The stride ratio's range, `[min, max]`, 0 < min ≤ 1 ≤ max (default `[0.5, 1.5]`). */
+  clamp?: readonly [number, number];
+};
+
+/**
+ * An `ORIENTATION_WARP` pose modifier: the hips and legs turned about the vertical toward the
+ * body's move, the spine turned back so the chest keeps the facing, so a few directions of clips
+ * look like every direction. The angle is the move's (`direction`) less the direction its layer's
+ * clips travel (their root motion's, by their weights), up to `maxAngle`, × the moving clips'
+ * share and the weight: a blend space's points at their velocities leave it what the blend misses.
+ * Bones by role: `HIPS`, `SPINE_1`, and `SPINE_2` and `SPINE_3` when the rig has them.
+ */
+export type AnimOrientationWarpDef = {
+  type: 'ORIENTATION_WARP';
+  /** How much of the angle it turns, 0-1: a number, a numeric or boolean Fact's or Var's name,
+   * or an expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose clips' direction it turns from (default the base). */
+  layer?: string;
+  /** The move in the facing's frame: two numeric Facts' or Vars' names (the character's
+   * `velocityLeft` and `velocityForward`). */
+  direction: { left: string; forward: string };
+  /** The largest turn, degrees, 0-180 (default 45). */
+  maxAngle?: number;
+};
+
+/**
+ * A `FOOT_LOCK` pose modifier: a foot the clips have down (their clip sets' `contacts`) held where
+ * it was in the world when it went down, so it doesn't slide while the body moves or the visual
+ * turns. A foot's planted share is the weights (AnimState × blend) of its layer's clips whose time
+ * is inside one of its contacts; at 0.5 or more it locks where it's shown, and the leg is bent to
+ * reach it by a two-bone solve (the foot's rotation kept, the pelvis lowered if the leg can't
+ * reach). It releases when the share falls under 0.5, or when the pose's foot gets more than
+ * `maxDistance` from the lock (then it waits for the share to fall before it locks again), and
+ * blends back to the pose over `blendTime`. A settle, the modifier at weight 0, or the root moving
+ * faster than 25 m/s or more than 1 m in a frame (a teleport) drops the locks. Bones by role:
+ * `HIPS`, and each side's `UPPER_LEG`, `LOWER_LEG` and `FOOT` (a contact's `foot` names one of the
+ * two feet).
+ */
+export type AnimFootLockDef = {
+  type: 'FOOT_LOCK';
+  /** How much of the lock applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or
+   * an expression over them (default 1; 0 skips it and drops the locks). */
+  weight?: number | string;
+  /** The layer whose clips' contacts it reads (default the base). */
+  layer?: string;
+  /** How far (metres, in the world) the pose's foot may get from its lock before it lets go
+   * (default 0.15). */
+  maxDistance?: number;
+  /** The seconds a released foot takes to blend back to the pose (default 0.15). */
+  blendTime?: number;
+};
+
+/**
+ * A `FOOT_IK` pose modifier: the feet put on the floor a character's floor ray sees (the plane
+ * through its last hit along its normal), for slopes and the stairs' smoothing. Each foot's target
+ * height is the plane's height under it plus the foot's height over the visual's ground in the
+ * pose, never under its height in the rig's rest pose (its ankle over its sole, and its toes', when
+ * the rig maps them, over theirs): a foot the pose sinks into the ground is lifted onto it. The
+ * pelvis lowers as far as a leg needs to reach its target, at most `maxDrop`, easing there with
+ * `dropHalfLife` so a new plane (an edge) doesn't snap it; the legs are bent to their targets by a
+ * two-bone solve, and each foot turned from the visual's up toward the floor's normal by its
+ * planted share (its clips' `contacts`, as a `FOOT_LOCK` reads them) × the weight. Without a
+ * character or a floor hit it does nothing. Run after a `FOOT_LOCK`, a held foot keeps its place on
+ * the ground and takes the plane's height. A cast per foot isn't here. Bones by role: `HIPS`, each
+ * side's `UPPER_LEG`, `LOWER_LEG` and `FOOT`, and each side's `TOES` when the rig has them.
+ */
+export type AnimFootIkDef = {
+  type: 'FOOT_IK';
+  /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
+   * expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose clips' contacts tilt the feet (default the base). */
+  layer?: string;
+  /** The most the pelvis lowers, metres in the world (default 0.25). */
+  maxDrop?: number;
+  /** The seconds the pelvis' drop takes to go half the way to where the legs need it (default
+   * 0.08). */
+  dropHalfLife?: number;
+};
+
+/**
+ * An `AIM_YAW` pose modifier: the chest turned about the vertical toward an aim, the spine taking
+ * the turn in even shares, so the arms, the neck and the head under it follow and the hips and
+ * legs don't. The angle is `yaw` (the aim against the body's facing) less the drift (the visual
+ * against the body: a `HOLD` idle's visual left behind), up to `maxAngle`, × the weight × its
+ * `layer`'s applied weight, so it eases in and out with an aim layer (`weightBlendTime`). It turns
+ * the combined pose, an additive pitch included, so run it after an `ORIENTATION_WARP`, whose
+ * chest kept on the facing it turns on. Past `maxAngle` the aim stops following until the body
+ * turns: the graph never turns the body. Bones by role: `SPINE_1`, and `SPINE_2` and `SPINE_3`
+ * when the rig has them.
+ */
+export type AnimAimYawDef = {
+  type: 'AIM_YAW';
+  /** How much of the angle it turns, 0-1: a number, a numeric or boolean Fact's or Var's name,
+   * or an expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose applied weight it turns by (default the base, always 1): an aim layer's, so
+   * the turn eases in and out with the layer. */
+  layer?: string;
+  /** The aim against the body's facing, radians, positive left: a numeric Fact's or Var's name
+   * (`aimYaw`), or an expression over them. */
+  yaw: string;
+  /** The largest turn from the visual's facing, degrees, 0-180 (default 90). */
+  maxAngle?: number;
+};
+
+/**
+ * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
+ * bones are written. Bones by role (the rig's `*.rig.json`): a rig without one the modifier needs
+ * refuses the graph.
+ */
+export type AnimModifierDef =
+  | AnimStrideWarpDef
+  | AnimOrientationWarpDef
+  | AnimFootLockDef
+  | AnimFootIkDef
+  | AnimAimYawDef;
+
+/** A pose modifier's type (see {@link AnimModifierDef}). */
+export type AnimModifierType = AnimModifierDef['type'];
+
 /** An animation graph: its Facts and Vars, its Bone masks and its Body layers, base first. */
 export type AnimGraphDef = {
   /** The Facts by name. */
@@ -374,4 +708,8 @@ export type AnimGraphDef = {
   syncGroups?: Readonly<Record<string, AnimSyncGroupDef>>;
   /** The Body layers, the base first. */
   layers: readonly AnimLayerDef[];
+  /** The pose modifiers, in the order they run on the layers' pose. */
+  modifiers?: readonly AnimModifierDef[];
+  /** The drift's settings: how the visual's yaw eases back and how far it may lag. */
+  drift?: AnimDriftDef;
 };

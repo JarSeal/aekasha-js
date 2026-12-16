@@ -6,6 +6,7 @@ import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManif
 import { gatherSceneData } from '../gatherAppData';
 import {
   getAnimGraphErrors,
+  getAnimGraphRoles,
   getCharacterAnimationProblems,
   getClipSetErrors,
   getRigErrors,
@@ -26,7 +27,7 @@ type Json = {
   scenes: Record<string, Record<string, unknown> & { __features: string[] }>;
   animGraphs?: Record<string, { id: string; __sourcePath?: string }>;
   clipSets?: Record<string, { id: string }>;
-  rigs?: Record<string, { id: string }>;
+  rigs?: Record<string, { id: string; sockets?: unknown }>;
   __index?: { type: string; id: string }[];
 };
 
@@ -108,7 +109,14 @@ describe('the checks against an import’s animation manifest', () => {
       mannequin: { __animation: manifest },
       noManifest: {},
     },
-    animGraphs: { walkRun: GRAPH },
+    animGraphs: {
+      walkRun: GRAPH,
+      warped: {
+        ...GRAPH,
+        masks: {},
+        modifiers: [{ type: 'ORIENTATION_WARP', direction: { left: 'speed', forward: 'speed' } }],
+      },
+    },
     clipSets: {
       base: { id: 'base', importId: 'library', clips: { idle: 'Idle', walk: 'Walk' } },
       idleOnly: { id: 'idleOnly', importId: 'library', clips: { idle: 'Idle' } },
@@ -128,6 +136,25 @@ describe('the checks against an import’s animation manifest', () => {
     expect(getRigErrors(reg, { importedAsset: 'noManifest', roles: { HEAD: 'head' } })).toEqual([]);
   });
 
+  it('refuses a socket’s role the rig lacks and a bone its skeleton lacks', () => {
+    const sockets = {
+      weaponR: { role: 'RIGHT_HAND' as const },
+      hip: { role: 'HIPS' as const, position: { x: 0.2, y: 0, z: 0 } },
+      back: { bone: 'spine_03' },
+      chest: { bone: 'pelvis', role: 'SPINE_3' as const },
+    };
+    expect(
+      getRigErrors(reg, { importedAsset: 'mannequin', roles: { HIPS: 'pelvis' }, sockets })
+    ).toEqual([
+      'sockets.weaponR.role: the rig has no role RIGHT_HAND',
+      'sockets.back.bone: the import "mannequin" has no bone "spine_03"',
+    ]);
+    // Without a manifest, the roles still
+    expect(
+      getRigErrors(reg, { importedAsset: 'noManifest', roles: { HIPS: 'pelvis' }, sockets })
+    ).toEqual(['sockets.weaponR.role: the rig has no role RIGHT_HAND']);
+  });
+
   it('refuses a clip set’s unknown import, a clip the import lacks and a time past its end', () => {
     expect(
       getClipSetErrors(reg, {
@@ -137,6 +164,7 @@ describe('the checks against an import’s animation manifest', () => {
             clip: 'Walk',
             markers: [{ name: 'footL', time: 1.0005 }],
             notifies: [{ name: 'step', time: 1.2 }],
+            contacts: [{ foot: 'LEFT_FOOT', start: 0.6, end: 1.1 }],
           },
           run: 'Run',
           other: { importId: 'gone', name: 'X' },
@@ -145,6 +173,7 @@ describe('the checks against an import’s animation manifest', () => {
       })
     ).toEqual([
       'clips.walk.notifies.0.time: 1.2 s is past the end of "Walk" (1.000 s)',
+      'clips.walk.contacts.0.end: 1.1 s is past the end of "Walk" (1.000 s)',
       'clips.run: the import "library" has no clip "Run"',
       'clips.other: no *.importedAsset.json has the id "gone"',
       'clips.idle.variants.1.clip.clip: the import "library" has no clip "Wave"',
@@ -187,6 +216,22 @@ describe('the checks against an import’s animation manifest', () => {
     expect(check({ graph: 'walkRun', clipSets: ['base'] }, { mesh: 'library' }).warnings).toEqual([
       'animation: "library" has no *.rig.json, so the graph\'s mask roles (SPINE_1) name no bone',
     ]);
+    // A pose modifier's roles: the attach would refuse the graph
+    expect(check({ graph: 'warped', clipSets: ['base'] })).toEqual({
+      errors: [
+        'animation: the rig "mannequinRig" of "mannequin" has no bone for the role(s) HIPS, SPINE_1 the graph\'s pose modifiers need',
+      ],
+      warnings: [],
+    });
+    expect(check({ graph: 'warped', clipSets: ['base'] }, { mesh: 'library' }).errors).toEqual([
+      'animation: "library" has no *.rig.json, so the graph\'s pose modifiers find none of their roles (HIPS, SPINE_1)',
+    ]);
+    expect(getAnimGraphRoles(reg.animGraphs.warped)).toEqual([
+      'HIPS',
+      'SPINE_1',
+      'SPINE_2',
+      'SPINE_3',
+    ]);
   });
 });
 
@@ -226,22 +271,20 @@ const FILES = {
 };
 
 describe('the gather', () => {
-  it('writes a character’s graph and sets into its scene once, their imports and the rig', () => {
+  it('lists a character’s graph and sets in its scene once, their imports and the rig', () => {
     const { isGathered, json, errors } = gather(FILES);
     expect(errors).toBe('');
     expect(isGathered).toBe(true);
     const scene = json!.scenes.a;
-    expect((scene.animGraphs as { id: string }[]).map(({ id }) => id)).toEqual(['walkRun']);
+    expect(scene.animGraphs).toEqual(['walkRun']);
     // The scene's own set first, then the character's (the listed one once)
-    expect((scene.clipSets as { id: string }[]).map(({ id }) => id)).toEqual(['tired', 'base']);
+    expect(scene.clipSets).toEqual(['tired', 'base']);
     expect((scene.importedAssets as { id: string }[]).map(({ id }) => id).sort()).toEqual([
       'extra',
       'library',
       'mannequin',
     ]);
-    expect(scene.rigs).toEqual([
-      expect.objectContaining({ id: 'mannequin', importedAsset: 'mannequin' }),
-    ]);
+    expect(scene.rigs).toEqual(['mannequin']);
     expect(scene.__features).toContain('animation');
     expect((scene.characters as { animation: unknown }[])[0].animation).toEqual({
       graph: 'walkRun',
@@ -262,6 +305,47 @@ describe('the gather', () => {
     expect(json!.scenes.a).not.toHaveProperty('rigs');
   });
 
+  it('writes the rigs with sockets for a scene whose graphs name no role', () => {
+    const { masks, ...noMasks } = GRAPH;
+    const { json, errors } = gather({
+      ...FILES,
+      'app/animation/walkRun.animGraph.json': { ...noMasks, layers: [GRAPH.layers[0]] },
+      'toolkit/mannequin/mannequin.rig.json': {
+        importedAsset: 'mannequin',
+        roles: { HIPS: 'pelvis', SPINE_1: 'spine_01' },
+        sockets: { holster: { role: 'HIPS', rotation: { x: 0, y: 90, z: 0 } } },
+      },
+    });
+    expect(errors).toBe('');
+    expect(json!.scenes.a.rigs).toEqual(['mannequin']);
+    expect(json!.rigs!.mannequin).toMatchObject({
+      sockets: { holster: { role: 'HIPS', rotation: { x: 0, y: 90, z: 0 } } },
+    });
+  });
+
+  it("writes the rigs for a scene whose sets' notifies name a bone by role", () => {
+    const { masks, ...noMasks } = GRAPH;
+    const { json, errors } = gather({
+      ...FILES,
+      'app/animation/walkRun.animGraph.json': { ...noMasks, layers: [GRAPH.layers[0]] },
+      'app/animation/base.clipSet.json': {
+        importId: 'library',
+        clips: {
+          idle: 'Idle',
+          walk: {
+            clip: 'Walk',
+            notifies: [
+              { name: 'footL', time: 0, bone: 'LEFT_FOOT' },
+              { name: 'scuff', time: 0.1, bone: 'foot_l' },
+            ],
+          },
+        },
+      },
+    });
+    expect(errors).toBe('');
+    expect(json!.scenes.a.rigs).toEqual(['mannequin']);
+  });
+
   it('keeps each file in the development data and the dev index, and neither in production', () => {
     const { json } = gather(FILES);
     expect(json!.animGraphs!.walkRun.__sourcePath).toBe('src/app/animation/walkRun.animGraph.json');
@@ -275,12 +359,31 @@ describe('the gather', () => {
       expect.objectContaining({ type: 'clipSet', id: 'tired' }),
       expect.objectContaining({ type: 'animGraph', id: 'walkRun', name: 'Walk and run' }),
     ]);
-    const production = gather(FILES, { isProduction: true }).json!;
-    expect(production).not.toHaveProperty('animGraphs');
-    // Nor the file, the name and the description (the debug views')
+    // Production: the definitions the scenes list, once however many list them, without the
+    // file, the name and the description (the debug views')
+    const production = gather(
+      {
+        ...FILES,
+        'app/scenes/b/b.ts': SCENE_FILE['app/scenes/a/a.ts'],
+        'app/scenes/b/b.scene.json': {
+          id: 'b',
+          sceneFile: 'scenes/b/b.ts',
+          animGraphs: ['walkRun'],
+          clipSets: ['base'],
+        },
+        'app/animation/unused.animGraph.json': GRAPH,
+      },
+      { isProduction: true }
+    ).json!;
+    expect(production.scenes.b.animGraphs).toEqual(['walkRun']);
+    expect(Object.keys(production.animGraphs!)).toEqual(['walkRun']);
+    expect(Object.keys(production.clipSets!)).toEqual(['base', 'tired']);
+    expect(Object.keys(production.rigs!)).toEqual(['mannequin']);
     for (const key of ['__sourcePath', 'name', 'description']) {
-      expect((production.scenes.a.animGraphs as object[])[0]).not.toHaveProperty(key);
+      expect(production.animGraphs!.walkRun).not.toHaveProperty(key);
+      expect(production.rigs!.mannequin).not.toHaveProperty(key);
     }
+    expect(production).not.toHaveProperty('__index');
   });
 
   it('fails on a graph’s compile problem, a second rig of an import and an unknown id', () => {

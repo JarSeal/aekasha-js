@@ -413,6 +413,36 @@ const CharacterAnimationSchema = z
       .describe(
         "Clip set ids (*.clipSet.json) filling the graph's slots, in priority order (the last over the others); each set's name is its id (setAnimationClipSet)."
       ),
+    /** Where the visual's skinned meshes sit on the body, over the body's own mount. */
+    mount: z
+      .strictObject({
+        /** Where the rig's origin (its feet) sits in the visual's group, metres. */
+        offset: z
+          .strictObject({ x: z.number(), y: z.number(), z: z.number() })
+          .optional()
+          .describe(
+            "Where the rig's origin (its feet) sits in the visual's group, metres (default: down half the body's height)."
+          ),
+        /** Its turn about y, radians, positive left. */
+        yaw: z
+          .number()
+          .optional()
+          .describe(
+            "Its turn about y, radians, positive left (default π/2: the rig's +z to the body's +x)."
+          ),
+        /** Its uniform scale. */
+        scale: z
+          .number()
+          .positive()
+          .optional()
+          .describe(
+            "Its uniform scale (default: the rig's rest height to the body's height; 1 keeps the rig's own size)."
+          ),
+      })
+      .optional()
+      .describe(
+        "Where the visual's skinned meshes sit on the body (setAnimationMount), each field over the body's: down half its height, a quarter turn, scaled to its height."
+      ),
   })
   .describe(
     "The character's animation graph and clip sets: its visual (an imported asset) is posed by the graph, its Facts filled by the character's state."

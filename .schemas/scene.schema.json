@@ -117,10 +117,10 @@
       "$ref": "#/definitions/__schema1011"
     },
     "animGraphs": {
-      "$ref": "#/definitions/__schema1190"
+      "$ref": "#/definitions/__schema1195"
     },
     "clipSets": {
-      "$ref": "#/definitions/__schema1193"
+      "$ref": "#/definitions/__schema1198"
     },
     "id": {
       "type": "string",
@@ -141,7 +141,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1196"
+          "$ref": "#/definitions/__schema1201"
         }
       ]
     }
@@ -12277,13 +12277,13 @@
           "$ref": "#/definitions/__schema1016"
         },
         "position": {
-          "$ref": "#/definitions/__schema1186"
+          "$ref": "#/definitions/__schema1191"
         },
         "rotation": {
-          "$ref": "#/definitions/__schema1187"
+          "$ref": "#/definitions/__schema1192"
         },
         "brain": {
-          "$ref": "#/definitions/__schema1188"
+          "$ref": "#/definitions/__schema1193"
         }
       },
       "required": [
@@ -14034,6 +14034,9 @@
         },
         "clipSets": {
           "$ref": "#/definitions/__schema1183"
+        },
+        "mount": {
+          "$ref": "#/definitions/__schema1186"
         }
       },
       "required": [
@@ -14066,6 +14069,71 @@
       "minLength": 1
     },
     "__schema1186": {
+      "description": "Where the visual's skinned meshes sit on the body (setAnimationMount), each field over the body's: down half its height, a quarter turn, scaled to its height.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1187"
+        }
+      ]
+    },
+    "__schema1187": {
+      "type": "object",
+      "properties": {
+        "offset": {
+          "description": "Where the rig's origin (its feet) sits in the visual's group, metres (default: down half the body's height).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema1188"
+            }
+          ]
+        },
+        "yaw": {
+          "description": "Its turn about y, radians, positive left (default π/2: the rig's +z to the body's +x).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema1189"
+            }
+          ]
+        },
+        "scale": {
+          "description": "Its uniform scale (default: the rig's rest height to the body's height; 1 keeps the rig's own size).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema1190"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema1188": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "additionalProperties": false
+    },
+    "__schema1189": {
+      "type": "number"
+    },
+    "__schema1190": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema1191": {
       "description": "Where the character starts. Default: the origin.",
       "allOf": [
         {
@@ -14073,7 +14141,7 @@
         }
       ]
     },
-    "__schema1187": {
+    "__schema1192": {
       "description": "Its starting rotation, Euler angles in radians (XYZ order): usually its yaw (y) alone.",
       "allOf": [
         {
@@ -14081,15 +14149,15 @@
         }
       ]
     },
-    "__schema1188": {
+    "__schema1193": {
       "description": "A brain in place of the asset's, whole (null: none, code drives the character through its intent).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1189"
+          "$ref": "#/definitions/__schema1194"
         }
       ]
     },
-    "__schema1189": {
+    "__schema1194": {
       "anyOf": [
         {
           "$ref": "#/definitions/__schema1113"
@@ -14099,43 +14167,43 @@
         }
       ]
     },
-    "__schema1190": {
+    "__schema1195": {
       "description": "Animation graph ids (*.animGraph.json) the scene's code names (setAnimationGraphAsync), each once; its characters' are added.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1191"
+          "$ref": "#/definitions/__schema1196"
         }
       ]
     },
-    "__schema1191": {
+    "__schema1196": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema1192"
+        "$ref": "#/definitions/__schema1197"
       }
     },
-    "__schema1192": {
+    "__schema1197": {
       "type": "string",
       "minLength": 1
     },
-    "__schema1193": {
+    "__schema1198": {
       "description": "Clip set ids (*.clipSet.json) the scene's code names (setAnimationGraphAsync, setAnimationClipSet), each once; its characters' are added.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1194"
+          "$ref": "#/definitions/__schema1199"
         }
       ]
     },
-    "__schema1194": {
+    "__schema1199": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema1195"
+        "$ref": "#/definitions/__schema1200"
       }
     },
-    "__schema1195": {
+    "__schema1200": {
       "type": "string",
       "minLength": 1
     },
-    "__schema1196": {
+    "__schema1201": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -14267,10 +14335,10 @@
               "$ref": "#/definitions/__schema1011"
             },
             "animGraphs": {
-              "$ref": "#/definitions/__schema1190"
+              "$ref": "#/definitions/__schema1195"
             },
             "clipSets": {
-              "$ref": "#/definitions/__schema1193"
+              "$ref": "#/definitions/__schema1198"
             }
           },
           "additionalProperties": false

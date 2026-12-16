@@ -29,8 +29,14 @@
     "layers": {
       "$ref": "#/definitions/__schema37"
     },
+    "modifiers": {
+      "$ref": "#/definitions/__schema102"
+    },
+    "drift": {
+      "$ref": "#/definitions/__schema139"
+    },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema84"
+      "$ref": "#/definitions/__schema145"
     }
   },
   "required": [
@@ -513,12 +519,17 @@
           ]
         },
         "weight": {
-          "description": "Its weight over the layers under it, 0-1: a number or a Fact's or Var's name.",
+          "description": "Its weight over the layers under it, 0-1: a number, a Fact's or Var's name, or an expression ('clamp(landSpeed / 9, 0, 1)').",
           "allOf": [
             {
               "$ref": "#/definitions/__schema42"
             }
           ]
+        },
+        "weightBlendTime": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The seconds its weight takes to go from 0 to 1 or back when its value changes, eased linearly (default 0: at once)."
         },
         "reference": {
           "description": "An additive layer's reference pose: REST (default) or { slot, time }.",
@@ -537,7 +548,7 @@
           "minItems": 1,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema44"
+            "$ref": "#/definitions/__schema45"
           },
           "description": "Its AnimStates."
         },
@@ -545,7 +556,7 @@
           "description": "Its Transition table: the rows tried by priority, then in order.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema79"
+              "$ref": "#/definitions/__schema97"
             }
           ]
         }
@@ -595,28 +606,31 @@
           "const": "REST"
         },
         {
-          "type": "object",
-          "properties": {
-            "slot": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The clip slot."
-            },
-            "time": {
-              "type": "number",
-              "minimum": 0,
-              "description": "Seconds into it."
-            }
-          },
-          "required": [
-            "slot",
-            "time"
-          ],
-          "additionalProperties": false
+          "$ref": "#/definitions/__schema44"
         }
       ]
     },
     "__schema44": {
+      "type": "object",
+      "properties": {
+        "slot": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The clip slot."
+        },
+        "time": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds into it."
+        }
+      },
+      "required": [
+        "slot",
+        "time"
+      ],
+      "additionalProperties": false
+    },
+    "__schema45": {
       "type": "object",
       "properties": {
         "name": {
@@ -627,19 +641,27 @@
         "motion": {
           "anyOf": [
             {
-              "$ref": "#/definitions/__schema45"
+              "$ref": "#/definitions/__schema46"
             },
             {
-              "$ref": "#/definitions/__schema58"
+              "$ref": "#/definitions/__schema59"
             }
           ],
           "description": "What it plays: a clip slot, a 1D or 2D blend space, or a Phrase ({ phrase })."
         },
         "speed": {
-          "description": "Its clips' speed: a number or a numeric Fact's or Var's name (default 1).",
+          "description": "Its clips' speed: a number, a numeric Fact's or Var's name, or an expression over Facts and Vars ('max(speed / 4, 0.5)') (default 1).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema75"
+              "$ref": "#/definitions/__schema85"
+            }
+          ]
+        },
+        "startPhase": {
+          "description": "The phase its clip starts at, 0 to under 1, at every entry but one fading back in (default 0): a seek, its notifies before it not told. A Phrase's loop starts there.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema86"
             }
           ]
         },
@@ -647,7 +669,7 @@
           "description": "How its clips go on at their end (default LOOP).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema76"
+              "$ref": "#/definitions/__schema87"
             }
           ]
         },
@@ -655,7 +677,7 @@
           "description": "The Vars it sets when it's entered (a TIMER restarts from the value).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema77"
+              "$ref": "#/definitions/__schema88"
             }
           ]
         },
@@ -663,7 +685,63 @@
           "description": "Its sync group (the graph's syncGroups): its clips go by their markers.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema78"
+              "$ref": "#/definitions/__schema89"
+            }
+          ]
+        },
+        "match": {
+          "description": "Its clips played at the rate that moves them at speed (their root motion's speed, or their clip set's, by their blend weights), clamped, the rest a STRIDE_WARP's; or its one clip's time where its root path has gone as far as the body (distance: START, STOP, PIVOT); or its one clip's phase a value (phase: a crouch's enter at crouchBlend).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema90"
+            }
+          ]
+        },
+        "yaw": {
+          "description": "How the visual's yaw follows the body's while it's the base layer's current AnimState (default BODY): BODY eases the drift back, HOLD keeps the visual's yaw in the world (a turn in place), CLIP turns it to the body by its clip's root turn, TRAVEL turns its clip's travel along the body's velocity (a slide).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema91"
+            }
+          ]
+        },
+        "tilt": {
+          "description": "How the visual tilts against the body while it's the base layer's current AnimState (default BODY): BODY with the body, UPRIGHT upright on the ground under it (a get-up from lying), GROUND along the ground's normal (a slide).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema92"
+            }
+          ]
+        },
+        "height": {
+          "description": "Where the visual stands while it's the base layer's current AnimState (default BODY): BODY on the body, GROUND on the floor the character's floor ray sees under it (steps, hops down a slope) within the drift's groundReach.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema93"
+            }
+          ]
+        },
+        "action": {
+          "description": "The action it plays: a TRIGGER Fact's name, which requestAnimationAction sets and its rows read; animation.action tells its START, END (left at or past its end) and CUT (left before, or entered again). Not a Phrase.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema94"
+            }
+          ]
+        },
+        "reference": {
+          "description": "The pose its difference is taken from, on an ADDITIVE layer only (default: the layer's reference): REST, its own clip's first or last frame (START, END: a hit's clip that ends where the idle stands; one clip, not a blend space) or { slot, time }.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema95"
+            }
+          ]
+        },
+        "turn": {
+          "description": "Its difference turned about the root's up, radians, positive left, on an ADDITIVE MESH layer only (default 0): a number, a numeric Fact's or Var's name, or an expression; read when the AnimState is entered and held while it plays (a hit's clip played from the hit's direction).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema96"
             }
           ]
         }
@@ -674,21 +752,21 @@
       ],
       "additionalProperties": false
     },
-    "__schema45": {
+    "__schema46": {
       "anyOf": [
-        {
-          "$ref": "#/definitions/__schema46"
-        },
         {
           "$ref": "#/definitions/__schema47"
         },
         {
-          "$ref": "#/definitions/__schema51"
+          "$ref": "#/definitions/__schema48"
+        },
+        {
+          "$ref": "#/definitions/__schema52"
         }
       ],
       "description": "What it plays: one clip slot ({ slot }), a 1D blend space or a 2D one."
     },
-    "__schema46": {
+    "__schema47": {
       "type": "object",
       "properties": {
         "slot": {
@@ -702,17 +780,17 @@
       ],
       "additionalProperties": false
     },
-    "__schema47": {
+    "__schema48": {
       "type": "object",
       "properties": {
         "blend1D": {
           "type": "object",
           "properties": {
             "x": {
-              "$ref": "#/definitions/__schema48"
+              "$ref": "#/definitions/__schema49"
             },
             "points": {
-              "$ref": "#/definitions/__schema49"
+              "$ref": "#/definitions/__schema50"
             }
           },
           "required": [
@@ -728,20 +806,20 @@
       ],
       "additionalProperties": false
     },
-    "__schema48": {
+    "__schema49": {
       "type": "string",
       "minLength": 1,
       "description": "The parameter: a numeric Fact or Var."
     },
-    "__schema49": {
+    "__schema50": {
       "minItems": 1,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema50"
+        "$ref": "#/definitions/__schema51"
       },
       "description": "The clips at their points."
     },
-    "__schema50": {
+    "__schema51": {
       "type": "object",
       "properties": {
         "slot": {
@@ -760,20 +838,20 @@
       ],
       "additionalProperties": false
     },
-    "__schema51": {
+    "__schema52": {
       "type": "object",
       "properties": {
         "blend2D": {
           "type": "object",
           "properties": {
             "x": {
-              "$ref": "#/definitions/__schema52"
-            },
-            "y": {
               "$ref": "#/definitions/__schema53"
             },
-            "points": {
+            "y": {
               "$ref": "#/definitions/__schema54"
+            },
+            "points": {
+              "$ref": "#/definitions/__schema55"
             }
           },
           "required": [
@@ -790,25 +868,25 @@
       ],
       "additionalProperties": false
     },
-    "__schema52": {
+    "__schema53": {
       "type": "string",
       "minLength": 1,
       "description": "The first parameter: a numeric Fact or Var."
     },
-    "__schema53": {
+    "__schema54": {
       "type": "string",
       "minLength": 1,
       "description": "The second parameter: a numeric Fact or Var."
     },
-    "__schema54": {
+    "__schema55": {
       "minItems": 1,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema55"
+        "$ref": "#/definitions/__schema56"
       },
       "description": "The clips at their points."
     },
-    "__schema55": {
+    "__schema56": {
       "type": "object",
       "properties": {
         "slot": {
@@ -820,10 +898,10 @@
           "type": "array",
           "items": [
             {
-              "$ref": "#/definitions/__schema56"
+              "$ref": "#/definitions/__schema57"
             },
             {
-              "$ref": "#/definitions/__schema57"
+              "$ref": "#/definitions/__schema58"
             }
           ],
           "description": "Where on the two parameters (x, y) the clip plays alone.",
@@ -838,38 +916,38 @@
       ],
       "additionalProperties": false
     },
-    "__schema56": {
-      "type": "number"
-    },
     "__schema57": {
       "type": "number"
     },
     "__schema58": {
+      "type": "number"
+    },
+    "__schema59": {
       "type": "object",
       "properties": {
         "phrase": {
           "type": "object",
           "properties": {
             "start": {
-              "$ref": "#/definitions/__schema59"
+              "$ref": "#/definitions/__schema60"
             },
             "loop": {
-              "$ref": "#/definitions/__schema45"
+              "$ref": "#/definitions/__schema46"
             },
             "stop": {
-              "$ref": "#/definitions/__schema64"
-            },
-            "stopWhen": {
-              "$ref": "#/definitions/__schema70"
-            },
-            "then": {
-              "$ref": "#/definitions/__schema71"
-            },
-            "duration": {
               "$ref": "#/definitions/__schema72"
             },
+            "stopWhen": {
+              "$ref": "#/definitions/__schema80"
+            },
+            "then": {
+              "$ref": "#/definitions/__schema81"
+            },
+            "duration": {
+              "$ref": "#/definitions/__schema82"
+            },
             "kind": {
-              "$ref": "#/definitions/__schema73"
+              "$ref": "#/definitions/__schema83"
             }
           },
           "required": [
@@ -886,15 +964,15 @@
       ],
       "additionalProperties": false
     },
-    "__schema59": {
+    "__schema60": {
       "description": "Its starts, in the order they're tried.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema60"
+          "$ref": "#/definitions/__schema61"
         }
       ]
     },
-    "__schema60": {
+    "__schema61": {
       "type": "array",
       "items": {
         "type": "object",
@@ -904,11 +982,19 @@
             "minLength": 1,
             "description": "The clip slot, played once."
           },
+          "match": {
+            "description": "Its clip's match (default: the Phrase's AnimState's): a distance (START), where the loop's is a speed.",
+            "allOf": [
+              {
+                "$ref": "#/definitions/__schema62"
+              }
+            ]
+          },
           "when": {
             "description": "When it's chosen as the Phrase is entered (a condition); without one, always.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema61"
+                "$ref": "#/definitions/__schema67"
               }
             ]
           },
@@ -921,7 +1007,7 @@
             "description": "The switch's kind (default: the row's that entered the Phrase).",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema62"
+                "$ref": "#/definitions/__schema68"
               }
             ]
           },
@@ -929,7 +1015,23 @@
             "description": "The phase it goes on into the loop at, 0-1 (default 1: its end).",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema63"
+                "$ref": "#/definitions/__schema69"
+              }
+            ]
+          },
+          "startPhase": {
+            "description": "The phase its clip starts at, 0 to under 1 (default 0): a seek, its notifies before it not told.",
+            "allOf": [
+              {
+                "$ref": "#/definitions/__schema70"
+              }
+            ]
+          },
+          "yaw": {
+            "description": "How the visual's yaw follows the body's in it (default: the Phrase's AnimState's).",
+            "allOf": [
+              {
+                "$ref": "#/definitions/__schema71"
               }
             ]
           }
@@ -940,86 +1042,100 @@
         "additionalProperties": false
       }
     },
-    "__schema61": {
-      "type": "string"
-    },
     "__schema62": {
-      "type": "string",
-      "enum": [
-        "CROSSFADE",
-        "INERTIALIZE",
-        "FROZEN"
-      ]
-    },
-    "__schema63": {
-      "type": "number",
-      "minimum": 0
-    },
-    "__schema64": {
-      "description": "Its stops, in the order they're tried.",
-      "allOf": [
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema63"
+        },
         {
           "$ref": "#/definitions/__schema65"
         }
       ]
     },
-    "__schema65": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "slot": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The clip slot, played once."
-          },
-          "after": {
-            "description": "The marker of the Phrase's sync group it follows (the foot planted last: 'footL'); without one, any.",
-            "allOf": [
-              {
-                "$ref": "#/definitions/__schema66"
-              }
-            ]
-          },
-          "when": {
-            "description": "A further condition for choosing it.",
-            "allOf": [
-              {
-                "$ref": "#/definitions/__schema67"
-              }
-            ]
-          },
-          "duration": {
-            "type": "number",
-            "minimum": 0,
-            "description": "Seconds of the switch into it (default: the Phrase's)."
-          },
-          "kind": {
-            "description": "The switch's kind (default: the Phrase's).",
-            "allOf": [
-              {
-                "$ref": "#/definitions/__schema68"
-              }
-            ]
-          },
-          "exitPhase": {
-            "description": "The phase it goes on into then at, 0-1 (default 1: its end).",
-            "allOf": [
-              {
-                "$ref": "#/definitions/__schema69"
-              }
-            ]
-          }
+    "__schema63": {
+      "type": "object",
+      "properties": {
+        "speed": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The speed to match, m/s: a numeric Fact's or Var's name (the character's speed)."
         },
-        "required": [
-          "slot"
-        ],
-        "additionalProperties": false
-      }
+        "clamp": {
+          "description": "The playback rate's range, [min, max] (default [0.8, 1.25]).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema64"
+            }
+          ]
+        }
+      },
+      "required": [
+        "speed"
+      ],
+      "additionalProperties": false
+    },
+    "__schema64": {
+      "type": "array",
+      "items": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema65": {
+      "type": "object",
+      "properties": {
+        "distance": {
+          "type": "string",
+          "enum": [
+            "START",
+            "STOP",
+            "PIVOT"
+          ],
+          "description": "What it matches: START the path the body went since the entry, STOP the path left to its clip travel end, PIVOT a STOP to its clip turning point then a START from it."
+        },
+        "remaining": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The distance left to stop or turn in, metres: a numeric Fact's or Var's name (default stopDistance); STOP and PIVOT only."
+        },
+        "clamp": {
+          "description": "The time's rate's range, [min, max] (default [0.5, 3]).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema66"
+            }
+          ]
+        }
+      },
+      "required": [
+        "distance"
+      ],
+      "additionalProperties": false
     },
     "__schema66": {
-      "type": "string",
-      "minLength": 1
+      "type": "array",
+      "items": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
     },
     "__schema67": {
       "type": "string"
@@ -1037,29 +1153,113 @@
       "minimum": 0
     },
     "__schema70": {
-      "type": "string",
-      "minLength": 1,
-      "description": "When it stops (a condition)."
+      "type": "number",
+      "minimum": 0,
+      "exclusiveMaximum": 1
     },
     "__schema71": {
       "type": "string",
-      "minLength": 1,
-      "description": "The AnimState of its layer it goes to after its stop (or at once without stops)."
+      "enum": [
+        "BODY",
+        "HOLD",
+        "CLIP",
+        "TRAVEL"
+      ]
     },
     "__schema72": {
-      "type": "number",
-      "minimum": 0,
-      "description": "Seconds of its own switches: start to loop, into a stop, a stop to then (default 0.2)."
-    },
-    "__schema73": {
-      "description": "Its own switches' kind (default INERTIALIZE).",
+      "description": "Its stops, in the order they're tried.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema74"
+          "$ref": "#/definitions/__schema73"
         }
       ]
     },
+    "__schema73": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "match": {
+            "description": "Its clip's match (default: the Phrase's AnimState's): a distance (STOP), where the loop's is a speed.",
+            "allOf": [
+              {
+                "$ref": "#/definitions/__schema62"
+              }
+            ]
+          },
+          "slot": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The clip slot, played once."
+          },
+          "after": {
+            "description": "The marker of the Phrase's sync group it follows (the foot planted last: 'footL'); without one, any.",
+            "allOf": [
+              {
+                "$ref": "#/definitions/__schema74"
+              }
+            ]
+          },
+          "when": {
+            "description": "A further condition for choosing it.",
+            "allOf": [
+              {
+                "$ref": "#/definitions/__schema75"
+              }
+            ]
+          },
+          "duration": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds of the switch into it (default: the Phrase's)."
+          },
+          "kind": {
+            "description": "The switch's kind (default: the Phrase's).",
+            "allOf": [
+              {
+                "$ref": "#/definitions/__schema76"
+              }
+            ]
+          },
+          "exitPhase": {
+            "description": "The phase it goes on into then at, 0-1 (default 1: its end).",
+            "allOf": [
+              {
+                "$ref": "#/definitions/__schema77"
+              }
+            ]
+          },
+          "startPhase": {
+            "description": "The phase its clip starts at, 0 to under 1 (default 0): a seek, its notifies before it not told.",
+            "allOf": [
+              {
+                "$ref": "#/definitions/__schema78"
+              }
+            ]
+          },
+          "yaw": {
+            "description": "How the visual's yaw follows the body's in it (default: the Phrase's AnimState's).",
+            "allOf": [
+              {
+                "$ref": "#/definitions/__schema79"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slot"
+        ],
+        "additionalProperties": false
+      }
+    },
     "__schema74": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema75": {
+      "type": "string"
+    },
+    "__schema76": {
       "type": "string",
       "enum": [
         "CROSSFADE",
@@ -1067,7 +1267,56 @@
         "FROZEN"
       ]
     },
-    "__schema75": {
+    "__schema77": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema78": {
+      "type": "number",
+      "minimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "__schema79": {
+      "type": "string",
+      "enum": [
+        "BODY",
+        "HOLD",
+        "CLIP",
+        "TRAVEL"
+      ]
+    },
+    "__schema80": {
+      "type": "string",
+      "minLength": 1,
+      "description": "When it stops (a condition)."
+    },
+    "__schema81": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The AnimState of its layer it goes to after its stop (or at once without stops)."
+    },
+    "__schema82": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Seconds of its own switches: start to loop, into a stop, a stop to then (default 0.2)."
+    },
+    "__schema83": {
+      "description": "Its own switches' kind (default INERTIALIZE).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema84"
+        }
+      ]
+    },
+    "__schema84": {
+      "type": "string",
+      "enum": [
+        "CROSSFADE",
+        "INERTIALIZE",
+        "FROZEN"
+      ]
+    },
+    "__schema85": {
       "anyOf": [
         {
           "type": "number"
@@ -1078,7 +1327,12 @@
         }
       ]
     },
-    "__schema76": {
+    "__schema86": {
+      "type": "number",
+      "minimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "__schema87": {
       "type": "string",
       "enum": [
         "LOOP",
@@ -1086,7 +1340,7 @@
         "ONCE"
       ]
     },
-    "__schema77": {
+    "__schema88": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -1102,11 +1356,89 @@
         ]
       }
     },
-    "__schema78": {
+    "__schema89": {
       "type": "string",
       "minLength": 1
     },
-    "__schema79": {
+    "__schema90": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema63"
+        },
+        {
+          "$ref": "#/definitions/__schema65"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "phase": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Its one clip's phase, 0-1 (clamped): a numeric Fact's or Var's name, or an expression ('1 - crouchBlend')."
+            }
+          },
+          "required": [
+            "phase"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema91": {
+      "type": "string",
+      "enum": [
+        "BODY",
+        "HOLD",
+        "CLIP",
+        "TRAVEL"
+      ]
+    },
+    "__schema92": {
+      "type": "string",
+      "enum": [
+        "BODY",
+        "UPRIGHT",
+        "GROUND"
+      ]
+    },
+    "__schema93": {
+      "type": "string",
+      "enum": [
+        "BODY",
+        "GROUND"
+      ]
+    },
+    "__schema94": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema95": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "REST",
+            "START",
+            "END"
+          ]
+        },
+        {
+          "$ref": "#/definitions/__schema44"
+        }
+      ]
+    },
+    "__schema96": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "__schema97": {
       "type": "array",
       "items": {
         "type": "object",
@@ -1125,7 +1457,7 @@
             "description": "The condition over Facts, Vars, timeInState, phase and syncMarker ('speed > 0.2 && !isCrouching'); without one, it holds.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema80"
+                "$ref": "#/definitions/__schema98"
               }
             ]
           },
@@ -1138,7 +1470,7 @@
             "description": "How it switches: CROSSFADE (default, the two blended), INERTIALIZE (the new one at once, the difference decayed) or FROZEN (the old pose held and faded out).",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema81"
+                "$ref": "#/definitions/__schema99"
               }
             ]
           },
@@ -1146,7 +1478,7 @@
             "description": "Rows with a higher priority are tried first (default 0), then in order.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema82"
+                "$ref": "#/definitions/__schema100"
               }
             ]
           },
@@ -1159,7 +1491,7 @@
             "description": "The phase from's clips must have reached before it can fire, 0-1.",
             "allOf": [
               {
-                "$ref": "#/definitions/__schema83"
+                "$ref": "#/definitions/__schema101"
               }
             ]
           }
@@ -1172,10 +1504,10 @@
         "additionalProperties": false
       }
     },
-    "__schema80": {
+    "__schema98": {
       "type": "string"
     },
-    "__schema81": {
+    "__schema99": {
       "type": "string",
       "enum": [
         "CROSSFADE",
@@ -1183,14 +1515,428 @@
         "FROZEN"
       ]
     },
-    "__schema82": {
+    "__schema100": {
       "type": "number"
     },
-    "__schema83": {
+    "__schema101": {
       "type": "number",
       "minimum": 0
     },
-    "__schema84": {
+    "__schema102": {
+      "description": "The pose modifiers, in the order they run on the layers' pose (bones by role).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema103"
+        }
+      ]
+    },
+    "__schema103": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/__schema104"
+          },
+          {
+            "$ref": "#/definitions/__schema111"
+          },
+          {
+            "$ref": "#/definitions/__schema119"
+          },
+          {
+            "$ref": "#/definitions/__schema126"
+          },
+          {
+            "$ref": "#/definitions/__schema133"
+          }
+        ],
+        "description": "A pose modifier, run on the layers' pose before the bones are written."
+      }
+    },
+    "__schema104": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema105"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema106"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema108"
+        },
+        "clamp": {
+          "$ref": "#/definitions/__schema109"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "STRIDE_WARP: the legs' stride scaled by what the speed match's clamp left over, the pelvis lowered to keep the feet down (roles HIPS and each side's UPPER_LEG, LOWER_LEG, FOOT)."
+    },
+    "__schema105": {
+      "type": "string",
+      "const": "STRIDE_WARP"
+    },
+    "__schema106": {
+      "description": "How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an expression (default 1; 0 skips it).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema107"
+        }
+      ]
+    },
+    "__schema107": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "__schema108": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose AnimStates' speed matches it reads (default the base). One a layer."
+    },
+    "__schema109": {
+      "description": "The stride ratio's range, [min, max], 0 < min ≤ 1 ≤ max (default [0.5, 1.5]); past it the rate leaves its match clamp.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema110"
+        }
+      ]
+    },
+    "__schema110": {
+      "type": "array",
+      "items": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema111": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema112"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema106"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema113"
+        },
+        "direction": {
+          "$ref": "#/definitions/__schema114"
+        },
+        "maxAngle": {
+          "$ref": "#/definitions/__schema117"
+        }
+      },
+      "required": [
+        "type",
+        "direction"
+      ],
+      "additionalProperties": false,
+      "description": "ORIENTATION_WARP: the hips and legs turned toward the move from the direction the clips travel, the spine turned back so the chest keeps the facing (roles HIPS, SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
+    },
+    "__schema112": {
+      "type": "string",
+      "const": "ORIENTATION_WARP"
+    },
+    "__schema113": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose clips' direction it turns from (default the base)."
+    },
+    "__schema114": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "$ref": "#/definitions/__schema115"
+        },
+        "forward": {
+          "$ref": "#/definitions/__schema116"
+        }
+      },
+      "required": [
+        "left",
+        "forward"
+      ],
+      "additionalProperties": false,
+      "description": "The move in the facing's frame, from two numeric Facts or Vars."
+    },
+    "__schema115": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The move's leftward part: a numeric Fact's or Var's name (velocityLeft)."
+    },
+    "__schema116": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The move's forward part: a numeric Fact's or Var's name (velocityForward)."
+    },
+    "__schema117": {
+      "description": "The largest turn, degrees, 0-180 (default 45).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema118"
+        }
+      ]
+    },
+    "__schema118": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 180
+    },
+    "__schema119": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema120"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema106"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema121"
+        },
+        "maxDistance": {
+          "$ref": "#/definitions/__schema122"
+        },
+        "blendTime": {
+          "$ref": "#/definitions/__schema124"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "FOOT_LOCK: a foot its clips have down (their clip sets' contacts) held where it went down in the world, the leg bent to reach it, released when the clips lift it or the pose's foot gets past maxDistance (roles HIPS and each side's UPPER_LEG, LOWER_LEG, FOOT)."
+    },
+    "__schema120": {
+      "type": "string",
+      "const": "FOOT_LOCK"
+    },
+    "__schema121": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose clips' contacts it reads (default the base)."
+    },
+    "__schema122": {
+      "description": "How far (metres, in the world) the pose's foot may get from its lock before it lets go (default 0.15).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema123"
+        }
+      ]
+    },
+    "__schema123": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema124": {
+      "description": "The seconds a released foot takes to blend back to the pose (default 0.15).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema125"
+        }
+      ]
+    },
+    "__schema125": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema126": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema127"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema106"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema128"
+        },
+        "maxDrop": {
+          "$ref": "#/definitions/__schema129"
+        },
+        "dropHalfLife": {
+          "$ref": "#/definitions/__schema131"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "FOOT_IK: the feet on the floor the character's floor ray sees, at their height over the visual's ground in the pose and never under their rest height, the pelvis lowered as a leg needs, each planted foot turned to the floor's normal (roles HIPS, each side's UPPER_LEG, LOWER_LEG, FOOT, and TOES when mapped)."
+    },
+    "__schema127": {
+      "type": "string",
+      "const": "FOOT_IK"
+    },
+    "__schema128": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose clips' contacts tilt the feet (default the base)."
+    },
+    "__schema129": {
+      "description": "The most the pelvis lowers, metres in the world (default 0.25).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema130"
+        }
+      ]
+    },
+    "__schema130": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema131": {
+      "description": "The seconds the pelvis' drop takes to go half the way to where the legs need it (default 0.08).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema132"
+        }
+      ]
+    },
+    "__schema132": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema133": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema134"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema106"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema135"
+        },
+        "yaw": {
+          "$ref": "#/definitions/__schema136"
+        },
+        "maxAngle": {
+          "$ref": "#/definitions/__schema137"
+        }
+      },
+      "required": [
+        "type",
+        "yaw"
+      ],
+      "additionalProperties": false,
+      "description": "AIM_YAW: the chest turned about the vertical toward the aim (its yaw less the drift, up to maxAngle, × its layer's applied weight), the spine taking it in even shares, the hips and legs not at all (roles SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
+    },
+    "__schema134": {
+      "type": "string",
+      "const": "AIM_YAW"
+    },
+    "__schema135": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose applied weight it turns by (default the base): an aim layer's, so the turn eases with it."
+    },
+    "__schema136": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The aim against the body's facing, radians, positive left: a numeric Fact's or Var's name (aimYaw) or an expression."
+    },
+    "__schema137": {
+      "description": "The largest turn from the visual's facing, degrees, 0-180 (default 90).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema138"
+        }
+      ]
+    },
+    "__schema138": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 180
+    },
+    "__schema139": {
+      "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema140"
+        }
+      ]
+    },
+    "__schema140": {
+      "type": "object",
+      "properties": {
+        "yawRate": {
+          "description": "Degrees a second a BODY AnimState's drift eases back at (default 180).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema141"
+            }
+          ]
+        },
+        "maxYaw": {
+          "description": "The most a HOLD AnimState lets the visual lag the body, degrees (default 120).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema142"
+            }
+          ]
+        },
+        "heightHalfLife": {
+          "description": "The seconds the visual's height takes to go half the way to its target (a step's edge, a switch between BODY and GROUND; default 0.05).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema143"
+            }
+          ]
+        },
+        "groundReach": {
+          "description": "How far the floor may be under the capsule's bottom, metres, for a GROUND AnimState to stand the visual on it (default 0.8: a hop, not a fall).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema144"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema141": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema142": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 180
+    },
+    "__schema143": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema144": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema145": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

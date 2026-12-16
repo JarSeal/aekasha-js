@@ -33,13 +33,14 @@ export const SLERP_MIN_DOT = Math.cos((7.5 * Math.PI) / 180);
 
 /**
  * `PoseAccumulator.input`'s slots: the next {@link accumulateClip}'s clip time (seconds, the clip's
- * own: its `start` to `start + duration`), weight and in place (1: its top bones' translations
- * keep their rest x and z, the ground plane of the instance root's space, so the clip's root
- * motion doesn't move the skin away from its entity; else 0), and the weights added since the
- * reset.
+ * own: its `start` to `start + duration`), weight, in place (1: its top bones' translations keep
+ * their rest x and z, the ground plane of the instance root's space, so the clip's root motion
+ * doesn't move the skin away from its entity; else 0) and yaw (radians, positive left: a turn
+ * about the root's y taken out of its top bones' rotations, the clip's root turn so far, which a
+ * graph's drift shows instead; 0 after a reset), and the weights added since the reset.
  * @internal
  */
-export const POSE_INPUT = { TIME: 0, WEIGHT: 1, IN_PLACE: 2, TOTAL: 3 } as const;
+export const POSE_INPUT = { TIME: 0, WEIGHT: 1, IN_PLACE: 2, TOTAL: 3, YAW: 4 } as const;
 
 /**
  * A pose being blended: clips' samples summed by weight. Its owner resets it for a rig, sets
@@ -81,7 +82,7 @@ export const createPoseAccumulator = (): PoseAccumulator => ({
   weights: new Float32Array(0),
   morphSums: new Float32Array(0),
   morphTotals: new Float32Array(0),
-  input: new Float64Array(4),
+  input: new Float64Array(5),
   groupKeys: new Uint32Array(16),
   groupFractions: new Float64Array(16),
 });
@@ -118,6 +119,7 @@ export const resetPoseAccumulator = (
   acc.morphSums.fill(0, 0, restWeights.length);
   acc.morphTotals.fill(0, 0, restWeights.length);
   acc.input[POSE_INPUT.TOTAL] = 0;
+  acc.input[POSE_INPUT.YAW] = 0;
 };
 
 /** Each time group's key before `acc.input`'s time and the fraction to the next one, into the
@@ -181,6 +183,10 @@ export const accumulateClip = (acc: PoseAccumulator, clip: BoundClip) => {
   const { data, trackBones, trackPaths, trackSteps, trackGroups, trackValues, trackRoots } = clip;
   const { sums, weights, groupKeys, groupFractions, rest } = acc;
   const inPlace = input[POSE_INPUT.IN_PLACE] === 1;
+  // The yaw taken out: a turn of -yaw about y before each top bone's rotation
+  const yaw = input[POSE_INPUT.YAW];
+  const yawSin = yaw === 0 ? 0 : Math.sin(-yaw / 2);
+  const yawCos = yaw === 0 ? 1 : Math.cos(-yaw / 2);
   for (let i = 0; i < trackBones.length; i++) {
     const bone = trackBones[i];
     const path = trackPaths[i];
@@ -241,6 +247,15 @@ export const accumulateClip = (acc: PoseAccumulator, clip: BoundClip) => {
       y *= inv;
       z *= inv;
       w *= inv;
+    }
+    if (yawSin !== 0 && trackRoots[i] === 2) {
+      const tx = yawCos * x + yawSin * z;
+      const ty = yawCos * y + yawSin * w;
+      const tz = yawCos * z - yawSin * x;
+      w = yawCos * w - yawSin * y;
+      x = tx;
+      y = ty;
+      z = tz;
     }
     // Into the sums' hemisphere: q and -q are one rotation
     const along = sums[o] * x + sums[o + 1] * y + sums[o + 2] * z + sums[o + 3] * w;

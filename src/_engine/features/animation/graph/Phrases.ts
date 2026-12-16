@@ -62,28 +62,61 @@ export type CompiledAnimChoice = { readonly candidates: readonly CompiledAnimCho
 
 /**
  * A Phrase's parts as AnimStates: its starts (`ONCE`), its loop, its stops (`ONCE`), sharing the
- * Phrase's name, `speed` and `sync`; its `onEnter` on the starts and the loop.
+ * Phrase's name, `speed`, `match`, `yaw`, `tilt`, `height`, `reference`, `turn` and `sync` (a
+ * start's or stop's own `match` and `yaw` over the Phrase's); its `onEnter` on the starts and the
+ * loop.
  * @internal
  */
 export const listPhraseParts = (state: AnimStateDef, phrase: AnimPhraseDef, path: string) => {
-  const shared = { name: state.name, speed: state.speed, sync: state.sync };
+  const shared = {
+    name: state.name,
+    speed: state.speed,
+    sync: state.sync,
+    match: state.match,
+    tilt: state.tilt,
+    height: state.height,
+    reference: state.reference,
+    turn: state.turn,
+  };
   const parts: PhrasePart[] = [];
   (phrase.start ?? []).forEach((start, i) =>
     parts.push({
       part: `start:${i}`,
-      def: { ...shared, motion: { slot: start.slot }, loop: 'ONCE', onEnter: state.onEnter },
+      def: {
+        ...shared,
+        motion: { slot: start.slot },
+        loop: 'ONCE',
+        onEnter: state.onEnter,
+        yaw: start.yaw ?? state.yaw,
+        match: start.match ?? state.match,
+        startPhase: start.startPhase,
+      },
       motionPath: `${path}.motion.phrase.start[${i}]`,
     })
   );
   parts.push({
     part: 'loop',
-    def: { ...shared, motion: phrase.loop, loop: 'LOOP', onEnter: state.onEnter },
+    def: {
+      ...shared,
+      motion: phrase.loop,
+      loop: 'LOOP',
+      onEnter: state.onEnter,
+      yaw: state.yaw,
+      startPhase: state.startPhase,
+    },
     motionPath: `${path}.motion.phrase.loop`,
   });
   (phrase.stop ?? []).forEach((stop, i) =>
     parts.push({
       part: `stop:${i}`,
-      def: { ...shared, motion: { slot: stop.slot }, loop: 'ONCE' },
+      def: {
+        ...shared,
+        motion: { slot: stop.slot },
+        loop: 'ONCE',
+        yaw: stop.yaw ?? state.yaw,
+        match: stop.match ?? state.match,
+        startPhase: stop.startPhase,
+      },
       motionPath: `${path}.motion.phrase.stop[${i}]`,
     })
   );

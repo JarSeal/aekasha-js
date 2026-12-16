@@ -8,6 +8,7 @@ import {
   RigAssetSchema,
 } from './AnimationSchema';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './graph/AnimGraphTypes';
+import type { RigSocketDef } from './AnimationTypes';
 
 // p384 Phase 4: the animation assets' schemas. The gather's own tests are
 // devTools/gather/animation.test.ts.
@@ -21,7 +22,8 @@ const getIssues = (schema: z.ZodType, value: unknown) => {
   );
 };
 
-/** Every motion, a Phrase, a masked additive layer, the Facts' and Vars' types */
+/** Every motion, a Phrase (its parts' matches and yaw modes), a masked additive layer, the Facts'
+ * and Vars' types, the drift */
 const GRAPH = {
   $schema: '../../../.schemas/animGraph.schema.json',
   name: 'Walk and run',
@@ -45,16 +47,42 @@ const GRAPH = {
       name: 'base',
       entry: 'idle',
       states: [
-        { name: 'idle', motion: { slot: 'idle' }, onEnter: { fromIdle: true, idleTime: 0 } },
+        {
+          name: 'idle',
+          motion: { slot: 'idle' },
+          onEnter: { fromIdle: true, idleTime: 0 },
+          yaw: 'HOLD',
+          tilt: 'UPRIGHT',
+          height: 'GROUND',
+        },
         {
           name: 'walk',
           sync: 'feet',
-          speed: 'lean',
+          speed: 'max(lean, 0.5)',
+          startPhase: 0.5,
+          match: { speed: 'speed', clamp: [0.8, 1.5] },
           motion: {
             phrase: {
-              start: [{ slot: 'walkStart', when: 'fromIdle', exitPhase: 0.9 }],
+              start: [
+                {
+                  slot: 'walkStart',
+                  when: 'fromIdle',
+                  exitPhase: 0.9,
+                  match: { distance: 'START', clamp: [0.5, 2] },
+                  yaw: 'CLIP',
+                  startPhase: 0.1,
+                },
+              ],
               loop: { blend1D: { x: 'speed', points: [{ slot: 'walk', at: 1 }] } },
-              stop: [{ slot: 'walkStopL', after: 'footL', kind: 'FROZEN' }],
+              stop: [
+                {
+                  slot: 'walkStopL',
+                  after: 'footL',
+                  kind: 'FROZEN',
+                  match: { distance: 'STOP', remaining: 'lean' },
+                  startPhase: 0.2,
+                },
+              ],
               stopWhen: 'speed < 0.1',
               then: 'idle',
               duration: 0.25,
@@ -90,10 +118,24 @@ const GRAPH = {
       blend: 'ADDITIVE',
       space: 'MESH',
       weight: 'lean',
+      weightBlendTime: 0.25,
       reference: { slot: 'leanRef', time: 0 },
       entry: 'lean',
       states: [{ name: 'lean', motion: { slot: 'lean' } }],
     },
+  ],
+  drift: { yawRate: 90, maxYaw: 135, heightHalfLife: 0.08, groundReach: 0.6 },
+  modifiers: [
+    { type: 'STRIDE_WARP', clamp: [0.6, 1.4] },
+    {
+      type: 'ORIENTATION_WARP',
+      weight: 'lean',
+      direction: { left: 'speed', forward: 'lean' },
+      maxAngle: 30,
+    },
+    { type: 'FOOT_LOCK', weight: 'lean', maxDistance: 0.25, blendTime: 0.2 },
+    { type: 'FOOT_IK', weight: 'lean', maxDrop: 0.2, dropHalfLife: 0.1 },
+    { type: 'AIM_YAW', weight: 'lean', layer: 'lean', yaw: 'speed - yawDrift', maxAngle: 75 },
   ],
 };
 
@@ -114,6 +156,47 @@ describe('AnimGraphAssetSchema', () => {
   it('refuses an unknown key, a wrong kind and a bad mask entry at their paths', () => {
     const layer = GRAPH.layers[0];
     const withBase = (base: object) => ({ ...GRAPH, layers: [{ ...layer, ...base }] });
+    const idle = (state: object) => withBase({ states: [{ ...layer.states[0], ...state }] });
+    expect(getIssues(AnimGraphAssetSchema, idle({ yaw: 'SPIN' }))).toEqual([
+      'layers.0.states.0.yaw: Invalid option: expected one of "BODY"|"HOLD"|"CLIP"|"TRAVEL"',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, idle({ tilt: 'FLAT' }))).toEqual([
+      'layers.0.states.0.tilt: Invalid option: expected one of "BODY"|"UPRIGHT"|"GROUND"',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, idle({ height: 'FLOAT' }))).toEqual([
+      'layers.0.states.0.height: Invalid option: expected one of "BODY"|"GROUND"',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, idle({ startPhase: 1 }))).toEqual([
+      'layers.0.states.0.startPhase: Too big: expected number to be <1',
+    ]);
+    // The match's union names the field: a distance match's kind
+    expect(getIssues(AnimGraphAssetSchema, idle({ match: { distance: 'SLIDE' } }))).toEqual([
+      'layers.0.states.0.match.distance: Invalid option: expected one of "START"|"STOP"|"PIVOT"',
+    ]);
+    // A phase match: a name or an expression, not empty
+    expect(getIssues(AnimGraphAssetSchema, idle({ match: { phase: '1 - crouchBlend' } }))).toEqual(
+      []
+    );
+    expect(getIssues(AnimGraphAssetSchema, idle({ match: { phase: '' } }))).toEqual([
+      'layers.0.states.0.match.phase: Too small: expected string to have >=1 characters',
+    ]);
+    // An action: a trigger's name, not empty (p386 U17)
+    expect(getIssues(AnimGraphAssetSchema, idle({ action: 'fire' }))).toEqual([]);
+    expect(getIssues(AnimGraphAssetSchema, idle({ action: '' }))).toEqual([
+      'layers.0.states.0.action: Too small: expected string to have >=1 characters',
+    ]);
+    // An additive AnimState's reference and turn (p386 U27, U28)
+    for (const reference of ['REST', 'START', 'END', { slot: 'neutral', time: 0.5 }]) {
+      const state = { reference, turn: 'hitYaw - yawDrift' };
+      expect(getIssues(AnimGraphAssetSchema, idle(state))).toEqual([]);
+    }
+    expect(getIssues(AnimGraphAssetSchema, idle({ turn: 1.5 }))).toEqual([]);
+    expect(getIssues(AnimGraphAssetSchema, idle({ reference: 'MIDDLE' }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, idle({ reference: { slot: 'a' } }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, idle({ turn: '' }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withBase({ weightBlendTime: -0.1 }))).toEqual([
+      'layers.0.weightBlendTime: Too small: expected number to be >=0',
+    ]);
     expect(getIssues(AnimGraphAssetSchema, { ...GRAPH, extra: 1 })).toEqual([
       ': Unrecognized key: "extra"',
     ]);
@@ -139,6 +222,23 @@ describe('AnimGraphAssetSchema', () => {
       'masks.neither.0: Give the bone by role or by bone, one.',
       expect.stringMatching(/^masks\.unknown\.0\.role: Invalid option: expected one of "ROOT"/),
     ]);
+    expect(
+      getIssues(AnimGraphAssetSchema, {
+        ...GRAPH,
+        modifiers: [
+          { type: 'ORIENTATION_WARP', direction: { left: 'speed' } },
+          { type: 'STRIDE_WARP', maxAngle: 30 },
+          { type: 'FOOT_LOCK', maxDistance: 0 },
+          { type: 'AIM_YAW', maxAngle: 270 },
+        ],
+      })
+    ).toEqual([
+      'modifiers.0.direction.forward: Invalid input: expected string, received undefined',
+      'modifiers.1: Unrecognized key: "maxAngle"',
+      'modifiers.2.maxDistance: Too small: expected number to be >0',
+      'modifiers.3.yaw: Invalid input: expected string, received undefined',
+      'modifiers.3.maxAngle: Too big: expected number to be <=180',
+    ]);
     expect(getIssues(AnimGraphAssetSchema, { ...GRAPH, layers: [] })).toEqual([
       'layers: Too small: expected array to have >=1 items',
     ]);
@@ -146,7 +246,7 @@ describe('AnimGraphAssetSchema', () => {
 });
 
 describe('ClipSetAssetSchema', () => {
-  it('takes clips by name or import, with markers, notifies and variants', () => {
+  it('takes clips by name or import, with markers, notifies, speed, contacts and variants', () => {
     expect(
       getIssues(ClipSetAssetSchema, {
         importId: 'ualHumanoid',
@@ -159,6 +259,11 @@ describe('ClipSetAssetSchema', () => {
               { name: 'footR', time: 0.667 },
             ],
             notifies: [{ name: 'step', time: 0.1, minWeight: 0.5 }],
+            speed: 0.9,
+            contacts: [
+              { foot: 'LEFT_FOOT', start: 0, end: 0.5 },
+              { foot: 'foot_r', start: 0.65, end: 0.1 },
+            ],
           },
           walkStart: { importId: 'ualHumanoid_gapClips', name: 'Walk_Start_Fwd' },
         },
@@ -166,17 +271,22 @@ describe('ClipSetAssetSchema', () => {
     ).toEqual([]);
   });
 
-  it('refuses a marker without a time, a variant weighted 0 and no variants', () => {
+  it('refuses a marker without a time, a contact without an end, a variant weighted 0 and no variants', () => {
     expect(
       getIssues(ClipSetAssetSchema, {
         clips: {
-          walk: { clip: 'walk', markers: [{ name: 'footL' }] },
+          walk: {
+            clip: 'walk',
+            markers: [{ name: 'footL' }],
+            contacts: [{ foot: 'footL', start: 0 }],
+          },
           idle: { variants: [{ clip: 'idle', weight: 0 }] },
           run: { variants: [] },
         },
       })
     ).toEqual([
       'clips.walk.markers.0.time: Invalid input: expected number, received undefined',
+      'clips.walk.contacts.0.end: Invalid input: expected number, received undefined',
       'clips.idle.variants.0.weight: Too small: expected number to be >0',
       'clips.run.variants: Too small: expected array to have >=1 items',
     ]);
@@ -194,6 +304,31 @@ describe('RigAssetSchema', () => {
     expect(
       getIssues(RigAssetSchema, { importedAsset: 'aekashaMannequin', roles: { TAIL: 'tail_01' } })
     ).toEqual([expect.stringMatching(/^roles\.TAIL: Invalid option: expected one of "ROOT"/)]);
+  });
+
+  it('takes named sockets by role or bone with an offset, and refuses one naming neither', () => {
+    const rig = { importedAsset: 'aekashaMannequin', roles: { RIGHT_HAND: 'hand_r' } };
+    const weaponR = {
+      role: 'RIGHT_HAND',
+      position: { x: 0.08, y: 0.03, z: 0 },
+      rotation: { x: 0, y: 0, z: -90 },
+      scale: 1,
+    };
+    expect(
+      getIssues(RigAssetSchema, { ...rig, sockets: { weaponR, back: { bone: 'spine_03' } } })
+    ).toEqual([]);
+    expectTypeOf<z.output<typeof RigAssetSchema>['sockets']>().toExtend<
+      Record<string, RigSocketDef> | undefined
+    >();
+    expect(
+      getIssues(RigAssetSchema, {
+        ...rig,
+        sockets: { hip: { position: { x: 0, y: 0, z: 0 } }, big: { bone: 'pelvis', scale: 0 } },
+      })
+    ).toEqual([
+      'sockets.hip: A socket names its bone: give role or bone.',
+      'sockets.big.scale: Too small: expected number to be >0',
+    ]);
   });
 });
 

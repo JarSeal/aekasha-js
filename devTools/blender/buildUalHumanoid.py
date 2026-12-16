@@ -17,10 +17,18 @@ gitignored: see that folder's CREDITS.md row), so it can be made again from the 
   same armature's deform bones, no clips.
 - gapClips: src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb, the movement clips the
   packs lack (p381 Phase 5, `gapClips.py`: made from the library's clips on the same control rig,
-  test quality), exported as the library is; and their source beside it,
-  ualHumanoid_gapClips.blend (the rig, the clips, the Ækasha mannequin to look at them on; saved
-  compressed), to improve by hand. With `--renders`, a contact sheet per clip and `gapClips.json`
-  (each clip's check: its feet's slide while planted, its ends against the clips it joins).
+  test quality) and the upper-body ones (p386: the pistol's draw and holster, reaching for the
+  pistol where ualMannequin.rig.json's sockets put it, a two-hand carry idle, and the carries'
+  pick-ups and put-downs from the floor, the crate and the lantern held where those sockets hold
+  them), exported as the library is; and their source beside it, ualHumanoid_gapClips.blend (the rig, the clips, the
+  Ækasha mannequin to look at them on; saved compressed), to improve by hand. With `--renders`, a
+  contact sheet per clip (the toolkit's pistol on the draw's and the holster's, in the holster or
+  the hand as their grips say; the crate's and the lantern's boxes on the pick-ups' and the
+  put-downs', on the floor and on their path) and `gapClips.json` (each clip's check: its feet's
+  slide while planted, its ends against the clips it joins, a pistol clip's grip frame and how far
+  the hand is from the holstered pistol there, a pick-up's grip frame, the item's floor place, how
+  far the hand holds it from its path and how deep a knee or the head goes into it; `sockets`, the
+  crate's `carryFrontR` for the rig JSONs).
   The .blend carries a digest of its clips (the text `GAP_DIGEST`): once they're edited by hand the
   script won't make them again over the edits (`--force` does), and the build saves it only when
   the clips it made differ from that digest. `--from-blend` exports the committed
@@ -81,6 +89,10 @@ GAP_DIGEST = "aek_gapClips_digest"
 CHARACTERS = os.path.join(REPO_ROOT, "src", "toolkit", "models", "characters")
 MANNEQUIN_GLB = os.path.join(CHARACTERS, "ualMannequin", "ualMannequin.glb")
 AEKASHA_GLB = os.path.join(CHARACTERS, "aekashaMannequin", "aekashaMannequin.glb")
+# The UAL rigs' rig JSON (both mannequins' sockets are alike): the pistol clips reach for its sockets
+RIG_JSON = os.path.join(CHARACTERS, "ualMannequin", "ualMannequin.rig.json")
+# The pistol the contact sheets show on the draw and the holster
+PISTOL_GLB = os.path.join(REPO_ROOT, "src", "toolkit", "models", "props", "pistol", "pistol.glb")
 # The clip a render poses the characters in, and its frame
 POSE = ("Jog_Fwd_Loop", 7)
 
@@ -322,6 +334,11 @@ def check_gap_blend():
     return saved
 
 
+def read_rig_json():
+    with open(RIG_JSON, encoding="utf-8") as file:
+        return json.load(file)
+
+
 def export_gap_blend():
     """The committed .blend's clips exported as they are (after a hand edit); the .blend not saved"""
     bpy.ops.wm.open_mainfile(filepath=GAP_BLEND, load_ui=False)
@@ -331,7 +348,38 @@ def export_gap_blend():
     export_glb(GAP_GLB, animations=True)
     progress(f"gapClips: {len(clips)} clips from {GAP_BLEND}, {os.path.getsize(GAP_GLB) / 1e6:.2f} MB -> {GAP_GLB}")
     if RENDERS:
-        render_clip_sheets(armature, bpy.data.objects[AEKASHA], clips)
+        render_gap_sheets(load_sibling("gapClips"), armature, bpy.data.objects[AEKASHA], clips, {})
+
+
+def item_box(name, size):
+    """A box `size` big in glTF's axes (x, y up, z front), its vertices in Blender's (an object placed
+    as an imported GLB's is: `GLTF_FROM_BLENDER`)"""
+    x, y, z = (c / 2 for c in size)
+    corners = [(sx * x, sz * z, sy * y) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+    faces = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(corners, [], faces)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def render_gap_sheets(gap, armature, mesh, clips, made):
+    """The gap clips' contact sheets, the toolkit's pistol on the pistol clips' and the crate's and
+    the lantern's boxes on the pick-ups' and the put-downs' (`made`'s info; none from a .blend),
+    imported or made for them, removed after, so the .blend saved later doesn't keep them"""
+    objects, meshes, materials = set(bpy.data.objects), set(bpy.data.meshes), set(bpy.data.materials)
+    bpy.ops.import_scene.gltf(filepath=PISTOL_GLB, import_scene_as_collection=False)
+    (pistol,) = [o for o in bpy.data.objects if o not in objects and o.type == "MESH"]
+    items = {name: item_box(name, size) for name, size in gap.ITEM_SIZES.items()}
+    new = [o for o in bpy.data.objects if o not in objects]
+    render_clip_sheets(armature, mesh, clips, gap.sheet_props(armature, read_rig_json(), pistol, items, made))
+    for obj in new:
+        bpy.data.objects.remove(obj)
+    for block in [m for m in bpy.data.meshes if m not in meshes]:
+        bpy.data.meshes.remove(block)
+    for block in [m for m in bpy.data.materials if m not in materials]:
+        bpy.data.materials.remove(block)
 
 
 def build_gap_clips():
@@ -343,11 +391,11 @@ def build_gap_clips():
     (armature,) = append_objects(PACKS[0], [ARMATURE])
     gap = load_sibling("gapClips")
     sources = append_actions(list(gap.SOURCES))
-    clips, report = gap.build(armature, {a.name: a for a in sources}, progress)
+    clips, report, made = gap.build(armature, {a.name: a for a in sources}, progress, read_rig_json())
     # Only the gap clips go into the GLB and the .blend: the sources, the armature's own action
     # (A_TPose) and its NLA tracks out
-    made = set(clips)
-    for action in [a for a in bpy.data.actions if a not in made]:
+    kept = set(clips)
+    for action in [a for a in bpy.data.actions if a not in kept]:
         bpy.data.actions.remove(action)
     animation = armature.animation_data
     for track in list(animation.nla_tracks):
@@ -361,7 +409,7 @@ def build_gap_clips():
     if RENDERS:
         with open(os.path.join(RENDERS, "gapClips.json"), "w", encoding="utf-8") as file:
             json.dump(report, file, indent=1)
-        render_clip_sheets(armature, mannequin, clips)
+        render_gap_sheets(gap, armature, mannequin, clips, made)
     # The source to improve by hand. A save is never the same bytes twice (Blender writes memory
     # addresses), so it's kept while it holds these clips
     digest = actions_digest(clips)
@@ -384,10 +432,11 @@ SHEET_VIEWS = (("side", (-1, 0, 0.25)), ("front", (0.8, -1, 0.35)))
 SHEET_FOLLOW = 3.0
 
 
-def render_clip_sheets(armature, mesh, clips):
+def render_clip_sheets(armature, mesh, clips, place=None):
     """Each clip from the side and the front, the camera still over its whole travel on a floor, at
     every SHEET_STEP frames, into RENDERS/gap_<clip>_<view>.png (left to right, top to bottom); the
-    render objects removed after"""
+    render objects removed after. `place(clip name, frame)`, when given, places the props at each
+    frame"""
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_WORKBENCH"
     scene.display.shading.light = "STUDIO"
@@ -418,7 +467,9 @@ def render_clip_sheets(armature, mesh, clips):
         camera.data.ortho_scale = 2.4 if follow else max(2.4, size + 1.6)
         for view, direction in SHEET_VIEWS:
 
-            def aim(direction=direction):
+            def aim(frame, direction=direction, clip=clip):
+                if place:
+                    place(clip.name, frame - start)
                 at = armature.pose.bones["root"].matrix.translation if follow else (low + high) / 2
                 middle = at + Vector((0, 0, 0.9))
                 camera.location = middle + Vector(direction).normalized() * 8
@@ -433,14 +484,15 @@ def render_clip_sheets(armature, mesh, clips):
 
 
 def render_sheet(scene, name, frames, aim):
-    """`frames` rendered (`aim()` placing the camera at each) and tiled into RENDERS/<name>.png"""
+    """`frames` rendered (`aim(frame)` placing the camera, and the props, at each) and tiled into
+    RENDERS/<name>.png"""
     import numpy as np
 
     tiles = []
     for frame in frames:
         scene.frame_set(frame)
         scene.frame_set(frame)
-        aim()
+        aim(frame)
         path = os.path.join(RENDERS, f"{name}_{frame:03d}.png")
         scene.render.filepath = path
         bpy.ops.render.render(write_still=True)

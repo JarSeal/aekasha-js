@@ -1,15 +1,25 @@
 import { z } from 'zod';
 import { JsonSchemaRefSchema, SourcePathSchema } from '../../schemas/_SaveDataSchema';
+import type { RigSocketDef } from './AnimationTypes';
 import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import {
   BONE_ROLES,
   type AnimFactDef,
+  type AnimAimYawDef,
+  type AnimFootIkDef,
+  type AnimFootLockDef,
   type AnimGraphDef,
   type AnimLayerDef,
+  type AnimOrientationWarpDef,
   type AnimPhraseDef,
   type AnimPhraseStartDef,
   type AnimPhraseStopDef,
+  type AnimSpeedMatchDef,
+  type AnimDistanceMatchDef,
+  type AnimPhaseMatchDef,
+  type AnimDriftDef,
   type AnimStateDef,
+  type AnimStrideWarpDef,
   type AnimTransitionDef,
   type BoneMaskEntry,
   type ClipSetDef,
@@ -25,6 +35,23 @@ const name = (description: string) => z.string().min(1).describe(description);
 const seconds = (description: string) => z.number().nonnegative().describe(description);
 const TRANSITION_KINDS = ['CROSSFADE', 'INERTIALIZE', 'FROZEN'] as const;
 const kind = (description: string) => z.enum(TRANSITION_KINDS).optional().describe(description);
+const YAW_MODES = ['BODY', 'HOLD', 'CLIP', 'TRAVEL'] as const;
+const yawMode = (description: string) => z.enum(YAW_MODES).optional().describe(description);
+// p385 L26
+const TILT_MODES = ['BODY', 'UPRIGHT', 'GROUND'] as const;
+// p385 L35
+const HEIGHT_MODES = ['BODY', 'GROUND'] as const;
+
+/** A clip slot's pose at a time: an additive reference */
+const SlotPoseSchema = z.strictObject({
+  /** The clip slot. */
+  slot: name('The clip slot.'),
+  /** Seconds into it. */
+  time: seconds('Seconds into it.'),
+});
+// p385 L24
+const startPhase = (description: string) =>
+  z.number().min(0).lt(1).optional().describe(description);
 
 /** A Fact's type and default (`AnimFactDef`) */
 const AnimFactSchema = z
@@ -161,9 +188,61 @@ const AnimClipMotionSchema = z
   ])
   .describe('What it plays: one clip slot ({ slot }), a 1D blend space or a 2D one.');
 
+/** A speed match (`AnimSpeedMatchDef`) */
+const AnimSpeedMatchSchema = z.strictObject({
+  /** The speed to match: a numeric Fact's or Var's name. */
+  speed: name("The speed to match, m/s: a numeric Fact's or Var's name (the character's speed)."),
+  /** The playback rate's range. */
+  clamp: z
+    .tuple([z.number().positive(), z.number().positive()])
+    .optional()
+    .describe("The playback rate's range, [min, max] (default [0.8, 1.25])."),
+} satisfies Record<keyof AnimSpeedMatchDef, z.ZodType>);
+
+/** A distance match (`AnimDistanceMatchDef`) */
+const AnimDistanceMatchSchema = z.strictObject({
+  /** What it matches. */
+  distance: z
+    .enum(['START', 'STOP', 'PIVOT'])
+    .describe(
+      'What it matches: START the path the body went since the entry, STOP the path left to its clip travel end, PIVOT a STOP to its clip turning point then a START from it.'
+    ),
+  /** The distance left to stop or turn in: a numeric Fact's or Var's name. */
+  remaining: name(
+    "The distance left to stop or turn in, metres: a numeric Fact's or Var's name (default stopDistance); STOP and PIVOT only."
+  ).optional(),
+  /** The time's rate's range. */
+  clamp: z
+    .tuple([z.number().positive(), z.number().positive()])
+    .optional()
+    .describe("The time's rate's range, [min, max] (default [0.5, 3])."),
+} satisfies Record<keyof AnimDistanceMatchDef, z.ZodType>);
+
+/** A Phrase start's or stop's match: a speed or a distance */
+const AnimMatchSchema = z.union([AnimSpeedMatchSchema, AnimDistanceMatchSchema]);
+
+/** An AnimState's match: a speed, a distance, or a phase (`AnimPhaseMatchDef`) */
+const AnimStateMatchSchema = z.union([
+  AnimSpeedMatchSchema,
+  AnimDistanceMatchSchema,
+  z.strictObject({
+    /** Its clip's phase, 0-1: a numeric Fact's or Var's name, or an expression. */
+    phase: z
+      .string()
+      .min(1)
+      .describe(
+        "Its one clip's phase, 0-1 (clamped): a numeric Fact's or Var's name, or an expression ('1 - crouchBlend')."
+      ),
+  } satisfies Record<keyof AnimPhaseMatchDef, z.ZodType>),
+]);
+
 const PHRASE_START_SHAPE = {
   /** The clip slot, played once. */
   slot: name('The clip slot, played once.'),
+  /** Its clip's match (default: the Phrase's AnimState's). */
+  match: AnimMatchSchema.optional().describe(
+    "Its clip's match (default: the Phrase's AnimState's): a distance (START), where the loop's is a speed."
+  ),
   /** When it's chosen (a condition); without one, always. */
   when: z
     .string()
@@ -181,9 +260,21 @@ const PHRASE_START_SHAPE = {
     .min(0)
     .optional()
     .describe('The phase it goes on into the loop at, 0-1 (default 1: its end).'),
+  /** The phase its clip starts at (default 0). */
+  startPhase: startPhase(
+    'The phase its clip starts at, 0 to under 1 (default 0): a seek, its notifies before it not told.'
+  ),
+  /** How the visual's yaw follows the body's in it. */
+  yaw: yawMode(
+    "How the visual's yaw follows the body's in it (default: the Phrase's AnimState's)."
+  ),
 } satisfies Record<keyof AnimPhraseStartDef, z.ZodType>;
 
 const PHRASE_STOP_SHAPE = {
+  /** Its clip's match (default: the Phrase's AnimState's). */
+  match: AnimMatchSchema.optional().describe(
+    "Its clip's match (default: the Phrase's AnimState's): a distance (STOP), where the loop's is a speed."
+  ),
   /** The clip slot, played once. */
   slot: name('The clip slot, played once.'),
   /** The marker of the Phrase's sync group it follows (the foot planted last). */
@@ -206,6 +297,14 @@ const PHRASE_STOP_SHAPE = {
     .min(0)
     .optional()
     .describe('The phase it goes on into then at, 0-1 (default 1: its end).'),
+  /** The phase its clip starts at (default 0). */
+  startPhase: startPhase(
+    'The phase its clip starts at, 0 to under 1 (default 0): a seek, its notifies before it not told.'
+  ),
+  /** How the visual's yaw follows the body's in it. */
+  yaw: yawMode(
+    "How the visual's yaw follows the body's in it (default: the Phrase's AnimState's)."
+  ),
 } satisfies Record<keyof AnimPhraseStopDef, z.ZodType>;
 
 const PHRASE_SHAPE = {
@@ -253,11 +352,17 @@ const STATE_SHAPE = {
   name: name('Its name, unique in its layer (no ":").'),
   /** What it plays. */
   motion: AnimMotionSchema,
-  /** Its clips' speed: a number or a numeric Fact's or Var's name (default 1). */
+  /** Its clips' speed: a number, a numeric Fact's or Var's name, or an expression (default 1). */
   speed: z
     .union([z.number(), z.string().min(1)])
     .optional()
-    .describe("Its clips' speed: a number or a numeric Fact's or Var's name (default 1)."),
+    .describe(
+      "Its clips' speed: a number, a numeric Fact's or Var's name, or an expression over Facts and Vars ('max(speed / 4, 0.5)') (default 1)."
+    ),
+  /** The phase its clip starts at (default 0). */
+  startPhase: startPhase(
+    "The phase its clip starts at, 0 to under 1, at every entry but one fading back in (default 0): a seek, its notifies before it not told. A Phrase's loop starts there."
+  ),
   /** How its clips go on at their end (default `LOOP`). */
   loop: z
     .enum(['LOOP', 'PING_PONG', 'ONCE'])
@@ -274,6 +379,50 @@ const STATE_SHAPE = {
     .min(1)
     .optional()
     .describe("Its sync group (the graph's syncGroups): its clips go by their markers."),
+  /** Its clips' playback matched to a speed, or its clip's time to a distance or a value. */
+  match: AnimStateMatchSchema.optional().describe(
+    "Its clips played at the rate that moves them at speed (their root motion's speed, or their clip set's, by their blend weights), clamped, the rest a STRIDE_WARP's; or its one clip's time where its root path has gone as far as the body (distance: START, STOP, PIVOT); or its one clip's phase a value (phase: a crouch's enter at crouchBlend)."
+  ),
+  /** How the visual's yaw follows the body's while it's the base layer's current AnimState. */
+  yaw: yawMode(
+    "How the visual's yaw follows the body's while it's the base layer's current AnimState (default BODY): BODY eases the drift back, HOLD keeps the visual's yaw in the world (a turn in place), CLIP turns it to the body by its clip's root turn, TRAVEL turns its clip's travel along the body's velocity (a slide)."
+  ),
+  /** How the visual tilts against the body while it's the base layer's current AnimState. */
+  tilt: z
+    .enum(TILT_MODES)
+    .optional()
+    .describe(
+      "How the visual tilts against the body while it's the base layer's current AnimState (default BODY): BODY with the body, UPRIGHT upright on the ground under it (a get-up from lying), GROUND along the ground's normal (a slide)."
+    ),
+  /** Where the visual stands while it's the base layer's current AnimState. */
+  height: z
+    .enum(HEIGHT_MODES)
+    .optional()
+    .describe(
+      "Where the visual stands while it's the base layer's current AnimState (default BODY): BODY on the body, GROUND on the floor the character's floor ray sees under it (steps, hops down a slope) within the drift's groundReach."
+    ),
+  /** The action it plays: a `TRIGGER` Fact's name. */
+  action: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "The action it plays: a TRIGGER Fact's name, which requestAnimationAction sets and its rows read; animation.action tells its START, END (left at or past its end) and CUT (left before, or entered again). Not a Phrase."
+    ),
+  /** The pose an additive layer's AnimState is taken from. */
+  reference: z
+    .union([z.enum(['REST', 'START', 'END']), SlotPoseSchema])
+    .optional()
+    .describe(
+      "The pose its difference is taken from, on an ADDITIVE layer only (default: the layer's reference): REST, its own clip's first or last frame (START, END: a hit's clip that ends where the idle stands; one clip, not a blend space) or { slot, time }."
+    ),
+  /** An additive `MESH` layer's AnimState's difference turned about the root's up. */
+  turn: z
+    .union([z.number(), z.string().min(1)])
+    .optional()
+    .describe(
+      "Its difference turned about the root's up, radians, positive left, on an ADDITIVE MESH layer only (default 0): a number, a numeric Fact's or Var's name, or an expression; read when the AnimState is entered and held while it plays (a hit's clip played from the hit's direction)."
+    ),
 } satisfies Record<keyof AnimStateDef, z.ZodType>;
 
 const TRANSITION_SHAPE = {
@@ -334,22 +483,20 @@ const LAYER_SHAPE = {
     .describe(
       "Where its rotations blend: LOCAL (default) each bone's to its parent, MESH in the root's space."
     ),
-  /** Its weight: a number or a numeric Fact's or Var's name (default 1). */
+  /** Its weight: a number, a numeric Fact's or Var's name, or an expression (default 1). */
   weight: z
     .union([z.number().min(0).max(1), z.string().min(1)])
     .optional()
-    .describe("Its weight over the layers under it, 0-1: a number or a Fact's or Var's name."),
+    .describe(
+      "Its weight over the layers under it, 0-1: a number, a Fact's or Var's name, or an expression ('clamp(landSpeed / 9, 0, 1)')."
+    ),
+  /** The seconds its weight takes from 0 to 1 or back (default 0: at once). */
+  weightBlendTime: seconds(
+    'The seconds its weight takes to go from 0 to 1 or back when its value changes, eased linearly (default 0: at once).'
+  ).optional(),
   /** An additive layer's reference pose. */
   reference: z
-    .union([
-      z.literal('REST'),
-      z.strictObject({
-        /** The clip slot. */
-        slot: name('The clip slot.'),
-        /** Seconds into it. */
-        time: seconds('Seconds into it.'),
-      }),
-    ])
+    .union([z.literal('REST'), SlotPoseSchema])
     .optional()
     .describe("An additive layer's reference pose: REST (default) or { slot, time }."),
   /** The AnimState it starts in. */
@@ -362,6 +509,154 @@ const LAYER_SHAPE = {
     .optional()
     .describe('Its Transition table: the rows tried by priority, then in order.'),
 } satisfies Record<keyof AnimLayerDef, z.ZodType>;
+
+/** A pose modifier's weight: a number, a Fact's or Var's name, or an expression */
+const modifierWeight = z
+  .union([z.number().min(0).max(1), z.string().min(1)])
+  .optional()
+  .describe(
+    "How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an expression (default 1; 0 skips it)."
+  );
+
+const STRIDE_WARP_SHAPE = {
+  type: z.literal('STRIDE_WARP'),
+  /** How much of the stride it takes. */
+  weight: modifierWeight,
+  /** The layer whose speed matches it reads. */
+  layer: name(
+    "The layer whose AnimStates' speed matches it reads (default the base). One a layer."
+  ).optional(),
+  /** The stride ratio's range. */
+  clamp: z
+    .tuple([z.number().positive(), z.number().positive()])
+    .optional()
+    .describe(
+      "The stride ratio's range, [min, max], 0 < min ≤ 1 ≤ max (default [0.5, 1.5]); past it the rate leaves its match clamp."
+    ),
+} satisfies Record<keyof AnimStrideWarpDef, z.ZodType>;
+
+const ORIENTATION_WARP_SHAPE = {
+  type: z.literal('ORIENTATION_WARP'),
+  /** How much of the angle it turns. */
+  weight: modifierWeight,
+  /** The layer whose clips' direction it turns from. */
+  layer: name("The layer whose clips' direction it turns from (default the base).").optional(),
+  /** The move in the facing's frame. */
+  direction: z
+    .strictObject({
+      /** The move's leftward part: a numeric Fact's or Var's name. */
+      left: name("The move's leftward part: a numeric Fact's or Var's name (velocityLeft)."),
+      /** The move's forward part: a numeric Fact's or Var's name. */
+      forward: name("The move's forward part: a numeric Fact's or Var's name (velocityForward)."),
+    })
+    .describe("The move in the facing's frame, from two numeric Facts or Vars."),
+  /** The largest turn, degrees. */
+  maxAngle: z
+    .number()
+    .positive()
+    .max(180)
+    .optional()
+    .describe('The largest turn, degrees, 0-180 (default 45).'),
+} satisfies Record<keyof AnimOrientationWarpDef, z.ZodType>;
+
+const FOOT_LOCK_SHAPE = {
+  type: z.literal('FOOT_LOCK'),
+  /** How much of the lock applies. */
+  weight: modifierWeight,
+  /** The layer whose clips' contacts it reads. */
+  layer: name("The layer whose clips' contacts it reads (default the base).").optional(),
+  /** How far the pose's foot may get from its lock, metres. */
+  maxDistance: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "How far (metres, in the world) the pose's foot may get from its lock before it lets go (default 0.15)."
+    ),
+  /** The seconds a released foot blends back to the pose over. */
+  blendTime: z
+    .number()
+    .nonnegative()
+    .optional()
+    .describe('The seconds a released foot takes to blend back to the pose (default 0.15).'),
+} satisfies Record<keyof AnimFootLockDef, z.ZodType>;
+
+const FOOT_IK_SHAPE = {
+  type: z.literal('FOOT_IK'),
+  /** How much of it applies. */
+  weight: modifierWeight,
+  /** The layer whose clips' contacts tilt the feet. */
+  layer: name("The layer whose clips' contacts tilt the feet (default the base).").optional(),
+  /** The most the pelvis lowers, metres. */
+  maxDrop: z
+    .number()
+    .nonnegative()
+    .optional()
+    .describe('The most the pelvis lowers, metres in the world (default 0.25).'),
+  /** The seconds the pelvis' drop takes to go half the way. */
+  dropHalfLife: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "The seconds the pelvis' drop takes to go half the way to where the legs need it (default 0.08)."
+    ),
+} satisfies Record<keyof AnimFootIkDef, z.ZodType>;
+
+const AIM_YAW_SHAPE = {
+  type: z.literal('AIM_YAW'),
+  /** How much of the angle it turns. */
+  weight: modifierWeight,
+  /** The layer whose applied weight it turns by. */
+  layer: name(
+    "The layer whose applied weight it turns by (default the base): an aim layer's, so the turn eases with it."
+  ).optional(),
+  /** The aim against the body's facing. */
+  yaw: z
+    .string()
+    .min(1)
+    .describe(
+      "The aim against the body's facing, radians, positive left: a numeric Fact's or Var's name (aimYaw) or an expression."
+    ),
+  /** The largest turn, degrees. */
+  maxAngle: z
+    .number()
+    .positive()
+    .max(180)
+    .optional()
+    .describe("The largest turn from the visual's facing, degrees, 0-180 (default 90)."),
+} satisfies Record<keyof AnimAimYawDef, z.ZodType>;
+
+/** A pose modifier (`AnimModifierDef`) */
+const AnimModifierSchema = z
+  .discriminatedUnion('type', [
+    z
+      .strictObject(STRIDE_WARP_SHAPE)
+      .describe(
+        "STRIDE_WARP: the legs' stride scaled by what the speed match's clamp left over, the pelvis lowered to keep the feet down (roles HIPS and each side's UPPER_LEG, LOWER_LEG, FOOT)."
+      ),
+    z
+      .strictObject(ORIENTATION_WARP_SHAPE)
+      .describe(
+        'ORIENTATION_WARP: the hips and legs turned toward the move from the direction the clips travel, the spine turned back so the chest keeps the facing (roles HIPS, SPINE_1, and SPINE_2 and SPINE_3 when mapped).'
+      ),
+    z
+      .strictObject(FOOT_LOCK_SHAPE)
+      .describe(
+        "FOOT_LOCK: a foot its clips have down (their clip sets' contacts) held where it went down in the world, the leg bent to reach it, released when the clips lift it or the pose's foot gets past maxDistance (roles HIPS and each side's UPPER_LEG, LOWER_LEG, FOOT)."
+      ),
+    z
+      .strictObject(FOOT_IK_SHAPE)
+      .describe(
+        "FOOT_IK: the feet on the floor the character's floor ray sees, at their height over the visual's ground in the pose and never under their rest height, the pelvis lowered as a leg needs, each planted foot turned to the floor's normal (roles HIPS, each side's UPPER_LEG, LOWER_LEG, FOOT, and TOES when mapped)."
+      ),
+    z
+      .strictObject(AIM_YAW_SHAPE)
+      .describe(
+        "AIM_YAW: the chest turned about the vertical toward the aim (its yaw less the drift, up to maxAngle, × its layer's applied weight), the spine taking it in even shares, the hips and legs not at all (roles SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
+      ),
+  ])
+  .describe("A pose modifier, run on the layers' pose before the bones are written.");
 
 const GRAPH_SHAPE = {
   /** The Facts by name. */
@@ -395,6 +690,48 @@ const GRAPH_SHAPE = {
     .array(z.strictObject(LAYER_SHAPE))
     .min(1)
     .describe('The Body layers, the base first (every bone, OVERRIDE).'),
+  /** The pose modifiers, in the order they run. */
+  modifiers: z
+    .array(AnimModifierSchema)
+    .optional()
+    .describe("The pose modifiers, in the order they run on the layers' pose (bones by role)."),
+  /** The drift's settings. */
+  drift: z
+    .strictObject({
+      /** Degrees a second a BODY AnimState's drift eases back at. */
+      yawRate: z
+        .number()
+        .positive()
+        .optional()
+        .describe("Degrees a second a BODY AnimState's drift eases back at (default 180)."),
+      /** The most a HOLD AnimState lets the visual lag the body, degrees. */
+      maxYaw: z
+        .number()
+        .min(0)
+        .max(180)
+        .optional()
+        .describe('The most a HOLD AnimState lets the visual lag the body, degrees (default 120).'),
+      /** The seconds the visual's height takes to go half the way to its target. */
+      heightHalfLife: z
+        .number()
+        .positive()
+        .optional()
+        .describe(
+          "The seconds the visual's height takes to go half the way to its target (a step's edge, a switch between BODY and GROUND; default 0.05)."
+        ),
+      /** How far the floor may be under the capsule for a GROUND AnimState to stand on it, m. */
+      groundReach: z
+        .number()
+        .nonnegative()
+        .optional()
+        .describe(
+          "How far the floor may be under the capsule's bottom, metres, for a GROUND AnimState to stand the visual on it (default 0.8: a hop, not a fall)."
+        ),
+    } satisfies Record<keyof AnimDriftDef, z.ZodType>)
+    .optional()
+    .describe(
+      "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag."
+    ),
 } satisfies Record<keyof AnimGraphDef, z.ZodType>;
 
 /**
@@ -446,7 +783,7 @@ const ClipOfImportSchema = z
   })
   .describe('A clip of a named import: { importId, name }.');
 
-/** A clip and its metadata: `{ clip, markers?, notifies? }` */
+/** A clip and its metadata: `{ clip, markers?, notifies?, speed? }` */
 const ClipWithMetadataSchema = z
   .strictObject({
     /** Which clip it is. */
@@ -492,13 +829,41 @@ const ClipWithMetadataSchema = z
       )
       .optional()
       .describe("Its notifies: the clip's, whichever set names them."),
+    /** Its speed for a speed match, over its root motion's. */
+    speed: z
+      .number()
+      .positive()
+      .optional()
+      .describe(
+        "Its speed in m/s for an AnimState's match, over its root motion's (the feet's speed where the root's isn't): the clip's, whichever set names it."
+      ),
+    /** Its feet's contacts with the ground. */
+    contacts: z
+      .array(
+        z.strictObject({
+          /** The foot: a bone name, or a role. */
+          foot: name(
+            "The foot: a bone name, or a role (LEFT_FOOT) on a graph's instance with a role map."
+          ),
+          /** Seconds from the clip's start it's down at. */
+          start: seconds("Seconds from the clip's start it's down at."),
+          /** Seconds from the clip's start it lifts at. */
+          end: seconds(
+            "Seconds from the clip's start it lifts at; a looping clip's may be before start (across the loop's end)."
+          ),
+        })
+      )
+      .optional()
+      .describe(
+        "Its feet's contacts with the ground, which a FOOT_LOCK holds the feet over: the clip's, whichever set names them."
+      ),
   })
-  .describe('A clip with its sync markers and notifies.');
+  .describe('A clip with its sync markers, notifies, speed and contacts.');
 
 /** A clip as a variant takes it (`ClipDef`) */
 const ClipDefSchema = z
   .union([ClipNameSchema, ClipOfImportSchema, ClipWithMetadataSchema])
-  .describe('A clip: its name, { importId, name }, or { clip, markers, notifies }.');
+  .describe('A clip: its name, { importId, name }, or { clip, markers, notifies, speed }.');
 
 /** A slot: a clip, or variants (`ClipSlotDef`) */
 const ClipSlotSchema = z
@@ -561,6 +926,8 @@ export const ClipSetAssetSchema = z
       .describe("The set's id: default the file name without .clipSet.json."),
     /** A display name. */
     name: z.string().optional().describe('A display name (the debug tools show it).'),
+    /** What it's for. */
+    description: z.string().optional().describe("What it's for."),
     ...CLIP_SET_SHAPE,
     /** Set by the gatherer: the file it came from. */
     __sourcePath: SourcePathSchema.optional(),
@@ -572,9 +939,45 @@ export const ClipSetAssetSchema = z
 /** A clip set asset JSON ({@link ClipSetAssetSchema}). */
 export type ClipSetAsset = z.infer<typeof ClipSetAssetSchema>;
 
+/** An `{ x, y, z }` of a socket's offset */
+const socketVector = (description: string) =>
+  z
+    .strictObject({
+      /** The x component. */
+      x: z.number().describe('The x component.'),
+      /** The y component. */
+      y: z.number().describe('The y component.'),
+      /** The z component. */
+      z: z.number().describe('The z component.'),
+    })
+    .describe(description);
+
+// p386 U11
+/** A rig's named socket: its bone by role or name, and where on it. */
+const RigSocketSchema = z
+  .strictObject({
+    /** The bone by humanoid role (the rig's `roles`). */
+    role: z.enum(BONE_ROLES).optional().describe("The bone by humanoid role (the rig's roles)."),
+    /** The bone by its name in the file, over `role`. */
+    bone: z.string().min(1).optional().describe('The bone by its name in the file, over role.'),
+    /** The move in the bone's space, metres. */
+    position: socketVector("The move in the bone's space, metres.").optional(),
+    /** The turn after the move, Euler angles in degrees (XYZ). */
+    rotation: socketVector('The turn after the move, Euler angles in degrees (XYZ).').optional(),
+    /** A uniform scale. Default 1. */
+    scale: z.number().positive().optional().describe('A uniform scale. Default 1.'),
+  } satisfies Record<keyof RigSocketDef, z.ZodType>)
+  .refine((socket) => socket.role !== undefined || socket.bone !== undefined, {
+    message: 'A socket names its bone: give role or bone.',
+  })
+  .describe(
+    "A named socket: its bone by role or name, and where on it (an item's place on the rig)."
+  );
+
 /**
  * The rig asset (`*.rig.json`): an imported asset's bone name per humanoid role, so a graph's
- * Bone masks by role work on its skeleton. One per import; an instance of it takes its roles.
+ * Bone masks by role work on its skeleton, and its named sockets, where items attach
+ * (`attachToBone`'s `socket`). One per import; an instance of it takes its roles and sockets.
  */
 export const RigAssetSchema = z
   .strictObject({
@@ -592,21 +995,31 @@ export const RigAssetSchema = z
     roles: z
       .partialRecord(z.enum(BONE_ROLES), z.string().min(1))
       .describe("Its bone's name per humanoid role (HIPS, SPINE_1, …); a role it lacks left out."),
+    /** Its named sockets: where items attach (`attachToBone`'s `socket`), by name. */
+    sockets: z
+      .record(z.string().min(1), RigSocketSchema)
+      .optional()
+      .describe("Its named sockets, where items attach (attachToBone's socket): weaponR, …"),
     /** Set by the gatherer: the file it came from. */
     __sourcePath: SourcePathSchema.optional(),
   })
-  .describe("A rig: an imported asset's bone name per humanoid role, for Bone masks by role.");
+  .describe(
+    "A rig: an imported asset's bone name per humanoid role, for Bone masks by role, and its named sockets."
+  );
 
 /** A rig asset JSON ({@link RigAssetSchema}). */
 export type RigAsset = z.infer<typeof RigAssetSchema>;
 
-/** A graph as a scene's data holds it, resolved by the gatherer: the asset with its id. */
+/** A graph as the gathered data holds it (its `animGraphs` table, by id; a scene's data lists the
+ * ids it uses): the asset with its id. */
 export type SceneAnimGraphDef = Omit<AnimGraphAsset, '$schema' | 'id'> & { id: string };
 
-/** A clip set as a scene's data holds it, resolved by the gatherer: the asset with its id. */
+/** A clip set as the gathered data holds it (its `clipSets` table, by id; a scene's data lists the
+ * ids it uses): the asset with its id. */
 export type SceneClipSetDef = Omit<ClipSetAsset, '$schema' | 'id'> & { id: string };
 
-/** A rig as a scene's data holds it (one per import the scene lists that has one). */
+/** A rig as the gathered data holds it (its `rigs` table, by id; a scene's data lists the ids of
+ * its imports' rigs). */
 export type SceneRigDef = Omit<RigAsset, '$schema' | 'id'> & { id: string };
 
 /** A list of ids, each once */

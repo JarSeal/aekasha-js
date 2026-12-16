@@ -2,9 +2,11 @@
 // instance's clip sets (by name, the later over the earlier) and its plain `clips`, each slot a
 // list of variants; a playback per AnimState, clip position and variant, cached per instance so a
 // set swapped back finds its playbacks again; the draw of a variant from the instance's seeded
-// stream; and the clips' metadata. A clip's sync markers and notifies are the clip's (p380 D5): the
-// first set naming them registers them (the notifies through `registerClipNotifies`, the markers
-// here, read by the sync groups), a later set giving the same clip others is warned and ignored.
+// stream; and the clips' metadata. A clip's sync markers, notifies, speed and contacts are the
+// clip's (p380 D5): the first set naming them registers them (the notifies through
+// `registerClipNotifies`, the rest here: the markers read by the sync groups, the contacts by a
+// `FOOT_LOCK`, resolved on the instance's rig when its playback is made), a later set giving the
+// same clip others is warned and ignored.
 // Per scene (p379 Phase 4): what a scene's sets registered is forgotten at its exit (the
 // notifies they gave unregistered), so the next scene's sets register theirs, whichever scene
 // came first.
@@ -15,13 +17,27 @@ import {
 } from '../AnimationNotifies';
 import { PLAYBACK } from '../AnimationPlayer';
 import { getAnimationRuntime, setAnimationSceneExit } from '../AnimationSystem';
-import type { AnimationClipRef, AnimationLoop, ClipPlayback } from '../AnimationTypes';
+import type {
+  AnimationClipRef,
+  AnimationLoop,
+  AnimationRig,
+  ClipPlayback,
+  PlaybackContacts,
+} from '../AnimationTypes';
 import { readClipDuration } from '../ClipFormat';
+import { getClipRootMotion } from '../RootMotion';
 import { getRandomStream } from '../../../utils/RandomStreams';
 import { lwarn } from '../../../utils/Logger';
 import { getCurrentSceneId, getLoadingSceneId } from '../../../kernel/scene/Scene';
 import type { CompiledAnimLayer, CompiledSyncGroup } from './AnimGraphCompile';
-import type { ClipDef, ClipMarker, ClipSetDef, ClipSlotDef } from './AnimGraphTypes';
+import type {
+  BoneRoleMap,
+  ClipContact,
+  ClipDef,
+  ClipMarker,
+  ClipSetDef,
+  ClipSlotDef,
+} from './AnimGraphTypes';
 import { createSyncMap } from './SyncMarkers';
 
 const PLAYBACK_SLOTS = PLAYBACK.DURATION + 1;
@@ -55,24 +71,33 @@ export type ResolvedSlot = readonly ResolvedClip[];
 export type PlaybackCache = Map<string, ClipPlayback>;
 
 /**
- * What an instance's playbacks are made with: its cache, whether its clips play in place, and
+ * What an instance's playbacks are made with: its cache, whether its clips play in place, the rig
+ * and role map their contacts resolve on (null: a graph without a `FOOT_LOCK` or `FOOT_IK`, no
+ * contacts), and
  * the problems (refusing the change) and warnings the clips give.
  * @internal
  */
 export type PlaybackBuild = {
   readonly cache: PlaybackCache;
   readonly inPlace: boolean;
+  readonly contactRig: {
+    readonly rig: AnimationRig;
+    readonly roles: BoneRoleMap | undefined;
+  } | null;
   readonly problems: Set<string>;
   readonly warnings: Set<string>;
 };
 
-/** A clip's markers and notifies as the first set gave them, by `importId\nname`: the scene they
- * were registered in (null before any) and whether that set gave notifies */
+/** A clip's markers, notifies, speed and contacts as the first set gave them, by
+ * `importId\nname`: the scene they were registered in (null before any) and whether that set gave
+ * notifies */
 const clipMetadata = new Map<
   string,
   {
     readonly signature: string;
     readonly markers: readonly ClipMarker[] | null;
+    readonly speed: number | null;
+    readonly contacts: readonly ClipContact[] | null;
     readonly sceneId: string | null;
     readonly hasNotifies: boolean;
   }
@@ -189,21 +214,38 @@ export const registerClipSetMetadata = (sets: readonly NamedClipSet[], ownImport
     imports.add(setImportId);
     for (const slotDef of Object.values(set.clips)) {
       for (const { clip } of listClips(slotDef)) {
-        if (!isClipObject(clip) || (!clip.markers && !clip.notifies)) continue;
+        if (
+          !isClipObject(clip) ||
+          (!clip.markers && !clip.notifies && clip.speed === undefined && !clip.contacts)
+        ) {
+          continue;
+        }
         const { importId, name } = readClip(clip, setImportId);
         const key = clipKey(importId, name);
-        const signature = JSON.stringify([clip.markers ?? null, clip.notifies ?? null]);
+        const signature = JSON.stringify([
+          clip.markers ?? null,
+          clip.notifies ?? null,
+          clip.speed ?? null,
+          clip.contacts ?? null,
+        ]);
         const known = clipMetadata.get(key);
         if (known) {
           if (known.signature !== signature) {
             lwarn(
-              `clip set "${setName}": the clip "${name}" of "${importId}" has other markers or notifies in another set of this scene; the first set's are kept (a clip's are the clip's).`
+              `clip set "${setName}": the clip "${name}" of "${importId}" has other markers, notifies, speed or contacts in another set of this scene; the first set's are kept (a clip's are the clip's).`
             );
           }
           continue;
         }
         const markers = clip.markers ? [...clip.markers].sort((a, b) => a.time - b.time) : null;
-        clipMetadata.set(key, { signature, markers, sceneId, hasNotifies: !!clip.notifies });
+        clipMetadata.set(key, {
+          signature,
+          markers,
+          speed: clip.speed ?? null,
+          contacts: clip.contacts ?? null,
+          sceneId,
+          hasNotifies: !!clip.notifies,
+        });
         if (clip.notifies) registerClipNotifies({ importId, name }, clip.notifies);
       }
     }
@@ -218,6 +260,47 @@ export const getClipMarkers = (importId: string, name: string) =>
   clipMetadata.get(clipKey(importId, name))?.markers ?? null;
 
 /**
+ * A clip's speed (metres a second) from the first clip set that gave one; null for none.
+ * @internal
+ */
+export const getClipSpeed = (importId: string, name: string) =>
+  clipMetadata.get(clipKey(importId, name))?.speed ?? null;
+
+/**
+ * A clip's feet's contacts from the first clip set that gave them; null for none.
+ * @internal
+ */
+export const getClipContacts = (importId: string, name: string) =>
+  clipMetadata.get(clipKey(importId, name))?.contacts ?? null;
+
+/** A clip's contacts on the instance's rig: each foot a bone name, else a role of its role map
+ * (as a notify's `bone`); a foot found in neither warned and left at -1 */
+const resolveContacts = (
+  contacts: readonly ClipContact[],
+  { rig, roles }: NonNullable<PlaybackBuild['contactRig']>,
+  name: string,
+  warnings: Set<string>
+): PlaybackContacts => {
+  const bones = new Int16Array(contacts.length);
+  const starts = new Float64Array(contacts.length);
+  const ends = new Float64Array(contacts.length);
+  contacts.forEach(({ foot, start, end }, c) => {
+    let bone = rig.names.indexOf(foot);
+    const role = roles?.[foot as keyof BoneRoleMap];
+    if (bone < 0 && role !== undefined) bone = rig.names.indexOf(role);
+    if (bone < 0) {
+      warnings.add(
+        `the clip "${name}" has a contact of the foot "${foot}", which is neither a bone of the rig nor a role of its role map: it locks nothing`
+      );
+    }
+    bones[c] = bone;
+    starts[c] = start;
+    ends[c] = end;
+  });
+  return { bones, starts, ends };
+};
+
+/**
  * Forgets every clip's markers and which sets were registered (the tests').
  * @internal
  */
@@ -229,10 +312,10 @@ export const clearClipSetMetadata = () => {
 
 /** A playback of a clip for an AnimState (not on the player), or why there's none */
 const createGraphPlayback = (
+  build: PlaybackBuild,
   importId: string,
   name: string,
-  loop: AnimationLoop,
-  inPlace: boolean
+  loop: AnimationLoop
 ): ClipPlayback | string => {
   const found = getAnimationRuntime()?.findClip(importId, name);
   if (!found) return `no clip "${name}" of "${importId}" (is the import loaded?)`;
@@ -240,6 +323,8 @@ const createGraphPlayback = (
   values[PLAYBACK.DURATION] = readClipDuration(found.clip.buffer);
   values[PLAYBACK.DIRECTION] = 1;
   values[PLAYBACK.SPEED] = 1;
+  const rootMotion = getClipRootMotion(found.clip.buffer, found.animation.rig);
+  const contacts = build.contactRig && getClipContacts(importId, name);
   return {
     importId,
     animation: found.animation,
@@ -247,12 +332,15 @@ const createGraphPlayback = (
     notifies: getClipNotifyList(importId, name),
     bound: null,
     loop,
-    inPlace,
+    inPlace: build.inPlace,
     stopping: false,
     ended: false,
     values,
     notifyBones: null,
     notifyBonesOf: null,
+    rootMotion,
+    rootSpeed: getClipSpeed(importId, name) ?? rootMotion.speed,
+    contacts: contacts ? resolveContacts(contacts, build.contactRig!, name, build.warnings) : null,
   };
 };
 
@@ -274,7 +362,7 @@ export const getSlotPlaybacks = (
     const key = `${place}\n${clipKey(importId, name)}`;
     let playback = build.cache.get(key);
     if (!playback) {
-      const made = createGraphPlayback(importId, name, loop, build.inPlace);
+      const made = createGraphPlayback(build, importId, name, loop);
       if (typeof made === 'string') {
         build.problems.add(made);
         continue;

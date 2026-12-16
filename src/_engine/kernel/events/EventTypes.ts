@@ -3,7 +3,10 @@
 // The engine's channels name their features' event types (types only: the kernel imports no
 // feature code, p612 D2); the stage each fires at is `kernel/events/CLAUDE.md`'s table.
 import type { AnimationNotifyEvent } from '../../features/animation/AnimationNotifies';
-import type { AnimationClipEvent } from '../../features/animation/AnimationTypes';
+import type {
+  AnimationActionEvent,
+  AnimationClipEvent,
+} from '../../features/animation/AnimationTypes';
 import type {
   CharacterLocomotionStateEvent,
   CharacterShownStepEvent,
@@ -31,6 +34,9 @@ export interface EngineEventMap {
   /** A clip's loop or end (`animation()`; `onAnimationClipEvent`), told once every instance of the
    * frame is posed. */
   'animation.clipEvent': AnimationClipEvent;
+  /** An action of a graph started, ended, was cut or refused (`animation()`;
+   * `requestAnimationAction`), told after the frame's notifies. */
+  'animation.action': AnimationActionEvent;
   /** A character's locomotion state change (`character()`; `onLocomotionStateChange`), told from
    * its controller's tick, inside the physics sub-step. */
   'character.locomotionState': CharacterLocomotionStateEvent;

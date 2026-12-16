@@ -4,10 +4,18 @@
 import { getECSWorld, type ECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { lwarn } from '../../../utils/Logger';
-import type { AnimationClipRef, AnimationData } from '../AnimationTypes';
+import {
+  PRESENTATION,
+  type AnimationClipRef,
+  type AnimationData,
+  type AnimationMount,
+} from '../AnimationTypes';
 import type { CharacterObject } from '../../character/CharacterTypes';
 import {
+  ANIM_MODIFIER,
   ANIM_VALUE_KIND,
+  DRIFT,
+  MODIFIER_VALUE,
   getAnimGraphRuntime,
   setAnimGraphRuntime,
   type AnimGraphRuntime,
@@ -159,10 +167,17 @@ export type SetAnimationGraphOptions = {
   roles?: BoneRoleMap;
   /** A character whose controller's state fills the graph's Facts each frame, those it declares
    * under the character source's names (with their types): `speed` and `speedRatio`,
-   * `moveAngle`, `intentAngle` and `intentAmount`, `yawRate`, `isGrounded`, `isRunning`,
+   * `moveAngle`, `intentAngle` and `intentAmount`, `velocityForward` and `velocityLeft`,
+   * `intentForward` and `intentLeft`, `yawRate`, `isGrounded`, `isRunning`,
    * `isCrouching`, `crouchBlend`, `groundSlope`, `locomotionState` (an `ENUM` of its names),
    * `locomotionStateTime`, the triggers `takeOff` and `land`, and `landSpeed`. */
   character?: CharacterObject;
+  /** Where the instance's skinned meshes sit in its root (see `setAnimationMount`): with a
+   * character, its fields over the character's body's (down half its height, a quarter turn from
+   * the rig's +z to the body's +x, scaled from the rig's rest height to the body's height); without
+   * one, the mount itself; neither leaves the instance's as it is. The graph's speed matches take
+   * its scale. */
+  mount?: AnimationMount;
   /** The instance's world (default: the default world). */
   world?: ECSWorld;
 };
@@ -289,6 +304,7 @@ export const attachAnimationGraphAsync = async (
   if (world.getComponent(entityId, ComponentType.ANIMATION) !== data) return false;
   const problem = runtime.attach(data, resolved.def, {
     ...opts,
+    entityId,
     clipSets: resolved.clipSets,
     roles,
     characterRoot,
@@ -457,6 +473,105 @@ const setCheckedFact = (
   return true;
 };
 
+// p386 U18
+/** Options of {@link requestAnimationAction}. */
+export type RequestAnimationActionOptions = {
+  /** Seconds of the instance's animation clock the request waits for the graph to take it: its
+   * trigger is set again at each evaluation until an AnimState naming the action starts (default
+   * 0: the next evaluation only). Paused or hidden, the wait waits. */
+  wait?: number;
+  /** The instance's world (default the engine's). */
+  world?: ECSWorld;
+};
+
+/** What `requestAnimationAction` warned of, by entity, name and problem: once each */
+const actionWarnings = new Set<string>();
+
+const warnActionOnce = (entityId: number, name: string, problem: string) => {
+  const key = `${entityId}:${name}:${problem}`;
+  if (actionWarnings.has(key)) return;
+  actionWarnings.add(key);
+  lwarn(`requestAnimationAction: entity ${entityId}, action "${name}": ${problem}.`);
+};
+
+/**
+ * Asks the graph driving an instance to play an action (an AnimState's `action`: a shot, an
+ * interact, a pick-up). Its `TRIGGER` Fact is set at the next evaluation, and while the request
+ * waits at each one after, so the graph's rows take it when they allow it (the stance, standing
+ * still, not mid-shot). The channel `animation.action` tells its `START` when an AnimState naming
+ * it becomes its layer's current one, then its `END` or `CUT`; a request not taken within its
+ * `wait`, `REFUSED`. A request of an action already waiting replaces its wait. The animation never
+ * holds the body: a game that wants its character still holds its intent from `START`.
+ * @returns false (warned once per entity, name and problem) for an entity without a graph (one
+ *   still loading included), a name no AnimState names as its action, or a negative wait
+ * @example
+ * ```ts
+ * import { onEvent, getEventChannel } from 'aekasha';
+ * import { requestAnimationAction } from 'aekasha/animation';
+ *
+ * // A shot asked for during the draw's last frames still plays
+ * requestAnimationAction(playerId, 'fire', { wait: 0.2 });
+ * onEvent(
+ *   getEventChannel('animation.action'),
+ *   (event) => {
+ *     if (event.action === 'fire' && event.type === 'REFUSED') showDryClick();
+ *   },
+ *   { entityId: playerId }
+ * );
+ * ```
+ */
+export const requestAnimationAction = (
+  entityId: number,
+  name: string,
+  opts: RequestAnimationActionOptions = {}
+): boolean => {
+  const instance = (opts.world ?? getECSWorld()).getComponent(
+    entityId,
+    ComponentType.ANIMATION
+  )?.graph;
+  if (!instance) {
+    warnActionOnce(entityId, name, 'no animation graph drives the entity');
+    return false;
+  }
+  const index = instance.graph.actions.indexOf(name);
+  if (index < 0) {
+    warnActionOnce(entityId, name, 'no AnimState of its graph plays it (`action`)');
+    return false;
+  }
+  const wait = opts.wait ?? 0;
+  if (!(wait >= 0)) {
+    warnActionOnce(entityId, name, `a wait is 0 or more seconds, not ${wait}`);
+    return false;
+  }
+  if (!(instance.actionWaits[index] >= 0)) instance.actionsWaiting++;
+  instance.actionWaits[index] = wait;
+  return true;
+};
+
+/**
+ * An animation graph of the gathered data by its id (an `*.animGraph.json`'s), as
+ * {@link setAnimationGraphAsync} finds an id: listed by the loading scene (while its code and hooks
+ * run), else by the current one. The same object on every call, so a graph derived from it can be
+ * cached by it.
+ * @returns the definition, or undefined when the scene doesn't list the id (its `animGraphs`, or
+ *   a character's `animation`)
+ * @example
+ * ```ts
+ * import { getSceneAnimGraph, setAnimationGraphAsync } from 'aekasha/animation';
+ *
+ * // The JSON's graph with a slower walk, for one character
+ * const graph = getSceneAnimGraph('walkRun');
+ * if (graph) {
+ *   const slow = { ...graph, layers: graph.layers.map((layer) => ({ ...layer })) };
+ *   await setAnimationGraphAsync(entityId, slow, { clipSets: { base: 'walkRunBase' } });
+ * }
+ * ```
+ */
+export const getSceneAnimGraph = (id: string): AnimGraphDef | undefined => {
+  const graph = findSceneAnimGraph(id);
+  return typeof graph === 'string' ? undefined : graph;
+};
+
 /**
  * The current AnimState of a layer of the graph driving an instance: the one it's in or fading
  * into.
@@ -466,10 +581,206 @@ export const getAnimState = (
   entityId: number,
   layer: string,
   world?: ECSWorld
-): string | undefined => {
+): string | undefined => findTopState(entityId, layer, world)?.state.name;
+
+/** A layer's current AnimState (compiled) and the instance's graph, undefined for none */
+const findTopState = (entityId: number, layer: string, world: ECSWorld | undefined) => {
   const instance = (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION)?.graph;
   const layerInstance = instance?.layers.find((candidate) => candidate.layer.name === layer);
-  if (!layerInstance || layerInstance.activeCount === 0) return undefined;
+  if (!instance || !layerInstance || layerInstance.activeCount === 0) return undefined;
   const top = layerInstance.activeStates[layerInstance.activeCount - 1];
-  return layerInstance.layer.states[top].name;
+  return { instance, state: layerInstance.layer.states[top] };
+};
+
+/**
+ * Which part of a Phrase a layer of the graph driving an instance is in, where
+ * {@link getAnimState} gives the Phrase's name throughout: its current AnimState's (the one it's
+ * in or fading into).
+ * @returns `start:<slot>` or `stop:<slot>` (the clip slot of the start or stop playing), `loop`;
+ *   null when the AnimState isn't a Phrase; undefined for an entity without a graph or a layer the
+ *   graph lacks
+ * @example
+ * ```ts
+ * import { getAnimState, getAnimStatePart } from 'aekasha/animation';
+ *
+ * // 'move · start:walkStart90L', 'move · loop', 'idle'
+ * const part = getAnimStatePart(entityId, 'base');
+ * const shown = part ? `${getAnimState(entityId, 'base')} · ${part}` : getAnimState(entityId, 'base');
+ * ```
+ */
+export const getAnimStatePart = (
+  entityId: number,
+  layer: string,
+  world?: ECSWorld
+): string | null | undefined => {
+  const found = findTopState(entityId, layer, world);
+  if (!found) return undefined;
+  const { part, slots } = found.state;
+  if (part === null || part === 'loop') return part;
+  return `${part.slice(0, part.indexOf(':'))}:${found.instance.graph.slots[slots[0]]}`;
+};
+
+/**
+ * The drift of the graph driving an instance: its visual's yaw less its root's (a character's
+ * body's, as shown), as its AnimStates' `yaw` (`BODY`, `HOLD`, `CLIP`) and the graph's `drift`
+ * left it at its last evaluation; the condition built-in `yawDrift`.
+ * @returns radians, positive left (0 for a graph whose AnimStates all follow the body); undefined
+ *   for an entity without a graph
+ * @example
+ * ```ts
+ * import { getAnimYawDrift } from 'aekasha/animation';
+ *
+ * const drift = getAnimYawDrift(entityId) ?? 0;
+ * const shown = `${Math.abs((drift * 180) / Math.PI).toFixed(0)}° ${drift < 0 ? 'right' : 'left'}`;
+ * ```
+ */
+export const getAnimYawDrift = (entityId: number, world?: ECSWorld): number | undefined =>
+  (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION)?.graph?.drift[DRIFT.YAW];
+
+/**
+ * How far the graph driving an instance tilts its visual from its root (a character's body), as
+ * its AnimStates' `tilt` (`UPRIGHT`, `GROUND`) and the blends into and out of them left it at its
+ * last evaluation: a get-up held upright while the body lies, a slide laid on its slope.
+ * @returns radians, 0 to π (0 for a graph whose AnimStates all tilt with the body); undefined for
+ *   an entity without a graph
+ * @example
+ * ```ts
+ * import { getAnimTilt } from 'aekasha/animation';
+ *
+ * const tilt = getAnimTilt(entityId) ?? 0;
+ * const shown = `tilt ${((tilt * 180) / Math.PI).toFixed(0)}°`;
+ * ```
+ */
+export const getAnimTilt = (entityId: number, world?: ECSWorld): number | undefined => {
+  const data = (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION);
+  if (!data?.graph) return undefined;
+  const w = data.presentation?.values[PRESENTATION.TILT_W] ?? 1;
+  return 2 * Math.acos(Math.min(1, Math.abs(w)));
+};
+
+/**
+ * How firmly the graph driving an instance holds a foot where it planted (its `FOOT_LOCK`
+ * modifier, the first when it has several), as its last evaluation left it: 1 while held, falling
+ * to 0 over the modifier's `blendTime` as it lets go (its contact over, or the pose's foot past
+ * `maxDistance`), 0 free or at the modifier's weight 0.
+ * @param foot the rig's `LEFT_FOOT` or `RIGHT_FOOT` role's
+ * @returns 0 to 1; undefined for an entity without a graph or a graph without a `FOOT_LOCK`
+ * @example
+ * ```ts
+ * import { getAnimFootLock } from 'aekasha/animation';
+ *
+ * const shown = (['LEFT', 'RIGHT'] as const)
+ *   .map((foot) => `${foot} ${(getAnimFootLock(entityId, foot) ?? 0) >= 1 ? 'held' : 'free'}`)
+ *   .join(' · ');
+ * ```
+ */
+export const getAnimFootLock = (
+  entityId: number,
+  foot: 'LEFT' | 'RIGHT',
+  world?: ECSWorld
+): number | undefined => {
+  const graph = (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION)?.graph;
+  if (!graph) return undefined;
+  for (const { modifier, values } of graph.modifiers) {
+    if (modifier.type !== ANIM_MODIFIER.FOOT_LOCK) continue;
+    const side = foot === 'LEFT' ? 0 : MODIFIER_VALUE.FOOT_SIDE;
+    return values[MODIFIER_VALUE.FOOT_LOCK + side];
+  }
+  return undefined;
+};
+
+// p386 U16
+/** An aim's angles, radians: what {@link getAimAngles} writes, an `AIM_YAW`'s `aimYaw` and an
+ * aim layer's `aimPitch`. */
+export type AimAngles = {
+  /** Against the body's facing, positive left (-π to π). */
+  yaw: number;
+  /** Against the visual's horizontal, positive up (-π/2 to π/2). */
+  pitch: number;
+};
+
+/** {@link getAimAngles}' options. */
+export type GetAimAnglesOptions = {
+  /** The bone aimed from by role, through the instance's graph's roles, else its import's rig's
+   * (default `SPINE_3`, the chest: what an `AIM_YAW` turns). */
+  role?: keyof BoneRoleMap;
+  /** The bone aimed from by name, or by index (no lookup); over `role`. */
+  bone?: number | string;
+  /** The ECS world (default the current one). */
+  world?: ECSWorld;
+};
+
+/** The default bone an aim is taken from */
+const AIM_ROLE = 'SPINE_3';
+
+/**
+ * The aim from a bone of an animated instance to a point in the world, as an `AIM_YAW` and an aim
+ * layer read it: the yaw against the body's facing (the visual's yaw and the drift, so the
+ * modifier's taking the drift out again lands on the point whatever the visual lags) and the pitch
+ * against the visual's horizontal (the rig's frame, its tilt in it), from the last shown pose. Set
+ * them as the graph's Facts each frame. The graph never turns the body: past the modifier's
+ * `maxAngle` the aim stops following, so turn the body toward it (a shooter faces its aim).
+ * @param target the point aimed at, in the world
+ * @param out written with the angles (left untouched on false)
+ * @returns false for an entity that isn't an animated instance, or a bone or role it lacks
+ * @remarks A frame behind: it reads the last shown pose and drift. The aim runs from the chest; a
+ * gun in a hand runs parallel to it, a hand's width beside, so it misses by that much at any
+ * distance. Allocates nothing: keep `out` and the options object.
+ * @example
+ * ```ts
+ * import { getAimAngles, setAnimationFact } from 'aekasha/animation';
+ *
+ * const aim = { yaw: 0, pitch: 0 };
+ * if (getAimAngles(entityId, target, aim)) {
+ *   setAnimationFact(entityId, 'aimYaw', aim.yaw);
+ *   setAnimationFact(entityId, 'aimPitch', aim.pitch);
+ * }
+ * ```
+ */
+export const getAimAngles = (
+  entityId: number,
+  target: Readonly<{ x: number; y: number; z: number }>,
+  out: AimAngles,
+  opts?: GetAimAnglesOptions
+): boolean => {
+  const data = (opts?.world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION);
+  if (!data) return false;
+  const { rig } = data;
+  const given = opts?.bone;
+  let bone: number;
+  if (typeof given === 'number') {
+    bone = Number.isInteger(given) && given < rig.names.length ? given : -1;
+  } else {
+    const name =
+      given ?? (data.graph?.roles ?? findSceneRigRoles(data.importId))?.[opts?.role ?? AIM_ROLE];
+    bone = name === undefined ? -1 : rig.names.indexOf(name);
+  }
+  if (bone < 0) return false;
+  const { skinFrame } = data;
+  skinFrame.updateWorldMatrix(true, false);
+  const e = skinFrame.matrixWorld.elements;
+  // The bone's place in the rig's frame, then in the world
+  const m = data.worldMatrices;
+  const o = bone * 16;
+  const bx = m[o + 12];
+  const by = m[o + 13];
+  const bz = m[o + 14];
+  const dx = target.x - (e[0] * bx + e[4] * by + e[8] * bz + e[12]);
+  const dy = target.y - (e[1] * bx + e[5] * by + e[9] * bz + e[13]);
+  const dz = target.z - (e[2] * bx + e[6] * by + e[10] * bz + e[14]);
+  // Back into the rig's frame: the frame is a rotation and a uniform scale, whose transpose turns
+  // the direction back (scaled, which the angles don't see)
+  const rx = e[0] * dx + e[1] * dy + e[2] * dz;
+  const ry = e[4] * dx + e[5] * dy + e[6] * dz;
+  const rz = e[8] * dx + e[9] * dy + e[10] * dz;
+  const flat = Math.sqrt(rx * rx + rz * rz);
+  let yaw = flat > 0 ? Math.atan2(rx, rz) : 0;
+  // The presentation (the mount, the drift, the tilt) places a skinned instance's frame, its first
+  // skinned mesh, in the root: the drift added back is the body's facing. Drawn at its root, the
+  // frame is the body's already.
+  if (data.skinFrame !== data.root) yaw += data.graph?.drift[DRIFT.YAW] ?? 0;
+  yaw -= 2 * Math.PI * Math.floor((yaw + Math.PI) / (2 * Math.PI));
+  out.yaw = yaw;
+  out.pitch = flat > 0 || ry !== 0 ? Math.atan2(ry, flat) : 0;
+  return true;
 };

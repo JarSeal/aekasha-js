@@ -8,6 +8,7 @@ import path from 'path';
 import { writeFileIfChanged } from '../files';
 import { GENERATED_DIR } from '../paths';
 import { APP_ENTRY, type SbpProfile } from '../sbp/config';
+import type { SceneAnimGraphDef, SceneClipSetDef, SceneRigDef } from '../../src/_engine/schemas';
 
 /** The generated JSON's file name, in every output folder */
 export const GENERATED_APP_DATA_FILENAME = 'generatedAppData.json';
@@ -157,12 +158,57 @@ const listIds = (list: unknown) =>
 const pick = (record: Record<string, string>, ids: Set<string>) =>
   Object.fromEntries(Object.entries(record).filter(([id]) => ids.has(id)));
 
+/** The animation tables' sections, each a scene's list of ids and the data's table by id */
+const ANIMATION_TABLES = ['animGraphs', 'clipSets', 'rigs'] as const;
+
+/** The gathered data's animation tables (p385 Phase 5) */
+export type AnimationTables = {
+  animGraphs?: Record<string, SceneAnimGraphDef>;
+  clipSets?: Record<string, SceneClipSetDef>;
+  rigs?: Record<string, SceneRigDef>;
+};
+
+/**
+ * The animation tables of the data holding `scenes` (resolved by the scene pass): each graph, clip
+ * set and rig a scene lists, once, from `tables` (the registries, or an app's tables for an embed
+ * profile's). A scene's data lists the ids; the definitions are in the data once, however many
+ * scenes use them (every scene's data is in the first download). A section no scene lists is left
+ * out.
+ * @internal
+ * @param opts.prepare each definition as the data holds it (the registries': the animation pass's
+ *   `toSceneData`)
+ */
+export const selectAnimationTables = (opts: {
+  scenes: Record<string, unknown>;
+  tables: AnimationTables;
+  prepare?: <T extends SceneAnimGraphDef | SceneClipSetDef | SceneRigDef>(def: T) => T;
+}): AnimationTables => {
+  const result: Record<string, Record<string, unknown>> = {};
+  for (const section of ANIMATION_TABLES) {
+    const table = opts.tables[section];
+    const ids = new Set(
+      Object.values(opts.scenes).flatMap(
+        (scene) => ((scene as Record<string, unknown>)[section] as string[] | undefined) ?? []
+      )
+    );
+    if (!table || !ids.size) continue;
+    const picked: Record<string, unknown> = {};
+    for (const id of [...ids].sort()) {
+      const def = table[id];
+      if (def) picked[id] = opts.prepare ? opts.prepare(def) : def;
+    }
+    result[section] = picked;
+  }
+  return result as AnimationTables;
+};
+
 /**
  * An embed profile's data: its scenes (in the profile's order, so its first is
  * `mountAekasha`'s default `sceneId`), their scene files, and the TSL material and PostFX files
- * those scenes list and the generators their procedural sets name, and the app's input maps.
- * `{ scenes, appInputMaps? }` in every mode, as a production build has it: the dev registries are
- * for the debugger's asset lists, which an embed doesn't have.
+ * those scenes list and the generators their procedural sets name, the app's input maps, and the
+ * animation graphs, clip sets and rigs its scenes list (`selectAnimationTables`). `{ scenes,
+ * appInputMaps?, animGraphs?, clipSets?, rigs? }` in every mode, as a production build has it: the
+ * dev registries are for the debugger's asset lists, which an embed doesn't have.
  * @param opts.app the app's output (the resolved scenes and every loader)
  * @param opts.debugSceneIds the scenes marked `isDebugScene` (a production build leaves them out)
  * @returns the output, or the problems (a scene that isn't in the data, a debug scene)
@@ -207,7 +253,11 @@ export const selectProfileOutput = (opts: {
   const { appInputMaps } = app.json;
   return {
     output: {
-      json: appInputMaps ? { scenes, appInputMaps } : { scenes },
+      json: {
+        scenes,
+        ...(appInputMaps ? { appInputMaps } : {}),
+        ...selectAnimationTables({ scenes, tables: app.json as AnimationTables }),
+      },
       loaders: {
         scenes: pick(app.loaders.scenes, new Set(Object.keys(scenes))),
         tslMaterials: pick(app.loaders.tslMaterials, materialIds),

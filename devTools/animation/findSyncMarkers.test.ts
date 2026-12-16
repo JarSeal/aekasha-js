@@ -1,6 +1,13 @@
 import { Document, Logger, type Node } from '@gltf-transform/core';
 import { describe, expect, it } from 'vitest';
-import { findFootPlants, findSyncMarkers, toFootNotifies } from './findSyncMarkers';
+import {
+  FOOT_ROLES,
+  findFootContacts,
+  findFootPlants,
+  findSyncMarkers,
+  toFootContacts,
+  toFootNotifies,
+} from './findSyncMarkers';
 
 const KEY_RATE = 30;
 
@@ -73,7 +80,33 @@ describe('findSyncMarkers', () => {
           { name: 'footL', time: 0 },
           { name: 'footR', time: 0.5 },
         ],
+        // Each down until the frame before its swing
+        contacts: [
+          { name: 'footL', start: 0, end: 0.483 },
+          { name: 'footR', start: 0.5, end: 0.983 },
+        ],
       },
+    ]);
+  });
+
+  it("a loop's contact running on past its end ends before it starts; an idle's is the whole clip", () => {
+    const { doc, footL, footR, addClip } = createFeet();
+    addClip('Walk_Loop', 1, [
+      [footL, stepping(0.8, 1)],
+      [footR, stepping(0.3, -1)],
+    ]);
+    addClip('Idle_Loop', 1, [
+      [footL, () => [0.1, 0, 0]],
+      [footR, () => [-0.1, 0, 0]],
+    ]);
+    const [walk, idle] = findSyncMarkers(doc, { footL: 'foot_l', footR: 'foot_r' });
+    expect(walk.contacts).toEqual([
+      { name: 'footR', start: 0.3, end: 0.783 },
+      { name: 'footL', start: 0.8, end: 0.283 },
+    ]);
+    expect(idle.contacts).toEqual([
+      { name: 'footL', start: 0, end: 1 },
+      { name: 'footR', start: 0, end: 1 },
     ]);
   });
 
@@ -97,7 +130,17 @@ describe('findSyncMarkers', () => {
       { name: 'footL', time: 0 },
       { name: 'footR', time: 0.3 },
     ]);
+    // Both feet's contacts, standing ones too: down throughout, and the right from its landing
+    expect(stop.contacts).toEqual([
+      { name: 'footL', start: 0, end: 1 },
+      { name: 'footR', start: 0.3, end: 1 },
+    ]);
     expect(start.markers).toEqual([{ name: 'footL', time: 0.7 }]);
+    expect(start.contacts).toEqual([
+      { name: 'footL', start: 0, end: 0.367 },
+      { name: 'footR', start: 0, end: 1 },
+      { name: 'footL', start: 0.7, end: 1 },
+    ]);
     expect(idle.markers).toEqual([]);
   });
 
@@ -115,6 +158,17 @@ describe('findSyncMarkers', () => {
     const xs = [0, 0, 0.02, 0.02, 0.02, 0.5, 0.8, 1, 1];
     const ground = Float64Array.from(xs.flatMap((x) => [x, 0]));
     expect(findFootPlants({ heights, speeds, ground, travel: [0, 0] }, false)).toEqual([0, 7]);
+    // Its contacts: the toe's joined to the heel's, within the gap; past it, one of its own
+    const track = { heights, speeds, ground, travel: [0, 0] as [number, number] };
+    expect(findFootContacts(track, false, 6)).toEqual([
+      [0, 4],
+      [7, 8],
+    ]);
+    expect(findFootContacts(track, false, 1)).toEqual([
+      [0, 1],
+      [3, 4],
+      [7, 8],
+    ]);
   });
 
   it("the plants as notifies, each at its foot's bone", () => {
@@ -125,6 +179,15 @@ describe('findSyncMarkers', () => {
     expect(toFootNotifies(markers, { footL: 'foot_l', footR: 'foot_r' })).toEqual([
       { name: 'footL', time: 0.1, bone: 'foot_l' },
       { name: 'footR', time: 0.6, bone: 'foot_r' },
+    ]);
+    // --roles: any rig with a role map
+    expect(toFootNotifies(markers, FOOT_ROLES).map(({ bone }) => bone)).toEqual([
+      'LEFT_FOOT',
+      'RIGHT_FOOT',
+    ]);
+    // --contacts --roles
+    expect(toFootContacts([{ name: 'footR', start: 0.6, end: 0.1 }], FOOT_ROLES)).toEqual([
+      { foot: 'RIGHT_FOOT', start: 0.6, end: 0.1 },
     ]);
   });
 

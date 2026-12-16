@@ -4,7 +4,7 @@
   "sceneFile": "./scenes/animationShowcase/animationShowcase.ts",
   "name": "Animation showcase",
   "backgroundColor": "#2b3440",
-  "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. In front, out of this overview, the animation graph's row: aekashaMannequin copies on one graph, animationShowcaseWalkRun.animGraph.json with its clips in animationShowcaseBase.clipSet.json (idle with its variants, a walk Phrase with its start and its stops by the planted foot, a run blending the walk, jog and sprint loops in step) driven by one scripted speed, switched by CROSSFADE, INERTIALIZE and FROZEN, a crossfade unsynced, and a tired clip set swapped in and out; and a character from this file's characters on the same graph by its animation, running the script's speed on a circle behind the row (its graph's speed its body's). Then, front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. Keys 1-9 move the camera to a row (1 the graph's), 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
+  "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. In front, out of this overview, the humanoid locomotion row: the toolkit's humanoidLocomotion graph on the Ækasha mannequin and the MPFB human, two characters from this file's characters run by a script on the physics steps through the eight directions with the facing held (a star of legs at the walk ring's, the jog ring's and the sprint's speeds), a dash past the sprint and a step under the walk; then the starts, stops, pivots and turns in place; then the jumps (standing, at a walk, a jog and the sprint's speed), a walk off a ledge, drops from 1, 3 and 5.5 m standing and at a jog (a dip, a hard landing or a roll, a tumble and its get-up) and a slide down a 48° ramp (the ledges and ramps at the copies' outer sides), each labelled with its AnimState, its tilt and its leg; their stance on the graph's upper layers changing every 12 s (unarmed 21 s), unarmed, pistol (its draw and holster moving the toolkit's pistol between the rigs' holsterR and weaponR sockets on the grip notifies), a two-hand carry (a crate at carryFront) and a one-hand carry (a lantern box at carryR, the free arm the legs'), round again (the stance Fact, the clip sets humanoidPistol, humanoidCarry and humanoidCarryOneHand and their Mpfb copies; ?animationShowcaseArmed=true from the pistol, ?animationShowcaseStance=PISTOL (or another stance) one stance held); armed, each aims at a red sphere sweeping round it 4 m out, 70° either way and from 18° down to 42° up, its aimYaw and aimPitch Facts from getAimAngles at its right hand (the graph's aim layer and AIM_YAW). Each stance turn requests the graph's actions on the clock (requestAnimationAction, its label's line the last animation.action event): unarmed (21 s) interact, yes, no, take, a throw letting go of a ball, interactLow and a dance stopped by stopAction; with the pistol shots, a reload and an interact; under the crate an interact refused; with the lantern a yes; the carries got by their pick-ups (the crate and the lantern on the floor ahead, into the hands at grip, the stance set there) and left by their put-downs (back on the floor at release), refused or cut on the moving legs (the stance then set straight); ?animationShowcaseLegs=hold keeps the bodies standing so every action plays, ?animationShowcaseClock=<s> starts the stance and action clock there. On the same clock each stance turn lands hits on the copies (the graph's additive hit layer): on the chest, the head, the stomach and the shoulders, from every side, over the gestures, the aim, the shots and the carried items, some over one another, each marked for 0.3 s by an orange dart on the side it comes from (hitYaw from getAimAngles to it); and each copy's exertion rises while it sprints and falls over 8 s after, deepening its breath (?animationShowcaseExertion=<0-1> holds it). Behind it, the animation graph's row: aekashaMannequin copies on one graph, animationShowcaseWalkRun.animGraph.json with its clips in animationShowcaseBase.clipSet.json (idle with its variants, a walk Phrase with its start and its stops by the planted foot, a run blending the walk, jog and sprint loops in step) driven by one scripted speed, switched by CROSSFADE, INERTIALIZE and FROZEN, a crossfade unsynced, and a tired clip set swapped in and out; and a character from this file's characters on the same graph by its animation, running the script's speed on a circle behind the row (its graph's speed its body's). Then, front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. Keys 1-9 and - move the camera to a row (1 the locomotion row, 2 the graph's), 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
   "cameras": [
     {
       "camProps": {
@@ -20,7 +20,7 @@
         "appId": "animationShowcaseCamera",
         "debugData": {
           "name": "Animation showcase camera",
-          "description": "The overview; keys 1-9 move it to a row's preset, 0 back here."
+          "description": "The overview; keys 1-9 and - move it to a row's preset, 0 back here."
         }
       }
     }
@@ -63,7 +63,8 @@
     "mpfbHuman",
     "mpfbHumanClips",
     "mpfbHumanGapClips",
-    "horse"
+    "horse",
+    "pistol"
   ],
   "fonts": ["plexSans"],
   "inputMaps": ["animationShowcaseKeys"],
@@ -71,12 +72,88 @@
     {
       "id": "animationShowcaseGroundGeo",
       "type": "BOX",
-      "params": { "width": 90, "height": 0.2, "depth": 100 }
+      "params": { "width": 90, "height": 0.2, "depth": 125 }
+    },
+    {
+      "id": "animationShowcaseLedgeGeo",
+      "type": "BOX",
+      "params": { "width": 3, "height": 1.5, "depth": 3 }
+    },
+    {
+      "id": "animationShowcaseRampGeo",
+      "type": "BOX",
+      "params": { "width": 4.0369, "height": 1, "depth": 3 }
+    },
+    {
+      "id": "animationShowcaseRampTopGeo",
+      "type": "BOX",
+      "params": { "width": 0.5, "height": 3, "depth": 3 }
+    },
+    {
+      "id": "animationShowcaseHillSlopeGeo",
+      "type": "BOX",
+      "params": { "width": 1.893, "height": 0.5, "depth": 2 }
+    },
+    {
+      "id": "animationShowcaseHillTopGeo",
+      "type": "BOX",
+      "params": { "width": 1.2, "height": 0.8, "depth": 2 }
+    },
+    {
+      "id": "animationShowcaseHillStep1Geo",
+      "type": "BOX",
+      "params": { "width": 0.4, "height": 0.6, "depth": 2 }
+    },
+    {
+      "id": "animationShowcaseHillStep2Geo",
+      "type": "BOX",
+      "params": { "width": 0.4, "height": 0.4, "depth": 2 }
+    },
+    {
+      "id": "animationShowcaseHillStep3Geo",
+      "type": "BOX",
+      "params": { "width": 0.4, "height": 0.2, "depth": 2 }
+    },
+    {
+      "id": "animationShowcaseRoofGeo",
+      "type": "BOX",
+      "params": { "width": 1.5, "height": 0.15, "depth": 1.3 }
+    },
+    {
+      "id": "animationShowcaseRoofWallGeo",
+      "type": "BOX",
+      "params": { "width": 1.5, "height": 1.6, "depth": 0.2 }
+    },
+    {
+      "id": "animationShowcaseCrateGeo",
+      "type": "BOX",
+      "params": { "width": 0.38, "height": 0.3, "depth": 0.32 }
+    },
+    {
+      "id": "animationShowcaseLanternGeo",
+      "type": "BOX",
+      "params": { "width": 0.12, "height": 0.2, "depth": 0.12 }
+    },
+    {
+      "id": "animationShowcaseTargetGeo",
+      "type": "SPHERE",
+      "params": { "radius": 0.08, "widthSegments": 16, "heightSegments": 8 }
+    },
+    {
+      "id": "animationShowcaseBallGeo",
+      "type": "SPHERE",
+      "params": { "radius": 0.06, "widthSegments": 12, "heightSegments": 8 }
+    },
+    {
+      "id": "animationShowcaseDartGeo",
+      "type": "BOX",
+      "params": { "width": 0.04, "height": 0.04, "depth": 0.4 }
     }
   ],
   "materials": [
     "triplanarGrid",
     "animationShowcaseVertexColors",
+    "animationShowcaseSkin",
     {
       "id": "animationShowcaseMannequin",
       "type": "STANDARD",
@@ -88,14 +165,34 @@
       "params": { "color": "#8fb3c9", "roughness": 0.7 }
     },
     {
-      "id": "animationShowcaseSkin",
-      "type": "STANDARD",
-      "params": { "color": "#d2a183", "roughness": 0.8 }
-    },
-    {
       "id": "animationShowcaseHorse",
       "type": "STANDARD",
       "params": { "color": "#8a5a3c", "roughness": 0.85 }
+    },
+    {
+      "id": "animationShowcaseCrate",
+      "type": "STANDARD",
+      "params": { "color": "#9c6b3c", "roughness": 0.8 }
+    },
+    {
+      "id": "animationShowcaseLantern",
+      "type": "STANDARD",
+      "params": { "color": "#e8c15a", "roughness": 0.5 }
+    },
+    {
+      "id": "animationShowcaseTarget",
+      "type": "STANDARD",
+      "params": { "color": "#e0473a", "roughness": 0.4 }
+    },
+    {
+      "id": "animationShowcaseBall",
+      "type": "STANDARD",
+      "params": { "color": "#e8e4dc", "roughness": 0.6 }
+    },
+    {
+      "id": "animationShowcaseDart",
+      "type": "STANDARD",
+      "params": { "color": "#ff7a1a", "emissive": "#ff5a00", "roughness": 0.5 }
     }
   ],
   "meshes": [
@@ -105,18 +202,281 @@
         "geo": "animationShowcaseGroundGeo",
         "mat": "triplanarGrid",
         "receiveShadow": true,
-        "position": { "x": 0, "y": -0.1, "z": -35 }
+        "position": { "x": 0, "y": -0.1, "z": -22.5 }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseLedgeRight",
+        "geo": "animationShowcaseLedgeGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 12, "y": 0.75, "z": 20.5 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseRampRight",
+        "geo": "animationShowcaseRampGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 12.521, "y": 1.1654, "z": 24 },
+        "rotation": { "x": 0, "y": 0, "z": 0.837758 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseRampTopRight",
+        "geo": "animationShowcaseRampTopGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 13.75, "y": 1.5, "z": 24 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseLedgeLeft",
+        "geo": "animationShowcaseLedgeGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -12, "y": 0.75, "z": 20.5 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseRampLeft",
+        "geo": "animationShowcaseRampGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -12.521, "y": 1.1654, "z": 24 },
+        "rotation": { "x": 0, "y": 0, "z": -0.837758 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseRampTopLeft",
+        "geo": "animationShowcaseRampTopGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -13.75, "y": 1.5, "z": 24 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillSlopeRight",
+        "geo": "animationShowcaseHillSlopeGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 6.9635, "y": 0.1734, "z": 17 },
+        "rotation": { "x": 0, "y": 0, "z": 0.436332 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillTopRight",
+        "geo": "animationShowcaseHillTopGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 8.3156, "y": 0.4, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillStep1Right",
+        "geo": "animationShowcaseHillStep1Geo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 9.1156, "y": 0.3, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillStep2Right",
+        "geo": "animationShowcaseHillStep2Geo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 9.5156, "y": 0.2, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillStep3Right",
+        "geo": "animationShowcaseHillStep3Geo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 9.9156, "y": 0.1, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseRoofRight",
+        "geo": "animationShowcaseRoofGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 8.75, "y": 1.525, "z": 13.95 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseRoofWallRight",
+        "geo": "animationShowcaseRoofWallGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": 8.75, "y": 0.8, "z": 13.2 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillSlopeLeft",
+        "geo": "animationShowcaseHillSlopeGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -6.9635, "y": 0.1734, "z": 17 },
+        "rotation": { "x": 0, "y": 0, "z": -0.436332 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillTopLeft",
+        "geo": "animationShowcaseHillTopGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -8.3156, "y": 0.4, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillStep1Left",
+        "geo": "animationShowcaseHillStep1Geo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -9.1156, "y": 0.3, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillStep2Left",
+        "geo": "animationShowcaseHillStep2Geo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -9.5156, "y": 0.2, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseHillStep3Left",
+        "geo": "animationShowcaseHillStep3Geo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -9.9156, "y": 0.1, "z": 17 },
+        "physics": {
+          "body": { "rigidType": "FIXED", "userData": { "isStairs": true } },
+          "colliders": [{ "type": "BOX" }]
+        }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseRoofLeft",
+        "geo": "animationShowcaseRoofGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -8.75, "y": 1.525, "z": 13.95 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseRoofWallLeft",
+        "geo": "animationShowcaseRoofWallGeo",
+        "mat": "triplanarGrid",
+        "castShadow": true,
+        "receiveShadow": true,
+        "position": { "x": -8.75, "y": 0.8, "z": 13.2 },
+        "physics": { "colliders": [{ "type": "BOX" }] }
       }
     }
   ],
   "animGraphs": ["animationShowcaseWalkRun"],
-  "clipSets": ["animationShowcaseBase", "animationShowcaseTired"],
+  "clipSets": [
+    "animationShowcaseBase",
+    "animationShowcaseTired",
+    "humanoidPistol",
+    "humanoidPistolMpfb",
+    "humanoidCarry",
+    "humanoidCarryMpfb",
+    "humanoidCarryOneHand",
+    "humanoidCarryOneHandMpfb"
+  ],
   "physicsBodies": [
     {
       "id": "animationShowcaseRunnerGround",
       "name": "The JSON character's ground",
       "position": { "x": 6, "y": -0.1, "z": 5.5 },
       "colliders": [{ "type": "BOX", "hx": 2.5, "hy": 0.1, "hz": 2.5 }]
+    },
+    {
+      "id": "animationShowcaseLocomotionGround",
+      "name": "The locomotion row's ground",
+      "position": { "x": 0, "y": -0.1, "z": 25 },
+      "colliders": [{ "type": "BOX", "hx": 16, "hy": 0.1, "hz": 15 }]
     }
   ],
   "characters": [
@@ -124,6 +484,18 @@
       "id": "animationShowcaseRunner",
       "character": "animationShowcaseRunner",
       "position": { "x": 6, "y": 0.9, "z": 7 }
+    },
+    {
+      "id": "animationShowcaseLocomotion",
+      "character": "animationShowcaseLocomotion",
+      "position": { "x": -4, "y": 0.9, "z": 22 },
+      "rotation": { "x": 0, "y": -1.5707963267948966, "z": 0 }
+    },
+    {
+      "id": "animationShowcaseLocomotionMpfb",
+      "character": "animationShowcaseLocomotionMpfb",
+      "position": { "x": 4, "y": 0.9, "z": 22 },
+      "rotation": { "x": 0, "y": -1.5707963267948966, "z": 0 }
     }
   ]
 }

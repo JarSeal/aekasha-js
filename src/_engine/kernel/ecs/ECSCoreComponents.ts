@@ -16,7 +16,7 @@ import type { InstancedMeshSlotData } from '../../features/instancing/InstancedM
 import type { InstanceSetData } from '../../features/instancing/InstanceSetTypes';
 import type { MergeGroupData, MergeMemberData } from '../../features/merging/MergeTypes';
 import type { DecalData } from '../../features/decals/DecalTypes';
-import type { AnimationData } from '../../features/animation/AnimationTypes';
+import type { AnimationData, BoneSocketData } from '../../features/animation/AnimationTypes';
 
 /**
  * The engine's own component keys, whose values (`'CORE_…'`) the debug listings print. App and
@@ -88,6 +88,7 @@ export const ComponentType = {
   DECAL: 'CORE_DECAL', // runtime-only, set by createDecalEntityAsync
   // Skinned instances (p382 Phase 2) — see features/animation/
   ANIMATION: 'CORE_ANIMATION', // runtime-only, set by spawnImportedAsset with animation()
+  BONE_SOCKET: 'CORE_BONE_SOCKET', // runtime-only, set by attachToBone (p386 U11)
   // Debug
   DEBUG_DATA: 'CORE_DEBUG_DATA',
   DEBUG_LIGHT_HELPER: 'CORE_DEBUG_LIGHT_HELPER',
@@ -271,6 +272,9 @@ export interface CoreComponentData {
   /** A skinned import's spawned instance: its bones, skeletons, skinned meshes and pose
    * (`aekasha/animation`'s `animation()`, through `spawnImportedAsset`). Don't add it. */
   [ComponentType.ANIMATION]: AnimationData;
+  /** An entity following an animated instance's bone (`aekasha/animation`'s `attachToBone`): its
+   * pose written after the animation each frame. Don't add it. */
+  [ComponentType.BONE_SOCKET]: BoneSocketData;
   // Debug
   /** What the debug tools show for the entity ({@link EntityDebugData}); stored only in the debug
    * env and prod test mode. */

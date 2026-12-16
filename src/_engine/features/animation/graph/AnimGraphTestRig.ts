@@ -1,6 +1,7 @@
 // The generated character the graph's runtime tests share (`AnimGraphRuntime.test.ts`,
 // `ClipSets.test.ts`; p384 Phases 2-3): its rig and clips, an instance of it in a world, and the
-// clip lookup the tests set as the animation runtime's. Imported by tests only.
+// clip lookup the tests set as the animation runtime's; and a small humanoid with legs and a spine
+// for the pose modifiers' (`PoseModifiers.test.ts`, p385 L12). Imported by tests only.
 import * as THREE from 'three/webgpu';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
@@ -10,6 +11,7 @@ import { createAnimationPlayer } from '../AnimationPlayer';
 import { animationRuntime } from '../AnimationRuntime';
 import { trackAnimationInstance, type AnimationRuntime } from '../AnimationSystem';
 import type { AnimationData } from '../AnimationTypes';
+import type { BoneRoleMap } from './AnimGraphTypes';
 import { CLIP_INTERPOLATION, CLIP_TRACK_PATH, writeClipBuffer } from '../ClipFormat';
 
 /**
@@ -51,10 +53,64 @@ export const ARM = 2;
  */
 export const LEG = 3;
 
+/** A clip moving the root on the ground plane (0.5 s to +x 1 m, then 0.5 s to +z 1 m: 2 m in 1 s,
+ * at its rest height) and turning it a quarter left about y, with the leg turning 0-90° */
+const striding = (name: string) => ({
+  name,
+  buffer: writeClipBuffer([
+    {
+      target: 0,
+      path: CLIP_TRACK_PATH.TRANSLATION,
+      interpolation: CLIP_INTERPOLATION.LINEAR,
+      times: Float32Array.of(0, 0.5, 1),
+      values: Float32Array.of(0, 1, 0, 1, 1, 0, 1, 1, 1),
+    },
+    {
+      target: 0,
+      path: CLIP_TRACK_PATH.ROTATION,
+      interpolation: CLIP_INTERPOLATION.LINEAR,
+      times: Float32Array.of(0, 1),
+      values: Float32Array.of(...turn(0, [0, 1, 0]), ...turn(90, [0, 1, 0])),
+    },
+    {
+      target: LEG,
+      path: CLIP_TRACK_PATH.ROTATION,
+      interpolation: CLIP_INTERPOLATION.LINEAR,
+      times: Float32Array.of(0, 1),
+      values: Float32Array.of(...turn(0), ...turn(90)),
+    },
+  ]),
+});
+
+/** A clip moving the root along +x on the ground plane at its rest height: `xs` its x at
+ * `times`' keys (seconds), the leg turning 0-90° over its duration */
+const travelling = (name: string, times: readonly number[], xs: readonly number[]) => ({
+  name,
+  buffer: writeClipBuffer([
+    {
+      target: 0,
+      path: CLIP_TRACK_PATH.TRANSLATION,
+      interpolation: CLIP_INTERPOLATION.LINEAR,
+      times: Float32Array.from(times),
+      values: Float32Array.from(xs.flatMap((x) => [x, 1, 0])),
+    },
+    {
+      target: LEG,
+      path: CLIP_TRACK_PATH.ROTATION,
+      interpolation: CLIP_INTERPOLATION.LINEAR,
+      times: Float32Array.of(times[0], times[times.length - 1]),
+      values: Float32Array.of(...turn(0), ...turn(90)),
+    },
+  ]),
+});
+
 /**
  * root → spine → arm, and a leg off the root. Each clip turns one bone, so the pose tells which
  * clip played and where: `walk` the leg 0-90° in 1 s, `run` in 0.5 s, `idle` the leg -10° held,
- * `jump` the spine 0-60° once in 1 s, `wave` the arm 45° held, `lean` the spine 20° held.
+ * `jump` the spine 0-60° once in 1 s, `wave` the arm 45° held, `lean` the spine 20° held. `stride`
+ * has root motion: the walk's leg, and the root 2 m along the ground in 1 s turning 90° left;
+ * `halt` (a stop) the root 1 m along +x in 0.5 s, then still to 1 s; `pivot` 1 m along +x in 0.5 s
+ * and back to its start at 1 s (its turning point at 0.5 s, 1 m of path).
  * @internal
  */
 export const GRAPH_TEST_CHARACTER: TransferableAnimation = {
@@ -81,6 +137,9 @@ export const GRAPH_TEST_CHARACTER: TransferableAnimation = {
     turning('jump', SPINE, 0, 60),
     turning('wave', ARM, 45, 45),
     turning('lean', SPINE, 20, 20),
+    striding('stride'),
+    travelling('halt', [0, 0.5, 1], [0, 1, 1]),
+    travelling('pivot', [0, 0.5, 1], [0, 1, 0]),
   ],
   warnings: [],
 };
@@ -96,34 +155,189 @@ export const GRAPH_TEST_CLIPS = {
   jump: 'jump',
   wave: 'wave',
   lean: 'lean',
+  stride: 'stride',
+  halt: 'halt',
+  pivot: 'pivot',
 };
 
 /**
- * The animation runtime with the test character's clips as the import `character`'s.
+ * The test humanoid's bones by role (its names are its roles' in lower case).
+ * @internal
+ */
+export const HUMANOID_ROLES: BoneRoleMap = {
+  ROOT: 'root',
+  HIPS: 'hips',
+  SPINE_1: 'spine1',
+  SPINE_2: 'spine2',
+  SPINE_3: 'chest',
+  LEFT_UPPER_LEG: 'upperL',
+  LEFT_LOWER_LEG: 'lowerL',
+  LEFT_FOOT: 'footL',
+  RIGHT_UPPER_LEG: 'upperR',
+  RIGHT_LOWER_LEG: 'lowerR',
+  RIGHT_FOOT: 'footR',
+};
+
+/**
+ * The test humanoid's bones' indices, by name.
+ * @internal
+ */
+export const HUMANOID = {
+  root: 0,
+  hips: 1,
+  spine1: 2,
+  spine2: 3,
+  chest: 4,
+  upperL: 5,
+  lowerL: 6,
+  footL: 7,
+  upperR: 8,
+  lowerR: 9,
+  footR: 10,
+} as const;
+
+/** A rotation's track holding `degrees` about x on a bone for 1 s */
+const holding = (bone: number, degrees: number) => ({
+  target: bone,
+  path: CLIP_TRACK_PATH.ROTATION,
+  interpolation: CLIP_INTERPOLATION.LINEAR,
+  times: Float32Array.of(0, 1),
+  values: Float32Array.of(...turn(degrees, [1, 0, 0]), ...turn(degrees, [1, 0, 0])),
+});
+
+/**
+ * A humanoid (import `humanoid`), facing +z, y up, 1.1 m: root → hips (1 m up) → spine1 → spine2
+ * → chest (0.15 m apart), and each leg off the hips (0.1 m to its side, +x the left, 0.05 m down)
+ * → lower leg → foot, 0.45 m each. Its clip `walk` holds a stride for 1 s (the left foot forward,
+ * the right back, both knees bent) while its root goes 1 m forward (+z): 1 m/s; `sidestep` the same
+ * stride while its root goes 1 m left (+x) turning 90° left (a start at an angle's travel); `sink`
+ * the same stride with its root 0.2 m down, both feet under its ground (an air pose's hanging foot
+ * at a landing).
+ * @internal
+ */
+export const GRAPH_TEST_HUMANOID: TransferableAnimation = {
+  rig: {
+    names: Object.keys(HUMANOID),
+    nodeIndices: Int32Array.from(Object.values(HUMANOID), (bone) => bone + 1),
+    parents: Int16Array.of(-1, 0, 1, 2, 3, 1, 5, 6, 1, 8, 9),
+    restTRS: Float32Array.of(
+      ...[0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 1, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 0.15, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 0.15, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 0.15, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0.1, -0.05, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, -0.45, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, -0.45, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[-0.1, -0.05, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, -0.45, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, -0.45, 0, 0, 0, 0, 1, 1, 1, 1]
+    ),
+    morphOffsets: new Uint16Array(12),
+    restWeights: new Float32Array(0),
+  },
+  skins: [],
+  primitiveNodes: new Int16Array(0),
+  primitiveAnchors: new Int16Array(0),
+  clips: [
+    {
+      name: 'walk',
+      buffer: writeClipBuffer([
+        {
+          target: HUMANOID.root,
+          path: CLIP_TRACK_PATH.TRANSLATION,
+          interpolation: CLIP_INTERPOLATION.LINEAR,
+          times: Float32Array.of(0, 1),
+          values: Float32Array.of(0, 0, 0, 0, 0, 1),
+        },
+        holding(HUMANOID.upperL, -25),
+        holding(HUMANOID.lowerL, 15),
+        holding(HUMANOID.upperR, 20),
+        holding(HUMANOID.lowerR, 20),
+      ]),
+    },
+    {
+      name: 'sidestep',
+      buffer: writeClipBuffer([
+        {
+          target: HUMANOID.root,
+          path: CLIP_TRACK_PATH.TRANSLATION,
+          interpolation: CLIP_INTERPOLATION.LINEAR,
+          times: Float32Array.of(0, 1),
+          values: Float32Array.of(0, 0, 0, 1, 0, 0),
+        },
+        {
+          target: HUMANOID.root,
+          path: CLIP_TRACK_PATH.ROTATION,
+          interpolation: CLIP_INTERPOLATION.LINEAR,
+          times: Float32Array.of(0, 1),
+          values: Float32Array.of(...turn(0, [0, 1, 0]), ...turn(90, [0, 1, 0])),
+        },
+        holding(HUMANOID.upperL, -25),
+        holding(HUMANOID.lowerL, 15),
+        holding(HUMANOID.upperR, 20),
+        holding(HUMANOID.lowerR, 20),
+      ]),
+    },
+    {
+      name: 'sink',
+      buffer: writeClipBuffer([
+        {
+          target: HUMANOID.root,
+          path: CLIP_TRACK_PATH.TRANSLATION,
+          interpolation: CLIP_INTERPOLATION.LINEAR,
+          times: Float32Array.of(0, 1),
+          values: Float32Array.of(0, -0.2, 0, 0, -0.2, 0),
+        },
+        holding(HUMANOID.upperL, -25),
+        holding(HUMANOID.lowerL, 15),
+        holding(HUMANOID.upperR, 20),
+        holding(HUMANOID.lowerR, 20),
+      ]),
+    },
+  ],
+  warnings: [],
+};
+
+/** The test animations by import */
+const TEST_IMPORTS: Record<string, TransferableAnimation> = {
+  character: GRAPH_TEST_CHARACTER,
+  humanoid: GRAPH_TEST_HUMANOID,
+};
+
+/**
+ * The animation runtime with the test character's clips as the import `character`'s and the test
+ * humanoid's as `humanoid`'s.
  * @internal
  */
 export const graphTestRuntime: AnimationRuntime = {
   ...animationRuntime,
   findClip: (importId, name) => {
-    const clip = GRAPH_TEST_CHARACTER.clips.find((candidate) => candidate.name === name);
-    return importId === 'character' && clip ? { animation: GRAPH_TEST_CHARACTER, clip } : null;
+    const animation = TEST_IMPORTS[importId];
+    const clip = animation?.clips.find((candidate) => candidate.name === name);
+    return clip ? { animation, clip } : null;
   },
 };
 
 /**
- * An instance of the test character (import `character`) in `world`, tracked by its animation
- * system: on a new entity, or on `entityId`, its object the root (an import's group).
+ * An instance of the test character (import `character`, or `importId`'s: `humanoid`) in `world`,
+ * tracked by its animation system: on a new entity, or on `entityId`, its object the root (an
+ * import's group).
  * @internal
  */
-export const createGraphTestInstance = (world: ECSWorld, entityId?: number) => {
+export const createGraphTestInstance = (
+  world: ECSWorld,
+  entityId?: number,
+  importId: 'character' | 'humanoid' = 'character'
+) => {
   const id = entityId ?? world.createEntity();
   const existing =
     entityId === undefined ? undefined : world.getComponent(id, ComponentType.OBJECT3D);
   const root = (existing?.value as THREE.Group | undefined) ?? new THREE.Group();
-  const { rig } = GRAPH_TEST_CHARACTER;
+  const { rig } = TEST_IMPORTS[importId];
   const bones = rig.names.map(() => new THREE.Bone());
   const instance: AnimationData = {
-    importId: 'character',
+    importId,
     root,
     rig,
     bones,
@@ -131,7 +345,7 @@ export const createGraphTestInstance = (world: ECSWorld, entityId?: number) => {
     meshEntityIds: [],
     skinFrame: root,
     pose: rig.restTRS.slice(),
-    worldMatrices: new Float32Array(64),
+    worldMatrices: new Float32Array(rig.parents.length * 16),
     morphWeights: new Float32Array(0),
     morphMeshes: [],
     pieces: [],
@@ -140,6 +354,7 @@ export const createGraphTestInstance = (world: ECSWorld, entityId?: number) => {
     isSimulated: false,
     stepHistory: null,
     rootStepPose: new Float64Array(7),
+    restHeight: 0,
     player: createAnimationPlayer(),
   };
   viewBoneMatrices(bones, instance.worldMatrices);

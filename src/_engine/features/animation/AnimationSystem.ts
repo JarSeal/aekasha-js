@@ -3,7 +3,8 @@
 // presentation clock (physics' render clock, else the frame's delta) and poses the animated
 // instances through the animation runtime (Phase 3: the evaluator, `AnimationEvaluate.ts`, which
 // the instance spawn's lazy chunk sets before it makes the first instance); its step system
-// (Phase 4, E6) poses the simulated ones at `APP_PHYSICS_STEP` (`AnimationStep.ts`).
+// (Phase 4, E6) poses the simulated ones at `APP_PHYSICS_STEP` (`AnimationStep.ts`); its socket
+// system (p386 U11) places the entities attached to bones right after it (`BoneSockets.ts`).
 import type { ComponentHook, ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import type { FeatureContext } from '../../kernel/init/Features';
@@ -17,7 +18,7 @@ import {
   resetAnimationFrameCounts,
   startAnimationTiming,
 } from './AnimationStats';
-import type { AnimationData } from './AnimationTypes';
+import type { AnimationData, BoneSocketData } from './AnimationTypes';
 
 /**
  * A world's animation clock: its time and this frame's advance, in seconds. They count only
@@ -77,6 +78,94 @@ export const untrackAnimationInstance: ComponentHook = (entityId, world) => {
   data[index] = data[data.length - 1];
   entityIds.pop();
   data.pop();
+};
+
+// p386 U11
+/**
+ * A world's attachments (`BONE_SOCKET`), kept by its hooks as the instances are: each one's
+ * entity and data, at the same index.
+ * @internal
+ */
+export type BoneSocketList = { entityIds: number[]; data: BoneSocketData[] };
+
+const socketLists = new WeakMap<ECSWorld, BoneSocketList>();
+
+/**
+ * `world`'s attachments (made on first use).
+ * @internal
+ */
+export const getBoneSocketList = (world: ECSWorld): BoneSocketList => {
+  let list = socketLists.get(world);
+  if (!list) socketLists.set(world, (list = { entityIds: [], data: [] }));
+  return list;
+};
+
+/**
+ * Lists an attachment (the `BONE_SOCKET` add hook; a replaced component's data replaces it).
+ * @internal
+ */
+export const trackBoneSocket: ComponentHook = (entityId, world) => {
+  const data = world.getComponent(entityId, ComponentType.BONE_SOCKET);
+  if (!data) return;
+  const list = getBoneSocketList(world);
+  const index = list.entityIds.indexOf(entityId);
+  if (index >= 0) {
+    list.data[index] = data;
+    return;
+  }
+  list.entityIds.push(entityId);
+  list.data.push(data);
+};
+
+/**
+ * Unlists an attachment (the `BONE_SOCKET` remove and delete hooks), the last one moved into its
+ * place.
+ * @internal
+ */
+export const untrackBoneSocket: ComponentHook = (entityId, world) => {
+  const { entityIds, data } = getBoneSocketList(world);
+  const index = entityIds.indexOf(entityId);
+  if (index < 0) return;
+  entityIds[index] = entityIds[entityIds.length - 1];
+  data[index] = data[data.length - 1];
+  entityIds.pop();
+  data.pop();
+};
+
+/**
+ * Detaches what's attached to an instance's bones (its `ANIMATION` removed or its entity deleted):
+ * the entities stay where they were.
+ * @internal
+ */
+export const detachInstanceSockets = (instanceId: number, world: ECSWorld) => {
+  const { entityIds, data } = getBoneSocketList(world);
+  for (let i = entityIds.length - 1; i >= 0; i--) {
+    if (data[i].instanceId === instanceId) {
+      world.removeComponent(entityIds[i], ComponentType.BONE_SOCKET);
+    }
+  }
+};
+
+/** What places the attachments: `BoneSockets.ts`' writer, set by its first attach (the install
+ * can't import it: three's maths) */
+let socketWriter: ((world: ECSWorld, list: BoneSocketList) => void) | null = null;
+
+/**
+ * Sets the attachments' writer (`attachToBone`, before it adds the component).
+ * @internal
+ */
+export const setBoneSocketWriter = (writer: (world: ECSWorld, list: BoneSocketList) => void) => {
+  socketWriter = writer;
+};
+
+/**
+ * Places the world's attachments at their bones from this frame's pose, while it has some (the
+ * `BONE_SOCKET` system, right after the animation system).
+ * @internal
+ */
+export const boneSocketSystem = (world: ECSWorld) => {
+  const list = socketLists.get(world);
+  if (list?.entityIds.length) socketWriter?.(world, list);
 };
 
 /**
@@ -191,7 +280,8 @@ export const animationStepSystem = (world: ECSWorld, dt: number) => {
 };
 
 /**
- * Registers the animation system and its step system in every world (the feature's install).
+ * Registers the animation system, its socket system and its step system in every world (the
+ * feature's install).
  * @internal
  */
 export const installAnimationSystem = (ctx: FeatureContext) => {
@@ -201,6 +291,12 @@ export const installAnimationSystem = (ctx: FeatureContext) => {
       'animationSystem',
       animationSystem,
       APP_RENDER_SYNC_ORDER.ANIMATION
+    );
+    world.addSystem(
+      ECSSystemStage.APP_RENDER_SYNC,
+      'boneSocketSystem',
+      boneSocketSystem,
+      APP_RENDER_SYNC_ORDER.BONE_SOCKETS
     );
     world.addSystem(
       ECSSystemStage.APP_PHYSICS_STEP,

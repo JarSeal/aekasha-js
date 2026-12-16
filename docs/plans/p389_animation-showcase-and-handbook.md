@@ -1,8 +1,8 @@
 Status: draft | not-implemented (refined as the other plans land)
 Category: Animation, Hub
 Epic: p380_animation-epic.md
-Blocked by: p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md (what the showcase and the guides show); p383_animation-editor-view.md (the editor the guides use)
-Related: `hub/CLAUDE.md` (feature pages and `aek:covers`, Techniques pages), `hub/pages/techniques/blender-prop/guide.md` (the tutorial the rigging guide follows; its last line promises rigging and animation), `devTools/verify/CLAUDE.md` (`scenes.config.ts`)
+Blocked by: p383_animation-editor-view.md (the editor the guides use)
+Related: _DONE_p385_humanoid-locomotion-set.md (the locomotion graph the showcase and the guides show), _DONE_p386_upper-body-overlays.md (its upper body), `hub/CLAUDE.md` (feature pages and `aek:covers`, Techniques pages), `hub/pages/techniques/blender-prop/guide.md` (the tutorial the rigging guide follows; its last line promises rigging and animation), `devTools/verify/CLAUDE.md` (`scenes.config.ts`)
 
 # Animation Showcase and Handbook
 
@@ -19,7 +19,8 @@ and the Hub's Character example, which gets the mannequin and a switch to the ca
 - **`animationShowcase` finished** (`src/app/scenes/animationShowcase/`, started by p382): a row per
   topic (the models and their clips; the locomotion graph on a scripted path; the upper-body layers
   over each locomotion; landings from heights; the robot arm, the tentacle and the chest), camera
-  presets per row, its `scenes.config.ts` configurations and baselines, the Hub image.
+  presets per row, its `scenes.config.ts` configurations and baselines, the Hub image (today's is from
+  2026-12-10, before the locomotion row and its upper body: p386 U34).
 - **The Animation feature page** complete: concepts (with the names' table), the data assets, the
   API, the debug section, the editor, performance figures (p388).
 - **Techniques guides** (`hub/pages/techniques/<slug>/guide.md`, a new Animation group):
@@ -29,7 +30,14 @@ and the Hub's Character example, which gets the mannequin and a switch to the ca
      another rig (the notes below).
   3. Building a locomotion graph: Facts, layers, blend spaces, Phrases, Transition tables, sync
      markers, the clip set, on the toolkit's `humanoidLocomotion`.
-  4. Upper body over locomotion: masks, the mesh-space spine, aim offsets, stances.
+  4. Upper body over locomotion: masks, the mesh-space spine, aim offsets, stances. p386 Phase 6
+     wrote the reference for it on the Animation page (Additive layers, Actions, Aiming, Bones:
+     sockets and attachments, The upper body) and an app's walkthrough (the Armed character example,
+     `hub/pages/examples/armed-character/`), so the guide is what those leave out: making the clips
+     and a stance of your own from start to end (the rifle's eight slots, the aim's points placed by
+     measure, the sockets), linking them for the rest. The toolkit graph's aim offset is the pistol's in
+     every stance (`p990_follow-ups-from-done-plans.md`, Characters): fix it before the guide, or the
+     guide has to explain it.
   5. Debugging animation: the Character state window's section, the editor's sandbox, the freeze
      and step, the skeleton overlay, common failures (feet sliding, popping, a mesh outside the
      capsule) and their fixes.

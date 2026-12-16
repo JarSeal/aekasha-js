@@ -1,0 +1,3352 @@
+{
+  "$schema": "../../../../.schemas/animGraph.schema.json",
+  "name": "Humanoid locomotion",
+  "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters once the floor is over 0.8 m under the capsule (groundGap): a hop down a slope or off a step stays on the ground, its visual on the floor. Once a fall is under 0.15 s from the floor the body's floor ray sees (timeToGround), the air reaches for the ground (Jump_Land up to its contact by a phase match), or braces for a tumble (Tumble_Start, from the air pose into the log roll) when the speed it will land at is past the controller's tumble speed (impactSpeed, tumbleSpeed), so the tumble starts before the impact. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed, after a real flight only (the Var airborne: a hop's landing doesn't dip); under the upper layers, so a stance's chest and arms keep their pose in the model's space through it (a held pistol stays on its aim, the legs and the lower spine taking the landing); past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body (a log roll inside the capsule), and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). A crouch standing still plays Crouch_Enter at the body's crouchBlend (a phase match: the mesh crouches as fast as the capsule, and back if the crouch is let go), then the crouched idle, which holds its yaw and turns in place as idle does (Crouch_Turn90, Crouch_Turn180); standing up plays Crouch_Exit at 1 - crouchBlend (back into the crouch when a stand-up is blocked). Moving crouched is a 2D blend space like move's with the crouch ring and the crouched idle at its centre, crossed to and from move over 0.25 s by wantsCrouch (the crouch's way: isCrouching lasts until the body stands). The ground's AnimStates stand the visual on the floor the body's floor ray sees (height GROUND): the body's bounce over steps and its hops down slopes don't reach the visual. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual); an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing; a FOOT_LOCK holds a foot its clip has down (the sets' contacts) where it went down; and a FOOT_IK puts the feet on the floor (on the ground or hopping, not in the air AnimStates' flight, nor sliding, tumbling or getting up) (never under it: an air pose's hanging foot at a landing), the pelvis lowered as the legs need and the planted feet turned to the floor's slope. Over it, the upper layer plays the stance (the Fact stance: UNARMED, PISTOL, RIFLE, CARRY, CARRY_ONE_HAND) on the spine and above in the model's space (MESH: the chest keeps its direction while the hips turn with the legs), the lower spine taking 0.3 and 0.6 of it: from holstered (the layer off, not sampled) a stance's draw (pistolEquip, rifleEquip) into its idle, its holster back into holstered when the stance changes (a draw let go of before the hand takes the item goes straight back), the two-hand carry's idle (carryIdle) without either; a switch from one stance to another is the holster, then the draw. The layer's weight is the Var upperOn, which its AnimStates write (false in holstered), faded in and out over 0.25 s, and the full-body AnimStates (the hard landing, the roll, the slide, the tumble and its brace, the get-ups) fade it out (the Var fullBody, which every base AnimState writes). The upperOneHand layer, over it, plays the one-hand carry (CARRY_ONE_HAND, carryOneHandIdle) the same way without the left arm (the mask upperOneHand: the left shoulder down at 0), which swings with the legs. The aim layer, over them all, adds the pistol's aim: in pistolIdle (the Var aimOn; rifleIdle turns it on too, for an app's rifle: rifleAim blends that set's own three poses at -90°, 0° and 90°, against its own neutral) the library's three aim poses blended over the Fact aimPitch (radians, positive up; their barrels at -81.1°, 4.7° and 83.4°, the blend's points at -82.8°, 4.7° and 88.8°: a blend of the bones' rotations turns the barrel past the poses' own, 6.8 % above the neutral and 2 % below, so the barrel's pitch follows the Fact), added in the model's space against the neutral (the idle's first frame) on the upper body, faded in and out over 0.25 s and by the full-body gate; an AIM_YAW turns the spine toward the Fact aimYaw (radians, positive left, against the body's facing: the visual's lag taken out) by the aim layer's weight, less the idle barrel's 6.6° left, up to 90°. The app sets both (getAimAngles from a point) and turns the body toward its aim past that: the graph never turns the body, and the idle's turns in place follow the body. Its actions (requestAnimationAction, told on the channel animation.action) are TRIGGER Facts, each played by the AnimState that names it. On the upper layer, fire and reload from a gun's idle (pistolFire, pistolReload; rifleFire, rifleReload for an app's rifle set): a shot during a shot restarts it, a reload follows a shot, each goes back to the idle at its end with the aim kept on (both write aimOn), and a holster cuts either. On the gesture layer (the mask gesture: the neck and the left arm, in the model's space, over the aim, so a reach goes where the chest faces), interact, take, yes and no, over any stance but the two-hand carry and whatever the legs do, faded in and out over 0.2 s (the Var gestureOn). On the base, from idle alone (the clips stand), with the upper layers off and no gesture playing: interactLow, throw and dance (full body: they write fullBody), and the carries' ways in and out, pickUpCarry and putDownCarry (two hands) and pickUpCarryOneHand and putDownCarryOneHand, each one clip played in the base and in its stance's layer, which enters it in the same frame (carryEquip and carryUnequip on upper, carryOneHandEquip and carryOneHandUnequip on upperOneHand), so the upper body never kneels over walking legs. A pick-up goes on into the carry's idle when the app has set the stance by its end (at its grip notify, attaching the item), else back to holstered; a put-down starts from the carry's idle (the Var carryOn, or oneHandOn) and ends holstered, the app detaching the item at its release notify and setting UNARMED. Each base action writes the Var bodyAction (every other base AnimState clears it), which the stance layers read in the same frame; a move, a crouch or a fall cuts it, and the trigger stopAction (the dance's way out; a gesture's too), and the stance layer's half goes with it, back to the carry's idle or holstered by the stance. The animation never holds the body: a game holds its character's intent from an action's START to its END or CUT. The pick-ups' grip and the put-downs' release are told by both layers playing the clip. Two additive layers go over everything, in the model's space on the mask torso (the spine, the neck and the head; the arms follow the chest, so a pistol's or a crate's hold stays, and the legs are the locomotion's). The breath layer adds a heavy breath (breathHeavy, about the middle of its swing) by the Fact exertion (0 to 1, the app's: its stamina; default 0, not sampled), faster with it and at 0.4 of it while a gun aims. The hit layer plays a hit's reaction: the app sets hitYaw (where the hit came from against the body's facing, radians, positive left, 0 ahead; getAimAngles from a point on its way), hitArea (CHEST, HEAD, STOMACH, LEFT_SHOULDER, RIGHT_SHOULDER) and hitStrength (0 to 1, default 1), then requests the action hit. Each clip starts struck and ends on the idle's first frame, so it's taken from its own end, and the layer's weight comes in over 0.06 s (the Var hitOn). The clips are hits from ahead: each is turned to the hit's direction (from the left the chest leans right), less the turn AIM_YAW gives the chest after it. A stomach's is for a hit within 60° of ahead, a shoulder's too, the other shoulder's within 60° of behind (a left shoulder pushed from behind turns the chest right); any other hit is the chest's. A hit during a hit starts over from what's shown; a tumble, a roll, a hard landing and a slide refuse one, a throw or a dance takes it. A hit never cuts an action nor moves the body: a stagger, a knockback or a broken reload is the game's. Each stance's clips are its slots (pistolIdle, pistolEquip, pistolUnequip, pistolAimUp, pistolFire, carryPickUp, …), which the library's set fills with the idle and a stance's set fills with its own, put on once with setAnimationClipSet under the stance's name (the toolkit's humanoidPistol, humanoidCarry, humanoidCarryOneHand and their Mpfb copies; the draw's and the holster's notify grip at the frame the hand takes or leaves the pistol). Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+  "facts": {
+    "speed": {
+      "type": "NUMBER"
+    },
+    "velocityForward": {
+      "type": "NUMBER"
+    },
+    "velocityLeft": {
+      "type": "NUMBER"
+    },
+    "intentForward": {
+      "type": "NUMBER"
+    },
+    "intentLeft": {
+      "type": "NUMBER"
+    },
+    "intentAngle": {
+      "type": "NUMBER"
+    },
+    "intentAmount": {
+      "type": "NUMBER"
+    },
+    "targetSpeed": {
+      "type": "NUMBER"
+    },
+    "turnsToMove": {
+      "type": "BOOL"
+    },
+    "stopDistance": {
+      "type": "NUMBER"
+    },
+    "yawRate": {
+      "type": "NUMBER"
+    },
+    "crouchBlend": {
+      "type": "NUMBER"
+    },
+    "wantsCrouch": {
+      "type": "BOOL"
+    },
+    "locomotionState": {
+      "type": "ENUM",
+      "names": [
+        "IDLE",
+        "WALK",
+        "RUN",
+        "CROUCH",
+        "CROUCH_WALK",
+        "JUMP",
+        "FALL",
+        "SLIDE",
+        "TUMBLE",
+        "GET_UP"
+      ]
+    },
+    "locomotionStateTime": {
+      "type": "NUMBER"
+    },
+    "takeOff": {
+      "type": "TRIGGER"
+    },
+    "land": {
+      "type": "TRIGGER"
+    },
+    "landSpeed": {
+      "type": "NUMBER"
+    },
+    "faceUp": {
+      "type": "NUMBER"
+    },
+    "isGrounded": {
+      "type": "BOOL"
+    },
+    "groundGap": {
+      "type": "NUMBER"
+    },
+    "fallSpeed": {
+      "type": "NUMBER"
+    },
+    "timeToGround": {
+      "type": "NUMBER",
+      "default": 1000
+    },
+    "impactSpeed": {
+      "type": "NUMBER"
+    },
+    "tumbleSpeed": {
+      "type": "NUMBER"
+    },
+    "stance": {
+      "type": "ENUM",
+      "names": ["UNARMED", "PISTOL", "RIFLE", "CARRY", "CARRY_ONE_HAND"]
+    },
+    "aimYaw": {
+      "type": "NUMBER"
+    },
+    "aimPitch": {
+      "type": "NUMBER"
+    },
+    "hitYaw": {
+      "type": "NUMBER"
+    },
+    "hitArea": {
+      "type": "ENUM",
+      "names": ["CHEST", "HEAD", "STOMACH", "LEFT_SHOULDER", "RIGHT_SHOULDER"]
+    },
+    "hitStrength": {
+      "type": "NUMBER",
+      "default": 1
+    },
+    "exertion": {
+      "type": "NUMBER"
+    },
+    "fire": {
+      "type": "TRIGGER"
+    },
+    "reload": {
+      "type": "TRIGGER"
+    },
+    "interact": {
+      "type": "TRIGGER"
+    },
+    "take": {
+      "type": "TRIGGER"
+    },
+    "yes": {
+      "type": "TRIGGER"
+    },
+    "no": {
+      "type": "TRIGGER"
+    },
+    "interactLow": {
+      "type": "TRIGGER"
+    },
+    "throw": {
+      "type": "TRIGGER"
+    },
+    "dance": {
+      "type": "TRIGGER"
+    },
+    "pickUpCarry": {
+      "type": "TRIGGER"
+    },
+    "putDownCarry": {
+      "type": "TRIGGER"
+    },
+    "pickUpCarryOneHand": {
+      "type": "TRIGGER"
+    },
+    "putDownCarryOneHand": {
+      "type": "TRIGGER"
+    },
+    "hit": {
+      "type": "TRIGGER"
+    },
+    "stopAction": {
+      "type": "TRIGGER"
+    }
+  },
+  "vars": {
+    "sinceLand": {
+      "type": "TIMER"
+    },
+    "airborne": {
+      "type": "BOOL"
+    },
+    "fullBody": {
+      "type": "BOOL"
+    },
+    "upperOn": {
+      "type": "BOOL"
+    },
+    "oneHandOn": {
+      "type": "BOOL"
+    },
+    "aimOn": {
+      "type": "BOOL"
+    },
+    "bodyAction": {
+      "type": "BOOL"
+    },
+    "carryOn": {
+      "type": "BOOL"
+    },
+    "gestureOn": {
+      "type": "BOOL"
+    },
+    "hitOn": {
+      "type": "BOOL"
+    }
+  },
+  "masks": {
+    "upperBody": [
+      {
+        "role": "SPINE_1",
+        "weight": 0.3
+      },
+      {
+        "role": "SPINE_2",
+        "weight": 0.6
+      },
+      {
+        "role": "SPINE_3",
+        "weight": 1
+      }
+    ],
+    "upperOneHand": [
+      {
+        "role": "SPINE_1",
+        "weight": 0.3
+      },
+      {
+        "role": "SPINE_2",
+        "weight": 0.6
+      },
+      {
+        "role": "SPINE_3",
+        "weight": 1
+      },
+      {
+        "role": "LEFT_SHOULDER",
+        "weight": 0
+      }
+    ],
+    "gesture": [
+      {
+        "role": "NECK",
+        "weight": 1
+      },
+      {
+        "role": "LEFT_SHOULDER",
+        "weight": 1
+      }
+    ],
+    "torso": [
+      {
+        "role": "SPINE_1",
+        "weight": 1
+      },
+      {
+        "role": "LEFT_SHOULDER",
+        "weight": 0
+      },
+      {
+        "role": "RIGHT_SHOULDER",
+        "weight": 0
+      }
+    ]
+  },
+  "syncGroups": {
+    "feet": {
+      "markers": ["footL", "footR"]
+    }
+  },
+  "layers": [
+    {
+      "name": "base",
+      "entry": "idle",
+      "states": [
+        {
+          "name": "idle",
+          "motion": {
+            "slot": "idle"
+          },
+          "yaw": "HOLD",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "move",
+          "sync": "feet",
+          "match": {
+            "speed": "speed"
+          },
+          "motion": {
+            "phrase": {
+              "start": [
+                {
+                  "slot": "jogStartFwd",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && wrapAngle(intentAngle - yawDrift) > -0.785 && wrapAngle(intentAngle - yawDrift) < 0.785",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "jogStart90L",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 0.785 && wrapAngle(intentAngle - yawDrift) < 2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "jogStart90R",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -0.785 && wrapAngle(intentAngle - yawDrift) > -2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "jogStart180L",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "jogStart180R",
+                  "when": "speed < 1 && targetSpeed >= 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "walkStartFwd",
+                  "when": "speed < 1 && targetSpeed < 2.5 && wrapAngle(intentAngle - yawDrift) > -0.785 && wrapAngle(intentAngle - yawDrift) < 0.785",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "walkStart90L",
+                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 0.785 && wrapAngle(intentAngle - yawDrift) < 2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "walkStart90R",
+                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -0.785 && wrapAngle(intentAngle - yawDrift) > -2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "walkStart180L",
+                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) >= 2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                },
+                {
+                  "slot": "walkStart180R",
+                  "when": "speed < 1 && targetSpeed < 2.5 && turnsToMove && wrapAngle(intentAngle - yawDrift) <= -2.356",
+                  "match": {
+                    "distance": "START"
+                  },
+                  "yaw": "CLIP"
+                }
+              ],
+              "loop": {
+                "blend2D": {
+                  "x": "velocityLeft",
+                  "y": "velocityForward",
+                  "points": [
+                    {
+                      "slot": "walkFwd",
+                      "at": [0, 1.012]
+                    },
+                    {
+                      "slot": "walkBwd",
+                      "at": [0, -1.05]
+                    },
+                    {
+                      "slot": "walkLeft",
+                      "at": [0.675, 0]
+                    },
+                    {
+                      "slot": "walkRight",
+                      "at": [-0.6, 0]
+                    },
+                    {
+                      "slot": "walkFwdLeft",
+                      "at": [0.75, 0.75]
+                    },
+                    {
+                      "slot": "walkFwdRight",
+                      "at": [-0.75, 0.75]
+                    },
+                    {
+                      "slot": "walkBwdLeft",
+                      "at": [0.975, -0.975]
+                    },
+                    {
+                      "slot": "walkBwdRight",
+                      "at": [-0.975, -0.975]
+                    },
+                    {
+                      "slot": "jogFwd",
+                      "at": [0, 5.357]
+                    },
+                    {
+                      "slot": "jogBwd",
+                      "at": [0, -3.214]
+                    },
+                    {
+                      "slot": "jogLeft",
+                      "at": [3.214, 0]
+                    },
+                    {
+                      "slot": "jogRight",
+                      "at": [-3.214, 0]
+                    },
+                    {
+                      "slot": "jogFwdLeft",
+                      "at": [4.286, 4.286]
+                    },
+                    {
+                      "slot": "jogFwdRight",
+                      "at": [-4.286, 4.286]
+                    },
+                    {
+                      "slot": "jogBwdLeft",
+                      "at": [3.214, -3.214]
+                    },
+                    {
+                      "slot": "jogBwdRight",
+                      "at": [-3.214, -3.214]
+                    },
+                    {
+                      "slot": "sprint",
+                      "at": [0, 8.25]
+                    }
+                  ]
+                }
+              },
+              "stop": [
+                {
+                  "slot": "walkStopL",
+                  "after": "footL",
+                  "when": "speed < 2.5",
+                  "match": {
+                    "distance": "STOP"
+                  }
+                },
+                {
+                  "slot": "walkStopR",
+                  "after": "footR",
+                  "when": "speed < 2.5",
+                  "match": {
+                    "distance": "STOP"
+                  }
+                },
+                {
+                  "slot": "jogStopL",
+                  "after": "footL",
+                  "match": {
+                    "distance": "STOP"
+                  }
+                },
+                {
+                  "slot": "jogStopR",
+                  "after": "footR",
+                  "match": {
+                    "distance": "STOP"
+                  }
+                }
+              ],
+              "stopWhen": "targetSpeed < 0.3 && (velocityForward > 0.7 * speed || speed < 0.05)",
+              "then": "idle"
+            }
+          },
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "turnLeft90",
+          "motion": {
+            "slot": "turn90L"
+          },
+          "loop": "ONCE",
+          "yaw": "CLIP",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "turnRight90",
+          "motion": {
+            "slot": "turn90R"
+          },
+          "loop": "ONCE",
+          "yaw": "CLIP",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "turnLeft180",
+          "motion": {
+            "slot": "turn180L"
+          },
+          "loop": "ONCE",
+          "yaw": "CLIP",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "turnRight180",
+          "motion": {
+            "slot": "turn180R"
+          },
+          "loop": "ONCE",
+          "yaw": "CLIP",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "pivotLeft",
+          "motion": {
+            "slot": "jogPivotL"
+          },
+          "loop": "ONCE",
+          "sync": "feet",
+          "match": {
+            "distance": "PIVOT"
+          },
+          "yaw": "CLIP",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "pivotRight",
+          "motion": {
+            "slot": "jogPivotR"
+          },
+          "loop": "ONCE",
+          "sync": "feet",
+          "match": {
+            "distance": "PIVOT"
+          },
+          "yaw": "CLIP",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "crouchEnter",
+          "motion": {
+            "slot": "crouchEnter"
+          },
+          "loop": "ONCE",
+          "match": {
+            "phase": "crouchBlend"
+          },
+          "yaw": "HOLD",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "crouchIdle",
+          "motion": {
+            "slot": "crouchIdle"
+          },
+          "yaw": "HOLD",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "crouchMove",
+          "motion": {
+            "blend2D": {
+              "x": "velocityLeft",
+              "y": "velocityForward",
+              "points": [
+                {
+                  "slot": "crouchIdle",
+                  "at": [0, 0]
+                },
+                {
+                  "slot": "crouchFwd",
+                  "at": [0, 0.75]
+                },
+                {
+                  "slot": "crouchBwd",
+                  "at": [0, -0.75]
+                },
+                {
+                  "slot": "crouchLeft",
+                  "at": [0.5, 0]
+                },
+                {
+                  "slot": "crouchRight",
+                  "at": [-0.5, 0]
+                },
+                {
+                  "slot": "crouchFwdLeft",
+                  "at": [0.625, 0.625]
+                },
+                {
+                  "slot": "crouchFwdRight",
+                  "at": [-0.625, 0.625]
+                },
+                {
+                  "slot": "crouchBwdLeft",
+                  "at": [0.5, -0.5]
+                },
+                {
+                  "slot": "crouchBwdRight",
+                  "at": [-0.5, -0.5]
+                }
+              ]
+            }
+          },
+          "sync": "feet",
+          "match": {
+            "speed": "speed"
+          },
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "crouchExit",
+          "motion": {
+            "slot": "crouchExit"
+          },
+          "loop": "ONCE",
+          "match": {
+            "phase": "1 - crouchBlend"
+          },
+          "yaw": "HOLD",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "crouchTurnLeft90",
+          "motion": {
+            "slot": "crouchTurn90L"
+          },
+          "loop": "ONCE",
+          "yaw": "CLIP",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "crouchTurnRight90",
+          "motion": {
+            "slot": "crouchTurn90R"
+          },
+          "loop": "ONCE",
+          "yaw": "CLIP",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "crouchTurnLeft180",
+          "motion": {
+            "slot": "crouchTurn180L"
+          },
+          "loop": "ONCE",
+          "yaw": "CLIP",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "crouchTurnRight180",
+          "motion": {
+            "slot": "crouchTurn180R"
+          },
+          "loop": "ONCE",
+          "yaw": "CLIP",
+          "height": "GROUND",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "jumpStart",
+          "motion": {
+            "slot": "jumpStart"
+          },
+          "loop": "ONCE",
+          "startPhase": 0.075,
+          "onEnter": {
+            "airborne": true,
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "jumpStartRunning",
+          "motion": {
+            "slot": "jumpStartRunning"
+          },
+          "loop": "ONCE",
+          "startPhase": 0.513,
+          "onEnter": {
+            "airborne": true,
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "air",
+          "motion": {
+            "slot": "jumpLoop"
+          },
+          "onEnter": {
+            "airborne": true,
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "landReach",
+          "motion": {
+            "slot": "jumpLand"
+          },
+          "loop": "ONCE",
+          "match": {
+            "phase": "0.053 * max(clamp(1 - timeToGround / 0.15, 0, 1), isGrounded)"
+          },
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "tumbleBrace",
+          "motion": {
+            "slot": "tumbleStart"
+          },
+          "loop": "ONCE",
+          "onEnter": {
+            "fullBody": true,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "landHard",
+          "motion": {
+            "slot": "jumpLand"
+          },
+          "loop": "ONCE",
+          "startPhase": 0.053,
+          "height": "GROUND",
+          "onEnter": {
+            "airborne": false,
+            "fullBody": true,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "roll",
+          "motion": {
+            "slot": "roll"
+          },
+          "loop": "ONCE",
+          "match": {
+            "distance": "START"
+          },
+          "yaw": "TRAVEL",
+          "height": "GROUND",
+          "onEnter": {
+            "airborne": false,
+            "fullBody": true,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "slide",
+          "yaw": "TRAVEL",
+          "tilt": "GROUND",
+          "motion": {
+            "phrase": {
+              "start": [
+                {
+                  "slot": "slideStart"
+                }
+              ],
+              "loop": {
+                "slot": "slideLoop"
+              },
+              "stopWhen": "locomotionState != 'SLIDE' && locomotionState != 'FALL' && locomotionStateTime > 0.3",
+              "then": "slideExit"
+            }
+          },
+          "onEnter": {
+            "fullBody": true,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "slideExit",
+          "motion": {
+            "slot": "slideExit"
+          },
+          "loop": "ONCE",
+          "yaw": "TRAVEL",
+          "tilt": "GROUND",
+          "onEnter": {
+            "fullBody": true,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "tumble",
+          "motion": {
+            "slot": "tumbleLoop"
+          },
+          "onEnter": {
+            "airborne": false,
+            "fullBody": true,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "getUpFront",
+          "motion": {
+            "slot": "getUpFront"
+          },
+          "loop": "ONCE",
+          "speed": 1.5,
+          "tilt": "UPRIGHT",
+          "onEnter": {
+            "fullBody": true,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "getUpBack",
+          "motion": {
+            "slot": "getUpBack"
+          },
+          "loop": "ONCE",
+          "speed": 1.5,
+          "tilt": "UPRIGHT",
+          "onEnter": {
+            "fullBody": true,
+            "bodyAction": false
+          }
+        },
+        {
+          "name": "carryPickUp",
+          "motion": {
+            "slot": "carryPickUp"
+          },
+          "loop": "ONCE",
+          "yaw": "HOLD",
+          "height": "GROUND",
+          "action": "pickUpCarry",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": true
+          }
+        },
+        {
+          "name": "carryOneHandPickUp",
+          "motion": {
+            "slot": "carryOneHandPickUp"
+          },
+          "loop": "ONCE",
+          "yaw": "HOLD",
+          "height": "GROUND",
+          "action": "pickUpCarryOneHand",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": true
+          }
+        },
+        {
+          "name": "carryPutDown",
+          "motion": {
+            "slot": "carryPutDown"
+          },
+          "loop": "ONCE",
+          "yaw": "HOLD",
+          "height": "GROUND",
+          "action": "putDownCarry",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": true
+          }
+        },
+        {
+          "name": "carryOneHandPutDown",
+          "motion": {
+            "slot": "carryOneHandPutDown"
+          },
+          "loop": "ONCE",
+          "yaw": "HOLD",
+          "height": "GROUND",
+          "action": "putDownCarryOneHand",
+          "onEnter": {
+            "fullBody": false,
+            "bodyAction": true
+          }
+        },
+        {
+          "name": "interactLow",
+          "motion": {
+            "slot": "interactLow"
+          },
+          "loop": "ONCE",
+          "yaw": "HOLD",
+          "height": "GROUND",
+          "action": "interactLow",
+          "onEnter": {
+            "fullBody": true,
+            "bodyAction": true
+          }
+        },
+        {
+          "name": "throw",
+          "motion": {
+            "slot": "throw"
+          },
+          "loop": "ONCE",
+          "yaw": "HOLD",
+          "height": "GROUND",
+          "action": "throw",
+          "onEnter": {
+            "fullBody": true,
+            "bodyAction": true
+          }
+        },
+        {
+          "name": "dance",
+          "motion": {
+            "slot": "dance"
+          },
+          "yaw": "HOLD",
+          "height": "GROUND",
+          "action": "dance",
+          "onEnter": {
+            "fullBody": true,
+            "bodyAction": true
+          }
+        }
+      ],
+      "transitions": [
+        {
+          "from": "idle",
+          "to": "crouchEnter",
+          "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "crouchMove",
+          "when": "wantsCrouch",
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnLeft90",
+          "to": "crouchEnter",
+          "when": "wantsCrouch",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnRight90",
+          "to": "crouchEnter",
+          "when": "wantsCrouch",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnLeft180",
+          "to": "crouchEnter",
+          "when": "wantsCrouch",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnRight180",
+          "to": "crouchEnter",
+          "when": "wantsCrouch",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchEnter",
+          "to": "crouchMove",
+          "when": "wantsCrouch && (targetSpeed > 0.3 || speed > 0.5)",
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchEnter",
+          "to": "crouchIdle",
+          "when": "crouchBlend >= 1",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchEnter",
+          "to": "idle",
+          "when": "crouchBlend <= 0",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchIdle",
+          "to": "crouchExit",
+          "when": "!wantsCrouch",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchIdle",
+          "to": "crouchMove",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchIdle",
+          "to": "crouchTurnLeft180",
+          "when": "yawDrift <= -2.356",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchIdle",
+          "to": "crouchTurnRight180",
+          "when": "yawDrift >= 2.356",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchIdle",
+          "to": "crouchTurnLeft90",
+          "when": "yawDrift < -1.047 && yawRate > -0.5 && yawRate < 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchIdle",
+          "to": "crouchTurnRight90",
+          "when": "yawDrift > 1.047 && yawRate > -0.5 && yawRate < 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnLeft90",
+          "to": "crouchExit",
+          "when": "!wantsCrouch",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnRight90",
+          "to": "crouchExit",
+          "when": "!wantsCrouch",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnLeft180",
+          "to": "crouchExit",
+          "when": "!wantsCrouch",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnRight180",
+          "to": "crouchExit",
+          "when": "!wantsCrouch",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnLeft90",
+          "to": "crouchMove",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnRight90",
+          "to": "crouchMove",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnLeft180",
+          "to": "crouchMove",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnRight180",
+          "to": "crouchMove",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnLeft90",
+          "to": "crouchIdle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnRight90",
+          "to": "crouchIdle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnLeft180",
+          "to": "crouchIdle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnRight180",
+          "to": "crouchIdle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchMove",
+          "to": "move",
+          "when": "!wantsCrouch && crouchBlend < 0.75",
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchMove",
+          "to": "crouchIdle",
+          "when": "targetSpeed < 0.3 && speed < 0.2",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchExit",
+          "to": "move",
+          "when": "!wantsCrouch && (targetSpeed > 0.3 || speed > 0.5)",
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchExit",
+          "to": "crouchMove",
+          "when": "wantsCrouch && (targetSpeed > 0.3 || speed > 0.5)",
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchExit",
+          "to": "idle",
+          "when": "crouchBlend <= 0",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchExit",
+          "to": "crouchIdle",
+          "when": "crouchBlend >= 1",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnLeft90",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnRight90",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnLeft180",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnRight180",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "turnLeft180",
+          "when": "yawDrift <= -2.356",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "turnRight180",
+          "when": "yawDrift >= 2.356",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "turnLeft90",
+          "when": "yawDrift < -1.047 && yawRate > -0.5 && yawRate < 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "turnRight90",
+          "when": "yawDrift > 1.047 && yawRate > -0.5 && yawRate < 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnLeft90",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnRight90",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnLeft180",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnRight180",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "move",
+          "to": "pivotLeft",
+          "when": "turnsToMove && speed > 2.5 && intentForward * velocityForward + intentLeft * velocityLeft < -0.707 * speed * intentAmount && velocityForward * intentLeft - velocityLeft * intentForward >= 0",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "move",
+          "to": "pivotRight",
+          "when": "turnsToMove && speed > 2.5 && intentForward * velocityForward + intentLeft * velocityLeft < -0.707 * speed * intentAmount && velocityForward * intentLeft - velocityLeft * intentForward < 0",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pivotLeft",
+          "to": "move",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pivotRight",
+          "to": "move",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "move",
+          "to": "idle",
+          "when": "targetSpeed < 0.3 && speed > 0.05 && speed < 0.5 && velocityForward < 0.7 * speed",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "*",
+          "to": "tumble",
+          "when": "locomotionState == 'TUMBLE'",
+          "priority": 2,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "*",
+          "to": "jumpStartRunning",
+          "when": "takeOff && speed > 2.5",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "*",
+          "to": "jumpStart",
+          "when": "takeOff",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "*",
+          "to": "slide",
+          "when": "locomotionState == 'SLIDE' && locomotionStateTime > 0.05",
+          "priority": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "move",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnLeft90",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnRight90",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnLeft180",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "turnRight180",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pivotLeft",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pivotRight",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landHard",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "roll",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "getUpFront",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "getUpBack",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "slideExit",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchEnter",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchIdle",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchMove",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchExit",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnLeft90",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnRight90",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnLeft180",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "crouchTurnRight180",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "move",
+          "to": "crouchMove",
+          "when": "wantsCrouch",
+          "priority": 1,
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "slide",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && locomotionStateTime > 0.4",
+          "priority": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "air",
+          "to": "roll",
+          "when": "land && landSpeed >= 6.5 && speed > 2.5",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "air",
+          "to": "landHard",
+          "when": "land && landSpeed >= 6.5",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "air",
+          "to": "move",
+          "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "air",
+          "to": "idle",
+          "when": "land",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "air",
+          "to": "idle",
+          "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "air",
+          "to": "tumbleBrace",
+          "when": "timeToGround < 0.15 && impactSpeed > tumbleSpeed",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "air",
+          "to": "landReach",
+          "when": "timeToGround < 0.15",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landReach",
+          "to": "roll",
+          "when": "land && landSpeed >= 6.5 && speed > 2.5",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landReach",
+          "to": "landHard",
+          "when": "land && landSpeed >= 6.5",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landReach",
+          "to": "move",
+          "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landReach",
+          "to": "idle",
+          "when": "land",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landReach",
+          "to": "idle",
+          "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landReach",
+          "to": "air",
+          "when": "fallSpeed > 1 && timeToGround > 0.3",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumbleBrace",
+          "to": "roll",
+          "when": "land && landSpeed >= 6.5 && speed > 2.5",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumbleBrace",
+          "to": "landHard",
+          "when": "land && landSpeed >= 6.5",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumbleBrace",
+          "to": "move",
+          "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumbleBrace",
+          "to": "idle",
+          "when": "land",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumbleBrace",
+          "to": "idle",
+          "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumbleBrace",
+          "to": "air",
+          "when": "fallSpeed > 1 && timeToGround > 0.3",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStart",
+          "to": "roll",
+          "when": "land && landSpeed >= 6.5 && speed > 2.5",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStart",
+          "to": "landHard",
+          "when": "land && landSpeed >= 6.5",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStart",
+          "to": "move",
+          "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStart",
+          "to": "idle",
+          "when": "land",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStart",
+          "to": "idle",
+          "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStart",
+          "to": "tumbleBrace",
+          "when": "timeToGround < 0.15 && impactSpeed > tumbleSpeed",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStartRunning",
+          "to": "roll",
+          "when": "land && landSpeed >= 6.5 && speed > 2.5",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStartRunning",
+          "to": "landHard",
+          "when": "land && landSpeed >= 6.5",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStartRunning",
+          "to": "move",
+          "when": "land && (targetSpeed > 0.3 || speed > 0.5)",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStartRunning",
+          "to": "idle",
+          "when": "land",
+          "priority": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStartRunning",
+          "to": "idle",
+          "when": "locomotionState != 'JUMP' && locomotionState != 'FALL' && locomotionStateTime > 0.2",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStartRunning",
+          "to": "tumbleBrace",
+          "when": "timeToGround < 0.15 && impactSpeed > tumbleSpeed",
+          "priority": 1,
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStart",
+          "to": "air",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "jumpStartRunning",
+          "to": "air",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landHard",
+          "to": "move",
+          "when": "targetSpeed > 0.3",
+          "minTimeInState": 0.4,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "landHard",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "roll",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "roll",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "slideExit",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "slideExit",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumble",
+          "to": "getUpFront",
+          "when": "locomotionState == 'GET_UP' && faceUp < 0",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumble",
+          "to": "getUpBack",
+          "when": "locomotionState == 'GET_UP'",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "tumble",
+          "to": "idle",
+          "when": "locomotionState != 'TUMBLE' && locomotionState != 'GET_UP'",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "getUpFront",
+          "to": "move",
+          "when": "locomotionState != 'GET_UP' && targetSpeed > 0.3",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "getUpFront",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "getUpBack",
+          "to": "move",
+          "when": "locomotionState != 'GET_UP' && targetSpeed > 0.3",
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "getUpBack",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.3,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "carryPickUp",
+          "when": "pickUpCarry && !upperOn && !oneHandOn && !gestureOn",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "carryOneHandPickUp",
+          "when": "pickUpCarryOneHand && !upperOn && !oneHandOn && !gestureOn",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "carryPutDown",
+          "when": "putDownCarry && carryOn && stance == 'CARRY' && !gestureOn",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "carryOneHandPutDown",
+          "when": "putDownCarryOneHand && oneHandOn && stance == 'CARRY_ONE_HAND' && !gestureOn",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "interactLow",
+          "when": "interactLow && !upperOn && !oneHandOn && !gestureOn",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "throw",
+          "when": "throw && !upperOn && !oneHandOn && !gestureOn",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "idle",
+          "to": "dance",
+          "when": "dance && !upperOn && !oneHandOn && !gestureOn",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryPickUp",
+          "to": "crouchEnter",
+          "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryPickUp",
+          "to": "crouchMove",
+          "when": "wantsCrouch",
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryPickUp",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryPickUp",
+          "to": "idle",
+          "when": "stopAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryPickUp",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryPickUp",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "duration": 0.3,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        },
+        {
+          "from": "carryOneHandPickUp",
+          "to": "crouchEnter",
+          "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandPickUp",
+          "to": "crouchMove",
+          "when": "wantsCrouch",
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandPickUp",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandPickUp",
+          "to": "idle",
+          "when": "stopAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandPickUp",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandPickUp",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "duration": 0.3,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        },
+        {
+          "from": "carryPutDown",
+          "to": "crouchEnter",
+          "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryPutDown",
+          "to": "crouchMove",
+          "when": "wantsCrouch",
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryPutDown",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryPutDown",
+          "to": "idle",
+          "when": "stopAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryPutDown",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryPutDown",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "duration": 0.3,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        },
+        {
+          "from": "carryOneHandPutDown",
+          "to": "crouchEnter",
+          "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandPutDown",
+          "to": "crouchMove",
+          "when": "wantsCrouch",
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandPutDown",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandPutDown",
+          "to": "idle",
+          "when": "stopAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandPutDown",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandPutDown",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "duration": 0.3,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        },
+        {
+          "from": "interactLow",
+          "to": "crouchEnter",
+          "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "interactLow",
+          "to": "crouchMove",
+          "when": "wantsCrouch",
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "interactLow",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "interactLow",
+          "to": "idle",
+          "when": "stopAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "interactLow",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "interactLow",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "duration": 0.3,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        },
+        {
+          "from": "throw",
+          "to": "crouchEnter",
+          "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "throw",
+          "to": "crouchMove",
+          "when": "wantsCrouch",
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "throw",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "throw",
+          "to": "idle",
+          "when": "stopAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "throw",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "throw",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "duration": 0.3,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        },
+        {
+          "from": "dance",
+          "to": "crouchEnter",
+          "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "dance",
+          "to": "crouchMove",
+          "when": "wantsCrouch",
+          "duration": 0.25,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "dance",
+          "to": "move",
+          "when": "targetSpeed > 0.3 || speed > 0.5",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "dance",
+          "to": "idle",
+          "when": "stopAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "dance",
+          "to": "air",
+          "when": "locomotionState == 'FALL' && groundGap > 0.8",
+          "duration": 0.3,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        }
+      ]
+    },
+    {
+      "name": "impact",
+      "blend": "ADDITIVE",
+      "reference": {
+        "slot": "jumpLand",
+        "time": 1.25
+      },
+      "weight": "clamp((landSpeed - 3.5) / 3, 0, 1) * clamp((1.3 - sinceLand) * 4, 0, 1)",
+      "entry": "rest",
+      "states": [
+        {
+          "name": "rest",
+          "motion": {
+            "slot": "jumpLand"
+          },
+          "loop": "ONCE",
+          "startPhase": 0.99
+        },
+        {
+          "name": "dip",
+          "motion": {
+            "slot": "jumpLand"
+          },
+          "loop": "ONCE",
+          "startPhase": 0.053,
+          "onEnter": {
+            "sinceLand": 0,
+            "airborne": false
+          }
+        }
+      ],
+      "transitions": [
+        {
+          "from": "rest",
+          "to": "dip",
+          "when": "land && landSpeed < 6.5 && airborne",
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "dip",
+          "to": "dip",
+          "when": "land && landSpeed < 6.5 && airborne",
+          "duration": 0.1,
+          "kind": "INERTIALIZE"
+        }
+      ]
+    },
+    {
+      "name": "upper",
+      "mask": "upperBody",
+      "space": "MESH",
+      "weight": "upperOn && !fullBody",
+      "weightBlendTime": 0.25,
+      "entry": "holstered",
+      "states": [
+        {
+          "name": "holstered",
+          "motion": {
+            "slot": "unarmedIdle"
+          },
+          "onEnter": {
+            "upperOn": false,
+            "aimOn": false,
+            "carryOn": false
+          }
+        },
+        {
+          "name": "pistolEquip",
+          "motion": {
+            "slot": "pistolEquip"
+          },
+          "loop": "ONCE",
+          "onEnter": {
+            "upperOn": true,
+            "aimOn": false,
+            "carryOn": false
+          }
+        },
+        {
+          "name": "pistolIdle",
+          "motion": {
+            "slot": "pistolIdle"
+          },
+          "onEnter": {
+            "upperOn": true,
+            "aimOn": true,
+            "carryOn": false
+          }
+        },
+        {
+          "name": "pistolUnequip",
+          "motion": {
+            "slot": "pistolUnequip"
+          },
+          "loop": "ONCE",
+          "onEnter": {
+            "upperOn": true,
+            "aimOn": false,
+            "carryOn": false
+          }
+        },
+        {
+          "name": "pistolFire",
+          "motion": {
+            "slot": "pistolFire"
+          },
+          "loop": "ONCE",
+          "action": "fire",
+          "onEnter": {
+            "upperOn": true,
+            "aimOn": true,
+            "carryOn": false
+          }
+        },
+        {
+          "name": "pistolReload",
+          "motion": {
+            "slot": "pistolReload"
+          },
+          "loop": "ONCE",
+          "action": "reload",
+          "onEnter": {
+            "upperOn": true,
+            "aimOn": true,
+            "carryOn": false
+          }
+        },
+        {
+          "name": "rifleEquip",
+          "motion": {
+            "slot": "rifleEquip"
+          },
+          "loop": "ONCE",
+          "onEnter": {
+            "upperOn": true,
+            "aimOn": false,
+            "carryOn": false
+          }
+        },
+        {
+          "name": "rifleIdle",
+          "motion": {
+            "slot": "rifleIdle"
+          },
+          "onEnter": {
+            "upperOn": true,
+            "aimOn": true,
+            "carryOn": false
+          }
+        },
+        {
+          "name": "rifleUnequip",
+          "motion": {
+            "slot": "rifleUnequip"
+          },
+          "loop": "ONCE",
+          "onEnter": {
+            "upperOn": true,
+            "aimOn": false,
+            "carryOn": false
+          }
+        },
+        {
+          "name": "rifleFire",
+          "motion": {
+            "slot": "rifleFire"
+          },
+          "loop": "ONCE",
+          "action": "fire",
+          "onEnter": {
+            "upperOn": true,
+            "aimOn": true,
+            "carryOn": false
+          }
+        },
+        {
+          "name": "rifleReload",
+          "motion": {
+            "slot": "rifleReload"
+          },
+          "loop": "ONCE",
+          "action": "reload",
+          "onEnter": {
+            "upperOn": true,
+            "aimOn": true,
+            "carryOn": false
+          }
+        },
+        {
+          "name": "carryIdle",
+          "motion": {
+            "slot": "carryIdle"
+          },
+          "onEnter": {
+            "upperOn": true,
+            "aimOn": false,
+            "carryOn": true
+          }
+        },
+        {
+          "name": "carryEquip",
+          "motion": {
+            "slot": "carryEquip"
+          },
+          "loop": "ONCE",
+          "onEnter": {
+            "upperOn": true,
+            "aimOn": false,
+            "carryOn": false
+          }
+        },
+        {
+          "name": "carryUnequip",
+          "motion": {
+            "slot": "carryUnequip"
+          },
+          "loop": "ONCE",
+          "onEnter": {
+            "upperOn": true,
+            "aimOn": false,
+            "carryOn": false
+          }
+        }
+      ],
+      "transitions": [
+        {
+          "from": "holstered",
+          "to": "carryEquip",
+          "when": "pickUpCarry && bodyAction && !fullBody && !oneHandOn",
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "holstered",
+          "to": "pistolEquip",
+          "when": "stance == 'PISTOL'",
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pistolEquip",
+          "to": "holstered",
+          "when": "stance != 'PISTOL' && phase < 0.32",
+          "duration": 0.2,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        },
+        {
+          "from": "pistolEquip",
+          "to": "pistolUnequip",
+          "when": "stance != 'PISTOL'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pistolEquip",
+          "to": "pistolIdle",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pistolIdle",
+          "to": "pistolUnequip",
+          "when": "stance != 'PISTOL'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pistolUnequip",
+          "to": "holstered",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pistolIdle",
+          "to": "pistolFire",
+          "when": "fire",
+          "duration": 0.05,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pistolIdle",
+          "to": "pistolReload",
+          "when": "reload",
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pistolFire",
+          "to": "pistolUnequip",
+          "when": "stance != 'PISTOL'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pistolFire",
+          "to": "pistolFire",
+          "when": "fire",
+          "duration": 0.05,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pistolFire",
+          "to": "pistolReload",
+          "when": "reload",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pistolFire",
+          "to": "pistolIdle",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pistolReload",
+          "to": "pistolUnequip",
+          "when": "stance != 'PISTOL'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "pistolReload",
+          "to": "pistolIdle",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "holstered",
+          "to": "rifleEquip",
+          "when": "stance == 'RIFLE'",
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "rifleEquip",
+          "to": "rifleUnequip",
+          "when": "stance != 'RIFLE'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "rifleEquip",
+          "to": "rifleIdle",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "rifleIdle",
+          "to": "rifleUnequip",
+          "when": "stance != 'RIFLE'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "rifleUnequip",
+          "to": "holstered",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "rifleIdle",
+          "to": "rifleFire",
+          "when": "fire",
+          "duration": 0.05,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "rifleIdle",
+          "to": "rifleReload",
+          "when": "reload",
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "rifleFire",
+          "to": "rifleUnequip",
+          "when": "stance != 'RIFLE'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "rifleFire",
+          "to": "rifleFire",
+          "when": "fire",
+          "duration": 0.05,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "rifleFire",
+          "to": "rifleReload",
+          "when": "reload",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "rifleFire",
+          "to": "rifleIdle",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "rifleReload",
+          "to": "rifleUnequip",
+          "when": "stance != 'RIFLE'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "rifleReload",
+          "to": "rifleIdle",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "holstered",
+          "to": "carryIdle",
+          "when": "stance == 'CARRY' && !bodyAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryIdle",
+          "to": "carryUnequip",
+          "when": "putDownCarry && bodyAction",
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryIdle",
+          "to": "holstered",
+          "when": "stance != 'CARRY'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryEquip",
+          "to": "carryIdle",
+          "when": "stance == 'CARRY'",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        },
+        {
+          "from": "carryEquip",
+          "to": "holstered",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        },
+        {
+          "from": "carryEquip",
+          "to": "carryIdle",
+          "when": "!bodyAction && stance == 'CARRY'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryEquip",
+          "to": "holstered",
+          "when": "!bodyAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryUnequip",
+          "to": "holstered",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        },
+        {
+          "from": "carryUnequip",
+          "to": "carryIdle",
+          "when": "!bodyAction && stance == 'CARRY'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryUnequip",
+          "to": "holstered",
+          "when": "!bodyAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        }
+      ]
+    },
+    {
+      "name": "upperOneHand",
+      "mask": "upperOneHand",
+      "space": "MESH",
+      "weight": "oneHandOn && !fullBody",
+      "weightBlendTime": 0.25,
+      "entry": "holstered",
+      "states": [
+        {
+          "name": "holstered",
+          "motion": {
+            "slot": "unarmedIdle"
+          },
+          "onEnter": {
+            "oneHandOn": false
+          }
+        },
+        {
+          "name": "carryOneHandIdle",
+          "motion": {
+            "slot": "carryOneHandIdle"
+          },
+          "onEnter": {
+            "oneHandOn": true
+          }
+        },
+        {
+          "name": "carryOneHandEquip",
+          "motion": {
+            "slot": "carryOneHandEquip"
+          },
+          "loop": "ONCE",
+          "onEnter": {
+            "oneHandOn": true
+          }
+        },
+        {
+          "name": "carryOneHandUnequip",
+          "motion": {
+            "slot": "carryOneHandUnequip"
+          },
+          "loop": "ONCE",
+          "onEnter": {
+            "oneHandOn": true
+          }
+        }
+      ],
+      "transitions": [
+        {
+          "from": "holstered",
+          "to": "carryOneHandEquip",
+          "when": "pickUpCarryOneHand && bodyAction && !fullBody && !upperOn",
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "holstered",
+          "to": "carryOneHandIdle",
+          "when": "stance == 'CARRY_ONE_HAND' && !bodyAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandIdle",
+          "to": "carryOneHandUnequip",
+          "when": "putDownCarryOneHand && bodyAction",
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandIdle",
+          "to": "holstered",
+          "when": "stance != 'CARRY_ONE_HAND'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandEquip",
+          "to": "carryOneHandIdle",
+          "when": "stance == 'CARRY_ONE_HAND'",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        },
+        {
+          "from": "carryOneHandEquip",
+          "to": "holstered",
+          "exitPhase": 1,
+          "duration": 0.2,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        },
+        {
+          "from": "carryOneHandEquip",
+          "to": "carryOneHandIdle",
+          "when": "!bodyAction && stance == 'CARRY_ONE_HAND'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandEquip",
+          "to": "holstered",
+          "when": "!bodyAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandUnequip",
+          "to": "holstered",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE",
+          "priority": 1
+        },
+        {
+          "from": "carryOneHandUnequip",
+          "to": "carryOneHandIdle",
+          "when": "!bodyAction && stance == 'CARRY_ONE_HAND'",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "carryOneHandUnequip",
+          "to": "holstered",
+          "when": "!bodyAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        }
+      ]
+    },
+    {
+      "name": "aim",
+      "mask": "upperBody",
+      "blend": "ADDITIVE",
+      "space": "MESH",
+      "reference": {
+        "slot": "pistolAimNeutral",
+        "time": 0
+      },
+      "weight": "aimOn && !fullBody",
+      "weightBlendTime": 0.25,
+      "entry": "off",
+      "states": [
+        {
+          "name": "off",
+          "motion": {
+            "slot": "pistolAimNeutral"
+          },
+          "speed": 0
+        },
+        {
+          "name": "pistolAim",
+          "motion": {
+            "blend1D": {
+              "x": "aimPitch",
+              "points": [
+                {
+                  "slot": "pistolAimDown",
+                  "at": -1.445
+                },
+                {
+                  "slot": "pistolAimNeutral",
+                  "at": 0.082
+                },
+                {
+                  "slot": "pistolAimUp",
+                  "at": 1.549
+                }
+              ]
+            }
+          },
+          "speed": 0
+        },
+        {
+          "name": "rifleAim",
+          "motion": {
+            "blend1D": {
+              "x": "aimPitch",
+              "points": [
+                {
+                  "slot": "rifleAimDown",
+                  "at": -1.571
+                },
+                {
+                  "slot": "rifleAimNeutral",
+                  "at": 0
+                },
+                {
+                  "slot": "rifleAimUp",
+                  "at": 1.571
+                }
+              ]
+            }
+          },
+          "speed": 0,
+          "reference": {
+            "slot": "rifleAimNeutral",
+            "time": 0
+          }
+        }
+      ],
+      "transitions": [
+        {
+          "from": "off",
+          "to": "pistolAim",
+          "when": "stance == 'PISTOL'",
+          "duration": 0.25,
+          "kind": "CROSSFADE"
+        },
+        {
+          "from": "pistolAim",
+          "to": "off",
+          "when": "stance != 'PISTOL'",
+          "duration": 0.25,
+          "kind": "CROSSFADE"
+        },
+        {
+          "from": "off",
+          "to": "rifleAim",
+          "when": "stance == 'RIFLE'",
+          "duration": 0.25,
+          "kind": "CROSSFADE"
+        },
+        {
+          "from": "rifleAim",
+          "to": "off",
+          "when": "stance != 'RIFLE'",
+          "duration": 0.25,
+          "kind": "CROSSFADE"
+        }
+      ]
+    },
+    {
+      "name": "gesture",
+      "mask": "gesture",
+      "space": "MESH",
+      "weight": "gestureOn && !fullBody",
+      "weightBlendTime": 0.2,
+      "entry": "off",
+      "states": [
+        {
+          "name": "off",
+          "motion": {
+            "slot": "unarmedIdle"
+          },
+          "onEnter": {
+            "gestureOn": false
+          }
+        },
+        {
+          "name": "interact",
+          "motion": {
+            "slot": "interact"
+          },
+          "loop": "ONCE",
+          "action": "interact",
+          "onEnter": {
+            "gestureOn": true
+          }
+        },
+        {
+          "name": "take",
+          "motion": {
+            "slot": "take"
+          },
+          "loop": "ONCE",
+          "action": "take",
+          "onEnter": {
+            "gestureOn": true
+          }
+        },
+        {
+          "name": "yes",
+          "motion": {
+            "slot": "yes"
+          },
+          "loop": "ONCE",
+          "action": "yes",
+          "onEnter": {
+            "gestureOn": true
+          }
+        },
+        {
+          "name": "no",
+          "motion": {
+            "slot": "no"
+          },
+          "loop": "ONCE",
+          "action": "no",
+          "onEnter": {
+            "gestureOn": true
+          }
+        }
+      ],
+      "transitions": [
+        {
+          "from": "off",
+          "to": "interact",
+          "when": "interact && stance != 'CARRY' && !fullBody && !bodyAction",
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "off",
+          "to": "take",
+          "when": "take && stance != 'CARRY' && !fullBody && !bodyAction",
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "off",
+          "to": "yes",
+          "when": "yes && stance != 'CARRY' && !fullBody && !bodyAction",
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "off",
+          "to": "no",
+          "when": "no && stance != 'CARRY' && !fullBody && !bodyAction",
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "interact",
+          "to": "off",
+          "when": "stopAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "interact",
+          "to": "off",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "take",
+          "to": "off",
+          "when": "stopAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "take",
+          "to": "off",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "yes",
+          "to": "off",
+          "when": "stopAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "yes",
+          "to": "off",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "no",
+          "to": "off",
+          "when": "stopAction",
+          "duration": 0.2,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "no",
+          "to": "off",
+          "exitPhase": 1,
+          "duration": 0.15,
+          "kind": "INERTIALIZE"
+        }
+      ]
+    },
+    {
+      "name": "breath",
+      "mask": "torso",
+      "blend": "ADDITIVE",
+      "space": "MESH",
+      "reference": {
+        "slot": "breathHeavy",
+        "time": 0.95
+      },
+      "weight": "0.7 * exertion * (1 - 0.6 * aimOn) * !fullBody",
+      "weightBlendTime": 0.5,
+      "entry": "breathing",
+      "states": [
+        {
+          "name": "breathing",
+          "motion": {
+            "slot": "breathHeavy"
+          },
+          "speed": "0.8 + 0.6 * exertion"
+        }
+      ]
+    },
+    {
+      "name": "hit",
+      "mask": "torso",
+      "blend": "ADDITIVE",
+      "space": "MESH",
+      "weight": "hitOn * hitStrength * (!fullBody || bodyAction)",
+      "weightBlendTime": 0.06,
+      "entry": "none",
+      "states": [
+        {
+          "name": "none",
+          "motion": {
+            "slot": "unarmedIdle"
+          },
+          "speed": 0,
+          "reference": "START",
+          "onEnter": {
+            "hitOn": false
+          }
+        },
+        {
+          "name": "hitHead",
+          "motion": {
+            "slot": "hitHead"
+          },
+          "loop": "ONCE",
+          "reference": "END",
+          "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - 0.115 - yawDrift), -1.571, 1.571)",
+          "action": "hit",
+          "onEnter": {
+            "hitOn": true
+          }
+        },
+        {
+          "name": "hitStomach",
+          "motion": {
+            "slot": "hitStomach"
+          },
+          "loop": "ONCE",
+          "reference": "END",
+          "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - 0.115 - yawDrift), -1.571, 1.571)",
+          "action": "hit",
+          "onEnter": {
+            "hitOn": true
+          }
+        },
+        {
+          "name": "hitShoulderLeft",
+          "motion": {
+            "slot": "hitShoulderLeft"
+          },
+          "loop": "ONCE",
+          "reference": "END",
+          "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - 0.115 - yawDrift), -1.571, 1.571)",
+          "action": "hit",
+          "onEnter": {
+            "hitOn": true
+          }
+        },
+        {
+          "name": "hitShoulderRight",
+          "motion": {
+            "slot": "hitShoulderRight"
+          },
+          "loop": "ONCE",
+          "reference": "END",
+          "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - 0.115 - yawDrift), -1.571, 1.571)",
+          "action": "hit",
+          "onEnter": {
+            "hitOn": true
+          }
+        },
+        {
+          "name": "hitChest",
+          "motion": {
+            "slot": "hitChest"
+          },
+          "loop": "ONCE",
+          "reference": "END",
+          "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - 0.115 - yawDrift), -1.571, 1.571)",
+          "action": "hit",
+          "onEnter": {
+            "hitOn": true
+          }
+        }
+      ],
+      "transitions": [
+        {
+          "from": "*",
+          "to": "hitHead",
+          "when": "hit && (!fullBody || bodyAction) && hitArea == 'HEAD'",
+          "duration": 0.06,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "hitHead",
+          "to": "hitHead",
+          "when": "hit && (!fullBody || bodyAction) && hitArea == 'HEAD'",
+          "duration": 0.06,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "*",
+          "to": "hitStomach",
+          "when": "hit && (!fullBody || bodyAction) && hitArea == 'STOMACH' && abs(wrapAngle(hitYaw - yawDrift)) <= 1.047",
+          "duration": 0.06,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "hitStomach",
+          "to": "hitStomach",
+          "when": "hit && (!fullBody || bodyAction) && hitArea == 'STOMACH' && abs(wrapAngle(hitYaw - yawDrift)) <= 1.047",
+          "duration": 0.06,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "*",
+          "to": "hitShoulderLeft",
+          "when": "hit && (!fullBody || bodyAction) && (hitArea == 'LEFT_SHOULDER' && abs(wrapAngle(hitYaw - yawDrift)) <= 1.047 || hitArea == 'RIGHT_SHOULDER' && abs(wrapAngle(hitYaw - yawDrift)) >= 2.094)",
+          "duration": 0.06,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "hitShoulderLeft",
+          "to": "hitShoulderLeft",
+          "when": "hit && (!fullBody || bodyAction) && (hitArea == 'LEFT_SHOULDER' && abs(wrapAngle(hitYaw - yawDrift)) <= 1.047 || hitArea == 'RIGHT_SHOULDER' && abs(wrapAngle(hitYaw - yawDrift)) >= 2.094)",
+          "duration": 0.06,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "*",
+          "to": "hitShoulderRight",
+          "when": "hit && (!fullBody || bodyAction) && (hitArea == 'RIGHT_SHOULDER' && abs(wrapAngle(hitYaw - yawDrift)) <= 1.047 || hitArea == 'LEFT_SHOULDER' && abs(wrapAngle(hitYaw - yawDrift)) >= 2.094)",
+          "duration": 0.06,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "hitShoulderRight",
+          "to": "hitShoulderRight",
+          "when": "hit && (!fullBody || bodyAction) && (hitArea == 'RIGHT_SHOULDER' && abs(wrapAngle(hitYaw - yawDrift)) <= 1.047 || hitArea == 'LEFT_SHOULDER' && abs(wrapAngle(hitYaw - yawDrift)) >= 2.094)",
+          "duration": 0.06,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "*",
+          "to": "hitChest",
+          "when": "hit && (!fullBody || bodyAction)",
+          "duration": 0.06,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "hitChest",
+          "to": "hitChest",
+          "when": "hit && (!fullBody || bodyAction)",
+          "duration": 0.06,
+          "kind": "INERTIALIZE"
+        },
+        {
+          "from": "*",
+          "to": "none",
+          "exitPhase": 1,
+          "duration": 0
+        }
+      ]
+    }
+  ],
+  "drift": {
+    "yawRate": 180,
+    "maxYaw": 160
+  },
+  "modifiers": [
+    {
+      "type": "STRIDE_WARP"
+    },
+    {
+      "type": "ORIENTATION_WARP",
+      "direction": {
+        "left": "velocityLeft",
+        "forward": "velocityForward"
+      }
+    },
+    {
+      "type": "AIM_YAW",
+      "layer": "aim",
+      "yaw": "aimYaw - 0.115"
+    },
+    {
+      "type": "FOOT_LOCK",
+      "weight": "!airborne && groundGap <= 0.8 && locomotionState != 'SLIDE' && locomotionState != 'TUMBLE' && locomotionState != 'GET_UP'"
+    },
+    {
+      "type": "FOOT_IK",
+      "weight": "(isGrounded || !airborne) && groundGap <= 0.8 && locomotionState != 'SLIDE' && locomotionState != 'TUMBLE' && locomotionState != 'GET_UP'"
+    }
+  ]
+}

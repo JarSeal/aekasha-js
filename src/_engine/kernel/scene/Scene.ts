@@ -37,11 +37,6 @@ import type {
   SceneWorldBounds,
 } from '../../features/physics/PhysicsSchema';
 import type { SceneFontDef } from '../../features/text/FontSchema';
-import type {
-  SceneAnimGraphDef,
-  SceneClipSetDef,
-  SceneRigDef,
-} from '../../features/animation/AnimationSchema';
 import type { TextEntityDef } from '../../features/text/TextSchema';
 import type { DecalEntityDef } from '../../features/decals/DecalSchema';
 import type { SceneCharacterDef } from '../../features/character/CharacterSchema';
@@ -167,15 +162,17 @@ export type SceneData = {
    * geometry and material to `geometries` and `materials`; the `character()` feature makes them
    * after the scene's JSON lights and meshes, before its first physics step). */
   characters?: SceneCharacterDef[];
-  /** The animation graphs the scene lists and its characters name, resolved by the gatherer
-   * (the `animation()` feature's ids resolve in them). */
-  animGraphs?: SceneAnimGraphDef[];
-  /** The clip sets the scene lists and its characters name, resolved by the gatherer (their
-   * imports are in `importedAssets`). */
-  clipSets?: SceneClipSetDef[];
-  /** The rigs of the imports the scene lists, one per import that has one, when one of its
-   * graphs names a Bone mask role (an animated instance's roles). */
-  rigs?: SceneRigDef[];
+  /** The ids of the animation graphs the scene lists and its characters name, each once (the
+   * `animation()` feature's ids resolve in them); their definitions are the gathered data's
+   * `animGraphs`, by id. */
+  animGraphs?: string[];
+  /** The ids of the clip sets the scene lists and its characters name, each once (their imports
+   * are in `importedAssets`); their definitions are the gathered data's `clipSets`, by id. */
+  clipSets?: string[];
+  /** The ids of the rigs of the imports the scene lists, one per import that has one, when one of
+   * its graphs names a role (an animated instance's roles); the rigs are the gathered data's
+   * `rigs`, by id. */
+  rigs?: string[];
   // p607 D10
   /** The features this scene's data needs (the gatherer's manifest): `InitEngine`
    * fails when its `features` doesn't list one. */

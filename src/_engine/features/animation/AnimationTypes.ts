@@ -3,7 +3,9 @@
 import type * as THREE from 'three/webgpu';
 import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
 import type { BoundClip } from './ClipBinding';
+import type { ClipRootMotion } from './RootMotion';
 import type { AnimGraphInstance } from './graph/AnimGraphSeam';
+import type { BoneRole } from './graph/AnimGraphTypes';
 import type { SyncMap } from './graph/SyncMarkers';
 import type { RigidBodyAPI } from '../physics/types/PhysicsBodyTypes';
 
@@ -171,6 +173,75 @@ export type AnimationData = {
    * @internal
    */
   graph?: AnimGraphInstance | null;
+  /** How tall its skinned meshes stand at the rig's rest pose above the root's origin (their
+   * rest box's top), metres; 0 without skins. A character's mount fits it to the body's height. */
+  readonly restHeight: number;
+  /**
+   * Where its skinned meshes sit in the root (its mount and drift), written into their
+   * transforms when it changes; none (null or left out) leaves them where they are.
+   * @internal
+   */
+  presentation?: AnimationPresentation | null;
+};
+
+/**
+ * `AnimationPresentation.values`' slots: the mount (where the rig's origin sits in the root, its
+ * turn about the root's y, positive left, and its uniform scale) and the drift over it (a move and
+ * a turn the presentation adds frame to frame: a turn in place's lag, a step's smoothing), and the
+ * drift's tilt (a rotation about the root's origin, x, y, z, w: a get-up held upright, a slide laid
+ * on its slope). The meshes' place in the root is the drift's move + the tilt × the mount's
+ * place, turned by the tilt × the mount's and the drift's yaws.
+ * @internal
+ */
+export const PRESENTATION = {
+  X: 0,
+  Y: 1,
+  Z: 2,
+  YAW: 3,
+  SCALE: 4,
+  DRIFT_X: 5,
+  DRIFT_Y: 6,
+  DRIFT_Z: 7,
+  DRIFT_YAW: 8,
+  TILT_X: 9,
+  TILT_Y: 10,
+  TILT_Z: 11,
+  TILT_W: 12,
+} as const;
+
+/**
+ * How many slots `AnimationPresentation.values` has.
+ * @internal
+ */
+export const PRESENTATION_COUNT = PRESENTATION.TILT_W + 1;
+
+// p380 D6
+/**
+ * An instance's skinned meshes' place in its root: the only way its visual may leave
+ * the root (a character's body); the evaluator writes it into the meshes when `dirty`.
+ * @internal
+ */
+export type AnimationPresentation = {
+  /** {@link PRESENTATION}'s slots. */
+  readonly values: Float64Array;
+  /** Changed since it was last written. */
+  dirty: boolean;
+};
+
+/**
+ * Where an animated instance's skinned meshes sit in its root (`setAnimationMount`, or
+ * `setAnimationGraphAsync`'s `mount`): a rig whose origin is its feet and whose forward is +z
+ * placed on a body whose origin is its centre and whose forward another axis. A field left out is
+ * 0 (`scale` 1), or for a character's graph its body's (down half its height, a quarter turn
+ * from +z to the body's +x, scaled from the rig's rest height to the body's height).
+ */
+export type AnimationMount = {
+  /** Where the rig's origin sits in the root, metres. */
+  offset?: { x: number; y: number; z: number };
+  /** Its turn about the root's y, radians, positive left (+z towards +x). */
+  yaw?: number;
+  /** Its uniform scale. */
+  scale?: number;
 };
 
 /**
@@ -198,6 +269,28 @@ export type AnimationClipEvent = {
   importId: string;
   /** The clip's name. */
   clip: string;
+};
+
+/**
+ * What happened to an action of an instance's graph (an AnimState's `action`): `START` when an
+ * AnimState naming it becomes its layer's current one; `END` when that AnimState is left at or past
+ * its end (a `ONCE` clip played out); `CUT` when it's left before (a looping one always), entered
+ * again, or its layer restarts (shown again after it was hidden); `REFUSED` when a
+ * `requestAnimationAction` wasn't taken within its `wait`. Every `START` gets one `END` or `CUT`
+ * while the instance and its graph live (a graph cleared or replaced, or the instance deleted,
+ * tells nothing more).
+ */
+export type AnimationActionEvent = {
+  /** What happened. */
+  type: 'START' | 'END' | 'CUT' | 'REFUSED';
+  /** The instance's entity (its `ANIMATION` root). */
+  entityId: number;
+  /** The action's name (its `TRIGGER` Fact's). */
+  action: string;
+  /** The layer the AnimState is in ('' for `REFUSED`). */
+  layer: string;
+  /** The AnimState that started or was left ('' for `REFUSED`). */
+  state: string;
 };
 
 /**
@@ -229,6 +322,29 @@ export type ClipPlayback = {
   /** An animation graph's playback in a synced AnimState: its clip's map to the group's position
    * (null: its markers don't make one, it plays on the AnimState's phase as one cycle). */
   syncMap?: SyncMap | null;
+  /** An animation graph's playback: its clip's root motion, and the speed an AnimState's `match`
+   * takes for it (its clip set's `speed`, else the root motion's), metres a second. */
+  rootMotion?: ClipRootMotion;
+  rootSpeed?: number;
+  /** An animation graph's playback with a `FOOT_LOCK` or `FOOT_IK`: its clip's feet's contacts (its clip set's
+   * `contacts`) on the instance's rig, null for none. */
+  contacts?: PlaybackContacts | null;
+  /** An animation graph's playback in an additive layer's AnimState taken from its own clip's
+   * `START` or `END`: that frame's pose. */
+  reference?: Float32Array;
+};
+
+// p385 L32
+/**
+ * A clip's feet's contacts on an instance's rig: each contact's foot bone (-1: not in the rig),
+ * and the seconds it's down from and lifts at (a loop's end before its start: across the loop's
+ * end).
+ * @internal
+ */
+export type PlaybackContacts = {
+  readonly bones: Int16Array;
+  readonly starts: Float64Array;
+  readonly ends: Float64Array;
 };
 
 /**
@@ -265,4 +381,46 @@ export type AnimationPlayer = {
   timeScale: number;
   /** Paused, the next evaluation advances this many seconds once (the debugger's step), then 0. */
   stepSeconds: number;
+};
+
+// p386 U11
+/**
+ * Where an attachment sits on its bone: a move in the bone's space (metres), a turn (Euler angles
+ * in degrees, XYZ order) and a uniform scale. A rig's socket (its `*.rig.json`'s `sockets`) holds
+ * one, and `attachToBone`'s `offset` goes on after it.
+ */
+export type BoneSocketOffset = {
+  /** The move in the bone's space, metres. Default none. */
+  position?: { x: number; y: number; z: number };
+  /** The turn after the move, Euler angles in degrees (XYZ). Default none. */
+  rotation?: { x: number; y: number; z: number };
+  /** A uniform scale. Default 1. */
+  scale?: number;
+};
+
+/**
+ * A rig's named socket: the bone it's on (by humanoid role or by the bone's name) and where on
+ * it, so one item attaches to the same socket on every rig, each rig's offset its own.
+ */
+export type RigSocketDef = BoneSocketOffset & {
+  /** The bone by role (its rig's `roles`). */
+  role?: BoneRole;
+  /** The bone by its name in the file (over `role`). */
+  bone?: string;
+};
+
+/**
+ * An entity attached to an instance's bone (`attachToBone`): the `BONE_SOCKET` component. Its
+ * Object3D and `TRANSFORM` are written each frame after the animation, at the bone × `offset`.
+ * Read it; don't add it.
+ */
+export type BoneSocketData = {
+  /** The animated instance's entity (its `ANIMATION` root). */
+  readonly instanceId: number;
+  /** The bone's index in the instance's rig. */
+  readonly bone: number;
+  /** The socket's name, else the bone's (for the debugger). */
+  readonly name: string;
+  /** The offset's matrix in the bone's space (column-major, 16 floats); null for none. */
+  readonly offset: Float32Array | null;
 };

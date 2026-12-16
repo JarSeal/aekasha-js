@@ -76,6 +76,7 @@ const createInstance = () => {
     isSimulated: false,
     stepHistory: null,
     rootStepPose: new Float64Array(7),
+    restHeight: 0,
     player: createAnimationPlayer(),
   };
   viewBoneMatrices(bones, instance.worldMatrices);

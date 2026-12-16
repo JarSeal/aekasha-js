@@ -1,14 +1,30 @@
-// The animation assets a scene's data holds (p384 G18): the graphs and clip sets it lists and its
-// characters name, and the rigs of its imports, which the gatherer resolved into it. An id is
-// looked up in the loading scene's data while its code and hooks run, else in the current scene's,
-// in every build (the development data's sections are the debugger's). No state: the data is the
-// gathered one, the same objects on every visit, so the graph's compile cache holds.
+// The animation assets a scene uses (p384 G18): the graphs and clip sets it lists and its
+// characters name, and the rigs of its imports. A scene's data lists their ids; the definitions
+// are the gathered data's, once each in its `animGraphs`, `clipSets` and `rigs` tables by id
+// (p385 Phase 5: every scene's data is in the first download, and a graph resolved into each scene
+// using it cost its size again per scene). An id is looked up in the loading scene's list while
+// its code and hooks run, else in the current scene's, in every build. No state: the data is the
+// gathered one, the same objects on every visit and in every scene, so the graph's compile cache
+// holds.
 import {
   getCurrentSceneId,
+  getGeneratedAppData,
   getGeneratedSceneData,
   getLoadingSceneId,
 } from '../../../kernel/scene/Scene';
+import type { SceneAnimGraphDef, SceneClipSetDef, SceneRigDef } from '../AnimationSchema';
+import type { RigSocketDef } from '../AnimationTypes';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
+
+/** The gathered data's animation tables, by id */
+type AnimationTables = {
+  animGraphs?: Record<string, SceneAnimGraphDef>;
+  clipSets?: Record<string, SceneClipSetDef>;
+  rigs?: Record<string, SceneRigDef>;
+};
+
+/** The gathered data's animation tables */
+const getTables = () => getGeneratedAppData() as AnimationTables;
 
 /** The scene whose data an id is looked up in: the loading one, else the current one */
 const getSceneId = () => getLoadingSceneId() ?? getCurrentSceneId();
@@ -32,7 +48,7 @@ const getMissing = (sceneId: string | null, what: string, id: string, list: stri
  */
 export const findSceneAnimGraph = (id: string): AnimGraphDef | string => {
   const { sceneId, data } = getSceneData();
-  const graph = data?.animGraphs?.find((candidate) => candidate.id === id);
+  const graph = data?.animGraphs?.includes(id) ? getTables().animGraphs?.[id] : undefined;
   return graph ?? getMissing(sceneId, 'animation graph', id, 'animGraphs');
 };
 
@@ -43,8 +59,15 @@ export const findSceneAnimGraph = (id: string): AnimGraphDef | string => {
  */
 export const findSceneClipSet = (id: string): ClipSetDef | string => {
   const { sceneId, data } = getSceneData();
-  const set = data?.clipSets?.find((candidate) => candidate.id === id);
+  const set = data?.clipSets?.includes(id) ? getTables().clipSets?.[id] : undefined;
   return set ?? getMissing(sceneId, 'clip set', id, 'clipSets');
+};
+
+/** An import's rig in the scene's data */
+const findSceneRig = (importId: string) => {
+  const { rigs } = getTables();
+  const rigId = getSceneData().data?.rigs?.find((id) => rigs?.[id]?.importedAsset === importId);
+  return rigId === undefined ? undefined : rigs?.[rigId];
 };
 
 /**
@@ -53,4 +76,12 @@ export const findSceneClipSet = (id: string): ClipSetDef | string => {
  * @internal
  */
 export const findSceneRigRoles = (importId: string): BoneRoleMap | undefined =>
-  getSceneData().data?.rigs?.find((rig) => rig.importedAsset === importId)?.roles;
+  findSceneRig(importId)?.roles;
+
+/**
+ * The named sockets of an import's rig (its `*.rig.json`) in the scene's data, if it has some.
+ * @internal
+ */
+export const findSceneRigSockets = (
+  importId: string
+): Readonly<Record<string, RigSocketDef>> | undefined => findSceneRig(importId)?.sockets;

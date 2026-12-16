@@ -43,8 +43,9 @@ export type BoundClip = {
   readonly trackGroups: Uint16Array;
   /** Each track's values' word offset in `data`. */
   readonly trackValues: Uint32Array;
-  /** 1 for a translation track of a top bone (its parent the instance's root: the root motion a
-   * clip played in place leaves out), else 0. */
+  /** For a top bone's track (its parent the instance's root): 1 its translation (the root motion a
+   * clip played in place leaves out), 2 its rotation (the root yaw a graph's `CLIP` AnimState takes
+   * out); else 0. */
   readonly trackRoots: Uint8Array;
   /** Each time group's times' word offset in `data`. */
   readonly groupTimes: Uint32Array;
@@ -198,7 +199,13 @@ export const bindClip = (clip: ClipData, clipRig: AnimationRig, rig: AnimationRi
     trackGroups,
     trackValues: Uint32Array.from(kept, ({ track }) => track.values.byteOffset / WORD_BYTES),
     trackRoots: Uint8Array.from(kept, ({ bone, track }) =>
-      track.path === CLIP_TRACK_PATH.TRANSLATION && rig.parents[bone] < 0 ? 1 : 0
+      rig.parents[bone] >= 0
+        ? 0
+        : track.path === CLIP_TRACK_PATH.TRANSLATION
+          ? 1
+          : track.path === CLIP_TRACK_PATH.ROTATION
+            ? 2
+            : 0
     ),
     groupTimes: Uint32Array.from(groups, (times) => times.byteOffset / WORD_BYTES),
     groupKeyCounts: Uint32Array.from(groups, (times) => times.length),

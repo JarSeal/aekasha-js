@@ -35,11 +35,14 @@ const REFRESH_MS = 500;
 /** The clips a row names, the rest counted */
 const LISTED_CLIPS = 3;
 
-/** A graph's layers, each its active AnimStates from the current one with their weights ("base
- * walk:loop 0.80, idle 0.20 · upper aim 1.00 held") */
+/** A graph's layers, each its active AnimStates from the current one with their weights, a layer
+ * over the base with its own weight while it's under 1, or `off` at 0 ("base walk:loop 0.80, idle
+ * 0.20 · upper ×0.40 aim 1.00 held · impact off") */
 const describeGraph = (graph: AnimGraphInstance) =>
   graph.layers
-    .map((layer) => {
+    .map((layer, l) => {
+      const weight = layer.values[LAYER_VALUE.WEIGHT];
+      if (l > 0 && !(weight > 0)) return `${layer.layer.name} off`;
       const states: string[] = [];
       for (let k = layer.activeCount - 1; k >= 0; k--) {
         const state = layer.layer.states[layer.activeStates[k]];
@@ -47,7 +50,8 @@ const describeGraph = (graph: AnimGraphInstance) =>
         states.push(`${name} ${layer.activeWeights[k].toFixed(2)}`);
       }
       const held = layer.values[LAYER_VALUE.HELD] > 0 ? ' held' : '';
-      return `${layer.layer.name} ${states.join(', ')}${held}`;
+      const share = l > 0 && weight < 1 ? ` ×${weight.toFixed(2)}` : '';
+      return `${layer.layer.name}${share} ${states.join(', ')}${held}`;
     })
     .join(' · ');
 

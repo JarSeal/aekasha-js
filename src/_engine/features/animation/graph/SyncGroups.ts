@@ -74,8 +74,12 @@ export const setPlaybackTime = (state: CompiledAnimState, playback: ClipPlayback
       : (p <= 1 ? p : 2 - p) * duration;
 };
 
-/** The clip position of an AnimState with the most blend weight */
-const getMainClip = (layer: AnimLayerInstance, stateIndex: number) => {
+/**
+ * The clip position of an AnimState with the most blend weight (the first of equals): a synced
+ * `ONCE` AnimState's position, and the clip whose notifies a blend tells.
+ * @internal
+ */
+export const getMainClip = (layer: AnimLayerInstance, stateIndex: number) => {
   const weights = layer.pointWeights[stateIndex];
   let main = 0;
   for (let i = 1; i < weights.length; i++) if (weights[i] > weights[main]) main = i;
@@ -84,7 +88,7 @@ const getMainClip = (layer: AnimLayerInstance, stateIndex: number) => {
 
 /**
  * Advances the active AnimState at `k` without sync by `syncNumbers[DT]`: its phase at its clips'
- * rates (1 / duration) by their blend weights × its speed.
+ * rates (1 / duration) by their blend weights × its speed × its speed match's rate.
  * @internal
  */
 export const advanceStatePhase = (layer: AnimLayerInstance, k: number, values: Float64Array) => {
@@ -96,10 +100,12 @@ export const advanceStatePhase = (layer: AnimLayerInstance, k: number, values: F
     const duration = playbacks[i].values[PLAYBACK.DURATION];
     if (duration > 0) rate += weights[i] / duration;
   }
-  // The AnimState's speed factor (written out in each: a double it would return is boxed)
+  // The AnimState's speed factor and its match's rate (written out in each: a double it would
+  // return is boxed)
   const state = layer.layer.states[stateIndex];
   const speed = state.speedSlot >= 0 ? values[state.speedSlot] : state.speed;
-  layer.activePhases[k] += rate * speed * syncNumbers[SYNC_NUMBER.DT];
+  layer.activePhases[k] +=
+    rate * speed * layer.stateRates[stateIndex] * syncNumbers[SYNC_NUMBER.DT];
 };
 
 /**
@@ -155,7 +161,7 @@ const addPositionRate = (
     }
   }
   const speed = state.speedSlot >= 0 ? values[state.speedSlot] : state.speed;
-  syncNumbers[SYNC_NUMBER.RATE] += weights[k] * rate * speed;
+  syncNumbers[SYNC_NUMBER.RATE] += weights[k] * rate * speed * layer.stateRates[stateIndex];
 };
 
 /**

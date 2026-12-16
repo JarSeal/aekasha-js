@@ -16,6 +16,7 @@ declare module 'aekasha' {
       view7: { type: 'BUTTON' };
       view8: { type: 'BUTTON' };
       view9: { type: 'BUTTON' };
+      view10: { type: 'BUTTON' };
     };
     assetCompare: {
       toggleSlot: { type: 'BUTTON' };
@@ -26,6 +27,15 @@ declare module 'aekasha' {
       run: { type: 'BUTTON' };
       crouch: { type: 'BUTTON' };
     };
+    exampleArmedCharacterPlayer: {
+      move: { type: 'AXIS_2D' };
+      run: { type: 'BUTTON' };
+      draw: { type: 'BUTTON' };
+      nextTarget: { type: 'BUTTON' };
+      fire: { type: 'BUTTON' };
+      reload: { type: 'BUTTON' };
+      hit: { type: 'BUTTON' };
+    };
     exampleBlenderProp: {
       drop: { type: 'BUTTON' };
     };
@@ -34,6 +44,7 @@ declare module 'aekasha' {
       jump: { type: 'BUTTON' };
       run: { type: 'BUTTON' };
       crouch: { type: 'BUTTON' };
+      look: { type: 'BUTTON' };
     };
     exampleGameHud: {
       interact: { type: 'BUTTON' };

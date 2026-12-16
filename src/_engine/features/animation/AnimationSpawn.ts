@@ -23,7 +23,7 @@ import { setAnimationRuntime } from './AnimationSystem';
 import type { AnimationData, AnimationPiece, AnimationRig } from './AnimationTypes';
 import { CLIP_TRACK_PATH, readClipBuffer } from './ClipFormat';
 import { computeRigWorldMatrices } from './RigMatrices';
-import { getSkinnedBoundingSphere } from './SkinnedBounds';
+import { getSkinnedBoundingSphere, getSkinnedRestBox } from './SkinnedBounds';
 
 const MATRIX_FLOATS = 16;
 
@@ -133,6 +133,7 @@ export const spawnAnimatedInstance = ({
   skins.forEach(({ primitives }, s) => {
     for (const geometryIndex of primitives) skinByGeometry.set(geometryIndex, s);
   });
+  let restHeight = 0;
   for (const { mesh, geometryIndex } of meshes) {
     const skin = skinByGeometry.get(geometryIndex)!;
     mesh.bindMode = THREE.DetachedBindMode;
@@ -140,6 +141,7 @@ export const spawnAnimatedInstance = ({
     // Set, so three's culling (the camera's and the shadows') never skins it on the CPU itself,
     // and the engine's culling measures it
     mesh.boundingSphere = getSkinnedBoundingSphere(mesh.geometry, rig, skins[skin]).clone();
+    restHeight = Math.max(restHeight, getSkinnedRestBox(mesh.geometry, rig, skins[skin]).max.y);
     addMorphMesh(mesh, geometryIndex);
   }
 
@@ -184,6 +186,7 @@ export const spawnAnimatedInstance = ({
     stepHistory: null,
     rootStepPose: new Float64Array(7),
     player: createAnimationPlayer(),
+    restHeight,
   };
   writeBoneMatrices(data);
   if (pieces.length) writePieces(data, world);

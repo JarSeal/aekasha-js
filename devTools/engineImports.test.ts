@@ -180,7 +180,23 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
   },
   'src/_engine/features/animation/graph/AnimGraphCompile.ts': {
     reason:
-      'an animation graph’s compile, which the gather runs on each `*.animGraph.json` so its problems fail the gather with their paths (p384 G18); it imports only the graph folder’s condition, blend space and Phrase modules and the seam’s constants',
+      'an animation graph’s compile, which the gather runs on each `*.animGraph.json` so its problems fail the gather with their paths (p384 G18); it imports only the graph folder’s condition, blend space, Phrase and pose modifier compile modules and the seam’s constants',
+  },
+  'src/_engine/features/animation/graph/AnimCondition.ts': {
+    reason:
+      'the graph’s conditions, which the toolkit locomotion graph’s test runs as compiled on chosen values (its starts, stops, pivots and turns; p385 Phase 2); import-free',
+  },
+  'src/_engine/features/animation/graph/Phrases.ts': {
+    reason:
+      'a Phrase’s choices (`resolveChoice`), which the toolkit locomotion graph’s test resolves for its starts and stops (p385 Phase 2); imports only the conditions',
+  },
+  'src/_engine/features/animation/graph/PoseModifierCompile.ts': {
+    reason:
+      'the pose modifiers’ bone roles (`ANIM_MODIFIER_ROLES`), which the gather checks a character’s rig against and counts in whether a scene needs its rigs (p385 L12); import-free',
+  },
+  'src/_engine/features/animation/graph/AnimGraphTypes.ts': {
+    reason:
+      'the bone roles (`BONE_ROLES`), which the gather reads a clip set’s notifies’ `bone` against to know whether a scene needs its rigs (p385 L9); types and that list only',
   },
   'src/_engine/features/lod/LodSimplify.ts': {
     packages: ['three', 'meshoptimizer'],

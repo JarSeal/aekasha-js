@@ -1,0 +1,61 @@
+{
+  "$schema": "../../../../.schemas/clipSet.schema.json",
+  "name": "Humanoid carry one hand (MPFB human)",
+  "description": "The humanoidLocomotion graph's clips for the CARRY_ONE_HAND stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+  "importId": "mpfbHumanClips",
+  "clips": {
+    "carryOneHandIdle": "Idle_Lantern_Loop",
+    "carryOneHandEquip": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "PickUp_Lantern"
+      },
+      "notifies": [
+        {
+          "name": "grip",
+          "time": 0.833,
+          "bone": "RIGHT_HAND"
+        }
+      ]
+    },
+    "carryOneHandUnequip": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "PutDown_Lantern"
+      },
+      "notifies": [
+        {
+          "name": "release",
+          "time": 1.1,
+          "bone": "RIGHT_HAND"
+        }
+      ]
+    },
+    "carryOneHandPickUp": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "PickUp_Lantern"
+      },
+      "notifies": [
+        {
+          "name": "grip",
+          "time": 0.833,
+          "bone": "RIGHT_HAND"
+        }
+      ]
+    },
+    "carryOneHandPutDown": {
+      "clip": {
+        "importId": "mpfbHumanGapClips",
+        "name": "PutDown_Lantern"
+      },
+      "notifies": [
+        {
+          "name": "release",
+          "time": 1.1,
+          "bone": "RIGHT_HAND"
+        }
+      ]
+    }
+  }
+}

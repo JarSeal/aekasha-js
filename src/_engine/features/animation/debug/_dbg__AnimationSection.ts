@@ -2,10 +2,13 @@
 // `debug/EntityWindowSections.ts`): an animated instance's playback controls (pause, slow motion,
 // step, reset, its skeleton), and its graph per layer (the AnimState, the crossfade and the switch
 // in progress, the active AnimStates' and the clips' weights as stacked bars, the sync group's
-// marker, the last row fired, the force) with its Facts, Vars and last notifies (p379: an events
-// recorder of the entity's `animation.notify`), or the clip player's clips. Its rows read the view (`_dbg__AnimationSectionView.ts`) the window's update
-// fills, so a frozen window keeps its moment; the controls act on the instance (G21: they outlive
-// the window, and the Animation tab's row shows them).
+// marker, the last row fired, the force), its actions (p386 U18, U19: the requests waiting, a
+// request, the entity's last `animation.action` events), its pose modifiers (p385 L12: what each did in the
+// last frame) and its Facts, Vars and last notifies (p379: an events recorder of the entity's
+// `animation.notify`), or the clip player's clips. Its rows read the view
+// (`_dbg__AnimationSectionView.ts`) the window's update fills, so a frozen window keeps its moment;
+// the controls act on the instance (G21: they outlive the window, and the Animation tab's row
+// shows them).
 import type {
   EntityWindowSection,
   EntityWindowSectionContext,
@@ -26,12 +29,19 @@ import type { EventRecord } from '../../../kernel/events/debug/_dbg__EventRecord
 import { readStatsClock } from '../../../utils/StatsClock';
 import { pauseAnimation, resumeAnimation } from '../AnimationPlayer';
 import type { AnimationData } from '../AnimationTypes';
+import { listInstanceAttachments } from '../BoneSockets';
+import { requestAnimationAction } from '../graph/AnimGraphApi';
 import { ANIM_VALUE_KIND, getAnimGraphRuntime, LAYER_VALUE } from '../graph/AnimGraphSeam';
 import { lwarn } from '../../../utils/Logger';
 import {
   createAnimationView,
+  formatActionEvents,
+  formatActionWaits,
   formatCurrentState,
+  formatDrift,
   formatLastRow,
+  formatLayerWeight,
+  formatModifier,
   formatNotifies,
   formatPlayerClips,
   formatStateName,
@@ -43,6 +53,7 @@ import {
   updateAnimationView,
   type AnimationLayerView,
   type AnimationView,
+  formatAttachments,
 } from './_dbg__AnimationSectionView';
 import { toggleAnimGraphTableWindow } from './_dbg__AnimGraphTableWindow';
 import { canShowSkeletons, isSkeletonShown, setSkeletonShown } from './_dbg__SkeletonOverlay';
@@ -252,9 +263,9 @@ const getLayerFolder = (
     id: `${ANIMATION_SECTION_ID}.layer.${layer.name}`,
     title: l === 0 ? `Layer: ${layer.name} (base)` : `Layer: ${layer.name}`,
     items: [
-      monitor('AnimState', () => formatCurrentState(layerView)),
+      monitor('AnimState', () => formatCurrentState(layerView, graph.graph.actions)),
       monitor('Time in it', () => formatStateTime(layerView)),
-      ...(l > 0 ? [monitor('Weight', () => layerView.layerWeight.toFixed(2))] : []),
+      ...(l > 0 ? [monitor('Weight', () => formatLayerWeight(layerView))] : []),
       monitor('Crossfade', () => formatTransition(layerView)),
       monitor('Switch', () => formatSwitch(layerView)),
       getBarItem('Active AnimStates', (parts) => {
@@ -286,7 +297,8 @@ const getValueFolders = (view: AnimationView): PropertyGridItem[] => {
   const facts: PropertyGridItem[] = [];
   const vars: PropertyGridItem[] = [];
   graph.valueNames.forEach((name, slot) => {
-    if (graph.valueKinds[slot] === ANIM_VALUE_KIND.BUILTIN) return;
+    const kind = graph.valueKinds[slot];
+    if (kind === ANIM_VALUE_KIND.BUILTIN || kind === ANIM_VALUE_KIND.EXPRESSION) return;
     (slot < graph.factCount ? facts : vars).push(monitor(name, () => formatValue(view, slot)));
   });
   return [
@@ -303,6 +315,73 @@ const getValueFolders = (view: AnimationView): PropertyGridItem[] => {
       items: vars.length ? vars : [getNoteItem('The graph declares no Vars.')],
     },
   ];
+};
+
+/** The pose modifiers' folder: a row each, what it did in the last frame */
+const getModifiersFolder = (view: AnimationView): PropertyGridItem => {
+  const { modifiers } = view.graph!;
+  return {
+    type: 'folder',
+    id: `${ANIMATION_SECTION_ID}.modifiers`,
+    title: `Pose modifiers (${modifiers.length})`,
+    items: modifiers.map(({ modifier }, m) =>
+      monitor(
+        `${m + 1}. ${modifier.typeName}`,
+        () => formatModifier(view, m),
+        `On the layer "${view.layers[modifier.layer].layer.name}"'s pose, after the layers' combine`
+      )
+    ),
+  };
+};
+
+/** The actions' folder: the requests waiting, a request (an action and its wait), the entity's
+ * last action events (`shown`, the last update's) */
+const getActionsFolder = (
+  ctx: EntityWindowSectionContext,
+  view: AnimationView,
+  shown: () => string
+): PropertyGridItem => {
+  const { actions } = view.graph!.graph;
+  const choice = { action: actions[0], wait: 0 };
+  return {
+    type: 'folder',
+    id: `${ANIMATION_SECTION_ID}.actions`,
+    title: `Actions (${actions.length})`,
+    items: [
+      {
+        ...monitor(
+          'Waiting',
+          () => formatActionWaits(view),
+          'requestAnimationAction: the wait left'
+        ),
+        multiline: true,
+        rows: 2,
+      },
+      {
+        label: 'Action',
+        options: actions.map((action) => ({ label: action, value: action })),
+        get: () => choice.action,
+        set: (value: unknown) => (choice.action = String(value)),
+      },
+      {
+        label: 'Wait (s)',
+        get: () => choice.wait,
+        set: (value: unknown) => (choice.wait = Math.max(0, Number(value) || 0)),
+        step: 0.1,
+        hint: "How long the request waits for the graph's rows to take it",
+      },
+      {
+        type: 'button',
+        title: 'Request the action',
+        onClick: () =>
+          requestAnimationAction(ctx.entityId, choice.action, {
+            wait: choice.wait,
+            world: ctx.world,
+          }),
+      },
+      { ...monitor('Last actions', shown), multiline: true, rows: 4 },
+    ],
+  };
 };
 
 /** The graph's name: an asset's id or name, else 'code' */
@@ -327,7 +406,16 @@ const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSec
   /** The notifies as the last update read them, and when: a frozen window keeps its moment */
   let shownNotifies: EventRecord[] = [];
   let shownAt = 0;
-  const disposers: (() => void)[] = [notifies.dispose];
+  // The entity's action events, while the section lives (p386 U19)
+  const actionEvents = createEventRecorder({
+    capacity: SHOWN_NOTIFIES,
+    channels: ['animation.action'],
+    entityId,
+  });
+  let shownActions: EventRecord[] = [];
+  /** The attachments as the last update read them */
+  let shownAttachments: { name: string; socket: string; bone: number }[] = [];
+  const disposers: (() => void)[] = [notifies.dispose, actionEvents.dispose];
   const items: PropertyGridItem[] = [...getPlaybackItems(ctx, data, view)];
   if (view.graph) {
     const graph = view.graph;
@@ -342,11 +430,33 @@ const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSec
         onClick: () => toggleAnimGraphTableWindow(entityId, getGraphName(view)),
       },
       ...view.layers.map((_, l) => getLayerFolder(ctx, data, view, l, disposers)),
+      ...(graph.graph.actions.length
+        ? [getActionsFolder(ctx, view, () => formatActionEvents(shownActions, shownAt))]
+        : []),
+      ...(graph.modifiers.length ? [getModifiersFolder(view)] : []),
+      ...(graph.graph.usesDrift
+        ? [
+            monitor(
+              'Drift',
+              () => formatDrift(view),
+              "The visual's yaw less the body's (yawDrift), by the base layer's AnimState's yaw mode, and its tilt (a graph that tilts): the mode, the angle, the blend"
+            ),
+          ]
+        : []),
       ...getValueFolders(view)
     );
   } else {
     items.push({ ...monitor('Clips', () => formatPlayerClips(view)), multiline: true, rows: 4 });
   }
+  items.push({
+    ...monitor(
+      'Attached',
+      () => formatAttachments(shownAttachments, data.rig.names),
+      'The entities attachToBone placed on its bones: each at its socket (its bone)'
+    ),
+    multiline: true,
+    rows: 2,
+  });
   items.push({
     type: 'folder',
     id: `${ANIMATION_SECTION_ID}.notifies`,
@@ -364,7 +474,15 @@ const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSec
     update: () => {
       updateAnimationView(view);
       shownNotifies = notifies.getRecords();
+      shownActions = actionEvents.getRecords();
       shownAt = readStatsClock();
+      shownAttachments = listInstanceAttachments(entityId, world).map(
+        ({ entityId: id, socket }) => ({
+          name: world.getComponent(id, ComponentType.DEBUG_DATA)?.name || `#${id}`,
+          socket: socket.name,
+          bone: socket.bone,
+        })
+      );
     },
     // A graph set, cleared or replaced: its folders are another graph's
     needsRebuild: () =>

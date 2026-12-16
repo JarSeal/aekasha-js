@@ -16,7 +16,9 @@ character. The [character example](hub:examples/character) makes its player like
   with it.
 - `config` tunes it ([`DynamicCharacterConfig`](api:DynamicCharacterConfig)): its size, speeds,
   jump and slope limits, over the defaults (`config: { maxVelocity: 5 }`{ts}). The example sets
-  two of the movement keys (see [Movement](#movement)).
+  two of the movement keys (see [Movement](#movement)). **A `radius` of 0.375 or less needs a
+  `groundDetectorOffset` too, 0.6 × the radius:** with the default the character
+  [never finds the ground](hub:issues/small-character-never-grounded).
 - `worldBounds` respawns it when it falls out of the level (see
   [Falling out of the level](#falling-out-of-the-level)).
 - `body` is its body plan ([`CharacterBodyPlan`](api:CharacterBodyPlan)): the colliders, how
@@ -76,7 +78,7 @@ A scene places them in its `characters`:
 
 - **`id`** is the character's, unique in the scene (its visual's app ids are named after it).
   `character` is an asset's id, or the asset written inline. `position` and `rotation` (Euler XYZ,
-  radians) are where its body's centre starts.
+  radians) are where its body's centre starts and which way it faces (the rotation's yaw).
 - **`brain`** replaces the asset's whole, and `null` takes it away. Several characters can name
   one asset.
 - **A save entry:** an asset's [`__saveData`](hub:features/scenes-and-assets#per-scene-overrides)
@@ -294,15 +296,16 @@ The controller leans only the colliders: the visual is yours. The body plan's `g
 gives the pose at a blend as a [`CharacterCrouchPose`](api:CharacterCrouchPose): a `rotation`
 about a `pivot`, then a `translation`, in the body's space (a point at rest at `t` goes to
 `pivot + rotation × (t − pivot) + translation`). The example leans its capsule mesh by it every
-frame the blend has changed:
+frame the blend has changed, while the capsule is shown:
 
 <<< src/app/examples/character/exampleCharacter.ts#crouch-pose
 
 The app's test characters do the same with a pivot node, easing it at the crouch's speed per
 frame ([`characterVisual.ts`](repo:src/app/shared/characterVisual.ts)). A skinned character
-plays a crouch animation instead: an [animation graph](hub:features/animation#the-animation-graph)
-reads `crouchBlend` and `isCrouching` as Facts. A body plan of your own without `getCrouchPose` crouches by
-swapping its `MAIN` collider for a `CROUCH` one at once.
+crouches by its animation instead, without the lean: the toolkit's locomotion graph plays its
+crouch clip at `crouchBlend` (see [An animated character](#an-animated-character)), and its
+crouched pose fits inside the leaned capsule. A body plan of your own without `getCrouchPose`
+crouches by swapping its `MAIN` collider for a `CROUCH` one at once.
 
 ## Falling out of the level
 
@@ -453,6 +456,34 @@ onEvent(
 - They're for the presentation. Code that acts in the simulation reads the controller in a step
   (`APP_PHYSICS_STEP`) or listens with `onLocomotionStateChange`.
 - None of it moves the body: reading or ignoring them changes nothing in the simulation.
+
+## An animated character
+
+A character's visual can be an animated model on an
+[animation graph](hub:features/animation#the-animation-graph): the character fills the graph's
+Facts from its state and motion facts each frame (its speed and direction, the crouch, the
+landings, the floor ahead), and the graph mounts the model on the body, scaled to its height.
+The toolkit's [humanoid locomotion graph](hub:features/animation#humanoid-locomotion) plays
+starts, stops, turns, the crouch, jumps, landings, slides, tumbles and getting up for any model
+with the humanoid roles.
+
+- **In JSON:** a character asset's `animation` names the graph and its clip sets (see
+  [Characters in JSON](#characters-in-json)).
+- **In code:** spawn the model as a group, make it the character's visual, then
+  [`setAnimationGraphAsync`](api:setAnimationGraphAsync) on the character's entity with its
+  `character` (see [A character on a graph](hub:features/animation#a-character-on-a-graph)).
+- **Two looks on one body:** the [Character example](hub:examples/character#the-second-look) keeps its capsule
+  and the mannequin in one visual root and shows one at a time; the hidden one costs nothing.
+- **What it does with its hands:** an item on a
+  [bone](hub:features/animation#bones-sockets-and-attachments), a gun that
+  [follows its target](hub:features/animation#aiming) while the legs walk, and
+  [actions](hub:features/animation#actions) (a shot, a reload) your code asks for and hears the end
+  of. The [Armed character example](hub:examples/armed-character) has them all.
+
+The animation never moves the body: the controller's path is the same with any visual, so a
+scene keeps its [determinism](#determinism) whichever look a character has. The model can part
+from the body for a while (a turn in place, a get-up, standing on the floor while the capsule
+hops down a slope); the colliders stay the capsule.
 
 ## Debugging characters
 

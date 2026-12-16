@@ -17,18 +17,30 @@ import type { AnimationData } from '../AnimationTypes';
 import {
   clearAnimationGraph,
   defineAnimGraph,
+  defineClipSet,
   setAnimationFact,
   setAnimationGraphAsync,
 } from '../graph/AnimGraphApi';
+import { clearClipSetMetadata } from '../graph/ClipSets';
 import { LAYER_VALUE } from '../graph/AnimGraphSeam';
 import {
   createGraphTestInstance,
+  HUMANOID_ROLES,
   GRAPH_TEST_CLIPS,
   graphTestRuntime,
 } from '../graph/AnimGraphTestRig';
 import { registerAnimationInstanceWindow } from './_dbg__AnimationInstanceWindow';
 import { animationSection } from './_dbg__AnimationSection';
-import { formatNotifies } from './_dbg__AnimationSectionView';
+import {
+  formatActionEvents,
+  formatActionWaits,
+  formatAttachments,
+  formatCurrentState,
+  formatLayerWeight,
+  formatNotifies,
+  type AnimationLayerView,
+  type AnimationView,
+} from './_dbg__AnimationSectionView';
 import { emitEvent, getEventChannel, hasEventListeners } from '../../../kernel/events/EventChannel';
 import type { EventRecord } from '../../../kernel/events/debug/_dbg__EventRecorder';
 import type { AnimationNotifyEvent } from '../AnimationNotifies';
@@ -202,6 +214,143 @@ describe('the Animation section', () => {
     expect(getText(player.root, 'Status')).toBe('posed every frame');
   });
 
+  test("a graph's pose modifiers: a row each, what it did in the last frame", async () => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+    ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, 'humanoid'));
+    const graph = defineAnimGraph({
+      facts: { speed: { type: 'NUMBER' }, left: { type: 'NUMBER' }, forward: { type: 'NUMBER' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'walk',
+          states: [
+            { name: 'walk', motion: { slot: 'walk' }, match: { speed: 'speed', clamp: [1, 1] } },
+          ],
+        },
+      ],
+      modifiers: [
+        { type: 'STRIDE_WARP' },
+        { type: 'ORIENTATION_WARP', direction: { left: 'left', forward: 'forward' } },
+        { type: 'FOOT_LOCK' },
+        { type: 'FOOT_IK' },
+        { type: 'AIM_YAW', yaw: 'forward', maxAngle: 60 },
+      ],
+    });
+    // The left foot down throughout, the right never
+    clearClipSetMetadata();
+    const contacts = [{ foot: 'LEFT_FOOT', start: 0, end: 1 }];
+    const opts = {
+      clipSets: { base: defineClipSet({ clips: { walk: { clip: 'walk', contacts } } }) },
+      roles: HUMANOID_ROLES,
+    };
+    expect(await setAnimationGraphAsync(entityId, graph, opts)).toBe(true);
+    const go = (speed: number, left: number, forward: number) => {
+      setAnimationFact(entityId, 'speed', speed);
+      setAnimationFact(entityId, 'left', left);
+      setAnimationFact(entityId, 'forward', forward);
+      run(2);
+    };
+    go(1.4, 1, 1);
+    const { root, update } = openSections();
+    expect(getText(root, '1. STRIDE_WARP')).toMatch(
+      /^weight 1\.00 · stride 1\.40 · pelvis \d+\.\d cm down$/
+    );
+    expect(getText(root, '2. ORIENTATION_WARP')).toBe(
+      'weight 1.00 · hips 45.0° left (move 45.0° left, clips 0°)'
+    );
+    expect(getText(root, '3. FOOT_LOCK')).toMatch(
+      /^weight 1\.00 · L held 1\.00 · \d+\.\d cm · R free 0\.00( · pelvis \d+\.\d cm down)?$/
+    );
+    // No character: no floor
+    expect(getText(root, '4. FOOT_IK')).toBe('weight 1.00 · no floor');
+    // The aim (here the Fact forward, 1 rad) within its largest turn
+    expect(getText(root, '5. AIM_YAW')).toBe('weight 1.00 · chest 57.3° left (aim 57.3° left)');
+    go(1, 0, -2);
+    update();
+    expect(getText(root, '5. AIM_YAW')).toBe(
+      'weight 1.00 · chest 60.0° right (aim 114.6° right, clamped)'
+    );
+    go(1, 0, 0);
+    update();
+    expect(getText(root, '1. STRIDE_WARP')).toBe('weight 1.00 · stride 1 (the rate matches)');
+    expect(getText(root, '2. ORIENTATION_WARP')).toBe(
+      'weight 1.00 · no move or no travelling clip'
+    );
+  });
+
+  test("a graph's drift: the visual's yaw against the body's and its mode, only when it has one", async () => {
+    const turning = defineAnimGraph({
+      facts: {},
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [{ name: 'idle', motion: { slot: 'idle' }, yaw: 'HOLD', height: 'GROUND' }],
+        },
+      ],
+    });
+    expect(await setAnimationGraphAsync(entityId, turning, { clips: GRAPH_TEST_CLIPS })).toBe(true);
+    run(1);
+    const { root, update } = openSections();
+    // No character: the body's height
+    expect(getText(root, 'Drift')).toBe('0° · HOLD · height +0.0 cm GROUND');
+    data.root.rotation.y = Math.PI / 8;
+    run(1);
+    update();
+    expect(getText(root, 'Drift')).toBe('22.5° right · HOLD · height +0.0 cm GROUND');
+
+    await attach();
+    const plain = openSections();
+    expect(() => getField(plain.root, 'Drift')).toThrow();
+  });
+
+  test("a layer's weight: as applied, with its value while it eases toward it", () => {
+    const view = { layerWeight: 0.4, layerTarget: 1 } as AnimationLayerView;
+    expect(formatLayerWeight(view)).toBe('0.40 → 1.00');
+    view.layerWeight = 1;
+    expect(formatLayerWeight(view)).toBe('1.00');
+  });
+
+  test("the actions: a current AnimState's action, the requests waiting, the last events", () => {
+    const layer = {
+      count: 1,
+      states: Int16Array.of(1),
+      isHeld: false,
+      layer: {
+        states: [
+          { name: 'idle', action: -1 },
+          { name: 'pistolFire', action: 0 },
+        ],
+      },
+    } as unknown as AnimationLayerView;
+    expect(formatCurrentState(layer, ['fire'])).toBe('pistolFire · action fire');
+    layer.turn = -Math.PI / 2;
+    expect(formatCurrentState(layer, ['fire'])).toBe(
+      'pistolFire · action fire · turned 90.0° right'
+    );
+    layer.turn = 0;
+    layer.isHeld = true;
+    layer.states[0] = 0;
+    expect(formatCurrentState(layer, ['fire'])).toBe('idle · held');
+    const view = {
+      graph: { graph: { actions: ['fire', 'reload'] } },
+      actionWaits: Float64Array.of(-1, -1),
+    } as unknown as AnimationView;
+    expect(formatActionWaits(view)).toBe('none');
+    view.actionWaits[1] = 0.25;
+    expect(formatActionWaits(view)).toBe('reload 0.25 s');
+    expect(formatActionEvents([], 0)).toBe('none yet');
+    const records = [100, 400].map(
+      (timeMs, i) => ({ timeMs, line: i ? 'END fire' : 'START fire' }) as unknown as EventRecord
+    );
+    expect(formatActionEvents(records, 1000).split('\n')).toEqual([
+      'END fire 0.6 s ago',
+      'START fire 0.9 s ago',
+    ]);
+  });
+
   test('the notifies: newest first with their ages, none yet without', () => {
     expect(formatNotifies([], 0)).toBe('none yet');
     const records = [100, 400].map(
@@ -212,6 +361,19 @@ describe('the Animation section', () => {
       'n1 (walk) 0.6 s ago',
       'n0 (walk) 0.9 s ago',
     ]);
+  });
+
+  test('the attachments: each at its socket and bone, the bone alone by name, none without', () => {
+    expect(formatAttachments([], ['hips'])).toBe('none');
+    expect(
+      formatAttachments(
+        [
+          { name: 'pistol', socket: 'weaponR', bone: 1 },
+          { name: '#12', socket: 'hips', bone: 0 },
+        ],
+        ['hips', 'hand_r']
+      ).split('\n')
+    ).toEqual(['pistol → weaponR (hand_r)', '#12 → hips']);
   });
 
   test("shows its entity's last 8 notifies as the window's update read them, and stops with it", () => {

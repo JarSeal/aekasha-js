@@ -709,11 +709,16 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   // row, in front of the others and out of their views, and Phase 4 its JSON character (a fixed
   // ground body under it, not hashed; its path the runner's on MAIN_THREAD): its run on the step
   // clock starts at 2 s, so at the probe's 120 steps it stands where it was made in every
-  // configuration
+  // configuration. p385 Phase 1 added the locomotion row in front of it all (two JSON characters
+  // on the toolkit's humanoidLocomotion graph, their ground a fixed body, not hashed; their paths
+  // on MAIN_THREAD): their script waits 3 s on the step clock, so at the probe they stand in their
+  // idle where they were made. Phase 3 added a ledge and a ramp (JSON meshes with BOX colliders)
+  // at each copy's outer side, at the area's far side, in its preset's view
   animationShowcase: {
     variants: [
       { id: 'overview', params: {}, reason: 'Every row from the scene camera' },
       ...[
+        'locomotion',
         'graph',
         'chest',
         'tentacle',
@@ -728,8 +733,65 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         params: { animationShowcaseView: id },
         reason: `The ${id} row from its camera preset`,
       })),
+      // p386 Phase 1: the locomotion row armed from the start (the toolkit graph's upper layer
+      // playing the pistol idle over the idle at the probe, the pistol in hand since section 6,
+      // aiming at its target sphere since Phase 3 section 3)
+      {
+        id: 'locomotionArmed',
+        params: { animationShowcaseView: 'locomotion', animationShowcaseArmed: 'true' },
+        reason: 'The locomotion row armed with the pistol on the upper layer',
+      },
+      // p386 Phase 4: the locomotion row's bodies held standing (every action plays from idle),
+      // its stance and action clock started 11 s in, so the probe at 2 s sees the unarmed turn's
+      // throw (asked at 12.5 s) mid-lunge, its ball just let go
+      {
+        id: 'locomotionActions',
+        params: {
+          animationShowcaseView: 'locomotion',
+          animationShowcaseLegs: 'hold',
+          animationShowcaseClock: '11',
+        },
+        reason: 'The locomotion row standing, mid-throw on the action clock',
+      },
+      // p386 Phase 5: armed and held standing, the clock started 9.35 s into the pistol's turn, so
+      // the probe at 2 s is 0.25 s into the stomach hit of 11.1 s (the longest reaction, 0.67 s, so a
+      // frame more or less shows the same bend), its dart still showing
+      {
+        id: 'locomotionHits',
+        params: {
+          animationShowcaseView: 'locomotion',
+          animationShowcaseLegs: 'hold',
+          animationShowcaseArmed: 'true',
+          animationShowcaseClock: '9.35',
+        },
+        reason: 'The locomotion row standing with the pistol, bent by a hit',
+      },
     ],
     debugger: { tabs: ['animationControls'] },
+  },
+  // p385 Phase 5: the Character example's two looks of one character, the capsule (the default,
+  // its Hub image) and the mannequin on the toolkit's locomotion graph; the same body either way
+  exampleCharacter: {
+    variants: [
+      { id: 'capsule', params: {}, reason: 'The capsule, the example’s default look' },
+      {
+        id: 'mannequin',
+        params: { exampleCharacterLook: 'mannequin' },
+        reason: 'The Ækasha mannequin on the humanoidLocomotion graph (the HUD’s Look switch)',
+      },
+    ],
+  },
+  // p386 Phase 6: the upper body's example. The draw takes 1 s, so at the probe (2 s) the drawn
+  // variant's pistol is in the hand, the body turned to its first target and the gun aimed at it
+  exampleArmedCharacter: {
+    variants: [
+      { id: 'holstered', params: {}, reason: 'The pistol in its holster, the example’s start' },
+      {
+        id: 'drawn',
+        params: { exampleArmedCharacterDrawn: 'true' },
+        reason: 'The stance, the aim layer, AIM_YAW and the body turned in the step',
+      },
+    ],
   },
   // p379 Phase 4: the engine events' example. 5 s: the walker stands to 0.5 s, walks (a print per
   // foot notify), jumps at 3 s and lands about 0.7 s later, and walks again; the counts are the

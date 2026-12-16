@@ -33,15 +33,6 @@ const SCENE_ID = 'exampleEvents';
 const WALKER_ID = 'exampleEventsWalker';
 const GROUND_ID = 'exampleEventsGround';
 
-/** A stand-in for a character's presentation offset (a later plan's): the body's origin is its
- * capsule's centre and its forward +x at yaw 0, the mannequin's origin its feet and its forward
- * +z, so its skinned meshes go down by the half height (its config's `height` over 2) and turn a
- * quarter left in the visual's group */
-const MESH_POSE = {
-  pos: { x: 0, y: -0.9, z: 0 },
-  rot: { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 },
-};
-
 // #region app-channel (shown in the Hub: hub/pages/examples/events/)
 /** The app's own channel's event: a footprint was stamped */
 export type ExampleFootstepEvent = {
@@ -182,11 +173,6 @@ export const scene = async () => {
   if (walkerEntityId === undefined || !instance) {
     lwarn(`${SCENE_ID}: the scene JSON's character "${WALKER_ID}" has no animated instance.`);
     return;
-  }
-  for (const meshId of instance.meshEntityIds) {
-    world.setTransform(meshId, MESH_POSE);
-    const mesh = world.getComponent(meshId, ComponentType.OBJECT3D)?.value;
-    if (mesh) mesh.castShadow = true;
   }
 
   const hud = createExampleHud('Footsteps: 0 · Landings: 0');

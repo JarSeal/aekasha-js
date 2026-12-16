@@ -28,6 +28,37 @@
           "name": "footL",
           "time": 1.533
         }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0.867,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 1.533,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ],
+      "contacts": [
+        {
+          "foot": "LEFT_FOOT",
+          "start": 0,
+          "end": 0.75
+        },
+        {
+          "foot": "RIGHT_FOOT",
+          "start": 0,
+          "end": 0.183
+        },
+        {
+          "foot": "RIGHT_FOOT",
+          "start": 0.867,
+          "end": 1.417
+        }
       ]
     },
     "walk": {
@@ -40,6 +71,32 @@
         {
           "name": "footR",
           "time": 0.667
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.667,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ],
+      "contacts": [
+        {
+          "foot": "LEFT_FOOT",
+          "start": 0,
+          "end": 0.55
+        },
+        {
+          "foot": "RIGHT_FOOT",
+          "start": 0.667,
+          "end": 1.317
         }
       ]
     },
@@ -54,6 +111,32 @@
           "name": "footR",
           "time": 0.467
         }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.467,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ],
+      "contacts": [
+        {
+          "foot": "LEFT_FOOT",
+          "start": 0,
+          "end": 0.167
+        },
+        {
+          "foot": "RIGHT_FOOT",
+          "start": 0.467,
+          "end": 0.633
+        }
       ]
     },
     "sprint": {
@@ -66,6 +149,32 @@
         {
           "name": "footR",
           "time": 0.4
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0.033,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.4,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ],
+      "contacts": [
+        {
+          "foot": "LEFT_FOOT",
+          "start": 0.033,
+          "end": 0.117
+        },
+        {
+          "foot": "RIGHT_FOOT",
+          "start": 0.4,
+          "end": 0.483
         }
       ]
     },
@@ -83,6 +192,32 @@
           "name": "footR",
           "time": 0.667
         }
+      ],
+      "notifies": [
+        {
+          "name": "footL",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        },
+        {
+          "name": "footR",
+          "time": 0.667,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        }
+      ],
+      "contacts": [
+        {
+          "foot": "LEFT_FOOT",
+          "start": 0,
+          "end": 1.133
+        },
+        {
+          "foot": "RIGHT_FOOT",
+          "start": 0.667,
+          "end": 1.133
+        }
       ]
     },
     "walkStopR": {
@@ -98,6 +233,42 @@
         {
           "name": "footL",
           "time": 0.667
+        }
+      ],
+      "notifies": [
+        {
+          "name": "footR",
+          "time": 0,
+          "minWeight": 0.5,
+          "bone": "RIGHT_FOOT"
+        },
+        {
+          "name": "footL",
+          "time": 0.667,
+          "minWeight": 0.5,
+          "bone": "LEFT_FOOT"
+        }
+      ],
+      "contacts": [
+        {
+          "foot": "RIGHT_FOOT",
+          "start": 0,
+          "end": 0.317
+        },
+        {
+          "foot": "LEFT_FOOT",
+          "start": 0.667,
+          "end": 1.367
+        },
+        {
+          "foot": "RIGHT_FOOT",
+          "start": 0.667,
+          "end": 0.733
+        },
+        {
+          "foot": "RIGHT_FOOT",
+          "start": 0.9,
+          "end": 1.367
         }
       ]
     }

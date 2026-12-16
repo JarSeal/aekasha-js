@@ -3,16 +3,22 @@
 // evaluator reaches through `getAnimGraphRuntime`, as the instance spawn's chunk is reached through
 // `setAnimationRuntime`. Types and a setter: a scene without a graph loads none of the runtime.
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
-import type { AnimationClipRef, AnimationData, ClipPlayback } from '../AnimationTypes';
+import type {
+  AnimationClipRef,
+  AnimationData,
+  AnimationMount,
+  ClipPlayback,
+} from '../AnimationTypes';
 import type { CompiledAnimGraph, CompiledAnimLayer } from './AnimGraphCompile';
 import type { CharacterObject } from '../../character/CharacterTypes';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
 import type { CharacterFactSource } from './CharacterFacts';
 import type { NamedClipSet, PlaybackCache, ResolvedSlot } from './ClipSets';
 import type { InertializationState } from './Inertialization';
+import type { CompiledAnimModifier } from './PoseModifierCompile';
 
 /**
- * What a value slot holds.
+ * What a value slot holds (`EXPRESSION`: a value's expression's result, worked out each frame).
  * @internal
  */
 export const ANIM_VALUE_KIND = {
@@ -22,6 +28,7 @@ export const ANIM_VALUE_KIND = {
   TRIGGER: 3,
   TIMER: 4,
   BUILTIN: 5,
+  EXPRESSION: 6,
 } as const;
 
 /**
@@ -35,8 +42,10 @@ export const ACTIVE_STATES = 4;
  * `AnimLayerInstance.values`' slots: the seconds the layer has been in its current AnimState, the
  * current one's fade rate (weight a second, 0 when it's in at 1), how many of its outputs the
  * history holds (0-2) and the seconds between them, whether an inertialization waits for this
- * frame's pose (1), a `FROZEN` switch's held pose's weight and its fall a second, and whether the
- * debugger holds it (1: its rows don't run).
+ * frame's pose (1), a `FROZEN` switch's held pose's weight and its fall a second, whether the
+ * debugger holds it (1: its rows don't run), the layer's applied weight (0-1: its weight's value
+ * eased by its `weightBlendTime`), and the action its current AnimState plays (an index into the
+ * graph's `actions`, -1 for none: what its next switch ends or cuts).
  * @internal
  */
 export const LAYER_VALUE = {
@@ -48,13 +57,84 @@ export const LAYER_VALUE = {
   FROZEN_WEIGHT: 5,
   FROZEN_RATE: 6,
   HELD: 7,
+  WEIGHT: 8,
+  ACTION: 9,
 } as const;
 
 /**
  * How many slots `AnimLayerInstance.values` has.
  * @internal
  */
-export const LAYER_VALUE_COUNT = 8;
+export const LAYER_VALUE_COUNT = 10;
+
+// p385 L18, L26, L35
+/**
+ * `AnimGraphInstance.drift`'s slots: the drift (the visual's yaw less the body's, radians, positive
+ * left), the body's shown yaw last read, and whether it was read (1); the tilt's weight (0-1) and
+ * the rate it moves at (a second: 1 / the last switch's duration on the base layer, Infinity for
+ * an instant one), and its target in the root's space: a rotation (x, y, z, w) and a move; the
+ * move the tilt last wrote into the presentation (`MOVE_X`-`MOVE_Z`, the root's space); the
+ * height (metres up in the world, eased), whether it was set (1), and its move in the root's space
+ * (`HEIGHT_X`-`HEIGHT_Z`). The presentation's drift move is the tilt's + the height's.
+ * @internal
+ */
+export const DRIFT = {
+  YAW: 0,
+  BODY: 1,
+  HAS_BODY: 2,
+  TILT_WEIGHT: 3,
+  TILT_RATE: 4,
+  TILT_X: 5,
+  TILT_Y: 6,
+  TILT_Z: 7,
+  TILT_W: 8,
+  PLACE_X: 9,
+  PLACE_Y: 10,
+  PLACE_Z: 11,
+  MOVE_X: 12,
+  MOVE_Y: 13,
+  MOVE_Z: 14,
+  HEIGHT: 15,
+  HAS_HEIGHT: 16,
+  HEIGHT_X: 17,
+  HEIGHT_Y: 18,
+  HEIGHT_Z: 19,
+} as const;
+
+/**
+ * How many slots `AnimGraphInstance.drift` has.
+ * @internal
+ */
+export const DRIFT_COUNT = 20;
+
+// p385 L19
+/**
+ * `AnimGraphInstance.travel`'s slots: the root's last ground position (x, z of its world matrix),
+ * whether it was read (1), and the ground path it has gone since (metres, the odometer a distance
+ * match reads).
+ * @internal
+ */
+export const TRAVEL = { X: 0, Z: 1, HAS: 2, PATH: 3 } as const;
+
+/**
+ * How many slots `AnimGraphInstance.travel` has.
+ * @internal
+ */
+export const TRAVEL_COUNT = 4;
+
+/**
+ * `AnimLayerInstance.distanceMatches`' slots per AnimState: the odometer's path at its entry (a
+ * pivot's: at its turn), its stage (0 entered: its next advance jumps to its distance; 1 running;
+ * 2 a pivot past its turn) and the least distance left seen (a pivot's turn is where it grows).
+ * @internal
+ */
+export const DISTANCE_MATCH = { ENTRY: 0, STAGE: 1, LEAST: 2 } as const;
+
+/**
+ * How many slots each AnimState has in `AnimLayerInstance.distanceMatches`.
+ * @internal
+ */
+export const DISTANCE_MATCH_COUNT = 3;
 
 /**
  * A Body layer of an instance's graph: its machine's state and its pose.
@@ -67,6 +147,13 @@ export type AnimLayerInstance = {
   /** An additive layer's reference pose (the rig's rest pose, or a clip's: sampled again in place
    * when a clip set changes its slot), null otherwise. */
   readonly reference: Float32Array | null;
+  /** Per AnimState, the reference it names (the rest pose or a slot's; null for its layer's, or
+   * its own clip's, which its playback has), null for a layer whose AnimStates name none and turn
+   * none. */
+  stateReferences: readonly (Float32Array | null)[] | null;
+  /** Per AnimState, its difference's turn as read at its last fresh entry (radians), null with
+   * `stateReferences`. */
+  readonly turns: Float64Array | null;
   /** Its resolved pose: the instance's own `pose` for the base layer. */
   readonly pose: Float32Array;
   /** The active AnimStates, oldest first, the last the current: each one's index, weight and
@@ -84,6 +171,14 @@ export type AnimLayerInstance = {
   readonly variants: (readonly ClipPlayback[])[][];
   /** Per AnimState, each clip's weight in it (a blend space's, else 1). */
   readonly pointWeights: readonly Float32Array[];
+  /** Per AnimState, its speed match's playback rate (1 without a `match`) and its stride ratio:
+   * the rate it wanted over the rate clamped (1 inside the clamp), for a `STRIDE_WARP`; written as
+   * it advances. */
+  readonly stateRates: Float64Array;
+  readonly strideRatios: Float64Array;
+  /** Per AnimState, its distance match's state ({@link DISTANCE_MATCH}'s slots, each
+   * `DISTANCE_MATCH_COUNT`), null for a layer without one. */
+  readonly distanceMatches: Float64Array | null;
   /** The Transition table row that fired last (its index in the table), -1 for none yet. */
   lastRow: number;
   /** Its last output (the resolved pose after its switch, before the combine) and the one before:
@@ -97,16 +192,105 @@ export type AnimLayerInstance = {
 };
 
 /**
+ * A pose modifier's type (`AnimModifierType`), as a compiled modifier holds it. Here rather than
+ * with the compile, so the entry's readers (`getAnimFootLock`) name it without the runtime's code.
+ * @internal
+ */
+export const ANIM_MODIFIER = {
+  STRIDE_WARP: 0,
+  ORIENTATION_WARP: 1,
+  FOOT_LOCK: 2,
+  FOOT_IK: 3,
+  AIM_YAW: 4,
+} as const;
+
+/**
+ * `AnimModifierInstance.values`' slots, what a modifier did in the last frame (the debug views'):
+ * its weight (0: skipped), then a `STRIDE_WARP`'s stride ratio applied and pelvis drop (metres),
+ * an `ORIENTATION_WARP`'s turn, the move's angle from the visual's facing (the drift taken out)
+ * and its clips' (radians, positive left; the angles NaN without a move or a clip that travels),
+ * a `FOOT_LOCK`'s per foot (the left's, then the right's `FOOT_SIDE` on): its planted share
+ * (0-1), its lock's weight (0-1: 1 held, falling while it blends back) and its stretch (metres in
+ * the world from the pose's foot to its lock, 0 unlocked), and its pelvis drop; a `FOOT_IK`'s per
+ * foot its planted share, its lift (metres in the world from the pose's foot to its target, NaN
+ * without a floor) and its tilt (radians toward the floor's normal), and its pelvis drop (metres in
+ * the world, eased); an `AIM_YAW`'s turn and the aim against the visual's facing before its clamp
+ * (radians, positive left).
+ * @internal
+ */
+export const MODIFIER_VALUE = {
+  WEIGHT: 0,
+  STRIDE: 1,
+  PELVIS_DROP: 2,
+  YAW: 1,
+  MOVE_YAW: 2,
+  CLIPS_YAW: 3,
+  FOOT_SHARE: 1,
+  FOOT_LOCK: 2,
+  FOOT_STRETCH: 3,
+  FOOT_SIDE: 3,
+  LOCK_DROP: 7,
+  FOOT_LIFT: 2,
+  FOOT_TILT: 3,
+  IK_DROP: 7,
+  AIM_TURN: 1,
+  AIM_ANGLE: 2,
+} as const;
+
+/**
+ * How many slots `AnimModifierInstance.values` has.
+ * @internal
+ */
+export const MODIFIER_VALUE_COUNT = 8;
+
+/**
+ * A pose modifier on an instance: its bones by role, the bones whose mesh transforms it reads,
+ * and what it did last.
+ * @internal
+ */
+export type AnimModifierInstance = {
+  readonly modifier: CompiledAnimModifier;
+  /** Its roles' bones in the rig, in `ANIM_MODIFIER_ROLES`' order (-1: an optional one the rig
+   * lacks). */
+  readonly bones: Int16Array;
+  /** Its bones and their ancestors, parents first: the mesh transforms it reads. */
+  readonly chain: Int16Array;
+  /** {@link MODIFIER_VALUE}'s slots. */
+  readonly values: Float64Array;
+  /** What it keeps from frame to frame (a `FOOT_LOCK`'s locks, a `FOOT_IK`'s drop), null for a
+   * stateless one. */
+  readonly state: Float64Array | null;
+  /** What it measured on the rig's rest pose at the attach (a `FOOT_IK`'s feet's and toes'
+   * heights), null for none. */
+  readonly rest: Float64Array | null;
+};
+
+/**
  * An instance's graph (`AnimationData.graph`): the compiled graph, its values and its layers.
  * @internal
  */
 export type AnimGraphInstance = {
   readonly graph: CompiledAnimGraph;
+  /** The instance's entity (its `ANIMATION` root), -1 when the attach wasn't given it: its action
+   * events' `entityId`. */
+  readonly entityId: number;
+  /** Per action of the graph, a `requestAnimationAction`'s wait: the seconds left (0: its next
+   * evaluation only), -1 for none waiting. */
+  readonly actionWaits: Float64Array;
+  /** How many of `actionWaits` wait (0: the frame skips them). */
+  actionsWaiting: number;
+  /** Per action, whether an AnimState naming it started in this evaluation (a request taken). */
+  readonly actionStarts: Uint8Array;
   /** The Facts, Vars and built-ins, by the graph's value slots. */
   readonly values: Float64Array;
   /** The conditions' stack. */
   readonly stack: Float64Array;
   readonly layers: readonly AnimLayerInstance[];
+  /** Its pose modifiers, in their order. */
+  readonly modifiers: readonly AnimModifierInstance[];
+  /** The modifiers' bones' transforms in the root's space (`PoseMath.ts`' `MESH_FLOATS` a bone of
+   * the rig), null without modifiers. */
+  readonly modifierMesh: Float64Array | null;
   /** The morph target weights of the layers above the base (not used: the base's are the
    * instance's). */
   readonly morphScratch: Float32Array;
@@ -129,9 +313,18 @@ export type AnimGraphInstance = {
   readonly streamName: string;
   /** The rig's bone per role it was attached with (its masks' and its notifies' roles). */
   readonly roles: BoneRoleMap | undefined;
+  /** The scale its visual shows its rig at (its mount's, 1 unscaled): a speed match takes its
+   * clips' speeds × it. */
+  visualScale: number;
+  /** The mount the attach gave: over a character's derived one when its character binds. */
+  readonly mount: AnimationMount | undefined;
   /** Start from the current values at the next evaluation: every layer in its entry AnimState,
    * its rows run without fades (a new graph, or one shown again after it was hidden). */
   needsSettle: boolean;
+  /** The visual's yaw against its root's ({@link DRIFT}'s slots). */
+  readonly drift: Float64Array;
+  /** Its root's ground path ({@link TRAVEL}'s slots). */
+  readonly travel: Float64Array;
 };
 
 /**
@@ -139,6 +332,8 @@ export type AnimGraphInstance = {
  * @internal
  */
 export type AnimGraphAttachOptions = {
+  /** The instance's entity, for its action events (default -1). */
+  entityId?: number;
   /** Clips by slot, under the clip sets. */
   clips?: Readonly<Record<string, AnimationClipRef>>;
   /** Clip sets by name, in priority order (the last over the others). */
@@ -151,6 +346,9 @@ export type AnimGraphAttachOptions = {
   character?: CharacterObject;
   /** Without `character`: the entity whose `CHARACTER` fills them once it's there (-1: none). */
   characterRoot?: number;
+  /** Where its skinned meshes sit in the root: over the character's body's (once it's bound), or
+   * the mount itself without a character; neither leaves the instance's as it is. */
+  mount?: AnimationMount;
 };
 
 /**
@@ -183,6 +381,10 @@ export type AnimGraphRuntime = {
     isListening: boolean,
     isNotifying: boolean
   ) => boolean;
+  /** Reads whether the action events are heard, once a frame before the instances run. */
+  beginActionFrame: () => void;
+  /** Tells the frame's queued action events, after its notifies. */
+  emitActionEvents: () => void;
 };
 
 let runtime: AnimGraphRuntime | null = null;

@@ -6,6 +6,7 @@ import {
   defineAnimGraph,
   defineClipSet,
   getAnimState,
+  getAnimStatePart,
   setAnimationFact,
   setAnimationGraphAsync,
 } from './AnimGraphApi';
@@ -127,10 +128,13 @@ describe('a Phrase', () => {
     run(1);
     expect(getAnimState(entityId, 'base')).toBe('walk');
     expect(part()).toBe('start:0');
+    // The public reader names the start by its slot
+    expect(getAnimStatePart(entityId, 'base')).toBe('start:start');
     run(3);
     // The start at 0.75 s: half way from its right foot (0.5 s) to its left (1 s), a quarter
     // cycle before the left: the loop lands there
     expect(part()).toBe('loop');
+    expect(getAnimStatePart(entityId, 'base')).toBe('loop');
     expect(phase()).toBeCloseTo(0.75);
     expect(getAnimState(entityId, 'base')).toBe('walk');
   });
@@ -153,12 +157,15 @@ describe('a Phrase', () => {
     setAnimationFact(entityId, 'moving', false);
     run(1);
     expect(part()).toBe('stop:1');
+    expect(getAnimStatePart(entityId, 'base')).toBe('stop:stopR');
     expect(getAnimState(entityId, 'base')).toBe('walk');
     // Landed at the loop's 0.75: a quarter cycle on from the stop's right foot (0 s)
     expect(phase()).toBeCloseTo(0.25);
     run(3);
     expect(getAnimState(entityId, 'base')).toBe('idle');
     expect(part()).toBeNull();
+    expect(getAnimStatePart(entityId, 'base')).toBeNull();
+    expect(getAnimStatePart(entityId, 'upper')).toBeUndefined();
   });
 
   test("the left foot's stop, and a stop from the start (a tap)", async () => {

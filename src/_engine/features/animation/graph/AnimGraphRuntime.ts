@@ -4,16 +4,26 @@
 // 1. Skipped while the root or an ancestor is hidden; shown again (or new), it settles: every
 //    layer restarts at its entry AnimState and runs its rows up to SETTLE_ROWS times with no fade,
 //    so it shows the current values at once.
-// 2. The character's fact source (`CharacterFacts.ts`) writes its Facts; the Vars' timers advance.
+// 2. The character's fact source (`CharacterFacts.ts`) writes its Facts, the waiting action
+//    requests their triggers (`AnimActions.ts`, p386 U18); the Vars' timers advance.
 // 3. Per layer: its active AnimStates' fades and phases advance (the clips' notifies and events
 //    queued as the clip player's), its rows run (the current AnimState's merged with the any-state
 //    rows, by priority: the first that holds fires), and its active AnimStates' clips are sampled
-//    into its pose, each at its AnimState's weight × its blend weight.
+//    into its pose, each at its AnimState's weight × its blend weight (an additive AnimState with a
+//    reference or a turn of its own taken onto its layer's: `AdditiveRebase.ts`, p386 U27).
 //    Its pose is then finished: an `INERTIALIZE` switch's offsets decayed onto it
 //    (`Inertialization.ts`) or a `FROZEN` switch's held pose faded over it, and kept as its last
 //    output (the next switch's start).
-// 4. The triggers clear, read or not.
+// 4. The action requests are taken or wait on (a switch notes each layer's action as it goes:
+//    its start, end or cut, p386 U19); the triggers clear, read or not.
 // 5. The layers go over the base by their masks and weights (`PoseLayers.ts`).
+// 6. The pose modifiers run on the result (`PoseModifiers.ts`, p385 L12).
+// A distance-matched AnimState's phase comes from the root's path (`DistanceMatch.ts`, p385 L19),
+// and a phase-matched one's from its value (`PhaseMatch.ts`, p385 L30), in its layer's advance.
+// The drift's tilt and height (`RootTilt.ts`, `RootHeight.ts`, p385 L26, L35) follow the base
+// layer's sample. The drift (`RootDrift.ts`, p385 L18), the visual's yaw against the body's by the
+// base layer's current AnimState's yaw mode, runs after the base layer's advance, before its rows
+// (they read `yawDrift`); a `CLIP` AnimState's clips are sampled with their root yaw out.
 // An AnimState's clips share its normalized phase: each clip's time is the phase × its duration,
 // and the phase advances at the weighted mean of the clips' rates (1 / duration), × its speed, so a
 // blend space's clips stay in step. A layer keeps ACTIVE_STATES AnimStates: a transition puts its
@@ -39,7 +49,8 @@ import {
   stepDelta,
 } from '../AnimationEvaluate';
 import { PLAYBACK } from '../AnimationPlayer';
-import type { AnimationData, ClipPlayback } from '../AnimationTypes';
+import { applyAnimationMount } from '../AnimationMount';
+import { PRESENTATION, type AnimationData, type ClipPlayback } from '../AnimationTypes';
 import {
   accumulateClip,
   blendPoses,
@@ -49,21 +60,40 @@ import {
   resolvePose,
 } from '../PoseBlend';
 import type * as THREE from 'three/webgpu';
-import { evaluateCondition } from './AnimCondition';
+import {
+  beginActionFrame,
+  emitActionEvents,
+  noteLayerSwitch,
+  resolveActionRequests,
+  setRequestTriggers,
+} from './AnimActions';
+import { createRebaseScratch, rebaseAdditivePose } from './AdditiveRebase';
+import {
+  getReferencePlayback,
+  getStateReferencePlaybacks,
+  sampleReferencePose,
+  sampleStateReferences,
+} from './AdditiveReferences';
+import { evaluateAnimValue, evaluateCondition } from './AnimCondition';
 import {
   ANIM_MOTION,
   ANIM_TRANSITION_KIND,
+  ANIM_YAW,
   compileAnimGraph,
   type CompiledAnimGraph,
-  type CompiledAnimLayer,
 } from './AnimGraphCompile';
 import {
+  ANIM_MODIFIER,
   ACTIVE_STATES,
+  DISTANCE_MATCH_COUNT,
+  DRIFT,
+  DRIFT_COUNT,
   LAYER_VALUE,
   LAYER_VALUE_COUNT,
   type AnimGraphInstance,
   type AnimGraphRuntime,
   type AnimLayerInstance,
+  TRAVEL_COUNT,
 } from './AnimGraphSeam';
 import { writeBlend1DWeights, writeBlend2DWeights } from './BlendSpace';
 import { getBoneMaskWeights } from './BoneMask';
@@ -77,18 +107,18 @@ import {
 import {
   drawVariant,
   getLayerVariants,
-  getSlotPlaybacks,
   isSameSlot,
   registerClipSetMetadata,
   resolveClipSlots,
   type PlaybackBuild,
   type PlaybackCache,
-  type ResolvedSlot,
 } from './ClipSets';
+import { mountOnCharacter } from './CharacterMount';
 import { resolveChoice } from './Phrases';
 import {
   advanceStatePhase,
   advanceSyncGroup,
+  getMainClip,
   getSyncMarker,
   readStatePosition,
   setStatePosition,
@@ -108,14 +138,33 @@ import {
   stopInertialization,
 } from './Inertialization';
 import { blendLayerPose, createLayerBlendScratch, LAYER_BLEND, LAYER_INPUT } from './PoseLayers';
+import { applyPoseModifiers, createPoseModifiers, resetPoseModifiers } from './PoseModifiers';
+import { readPlaybackYaw, resetDrift, updateDrift } from './RootDrift';
+import { updateHeight } from './RootHeight';
+import { updateTilt } from './RootTilt';
+import {
+  advanceDistanceMatches,
+  resetTravel,
+  startDistanceMatch,
+  updateTravel,
+} from './DistanceMatch';
+import { advancePhaseMatches, startPhaseMatch } from './PhaseMatch';
+import { rootValue } from '../RootMotion';
 
 /** How many rows a settling layer may fire in one frame (an entry state to the current one) */
 const SETTLE_ROWS = 4;
 /** An AnimState fading out under this weight is dropped */
 const MIN_WEIGHT = 1e-4;
+/** A speed match's clips under this speed (m/s, an idle's) play at their own rate */
+const MIN_MATCH_SPEED = 0.05;
 
 const acc = createPoseAccumulator();
 const layerScratch = createLayerBlendScratch();
+const rebaseScratch = createRebaseScratch();
+/** An AnimState's pose on its own, in a crossfade of rebased ones (it grows with the rig) */
+let statePose = new Float32Array(0);
+/** An AnimState's share of those blended so far, for `blendPoses` */
+const stateShare = new Float64Array(1);
 /** A `FROZEN` switch's held pose's weight, for `blendPoses` */
 const frozenAmount = new Float64Array(1);
 /** A layer's active AnimStates' phases before the frame's advance */
@@ -127,48 +176,27 @@ const switchSeconds = new Float64Array(1);
 
 // --- The attach ---
 
-/** An additive layer's reference pose: a clip's pose at a time (clamped to the clip), into `out`
- * (made when null) */
-const sampleReferencePose = (
-  data: AnimationData,
-  playback: ClipPlayback,
-  time: number,
-  out: Float32Array | null
-) => {
-  const bound = getBoundClip(playback, data);
-  const duration = playback.values[PLAYBACK.DURATION];
-  resetPoseAccumulator(acc, data.rig);
-  acc.input[POSE_INPUT.TIME] = bound.start + Math.min(Math.max(time, 0), duration);
-  acc.input[POSE_INPUT.WEIGHT] = 1;
-  acc.input[POSE_INPUT.IN_PLACE] = playback.inPlace ? 1 : 0;
-  accumulateClip(acc, bound);
-  const pose = out ?? new Float32Array(data.rig.restTRS.length);
-  resolvePose(acc, pose, new Float32Array(data.rig.restWeights.length));
-  return pose;
-};
-
-/** An additive layer's reference clip playback, from the slot's first variant */
-const getReferencePlayback = (
-  build: PlaybackBuild,
-  slots: readonly ResolvedSlot[],
-  layer: CompiledAnimLayer,
-  l: number
-) =>
-  getSlotPlaybacks(
-    build,
-    `${l}/reference`,
-    slots[layer.referenceSlot].slice(0, 1),
-    'ONCE',
-    null
-  )[0] as ClipPlayback | undefined;
+/** Whether a graph has a `FOOT_LOCK` or a `FOOT_IK`: its playbacks then carry their clips'
+ * contacts */
+const usesContacts = (graph: CompiledAnimGraph) =>
+  graph.modifiers.some(
+    ({ type }) => type === ANIM_MODIFIER.FOOT_LOCK || type === ANIM_MODIFIER.FOOT_IK
+  );
 
 /** A playback build's warnings told (a synced clip whose markers make no map) */
 const warnBuild = ({ warnings }: PlaybackBuild) => {
   for (const warning of warnings) lwarn(`animation graph: ${warning}.`);
 };
 
+/** A layer's values: no action playing yet */
+const createLayerValues = () => {
+  const values = new Float64Array(LAYER_VALUE_COUNT);
+  values[LAYER_VALUE.ACTION] = -1;
+  return values;
+};
+
 const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
-  const { clips, roles, character } = opts;
+  const { clips, roles, character, mount } = opts;
   let graph: CompiledAnimGraph;
   try {
     graph = compileAnimGraph(def);
@@ -185,6 +213,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
   const build: PlaybackBuild = {
     cache: playbackCache,
     inPlace,
+    contactRig: usesContacts(graph) ? { rig: data.rig, roles } : null,
     problems: new Set(),
     warnings: new Set(),
   };
@@ -200,6 +229,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
         if (playback) reference = sampleReferencePose(data, playback, layer.referenceTime, null);
       }
     }
+    const stateReferencePlaybacks = getStateReferencePlaybacks(build, slots, layer, l);
     if (problems.size) return null;
     const hasFrozen = layer.rows.some((rows) =>
       rows.some((row) => row.kind === ANIM_TRANSITION_KIND.FROZEN)
@@ -208,15 +238,22 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
       layer,
       mask: layer.mask ? getBoneMaskWeights(layer.mask, rig, roles, layer.maskName!) : null,
       reference,
+      stateReferences: sampleStateReferences(data, layer, variants, stateReferencePlaybacks, null),
+      turns: layer.hasRebase ? new Float64Array(layer.states.length) : null,
       pose: l === 0 ? data.pose : new Float32Array(rig.restTRS.length),
       activeStates: new Int16Array(ACTIVE_STATES),
       activeWeights: new Float64Array(ACTIVE_STATES),
       activePhases: new Float64Array(ACTIVE_STATES),
       activeCount: 0,
-      values: new Float64Array(LAYER_VALUE_COUNT),
+      values: createLayerValues(),
       playbacks: variants.map((state) => state.map((options) => options[0])),
       variants,
       pointWeights: layer.states.map((state) => new Float32Array(state.slots.length).fill(1)),
+      stateRates: new Float64Array(layer.states.length).fill(1),
+      strideRatios: new Float64Array(layer.states.length).fill(1),
+      distanceMatches: layer.hasDistanceMatch
+        ? new Float64Array(layer.states.length * DISTANCE_MATCH_COUNT)
+        : null,
       lastRow: -1,
       previous: new Float32Array(rig.restTRS.length),
       beforePrevious: new Float32Array(rig.restTRS.length),
@@ -225,21 +262,35 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     };
   });
   if (problems.size) return [...problems].join('; ');
+  const modifiers = createPoseModifiers(graph, rig, roles);
+  if (typeof modifiers === 'string') return modifiers;
   warnBuild(build);
 
+  // A character without its controller yet (its create still settling) is bound once it has it
+  const waitsForController = !!character && !character.controller;
   let characterSource: CharacterFactSource | null = null;
-  if (character) {
+  if (character && !waitsForController) {
     const { source, problems: factProblems } = createCharacterFactSource(graph, character);
     for (const problem of factProblems) lwarn(`animation graph of "${character.id}": ${problem}.`);
     characterSource = source;
   }
   const instance: AnimGraphInstance = {
     graph,
+    entityId: opts.entityId ?? -1,
+    actionWaits: new Float64Array(graph.actions.length).fill(-1),
+    actionsWaiting: 0,
+    actionStarts: new Uint8Array(graph.actions.length),
     character: characterSource,
-    characterRoot: character ? -1 : opts.characterRoot ?? -1,
+    characterRoot: waitsForController
+      ? character!.entityId
+      : character
+        ? -1
+        : opts.characterRoot ?? -1,
     values: graph.initialValues.slice(),
     stack: new Float64Array(graph.stackSize),
     layers: layers as AnimLayerInstance[],
+    modifiers: modifiers.modifiers,
+    modifierMesh: modifiers.mesh,
     morphScratch: new Float32Array(rig.restWeights.length),
     inPlace,
     clipSets,
@@ -248,21 +299,57 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     playbackCache,
     streamName: `anim:${character?.id ?? opts.id ?? data.importId}`,
     roles,
+    visualScale: data.presentation ? data.presentation.values[PRESENTATION.SCALE] : 1,
+    mount,
     needsSettle: true,
+    drift: new Float64Array(DRIFT_COUNT),
+    travel: new Float64Array(TRAVEL_COUNT),
   };
   data.player.playbacks.length = 0;
   data.player.dirty = true;
   data.graph = instance;
+  // The mount: on the character's body now, or once a create binds it, else the mount as given
+  if (character && !waitsForController) mountOnCharacter(data, character, mount);
+  else if (mount && instance.characterRoot < 0) applyAnimationMount(data, mount);
+  // The drift shows through the presentation: without a mount, one at the root's origin (a
+  // character's is made with its mount)
+  if (graph.usesDrift && !data.presentation && instance.characterRoot < 0 && !character) {
+    applyAnimationMount(data, null);
+  }
   return null;
 };
 
 // --- The machine ---
 
-/** A layer's weight over the layers under it, 0-1 */
-const getLayerWeight = (instance: AnimGraphInstance, layer: AnimLayerInstance) => {
-  const { weight, weightSlot } = layer.layer;
+/** A layer's weight over the layers under it, 0-1: as applied this frame (`updateLayerWeight`) */
+const getLayerWeight = (layer: AnimLayerInstance) => layer.values[LAYER_VALUE.WEIGHT];
+
+// p386 U3: a layer's weight eased toward its value
+/** Moves a layer's applied weight toward its weight's value (clamped 0-1) at its `weightRate`, by
+ * this frame's `dt` (`syncNumbers`); a settle, or no blend time, puts it there */
+const updateLayerWeight = (
+  instance: AnimGraphInstance,
+  layer: AnimLayerInstance,
+  isSettling: boolean
+) => {
+  const { weight, weightSlot, weightRate } = layer.layer;
   const value = weightSlot >= 0 ? instance.values[weightSlot] : weight;
-  return value > 1 ? 1 : value > 0 ? value : 0;
+  const target = value > 1 ? 1 : value > 0 ? value : 0;
+  const { values } = layer;
+  if (isSettling || weightRate === Infinity) {
+    values[LAYER_VALUE.WEIGHT] = target;
+    return;
+  }
+  const current = values[LAYER_VALUE.WEIGHT];
+  const step = weightRate * syncNumbers[SYNC_NUMBER.DT];
+  values[LAYER_VALUE.WEIGHT] =
+    target > current
+      ? current + step < target
+        ? current + step
+        : target
+      : current - step > target
+        ? current - step
+        : target;
 };
 
 /** An AnimState's clips' weights from its blend space and the current values */
@@ -278,6 +365,46 @@ const writePointWeights = (
   } else if (state.motion === ANIM_MOTION.BLEND_2D) {
     writeBlend2DWeights(state.blend2D!, instance.values, state.xSlot, state.ySlot, out);
   }
+};
+
+// p385 L14, L15
+/** An AnimState's speed match: the rate that moves its clips, by their blend weights, at its
+ * `match` value, clamped, and the share past the clamp as its stride ratio; with its layer's
+ * `STRIDE_WARP` at a weight, the stride ratio clamped to the warp's and the rate past its own clamp
+ * by the rest (a faster rate where the legs can't stride further) */
+const writeStateRate = (
+  instance: AnimGraphInstance,
+  layer: AnimLayerInstance,
+  stateIndex: number
+) => {
+  const state = layer.layer.states[stateIndex];
+  if (state.matchSlot < 0) return;
+  const playbacks = layer.playbacks[stateIndex];
+  const weights = layer.pointWeights[stateIndex];
+  let clipSpeed = 0;
+  for (let i = 0; i < playbacks.length; i++) clipSpeed += weights[i] * playbacks[i].rootSpeed!;
+  clipSpeed *= instance.visualScale;
+  let rate = 1;
+  let stride = 1;
+  if (clipSpeed >= MIN_MATCH_SPEED) {
+    const wanted = instance.values[state.matchSlot] / clipSpeed;
+    const { matchMin, matchMax } = state;
+    rate = wanted < matchMin ? matchMin : wanted > matchMax ? matchMax : wanted;
+    stride = wanted / rate;
+    const warp = layer.layer.strideWarp;
+    if (warp >= 0 && stride !== 1) {
+      const { weight, weightSlot, strideMin, strideMax } = instance.graph.modifiers[warp];
+      if ((weightSlot >= 0 ? instance.values[weightSlot] : weight) > 0) {
+        const clamped = stride < strideMin ? strideMin : stride > strideMax ? strideMax : stride;
+        if (clamped !== stride) {
+          stride = clamped;
+          rate = wanted / stride;
+        }
+      }
+    }
+  }
+  layer.stateRates[stateIndex] = rate;
+  layer.strideRatios[stateIndex] = stride;
 };
 
 /** Draws an AnimState's variants: each clip position with several its clip for this time */
@@ -296,7 +423,7 @@ const drawVariants = (
 };
 
 /** Enters an AnimState: its `onEnter` Vars set, its blend weights, the time in it from 0, and
- * when it starts afresh (not back from fading out) its variants drawn */
+ * when it starts afresh (not back from fading out) its variants drawn and its turn read */
 const startState = (
   instance: AnimGraphInstance,
   layer: AnimLayerInstance,
@@ -306,6 +433,12 @@ const startState = (
   const { onEnterSlots, onEnterValues } = layer.layer.states[stateIndex];
   for (let i = 0; i < onEnterSlots.length; i++) instance.values[onEnterSlots[i]] = onEnterValues[i];
   if (isFresh) drawVariants(instance, layer, stateIndex);
+  if (isFresh && layer.turns) {
+    const { turn, turnSlot } = layer.layer.states[stateIndex];
+    layer.turns[stateIndex] = turnSlot >= 0 ? instance.values[turnSlot] : turn;
+  }
+  if (isFresh && layer.distanceMatches) startDistanceMatch(instance, layer, stateIndex);
+  if (isFresh && layer.layer.hasPhaseMatch) startPhaseMatch(instance, layer);
   layer.values[LAYER_VALUE.TIME_IN_STATE] = 0;
   writePointWeights(instance, layer, stateIndex);
 };
@@ -319,16 +452,18 @@ const clearSwitches = (layer: AnimLayerInstance) => {
   stopInertialization(layer.inertia);
 };
 
-/** A layer back in its entry AnimState alone */
+/** A layer back in its entry AnimState alone (the action its current one played cut) */
 const restartLayer = (instance: AnimGraphInstance, layer: AnimLayerInstance) => {
+  const left = layer.activeCount > 0 ? layer.activeStates[layer.activeCount - 1] : -1;
   layer.activeStates[0] = layer.layer.entry;
   layer.activeWeights[0] = 1;
-  layer.activePhases[0] = 0;
+  layer.activePhases[0] = layer.layer.states[layer.layer.entry].startPhase;
   layer.activeCount = 1;
   layer.values[LAYER_VALUE.FADE_RATE] = 0;
   layer.lastRow = -1;
   clearSwitches(layer);
   startState(instance, layer, layer.layer.entry, true);
+  noteLayerSwitch(instance, layer, left, false, layer.layer.entry);
 };
 
 /** An `INERTIALIZE` or `FROZEN` switch over `switchSeconds[0]` seconds from the layer's last
@@ -375,6 +510,9 @@ const enterState = (
   const { states } = layer.layer;
   // The source's point of its sync group's cycle, for a target of the group to land on
   const source = layer.activeCount - 1;
+  const left = source >= 0 ? activeStates[source] : -1;
+  // Left at its end: its action ends rather than being cut (p386 U19)
+  const isEnded = left >= 0 && states[left].loop === 'ONCE' && activePhases[source] >= 1;
   const sourceGroup = source >= 0 ? states[activeStates[source]].syncGroup : -1;
   if (sourceGroup >= 0) readStatePosition(layer, source);
   const sourcePosition = sourceGroup >= 0 ? syncNumbers[SYNC_NUMBER.POSITION] : 0;
@@ -391,10 +529,14 @@ const enterState = (
   } else if (k >= 0) {
     // The current one again: from its start
     weight = activeWeights[k];
+    phase = states[stateIndex].startPhase;
     removeActive(layer, k);
-  } else if (layer.activeCount === ACTIVE_STATES) {
-    activeWeights[1] += activeWeights[0];
-    removeActive(layer, 0);
+  } else {
+    phase = states[stateIndex].startPhase;
+    if (layer.activeCount === ACTIVE_STATES) {
+      activeWeights[1] += activeWeights[0];
+      removeActive(layer, 0);
+    }
   }
   const top = layer.activeCount++;
   activeStates[top] = stateIndex;
@@ -411,7 +553,12 @@ const enterState = (
     layer.values[LAYER_VALUE.FADE_RATE] = 0;
   }
   if (duration > 0 && !isCrossfade) requestSwitch(layer, kind);
+  // The drift's tilt blends over the base layer's switch
+  if (layer === instance.layers[0]) {
+    instance.drift[DRIFT.TILT_RATE] = duration > 0 ? 1 / duration : Infinity;
+  }
   startState(instance, layer, stateIndex, !isFadingOut);
+  noteLayerSwitch(instance, layer, left, isEnded, stateIndex);
   if (k < 0 && sourceGroup >= 0 && states[stateIndex].syncGroup === sourceGroup) {
     syncNumbers[SYNC_NUMBER.POSITION] = sourcePosition;
     setStatePosition(layer, layer.activeCount - 1, SYNC_PLACE.LAND);
@@ -537,6 +684,7 @@ const advanceLayer = (
   const count = layer.activeCount;
   for (let k = 0; k < count; k++) {
     writePointWeights(instance, layer, activeStates[k]);
+    writeStateRate(instance, layer, activeStates[k]);
     phasesBefore[k] = activePhases[k];
   }
   let synced = 0;
@@ -550,8 +698,12 @@ const advanceLayer = (
       activePhases[k] = phase < 0 ? 0 : phase > 1 ? 1 : phase;
     }
   }
+  // A distance match's phase is its distance's (p385 L19)
+  if (layer.distanceMatches) advanceDistanceMatches(instance, layer, phasesBefore);
+  // A phase match's phase is its value's (p385 L30)
+  if (layer.layer.hasPhaseMatch) advancePhaseMatches(instance, layer, phasesBefore);
 
-  const layerWeight = getLayerWeight(instance, layer);
+  const layerWeight = getLayerWeight(layer);
   for (let k = 0; k < count; k++) {
     const stateIndex = activeStates[k];
     const state = states[stateIndex];
@@ -559,9 +711,13 @@ const advanceLayer = (
     const to = activePhases[k];
     const playbacks = layer.playbacks[stateIndex];
     const weights = layer.pointWeights[stateIndex];
+    // A blend's notifies are its heaviest clip's, at the AnimState's share (p385 L8): one footstep
+    // a plant whatever the blend's weights
+    const main = playbacks.length > 1 ? getMainClip(layer, stateIndex) : 0;
+    const stateWeight = layerWeight * activeWeights[k];
     for (let i = 0; i < playbacks.length; i++) {
       const playback = playbacks[i];
-      const weight = layerWeight * activeWeights[k] * weights[i];
+      const weight = stateWeight * weights[i];
       playback.values[PLAYBACK.WEIGHT] = weight;
       if (weight > 0 && to !== from) {
         syncNumbers[SYNC_NUMBER.PHASE] = from;
@@ -570,11 +726,101 @@ const advanceLayer = (
         syncNumbers[SYNC_NUMBER.PHASE] = to;
         toClipPhase(state, playback);
         clipSpan[1] = syncNumbers[SYNC_NUMBER.PHASE];
-        queueClipEvents(playback, data, entityId, isListening, isNotifying);
+        notifySpan[NOTIFY_SPAN.WEIGHT] = stateWeight;
+        queueClipEvents(playback, data, entityId, isListening, isNotifying && i === main);
       }
     }
   }
   values[LAYER_VALUE.TIME_IN_STATE] += dt;
+};
+
+/** Adds the active AnimState at `k`'s clips to the accumulator (its root in place, its clips at
+ * their times), at its weight, or at 1 when it's sampled alone */
+const accumulateState = (
+  data: AnimationData,
+  instance: AnimGraphInstance,
+  layer: AnimLayerInstance,
+  k: number,
+  isAlone: boolean
+) => {
+  const { input } = acc;
+  input[POSE_INPUT.IN_PLACE] = instance.inPlace ? 1 : 0;
+  const stateIndex = layer.activeStates[k];
+  const state = layer.layer.states[stateIndex];
+  const stateWeight = isAlone ? 1 : layer.activeWeights[k];
+  const playbacks = layer.playbacks[stateIndex];
+  const weights = layer.pointWeights[stateIndex];
+  const isClipYaw = state.yaw === ANIM_YAW.CLIP;
+  for (let i = 0; i < playbacks.length; i++) {
+    const playback = playbacks[i];
+    const { values } = playback;
+    syncNumbers[SYNC_NUMBER.PHASE] = layer.activePhases[k];
+    setPlaybackTime(state, playback);
+    const weight = stateWeight * weights[i];
+    if (!(weight > 0)) continue;
+    const bound = playback.bound ?? (playback.bound = getBoundClip(playback, data));
+    input[POSE_INPUT.TIME] = bound.start + values[PLAYBACK.TIME];
+    input[POSE_INPUT.WEIGHT] = weight;
+    // A CLIP AnimState's turn is the drift's
+    if (isClipYaw) {
+      readPlaybackYaw(playback);
+      input[POSE_INPUT.YAW] = rootValue[0];
+    } else input[POSE_INPUT.YAW] = 0;
+    accumulateClip(acc, bound);
+  }
+};
+
+/** Whether an active AnimState of a layer is taken onto its layer's reference */
+const isRebasing = (layer: AnimLayerInstance) => {
+  const { states } = layer.layer;
+  for (let k = 0; k < layer.activeCount; k++) {
+    if (states[layer.activeStates[k]].isRebased) return true;
+  }
+  return false;
+};
+
+// p386 U27
+/** Samples an additive layer whose active AnimStates have references or turns of their own: each
+ * AnimState on its own against its reference, taken onto the layer's, then blended by their
+ * weights */
+const sampleRebasedLayer = (
+  data: AnimationData,
+  instance: AnimGraphInstance,
+  layer: AnimLayerInstance
+) => {
+  const { states, isMeshSpace } = layer.layer;
+  const layerReference = layer.reference!;
+  if (statePose.length < layer.pose.length) statePose = new Float32Array(layer.pose.length);
+  let total = 0;
+  for (let k = 0; k < layer.activeCount; k++) {
+    const stateIndex = layer.activeStates[k];
+    const reference =
+      layer.playbacks[stateIndex][0].reference ??
+      layer.stateReferences![stateIndex] ??
+      layerReference;
+    resetPoseAccumulator(acc, data.rig, reference);
+    accumulateState(data, instance, layer, k, true);
+    const weight = layer.activeWeights[k];
+    if (!(weight > 0)) continue;
+    const pose = total > 0 ? statePose : layer.pose;
+    resolvePose(acc, pose, instance.morphScratch);
+    if (states[stateIndex].isRebased) {
+      rebaseAdditivePose(
+        pose,
+        reference,
+        layerReference,
+        layer.turns!,
+        stateIndex,
+        isMeshSpace,
+        data.rig.parents,
+        rebaseScratch
+      );
+    }
+    total += weight;
+    if (pose === layer.pose) continue;
+    stateShare[0] = weight / total;
+    blendPoses(layer.pose, pose, stateShare, layer.pose);
+  }
 };
 
 /** Samples a layer's active AnimStates' clips into its pose (the base's morph target weights into
@@ -585,28 +831,12 @@ const sampleLayer = (
   layer: AnimLayerInstance,
   isBase: boolean
 ) => {
-  resetPoseAccumulator(acc, data.rig, layer.reference ?? undefined);
-  const { input } = acc;
-  input[POSE_INPUT.IN_PLACE] = instance.inPlace ? 1 : 0;
-  for (let k = 0; k < layer.activeCount; k++) {
-    const stateIndex = layer.activeStates[k];
-    const state = layer.layer.states[stateIndex];
-    const stateWeight = layer.activeWeights[k];
-    const playbacks = layer.playbacks[stateIndex];
-    const weights = layer.pointWeights[stateIndex];
-    for (let i = 0; i < playbacks.length; i++) {
-      const playback = playbacks[i];
-      const { values } = playback;
-      syncNumbers[SYNC_NUMBER.PHASE] = layer.activePhases[k];
-      setPlaybackTime(state, playback);
-      const weight = stateWeight * weights[i];
-      if (!(weight > 0)) continue;
-      const bound = playback.bound ?? (playback.bound = getBoundClip(playback, data));
-      input[POSE_INPUT.TIME] = bound.start + values[PLAYBACK.TIME];
-      input[POSE_INPUT.WEIGHT] = weight;
-      accumulateClip(acc, bound);
-    }
+  if (layer.layer.hasRebase && isRebasing(layer)) {
+    sampleRebasedLayer(data, instance, layer);
+    return;
   }
+  resetPoseAccumulator(acc, data.rig, layer.reference ?? undefined);
+  for (let k = 0; k < layer.activeCount; k++) accumulateState(data, instance, layer, k, false);
   resolvePose(acc, layer.pose, isBase ? data.morphWeights : instance.morphScratch);
 };
 
@@ -679,35 +909,61 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
   const { graph, values, layers } = instance;
   const { timerSlots, triggerSlots } = graph;
   const isSettling = instance.needsSettle;
-  if (instance.characterRoot >= 0) bindRootCharacter(world, instance);
+  if (instance.characterRoot >= 0) bindRootCharacter(world, data, instance);
   const { character } = instance;
   if (character) {
     character.numbers[CHARACTER_FACT_NUMBER.DELTA] = dt;
-    writeCharacterFacts(character, values, world, isSettling);
+    writeCharacterFacts(character, values, world, data.root, isSettling);
   }
+  // The actions' waiting requests (p386 U18)
+  setRequestTriggers(instance);
   for (let i = 0; i < timerSlots.length; i++) values[timerSlots[i]] += dt;
+  // The values' expressions, from this frame's Facts and Vars
+  const { expressions } = graph;
+  for (let i = 0; i < expressions.length; i++) {
+    const expression = expressions[i];
+    evaluateAnimValue(expression.program, values, instance.stack);
+    values[expression.slot] = instance.stack[0];
+  }
 
   instance.needsSettle = false;
+  if (isSettling && graph.usesDrift) resetDrift(data, instance);
+  if (isSettling) resetPoseModifiers(instance);
+  if (graph.usesDistance) {
+    if (isSettling) resetTravel(instance);
+    updateTravel(data, instance);
+  }
   for (let l = 0; l < layers.length; l++) {
     const layer = layers[l];
+    updateLayerWeight(instance, layer, isSettling);
     // A held layer keeps the AnimState the debugger forced
-    if (isSettling && layer.values[LAYER_VALUE.HELD] === 0) restartLayer(instance, layer);
-    else advanceLayer(data, instance, layer, entityId, isListening, isNotifying);
+    const isAdvanced = !(isSettling && layer.values[LAYER_VALUE.HELD] === 0);
+    if (isAdvanced) advanceLayer(data, instance, layer, entityId, isListening, isNotifying);
+    else restartLayer(instance, layer);
+    // The drift by what played this frame's advance (a settle's: nothing played)
+    if (l === 0 && graph.usesDrift) {
+      updateDrift(data, instance, isAdvanced ? phasesBefore : layer.activePhases);
+    }
     runRows(instance, layer, isSettling ? SETTLE_ROWS : 1, isSettling);
-    if (l === 0 || getLayerWeight(instance, layer) > 0) {
+    if (l === 0 || getLayerWeight(layer) > 0) {
       sampleLayer(data, instance, layer, l === 0);
       finishLayerPose(layer, isSettling);
+      // The tilt by the AnimState its rows left, its clip's time as sampled
+      if (l === 0 && graph.usesTilt) updateTilt(data, instance);
+      // The height after the tilt: the drift's move is theirs together
+      if (l === 0 && graph.usesHeight) updateHeight(data, instance);
     } else if (layer.values[LAYER_VALUE.HISTORY] > 0) {
       // Not shown: its next pose is shown as sampled
       clearSwitches(layer);
     }
   }
+  resolveActionRequests(instance);
   for (let i = 0; i < triggerSlots.length; i++) values[triggerSlots[i]] = 0;
 
   const { parents } = data.rig;
   for (let l = 1; l < layers.length; l++) {
     const layer = layers[l];
-    const weight = getLayerWeight(instance, layer);
+    const weight = getLayerWeight(layer);
     if (!(weight > 0)) continue;
     const { isAdditive, isMeshSpace } = layer.layer;
     const mode = isAdditive
@@ -720,6 +976,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
     layerScratch.input[LAYER_INPUT.WEIGHT] = weight;
     blendLayerPose(data.pose, layer.pose, layer.reference, layer.mask, mode, parents, layerScratch);
   }
+  if (instance.modifierMesh) applyPoseModifiers(data, instance);
   return true;
 };
 
@@ -750,6 +1007,7 @@ const setClipSet: AnimGraphRuntime['setClipSet'] = (data, name, set, blend) => {
   const build: PlaybackBuild = {
     cache: instance.playbackCache,
     inPlace: instance.inPlace,
+    contactRig: usesContacts(graph) ? { rig: data.rig, roles: instance.roles } : null,
     problems: new Set(),
     warnings: new Set(),
   };
@@ -761,6 +1019,9 @@ const setClipSet: AnimGraphRuntime['setClipSet'] = (data, name, set, blend) => {
     !isSameSlot(instance.slots[layer.layer.referenceSlot], slots[layer.layer.referenceSlot])
       ? getReferencePlayback(build, slots, layer.layer, l)
       : undefined
+  );
+  const stateReferences = layers.map((layer, l) =>
+    getStateReferencePlaybacks(build, slots, layer.layer, l)
   );
   if (build.problems.size) return [...build.problems].join('; ');
   warnBuild(build);
@@ -795,6 +1056,13 @@ const setClipSet: AnimGraphRuntime['setClipSet'] = (data, name, set, blend) => {
     if (reference && layer.reference) {
       sampleReferencePose(data, reference, layer.layer.referenceTime, layer.reference);
     }
+    layer.stateReferences = sampleStateReferences(
+      data,
+      layer.layer,
+      variants[l],
+      stateReferences[l],
+      layer.stateReferences
+    );
   });
   data.player.dirty = true;
   return null;
@@ -820,4 +1088,11 @@ const forceState: AnimGraphRuntime['forceState'] = (data, layerIndex, stateIndex
  * The graph runtime `setAnimationGraphAsync` sets.
  * @internal
  */
-export const animGraphRuntime: AnimGraphRuntime = { attach, evaluate, setClipSet, forceState };
+export const animGraphRuntime: AnimGraphRuntime = {
+  attach,
+  evaluate,
+  setClipSet,
+  forceState,
+  beginActionFrame,
+  emitActionEvents,
+};

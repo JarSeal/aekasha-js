@@ -7,22 +7,59 @@ import {
   getActionMap,
   getECSWorld,
   getEntityIdByAppId,
+  getEventChannel,
   lwarn,
+  onEvent,
   registerOnSceneExit,
   spawnImportedAsset,
 } from 'aekasha';
 import {
   crossFadeTo,
+  getAimAngles,
+  getAnimFootLock,
+  getAnimState,
+  getAnimStatePart,
+  getAnimTilt,
+  getAnimYawDrift,
   onAnimationClipEvent,
   onAnimationNotify,
   playClip,
   registerClipNotifies,
+  requestAnimationAction,
+  setAnimationClipSet,
+  setAnimationFact,
   unregisterClipNotifies,
+  type AimAngles,
   type AnimationClipEvent,
+  type GetAimAnglesOptions,
 } from 'aekasha/animation';
-import { createText, type TextObject } from 'aekasha/text';
+import { getCharacterById, type DynamicCharacterState } from 'aekasha/character';
+import { createLabel, createText, type TextObject } from 'aekasha/text';
+import { isActionDue, LOCOMOTION_ACTIONS } from './animationShowcaseActions';
 import { createGraphRow } from './animationShowcaseGraph';
+import { LOCOMOTION_HITS, parseHeldExertion, stepExertion } from './animationShowcaseHits';
+import {
+  clearFloorItems,
+  createCopyItems,
+  describeAngle,
+  hitCopy,
+  onCopyAction,
+  onCopyNotify,
+  setCopyExertion,
+  updateCopyDart,
+  updateCopyItems,
+  updateCopyStance,
+  type CopyItems,
+} from './animationShowcaseItems';
+import { startLocomotionScript } from './animationShowcaseLocomotion';
 import { startShowcaseRunner } from './animationShowcaseRunner';
+import {
+  getLocomotionTurn,
+  LOCOMOTION_STANCE_LABELS,
+  parseHeldStance,
+  writeAimTargetOffset,
+  type LocomotionStance,
+} from './animationShowcaseStances';
 import {
   getCopyX,
   getRowPose,
@@ -38,16 +75,39 @@ import {
 // 50/50, a chain of ONCE clips on their END events, and a clip's notifies. The chest's Open /
 // Close plays on END events too (the render-time prop path: no colliders). In front of them, the
 // animation graph's row (p384 Phases 3-4, `animationShowcaseGraph.ts`; its JSON character, the
-// scene JSON's, runs on the physics steps, `animationShowcaseRunner.ts`). Keys 1-9 move the camera to
-// a row's preset, 0 back to the overview; `?animationShowcaseView=<row id>|overview` starts it
-// there (the scene runner's variants). Everything runs on the animation clock and the frame clock,
-// which the test bridge's fixed frames make the same on every run.
+// scene JSON's, runs on the physics steps, `animationShowcaseRunner.ts`), and in front of that the
+// locomotion row (p385: two JSON characters on the toolkit's `humanoidLocomotion` graph, run by a
+// script on the physics steps, `animationShowcaseLocomotion.ts`, each labelled with its AnimState,
+// its Phrase part, its drift, its tilt, its feet's locks and its leg; p386: its stances on the
+// graph's upper layers every 12 s, unarmed, pistol, carry and one-hand carry, holding the toolkit's
+// pistol, a crate or a lantern box at its rig's sockets, `?animationShowcaseArmed=true` from the
+// pistol, `?animationShowcaseStance=<name>` one stance held; armed, each aims at a target sweeping
+// round it, its aim Facts from `getAimAngles`; p386 Phase 4: each stance turn's actions requested
+// on the frame clock, the carries got and left by their pick-ups and put-downs, a thrown ball,
+// `animationShowcaseActions.ts`, `animationShowcaseItems.ts`; `?animationShowcaseLegs=hold` keeps
+// the bodies standing, `?animationShowcaseClock=<s>` starts the stances' clock there; p386 Phase 5:
+// hits from every side on the same clock, each marked by a dart, and a breath that follows the
+// sprints, `animationShowcaseHits.ts`, `?animationShowcaseExertion=<0-1>` holds it). Keys 1-9
+// and - move the camera to a row's preset, 0 back to the overview;
+// `?animationShowcaseView=<row id>|overview` starts it there (the scene runner's variants).
+// Everything runs on the animation clock and the frame clock, which the test bridge's fixed frames
+// make the same on every run, or on the physics steps.
 
 export const ANIMATION_SHOWCASE_SCENE_ID = 'animationShowcase';
 const CAMERA_APP_ID = 'animationShowcaseCamera';
 const SYSTEM_ID = 'animationShowcase:frame';
 const FONT = 'plexSans';
 const VIEW_PARAM = 'animationShowcaseView';
+/** `?animationShowcaseArmed=true`: the locomotion row's stances from the pistol */
+const ARMED_PARAM = 'animationShowcaseArmed';
+/** `?animationShowcaseStance=<name>`: the locomotion row held in one stance (`PISTOL`, …) */
+const STANCE_PARAM = 'animationShowcaseStance';
+/** `?animationShowcaseLegs=hold`: the locomotion row's bodies held standing (every action plays) */
+const LEGS_PARAM = 'animationShowcaseLegs';
+/** `?animationShowcaseClock=<seconds>`: where the locomotion row's stance and action clock starts */
+const CLOCK_PARAM = 'animationShowcaseClock';
+/** `?animationShowcaseExertion=<0-1>`: the locomotion row's exertion held there */
+const EXERTION_PARAM = 'animationShowcaseExertion';
 /** Seconds a camera move takes */
 const MOVE_SECONDS = 0.8;
 
@@ -58,21 +118,13 @@ const LABEL_Z = 0.8;
 const TITLE_SIZE = 0.3;
 const TITLE_Z = 1.6;
 
-/** The JSON character's capsule's half height (its config's `height` over 2): its body's origin
- * above its feet */
-const CHARACTER_HALF_HEIGHT = 0.9;
-/** A stand-in for p380 D6's presentation root offset (p385 builds it): a character's body origin
- * is its capsule's centre and its forward +x at yaw 0, a mannequin's origin its feet and its
- * forward +z, so its skinned meshes go down by the half height and turn a quarter left in its
- * group */
-const CHARACTER_MESH_POSE = {
-  pos: { x: 0, y: -CHARACTER_HALF_HEIGHT, z: 0 },
-  rot: { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 },
-};
-
 /** The library the player row's clips are in */
 const LIBRARY = 'ualHumanoid';
 const libraryClip = (name: string) => ({ importId: LIBRARY, name });
+/** The clip the player row's notifies copy plays (1 s), its two notifies the code's: a clip no
+ * clip set of the scene names, since a registration replaces the clip's notifies for every
+ * instance (the walk loops' are the sets' foot plants, which the graph rows' characters tell) */
+const NOTIFY_CLIP = 'Dance_Loop';
 
 /** What a player row copy needs at its setup: its instance and label, and the frame clock's
  * scheduler */
@@ -88,6 +140,19 @@ type Visit = {
   /** The clip events the scene acts on, by entity */
   onClipEvent: Map<number, (event: Readonly<AnimationClipEvent>) => void>;
   graphRow: ReturnType<typeof createGraphRow>;
+  /** The locomotion row's copies' updates and their labels', by the frame's delta (the frame
+   * system's) */
+  locomotionLabels: ((dt: number) => void)[];
+  /** Whether the locomotion row's stances start at the pistol rather than unarmed */
+  isArmedFirst: boolean;
+  /** The locomotion row's stance held for the visit, null: by the clock */
+  heldStance: LocomotionStance | null;
+  /** Whether the locomotion row's bodies stand, its legs' script held in its first wait */
+  isLegsHeld: boolean;
+  /** Where the locomotion row's stance and action clock starts, s */
+  clockStart: number;
+  /** The locomotion row's exertion held for the visit, null: by its sprints */
+  heldExertion: number | null;
 };
 
 /** The player row's behaviours, by copy (`PLAYER_ROW_LABELS`' order) */
@@ -130,10 +195,10 @@ const PLAYER_BEHAVIOURS: ((copy: PlayerCopy, visit: Visit, schedule: Schedule) =
     });
     start();
   },
-  // Two notifies a cycle on Walk_Fwd_Loop (registered for the clip, so filtered by entity here):
+  // Two notifies a cycle on NOTIFY_CLIP (registered for the clip, so filtered by entity here):
   // the label shows the last one, flashing
   ({ entityId, label }, visit, schedule) => {
-    playClip(entityId, libraryClip('Walk_Fwd_Loop'));
+    playClip(entityId, libraryClip(NOTIFY_CLIP));
     visit.removers.push(
       onAnimationNotify(({ notify, time, entityId: notified }) => {
         if (notified !== entityId) return;
@@ -156,21 +221,26 @@ const setUpChestOpenClose = (entityId: number, visit: Visit, schedule: Schedule)
   play('Open');
 };
 
-const createLabel = (text: string, position: THREE.Vector3Like, size: number, color: string) =>
+const createCopyLabel = (text: string, position: THREE.Vector3Like, size: number, color: string) =>
   createText({ font: FONT, text, size, color, anchor: 'BOTTOM_CENTER', position });
 
 /** Spawns a row's copies (one after another) with their labels, and starts their clips */
 const spawnRowAsync = async (row: ShowcaseRow, visit: Visit, schedule: Schedule) => {
-  // The row's title centred in front of its labels, inside its camera preset's frame
+  // The row's title centred in front of its labels (an area's front edge), inside its camera
+  // preset's frame
   const title = createText({
     font: FONT,
     text: row.title,
     size: TITLE_SIZE,
     color: COLORS.title,
     anchor: 'BOTTOM_CENTER',
-    position: { x: 0, y: 0.05, z: row.z + TITLE_Z },
+    position: { x: 0, y: 0.05, z: row.area ? row.area.maxZ : row.z + TITLE_Z },
   });
   if (row.id === 'graph') visit.graphRow.setTitle(title);
+  if (row.id === 'locomotion') {
+    showLocomotionRow(row, visit);
+    return;
+  }
   for (let i = 0; i < row.copies.length; i++) {
     const copy = row.copies[i];
     const x = getCopyX(row, i);
@@ -187,7 +257,7 @@ const spawnRowAsync = async (row: ShowcaseRow, visit: Visit, schedule: Schedule)
     });
     // The scene may have been left while it spawned
     if (!visit.isCurrent) return;
-    const label = createLabel(
+    const label = createCopyLabel(
       copy.label,
       { x, y: 0.05, z: row.z + LABEL_Z },
       LABEL_SIZE,
@@ -213,7 +283,7 @@ const showSceneCharacter = (row: ShowcaseRow, index: number, visit: Visit) => {
   const entityId = getEntityIdByAppId(characterId, world);
   const instance =
     entityId === undefined ? undefined : world.getComponent(entityId, ComponentType.ANIMATION);
-  const label = createLabel(
+  const label = createCopyLabel(
     row.copies[index].label,
     { x: getCopyX(row, index), y: 0.05, z: row.z + LABEL_Z },
     LABEL_SIZE,
@@ -225,9 +295,228 @@ const showSceneCharacter = (row: ShowcaseRow, index: number, visit: Visit) => {
     );
     return;
   }
-  for (const meshId of instance.meshEntityIds) world.setTransform(meshId, CHARACTER_MESH_POSE);
   visit.graphRow.addCharacter(index, entityId, label);
   visit.removers.push(startShowcaseRunner(world, characterId));
+};
+
+/** How high over its character's place a locomotion label stands, m */
+const LOCOMOTION_LABEL_Y = 2.1;
+
+/** A locomotion copy's AnimState, its Phrase part, its drift and its tilt (whole degrees, so a
+ * label is set again only when they change): `move · start:walkStart90L · drift 12° left`,
+ * `getUpBack · tilt 84°` */
+const describeLocomotionState = (entityId: number) => {
+  const state = getAnimState(entityId, 'base') ?? '—';
+  const part = getAnimStatePart(entityId, 'base');
+  const degrees = Math.round(((getAnimYawDrift(entityId) ?? 0) * 180) / Math.PI);
+  const drift =
+    degrees === 0 ? '' : ` · drift ${Math.abs(degrees)}° ${degrees > 0 ? 'left' : 'right'}`;
+  const tiltDegrees = Math.round(((getAnimTilt(entityId) ?? 0) * 180) / Math.PI);
+  const tilt = tiltDegrees === 0 ? '' : ` · tilt ${tiltDegrees}°`;
+  return `${state}${part ? ` · ${part}` : ''}${drift}${tilt}`;
+};
+
+/** A foot's lock (`FOOT_LOCK`, in tenths while it blends back, so a label is set again only when
+ * it changes): `L held`, `R 0.4`, `R free` */
+const describeFootLock = (entityId: number, foot: 'LEFT' | 'RIGHT') => {
+  const lock = getAnimFootLock(entityId, foot) ?? 0;
+  const shown = lock >= 1 ? 'held' : lock <= 0 ? 'free' : lock.toFixed(1);
+  return `${foot === 'LEFT' ? 'L' : 'R'} ${shown}`;
+};
+
+/** A locomotion copy's library's suffix on the stance sets' names (p386: `humanoidPistol`,
+ * `humanoidPistolMpfb`), by its character */
+const LOCOMOTION_SET_SUFFIXES: Record<string, string> = {
+  animationShowcaseLocomotion: '',
+  animationShowcaseLocomotionMpfb: 'Mpfb',
+};
+/** The stances' clip sets (without the library's suffix), each put on under its name once: the
+ * toolkit graph's upper layers play them for the `stance` Fact */
+const STANCE_SETS = {
+  pistol: 'humanoidPistol',
+  carry: 'humanoidCarry',
+  carryOneHand: 'humanoidCarryOneHand',
+} as const;
+// p386 Phase 3
+/** Where an aim is taken from: the right hand, which the barrel's line runs close by (the wrist
+ * about 8 cm under the bore: 8-9 cm of miss at the target; from the chest, the default, 22-26 cm,
+ * the barrel's line running that far right of the chest's) */
+const AIM_FROM: GetAimAnglesOptions = { role: 'RIGHT_HAND' };
+const aimTarget = { x: 0, y: 0, z: 0 };
+const aimAngles: AimAngles = { yaw: 0, pitch: 0 };
+
+/**
+ * A copy's aim, each frame: while it's armed, its target placed round its body by the clock
+ * (`writeAimTargetOffset`) and shown, its `aimYaw` and `aimPitch` Facts from `getAimAngles` to it
+ * (the graph's aim layer and `AIM_YAW` turn the pistol onto it); else the target hidden.
+ * @returns the aim's words for the label (`aim 34° left 12° up`), '' unarmed
+ */
+const updateCopyAim = (
+  items: CopyItems,
+  entityId: number,
+  isAiming: boolean,
+  seconds: number,
+  isMirrored: boolean
+) => {
+  const world = getECSWorld();
+  if (isAiming !== items.isAiming) {
+    items.isAiming = isAiming;
+    const target = world.getComponent(items.target, ComponentType.OBJECT3D)?.value;
+    if (target) target.visible = isAiming;
+  }
+  const body = world.getComponent(entityId, ComponentType.OBJECT3D)?.value;
+  if (!isAiming || !body) return '';
+  writeAimTargetOffset(seconds, isMirrored, aimTarget);
+  aimTarget.x += body.position.x;
+  aimTarget.y += body.position.y;
+  aimTarget.z += body.position.z;
+  world.setTransform(items.target, { pos: aimTarget });
+  if (!getAimAngles(entityId, aimTarget, aimAngles, AIM_FROM)) return '';
+  setAnimationFact(entityId, 'aimYaw', aimAngles.yaw);
+  setAnimationFact(entityId, 'aimPitch', aimAngles.pitch);
+  return `aim ${describeAngle(aimAngles.yaw, 'left', 'right')} ${describeAngle(aimAngles.pitch, 'up', 'down')}`;
+};
+
+/** The upper layers' AnimState, when one of them isn't holstered: `pistolEquip` */
+const describeUpperState = (upper: string | undefined, oneHand: string | undefined) => {
+  if (upper && upper !== 'holstered') return upper;
+  if (oneHand && oneHand !== 'holstered') return oneHand;
+  return '';
+};
+
+/** The locomotion row's JSON characters (made by the scene load, on the toolkit graph by their
+ * `animation`): the script on the steps, and a label over each, its stance and upper AnimState,
+ * its base AnimState, its last action event, its feet's locks and its leg. Their stance on the
+ * frame clock (a look, not the simulation; `animationShowcaseStances.ts`): each copy's library's
+ * stance sets put on once under their names (`pistol`, `carry`, `carryOneHand`; unseen while the
+ * upper layers are at 0), its `stance` Fact set at each turn (the graph draws, holsters and
+ * switches, the layers easing in and out by themselves), a carry got and left by its actions, and
+ * each turn's actions requested on the clock (p386 Phase 4, `animationShowcaseActions.ts`) and its
+ * hits landed (Phase 5, `animationShowcaseHits.ts`), its exertion following its body's speed; its
+ * items, `animationShowcaseItems.ts` */
+const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
+  const world = getECSWorld();
+  const script = startLocomotionScript(
+    world,
+    row.copies.map(({ character }, i) => {
+      const x = getCopyX(row, i);
+      // The copy on the left runs it mirrored, so the two stars spread outward
+      return { characterId: character!, x, z: row.z, isMirrored: x < 0 };
+    }),
+    { isHeld: visit.isLegsHeld }
+  );
+  visit.removers.push(script.stop);
+  const itemsByInstance = new Map<number, CopyItems>();
+  // The pistol between its sockets at the draw's and the holster's grip, an item into the hands
+  // and out at a carry's grip and release, the ball at a throw's release
+  visit.removers.push(
+    onAnimationNotify(({ notify, clip, entityId, boneIndex }) => {
+      const items = itemsByInstance.get(entityId);
+      if (items) onCopyNotify(items, notify, clip, boneIndex, visit.time);
+    }),
+    onEvent(getEventChannel('animation.action'), ({ type, action, entityId }) => {
+      const items = itemsByInstance.get(entityId);
+      if (items) onCopyAction(items, type, action, visit.time);
+    })
+  );
+  row.copies.forEach(({ character, label: name }, i) => {
+    const entityId = getEntityIdByAppId(character!, world);
+    if (entityId === undefined || !world.getComponent(entityId, ComponentType.ANIMATION)) {
+      lwarn(
+        `animationShowcase: the scene JSON's character "${character}" has no animated instance.`
+      );
+      return;
+    }
+    const label = createLabel({
+      // By id (`getText`), for a page script logging the row
+      id: `${character}:label`,
+      font: FONT,
+      target: entityId,
+      offset: { x: 0, y: LOCOMOTION_LABEL_Y, z: 0 },
+      align: 'LEFT',
+    });
+    const items = createCopyItems(character!, entityId, () => visit.isCurrent);
+    itemsByInstance.set(entityId, items);
+    // The copy running its script mirrored aims round the other way
+    const isMirrored = getCopyX(row, i) < 0;
+    let shown = '';
+    let hasSets = false;
+    /** The stance turn the actions were last requested in, and how far into it */
+    let turn = -1;
+    let into = -1;
+    visit.locomotionLabels.push((dt) => {
+      // Once its graph is on (`getAnimState` answers), its stance sets, then its stance by the clock
+      if (!hasSets && getAnimState(entityId, 'base') !== undefined) {
+        hasSets = true;
+        const suffix = LOCOMOTION_SET_SUFFIXES[character!] ?? '';
+        for (const [setName, set] of Object.entries(STANCE_SETS))
+          setAnimationClipSet(entityId, setName, `${set}${suffix}`);
+      }
+      if (hasSets) {
+        const now = getLocomotionTurn(
+          visit.clockStart + visit.time,
+          visit.isArmedFirst,
+          visit.heldStance
+        );
+        // The first frame: where the clock is (`?animationShowcaseClock` may start it mid-turn) is
+        // past the requests before it
+        if (turn < 0) {
+          turn = now.turn;
+          into = now.into;
+        } else if (now.turn !== turn) {
+          turn = now.turn;
+          into = -1;
+          clearFloorItems(items);
+        }
+        updateCopyStance(items, now.stance);
+        for (const request of LOCOMOTION_ACTIONS[now.stance]) {
+          if (!isActionDue(request, into, now.into)) continue;
+          if (request.action) {
+            requestAnimationAction(entityId, request.action, { wait: request.wait });
+          } else if (request.trigger) setAnimationFact(entityId, request.trigger, true);
+        }
+        for (const hit of LOCOMOTION_HITS[now.stance]) {
+          if (isActionDue(hit, into, now.into)) hitCopy(items, hit, visit.time);
+        }
+        into = now.into;
+      }
+      const { stance } = items;
+      const upper = getAnimState(entityId, 'upper');
+      const oneHand = getAnimState(entityId, 'upperOneHand');
+      updateCopyItems(items, upper, visit.time);
+      updateCopyDart(items, visit.time);
+      const speed =
+        (
+          getCharacterById(character!)?.controller?.state as
+            | Readonly<DynamicCharacterState>
+            | undefined
+        )?.velocity.length ?? 0;
+      setCopyExertion(items, visit.heldExertion ?? stepExertion(items.exertion, speed, dt));
+      const aim = updateCopyAim(items, entityId, stance === 'PISTOL', visit.time, isMirrored);
+      const word = stance ? LOCOMOTION_STANCE_LABELS[stance] : '';
+      const upperState = describeUpperState(upper, oneHand);
+      // The stance on a line of its own (none unarmed and holstered): on the first, the two
+      // copies' labels met at the row's framing
+      const stanceLine =
+        word || upperState
+          ? `${[word || 'unarmed', upperState].filter(Boolean).join(' · ')}\n`
+          : '';
+      // The aim on a line of its own too: beside the stance, the two copies' labels met again
+      const aimLine = aim ? `${aim}\n` : '';
+      // The last action event (p386 Phase 4): `throw REFUSED` on the moving legs
+      const actionLine = items.lastAction ? `${items.lastAction}\n` : '';
+      // The last hit, the breath (p386 Phase 5; in tenths, so the label is set again on a step) and
+      // where the hit came from, on two short lines: on one, the two copies' labels met
+      const exertion = items.exertion > 0 ? `exertion ${items.exertion.toFixed(1)}` : '';
+      const hits = [items.lastHit, exertion].filter(Boolean).join(' · ');
+      const hitLine = `${hits ? `${hits}\n` : ''}${items.lastHit ? `${items.hitWords}\n` : ''}`;
+      const feet = `feet ${describeFootLock(entityId, 'LEFT')} · ${describeFootLock(entityId, 'RIGHT')}`;
+      const text = `${name}: ${describeLocomotionState(entityId)}\n${stanceLine}${aimLine}${actionLine}${hitLine}${feet}\n${script.getLegLabel(i)}`;
+      if (text === shown) return;
+      shown = text;
+      label.setText(text);
+    });
+  });
 };
 
 /** The camera: its presets by key and its move between them on the frame clock */
@@ -302,6 +591,7 @@ const VIEW_ACTION_IDS = [
   'view7',
   'view8',
   'view9',
+  'view10',
 ] as const;
 
 export const scene = async () => {
@@ -312,7 +602,18 @@ export const scene = async () => {
     scheduled: [],
     removers: [],
     onClipEvent: new Map(),
-    graphRow: createGraphRow(ANIMATION_SHOWCASE_SCENE_ID),
+    graphRow: createGraphRow(),
+    locomotionLabels: [],
+    isArmedFirst: new URLSearchParams(window.location.search).get(ARMED_PARAM) === 'true',
+    heldStance: parseHeldStance(new URLSearchParams(window.location.search).get(STANCE_PARAM)),
+    isLegsHeld: new URLSearchParams(window.location.search).get(LEGS_PARAM) === 'hold',
+    clockStart: Math.max(
+      0,
+      Number(new URLSearchParams(window.location.search).get(CLOCK_PARAM)) || 0
+    ),
+    heldExertion: parseHeldExertion(
+      new URLSearchParams(window.location.search).get(EXERTION_PARAM)
+    ),
   };
   const schedule: Schedule = (delaySeconds, fn) => {
     visit.scheduled.push({ at: visit.time + delaySeconds, fn });
@@ -330,21 +631,22 @@ export const scene = async () => {
     });
   }
 
-  registerClipNotifies(libraryClip('Walk_Fwd_Loop'), [
+  registerClipNotifies(libraryClip(NOTIFY_CLIP), [
     { name: 'a', time: 0 },
-    { name: 'b', time: 0.667 },
+    { name: 'b', time: 0.5 },
   ]);
-  visit.removers.push(() => unregisterClipNotifies(libraryClip('Walk_Fwd_Loop')));
+  visit.removers.push(() => unregisterClipNotifies(libraryClip(NOTIFY_CLIP)));
   visit.removers.push(
     onAnimationClipEvent((event) => visit.onClipEvent.get(event.entityId)?.(event))
   );
 
-  // The frame clock: the camera's move, the graph row's script and the scheduled calls (a look,
-  // not a simulation)
+  // The frame clock: the camera's move, the graph row's script, the locomotion row's labels and
+  // the scheduled calls (a look, not a simulation)
   world.addSystem(ECSSystemStage.APP_LOGIC, SYSTEM_ID, (_world, dt) => {
     visit.time += dt;
     camera.step(dt);
     visit.graphRow.step(dt);
+    for (const update of visit.locomotionLabels) update(dt);
     const { scheduled } = visit;
     for (let i = scheduled.length - 1; i >= 0; i--) {
       if (scheduled[i].at > visit.time) continue;

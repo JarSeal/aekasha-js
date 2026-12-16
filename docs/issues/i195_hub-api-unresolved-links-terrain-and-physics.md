@@ -25,6 +25,11 @@ and one public API check: `TerrainQualityLevel` (on `aekasha/toolkit/terrain`,
 `TerrainMaterial.ts:671`) is `(typeof TERRAIN_QUALITY_LEVELS)[number]`, and
 `TERRAIN_QUALITY_LEVELS` (`TerrainMaterialConfig.ts:94`) is on no entry.
 
+Six more since (2026-12-16, p386 Phase 6), of another kind: `src/_engine/kernel/input/BrowserBehavior.ts`
+has six functions on `aekasha` tagged `@internal` (`getBrowserPlatform`, `getBrowserFamily`,
+`getPreventedBrowserBehaviors`, `setPreventedBrowserBehaviors`, `isBrowserKeyboardLockOn`,
+`loadBrowserBehaviorNotesAsync`). Each loses its tag, or leaves the entry (a breaking change).
+
 The Hub renders each of these links as code, so a reader can't follow it; the API pages and the
 docs ratchet are otherwise complete (100 % documented).
 
