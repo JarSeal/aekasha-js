@@ -2151,6 +2151,29 @@ phases into the heading, its parts into the sections, the date at the PR. No sec
 part's change is bigger than p385's minors (engine 6.49.0, toolkit 3.12.0, app 1.53.0). Then the
 branch's PR into `main` (the epic's Branches and PRs).
 
+Sections, each stopped for review:
+
+1. **The changelog and the versions:** p386 into the shared entry, p385's lines the later phases
+   outdated, `yarn checkVersions --against main`.
+2. **The follow-ups:** what's open in the As builts into `p990_follow-ups-from-done-plans.md` or the
+   plan it belongs to.
+3. **The plan done:** its status and file name, the references to it, the epic, the CLAUDE.md files.
+
+As built (section 1, 2026-12-16):
+
+- **The entry** is dated 2026-12-16 (the PR's day replaces it) and names both plans' phases. p386 is
+  in every section of it. p385's lines that p386 changed are corrected: the base layer's 35
+  AnimStates and 172 rows, 105 slots a set, 31 gap clips, the lazy chunks' sizes, the Character
+  example's 1.9 MB, the first download's engine code (+0.2 KiB).
+- **The versions stay** (engine 6.49.0, toolkit 3.12.0, app 1.53.0): against `main` the public API only
+  gains names. `yarn checkVersions --against main` passes.
+- **Found: the app's build is over three of its SBP budgets, so `yarn build` exits 1** (`yarn sbp`
+  is in its chain, before `yarn hub:build`). Initial 458.3 KiB against 456, `assets/index.js` 453.7
+  against 451, the group `app` 52.8 against 50. Over since Phase 4 section 5 (457.0, 452.3, 51.5), which
+  ran `yarn verify:baselines` and not `yarn sbp`. The growth is the gathered data in the first
+  download: the toolkit graph's JSON, its sets and the new scene. Both embeds are within theirs. The
+  budgets aren't changed and the entry's SBP line is still p385's, until the review decides.
+
 ## Open questions
 
 1. ~~The rifle and the missing clips.~~ A CC0 source for the rifle, behind a gate (U8); the

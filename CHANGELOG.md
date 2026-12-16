@@ -4,9 +4,11 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
-## 2026-12-15 — p385-p386_locomotion-and-upper-body (p385 Phases 1-7)
+## 2026-12-16 — p385-p386_locomotion-and-upper-body (p385 Phases 1-7, p386 Phases 1-7)
 
-The animation epic's locomotion set (p380's child; p386's upper-body overlays share the branch and this entry). The toolkit's `humanoidLocomotion` graph animates a physics-driven capsule on any rig with the humanoid roles. Starts begin with the input, stops land on the planted foot, the body turns in place and pivots, and it jumps, lands by impact, slides, tumbles, gets up and crouches inside the capsule. The capsule still moves the character, and the graph times its clips to it: by speed, by the distance left to stop or turn, or by a value. The visual lags, tilts and stands on the floor apart from the body, and pose modifiers warp the stride and the hips and lock the feet to the ground. The gym's player and a second look in the Character example are the animated Ækasha mannequin, and every character path hash is unchanged.
+The animation epic's locomotion set and the upper body over it (p380's children p385 and p386). The toolkit's `humanoidLocomotion` graph animates a physics-driven capsule on any rig with the humanoid roles. Starts begin with the input, stops land on the planted foot, the body turns in place and pivots, and it jumps, lands by impact, slides, tumbles, gets up and crouches inside the capsule. The capsule still moves the character, and the graph times its clips to it: by speed, by the distance left to stop or turn, or by a value. The visual lags, tilts and stands on the floor apart from the body, and pose modifiers warp the stride and the hips and lock the feet to the ground. The gym's player and a second look in the Character example are the animated Ækasha mannequin, and every character path hash is unchanged.
+
+Over the legs, the same graph's upper body does its own work, with no clip made for each pair: a pistol drawn, aimed at a point, fired and reloaded, a crate or a lantern picked up, carried and put down, gestures, hits from any direction and a heavy breath. The engine's part works on any graph: eased layers, an additive reference and a turn per AnimState, an aim modifier, actions asked for once and heard on a channel, and bone sockets for what a hand holds. The Hub has an armed character example.
 
 ### Engine 6.49.0 (Sunset)
 
@@ -25,19 +27,31 @@ The animation epic's locomotion set (p380's child; p386's upper-body overlays sh
   - `FOOT_LOCK` (`AnimFootLockDef`): a foot held where it planted while its clips' share in their `contacts` is 0.5 or more, and the leg solved to it. It lets go past `maxDistance` (0.15 m), blends back over `blendTime` (0.15 s) and drops its locks on a teleport (25 m/s, or 1 m in a frame).
   - `FOOT_IK` (`AnimFootIkDef`): the feet on the plane of the floor ray's hit, never under it. The pelvis lowers up to `maxDrop` (0.25 m), eased by `dropHalfLife`, and the planted feet tilt to the normal. There's no cast per foot.
 - **Contacts:** a clip set's clip `contacts` (`ClipContact`: `{ foot, start, end }`, the foot a bone or a role, a loop's may wrap), the clip's metadata like its markers.
-- **The graph's values:** `abs`, `min`, `max`, `clamp` and `wrapAngle` in conditions. A layer's and a modifier's `weight`, an AnimState's `speed` and the orientation warp's `direction` take an expression, while a bare name stays a slot read. `startPhase` starts an AnimState's clip (a Phrase's start and stop too) at a phase on every entry, a seek that tells no notifies before it.
+- **The aim** (p386):
+  - `AIM_YAW` (`AnimAimYawDef`), a fifth pose modifier: the spine turned to `yaw` (against the body's facing, the visual's drift taken out) in even shares up `SPINE_1` to `SPINE_3`, so the chest, the arms and the head turn by the whole angle and the hips and legs not at all. It's clamped to `maxAngle` (default 90°) and can follow a `layer`'s ease.
+  - `getAimAngles(entityId, target, out, { role?, bone? })`: the yaw and the pitch from a bone (default the chest) to a world point, to set as the graph's Facts. Aim a gun from its hand.
+- **Actions** (p386): an AnimState's `action` names a `TRIGGER` Fact, and its rows say when it can play.
+  - `requestAnimationAction(entityId, name, { wait? })` asks for it, for up to `wait` seconds.
+  - The channel `animation.action` (`AnimationActionEvent`) tells its `START`, then its `END` or `CUT`, or `REFUSED` when the wait runs out. An action never holds the body.
+- **Bone sockets** (p386): `attachToBone(entityId, { instance, socket | role | bone, offset? })` puts an entity on an animated instance's bone, placed after the animation each frame and before the cameras (`APP_RENDER_SYNC_ORDER.BONE_SOCKETS`), and `detachFromBone` leaves it where it is. A `*.rig.json` names `sockets` (`RigSocketDef`: a role or a bone, a position, a rotation in degrees), so one item fits the hand of every rig. An entity with a physics body is refused.
+- **Layers** (p386):
+  - `weightBlendTime` eases a layer's weight over that many seconds, so a stance fades in and out. A layer at 0 isn't sampled.
+  - An additive layer's AnimState takes its own `reference` (`REST`, its clip's `START` or `END`, or a slot at a time), so clips with different neutrals share a layer.
+  - On an `ADDITIVE` `MESH` layer an AnimState's `turn` turns what it adds about the up, read at its entry and held: one hit clip answers a hit from any side.
+- **The graph's values:** `abs`, `min`, `max`, `clamp` and `wrapAngle` in conditions. A layer's and a modifier's `weight`, an AnimState's `speed`, a blend space's axes and the orientation warp's `direction` take an expression, while a bare name stays a slot read. `startPhase` starts an AnimState's clip (a Phrase's start and stop too) at a phase on every entry, a seek that tells no notifies before it.
 - **Readers:** `getAnimStatePart` (a Phrase's part), `getAnimYawDrift`, `getAnimTilt`, `getAnimFootLock`, and `getSceneAnimGraph` (a graph's definition from the scene's data).
 - **The character's Facts**, filled when a graph declares them: `velocityForward`, `velocityLeft`, `intentForward` and `intentLeft` (the 2D blend spaces' axes), `stopDistance` (the grip's deceleration observed per character, 12.26 m/s² before the first stop), `targetSpeed`, `turnsToMove`, `wantsCrouch`, `faceUp`, `bodyTilt`, and the floor: `groundGap`, `fallSpeed`, `timeToGround` (gravity counted), `impactSpeed` and `tumbleSpeed`.
-- The docs: the Hub's Animation page (Matching the body, The visual against the body, Pose modifiers, Humanoid locomotion, the data's one copy), the Characters page's An animated character, the Toolkit page's animations and models, the Character example's walkthrough (The second look); the animation and character `CLAUDE.md` files.
+- **Debugging** (p386): the Animation section shows each layer's applied weight, an AnimState's action and turn, the aim's row, what's attached to the bones, and an Actions folder (the waiting requests, a request by hand, the last events). A shown skeleton draws its rig's sockets, and the Events tab and the world marks describe `animation.action`.
+- The docs: the Hub's Animation page (Matching the body, The visual against the body, Pose modifiers, Additive layers, Aiming, Actions, Bones: sockets and attachments, Humanoid locomotion with The upper body, the data's one copy), the Characters page's An animated character, the Toolkit page's animations and models, the Character example's walkthrough (The second look), the new Armed character example; the animation and character `CLAUDE.md` files.
 
 **Changed**
 
 - **One notify per blend:** a blend space's notifies are its heaviest clip's, told at the AnimState's share, so `minWeight` 0.5 means "the AnimState in front" across a 2D blend and a crossfade.
 - **The scene's data lists ids:** `SceneData.animGraphs`, `clipSets` and `rigs` are `string[]`, and the definitions are in the gathered data once, by id, however many scenes use them. A production build holds what its shipped scenes list, without `name` and `description`. An id the loading or current scene doesn't list is refused with a warning, as before.
-- A scene's data holds its imports' rigs when its clip sets' notifies or its graphs' modifiers name a role, not only for a mask. A role notify on an instance without a graph takes its import's rig's roles.
+- A scene's data holds its imports' rigs when its clip sets' notifies or its graphs' modifiers name a role, or the rig has sockets, not only for a mask. A role notify on an instance without a graph takes its import's rig's roles.
 - A JSON character's imported visual casts and receives shadows.
 - The presentation is written right after a graph's pose, so the drift shows in its own frame.
-- The lazy chunks: `AnimGraphRuntime.js` 17.8 → 32.9 KiB gzipped (the matches, the drift, the modifiers), `AnimationEvaluate.js` +0.6 KiB. The scene data lookup moved from `AnimGraphSeam.js` into `AnimGraphSceneData.js` (1.0 KiB). The first download's engine code is unchanged.
+- The lazy chunks: `AnimGraphRuntime.js` 17.8 → 35.2 KiB gzipped (the matches, the drift, the modifiers, the actions, the additive references), `AnimGraphApi.js` 1.6 → 2.4 KiB, `AnimGraphSeam.js` 0.2 → 1.0 KiB (the scene data lookup), `AnimationEvaluate.js` +0.6 KiB, and a new `BoneSockets.js` (1.6 KiB). The first download's engine code grows by 0.2 KiB (the sockets' system).
 
 **Fixed**
 
@@ -48,34 +62,49 @@ The animation epic's locomotion set (p380's child; p386's upper-body overlays sh
 **Added**
 
 - **The `humanoidLocomotion` graph** (`src/toolkit/animations/humanoidLocomotion/humanoidLocomotion.animGraph.json`), for any character with the humanoid roles:
-  - **What it plays** (28 AnimStates, 124 rows on the base layer):
+  - **What it plays** (on the base layer, 35 AnimStates and 172 rows with the upper body's full-body actions):
     - Standing: idle with its variants and 90° and 180° turns in place.
     - Moving: a move Phrase with walk and jog starts (forward, 90° and 180° each way), stops on the planted foot and pivots past 2.5 m/s. Its loop is a 2D blend space over the walk ring, the jog ring and the sprint.
     - Crouched: the crouch's enter and exit following the capsule's `crouchBlend`, the crouched idle and turns, and the crouch ring.
     - In the air: standing and running take-offs and the air, reaching for the ground before a landing and bracing before a tumble.
     - Landing: an additive dip by the landing's speed, past 6.5 m/s a hard landing or a roll.
     - The slide, the tumble's log roll and the get-ups by the side the body lies on.
-  - **Its modifiers:** the two warps, `FOOT_LOCK` and `FOOT_IK`, the feet's off in the air, sliding, tumbling and getting up.
-  - **Its inputs:** 25 of the character's Facts.
-- **Its clip sets**, 65 slots each: `humanoidLocomotion` over `ualHumanoid` and its gap clips, and `humanoidLocomotionMpfb` over the MPFB human's. Each slot has sync markers, `footL` / `footR` notifies by role (`LEFT_FOOT`, `RIGHT_FOOT`, `minWeight` 0.5) and contacts, so the events example's footprints and footstep sounds work on it unchanged.
-- The gap clip `Tumble_Start`, from the air pose into the log roll, in both libraries.
+  - **Its modifiers:** the two warps, `AIM_YAW`, `FOOT_LOCK` and `FOOT_IK`, the feet's off in the air, sliding, tumbling and getting up.
+  - **Its inputs:** 25 of the character's Facts, and the app's for the upper body.
+- **The graph's upper body** (p386), six layers over the legs and the landing's dip, none sampled until the app sets a Fact:
+  - **Stances** by the Fact `stance`: `PISTOL` with its draw and holster, `CARRY` (two hands) and `CARRY_ONE_HAND` (the left arm swings with the legs). Each stance's set goes on once, under its name. A tumble, a roll, a hard landing or a slide plays whole and the stance comes back after it.
+  - **The aim** by `aimYaw` and `aimPitch`: the library's pitch poses and `AIM_YAW`. With the target within 90° of the facing, the held pistol stays within 3° of it (the 95th percentile) over every leg of the showcase's script but the pivots and the 180° turns. A shot and a reload move it by their own clips.
+  - **14 actions:** `fire`, `reload`, `interact`, `take`, `yes`, `no`, `interactLow`, `throw`, `dance`, `hit`, and the pick-up and put-down of each carry (`pickUpCarry`, `putDownCarry`, `pickUpCarryOneHand`, `putDownCarryOneHand`). `stopAction` ends a gesture or a full-body one. Their notifies (`shot`, `magIn`, `reach`, `take`, `lid`, `grip`, `release`) say when.
+  - **Hits** by `hitYaw`, `hitArea` (chest, head, stomach, shoulders) and `hitStrength`, over anything the body does. The hands keep their hold and the feet don't slide.
+  - **A heavy breath** by `exertion`, 0 to 1.
+  - **No rifle:** the one CC0 source found never puts the left hand on the weapon. `RIFLE` is in the graph, waiting for an app's set of eight slots.
+- **Its clip sets**, 105 slots each: `humanoidLocomotion` over `ualHumanoid` and its gap clips, and `humanoidLocomotionMpfb` over the MPFB human's. Each slot has sync markers, `footL` / `footR` notifies by role (`LEFT_FOOT`, `RIGHT_FOOT`, `minWeight` 0.5) and contacts, so the events example's footprints and footstep sounds work on it unchanged.
+- **The stance sets** (p386): `humanoidPistol`, `humanoidCarry` and `humanoidCarryOneHand`, each with its `…Mpfb` copy for the MPFB human.
+- **Eight gap clips** in both libraries, 31 in all (test quality, by script):
+  - `Tumble_Start`, from the air pose into the log roll.
+  - p386's `Pistol_Draw`, `Pistol_Holster`, `Idle_Carry_Loop`, `PickUp_Carry`, `PutDown_Carry`, `PickUp_Lantern` and `PutDown_Lantern`.
+- **The pistol** (`models/props/pistol/`, p386): 376 triangles, 5.7 KB encoded, its origin at the grip, our own (CC0).
+- **The humanoid rigs' sockets** (p386): `weaponR`, `holsterR`, `carryFront`, `carryFrontR` and `carryR` on `ualMannequin`, `aekashaMannequin` and `mpfbHuman`. On the MPFB human a drawn pistol shifts about 10 cm as the hand takes it, and a picked-up item about 9 cm: a hold fitted per rig waits for hand IK (p400).
 
 **Changed**
 
-- `Tumble_Loop` is made again as a log roll inside the capsule's radius (0.26 m from its axis on the UAL rig, 0.29 m on the MPFB human), arms guarding the head, in both libraries: 24 gap clips.
-- `animations/CREDITS.md` lists `humanoidLocomotion/`.
+- `Tumble_Loop` is made again as a log roll inside the capsule's radius (0.26 m from its axis on the UAL rig, 0.29 m on the MPFB human), arms guarding the head, in both libraries.
+- `animations/CREDITS.md` lists `humanoidLocomotion/`, and `models/CREDITS.md` the pistol.
 
 ### App 1.53.0 (Preschooler)
 
 **Added**
 
+- **The Armed character example** (`exampleArmedCharacter`, p386): the mannequin on the toolkit graph with the pistol set and three targets around it. It draws and holsters (F), picks a target (T), strafes with the gun kept on it, fires (the left button or Space), reloads (R) and takes a hit from the target's side (G). `?exampleArmedCharacterDrawn=true` starts with the pistol drawn.
 - **`animationShowcase`'s locomotion row** (key 1): the Ækasha mannequin and the MPFB human as JSON characters (`animationShowcaseLocomotion`, `animationShowcaseLocomotionMpfb`) on the toolkit graph, on a script on the step clock.
   - The script runs a star of the eight directions at walk, jog and sprint speeds, then starts, stops, pivots and turns in place, jumps, a ledge, drops and tumbles with both get-ups, and a slide down a ramp. It ends crouching, crouch walking and blocked under a low roof, and walking and running over a hill with a slope and steps.
   - Labels show each copy's AnimState, Phrase part, drift, tilt and feet's locks. The row has a ground and blocks of its own.
+  - **Its upper body** (p386) runs on a clock of its own over the script: the stances in turn (unarmed, the pistol, the crate, the lantern), the aim at a moving sphere, every action, and hits from a dart's side. The exertion rises in the sprints.
+  - **URL parameters:** `animationShowcaseStance` holds a stance, `animationShowcaseArmed` starts with the pistol, `animationShowcaseLegs=hold` keeps the bodies standing, `animationShowcaseClock` starts the clock later and `animationShowcaseExertion` holds the breath.
 - **The gym's player** (`topDownChar`) is the Ækasha mannequin on the toolkit graph (`IS_PLAYER_ANIMATED`), while `arrowKeysChar` keeps the beaked capsule beside it. Every path hash is unchanged.
 - **The Character example's second look:** the mannequin on the toolkit graph beside the capsule, one controller and two visuals, the hidden one costing nothing.
   - A segmented control and V switch the looks, and `?exampleCharacterLook=mannequin` starts with the mannequin. The capsule stays the default.
-  - The scene's JSON loads the model and the clip libraries (about 1.7 MB) with the capsule shown.
+  - The scene's JSON loads the model and the clip libraries (about 1.9 MB) with the capsule shown.
 - The character asset `mannequinRunner` and the material `mannequinVertexColors`.
 
 **Changed**
@@ -88,14 +117,16 @@ The animation epic's locomotion set (p380's child; p386's upper-body overlays sh
 
 **Added**
 
-- `devTools/animation/buildHumanoidLocomotion.ts [--check]`: the toolkit's two clip sets from one table of slots, plants and contacts. Its test fails on a file that differs.
+- `devTools/animation/buildHumanoidLocomotion.ts [--check]`: the toolkit's eight clip sets (the two libraries' and their stances') from one table of slots, plants, contacts and notifies. Its test fails on a file that differs.
 - `findSyncMarkers.ts --roles` (a notify's `bone` as its role) and `--contacts` (each foot's contacts).
 - `devTools/animation/humanoidLocomotionGraph.test.ts`: the toolkit graph's compiled rows and Phrase choices on values. `devTools/engineImports.test.ts` lists the conditions, the Phrases, the modifiers' compile and the graph's types for it and the gather.
 - The gather checks a character's rig against its graph's modifier roles and contacts' times against their clips, and writes the animation tables once (`selectAnimationTables` for an embed profile).
-- `gapClips.py`'s log roll and tumble start; `clipCheck.py` checks a join against a clip made before it.
+- `gapClips.py`'s log roll and tumble start, and p386's upper-body clips, whose hands meet the rig JSON's sockets (retuning a UAL rig's sockets means building them again); `clipCheck.py` checks a join against a clip made before it.
+- `devTools/blender/weaponProps.py`: the pistol, built by script.
+- The gather checks a rig's sockets (p386): a role the rig lacks or a bone its import lacks fails it.
 - Rapier tests measuring the capsule: its starts, stops and reversals, the air and the tumble, the crouch, steps and slopes, and the Facts against the body.
-- The scene runner's `animationShowcase@locomotion` variant and `exampleCharacter`'s `capsule` and `mannequin` variants. The locomotion row's two script files are on the simulation lint's list.
-- Issues `i050_dynamic-character-hops-down-slopes.md` and `i060_fast-landing-tumbles-on-the-wall-sensor.md`.
+- The scene runner's `animationShowcase@locomotion`, `locomotionArmed`, `locomotionActions` and `locomotionHits` variants, `exampleCharacter`'s `capsule` and `mannequin` and `exampleArmedCharacter`'s `holstered` and `drawn`. The locomotion row's two script files and the armed character's scene file are on the simulation lint's list.
+- Issues `i045_small-character-never-grounded.md` (a radius of 0.375 m or less needs its own `groundDetectorOffset`), `i050_dynamic-character-hops-down-slopes.md` and `i060_fast-landing-tumbles-on-the-wall-sensor.md`.
 
 **Changed**
 
