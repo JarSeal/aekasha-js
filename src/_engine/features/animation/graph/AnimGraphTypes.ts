@@ -143,9 +143,10 @@ export type AnimBlend2DPoint = {
 /**
  * Clips an AnimState (or a Phrase's loop) plays:
  * - `{ slot }`: one clip slot.
- * - `{ blend1D }`: the clips at points on one parameter (a Fact or a Var), the two around its
- *   value blended by their distance to it, the end ones held past the ends.
- * - `{ blend2D }`: the clips at points on two parameters, blended in the triangle of points
+ * - `{ blend1D }`: the clips at points on one parameter (a numeric Fact's or Var's name, or an
+ *   expression over them: `'aimYaw - yawDrift'`), the two around its value blended by their
+ *   distance to it, the end ones held past the ends.
+ * - `{ blend2D }`: the clips at points on two such parameters, blended in the triangle of points
  *   around the value (the points triangulated once), the nearest edge's two outside them.
  *
  * A state's clips share its normalized phase, so a blend's feet stay together.

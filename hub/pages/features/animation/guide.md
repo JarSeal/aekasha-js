@@ -395,11 +395,13 @@ A row into the AnimState it leaves starts it again from its beginning.
 
 An AnimState's `motion` is a slot, a blend space or a Phrase:
 
-- **`blend1D`:** points along one Fact or Var (`x`), each a slot `at` a value. The value blends the
-  two points around it, and past the ends the end's clip plays alone.
+- **`blend1D`:** points along one value (`x`), each a slot `at` a value. The value blends the two
+  points around it, and past the ends the end's clip plays alone.
 - **`blend2D`:** points on two (`x`, `y`), a direction and a speed, say: the points are joined
   into triangles once, the value blends its triangle's three, and outside them the nearest edge's
   two.
+- **An axis** (`x`, `y`) is a Fact's or a Var's name, or an expression in the conditions' language:
+  `'aimYaw - yawDrift'` blends by the aim against the visual, which may lag its body.
 - An AnimState's clips share one phase, so a blend's clips of different lengths go through their
   cycles together, its `speed` (a number, a Fact's or Var's name, or an expression in the
   conditions' language: `'max(speed / 4, 0.5)'`) scales them, and its `loop` is `LOOP` (the
@@ -476,6 +478,7 @@ const graph = defineAnimGraph({
       mask: 'upperBody',
       space: 'MESH', // The aim keeps its direction while the hips under it sway
       weight: 'aiming',
+      weightBlendTime: 0.25, // In and out over a quarter of a second, not in one frame
       entry: 'aim',
       states: [{ name: 'aim', motion: { slot: 'aim' } }],
     },
@@ -491,14 +494,89 @@ const graph = defineAnimGraph({
   bone for each role (the toolkit's mannequins have one), and an instance takes its import's rig
   from the scene's data, which carries the rigs only when one of the scene's graphs names a role.
   Code can pass `roles` instead.
+- **`weightBlendTime`:** the seconds the weight takes from 0 to 1, or back, when its value changes,
+  linearly (default 0: the layer comes and goes in one frame). Give it to a layer that a `BOOL` or
+  a stance switches. An instance that's new, or shown again after it was hidden, starts at the
+  value.
 - **`blend`:** `OVERRIDE` (the default) replaces the pose under it by the mask's weights.
-  `ADDITIVE` adds its pose's difference from its `reference` (the rig's rest pose, or a slot's
-  pose at a time): a lean, a breath or a flinch on top of whatever plays.
+  `ADDITIVE` adds its pose's difference from a reference pose on top of whatever plays: see
+  [Additive layers](#additive-layers).
 - **`space`:** `LOCAL` (the default) blends each bone's rotation to its parent; `MESH` blends in
   the model's space, so a masked spine points where its clip says whatever the hips do.
 - The base layer has every bone and overrides: a mask or `ADDITIVE` on it is an error. A layer
   at weight 0 isn't sampled, and each layer switches on its own: an upper-body row's
   inertialization leaves the legs alone.
+
+### Additive layers
+
+An `ADDITIVE` layer adds how far its pose is from a **reference** pose: a breath, a lean, a flinch
+over an idle, a run or an aim, with no clip made for each pair. A flinch from any direction, from
+one clip:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: {
+    hit: { type: 'TRIGGER' },
+    hitYaw: { type: 'NUMBER' }, // Where it came from: radians, positive left, 0 ahead
+  },
+  masks: {
+    // The spine, the neck and the head: the arms follow the chest, so what they hold stays held
+    torso: [
+      { role: 'SPINE_1', weight: 1 },
+      { role: 'LEFT_SHOULDER', weight: 0 },
+      { role: 'RIGHT_SHOULDER', weight: 0 },
+    ],
+  },
+  layers: [
+    { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'idle' } }] },
+    {
+      name: 'hit',
+      mask: 'torso',
+      blend: 'ADDITIVE',
+      space: 'MESH',
+      entry: 'none',
+      states: [
+        // Adds nothing: its clip held at its first frame, against that frame
+        { name: 'none', motion: { slot: 'idle' }, speed: 0, reference: 'START' },
+        {
+          name: 'flinch',
+          motion: { slot: 'hitChest' },
+          loop: 'ONCE',
+          reference: 'END', // The clip starts struck and ends on the idle
+          turn: 'hitYaw - yawDrift', // Made for a hit from ahead, turned to this one
+        },
+      ],
+      transitions: [
+        { from: 'none', to: 'flinch', when: 'hit', duration: 0.06, kind: 'INERTIALIZE' },
+        { from: 'flinch', to: 'none', exitPhase: 1, duration: 0.1 },
+      ],
+    },
+  ],
+});
+```
+
+- **`reference`**, on the layer: the rig's rest pose (`'REST'`, the default) or a slot's pose at a
+  time (`{ slot: 'aimNeutral', time: 0 }`). Take it from the pose the clip was made over: against
+  the rest pose, an idle's whole stance is added on top of the stance under it.
+- **An AnimState's own `reference`** goes over the layer's: `'REST'`, a slot at a time, or its own
+  clip's first or last frame (`'START'`, `'END'`: one clip, not a blend space; each of a slot's
+  variants takes its own). A row between two AnimStates of different references switches as any
+  other, with no jump.
+- **`turn`**, on an `ADDITIVE` `MESH` layer's AnimState: its difference turned about the model's
+  up, radians, positive left (a number, a Fact's or Var's name, or an expression). A clip that
+  leans the chest back from a hit ahead leans it right from one on the left, and forward from one
+  behind. It's read when the AnimState is entered and held while it plays, so the next hit's
+  Facts don't swing this one.
+- `'LOCAL'` adds each bone's change to the bone as it's turned now; `'MESH'` keeps the change's
+  direction in the model's space, so a lean back is a lean back whatever the spine under it does.
+
+::: warning An AnimState that adds nothing
+An additive layer's resting AnimState still plays while the layer's weight eases out. A plain clip
+there adds its whole pose, and the body jumps for a moment. Hold it on its reference: `speed: 0`
+with `reference: 'START'`, as `none` above, or the layer's own reference slot at speed 0.
+:::
 
 ### A character on a graph
 
@@ -702,9 +780,9 @@ graph that uses none of them costs nothing for them. The graph's `drift`
 
 ### Pose modifiers
 
-The layers make a pose from clips; **pose modifiers** then bend it to fit the body and the
-ground: legs that stride further than their clip, hips turned toward the move, feet held where
-they landed and stood on the floor. They're the graph's `modifiers`
+The layers make a pose from clips; **pose modifiers** then bend it to fit the body, the ground
+and the game: legs that stride further than their clip, hips turned toward the move, a chest
+turned to an aim, feet held where they landed and stood on the floor. They're the graph's `modifiers`
 ([`AnimModifierDef`](api:AnimModifierDef)), run in their order on the layers' pose before the
 bones are written:
 
@@ -756,6 +834,10 @@ up to `maxAngle` (degrees, default 45), the spine turned back so the chest keeps
 one clip it turns the whole angle between the clip's travel and the move; on a blend space whose
 points sit at their clips' velocities, what the blend misses: eight directions of clips look like
 any. An idle, which doesn't travel, isn't turned.
+
+**`AIM_YAW`** ([`AnimAimYawDef`](api:AnimAimYawDef)): turns the chest toward an aim, the arms, the
+neck and the head with it and the hips and legs not at all, so a gun stays on its target over any
+gait. See [Aiming](#aiming).
 
 **Contacts:** where each foot is down in a clip, from its plant to its lift, is the clip's data
 like its markers: a clip set's clip gives `contacts`
@@ -814,6 +896,99 @@ floor ray sees, a plane through its last hit along the ground's normal.
   the ramp, not each tread. A cast per foot isn't there yet.
 - Without a character, or with no floor in the ray's reach, it does nothing (the pelvis eases
   back).
+
+### Aiming
+
+An aim is two angles, and each has its own means: **up and down** from poses, on an additive layer
+over whatever holds the gun, and **left and right** by `AIM_YAW`, which needs no clips:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: {
+    aiming: { type: 'BOOL' },
+    aimYaw: { type: 'NUMBER' }, // Radians against the body's facing, positive left
+    aimPitch: { type: 'NUMBER' }, // Radians, positive up
+  },
+  masks: { upperBody: [{ role: 'SPINE_1', weight: 1 }] },
+  modifiers: [
+    // After an ORIENTATION_WARP, if there is one: it turns the chest on from the facing
+    { type: 'AIM_YAW', yaw: 'aimYaw', layer: 'aim' },
+  ],
+  layers: [
+    // The gun held straight ahead. Over a walk this is a masked layer on the legs' base
+    { name: 'base', entry: 'hold', states: [{ name: 'hold', motion: { slot: 'aimHold' } }] },
+    {
+      name: 'aim',
+      mask: 'upperBody',
+      blend: 'ADDITIVE',
+      space: 'MESH',
+      reference: { slot: 'aimNeutral', time: 0 },
+      weight: 'aiming',
+      weightBlendTime: 0.25,
+      entry: 'aim',
+      states: [
+        {
+          name: 'aim',
+          motion: {
+            blend1D: {
+              x: 'aimPitch',
+              points: [
+                { slot: 'aimDown', at: -1.4 },
+                { slot: 'aimNeutral', at: 0 },
+                { slot: 'aimUp', at: 1.4 },
+              ],
+            },
+          },
+        },
+      ],
+    },
+  ],
+});
+```
+
+- **`yaw`** is against the body's facing: a Fact's or Var's name, or an expression. The modifier
+  takes out how far the visual lags its body (the [drift](#the-visual-against-the-body)), so the
+  gun stays on the target while an idle's feet stay put and the body turns under them.
+- The angle goes up the spine in even shares (`SPINE_1`, and `SPINE_2` and `SPINE_3` when the rig
+  has them), up to **`maxAngle`** (degrees, default 90). **`layer`** is the layer whose weight it
+  turns by: the aim layer's, so the two come and go together.
+- **The points' places:** put each pose `at` the pitch the gun has in it, then check between them.
+  A blend of bone rotations doesn't turn the barrel by exactly the blend's share (the toolkit's
+  pistol went 7 % past the Fact upward, until its end points were moved out).
+
+[`getAimAngles`](api:getAimAngles) gives both angles from a point in the world, each frame:
+
+```ts
+import { getAimAngles, setAnimationFact } from 'aekasha/animation';
+
+// Kept: nothing is allocated a frame
+const aim = { yaw: 0, pitch: 0 };
+const FROM_HAND = { role: 'RIGHT_HAND' } as const;
+
+// Each frame, in APP_LOGIC or later, before the animation
+if (getAimAngles(hero, target, aim, FROM_HAND)) {
+  setAnimationFact(hero, 'aimYaw', aim.yaw);
+  setAnimationFact(hero, 'aimPitch', aim.pitch);
+}
+```
+
+- It aims from the chest (`SPINE_3`) unless you give a `role` or a `bone`. **Aim a gun from the
+  hand that holds it:** the gun runs beside the line from the chest, so from there the toolkit's
+  pistol misses by about 25 cm at any distance, and from the hand by 8 to 9.
+- It reads the last shown pose, so it's a frame behind.
+
+**The body is yours to turn.** The graph never turns it: past `maxAngle` the chest stops
+following, and a target behind a character stays behind it. Turn the body toward its target (a
+character's `intent.faceYaw`, in a step system), and the rest follows: standing, the spine takes
+the angle until the legs turn in place; moving, the hips turn to the move and the chest to the
+aim.
+
+```ts
+// In APP_PHYSICS_STEP: a character's yaw 0 faces +X, and π/2 faces -Z
+intent.faceYaw = isAiming ? Math.atan2(-(target.z - body.z), target.x - body.x) : null;
+```
 
 ## Humanoid locomotion
 
@@ -1104,9 +1279,11 @@ its Facts call for.
   [`AnimHeightMode`](api:AnimHeightMode) and [`AnimDriftDef`](api:AnimDriftDef); the pose
   modifiers [`AnimModifierDef`](api:AnimModifierDef) (`STRIDE_WARP`
   [`AnimStrideWarpDef`](api:AnimStrideWarpDef), `ORIENTATION_WARP`
-  [`AnimOrientationWarpDef`](api:AnimOrientationWarpDef), `FOOT_LOCK`
-  [`AnimFootLockDef`](api:AnimFootLockDef), `FOOT_IK` [`AnimFootIkDef`](api:AnimFootIkDef)),
-  [`ClipContact`](api:ClipContact) and [`getAnimFootLock`](api:getAnimFootLock);
+  [`AnimOrientationWarpDef`](api:AnimOrientationWarpDef), `AIM_YAW`
+  [`AnimAimYawDef`](api:AnimAimYawDef), `FOOT_LOCK` [`AnimFootLockDef`](api:AnimFootLockDef),
+  `FOOT_IK` [`AnimFootIkDef`](api:AnimFootIkDef)), [`ClipContact`](api:ClipContact) and
+  [`getAnimFootLock`](api:getAnimFootLock); [`getAimAngles`](api:getAimAngles) with
+  [`AimAngles`](api:AimAngles) and [`GetAimAnglesOptions`](api:GetAimAnglesOptions);
   [`defineClipSet`](api:defineClipSet) with [`ClipSetDef`](api:ClipSetDef);
   [`BONE_ROLES`](api:BONE_ROLES).
 - [`getBoneIndex`](api:getBoneIndex) and [`getBoneWorldMatrix`](api:getBoneWorldMatrix);

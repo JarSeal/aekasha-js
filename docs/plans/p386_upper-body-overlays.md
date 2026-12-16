@@ -506,6 +506,26 @@ What the engine and the toolkit graph have, read from the code
   `UPRIGHT` and `GROUND`), driven by the turn rate and the speed, with `FOOT_IK` keeping the feet
   down. That's p385's machinery and none of this phase's: it goes to
   `p990_follow-ups-from-done-plans.md` (Characters) with the measure, and out of the Goal.
+- **U34. Where the Hub's text goes** (Phase 6). What the engine does (the layer's ease, additive
+  references, `AIM_YAW`, actions, sockets) is in the Animation page's graph sections, each beside what
+  it extends; what the toolkit's graph does with it is `### The upper body` under Humanoid locomotion,
+  so a reader with a graph of their own isn't sent through the toolkit's names. The tables there
+  (stances, actions, hits) are the only place those names are listed. It stays one page: p389 passes
+  over it as a whole and writes the Techniques guide "Upper body over locomotion", which this phase
+  doesn't. `animationShowcase`'s Hub image (2026-12-10, before the locomotion row) is p389's too.
+- **U35. The example** (open question 7, answered). `exampleArmedCharacter`, one mannequin on a flat
+  floor with three targets standing at different sides and heights, on the toolkit's graph with the
+  pistol set alone:
+  - Keys: W A S D moves, F draws and holsters, T picks the next target, the left button or Enter
+    fires, R reloads, H takes a hit from the target's side.
+  - **The body turns in a step system** (`intent.faceYaw` to the target while armed, null in the
+    holster, so the `WORLD_FIXED` brain turns it to its move again), **the aim each frame**
+    (`getAimAngles` from the right hand): U15's two halves, which no scene shows yet (the showcase's
+    bodies follow a script that never looks at the target).
+  - The targets stand still, so the step reads constants and a visit is deterministic. The shot's
+    flash is at `shot`; nothing is hit, and the page says where a game casts its ray (U24).
+  - Not in it: the carries, the gestures and the full-body actions (the showcase's row has them),
+    `exertion`, a moving or pointer aim.
 
 ## Phases
 
@@ -1904,20 +1924,107 @@ As built (section 4, 2026-12-16):
 
 ### Phase 6: Hub
 
-The Animation page's layers section, the Humanoid locomotion section's upper body, a walkthrough
-of "a pistol over the locomotion" (U8's gate failed: no rifle) with its aim (`getAimAngles`, the
-Facts, U15's rule that the app turns the body), the sockets (`attachToBone`, a rig's `sockets`),
-the Pose modifiers section's `AIM_YAW`, and blend axes taking expressions. Actions (Phase 4): an
-AnimState's `action`, `requestAnimationAction` and its `wait`, the `animation.action` channel and
-its guarantee (one `END` or `CUT` a `START`), the toolkit's actions table, the app holding its
-intent from `START`, and U24's line between the shot's hit (the simulation's) and its flash (the
-notify's). The `RIFLE` stance as
-an app's to fill: its five slots (`rifleEquip`, `rifleIdle`, `rifleUnequip`, and Phase 4's
-`rifleFire`, `rifleReload`) in a set put on under `'rifle'`, all five, since the base's
-`Idle_Loop` in a `ONCE` slot holds a switch or a shot for 2.5 s; and Phase 5's three aim poses (U32;
-without them the pitch adds nothing). Hits and breath (Phase 5): an AnimState's `reference` and
-`turn`, the toolkit's hit Facts and areas, `hitYaw` from `getAimAngles`, `exertion`, and U29's line
-between the flinch (the graph's) and a stagger, a knockback or a broken reload (the game's).
+The Hub's pages for Phases 1-5 and `readme.md`. Today no page names the sockets, the aim, the
+actions, the additive references, the hits or the breath, but for the Events page's
+`animation.action` row and `readme.md`'s `attachToBone`. Where each part goes, and the example, are
+U34 and U35.
+
+Sections (2026-12-16), each stopped for review:
+
+1. **The Animation page: the layers and the aim (the engine's).**
+   - **Layers and Bone masks:** `weightBlendTime` (linear, off and unsampled once at 0; a settle
+     puts it at its value) in the bullets and in the aiming example; a new `#### Additive layers`:
+     the layer's `reference`, an AnimState's own (`REST`, `START`, `END`, a slot at a time), `turn`
+     (radians, positive left, an `ADDITIVE` `MESH` layer's only, read at the entry and held), an
+     example (a flinch from its clip's `END`, turned to the hit), and the trap: an `off` AnimState
+     has to add nothing, so it holds its own `START` at speed 0.
+   - **Blend spaces:** an axis takes an expression too (`aimYaw - yawDrift`), not only a Fact's or
+     a Var's name.
+   - **Pose modifiers:** `AIM_YAW` (`yaw` against the body's facing, the drift taken out, even
+     shares up the spine, the hips and legs not turned, `maxAngle` 90°, `layer` for its ease) and
+     `getAimAngles`: from the hand for a gun (the chest's origin misses by 22-26 cm at any
+     distance), a frame behind, `out` kept. U15's rule: the graph never turns the body, the app
+     does (`intent.faceYaw`), and the turns in place follow.
+   - Key APIs, tags.
+2. **The Animation page: actions and sockets (the engine's).**
+   - **`### Actions`** (after Transitions' and the layers' sections, before A character on a graph):
+     an AnimState's `action` is its `TRIGGER` Fact, the rows say when it can play;
+     `requestAnimationAction` and `wait` (the input buffer); `animation.action` heard with
+     `onEvent` (`START`, `END`, `CUT`, `REFUSED`, one `END` or `CUT` a `START` while the instance
+     and its graph live, after the frame's notifies); a plain trigger by `setAnimationFact`; an
+     action on two layers named on one, its clip's notifies told by both. **What's the game's:**
+     the body is never held (hold the intent from `START` to `END` or `CUT`), a shot's hit is the
+     simulation's at its step and `shot` its flash, a thrown object is made at the step, never on
+     the notify.
+   - **`## Bones: sockets and attachments`** written again around `attachToBone` (`socket`, `role`
+     or `bone`, exactly one; `offset`; moved by attaching again) and `detachFromBone`, a rig JSON's
+     `sockets` (the mannequin's `weaponR` as the example), what's refused (a physics body), the
+     instance's delete, a hidden instance; `getBoneWorldMatrix` after it, for what isn't an entity.
+   - **Debugging:** the layer rows' applied weight and `turned`, the Actions folder, `AIM_YAW`'s
+     row, a shown skeleton's sockets. **What it costs:** Phase 5 section 4's table (idle, breath,
+     hit, both, the pistol aimed, on both rigs, its date and setup).
+   - The Events page's `animation.action` row and the Characters page's An animated character link
+     to them. Key APIs, tags.
+3. **The toolkit's upper body.** Under Humanoid locomotion, `### The upper body` after What it
+   plays:
+   - The eight layers in their order, one line each; nothing is sampled without a stance.
+   - **Stances:** the Fact `stance`, a table (stance, its set per library, its slots, its sockets,
+     its ways in and out), each set put on once under the stance's name, the draw's and the
+     holster's `grip`.
+   - **The aim:** `aimYaw` and `aimPitch`, what the poses cover.
+   - **Actions:** a table of the 14 (the action, its layer, when it plays, its notify and what the
+     app does there) and `stopAction`; the carries' steps (the request, the item on `carryFrontR` or
+     `carryR` and the Fact at `grip`, the put-down's `release`); `grip` and `release` told twice.
+   - **Hits and breath:** `hitYaw` (from `getAimAngles`), `hitArea`, `hitStrength`, which area
+     plays what by direction, what refuses one, `exertion`; a stagger, a knockback or a broken
+     reload is the game's.
+   - **A rifle of your own:** `RIFLE` has no clips here. A set under `'rifle'` with its eight slots
+     (`rifleEquip`, `rifleIdle`, `rifleUnequip`, `rifleFire`, `rifleReload`, `rifleAimUp`,
+     `rifleAimNeutral`, `rifleAimDown`) as JSON; all of them, since the base's `Idle_Loop` in a
+     `ONCE` slot holds a switch or a shot for 2.5 s; the aim points' nominal ±90°; the off hand
+     isn't fitted to the weapon.
+   - Its clip sets: the six stance sets, 31 gap clips' upper-body part. Making it yours: the
+     showcase's row by its URL parameters (`animationShowcaseStance`, `animationShowcaseLegs=hold`,
+     `animationShowcaseClock`). The page's scene panel text (the stances, the aim, the hits).
+   - **The Toolkit page:** `props/pistol`, the rigs' sockets, the graph's upper body and its stance
+     sets.
+4. **The example scene** (U35): `src/app/examples/armedCharacter/`
+   (`exampleArmedCharacter`: the scene JSON, the scene file in regions, its input map, camera and
+   lights), its scene runner entry (a variant holstered, one drawn from the start by a URL
+   parameter) and baselines, its Hub image.
+5. **The example's page:** `hub/pages/examples/armed-character/` (`aek:order` 26,
+   after Character): the walkthrough over the regions (the lists in the scene JSON, the set and the
+   pistol in its holster, the draw by the Fact and `grip`, the aim each frame and the body turned at
+   the step, fire and reload with their wait, the flash at `shot`, a hit from the target), linked
+   from the Animation, Characters and Character example pages.
+6. **`readme.md`, the checks and the plan:** `readme.md`'s Animation feature (the upper body: the
+   aim, the actions, hits from any direction), its Animation clips (31 gap clips, not 27; the pick-ups
+   and put-downs; the actions and hits on the graph), its Examples count; `yarn hub:build` (no
+   new warnings, as after every section), `yarn test` (it type-checks `readme.md`'s code),
+   `yarn verify:scenes` on the new scene and `yarn verify:baselines`; the Animation
+   CLAUDE.md's pointers to the page's new sections; p389's guide 4 (Upper body over locomotion)
+   pointed at what's written here; the plan's As built.
+
+As built (section 1, 2026-12-16):
+
+- **The Animation page:**
+  - **Blend spaces:** an axis is a name or an expression. **Layers and Bone masks:**
+    `weightBlendTime`, in the aiming example too.
+  - **`### Additive layers`** (a section of its own, not an `####`, so "On this page" lists it): a
+    flinch from any direction as a whole graph, `reference` on the layer and on an AnimState, `turn`,
+    `LOCAL` against `MESH`, and the resting AnimState that has to add nothing as a warning.
+  - **`### Aiming`** after Pose modifiers, whose list has `AIM_YAW` in short and links it: the pitch
+    from poses on an additive layer and the yaw from the modifier as one graph, the points placed by
+    measure, `getAimAngles` from the hand (with the misses measured in Phase 3), and the body turned
+    by the app (`intent.faceYaw` in a step system).
+  - Key APIs and tags.
+- **`AnimClipMotionDef`'s JSDoc** said a blend's parameter is a Fact or a Var: it has the expression
+  now (the type's text only).
+- **Checked:** the page's four whole graphs of these sections compiled by `compileAnimGraph` in a
+  scratch test (removed); `tsc`; `yarn hub:build` passes. It prints 21 warnings, none in a file
+  of this section's: API JSDoc in `BrowserBehavior.ts` (6), `PhysicsColliderTypes.ts` (2) and the
+  toolkit's terrain files (13), links to names TypeDoc doesn't find and `@internal` names on an
+  entry. Not touched here.
 
 ### Phase 7: Versions
 
@@ -1937,3 +2044,5 @@ branch's PR into `main` (the epic's Branches and PRs).
    (U13, U14), the legs turning with the body (U15), the Facts from a point (U16).
 5. ~~A hit's direction.~~ The one clip's difference turned by the engine (U28), no made clips.
 6. ~~The leans.~~ Out of p386, into p990: a tilt of the visual, not an additive pose (U33).
+7. ~~An example scene for the upper body.~~ Yes, a small one of its own (U35), over the pistol in
+   the Character example and a walkthrough without a scene.
