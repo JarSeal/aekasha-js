@@ -144,6 +144,8 @@ Their events are [`CharacterLocomotionStateEvent`](api:CharacterLocomotionStateE
   is quieter), and `boneIndex` the bone its clip set names, -1 without one: the foot is at
   [`getBoneWorldMatrix`](api:getBoneWorldMatrix)`(entityId, boneIndex, out)`. See
   [Clip events and notifies](hub:features/animation#clip-events-and-notifies).
+- An action's `type` is `START`, `END`, `CUT` or `REFUSED`, and every `START` gets one `END` or
+  `CUT`. See [Actions](hub:features/animation#actions).
 - A listener added to `character.stepEvent` hears the events from then on, not the ones the
   character had before.
 - The older listener functions are the same channels: [`onAnimationNotify`](api:onAnimationNotify)

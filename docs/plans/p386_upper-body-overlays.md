@@ -2026,6 +2026,27 @@ As built (section 1, 2026-12-16):
   toolkit's terrain files (13), links to names TypeDoc doesn't find and `@internal` names on an
   entry. Not touched here.
 
+As built (section 2, 2026-12-16):
+
+- **The Animation page:**
+  - **`### Actions`** after Additive layers: a shot as a whole graph (from the idle and from itself),
+    the request with a `wait`, the channel heard for one entity, the four types as a table, the
+    guarantee, an action on two layers named on one and its clip's notifies told by both, and what
+    stays the game's (standing still, what a shot hits, a thrown object's body).
+  - **`## Bones: sockets and attachments`** written again: `attachToBone` and `detachFromBone` first
+    (holster, hand, dropped), then `socket` (the mannequin's `weaponR` as the JSON), `role`, `bone`
+    and `offset`, what's refused, the `TRANSFORM`, the model's delete and hide; `getBoneWorldMatrix`
+    after it, for a place without an entity.
+  - **What it costs:** seven of Phase 5 section 4's figures on both rigs, the walk under a pistol not
+    among them (not measured).
+  - **Debugging:** the applied weight in the tab and the section, the action and the turn of an
+    AnimState, `AIM_YAW`'s row, the Actions folder, Attached, the sockets drawn with a skeleton.
+  - Key APIs and tags.
+- **The Events page** links Actions from its channels' notes; **the Characters page's** An animated
+  character links the sockets, the aim and the actions.
+- **Checked:** the sections' code blocks type-checked as app code (scratch files, removed);
+  `yarn hub:build` passes, its 21 warnings section 1's.
+
 ### Phase 7: Versions
 
 Shares p385's `CHANGELOG.md` entry (`2026-12-15 — p385-p386_locomotion-and-upper-body`): its

@@ -578,6 +578,89 @@ there adds its whole pose, and the body jumps for a moment. Hold it on its refer
 with `reference: 'START'`, as `none` above, or the layer's own reference slot at speed 0.
 :::
 
+### Actions
+
+A shot, a reload, picking something up: a move your code asks for once, and wants to hear the end
+of. An AnimState plays an **action** when it names the action's trigger, and the rows into it say
+when it can play:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: { fire: { type: 'TRIGGER' } },
+  layers: [
+    {
+      name: 'base',
+      entry: 'armed',
+      states: [
+        { name: 'armed', motion: { slot: 'armed' } },
+        { name: 'shot', motion: { slot: 'shot' }, loop: 'ONCE', action: 'fire' },
+      ],
+      transitions: [
+        { from: 'armed', to: 'shot', when: 'fire', duration: 0.05, kind: 'INERTIALIZE' },
+        // A shot during a shot starts it again
+        { from: 'shot', to: 'shot', when: 'fire', duration: 0.05, kind: 'INERTIALIZE' },
+        { from: 'shot', to: 'armed', exitPhase: 1, duration: 0.15 },
+      ],
+    },
+  ],
+});
+```
+
+[`requestAnimationAction`](api:requestAnimationAction) asks for it, and the
+[event channel](hub:features/events) `animation.action` tells what became of it:
+
+```ts
+import { getEventChannel, onEvent } from 'aekasha';
+import { requestAnimationAction } from 'aekasha/animation';
+
+// Asked for up to 0.2 s early (the last shot still playing, the gun still being drawn)
+requestAnimationAction(hero, 'fire', { wait: 0.2 });
+
+const off = onEvent(
+  getEventChannel('animation.action'),
+  ({ type, action }) => {
+    if (action === 'fire' && type === 'REFUSED') playDryClick();
+  },
+  { entityId: hero }
+);
+```
+
+| `type`    | Told when                                                                                                                          |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `START`   | An AnimState naming the action becomes its layer's current one.                                                                    |
+| `END`     | It's left at its end: a `ONCE` clip played out.                                                                                    |
+| `CUT`     | It's left before its end (a looping action always is), or entered again (a shot during a shot: `CUT`, then `START`, in one frame). |
+| `REFUSED` | No row took the request within its `wait`.                                                                                         |
+
+- **Every `START` gets one `END` or `CUT`** while the instance and its graph live, so what you
+  begin at the one you can undo at the other. Clearing or replacing the graph, or deleting the
+  instance, tells nothing more.
+- **`wait`** is seconds of the instance's own clock (default 0: the next frame only). The trigger is
+  set every frame until a row takes it. Asking again for an action that waits replaces its wait.
+- **What it returns:** false, with a warning, without a graph (one still loading too) or for a name
+  no AnimState plays. Whether it plays is the channel's to tell.
+- Several AnimStates may name one action (a pistol's shot and a rifle's). An action played on two
+  layers at once (the legs kneel in one, the arms reach in the other) is named on one of them, so
+  it starts and ends once. Its clip's notifies are told by both layers: let a listener do its work
+  once. A Phrase can't be an action.
+- [`setAnimationFact`](api:setAnimationFact)`(hero, 'fire', true)` sets the trigger for one frame
+  without any of this: nothing is told of it unless an action starts.
+- The events come after the frame's notifies, so a notify on an action's last frame is told before
+  its `END`. [`AnimationActionEvent`](api:AnimationActionEvent) also has the layer's and the
+  AnimState's names.
+
+**An action never holds the body.** The graph shows what the game decided, so these stay in your
+code:
+
+- **Standing still for it:** hold the character's intent from `START` to `END` or `CUT`.
+- **What a shot hits:** cast its ray in the simulation, at the step the shot was asked for. A `shot`
+  notify is its flash and its sound.
+- **A thrown object:** make its body in a step system too, the `release` notify's time after the
+  throw was asked for, counted in steps. A notify comes on the frame clock, so a body made on it
+  starts at another step on every visit.
+
 ### A character on a graph
 
 A [character asset](hub:features/characters#characters-in-json) whose visual is an imported
@@ -1106,18 +1189,70 @@ set's. The graph's code is the [lazy chunk](#installing-it) every graph shares.
 
 ## Bones: sockets and attachments
 
+[`attachToBone`](api:attachToBone) puts an entity on a bone: a pistol in a hand, a hat on a head,
+a crate against a chest. It follows the bone from then on, after each frame's animation:
+
+```ts
+import { spawnImportedAsset } from 'aekasha';
+import { attachToBone, detachFromBone } from 'aekasha/animation';
+
+const { meshEntityIds } = await spawnImportedAsset('pistol', { material: 'pistolMaterial' });
+const pistol = meshEntityIds[0];
+
+attachToBone(pistol, { instance: hero, socket: 'holsterR' });
+// Drawn: attaching it again moves it
+attachToBone(pistol, { instance: hero, socket: 'weaponR' });
+// Dropped: it stays where it was
+detachFromBone(pistol);
+```
+
+Where on the rig is one of three:
+
+- **`socket`**, a named place of the model's rig, with how the item sits there. One pistol then fits
+  every model that has the socket. The sockets are in the model's `*.rig.json`, beside its
+  [roles](#layers-and-bone-masks):
+
+  ```json
+  "sockets": {
+    "weaponR": {
+      "role": "RIGHT_HAND",
+      "position": { "x": -0.0199, "y": 0.0703, "z": -0.0002 },
+      "rotation": { "x": -96.2, "y": -5.1, "z": 180 }
+    }
+  }
+  ```
+
+  The bone is by `role` or by `bone` name, `position` is in metres and `rotation` in degrees, in the
+  bone's space; `scale` is uniform. A scene that lists the model carries its sockets.
+- **`role`**, a bone by what it is (`'HEAD'`), on a model with a rig JSON.
+- **`bone`**, a bone by its name in the file, or its index ([`getBoneIndex`](api:getBoneIndex)).
+
+`offset` ([`BoneSocketOffset`](api:BoneSocketOffset)) moves it from there, after the socket's own: how
+this item is held, where the socket says where the hand is.
+
+- **It's for what's shown.** An attachment follows the frame clock, so an entity with a physics
+  body is refused, as is a socket, role or bone the model hasn't (false, with a warning saying
+  which). An item that falls to the floor gets its body once it's detached.
+- The entity's `TRANSFORM` is written too (in its parent's space: the world's for an entity at the
+  top of the scene), so your code can read where it is. What you write to it is overwritten while
+  it's attached.
+- Deleting the model detaches what it held and leaves it in the scene: delete those entities
+  yourself. Hiding the model doesn't hide them either.
+
+**A bone's place without an entity** (a flash at a muzzle, dust at a foot) is
+[`getBoneWorldMatrix`](api:getBoneWorldMatrix)`(hero, bone, out)`, the bone by index or by name:
+
 ```ts
 import { getBoneIndex, getBoneWorldMatrix } from 'aekasha/animation';
 
 const hand = getBoneIndex(hero, 'hand_r'); // once: -1 when the rig has no such bone
 // In APP_RENDER_SYNC, after the animation (the camera rigs' order or later):
-if (getBoneWorldMatrix(hero, hand, handMatrix)) sword.matrix.copy(handMatrix);
+if (getBoneWorldMatrix(hero, hand, handMatrix)) flash.position.setFromMatrixPosition(handMatrix);
 ```
 
-- [`getBoneWorldMatrix`](api:getBoneWorldMatrix) gives a bone's (or a prop's node's) world matrix
-  for this frame's pose, by index or by name: where its skin draws it, so a skinned mesh moved
-  inside the instance's root (a character's visual set down to the body's feet) moves its bones
-  with it.
+- It's this frame's pose, where the skin draws the bone, so a skinned mesh moved inside the
+  instance's root (a character's visual set down to the body's feet) moves its bones with it. A
+  prop's nodes work the same.
 - The bones aren't in the scene graph and three.js doesn't update them: the engine writes their
   matrices straight from the pose, relative to the instance's root, so moving the entity moves the
   skin without a bone being written. A bone's own `matrixWorld`, and three's `getWorldPosition()`
@@ -1208,12 +1343,30 @@ do. The graph allocates under 1 byte a character a frame. A graph hidden (its mo
 not `visible`) isn't evaluated, and when it's shown again it settles straight into the AnimStates
 its Facts call for.
 
+What the toolkit's locomotion graph costs with its [upper body](#humanoid-locomotion) layers on,
+measured apart (2026-12-16, a production bundle in Node 22, 40 characters, 600 frames, the least
+of 9 rounds), the time a character a frame:
+
+| On the body                         | 65-bone mannequin | 164-bone human |
+| ----------------------------------- | ----------------: | -------------: |
+| Idle                                |           14.0 µs |        26.5 µs |
+| Idle, breathing hard                |           21.0 µs |        47.6 µs |
+| Idle, while a hit plays             |           25.0 µs |        57.7 µs |
+| Jogging                             |           19.3 µs |        37.0 µs |
+| Jogging, while a hit plays          |           30.7 µs |        68.5 µs |
+| A pistol aimed                      |           33.2 µs |        74.6 µs |
+| A pistol aimed, breathing and a hit |           51.9 µs |       127.6 µs |
+
+A layer samples every bone of its clips, however few its mask takes, so a rig with many face and
+finger bones pays most. A layer at weight 0 costs only its rows and expressions.
+
 ## Debugging
 
 - **The Animation tab** in the debug drawer lists the scene's animated instances, each with its
   bones (or nodes), the clips playing and their weights (or, on a graph, each layer's AnimStates
-  and their weights: "graph · base walk 0.80, run 0.20"), `SIM` for a prop with bodies; a row's
-  toggle draws its skeleton over it (joints, the other animated nodes and each one's axes).
+  and their weights: "graph · base walk 0.80, run 0.20", a layer fading in "upper ×0.40 aim 1.00",
+  one at 0 "upper off"), `SIM` for a prop with bodies; a row's toggle draws its skeleton over it
+  (joints, the other animated nodes, each one's axes, and the rig's sockets with theirs).
   "Skeletons" shows them all, "On top" draws them through the model, "Axis ticks" sets the axes'
   length. The skeletons need [lines](hub:features/lines).
 - **An instance's window:** a row's click opens it (a character's opens its edit window, whose
@@ -1221,8 +1374,9 @@ its Facts call for.
   frozen with the window:
 
   - Playback: paused, slowed (0.1-1×), stepped a frame at a time, and the skeleton.
-  - On a graph, per layer: the AnimState (a Phrase's part after it) with its time and phase, the
-    transition in progress, the inertialization or frozen pose fading, bars of the AnimStates'
+  - On a graph, per layer: its weight as applied, the AnimState (a Phrase's part after it, its
+    action, how far it's turned: "hitChest · action hit · turned 90.0° left") with its time and
+    phase, the transition in progress, the inertialization or frozen pose fading, bars of the AnimStates'
     and the clips' weights, the sync group's position and last marker, the last row fired, and
     **Force**: an AnimState entered at once, held there while **Hold** is on.
   - **Drift**, for a graph that parts the visual from the body: the yaw against the body and its
@@ -1232,7 +1386,12 @@ its Facts call for.
     stride and the pelvis' drop, an `ORIENTATION_WARP`'s turn with the move's and the clips'
     angles, a `FOOT_LOCK`'s feet ("L held 0.80 · 3.2 cm · R free 0.20": the planted share, how
     far a held foot's pose has pulled from its lock, the weight blending back), a `FOOT_IK`'s feet
-    ("L +3.2 cm 25.0° · R -1.0 cm": the lift and the tilt) and the pelvis' drop, or "no floor".
+    ("L +3.2 cm 25.0° · R -1.0 cm": the lift and the tilt) and the pelvis' drop, or "no floor". An
+    `AIM_YAW`'s turn and the aim it follows ("chest 57.3° left (aim 57.3° left)"), "clamped" past
+    its `maxAngle`.
+  - **Actions**, for a graph that has some: the requests waiting, any action asked for from a menu
+    with a wait, and the last 8 action events.
+  - **Attached:** the entities on its bones, each with its socket and bone.
   - The Facts and Vars, and the instance's last 8 notifies (recorded from its `animation.notify`
     events, so a frozen window keeps its moment's).
   - Without a graph, the clips playing.
@@ -1286,7 +1445,13 @@ its Facts call for.
   [`AimAngles`](api:AimAngles) and [`GetAimAnglesOptions`](api:GetAimAnglesOptions);
   [`defineClipSet`](api:defineClipSet) with [`ClipSetDef`](api:ClipSetDef);
   [`BONE_ROLES`](api:BONE_ROLES).
-- [`getBoneIndex`](api:getBoneIndex) and [`getBoneWorldMatrix`](api:getBoneWorldMatrix);
+- Actions: [`requestAnimationAction`](api:requestAnimationAction) with
+  [`RequestAnimationActionOptions`](api:RequestAnimationActionOptions), and
+  [`AnimationActionEvent`](api:AnimationActionEvent) on the channel `animation.action`.
+- [`attachToBone`](api:attachToBone) with [`AttachToBoneOptions`](api:AttachToBoneOptions) and
+  [`BoneSocketOffset`](api:BoneSocketOffset), [`detachFromBone`](api:detachFromBone), and
+  [`RigSocketDef`](api:RigSocketDef), a rig JSON's socket;
+  [`getBoneIndex`](api:getBoneIndex) and [`getBoneWorldMatrix`](api:getBoneWorldMatrix);
   [`AnimationData`](api:AnimationData) and [`AnimationRig`](api:AnimationRig), the instance as
   the `ANIMATION` component holds it.
 

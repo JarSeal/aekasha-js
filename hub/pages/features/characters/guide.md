@@ -472,6 +472,11 @@ with the humanoid roles.
   `character` (see [A character on a graph](hub:features/animation#a-character-on-a-graph)).
 - **Two looks on one body:** the [Character example](hub:examples/character#the-second-look) keeps its capsule
   and the mannequin in one visual root and shows one at a time; the hidden one costs nothing.
+- **What it does with its hands:** an item on a
+  [bone](hub:features/animation#bones-sockets-and-attachments), a gun that
+  [follows its target](hub:features/animation#aiming) while the legs walk, and
+  [actions](hub:features/animation#actions) (a shot, a reload) your code asks for and hears the end
+  of.
 
 The animation never moves the body: the controller's path is the same with any visual, so a
 scene keeps its [determinism](#determinism) whichever look a character has. The model can part
