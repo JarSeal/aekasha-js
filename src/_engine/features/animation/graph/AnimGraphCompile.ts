@@ -4,7 +4,7 @@
 // the any-state rows and sorted by priority, the conditions are compiled (`AnimCondition.ts`), the
 // blend spaces triangulated (`BlendSpace.ts`) and the pose modifiers checked (p385 L12; they run
 // in `PoseModifiers.ts`). Cached per definition object. Import-free. Over the size standard
-// (about 860 lines): one compile whose parts share its closures (the problems, the slots, the
+// (about 1080 lines): one compile whose parts share its closures (the problems, the slots, the
 // conditions); the Phrases' and the modifiers' parts are in their own files.
 import type { AnimationLoop } from '../AnimationTypes';
 import {
@@ -70,6 +70,14 @@ export const ANIM_HEIGHT = { BODY: 0, GROUND: 1 } as const;
  * @internal
  */
 export const ANIM_DISTANCE = { NONE: 0, START: 1, STOP: 2, PIVOT: 3 } as const;
+
+// p386 U27
+/**
+ * What an additive layer's AnimState is taken from (its `reference`), as a compiled AnimState
+ * holds it: its layer's, the rest pose, its own clip's first or last frame, or a slot's at a time.
+ * @internal
+ */
+export const ANIM_REFERENCE = { LAYER: 0, REST: 1, START: 2, END: 3, SLOT: 4 } as const;
 
 /**
  * What an AnimState plays.
@@ -161,6 +169,16 @@ export type CompiledAnimState = {
   readonly height: number;
   /** The action it plays (an index into the graph's `actions`), -1 for none. */
   readonly action: number;
+  /** Its {@link ANIM_REFERENCE} kind, and a `SLOT` one's clip slot (-1 otherwise) and seconds. */
+  readonly reference: number;
+  readonly referenceSlot: number;
+  readonly referenceTime: number;
+  /** Its difference's turn, radians, or the value slot it's read from at its entry (-1: the
+   * number). */
+  readonly turn: number;
+  readonly turnSlot: number;
+  /** Whether its pose is taken onto its layer's reference (a reference of its own, or a turn). */
+  readonly isRebased: boolean;
 };
 
 /**
@@ -207,6 +225,8 @@ export type CompiledAnimLayer = {
   /** Whether one of its AnimStates matches a distance, or a phase. */
   readonly hasDistanceMatch: boolean;
   readonly hasPhaseMatch: boolean;
+  /** Whether one of its AnimStates has a reference of its own or a turn. */
+  readonly hasRebase: boolean;
 };
 
 /**
@@ -297,6 +317,7 @@ const DEFAULT_DRIFT_MAX_YAW = 120;
 const YAW_MODES: Readonly<Record<AnimYawMode, number>> = ANIM_YAW;
 const TILT_MODES: Readonly<Record<AnimTiltMode, number>> = ANIM_TILT;
 const HEIGHT_MODES: Readonly<Record<AnimHeightMode, number>> = ANIM_HEIGHT;
+const REFERENCE_KINDS: Readonly<Record<'REST' | 'START' | 'END', number>> = ANIM_REFERENCE;
 // p385 L35
 /** The drift's height's defaults: its half-life, seconds, and the floor's reach, metres */
 const DEFAULT_DRIFT_HEIGHT_HALF_LIFE = 0.05;
@@ -664,6 +685,23 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
         if (action < 0) action = actions.push(state.action) - 1;
       }
     }
+    let reference: number = ANIM_REFERENCE.LAYER;
+    let referenceSlot = -1;
+    let referenceTime = 0;
+    if (typeof state.reference === 'object') {
+      reference = ANIM_REFERENCE.SLOT;
+      referenceSlot = slotIndex(`${path}.reference.slot`, state.reference.slot);
+      referenceTime = state.reference.time;
+    } else if (state.reference !== undefined) {
+      if (Object.prototype.hasOwnProperty.call(REFERENCE_KINDS, state.reference)) {
+        reference = REFERENCE_KINDS[state.reference];
+      } else problem(`${path}.reference`, `unknown reference '${state.reference as string}'`);
+      if (reference !== ANIM_REFERENCE.REST && kind !== ANIM_MOTION.CLIP) {
+        problem(`${path}.reference`, "START and END are one clip's (`{ slot }`)");
+      }
+    }
+    const turn = state.turn ?? 0;
+    const turnSlot = typeof turn === 'string' ? numericValue(`${path}.turn`, turn, false) : -1;
     return {
       name: state.name,
       part,
@@ -690,6 +728,12 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       tilt,
       height,
       action,
+      reference,
+      referenceSlot,
+      referenceTime,
+      turn: typeof turn === 'number' ? turn : 0,
+      turnSlot,
+      isRebased: reference !== ANIM_REFERENCE.LAYER || turn !== 0,
     };
   };
 
@@ -858,6 +902,16 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
         }
       });
     }
+    const isMeshSpace = layer.space === 'MESH';
+    layer.states.forEach((state, s) => {
+      const statePath = `${path}.states[${s}]`;
+      if (state.reference !== undefined && !isAdditive) {
+        problem(`${statePath}.reference`, "only an additive layer's AnimStates have a reference");
+      }
+      if (state.turn !== undefined && !(isAdditive && isMeshSpace)) {
+        problem(`${statePath}.turn`, "only an ADDITIVE MESH layer's AnimStates turn");
+      }
+    });
     const entryRef = stateRefs.get(layer.entry);
     if (!entryRef) problem(`${path}.entry`, `no AnimState '${layer.entry}'`);
     // A Phrase starts in its loop
@@ -957,7 +1011,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       mask: layer.mask === undefined ? null : masks[layer.mask] ?? null,
       maskName: layer.mask ?? null,
       isAdditive,
-      isMeshSpace: layer.space === 'MESH',
+      isMeshSpace,
       weight: typeof weight === 'number' ? weight : 1,
       weightSlot,
       weightRate: weightBlendTime > 0 ? 1 / weightBlendTime : Infinity,
@@ -970,6 +1024,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       strideWarp: strideWarps.get(l) ?? -1,
       hasDistanceMatch: states.some((state) => state.matchDistance !== ANIM_DISTANCE.NONE),
       hasPhaseMatch: states.some((state) => state.phaseSlot >= 0),
+      hasRebase: states.some((state) => state.isRebased),
     };
   };
 

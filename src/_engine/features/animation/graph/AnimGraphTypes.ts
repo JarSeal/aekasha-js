@@ -269,6 +269,20 @@ export type AnimStateDef = {
    * or entered again). Several AnimStates may name one action (a pistol's shot and a rifle's); one
    * played on two layers at once is named on one of them. Not a Phrase. */
   action?: string;
+  /** The pose its difference is taken from, on an `ADDITIVE` layer only (default: the layer's
+   * `reference`): the rig's rest pose (`REST`), its own clip's first or last frame (`START`,
+   * `END`: a hit's clip that ends where the idle stands, taken from its end; each of a slot's
+   * variants from its own; one clip, not a blend space), or a clip slot's pose at a time in
+   * seconds. A layer's AnimStates may each have their own: a switch between two blends their
+   * differences. A Phrase's parts take the Phrase's. */
+  reference?: 'REST' | 'START' | 'END' | { slot: string; time: number };
+  /** Its difference turned about the root's up, radians, positive left, on an `ADDITIVE` `MESH`
+   * layer only: a number, a numeric Fact's or Var's name, or an expression (as `speed`) (default
+   * 0). A hit's clip made for one direction then plays from any: the chest leaning back from a hit
+   * ahead leans right when it's turned a quarter left (a hit from the left). Read when the
+   * AnimState is entered, but for one fading back in, and held while it plays: the next hit's
+   * Facts don't swing it. */
+  turn?: number | string;
 };
 
 /**

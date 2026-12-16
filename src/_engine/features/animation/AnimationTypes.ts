@@ -329,6 +329,9 @@ export type ClipPlayback = {
   /** An animation graph's playback with a `FOOT_LOCK` or `FOOT_IK`: its clip's feet's contacts (its clip set's
    * `contacts`) on the instance's rig, null for none. */
   contacts?: PlaybackContacts | null;
+  /** An animation graph's playback in an additive layer's AnimState taken from its own clip's
+   * `START` or `END`: that frame's pose. */
+  reference?: Float32Array;
 };
 
 // p385 L32

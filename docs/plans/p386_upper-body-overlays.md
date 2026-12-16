@@ -18,7 +18,8 @@ masks with a mesh-space spine (p380's Research), and Clip sets swapped per stanc
 - Aim offsets: an additive grid of poses over yaw and pitch, from Facts the app sets (`aimYaw`,
   `aimPitch`), so the aim follows a target while the legs walk (U13, U14: the library's pitch
   poses on an additive layer, the yaw a pose modifier).
-- Additive layers: directional hit reactions (a trigger Fact with a direction), breathing, leans.
+- Additive layers: directional hit reactions (a trigger Fact with a direction), breathing (the
+  leans went to p990: U33).
 - One-shot actions (interact, throw, emote) as a request API (`requestAnimationAction(entity, name)`)
   with an end event, presentation side.
 
@@ -50,7 +51,8 @@ What the engine and the toolkit graph have, read from the code
   `drift.maxYaw`, 160° in the toolkit graph) doesn't compile today.
 - **An additive layer has one reference pose** (the rest, or one slot at one time). The impact
   layer's is `jumpLand` at 1.25 s. Hit clips "additive by difference" (each against its own first
-  frame) would need one per AnimState.
+  frame) would need one per AnimState. **Corrected in Phase 5's planning:** the hit clips start in
+  the struck pose and end on the idle, so each is additive against its own **last** frame (U26).
 - **Clip sets:** an instance's sets by name in priority order, `setAnimationClipSet(entityId,
   name, set | null, { blend })` swaps the changed positions' playbacks in place (phases kept) and
   inertializes the layers that play them. **The attach refuses a slot no set fills**, so the base
@@ -403,6 +405,106 @@ What the engine and the toolkit graph have, read from the code
   and path hashes stay. The crate and the lantern stand on the floor ahead from a pick-up's
   `START` (their places from the clips' grip frames, section 2), go in the hand at `grip` and back
   on the floor at `release`.
+- **U26. What the hit and breath clips are** (measured 2026-12-16 by `.cache/runs/hitClips.ts` and
+  `hitClips2.ts`, scratch, on the UAL mannequin and the MPFB human, the combine the engine's own
+  `blendLayerPose`; both rigs the same within 1° and a few cm). The turns are the chest's in the
+  rig's frame, against the clip's last frame:
+
+  | Clip | Length | Struck (frame 0) | After |
+  |---|---|---|---|
+  | `Hit_Chest` | 0.33 s | chest 29° back, head 41° back, hips 10° | 14° at frame 4, 2° at 7 |
+  | `Hit_Head` | 0.43 s | chest 9° back, head 27° back, 11° right | gone by frame 8 |
+  | `Hit_Stomach` | 0.67 s | chest 47° forward, hips 23° | 60° at frame 4, 47° at 9, gone by 19 |
+  | `Hit_Shoulder_L` | 0.53 s | chest turned 52° left, hips 25° | 27° at frame 4, 10° at 8 |
+  | `Hit_Shoulder_R` | 0.50 s | chest turned 41° right, hips 26° | the turn gone by frame 6, a 6° lean back by 14 |
+
+  - **They start struck and end on `Idle_Loop`'s first frame** (within 1°): no wind-up frames, so
+    the way in is the graph's blend. Against its first frame (the Grounding's and this phase's first
+    text) a hit would play inverted and stay bent at its end.
+  - **Every one comes from the front.** The library has no hit from the side or behind.
+  - **The arms:** `Hit_Chest` and `Hit_Head` move them with the chest alone; `Hit_Stomach` and the
+    shoulders' move them on their own, which over a pistol or a crate pulls the left hand 35-39 cm
+    (the stomach) and 13-16 cm (the left shoulder) off its hold. With the arms left out of the mask
+    they follow the chest, and the hold stays exact (0.0 cm) over the pistol and the crate.
+  - **The breath:** `Idle_Loop` already breathes (two breaths in 2.5 s, 5° of chest), and so do the
+    pistol's and the carries' idles (4-5°). `Idle_Tired_Loop` is one heavy breath in 2.3 s, the
+    chest over 23°, on a hunched pose (62° forward).
+  - **The leans:** `Jog_Fwd_LeanL_Loop` and `_LeanR_Loop` are `Jog_Fwd_Loop` with the hips, the chest
+    and the head all rolled 7° alike, at every frame: the whole figure tilted, no pose of its own.
+- **U27. An additive reference per AnimState** (engine minor). `AnimStateDef.reference?: 'REST' |
+  'START' | 'END' | { slot, time }`: the pose an additive layer's AnimState is taken against,
+  default the layer's. `START` and `END` are its own clip's first and last frame (each variant's its
+  own), so a hit clip an app puts in the slot brings its own neutral; a blend space's points share
+  one, so there they're a compile error, as is any `reference` on an `OVERRIDE` layer. A Phrase's
+  parts take the Phrase's. **The layer keeps one reference for all it remembers:** an AnimState with
+  its own has its sampled pose rebased onto the layer's before anything else reads it (the pose
+  whose difference from the layer's reference is the AnimState's from its own, in the layer's
+  `space`). So an `INERTIALIZE` or `FROZEN` switch between two references compares like with like
+  (unrebased, `pistolAim` → `rifleAim` would jump by the two neutrals' difference), and
+  `blendLayerPose` doesn't change. Under a `CROSSFADE` with one such AnimState active, each active
+  one is sampled and rebased apart, then blended, so the differences fade exactly. A layer whose
+  AnimStates name none runs today's code. Rejected: blending the references by the AnimStates'
+  weights (wrong across an inertialization, approximate in a crossfade).
+- **U28. A hit's direction: the difference turned, from one clip** (open question 5, answered; engine minor).
+  `AnimStateDef.turn?: number | string`, on an `ADDITIVE` `MESH` layer only (else a compile error):
+  radians, positive left, a value as `speed` is; the AnimState's difference is turned about the
+  root's up by it, in U27's rebase. `Hit_Chest` leans the chest 29° back from a hit ahead; turned 90°
+  it leans it 29° to the right from a hit at the left, turned 180° forward from behind, with every
+  hold still exact (measured). **Read when the AnimState is entered afresh, then held:** the next
+  hit's Facts don't swing the one playing, and a hit during a hit inertializes from what was shown.
+  Any angle, any app's clip, one slot a reaction. Not a solver: a hit from behind is the front's
+  mirrored, the head thrown forward with the chest. Rejected: made clips for the sides and the back
+  in a blend over the angle (three more clips a library and the MPFB human's retarget, per
+  reaction, and the same direction read live each frame).
+- **U29. The toolkit's `hit` layer.** `ADDITIVE`, `MESH`, the new mask `torso` (`SPINE_1` 1,
+  `LEFT_SHOULDER` 0, `RIGHT_SHOULDER` 0: the spine, the neck and the head; the arms follow the
+  chest, the legs and the hips stay the locomotion's, so a hit over a run slides no foot).
+  - **The Facts:** `hit` (`TRIGGER`), `hitYaw` (`NUMBER`, radians, positive left, 0 ahead: where the
+    hit came from against the body's facing, as `aimYaw` reads, so `getAimAngles` from a point on
+    the shot's way gives it), `hitArea` (`ENUM`: `CHEST`, `HEAD`, `STOMACH`, `LEFT_SHOULDER`,
+    `RIGHT_SHOULDER`), `hitStrength` (`NUMBER`, 0-1, default 1). The app sets the three, then
+    requests the action `hit`.
+  - **The AnimStates:** `none` (the entry), `hitChest`, `hitHead`, `hitStomach`, `hitShoulderLeft`,
+    `hitShoulderRight`, each `ONCE` over its slot, `reference: 'END'`, the action `hit`. With *a* the
+    hit's angle to the visual (`wrapAngle(hitYaw - yawDrift)`): `HEAD` → `hitHead`; `STOMACH` within
+    60° of ahead → `hitStomach` (turned, its 60° bend would arch the back); a shoulder within 60° of
+    ahead → its own, within 60° of behind → the other's (a left shoulder pushed from behind turns
+    the chest right); everything else → `hitChest`. From any AnimState, itself included (a hit
+    during a hit: `CUT`, `START`), 0.06 s `INERTIALIZE`; to `none` at the end.
+  - **The turn** is *a* less what `AIM_YAW` turns the chest after the layers: `hitYaw - yawDrift -
+    aimOn * clamp(wrapAngle(aimYaw - 0.115 - yawDrift), -1.571, 1.571)`; without it a chest aiming
+    60° left would be pushed 60° off.
+  - **The weight** is `hitOn * hitStrength * (!fullBody || bodyAction)`, eased over 0.06 s (the way
+    in: the clips start struck), `hitOn` (BOOL) written by its AnimStates. A tumble, a roll, a hard
+    landing and a slide refuse a hit (the row's condition too); a throw or a dance takes it.
+  - **The gun is thrown off by a hit** (29° up at the struck frame of a chest hit, about 14° at 0.13
+    s, 2° at 0.23 s): kept, it's what a flinch is; `hitStrength` is the game's.
+  - **What's the game's:** a hit never cuts an action, moves the body or holds its intent (U6); a
+    game that wants a reload broken or a stagger does it. `Hit_Knockback` (3 m of root motion) stays
+    unused: a knockback is the body's impulse and the controller's tumble.
+- **U30. The breath is exertion.** Every idle and stance breathes already (U26), so the layer
+  `breath` adds what they lack: `ADDITIVE`, `MESH`, the mask `torso`, one looping AnimState over the
+  slot `breathHeavy` (`Idle_Tired_Loop`), the layer's reference that slot at 0.95 s (the middle of
+  its swing: ±11° about the pose under it, where its first frame would lean the chest back by up to
+  20°). The weight is the new Fact `exertion` (`NUMBER`, 0-1, default 0, the app's: its stamina) ×
+  `(1 - 0.6 * aimOn)` (a tired aim sways, about ±4.5°) × `!fullBody`, eased over 0.5 s; the speed `0.8
+  + 0.6 * exertion` (21 to 37 breaths a minute). At 0 it isn't sampled, so no pose and no baseline
+  changes.
+- **U31. The layers' order:** `base`, `impact`, `upper`, `upperOneHand`, `aim`, `gesture`, `breath`,
+  `hit` (U21 had `gesture` last). `gesture` overrides the head and the left arm in the model's space:
+  over a hit it would hold them still while the chest goes. Breath and hit are two layers, so a hit
+  doesn't restart the breath.
+- **U32. `rifleAim` joins the aim layer** (U14, U8): a 1D blend over `aimPitch` of the new slots
+  `rifleAimDown`, `rifleAimNeutral`, `rifleAimUp` at -90°, 0 and 90°, speed 0, `reference: { slot:
+  'rifleAimNeutral', time: 0 }`; `off` ↔ `rifleAim` on `stance == 'RIFLE'`. The base sets fill the
+  three with `Idle_Loop` (it adds nothing), so the `RIFLE` stance is eight slots for an app's set.
+  The points are nominal: a set whose poses pitch the barrel otherwise needs them moved in a copy of
+  the graph, as the pistol's were measured (Phase 3 section 2).
+- **U33. The leans aren't an additive layer** (open question 6, answered). The library's are a 7° roll of the
+  whole figure (U26), which is the visual's tilt against its body (`RootTilt.ts`' place, beside
+  `UPRIGHT` and `GROUND`), driven by the turn rate and the speed, with `FOOT_IK` keeping the feet
+  down. That's p385's machinery and none of this phase's: it goes to
+  `p990_follow-ups-from-done-plans.md` (Characters) with the measure, and out of the Goal.
 
 ## Phases
 
@@ -1611,10 +1713,92 @@ As built (section 5, 2026-12-16):
 
 ### Phase 5: Hits and breathing
 
-Additive hit reactions (a trigger Fact with a direction) and breathing. The hit clips are full body
-and each additive against its own first frame: an additive reference per AnimState (the
-Grounding's one reference a layer), an engine change of this phase. With it a `rifleAim` can join
-Phase 3's `aim` layer over the rifle set's own neutral (U14), for an app's rifle set to fill.
+Additive hit reactions from any direction and by area, a breath that follows exertion, and an
+additive reference per AnimState, with `rifleAim` as its second user (U26-U33).
+
+Sections, each stopped for review:
+
+1. **`reference` and `turn` per AnimState, engine (U27, U28).** `AnimStateDef.reference` and `turn`
+   with their JSDoc, `AnimationSchema.ts`, the compile (`CompiledAnimState`'s reference kind, slot
+   and time, its `turn` or `turnSlot` by `numericValue`; the layer's `hasRebase`; the problems: an
+   `OVERRIDE` layer, `START` or `END` on a blend space, `turn` outside `ADDITIVE` `MESH`; a named
+   slot into the graph's slots, which the gather's slot check reads). A new import-free module,
+   `AdditiveRebase.ts` (the runtime and the compile are past their 800 lines): the rebase in both
+   spaces, the turn, its scratch. The runtime: a `START` or `END` pose per playback, the others per
+   AnimState, sampled at the attach and again when `setAnimationClipSet` changes the slot; the turn
+   kept at a fresh entry (`startState`); `sampleLayer`'s one-AnimState and crossfade paths; no
+   allocation a frame and no double across a call. The Animation section's layer rows show the
+   turn. Tests: `AdditiveRebase.test.ts` (the rebased pose over the layer's reference combines as
+   the original over its own, `LOCAL` and `MESH`; a turn of 90° and 180°; a turn of a yaw changes
+   nothing), `AnimGraphRuntime.test.ts` (`END` adding nothing at a clip's end; a variant's own; an
+   `INERTIALIZE`, a `FROZEN` and a `CROSSFADE` between two references without a jump when both are at
+   their neutral; the turn held while its Fact changes; a swapped set's reference; a layer without
+   either the same output as before), `AnimGraphCompile.test.ts`, `AnimationSchema.test.ts`,
+   `_dbg__AnimationSection.test.ts`. The Animation CLAUDE.md (the files, the definition, the frame).
+2. **The toolkit graph and its sets (U29-U32).** `humanoidLocomotion.animGraph.json` by a one-off
+   script and prettier: the Facts `hit`, `hitYaw`, `hitArea`, `hitStrength`, `exertion`, the Var
+   `hitOn`, the mask `torso`, the layers `breath` and `hit` last, `rifleAim` and its rows, the
+   description's sentences. `buildHumanoidLocomotion.ts`: both libraries' sets get `hitChest`,
+   `hitHead`, `hitStomach`, `hitShoulderLeft`, `hitShoulderRight`, `breathHeavy` and the three rifle
+   aim slots. Tests: `humanoidLocomotionGraph.test.ts` (the eight layers in order; `torso` on the
+   three rigs; each area from ahead, the sides and behind, with a drift; a hit during a hit; refused
+   in a tumble, taken in a throw; the turn's value with an aim and a drift; the weights at the
+   defaults 0; `rifleAim`'s reference and rows), `buildHumanoidLocomotion.test.ts`; `--check`, the
+   gather. The poses in Node on both rigs, through the real graph: the chest's lean against the
+   hit's direction over the idle, the pistol aimed 60° to the side and the jog, and the holds' gap.
+3. **The showcase.** `animationShowcaseHits.ts` (pure, tested): a table of hits per stance turn at
+   times on the frame clock, the first at 4 s (past the probes), going round the directions and the
+   areas; the copy's `exertion` rising while it sprints and falling over 8 s. The scene: a small
+   marker on the side each hit comes from for 0.3 s, `hitYaw` from `getAimAngles` to it, the
+   label's action line showing `hit START`, and its exertion; `?animationShowcaseExertion=<0-1>`
+   holds it. A scene runner variant `locomotionHits` (the legs held, the pistol, a stomach hit at
+   the probe: the longest, so the frame clock's jitter stays inside it). Checked by eye and measured
+   on WebGPU on both models, held and moving: each area and direction against the marker, the way
+   in (no one-frame jump), a hit during a hit from the other side, over the aim, a shot, a reload,
+   the crate and the lantern, a gesture; the breath at 0.3 and 1 over the idle, the aim and the
+   walk. Tuned there: the 0.06 s, the breath's reference, weight and speed. `yarn verify:scenes
+   --only animationShowcase` (the older variants' probe, path hashes and snapshots unchanged; the
+   Animation tab's shots with the two new layers).
+4. **The checks and the plan:** `yarn test`; `yarn verify:scenes --only
+   thirdPersonGymScene,exampleCharacter` (nothing hit, `exertion` 0: no pose changes; the gym's
+   Animation tab shot compared by eye, Phase 4's note); `yarn verify:baselines` (the runtime's
+   chunk, the graph's JSON in the first download); the evaluation's time in Node on the MPFB rig with
+   a hit playing against none; the leans into p990 (U33); the Animation CLAUDE.md's toolkit graph
+   and locomotion row, the root CLAUDE.md's `animation()` line; the plan's As built.
+
+As built (section 1, 2026-12-16):
+
+- **The definition and the compile** as U27 and U28: `AnimStateDef.reference` and `turn` (no new
+  public type), the schema's shapes, `ANIM_REFERENCE` (`LAYER`, `REST`, `START`, `END`, `SLOT`),
+  `CompiledAnimState.reference`, `referenceSlot`, `referenceTime`, `turn`, `turnSlot`, `isRebased`, the
+  layer's `hasRebase`. The problems: `only an additive layer's AnimStates have a reference`, `only an
+  ADDITIVE MESH layer's AnimStates turn`, `START and END are one clip's`. A Phrase's parts take both
+  (`listPhraseParts`).
+- **Two modules, not one:** `AdditiveRebase.ts` (the rewrite and the turn, import-free but for
+  `PoseLayers.ts`' quaternion helpers, exported `@internal` now) and `AdditiveReferences.ts` (the
+  reference poses' sampling, the layers' moved there out of the runtime with its own accumulator).
+  The runtime is 1,098 lines (1,039 before).
+- **The turn is cheap:** turning a rotation's difference about the up is turning its axis, two
+  multiplications a bone beside the rewrite.
+- **The runtime:** a `START` or `END` pose on the clip's playback (`ClipPlayback.reference`), the rest
+  in `AnimLayerInstance.stateReferences`, the turns read at a fresh entry in `turns`. While a
+  rebased AnimState is active each active one is sampled on its own, rewritten and blended
+  (`sampleRebasedLayer`); otherwise `sampleLayer` does what it did (its clip loop is
+  `accumulateState` now, shared).
+- **The debugger:** the turn on the layer's AnimState row ("hitChest · action hit · turned 90.0°
+  left"), not a row of its own.
+- **Tests:** `AdditiveRebase.test.ts` (11) and a new `AdditiveStates.test.ts` (14, in place of
+  `AnimGraphRuntime.test.ts`' list: each kind in both spaces, a variant's own `END`, the three
+  switches at the neutrals within 0.1°, a crossfade's halfway, a swapped slot, the turn held and read
+  again), `AnimGraphCompile.test.ts`, `AnimationSchema.test.ts`, `_dbg__AnimationSection.test.ts`. With
+  the rewrite switched off 10 of the 14 fail. `yarn test` 721 files (7289 tests); `tsc` (both), lint
+  and the docs ratchet (100 %) clean; the gather wrote `.schemas/animGraph.schema.json` again, the
+  generated data unchanged.
+- **`yarn verify:scenes --only exampleCharacter,animationShowcase --config mainThread`:** 15 runs pass
+  (hashes, character paths, snapshots, system orders): the split of `sampleLayer` changes no pose of
+  the graphs that use neither field.
+- **Docs:** the Animation CLAUDE.md (the files, the definition, the attach, an Additive AnimStates
+  bullet).
 
 ### Phase 6: Hub
 
@@ -1628,7 +1812,10 @@ intent from `START`, and U24's line between the shot's hit (the simulation's) an
 notify's). The `RIFLE` stance as
 an app's to fill: its five slots (`rifleEquip`, `rifleIdle`, `rifleUnequip`, and Phase 4's
 `rifleFire`, `rifleReload`) in a set put on under `'rifle'`, all five, since the base's
-`Idle_Loop` in a `ONCE` slot holds a switch or a shot for 2.5 s.
+`Idle_Loop` in a `ONCE` slot holds a switch or a shot for 2.5 s; and Phase 5's three aim poses (U32;
+without them the pitch adds nothing). Hits and breath (Phase 5): an AnimState's `reference` and
+`turn`, the toolkit's hit Facts and areas, `hitYaw` from `getAimAngles`, `exertion`, and U29's line
+between the flinch (the graph's) and a stagger, a knockback or a broken reload (the game's).
 
 ### Phase 7: Versions
 
@@ -1646,3 +1833,5 @@ branch's PR into `main` (the epic's Branches and PRs).
 3. ~~Whether one-shot actions block locomotion's start.~~ Never (U6).
 4. ~~Aim yaw.~~ A pose modifier, `AIM_YAW`, over the library's pitch poses on an additive layer
    (U13, U14), the legs turning with the body (U15), the Facts from a point (U16).
+5. ~~A hit's direction.~~ The one clip's difference turned by the engine (U28), no made clips.
+6. ~~The leans.~~ Out of p386, into p990: a tilt of the visual, not an additive pose (U33).

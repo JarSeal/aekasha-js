@@ -4,13 +4,14 @@ import {
   ANIM_DISTANCE,
   ANIM_MOTION,
   ANIM_HEIGHT,
+  ANIM_REFERENCE,
   ANIM_TILT,
   ANIM_TRANSITION_KIND,
   ANIM_YAW,
   compileAnimGraph,
 } from './AnimGraphCompile';
 import { ANIM_MODIFIER, ANIM_VALUE_KIND } from './AnimGraphSeam';
-import type { AnimGraphDef } from './AnimGraphTypes';
+import type { AnimGraphDef, AnimLayerDef, AnimStateDef } from './AnimGraphTypes';
 
 /** A base layer of idle, a walk-run blend and a jump, and an upper-body layer */
 const GRAPH = defineAnimGraph({
@@ -1278,6 +1279,108 @@ describe("an AnimState's action", () => {
       "- layers[0].states[1].action: no TRIGGER Fact 'busy' (an action is its trigger)",
       "- layers[0].states[2].action: no TRIGGER Fact 'nope' (an action is its trigger)",
       "- layers[0].states[3].action: a Phrase isn't an action (its parts start and end apart)",
+    ]);
+  });
+});
+
+describe("an additive AnimState's reference and turn", () => {
+  const compile = (states: AnimStateDef[], layer: Partial<AnimLayerDef>) =>
+    compileAnimGraph({
+      facts: { hitYaw: { type: 'NUMBER' }, isHit: { type: 'BOOL' } },
+      layers: [
+        { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'idle' } }] },
+        { name: 'hit', entry: states[0].name, states, ...layer },
+      ],
+    });
+  const ADDITIVE_MESH = { blend: 'ADDITIVE', space: 'MESH' } as const;
+
+  test('compiled to its kind, slot and time, and its value', () => {
+    const { layers, slots, valueSlots, expressions } = compile(
+      [
+        { name: 'none', motion: { slot: 'idle' } },
+        { name: 'chest', motion: { slot: 'chest' }, reference: 'END', turn: 'hitYaw' },
+        {
+          name: 'aim',
+          motion: { blend1D: { x: 'hitYaw', points: [{ slot: 'aim', at: 0 }] } },
+          reference: { slot: 'neutral', time: 0.5 },
+        },
+        { name: 'side', motion: { slot: 'side' }, turn: 'hitYaw - yawDrift' },
+        { name: 'fixed', motion: { slot: 'side' }, reference: 'REST', turn: 1.5 },
+      ],
+      ADDITIVE_MESH
+    );
+    expect(layers.map((layer) => layer.hasRebase)).toEqual([false, true]);
+    const [none, chest, aim, side, fixed] = layers[1].states;
+    expect(none).toMatchObject({ reference: 0, turn: 0, turnSlot: -1, isRebased: false });
+    expect(chest).toMatchObject({
+      reference: ANIM_REFERENCE.END,
+      referenceSlot: -1,
+      turnSlot: valueSlots.get('hitYaw'),
+      isRebased: true,
+    });
+    // Its slot is one of the graph's: a clip set has to fill it
+    expect(aim).toMatchObject({
+      reference: ANIM_REFERENCE.SLOT,
+      referenceSlot: slots.indexOf('neutral'),
+      referenceTime: 0.5,
+    });
+    expect(slots).toContain('neutral');
+    expect(side).toMatchObject({
+      reference: ANIM_REFERENCE.LAYER,
+      turnSlot: expressions[0].slot,
+      isRebased: true,
+    });
+    expect(fixed).toMatchObject({ reference: ANIM_REFERENCE.REST, turn: 1.5, turnSlot: -1 });
+  });
+
+  test("a Phrase's parts take its", () => {
+    const { layers } = compile(
+      [
+        { name: 'none', motion: { slot: 'idle' } },
+        {
+          name: 'shake',
+          motion: {
+            phrase: {
+              start: [{ slot: 'in' }],
+              loop: { slot: 'on' },
+              stop: [{ slot: 'out' }],
+              stopWhen: '!isHit',
+              then: 'none',
+            },
+          },
+          reference: 'START',
+          turn: 'hitYaw',
+        },
+      ],
+      ADDITIVE_MESH
+    );
+    expect(layers[1].states.map((state) => state.reference)).toEqual([0, 2, 2, 2]);
+    expect(layers[1].states.map((state) => state.turnSlot)).toEqual([-1, 0, 0, 0]);
+  });
+
+  test('their problems', () => {
+    const getProblems = (state: Partial<AnimStateDef>, layer: Partial<AnimLayerDef>) => {
+      try {
+        compile([{ name: 'a', motion: { slot: 'a' }, ...state }], layer);
+        return [];
+      } catch (error) {
+        return (error as Error).message.split('\n').slice(1);
+      }
+    };
+    expect(getProblems({ reference: 'END', turn: 1 }, { space: 'MESH' })).toEqual([
+      "- layers[1].states[0].reference: only an additive layer's AnimStates have a reference",
+      "- layers[1].states[0].turn: only an ADDITIVE MESH layer's AnimStates turn",
+    ]);
+    expect(getProblems({ reference: 'END', turn: 1 }, { blend: 'ADDITIVE' })).toEqual([
+      "- layers[1].states[0].turn: only an ADDITIVE MESH layer's AnimStates turn",
+    ]);
+    const motion = { blend1D: { x: 'hitYaw', points: [{ slot: 'a', at: 0 }] } };
+    expect(getProblems({ motion, reference: 'START' }, ADDITIVE_MESH)).toEqual([
+      "- layers[1].states[0].reference: START and END are one clip's (`{ slot }`)",
+    ]);
+    expect(getProblems({ turn: 'isHit', reference: 'MIDDLE' as 'END' }, ADDITIVE_MESH)).toEqual([
+      "- layers[1].states[0].reference: unknown reference 'MIDDLE'",
+      "- layers[1].states[0].turn: 'isHit' isn't a number",
     ]);
   });
 });

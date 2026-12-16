@@ -326,6 +326,11 @@ describe('the Animation section', () => {
       },
     } as unknown as AnimationLayerView;
     expect(formatCurrentState(layer, ['fire'])).toBe('pistolFire · action fire');
+    layer.turn = -Math.PI / 2;
+    expect(formatCurrentState(layer, ['fire'])).toBe(
+      'pistolFire · action fire · turned 90.0° right'
+    );
+    layer.turn = 0;
     layer.isHeld = true;
     layer.states[0] = 0;
     expect(formatCurrentState(layer, ['fire'])).toBe('idle · held');

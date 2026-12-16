@@ -41,6 +41,14 @@ const yawMode = (description: string) => z.enum(YAW_MODES).optional().describe(d
 const TILT_MODES = ['BODY', 'UPRIGHT', 'GROUND'] as const;
 // p385 L35
 const HEIGHT_MODES = ['BODY', 'GROUND'] as const;
+
+/** A clip slot's pose at a time: an additive reference */
+const SlotPoseSchema = z.strictObject({
+  /** The clip slot. */
+  slot: name('The clip slot.'),
+  /** Seconds into it. */
+  time: seconds('Seconds into it.'),
+});
 // p385 L24
 const startPhase = (description: string) =>
   z.number().min(0).lt(1).optional().describe(description);
@@ -401,6 +409,20 @@ const STATE_SHAPE = {
     .describe(
       "The action it plays: a TRIGGER Fact's name, which requestAnimationAction sets and its rows read; animation.action tells its START, END (left at or past its end) and CUT (left before, or entered again). Not a Phrase."
     ),
+  /** The pose an additive layer's AnimState is taken from. */
+  reference: z
+    .union([z.enum(['REST', 'START', 'END']), SlotPoseSchema])
+    .optional()
+    .describe(
+      "The pose its difference is taken from, on an ADDITIVE layer only (default: the layer's reference): REST, its own clip's first or last frame (START, END: a hit's clip that ends where the idle stands; one clip, not a blend space) or { slot, time }."
+    ),
+  /** An additive `MESH` layer's AnimState's difference turned about the root's up. */
+  turn: z
+    .union([z.number(), z.string().min(1)])
+    .optional()
+    .describe(
+      "Its difference turned about the root's up, radians, positive left, on an ADDITIVE MESH layer only (default 0): a number, a numeric Fact's or Var's name, or an expression; read when the AnimState is entered and held while it plays (a hit's clip played from the hit's direction)."
+    ),
 } satisfies Record<keyof AnimStateDef, z.ZodType>;
 
 const TRANSITION_SHAPE = {
@@ -474,15 +496,7 @@ const LAYER_SHAPE = {
   ).optional(),
   /** An additive layer's reference pose. */
   reference: z
-    .union([
-      z.literal('REST'),
-      z.strictObject({
-        /** The clip slot. */
-        slot: name('The clip slot.'),
-        /** Seconds into it. */
-        time: seconds('Seconds into it.'),
-      }),
-    ])
+    .union([z.literal('REST'), SlotPoseSchema])
     .optional()
     .describe("An additive layer's reference pose: REST (default) or { slot, time }."),
   /** The AnimState it starts in. */

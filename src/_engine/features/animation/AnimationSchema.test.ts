@@ -185,6 +185,15 @@ describe('AnimGraphAssetSchema', () => {
     expect(getIssues(AnimGraphAssetSchema, idle({ action: '' }))).toEqual([
       'layers.0.states.0.action: Too small: expected string to have >=1 characters',
     ]);
+    // An additive AnimState's reference and turn (p386 U27, U28)
+    for (const reference of ['REST', 'START', 'END', { slot: 'neutral', time: 0.5 }]) {
+      const state = { reference, turn: 'hitYaw - yawDrift' };
+      expect(getIssues(AnimGraphAssetSchema, idle(state))).toEqual([]);
+    }
+    expect(getIssues(AnimGraphAssetSchema, idle({ turn: 1.5 }))).toEqual([]);
+    expect(getIssues(AnimGraphAssetSchema, idle({ reference: 'MIDDLE' }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, idle({ reference: { slot: 'a' } }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, idle({ turn: '' }))).toHaveLength(1);
     expect(getIssues(AnimGraphAssetSchema, withBase({ weightBlendTime: -0.1 }))).toEqual([
       'layers.0.weightBlendTime: Too small: expected number to be >=0',
     ]);

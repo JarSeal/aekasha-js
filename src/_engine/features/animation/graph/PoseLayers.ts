@@ -64,8 +64,11 @@ export const createLayerBlendScratch = (): LayerBlendScratch => ({
   weights: new Float32Array(0),
 });
 
-/** Writes `a × b` (quaternions at their offsets) into `out` at `o`; `out` may be `a` or `b` */
-const multiply = (
+/**
+ * Writes `a × b` (quaternions at their offsets) into `out` at `o`; `out` may be `a` or `b`.
+ * @internal
+ */
+export const multiply = (
   a: Float32Array,
   ao: number,
   b: Float32Array,
@@ -87,8 +90,11 @@ const multiply = (
   out[o + 3] = aw * bw - ax * bx - ay * by - az * bz;
 };
 
-/** Writes `a⁻¹ × b` (unit quaternions) into `out` at `o`; `out` may be `b` */
-const multiplyInverseFirst = (
+/**
+ * Writes `a⁻¹ × b` (unit quaternions) into `out` at `o`; `out` may be `b`.
+ * @internal
+ */
+export const multiplyInverseFirst = (
   a: Float32Array,
   ao: number,
   b: Float32Array,
@@ -110,8 +116,11 @@ const multiplyInverseFirst = (
   out[o + 3] = aw * bw - ax * bx - ay * by - az * bz;
 };
 
-/** Writes `a × b⁻¹` (unit quaternions) into `out` at `o`; `out` may be `a` */
-const multiplyInverseSecond = (
+/**
+ * Writes `a × b⁻¹` (unit quaternions) into `out` at `o`; `out` may be `a`.
+ * @internal
+ */
+export const multiplyInverseSecond = (
   a: Float32Array,
   ao: number,
   b: Float32Array,
@@ -133,8 +142,11 @@ const multiplyInverseSecond = (
   out[o + 3] = aw * bw - ax * bx - ay * by - az * bz;
 };
 
-/** Each bone's rotation in the root's space (parents first), 4 floats a bone, from a pose */
-const writeMeshRotations = (pose: Float32Array, parents: Int16Array, out: Float32Array) => {
+/**
+ * Each bone's rotation in the root's space (parents first), 4 floats a bone, from a pose.
+ * @internal
+ */
+export const writeMeshRotations = (pose: Float32Array, parents: Int16Array, out: Float32Array) => {
   for (let b = 0; b < parents.length; b++) {
     const parent = parents[b];
     const p = b * TRS_FLOATS + 3;
@@ -148,8 +160,11 @@ const writeMeshRotations = (pose: Float32Array, parents: Int16Array, out: Float3
   }
 };
 
-/** Normalizes the quaternion at `o` (the identity for a zero one) */
-const normalize = (q: Float32Array, o: number) => {
+/**
+ * Normalizes the quaternion at `o` (the identity for a zero one).
+ * @internal
+ */
+export const normalize = (q: Float32Array, o: number) => {
   const x = q[o];
   const y = q[o + 1];
   const z = q[o + 2];

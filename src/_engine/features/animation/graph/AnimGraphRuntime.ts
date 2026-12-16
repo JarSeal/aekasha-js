@@ -9,7 +9,8 @@
 // 3. Per layer: its active AnimStates' fades and phases advance (the clips' notifies and events
 //    queued as the clip player's), its rows run (the current AnimState's merged with the any-state
 //    rows, by priority: the first that holds fires), and its active AnimStates' clips are sampled
-//    into its pose, each at its AnimState's weight × its blend weight.
+//    into its pose, each at its AnimState's weight × its blend weight (an additive AnimState with a
+//    reference or a turn of its own taken onto its layer's: `AdditiveRebase.ts`, p386 U27).
 //    Its pose is then finished: an `INERTIALIZE` switch's offsets decayed onto it
 //    (`Inertialization.ts`) or a `FROZEN` switch's held pose faded over it, and kept as its last
 //    output (the next switch's start).
@@ -66,6 +67,13 @@ import {
   resolveActionRequests,
   setRequestTriggers,
 } from './AnimActions';
+import { createRebaseScratch, rebaseAdditivePose } from './AdditiveRebase';
+import {
+  getReferencePlayback,
+  getStateReferencePlaybacks,
+  sampleReferencePose,
+  sampleStateReferences,
+} from './AdditiveReferences';
 import { evaluateAnimValue, evaluateCondition } from './AnimCondition';
 import {
   ANIM_MOTION,
@@ -73,7 +81,6 @@ import {
   ANIM_YAW,
   compileAnimGraph,
   type CompiledAnimGraph,
-  type CompiledAnimLayer,
 } from './AnimGraphCompile';
 import {
   ANIM_MODIFIER,
@@ -100,13 +107,11 @@ import {
 import {
   drawVariant,
   getLayerVariants,
-  getSlotPlaybacks,
   isSameSlot,
   registerClipSetMetadata,
   resolveClipSlots,
   type PlaybackBuild,
   type PlaybackCache,
-  type ResolvedSlot,
 } from './ClipSets';
 import { mountOnCharacter } from './CharacterMount';
 import { resolveChoice } from './Phrases';
@@ -155,6 +160,11 @@ const MIN_MATCH_SPEED = 0.05;
 
 const acc = createPoseAccumulator();
 const layerScratch = createLayerBlendScratch();
+const rebaseScratch = createRebaseScratch();
+/** An AnimState's pose on its own, in a crossfade of rebased ones (it grows with the rig) */
+let statePose = new Float32Array(0);
+/** An AnimState's share of those blended so far, for `blendPoses` */
+const stateShare = new Float64Array(1);
 /** A `FROZEN` switch's held pose's weight, for `blendPoses` */
 const frozenAmount = new Float64Array(1);
 /** A layer's active AnimStates' phases before the frame's advance */
@@ -165,41 +175,6 @@ const clipSpan = new Float64Array(2);
 const switchSeconds = new Float64Array(1);
 
 // --- The attach ---
-
-/** An additive layer's reference pose: a clip's pose at a time (clamped to the clip), into `out`
- * (made when null) */
-const sampleReferencePose = (
-  data: AnimationData,
-  playback: ClipPlayback,
-  time: number,
-  out: Float32Array | null
-) => {
-  const bound = getBoundClip(playback, data);
-  const duration = playback.values[PLAYBACK.DURATION];
-  resetPoseAccumulator(acc, data.rig);
-  acc.input[POSE_INPUT.TIME] = bound.start + Math.min(Math.max(time, 0), duration);
-  acc.input[POSE_INPUT.WEIGHT] = 1;
-  acc.input[POSE_INPUT.IN_PLACE] = playback.inPlace ? 1 : 0;
-  accumulateClip(acc, bound);
-  const pose = out ?? new Float32Array(data.rig.restTRS.length);
-  resolvePose(acc, pose, new Float32Array(data.rig.restWeights.length));
-  return pose;
-};
-
-/** An additive layer's reference clip playback, from the slot's first variant */
-const getReferencePlayback = (
-  build: PlaybackBuild,
-  slots: readonly ResolvedSlot[],
-  layer: CompiledAnimLayer,
-  l: number
-) =>
-  getSlotPlaybacks(
-    build,
-    `${l}/reference`,
-    slots[layer.referenceSlot].slice(0, 1),
-    'ONCE',
-    null
-  )[0] as ClipPlayback | undefined;
 
 /** Whether a graph has a `FOOT_LOCK` or a `FOOT_IK`: its playbacks then carry their clips'
  * contacts */
@@ -254,6 +229,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
         if (playback) reference = sampleReferencePose(data, playback, layer.referenceTime, null);
       }
     }
+    const stateReferencePlaybacks = getStateReferencePlaybacks(build, slots, layer, l);
     if (problems.size) return null;
     const hasFrozen = layer.rows.some((rows) =>
       rows.some((row) => row.kind === ANIM_TRANSITION_KIND.FROZEN)
@@ -262,6 +238,8 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
       layer,
       mask: layer.mask ? getBoneMaskWeights(layer.mask, rig, roles, layer.maskName!) : null,
       reference,
+      stateReferences: sampleStateReferences(data, layer, variants, stateReferencePlaybacks, null),
+      turns: layer.hasRebase ? new Float64Array(layer.states.length) : null,
       pose: l === 0 ? data.pose : new Float32Array(rig.restTRS.length),
       activeStates: new Int16Array(ACTIVE_STATES),
       activeWeights: new Float64Array(ACTIVE_STATES),
@@ -445,7 +423,7 @@ const drawVariants = (
 };
 
 /** Enters an AnimState: its `onEnter` Vars set, its blend weights, the time in it from 0, and
- * when it starts afresh (not back from fading out) its variants drawn */
+ * when it starts afresh (not back from fading out) its variants drawn and its turn read */
 const startState = (
   instance: AnimGraphInstance,
   layer: AnimLayerInstance,
@@ -455,6 +433,10 @@ const startState = (
   const { onEnterSlots, onEnterValues } = layer.layer.states[stateIndex];
   for (let i = 0; i < onEnterSlots.length; i++) instance.values[onEnterSlots[i]] = onEnterValues[i];
   if (isFresh) drawVariants(instance, layer, stateIndex);
+  if (isFresh && layer.turns) {
+    const { turn, turnSlot } = layer.layer.states[stateIndex];
+    layer.turns[stateIndex] = turnSlot >= 0 ? instance.values[turnSlot] : turn;
+  }
   if (isFresh && layer.distanceMatches) startDistanceMatch(instance, layer, stateIndex);
   if (isFresh && layer.layer.hasPhaseMatch) startPhaseMatch(instance, layer);
   layer.values[LAYER_VALUE.TIME_IN_STATE] = 0;
@@ -752,6 +734,95 @@ const advanceLayer = (
   values[LAYER_VALUE.TIME_IN_STATE] += dt;
 };
 
+/** Adds the active AnimState at `k`'s clips to the accumulator (its root in place, its clips at
+ * their times), at its weight, or at 1 when it's sampled alone */
+const accumulateState = (
+  data: AnimationData,
+  instance: AnimGraphInstance,
+  layer: AnimLayerInstance,
+  k: number,
+  isAlone: boolean
+) => {
+  const { input } = acc;
+  input[POSE_INPUT.IN_PLACE] = instance.inPlace ? 1 : 0;
+  const stateIndex = layer.activeStates[k];
+  const state = layer.layer.states[stateIndex];
+  const stateWeight = isAlone ? 1 : layer.activeWeights[k];
+  const playbacks = layer.playbacks[stateIndex];
+  const weights = layer.pointWeights[stateIndex];
+  const isClipYaw = state.yaw === ANIM_YAW.CLIP;
+  for (let i = 0; i < playbacks.length; i++) {
+    const playback = playbacks[i];
+    const { values } = playback;
+    syncNumbers[SYNC_NUMBER.PHASE] = layer.activePhases[k];
+    setPlaybackTime(state, playback);
+    const weight = stateWeight * weights[i];
+    if (!(weight > 0)) continue;
+    const bound = playback.bound ?? (playback.bound = getBoundClip(playback, data));
+    input[POSE_INPUT.TIME] = bound.start + values[PLAYBACK.TIME];
+    input[POSE_INPUT.WEIGHT] = weight;
+    // A CLIP AnimState's turn is the drift's
+    if (isClipYaw) {
+      readPlaybackYaw(playback);
+      input[POSE_INPUT.YAW] = rootValue[0];
+    } else input[POSE_INPUT.YAW] = 0;
+    accumulateClip(acc, bound);
+  }
+};
+
+/** Whether an active AnimState of a layer is taken onto its layer's reference */
+const isRebasing = (layer: AnimLayerInstance) => {
+  const { states } = layer.layer;
+  for (let k = 0; k < layer.activeCount; k++) {
+    if (states[layer.activeStates[k]].isRebased) return true;
+  }
+  return false;
+};
+
+// p386 U27
+/** Samples an additive layer whose active AnimStates have references or turns of their own: each
+ * AnimState on its own against its reference, taken onto the layer's, then blended by their
+ * weights */
+const sampleRebasedLayer = (
+  data: AnimationData,
+  instance: AnimGraphInstance,
+  layer: AnimLayerInstance
+) => {
+  const { states, isMeshSpace } = layer.layer;
+  const layerReference = layer.reference!;
+  if (statePose.length < layer.pose.length) statePose = new Float32Array(layer.pose.length);
+  let total = 0;
+  for (let k = 0; k < layer.activeCount; k++) {
+    const stateIndex = layer.activeStates[k];
+    const reference =
+      layer.playbacks[stateIndex][0].reference ??
+      layer.stateReferences![stateIndex] ??
+      layerReference;
+    resetPoseAccumulator(acc, data.rig, reference);
+    accumulateState(data, instance, layer, k, true);
+    const weight = layer.activeWeights[k];
+    if (!(weight > 0)) continue;
+    const pose = total > 0 ? statePose : layer.pose;
+    resolvePose(acc, pose, instance.morphScratch);
+    if (states[stateIndex].isRebased) {
+      rebaseAdditivePose(
+        pose,
+        reference,
+        layerReference,
+        layer.turns!,
+        stateIndex,
+        isMeshSpace,
+        data.rig.parents,
+        rebaseScratch
+      );
+    }
+    total += weight;
+    if (pose === layer.pose) continue;
+    stateShare[0] = weight / total;
+    blendPoses(layer.pose, pose, stateShare, layer.pose);
+  }
+};
+
 /** Samples a layer's active AnimStates' clips into its pose (the base's morph target weights into
  * the instance's) */
 const sampleLayer = (
@@ -760,34 +831,12 @@ const sampleLayer = (
   layer: AnimLayerInstance,
   isBase: boolean
 ) => {
-  resetPoseAccumulator(acc, data.rig, layer.reference ?? undefined);
-  const { input } = acc;
-  input[POSE_INPUT.IN_PLACE] = instance.inPlace ? 1 : 0;
-  for (let k = 0; k < layer.activeCount; k++) {
-    const stateIndex = layer.activeStates[k];
-    const state = layer.layer.states[stateIndex];
-    const stateWeight = layer.activeWeights[k];
-    const playbacks = layer.playbacks[stateIndex];
-    const weights = layer.pointWeights[stateIndex];
-    const isClipYaw = state.yaw === ANIM_YAW.CLIP;
-    for (let i = 0; i < playbacks.length; i++) {
-      const playback = playbacks[i];
-      const { values } = playback;
-      syncNumbers[SYNC_NUMBER.PHASE] = layer.activePhases[k];
-      setPlaybackTime(state, playback);
-      const weight = stateWeight * weights[i];
-      if (!(weight > 0)) continue;
-      const bound = playback.bound ?? (playback.bound = getBoundClip(playback, data));
-      input[POSE_INPUT.TIME] = bound.start + values[PLAYBACK.TIME];
-      input[POSE_INPUT.WEIGHT] = weight;
-      // A CLIP AnimState's turn is the drift's
-      if (isClipYaw) {
-        readPlaybackYaw(playback);
-        input[POSE_INPUT.YAW] = rootValue[0];
-      } else input[POSE_INPUT.YAW] = 0;
-      accumulateClip(acc, bound);
-    }
+  if (layer.layer.hasRebase && isRebasing(layer)) {
+    sampleRebasedLayer(data, instance, layer);
+    return;
   }
+  resetPoseAccumulator(acc, data.rig, layer.reference ?? undefined);
+  for (let k = 0; k < layer.activeCount; k++) accumulateState(data, instance, layer, k, false);
   resolvePose(acc, layer.pose, isBase ? data.morphWeights : instance.morphScratch);
 };
 
@@ -971,6 +1020,9 @@ const setClipSet: AnimGraphRuntime['setClipSet'] = (data, name, set, blend) => {
       ? getReferencePlayback(build, slots, layer.layer, l)
       : undefined
   );
+  const stateReferences = layers.map((layer, l) =>
+    getStateReferencePlaybacks(build, slots, layer.layer, l)
+  );
   if (build.problems.size) return [...build.problems].join('; ');
   warnBuild(build);
 
@@ -1004,6 +1056,13 @@ const setClipSet: AnimGraphRuntime['setClipSet'] = (data, name, set, blend) => {
     if (reference && layer.reference) {
       sampleReferencePose(data, reference, layer.layer.referenceTime, layer.reference);
     }
+    layer.stateReferences = sampleStateReferences(
+      data,
+      layer.layer,
+      variants[l],
+      stateReferences[l],
+      layer.stateReferences
+    );
   });
   data.player.dirty = true;
   return null;

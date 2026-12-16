@@ -50,6 +50,8 @@ export type AnimationLayerView = {
   inertiaLeft: number;
   /** A `FROZEN` switch's held pose's weight, 0 for none */
   frozenWeight: number;
+  /** The current AnimState's difference's turn, radians (an additive layer's; 0 for none) */
+  turn: number;
   isHeld: boolean;
   lastRow: number;
   /** The last marker of the current AnimState's sync group passed (`markerNames`' index), -1 */
@@ -108,6 +110,7 @@ const createLayerView = (layer: AnimLayerInstance): AnimationLayerView => {
     fadeRate: 0,
     inertiaLeft: 0,
     frozenWeight: 0,
+    turn: 0,
     isHeld: false,
     lastRow: -1,
     syncMarker: -1,
@@ -165,6 +168,7 @@ const readLayer = (
     ? Math.max(0, input[INERTIA_INPUT.END] - input[INERTIA_INPUT.ELAPSED])
     : 0;
   view.frozenWeight = values[LAYER_VALUE.FROZEN_WEIGHT];
+  view.turn = layer.turns?.[layer.activeStates[layer.activeCount - 1]] ?? 0;
   view.isHeld = values[LAYER_VALUE.HELD] > 0;
   view.lastRow = layer.lastRow;
   view.syncMarker = getSyncMarker(layer, graph.graph.syncGroups);
@@ -230,15 +234,16 @@ export const formatStateName = (layer: CompiledAnimLayer, state: number) => {
   return part ? `${name} · ${part}` : name;
 };
 
-/** The layer's current AnimState, the action it plays (`actions`, the graph's) and whether the
- * debugger holds it ("pistolFire · action fire · held") */
+/** The layer's current AnimState, the action it plays (`actions`, the graph's), an additive one's
+ * turn and whether the debugger holds it ("hitChest · action hit · turned 90.0° left · held") */
 export const formatCurrentState = (view: AnimationLayerView, actions: readonly string[] = []) => {
   const top = view.count - 1;
   if (top < 0) return '–';
   const action = view.layer.states[view.states[top]].action;
   const played = action >= 0 ? ` · action ${actions[action]}` : '';
   const held = view.isHeld ? ' · held' : '';
-  return `${formatStateName(view.layer, view.states[top])}${played}${held}`;
+  const turned = view.turn ? ` · turned ${formatTurn(view.turn)}` : '';
+  return `${formatStateName(view.layer, view.states[top])}${played}${turned}${held}`;
 };
 
 /** The current AnimState's time and phase ("1.25 s · phase 0.42") */

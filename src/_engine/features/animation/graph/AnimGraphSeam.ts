@@ -147,6 +147,13 @@ export type AnimLayerInstance = {
   /** An additive layer's reference pose (the rig's rest pose, or a clip's: sampled again in place
    * when a clip set changes its slot), null otherwise. */
   readonly reference: Float32Array | null;
+  /** Per AnimState, the reference it names (the rest pose or a slot's; null for its layer's, or
+   * its own clip's, which its playback has), null for a layer whose AnimStates name none and turn
+   * none. */
+  stateReferences: readonly (Float32Array | null)[] | null;
+  /** Per AnimState, its difference's turn as read at its last fresh entry (radians), null with
+   * `stateReferences`. */
+  readonly turns: Float64Array | null;
   /** Its resolved pose: the instance's own `pose` for the base layer. */
   readonly pose: Float32Array;
   /** The active AnimStates, oldest first, the last the current: each one's index, weight and
