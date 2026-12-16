@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md (the graph it adds layers to; one branch), _DONE_p384_animation-graph.md (Body layers, Bone masks, Clip sets, additive layers), _DONE_p381_animation-test-assets-and-rig-standard.md (the library's gun, carry and interact clips), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (aim IK and hand IK on weapons)
@@ -1181,7 +1181,7 @@ As built (section 4, 2026-12-15):
   chest's origin misses by 22-26 cm), blend axes taking expressions, and `readme.md`'s Animation
   feature line the aim.
 
-### Phase 4: Actions
+### Phase 4: Actions — done
 
 Fire, reload, pick up and put down (the carries' way in and out), interact, throw, emotes; the
 action request API and its events (an `animation.action` channel: start, end, cut, refused; U6,
@@ -1574,6 +1574,40 @@ As built (section 4, 2026-12-16):
   description; `scenes.config.ts`' variant with its reason.
 - **For section 5:** the gym's and the Character example's debugger shots change with `gesture
   off`; the look scripts are `.cache/look/p386p4s4.mts` and `p386p4s4aim.mts`.
+
+As built (section 5, 2026-12-16):
+
+- **`yarn test`:** 719 files pass (7260 tests, 1 skipped); `tsc` (both), lint and
+  `buildHumanoidLocomotion.ts --check` clean.
+- **`yarn verify:scenes --only thirdPersonGymScene,exampleCharacter`:** all 13 runs pass: the probe
+  hashes, the character path hashes (the gym's `20deb1d7`, the example's `48892fe7`, as after Phase
+  3), the snapshots and the system orders. With nothing requested the actions change no pose. **The
+  gym's debugger run passed too, where a failed Animation tab shot was expected:** `gesture off` is
+  on its one line, but changes 0.024 % of the shot, under the debugger shots' 0.1 %. Its Events tab
+  changed too (section 1's `animation.action` row, 0.096 %: just under). Compared by hand and
+  recorded (`--config debugger --update`). The Character example has no debugger configuration.
+- **`yarn verify:baselines` found the actions' code in the wrong chunk, fixed here:** the evaluator
+  imported `AnimActions.ts`, which imports `SyncGroups.ts` and through it `SyncMarkers.ts`, so all
+  three moved into `AnimationEvaluate.js` (6.8 → 8.9 kB gzip), which an app that only plays clips
+  loads. `beginActionFrame` and `emitActionEvents` are now on the graph runtime's seam
+  (`AnimGraphRuntime` in `AnimGraphSeam.ts`), which the evaluator calls when a graph's runtime is
+  loaded, so the actions stay in the graph's lazy chunk and `AnimationEvaluate.js` is back to its
+  baseline (+26 B). No behaviour changes: the gym, the example and the showcase's `locomotion`,
+  `locomotionArmed`, `locomotionActions` and `graph` variants ran again after it, 33 runs, all
+  passing (`locomotionActions`' label shows the `throw START` event).
+- **The baselines recorded** (`--update`): `AnimGraphRuntime.js` 33.2 → 34.0 kB gzip (the actions),
+  `AnimGraphApi.js` 2.2 → 2.3 kB (`requestAnimationAction`), `animationShowcase.js` 11.4 → 13.4 kB
+  (section 4's items and action clock), the main chunk's app data +1.6 kB (section 3's question: the
+  toolkit graph's and the sets' new JSON, +19 kB minified); the API's additions section 1's
+  (`aekasha/animation`: `requestAnimationAction`, `RequestAnimationActionOptions`,
+  `AnimationActionEvent`); the docs 100 %; both embeds unchanged; no debug code in any build.
+- **Docs:** the Animation CLAUDE.md's toolkit graph line (the six layers' order once, the aim no
+  longer called the last, `aimOn` in the guns' shots and reloads, the `RIFLE` stance's five slots),
+  its Actions bullet (the seam) and the locomotion row (section 4's barrel measures with the
+  actions). `readme.md` doesn't name the aim or the actions yet (Phase 6).
+- **For Phase 5:** a new layer or AnimState shows in the debugger's Animation tab shots, and may
+  pass unseen under the 0.1 %: compare the gym's by eye. The graph's JSON is in the first download
+  (`appData`), so each AnimState added there costs bytes before the first frame.
 
 ### Phase 5: Hits and breathing
 

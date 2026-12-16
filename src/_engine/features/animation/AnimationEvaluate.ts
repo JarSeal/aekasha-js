@@ -40,7 +40,6 @@ import {
 import type { TransferableClip } from './AnimationGLTF';
 import { bindClip, type BoundClip } from './ClipBinding';
 import { readClipBuffer } from './ClipFormat';
-import { beginActionFrame, emitActionEvents } from './graph/AnimActions';
 import { getAnimGraphRuntime } from './graph/AnimGraphSeam';
 import { computeRigWorldMatrices, multiplyMatrices } from './RigMatrices';
 import {
@@ -621,7 +620,8 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
   const frameDelta = getAnimationClock(world).delta;
   const isListening = hasAnimationClipListeners();
   const isNotifying = hasAnimationNotifyListeners();
-  beginActionFrame();
+  const graphRuntime = getAnimGraphRuntime();
+  graphRuntime?.beginActionFrame();
   for (let i = 0; i < data.length; i++) {
     const instance = data[i];
     if (instance.presentation?.dirty) writePresentation(instance, world);
@@ -660,7 +660,7 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
   if (notifyCount) emitNotifies();
   // A graph's actions (p386 U19): after the notifies, so an action's last notify comes before its
   // end
-  emitActionEvents();
+  graphRuntime?.emitActionEvents();
 };
 
 /**

@@ -59,7 +59,13 @@ import {
   resolvePose,
 } from '../PoseBlend';
 import type * as THREE from 'three/webgpu';
-import { noteLayerSwitch, resolveActionRequests, setRequestTriggers } from './AnimActions';
+import {
+  beginActionFrame,
+  emitActionEvents,
+  noteLayerSwitch,
+  resolveActionRequests,
+  setRequestTriggers,
+} from './AnimActions';
 import { evaluateAnimValue, evaluateCondition } from './AnimCondition';
 import {
   ANIM_MOTION,
@@ -1023,4 +1029,11 @@ const forceState: AnimGraphRuntime['forceState'] = (data, layerIndex, stateIndex
  * The graph runtime `setAnimationGraphAsync` sets.
  * @internal
  */
-export const animGraphRuntime: AnimGraphRuntime = { attach, evaluate, setClipSet, forceState };
+export const animGraphRuntime: AnimGraphRuntime = {
+  attach,
+  evaluate,
+  setClipSet,
+  forceState,
+  beginActionFrame,
+  emitActionEvents,
+};

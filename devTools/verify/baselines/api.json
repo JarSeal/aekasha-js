@@ -494,6 +494,7 @@
       "untrackBoneSocket": "Variable"
     },
     "src/_engine/features/animation/AnimationTypes.ts": {
+      "AnimationActionEvent": "TypeAlias",
       "AnimationClipEvent": "TypeAlias",
       "AnimationClipRef": "TypeAlias",
       "AnimationData": "TypeAlias",
@@ -540,6 +541,14 @@
       "readClipDuration": "Function",
       "writeClipBuffer": "Function"
     },
+    "src/_engine/features/animation/graph/AnimActions.ts": {
+      "ACTION_EVENT": "Variable",
+      "beginActionFrame": "Function",
+      "emitActionEvents": "Function",
+      "noteLayerSwitch": "Function",
+      "resolveActionRequests": "Function",
+      "setRequestTriggers": "Function"
+    },
     "src/_engine/features/animation/graph/AnimCondition.ts": {
       "ANIM_CONDITION_FUNCTIONS": "Variable",
       "AnimConditionBinaryOp": "TypeAlias",
@@ -568,6 +577,8 @@
       "getAnimTilt": "Function",
       "getAnimYawDrift": "Function",
       "getSceneAnimGraph": "Function",
+      "requestAnimationAction": "Function",
+      "RequestAnimationActionOptions": "TypeAlias",
       "setAnimationClipSet": "Function",
       "SetAnimationClipSetOptions": "TypeAlias",
       "setAnimationFact": "Function",
@@ -8152,6 +8163,7 @@
       "AnimTransitionKind",
       "AnimVarDef",
       "AnimYawMode",
+      "AnimationActionEvent",
       "AnimationClipEvent",
       "AnimationClipRef",
       "AnimationData",
@@ -8178,6 +8190,7 @@
       "CrossFadeOptions",
       "GetAimAnglesOptions",
       "PlayClipOptions",
+      "RequestAnimationActionOptions",
       "RigSocketDef",
       "SetAnimationClipSetOptions",
       "SetAnimationGraphOptions",
@@ -8206,6 +8219,7 @@
       "pauseAnimation",
       "playClip",
       "registerClipNotifies",
+      "requestAnimationAction",
       "resumeAnimation",
       "setAnimationClipSet",
       "setAnimationFact",

@@ -2,11 +2,13 @@
 // `TRIGGER` Fact, `AnimStateDef.action`); `requestAnimationAction` sets that trigger at the next
 // evaluations until an AnimState naming it starts or its wait runs out; the channel
 // `animation.action` tells each action's `START`, its `END` or `CUT`, and a request's `REFUSED`.
-// Import-free: the runtime's switches note each layer's change here (`noteLayerSwitch`), each
-// evaluation sets the waiting requests' triggers (`setRequestTriggers`) and resolves them after its
-// layers (`resolveActionRequests`), and the evaluator tells the frame's queue after its notifies
-// (`emitActionEvents`). The queue's slots are reused and filled only while the channel is heard
-// (p379 E7); the requests resolve either way.
+// The runtime's switches note each layer's change here (`noteLayerSwitch`), each evaluation sets
+// the waiting requests' triggers (`setRequestTriggers`) and resolves them after its layers
+// (`resolveActionRequests`), and the evaluator tells the frame's queue after its notifies
+// (`emitActionEvents`). The evaluator reaches it through the graph runtime's seam, never by import:
+// this stays in the runtime's lazy chunk, so an app without a graph doesn't load it. The queue's
+// slots are reused and filled only while the channel is heard (p379 E7); the requests resolve
+// either way.
 import { emitEvent, getEventChannel, hasEventListeners } from '../../../kernel/events/EventChannel';
 import type { EventChannel } from '../../../kernel/events/EventTypes';
 import type { AnimationActionEvent } from '../AnimationTypes';

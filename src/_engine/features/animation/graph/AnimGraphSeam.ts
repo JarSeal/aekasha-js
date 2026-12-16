@@ -374,6 +374,10 @@ export type AnimGraphRuntime = {
     isListening: boolean,
     isNotifying: boolean
   ) => boolean;
+  /** Reads whether the action events are heard, once a frame before the instances run. */
+  beginActionFrame: () => void;
+  /** Tells the frame's queued action events, after its notifies. */
+  emitActionEvents: () => void;
 };
 
 let runtime: AnimGraphRuntime | null = null;
