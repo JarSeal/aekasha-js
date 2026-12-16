@@ -153,11 +153,14 @@ const profiles: SbpProfile[] = [
     // ground ahead, both sets' crouch slots, `tumbleStart` and every slot's contacts, and the
     // showcase's hill and low roof in its scene data (`app` +2.2 KiB, below) took the initial to
     // 454.3 and `assets/index.js` to 449.6 KiB: 454 → 456 and 449 → 451 KiB (at least 1 KiB over
-    // each)
+    // each). p386: the toolkit graph's upper body (its stances, aim, actions, hits and breath), its
+    // sets' 40 new slots and six stance sets, the rigs' sockets and the `exampleArmedCharacter`
+    // scene (`app` +4.2 KiB, below) took the initial to 458.3 and `assets/index.js` to 453.7 KiB:
+    // 456 → 460 and 451 → 455 KiB (at least 1 KiB over each)
     budgets: {
-      initial: 456 * KIB,
+      initial: 460 * KIB,
       chunks: {
-        'assets/index.js': 451 * KIB,
+        'assets/index.js': 455 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -311,8 +314,11 @@ const profiles: SbpProfile[] = [
         // air, landings, slides, tumble and get-ups, both sets' 11 new slots, and the showcase's
         // ledges and ramps. p385 Phase 4: 48 → 50 KiB (49.1 KiB): the toolkit graph's crouch,
         // ground and ground-ahead AnimStates and rows, both sets' crouch slots, `tumbleStart` and
-        // every slot's contacts, and the showcase's hill and low roof
-        app: 50 * KIB,
+        // every slot's contacts, and the showcase's hill and low roof. p386: 50 → 54 KiB (52.8 KiB):
+        // the toolkit graph's six upper layers and full-body actions, both sets' 40 new slots, the
+        // six stance sets, the rigs' sockets, the showcase's items and the `exampleArmedCharacter`
+        // scene
+        app: 54 * KIB,
         toolkit: 7 * KIB,
       },
       modules: {

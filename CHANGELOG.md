@@ -130,7 +130,7 @@ Over the legs, the same graph's upper body does its own work, with no clip made 
 
 **Changed**
 
-- SBP budgets: the initial 448 → 456 KiB, `assets/index.js` 443 → 451 KiB and `app` 42 → 50 KiB (the toolkit graph, its two sets and the showcase's row in the scenes' data; with each graph and set in the data once, the initial is 453.7 KiB).
+- SBP budgets: the initial 448 → 460 KiB (now 458.3), `assets/index.js` 443 → 455 KiB and `app` 42 → 54 KiB: the toolkit graph, its eight clip sets, the showcase's row and the new example are in the scenes' data, which the first download carries.
 - The bundle, API and docs baselines are recorded again.
 
 ## 2026-12-11 — p379_engine-events (p379 Phases 1-6)

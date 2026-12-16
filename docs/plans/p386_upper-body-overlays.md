@@ -2171,8 +2171,24 @@ As built (section 1, 2026-12-16):
   is in its chain, before `yarn hub:build`). Initial 458.3 KiB against 456, `assets/index.js` 453.7
   against 451, the group `app` 52.8 against 50. Over since Phase 4 section 5 (457.0, 452.3, 51.5), which
   ran `yarn verify:baselines` and not `yarn sbp`. The growth is the gathered data in the first
-  download: the toolkit graph's JSON, its sets and the new scene. Both embeds are within theirs. The
-  budgets aren't changed and the entry's SBP line is still p385's, until the review decides.
+  download: the toolkit graph's JSON, its sets and the new scene. Both embeds are within theirs. **Raised in section 2**
+  (the review's decision): 460, 455 and 54 KiB, the reasons in `sbp.config.ts`, the entry's line with
+  them; `yarn sbp` passes.
+
+As built (section 2, 2026-12-16): where each open item went.
+
+- **`p990_follow-ups-from-done-plans.md`:** the animation data apart from the first download (about 15
+  KiB; in the item on every scene's JSON), the aim's pistol offset in every stance, a character
+  asset's attachments in JSON, a Phrase as an action, an import's empty nodes (the muzzle), the scene
+  panel's URL on a phone, the Device capabilities tab's shot on a busy machine. The leans were there.
+- **p400's prompt** (`docs/templates/todo-plan-prompts.txt`): hand IK's part with p386's figures (the MPFB
+  human's holds, the holster on the move, the rifle stance after U8's gate), the sockets as built, a hit
+  from behind.
+- **p389:** `animationShowcase`'s Hub image (U34), and the aim's offset before guide 4. **p388** had the
+  masked layers' sampling already (Phase 5 section 4).
+- **Issues:** i045 was filed in Phase 6; `i195` gets `BrowserBehavior.ts`' six warnings.
+- **Not follow-ups, decided here:** a notify told by both layers of one clip (Phase 4 section 3), the
+  gun thrown off by a hit (U29), a hit turning with its body (Phase 5 section 3).
 
 ## Open questions
 
