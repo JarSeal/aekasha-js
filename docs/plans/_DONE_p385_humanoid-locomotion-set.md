@@ -1,7 +1,7 @@
 Status: implemented (Phases 1-7)
 Category: Animation, Characters
 Epic: p380_animation-epic.md
-Blocks: p386_upper-body-overlays.md (shares its branch and graph)
+Blocks: _DONE_p386_upper-body-overlays.md (shares its branch and graph)
 Related: _DONE_p384_animation-graph.md (the graph, the facts), `src/_engine/features/character/CLAUDE.md` (the locomotion state, the dynamic controller, the crouch: `getCrouchPose`, `crouchBlend`; the floor ray in `probes`), `src/app/shared/characterVisual.ts` (the capsule visual's crouch pivot), `src/app/scenes/thirdPersonGymScene/` (the gym), `devTools/verify/CLAUDE.md` (the character path hashes), _DONE_p379_engine-events.md (`animation.notify` with its `bone`, which footstep sounds and decals hear), `devTools/animation/findSyncMarkers.ts` (the markers and the foot notifies), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (full foot placement)
 
 # The Humanoid Locomotion Set

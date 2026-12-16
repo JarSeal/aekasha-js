@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-6 implemented
+Status: implemented (Phases 1-7)
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md (the graph it adds layers to; one branch), _DONE_p384_animation-graph.md (Body layers, Bone masks, Clip sets, additive layers), _DONE_p381_animation-test-assets-and-rig-standard.md (the library's gun, carry and interact clips), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (aim IK and hand IK on weapons)
@@ -2144,7 +2144,7 @@ As built (section 6, 2026-12-16):
   sections, and the filed i045. The parts' bumps stay p385's minors unless the diff against `main` says
   otherwise.
 
-### Phase 7: Versions
+### Phase 7: Versions — done
 
 Shares p385's `CHANGELOG.md` entry (`2026-12-15 — p385-p386_locomotion-and-upper-body`): its
 phases into the heading, its parts into the sections, the date at the PR. No second bump unless a
@@ -2189,6 +2189,15 @@ As built (section 2, 2026-12-16): where each open item went.
 - **Issues:** i045 was filed in Phase 6; `i195` gets `BrowserBehavior.ts`' six warnings.
 - **Not follow-ups, decided here:** a notify told by both layers of one clip (Phase 4 section 3), the
   gun thrown off by a hit (U29), a hit turning with its body (Phase 5 section 3).
+
+As built (section 3, 2026-12-16):
+
+- **The references:** p380 (its `Blocks`, the gap clips' row, the clip list's leans and rifle), p384, p385,
+  and p389, which waits on p383 alone now. The root CLAUDE.md's map names the animation file's bone
+  sockets, additive AnimStates and actions; the nested file, `readme.md` and the Hub were current from
+  Phases 1-6.
+- **Time for the PR:** `p385-p386_locomotion-and-upper-body` into `main` (p380's Branches and PRs), opened
+  when asked.
 
 ## Open questions
 

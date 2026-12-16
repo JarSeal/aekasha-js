@@ -1,6 +1,6 @@
 Status: draft | not-implemented (an epic: p379, p381-p389)
 Category: Animation, Characters
-Blocks: _DONE_p379_engine-events.md, _DONE_p381_animation-test-assets-and-rig-standard.md, _DONE_p382_skinned-import-and-pose-evaluator.md, p383_animation-editor-view.md, _DONE_p384_animation-graph.md, _DONE_p385_humanoid-locomotion-set.md, p386_upper-body-overlays.md, p387_animation-graph-editing.md, p388_animation-lod-and-performance.md, p389_animation-showcase-and-handbook.md
+Blocks: _DONE_p379_engine-events.md, _DONE_p381_animation-test-assets-and-rig-standard.md, _DONE_p382_skinned-import-and-pose-evaluator.md, p383_animation-editor-view.md, _DONE_p384_animation-graph.md, _DONE_p385_humanoid-locomotion-set.md, _DONE_p386_upper-body-overlays.md, p387_animation-graph-editing.md, p388_animation-lod-and-performance.md, p389_animation-showcase-and-handbook.md
 Related: `src/_engine/features/character/CLAUDE.md` (the actor, controller and brain contracts, the locomotion state, the Character state window), p420_npc-simulation-tiers.md (The gameplay contracts: C6, which this epic decides; animation cost per tier), p421_kinematic-character-controller.md (reports the same locomotion state and facts, D7), p424_ai-brains-and-navigation.md (behaviour trees belong there, not here), p510_headless-simulation-runtime.md (The multiplayer path: root motion and a server without three, D8), `src/_engine/kernel/assets/` (the glTF import in the assets worker), `devTools/assetPipeline/CLAUDE.md` (what the encoder does to a skinned GLB), `src/_engine/debug/editors/CLAUDE.md` and `src/_engine/kernel/render/CLAUDE.md`'s Views (the material editor, the model for p383's view), `src/_engine/ui/CLAUDE.md` (the kit p383 and p387 add components to), `.claude/skills/blender-assets/SKILL.md` (the Blender side of p381), `docs/issues/i140_three-animation-classes-in-builds-without-models.md`, the IK epic prompt in `docs/templates/todo-plan-prompts.txt` (p400: IK, foot placement, look-at, ragdoll)
 
 # Animation — Epic
@@ -133,10 +133,12 @@ p386 the upper body; p381 sources or makes the clips.
   never holds the character up: any recovery time is the controller's config.
 - **Fall, slide, tumble:** fall loop; slide start, loop and end; a tumble loop; get up from front
   and back (`GET_UP` is a locomotion state).
-- **Lean:** additive leans from acceleration and turn rate, and on slopes.
+- **Lean:** additive leans from acceleration and turn rate, and on slopes. (Not built: p386 found the
+  library's leans are a tilt of the whole figure, so they're in `p990_follow-ups-from-done-plans.md`.)
 - **Upper body** (p386): aim offsets (a grid of poses over yaw and pitch), pistol (one hand) and
   rifle (two hands) idle, aim, fire, reload, equip and unequip; carry with one hand and two;
-  interact and pick up; throw; directional hit reactions (additive); emotes.
+  interact and pick up; throw; directional hit reactions (additive); emotes. (Built without the rifle:
+  no CC0 source holds up before hand IK, p400; the graph has its slots for an app's clips.)
 - **Later** (not in this epic): death (with ragdoll, p400), swim, climb, ladders, vaults and ledges
   (with the kinematic controller, p421).
 
@@ -158,7 +160,7 @@ raw files redistributed, which a template repo does. A developer can still use M
 | Tentacle creature | Built in Blender: smooth weights along a bone chain, plus a morph target (a pulse) | Soft deformation; morph targets with skinning |
 | A hinged chest | Built in Blender: node (object transform) animation, no skin | Prop animation; a kinematic collider following it |
 | A quadruped (optional) | Quaternius' CC0 animated animals | The graph isn't humanoid-only |
-| Gap clips | Keyframed in Blender by script, **test quality**, beside the library | What the library lacks: 23 movement clips (walk and jog starts and stops, a jog pivot, crouch turns, a running take-off, a tumble loop, getting up from the front; p381 Phase 5); the upper-body gaps wait for p386 |
+| Gap clips | Keyframed in Blender by script, **test quality**, beside the library | What the library lacks: 23 movement clips (walk and jog starts and stops, a jog pivot, crouch turns, a running take-off, a tumble loop, getting up from the front; p381 Phase 5); and p386's seven for the upper body (the pistol's draw and holster, a carry idle, the carries' pick-ups and put-downs) |
 
 ## Decisions
 
