@@ -118,11 +118,18 @@ describe("the humanoid locomotion graph's clip sets", () => {
       compiled.layers
         .filter(({ name }) => name === 'upper' || name === 'upperOneHand' || name === 'aim')
         .flatMap(({ states, referenceSlot }) => [
+          ...states.flatMap((state) =>
+            state.referenceSlot >= 0 ? [compiled.slots[state.referenceSlot]] : []
+          ),
           ...states.flatMap(({ slots }) => Array.from(slots, (slot) => compiled.slots[slot])),
           ...(referenceSlot >= 0 ? [compiled.slots[referenceSlot]] : []),
         ])
     );
     expect(upperSlots).toContain('pistolAimNeutral');
+    // An app's rifle set's to fill (p386 U32)
+    for (const slot of ['rifleAimUp', 'rifleAimNeutral', 'rifleAimDown']) {
+      expect(upperSlots).toContain(slot);
+    }
     // A carry's pick-up and put-down play one clip on the base and the stance's layer (p386 U23)
     const stanceSlots = new Set([
       ...upperSlots,
@@ -169,6 +176,15 @@ describe("the humanoid locomotion graph's clip sets", () => {
       },
       // Its notifies are the showcase's code registration's
       dance: 'Dance_Loop',
+    });
+    // So are the hits and the breath (p386 U29, U30)
+    expect(base).toMatchObject({
+      hitChest: 'Hit_Chest',
+      hitHead: 'Hit_Head',
+      hitStomach: 'Hit_Stomach',
+      hitShoulderLeft: 'Hit_Shoulder_L',
+      hitShoulderRight: 'Hit_Shoulder_R',
+      breathHeavy: 'Idle_Tired_Loop',
     });
 
     const sets = Object.fromEntries(

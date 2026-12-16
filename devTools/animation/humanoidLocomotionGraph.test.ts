@@ -8,6 +8,7 @@ import {
 import {
   ANIM_DISTANCE,
   ANIM_HEIGHT,
+  ANIM_REFERENCE,
   ANIM_TILT,
   ANIM_YAW,
   compileAnimGraph,
@@ -21,9 +22,8 @@ import { HUMANOID_LOCOMOTION_DIR } from './buildHumanoidLocomotion';
 // place, Phase 3 (L22, L28): its air, landings, slide, tumble and get-ups, and Phase 4 (L30, L31,
 // L37): its crouch and the ground ahead; p386 Phase 1 (U2, U4, U5): its upper layer, and Phase 2
 // (U9, U10): the stances' machine and the one-hand carry's layer, Phase 3 (U13-U15): the aim
-// layer and the AIM_YAW, and Phase 4 (U17, U21-U24): the actions and the gesture layer; its
-// compiled rows
-// and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
+// layer and the AIM_YAW, Phase 4 (U17, U21-U24): the actions and the gesture layer, and Phase 5
+// (U29-U32): the hits, the breath and the rifle's aim; its compiled rows and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
 // checks the graph's data says what the plan decided)
 
 const definition = JSON.parse(
@@ -37,6 +37,8 @@ const upper = layerOf('upper');
 const oneHand = layerOf('upperOneHand');
 const aim = layerOf('aim');
 const gesture = layerOf('gesture');
+const breath = layerOf('breath');
+const hit = layerOf('hit');
 const modifierOf = (type: string) => graph.modifiers.find(({ typeName }) => typeName === type)!;
 const stack = new Float64Array(graph.stackSize);
 
@@ -442,6 +444,8 @@ describe('the humanoid locomotion graph', () => {
       'upperOneHand',
       'aim',
       'gesture',
+      'breath',
+      'hit',
     ]);
     expect(upper).toMatchObject({ maskName: 'upperBody', isMeshSpace: true, isAdditive: false });
     expect(oneHand).toMatchObject({
@@ -634,9 +638,29 @@ describe('the humanoid locomotion graph', () => {
       // Both held at their first frame: a set without the poses (the base's idles) adds nothing
       expect([off.speed, pistolAim.speed]).toEqual([0, 0]);
       expect(fireAt('off', { stance: 'PISTOL' }, 0.5, aim)).toBe('pistolAim');
-      expect(fireAt('off', { stance: 'RIFLE' }, 0.5, aim)).toBeNull();
       expect(fireAt('pistolAim', { stance: 'PISTOL' }, 0.5, aim)).toBeNull();
       expect(fireAt('pistolAim', { stance: 'CARRY' }, 0.5, aim)).toBe('off');
+    });
+
+    it("blends an app's rifle poses against their own neutral (U32)", () => {
+      const rifleAim = aim.states.find(({ name }) => name === 'rifleAim')!;
+      expect(Array.from(rifleAim.slots, (slot) => graph.slots[slot])).toEqual([
+        'rifleAimDown',
+        'rifleAimNeutral',
+        'rifleAimUp',
+      ]);
+      expect(Array.from(rifleAim.blend1D!.ats)).toEqual([-1.571, 0, 1.571]);
+      expect(rifleAim).toMatchObject({
+        speed: 0,
+        reference: ANIM_REFERENCE.SLOT,
+        referenceTime: 0,
+        turn: 0,
+        turnSlot: -1,
+      });
+      expect(graph.slots[rifleAim.referenceSlot]).toBe('rifleAimNeutral');
+      expect(fireAt('off', { stance: 'RIFLE' }, 0.5, aim)).toBe('rifleAim');
+      expect(fireAt('rifleAim', { stance: 'RIFLE' }, 0.5, aim)).toBeNull();
+      expect(fireAt('rifleAim', { stance: 'UNARMED' }, 0.5, aim)).toBe('off');
     });
 
     it('is on in a stance’s idle (aimOn), off in its draw and holster and the full-body AnimStates', () => {
@@ -712,6 +736,13 @@ describe('the humanoid locomotion graph', () => {
           putDownCarry: ['base carryPutDown'],
           pickUpCarryOneHand: ['base carryOneHandPickUp'],
           putDownCarryOneHand: ['base carryOneHandPutDown'],
+          hit: [
+            'hit hitHead',
+            'hit hitStomach',
+            'hit hitShoulderLeft',
+            'hit hitShoulderRight',
+            'hit hitChest',
+          ],
         }
       );
       expect(definition.facts!.stopAction).toEqual({ type: 'TRIGGER' });
@@ -724,7 +755,7 @@ describe('the humanoid locomotion graph', () => {
       }
     });
 
-    it('plays a gesture on the neck and the left arm in MESH, last, eased, off in the full-body AnimStates', () => {
+    it('plays a gesture on the neck and the left arm in MESH, eased, off in the full-body AnimStates', () => {
       expect(gesture).toMatchObject({ maskName: 'gesture', isMeshSpace: true, isAdditive: false });
       expect(gesture.weightRate).toBe(5);
       expect(gesture.mask).toEqual([
@@ -949,6 +980,124 @@ describe('the humanoid locomotion graph', () => {
         expect(one('holstered', { stance: 'CARRY_ONE_HAND' })).toBe('carryOneHandIdle');
         expect(one('holstered', { stance: 'CARRY_ONE_HAND', bodyAction: true })).toBeNull();
       });
+    });
+  });
+
+  // p386 U29-U31
+  describe('the hits and the breath', () => {
+    const HITS = ['hitHead', 'hitStomach', 'hitShoulderLeft', 'hitShoulderRight', 'hitChest'];
+    const DEGREES = Math.PI / 180;
+    /** Where a hit from `degrees` (positive left) at an area goes from an AnimState */
+    const from = (state: string, hitArea: string, degrees: number, set: Values = {}) =>
+      fireAt(state, { hit: true, hitArea, hitYaw: degrees * DEGREES, ...set }, 0.5, hit);
+
+    it('go over everything in MESH, on the spine, the neck and the head alone', () => {
+      for (const layer of [breath, hit]) {
+        expect(layer).toMatchObject({ maskName: 'torso', isMeshSpace: true, isAdditive: true });
+        expect(layer.mask).toEqual([
+          { role: 'SPINE_1', weight: 1 },
+          { role: 'LEFT_SHOULDER', weight: 0 },
+          { role: 'RIGHT_SHOULDER', weight: 0 },
+        ]);
+      }
+      for (const [rig, roles] of RIG_ROLES) {
+        for (const { role } of hit.mask!) expect(roles[role!], `${rig} ${role}`).toBeTruthy();
+      }
+    });
+
+    it('are off by default: nothing hit, no exertion', () => {
+      expect(weightOf(hit, {})).toBe(0);
+      expect(weightOf(breath, {})).toBe(0);
+      expect(hit.states[hit.entry].name).toBe('none');
+      expect(definition.facts!.hitStrength).toEqual({ type: 'NUMBER', default: 1 });
+    });
+
+    it('breathes by the exertion, less while a gun aims, not in the full-body AnimStates', () => {
+      expect(weightOf(breath, { exertion: 0.5 })).toBeCloseTo(0.5);
+      expect(weightOf(breath, { exertion: 1, aimOn: true })).toBeCloseTo(0.4);
+      expect(weightOf(breath, { exertion: 1, fullBody: true })).toBe(0);
+      expect(breath.weightRate).toBe(2);
+      // About the middle of its swing, not its first frame
+      expect(graph.slots[breath.referenceSlot]).toBe('breathHeavy');
+      expect(breath.referenceTime).toBe(0.95);
+      const speed = graph.expressions.find(({ slot }) => slot === breath.states[0].speedSlot)!;
+      evaluateAnimValue(speed.program, valuesOf({ exertion: 1 }), stack);
+      expect(stack[0]).toBeCloseTo(1.4);
+    });
+
+    it("plays each hit once from its own clip's end, the action hit, eased in", () => {
+      expect(hit.weightRate).toBeCloseTo(1 / 0.06);
+      expect(hit.states.map(({ name }) => name)).toEqual(['none', ...HITS]);
+      for (const name of HITS) {
+        const state = hit.states.find((s) => s.name === name)!;
+        expect(state, name).toMatchObject({ loop: 'ONCE', reference: ANIM_REFERENCE.END });
+        expect(graph.slots[state.slots[0]]).toBe(name);
+        expect(writesVar(hit, name, 'hitOn'), name).toBe(1);
+        expect(fireAt(name, {}, 0.99, hit), name).toBeNull();
+        expect(fireAt(name, {}, 1, hit), name).toBe('none');
+      }
+      expect(writesVar(hit, 'none', 'hitOn')).toBe(0);
+      // Held at its own reference: it adds nothing while the weight eases out after a hit
+      expect(hit.states[0]).toMatchObject({ speed: 0, reference: ANIM_REFERENCE.START });
+      expect(fireAt('none', {}, 1, hit)).toBeNull();
+    });
+
+    it('picks the clip by the area and the direction, from any AnimState and from itself', () => {
+      for (const state of ['none', ...HITS]) {
+        for (const degrees of [0, 90, -90, 180]) {
+          expect(from(state, 'CHEST', degrees)).toBe('hitChest');
+          expect(from(state, 'HEAD', degrees)).toBe('hitHead');
+        }
+        // A stomach's bend is for a hit from ahead
+        expect(from(state, 'STOMACH', 50)).toBe('hitStomach');
+        for (const degrees of [70, 180]) expect(from(state, 'STOMACH', degrees)).toBe('hitChest');
+        // A left shoulder pushed from behind turns the chest as the right one from ahead
+        expect(from(state, 'LEFT_SHOULDER', -50)).toBe('hitShoulderLeft');
+        expect(from(state, 'LEFT_SHOULDER', 90)).toBe('hitChest');
+        expect(from(state, 'LEFT_SHOULDER', 170)).toBe('hitShoulderRight');
+        expect(from(state, 'RIGHT_SHOULDER', 50)).toBe('hitShoulderRight');
+        expect(from(state, 'RIGHT_SHOULDER', -90)).toBe('hitChest');
+        expect(from(state, 'RIGHT_SHOULDER', -170)).toBe('hitShoulderLeft');
+      }
+      // Against the visual: it lags the body by 90°, so a hit ahead of the body is at its right
+      expect(from('none', 'STOMACH', 0, { yawDrift: 90 * DEGREES })).toBe('hitChest');
+      expect(from('none', 'STOMACH', 90, { yawDrift: 90 * DEGREES })).toBe('hitStomach');
+    });
+
+    it('takes a hit in a body action, not in a tumble, a roll, a hard landing or a slide', () => {
+      expect(from('none', 'CHEST', 0, { fullBody: true })).toBeNull();
+      expect(from('none', 'CHEST', 0, { fullBody: true, bodyAction: true })).toBe('hitChest');
+      expect(weightOf(hit, { hitOn: true })).toBe(1);
+      expect(weightOf(hit, { hitOn: true, hitStrength: 0.3 })).toBeCloseTo(0.3);
+      expect(weightOf(hit, { hitOn: true, fullBody: true })).toBe(0);
+      expect(weightOf(hit, { hitOn: true, fullBody: true, bodyAction: true })).toBe(1);
+      expect(fireAt('none', { hitArea: 'HEAD' }, 0.5, hit)).toBeNull();
+    });
+
+    it("turns to the hit's direction, less the visual's lag and the aim's turn", () => {
+      const turnOf = (set: Values) => {
+        const slots = hit.states.slice(1).map(({ turnSlot }) => turnSlot);
+        const results = slots.map((slot) => {
+          const { program } = graph.expressions.find((e) => e.slot === slot)!;
+          evaluateAnimValue(program, valuesOf(set), stack);
+          return stack[0];
+        });
+        expect(new Set(results).size).toBe(1);
+        return results[0];
+      };
+      expect(turnOf({ hitYaw: 1 })).toBeCloseTo(1);
+      expect(turnOf({ hitYaw: 1, yawDrift: 0.4 })).toBeCloseTo(0.6);
+      // An aim at 60° with its gun out: AIM_YAW turns the chest, the hit's lean with it
+      const aimYaw = 60 * DEGREES;
+      expect(turnOf({ hitYaw: 1, aimYaw })).toBeCloseTo(1);
+      expect(turnOf({ hitYaw: 1, aimYaw, aimOn: true })).toBeCloseTo(1 - (aimYaw - 0.115));
+      // The lag is in both: it cancels
+      expect(turnOf({ hitYaw: 1, aimYaw, aimOn: true, yawDrift: 0.4 })).toBeCloseTo(
+        1 - (aimYaw - 0.115)
+      );
+      // Clamped as the AIM_YAW is
+      expect(turnOf({ hitYaw: 0, aimYaw: 3, aimOn: true })).toBeCloseTo(-Math.PI / 2, 3);
+      expect(modifierOf('AIM_YAW').maxAngle).toBeCloseTo(Math.PI / 2);
     });
   });
 

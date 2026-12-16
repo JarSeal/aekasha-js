@@ -1800,6 +1800,40 @@ As built (section 1, 2026-12-16):
 - **Docs:** the Animation CLAUDE.md (the files, the definition, the attach, an Additive AnimStates
   bullet).
 
+As built (section 2, 2026-12-16):
+
+- **The graph** (`humanoidLocomotion.animGraph.json`, by the scratch `p386p5s2Graph.mjs` in the
+  session's scratchpad and prettier) as U29-U32: the Facts `hitYaw`, `hitArea`, `hitStrength`,
+  `exertion` after `aimPitch`, the trigger `hit` before `stopAction`, the Var `hitOn`, the mask
+  `torso`, `rifleAim`, the layers `breath` and `hit` last. 14 actions; the file 88 → 97 kB. Each hit
+  has an any-state row and a row from itself (an any-state row never enters its own AnimState), in
+  the areas' order, one any-state row to `none` at the end.
+- **`none` is held at its own `START`** (speed 0; U29 didn't say): the first run found the chest
+  jumping 21° for a frame as each hit ended, `none`'s idle added against the layer's default
+  reference, the rest pose, while the weight eased out. The trap is in the Animation CLAUDE.md.
+- **The sets** (`buildHumanoidLocomotion.ts`): the library's hits and `breathHeavy` in both
+  libraries' sets, the rifle's three aim poses `Idle_Loop`; the stance sets unchanged.
+- **The measure** (`.cache/runs/hitGraph.scratch.test.ts`, its output `hitGraph.txt`: the real graph,
+  sets and clips on both rigs through `animationSystem` at 60 fps, two instances in step, one hit;
+  over the idle, the pistol aimed 60° left, the crate and a jog; no character, so no drift):
+  - A chest hit from 0°, 90°, 180° and -90° leans the chest away from there to the degree, in every
+    stance and both rigs, the pistol's 60° aim included (the turn's `aimOn` term).
+  - The way in: 0, 8, 16, 22, 25° over the first five frames (the clip's 29° less what the 0.06 s ease
+    loses), the trigger's own frame showing nothing; the largest step in a frame 8° (chest), 14°
+    (shoulder), 16° (stomach), the clips' own.
+  - The peaks: the chest 25°, the head's hit 8° of chest, the stomach 60° at frame 11, the left
+    shoulder 44° of twist from ahead, 30° the other way from behind (`hitShoulderRight`).
+  - The left hand against the right 0.00 cm off, the feet 0.00 cm, and 0.83 s later the pose within
+    0.02° of the one not hit.
+- **Tests:** `humanoidLocomotionGraph.test.ts` (the eight layers; `rifleAim`; `torso` on the three
+  rigs; off at the defaults; the breath's weight, reference and speed; each hit's reference, action,
+  Var and end; the area by direction from every AnimState, with a drift; a tumble's refusal and a
+  throw's; the turn with a drift and an aim), `buildHumanoidLocomotion.test.ts` (the rifle's slots,
+  the hits' clips). `--check` and the gather pass.
+- **Docs:** the Animation CLAUDE.md's toolkit graph line, the graph's own description.
+- **For section 3:** a hit during a hit, the drift on a turning body and the breath weren't
+  measured here.
+
 ### Phase 6: Hub
 
 The Animation page's layers section, the Humanoid locomotion section's upper body, a walkthrough

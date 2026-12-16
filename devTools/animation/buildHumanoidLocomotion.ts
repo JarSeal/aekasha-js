@@ -855,6 +855,14 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
   interactLow: { name: 'Chest_Open', notifies: [['lid', 0.5, 'LEFT_HAND']] },
   throw: { name: 'OverhandThrow', notifies: [['release', 0.333, 'RIGHT_HAND']] },
   dance: { name: 'Dance_Loop' },
+  // p386 U29: the hits, each from ahead, starting struck and ending on Idle_Loop's first frame (the
+  // hit layer takes each from its own end); U30: the breath exertion adds, about its 0.95 s
+  hitChest: { name: 'Hit_Chest' },
+  hitHead: { name: 'Hit_Head' },
+  hitStomach: { name: 'Hit_Stomach' },
+  hitShoulderLeft: { name: 'Hit_Shoulder_L' },
+  hitShoulderRight: { name: 'Hit_Shoulder_R' },
+  breathHeavy: { name: 'Idle_Tired_Loop' },
   // p386 U10: the upper layers' slots, a stance's own, filled with the idle for the attach (it
   // needs a clip in every slot): `unarmedIdle` is `holstered`'s, where the layers are at weight 0
   // (never sampled); a stance whose set isn't on plays the idle there (the rifle's until U8's gate)
@@ -873,6 +881,10 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       'pistolAimUp',
       'pistolAimNeutral',
       'pistolAimDown',
+      // p386 U32: the rifle's, for an app's set to fill
+      'rifleAimUp',
+      'rifleAimNeutral',
+      'rifleAimDown',
       // p386 U23, U24: the guns' shot and reload, and the carries' ways in and out, both the
       // stance layer's (`…Equip`, `…Unequip`) and the base's (`…PickUp`, `…PutDown`): without a
       // carry set a pick-up plays the idle on both layers
