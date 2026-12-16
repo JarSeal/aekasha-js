@@ -190,7 +190,9 @@ raw files redistributed, which a template repo does. A developer can still use M
     limbs, fingers), and named Bone masks by role, so graphs and masks work on any rig with the
     roles.
   - `*.clipSet.json`: clips by slot name from imports, each with its metadata (loop, speed, root
-    motion mode, sync markers, notifies, tags) and variants; checked against its rig.
+    motion mode, sync markers, notifies, tags) and variants; checked against its rig. (As built: sync
+    markers, notifies, contacts and the feet's speed; the loop and the root's yaw are an AnimState's,
+    and tags weren't built, p383 V7.)
   - `*.animGraph.json`: Facts, Vars, Body layers and their machines (p384).
   - A character asset gets `animation: { graph, clipSets }`; its rig comes from its visual's
     import.
@@ -246,7 +248,7 @@ raw files redistributed, which a template repo does. A developer can still use M
 | Branch | Plans | Into | PR when |
 |---|---|---|---|
 | `p381-p382_animation-foundation` | p381, p382 | `main` | p382 done (the assets can't be checked without playback) |
-| `p383_animation-editor-view` | p383 | `main` | its Phases 1-6 done; started after p384 (below) |
+| `p383_animation-editor-view` | p383 | `main` | its Phases 1-6 done; next (2026-12-16), then p387, p388, p389 |
 | `p384_animation-graph` | p384 | `main` | done; next after p381-p382 (below) |
 | `p379_engine-events` | p379 | `main` | done; after p384, before p385-p386 (its notifies' `bone` and the footstep notifies go into p385's clip sets) |
 | `p385-p386_locomotion-and-upper-body` | p385, p386 | `main` | p386 done (one toolkit graph) |

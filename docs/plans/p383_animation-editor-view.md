@@ -1,132 +1,307 @@
-Status: draft | not-implemented
+Status: draft | not-implemented (refined 2026-12-16, after p384, p379, p385 and p386)
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
-Blocks: p387_animation-graph-editing.md (the view it adds the editing to)
-Related: _DONE_p384_animation-graph.md (the clip set JSON it saves into; the masks, blend spaces and graph it shows), `src/_engine/debug/editors/CLAUDE.md` (the material editor: `createViewCamera`, `createEditorDrawer`, the selector, undo), `src/_engine/kernel/render/CLAUDE.md`'s Views (`registerView`, the suspended scene), `src/_engine/ui/CLAUDE.md` (the kit; writing a component), `src/_engine/debug/CLAUDE.md` (save sources, debug keys, the test bridge), `hub/CLAUDE.md` (the component library page)
+Blocks: p387_animation-graph-editing.md (the view it adds the editing to), p389_animation-showcase-and-handbook.md (its guides use the editor)
+Related: `src/_engine/features/animation/CLAUDE.md` (the evaluator, the player, the graph, the data assets, the debug tools), `src/_engine/debug/editors/CLAUDE.md` (the material editor: `createViewCamera`, `createEditorDrawer`, the selector, undo), `src/_engine/kernel/render/CLAUDE.md`'s Views (`registerView`, the suspended scene), `src/_engine/ui/CLAUDE.md` (the kit; writing a component), `src/_engine/debug/CLAUDE.md` (save sources, debug keys, the test bridge, entity window sections), `devTools/devFiles/CLAUDE.md` (the writes), `hub/CLAUDE.md` (the component library page), _DONE_p384_animation-graph.md, _DONE_p385_humanoid-locomotion-set.md, _DONE_p386_upper-body-overlays.md
 
 # The Animation Editor View
 
 An editor view, like the material editor, where an animated model's clips are previewed the way
 Mixamo shows them: play, pause, loop, ping-pong, once, reverse, speed, frame step and a scrubbable
-timeline, with the skeleton, the markers and the root motion visible. Later phases show the graph's
-parts (masks, blend spaces, a facts sandbox); editing the graph is p387, and this view is built so
-it slots in.
+timeline, with the skeleton, the markers, the contacts and the root motion visible. Then a clip's
+metadata edited on the timeline and saved, and a whole graph run in a sandbox: its masks, blend
+spaces, Facts, stances and actions. Editing the graph is p387, and this view is built so it slots in.
 
 ## Goal
 
 - An "Animation editor" view, reached like the material editor, with its own camera, stage and
   drawer.
-- A model selector (every import with a skin or clips, every character asset with animation) and a
-  clip list for the selected model's rig.
+- A model selector (every import with a skin or node animation) and a clip list for the selected
+  model: its own clips and those of every library that fits its rig.
 - The transport and a **timeline**, a new UI kit component.
 - The skeleton overlay, a bone tree and picker, root motion in place or travelling.
-- Clip metadata edited and saved: loop, speed, root motion mode, sync markers, notifies, tags
-  (the clip set's fields, p380 D5).
-- After p384: a Bone mask preview, a blend space pad, a facts sandbox driving a whole graph.
+- Clip metadata edited and saved: sync markers, notifies, contacts and the feet's speed (what a
+  clip set's JSON holds, V7).
+- "Open in animation editor" from an animated instance's windows.
+- A Bone mask preview, a blend space pad, and a facts sandbox driving a whole graph, its upper
+  layers, aim and actions too.
 
-## Grounding (2026-12-07)
+## Grounding (2026-12-16)
 
-- **Views** (`kernel/render/Views.ts`, `registerView`, `ViewDef` l.71-110): `id`, `title`, `icon`,
-  `scene`, `getCamera`, optional `getCameraRig`, `onEnter` (async; a failure falls back to the
-  Runtime view), `onExit`, `mainUpdate(delta)` (every frame), `update(delta)` (only while the view
-  plays: F7 and the pause button toggle it), `toggleDrawer`, `debugKeys`. While an editor view is
-  active the scene is suspended: no ECS stages, no scene loopers, no physics, `getElapsedTime()`
-  stands still. So the view evaluates its preview itself (p382's evaluator; p380 D1).
-- **The material editor is the only editor view** (`debug/editors/material/_dbg__MaterialEditor.ts`,
-  its registration l.473-509): a thin `debug/MaterialEditor.ts` with the view id and a register
-  function, called in `Boot.ts`' `bootDebugToolsAsync` before `restoreSavedView`; `createViewCamera`
-  (`_dbg__ViewCamera.ts`, poses per subject with `setPoseKey`); `createEditorDrawer`
-  (`_dbg__EditorDrawer.ts`, tabs as `DebuggerTabDef`s); a card selector at the bottom with a "New"
-  card (`_dbg__MaterialEditorSelector.ts`); undo through `recordOrCoalesceUndoRedoAction`, its
-  entries in the view's own bucket (`__view:<id>`); a save source registered with the view, so its
-  records save without the view being opened (`_dbg__MaterialSave.ts`).
-- **The UI kit has no timeline, playhead or keyframe track** and no node graph. Nearby: the slider
-  and range slider (`forms/Slider.ts`, `forms/RangeSlider.ts`, ticks, `SliderTrack.ts`), the 2D pad,
-  the curve editor (`forms/curve/`), the chart and time series (`data/graphs/`), the tree and the
-  button group's toolbar mode (the transport). A new component follows `ui/CLAUDE.md`'s Writing a
-  component: on `aekasha/ui`, demos on the component library page, `COMPONENT_USES`, tests,
-  `yarn verify:ui`.
-- **Icons:** `playFill`, `pause`, `stop`, `infinity`, `arrowClockwise`, `arrowCounterClockwise`,
-  `cameraReels` exist (`ui/core/icons/SvgIcon.ts`' `BUILT_IN_ICONS`); skip and step, repeat once
-  and ping-pong don't.
-- **Debug keys:** a view's own list through `ViewDef.debugKeys`. Ctrl + 1…9 is the browser's tab
-  switch in a windowed Chromium (the "Start editor view" prompt's note in
-  `docs/templates/todo-plan-prompts.txt`): avoid those chords.
+**Views and the material editor**
+
+- `registerView` (`kernel/render/Views.ts`, `ViewDef`): `id`, `title`, `icon`, `scene`, `getCamera`,
+  `getCameraRig`, `onEnter`, `onExit`, `mainUpdate` (every frame), `update` (only while the view
+  plays: F7), `toggleDrawer`, `debugKeys`. While an editor view is active the scene is suspended: no
+  ECS stage runs in any world, no physics step, and `getElapsedTime()` stands still.
+- The material editor is the only editor view. Reusable as they are: `createViewCamera` (a pose per
+  subject, `setPoseKey`) and `createEditorDrawer` (tabs as debugger tab definitions). Its selector
+  (`_dbg__MaterialEditorSelector.ts`, 489 lines) is written for materials (V10).
+- A view without `debugKeys` has no debug keys. The engine's own lists are in
+  `DefaultDebugKeyBindings.ts`, whose shared entries (the drawer, undo, save, the pause) aren't
+  exported.
+
+**Where a preview instance can live**
+
+- `evaluateAnimation(world, instances)` takes any ECS world and reads its advance from
+  `getAnimationClock(world).delta`; it's reached through `getAnimationRuntime()`, set by the first
+  animated spawn. A world made with `applyGlobalPlugins: false` still runs the component hooks (so
+  its instances are listed and disposed) but none of the features' systems.
+- `spawnImportedAsset` works in the default world only: it hands that one to the instance spawn and
+  looks its pieces, groups and app ids up there (`SpawnImported.ts`), although `createMeshEntity`,
+  `createGroupEntity` and `addToGroupEntity` take a world. With
+  `group: true` it makes no bodies, GPU instances or merges, and its group can stay out of the root
+  scene.
+- **The evaluator's outputs are the page's, not a world's:** clip events, notifies and action events
+  go out on the kernel's channels, so a footstep in the editor would reach the suspended scene's own
+  listeners, with an entity id of another world.
+- **A clip's metadata is the page's too:** `registerClipSetMetadata` keeps the first set's markers,
+  notifies, speed and contacts for a clip until the scene it was registered in exits, and warns on
+  another's. An edited set attached in the editor would be ignored wherever the current scene
+  registered that clip, or would leak into the scene.
+- An import belongs to the scene loading it (`AssetOwners.ts`, `runInAssetOwnerScope`); there is no
+  release for an owner that's neither a scene nor a streaming cell.
+
+**The data**
+
+- Development data (`generatedAppData.json`) has every registry, whatever the scene lists:
+  `importedAssets` with `__animation` (the manifest: nodes, skins, each clip's duration, frame rate
+  and root motion, read without loading the GLB), `clipSets`, `rigs`, `animGraphs`, `characters`,
+  each with its `__sourcePath`.
+- Today: 7 models (`aekashaMannequin`, `ualMannequin`, `mpfbHuman`, with no clips of their own;
+  `horse`, `tentacle`, `roboticArm`, `treasureChest`, with theirs; the chest node-animated, no skin)
+  and 4 libraries without a mesh (`ualHumanoid` 73 clips, `ualHumanoid_gapClips` 31,
+  `mpfbHumanClips` 73, `mpfbHumanGapClips` 31). An import names no material; a character's `visual`
+  does.
+- A clip set's `ClipDef` holds `clip`, `markers`, `notifies`, `speed` and `contacts`. The loop mode,
+  the playback speed and what the root's yaw does are an AnimState's (the graph's); p380 D5's "root
+  motion mode" and "tags" were never built.
+- A clip's metadata is the clip's, not its slot's: 11 of the 187 clips the sets name are in two or
+  more sets, and 10 are in two or more slots of one set.
+- 8 of the 11 clip sets are written by `devTools/animation/buildHumanoidLocomotion.ts` from its
+  table, and its test fails on a JSON that differs (V9).
+
+**What's built already, in the scene**
+
+- p384-p386's debug tools work on live instances: the Animation tab, the skeleton overlay (with
+  sockets), the Animation section (layers, weights, Facts, actions, modifiers), the Transition table
+  window. The overlay draws through `lines()` into the root scene at `DEBUG_DRAW`; the section reads
+  its view from an entity of a world.
+- `CharacterFacts.ts` reads a controller's `state` by its fields' names, and the graph's tests
+  (`RootHeight.test.ts`) already drive it from a stub character.
+
+**The UI kit**
+
+- No timeline, playhead, keyframe track or node graph. Nearby: `SliderTrack.ts`, `PointerDrag.ts`,
+  the range slider, the curve editor (`forms/curve/`), the charts (`data/graphs/`), the tree, the 2D
+  pad and the button group's toolbar mode.
+- Icons: `playFill`, `pause`, `stop`, `infinity`, `bone`, `personRunning` (the Animation tab's)
+  exist; step, skip, repeat once and ping-pong don't. `registerIcon` adds an icon from a debug module,
+  so a new one needn't ship.
+- Debug keys in use: `h i o p §`, F1, F5, F7-F10, Escape, Ctrl/Cmd + Z, S and Enter. Ctrl + 1…9 is
+  the browser's tab switch in a windowed Chromium: avoid it. Space, the arrows, Home and End are free,
+  but a focused kit control uses them itself.
 
 ## Decisions
 
-- **V1. The view evaluates its own preview** with p382's evaluator from `mainUpdate` (its clock the
-  view's, paused with the view's play flag): the same code as in a scene, so what plays here plays
-  there.
-- **V2. The timeline is a general UI kit component** (`createTimeline`): a ruler (seconds or frames),
-  a playhead to drag, a loop range, marker lanes (points and spans, each lane coloured and labelled,
-  draggable when editable), keyboard operable (the APG slider pattern for the playhead), on any time
-  range. Useful later for the sequencer (p426) and particles.
-- **V3. Edits are data edits** to a clip set's or rig's JSON through the dev file server, with undo
-  and a save source, as the material editor's. Nothing is written into a GLB.
-- **V4. A live link from the game, one way:** "Open in animation editor" in the entity windows of
-  an animated instance (the Character state window, the animated instance window: p384's Animation
-  section) opens the view on that instance's model, its current clips and its Facts as the
-  sandbox's start. The scene is suspended meanwhile, so the view shows a copy, never the live one.
-  The button comes through p384's entity window section registry (`registerEntityWindowSection` on
-  `aekasha/debug`, `src/_engine/debug/CLAUDE.md`'s Entity window sections): a section of its own
-  registered by the editor's debug module, `appliesTo` the entity's `ANIMATION`, its order right
-  after the Animation section's (10), so neither the Animation section nor the windows change. A
-  registry section is a folder of its own; if the button belongs inside the Animation section's
-  Playback folder instead, that section grows an extension point then.
+- **V1. The view evaluates its own preview** with p382's evaluator from `mainUpdate`: the same
+  sampling, blending and bone write as in a scene, so what shows here shows there. **In a world of its
+  own** (`animationEditor`, `applyGlobalPlugins: false`), made on enter and deleted on exit, which
+  disposes of every preview entity through the hooks. The preview's root is in the view's private
+  scene.
+- **V2. The timeline is a general UI kit component** (`createTimeline`, `ui/data/timeline/`): a ruler
+  (seconds or frames), a playhead to drag, a loop range, lanes of points and spans (each lane coloured
+  and labelled, draggable when editable), zoom and scroll, keyboard operable (the APG slider pattern
+  for the playhead), on any time range. In `data/` because it's first a display: every lane works
+  read-only. Useful later for the sequencer (p426) and particles.
+- **V3. Edits are data edits** to a clip set's JSON through the dev file server, with undo and a save
+  source, as the material editor's. Nothing is written into a GLB.
+- **V4. A live link from the game, one way:** "Open in animation editor" in the entity windows of an
+  animated instance opens the view on that instance's model, its current clips and, once the sandbox
+  exists, its graph, clip sets and Facts as the sandbox's start. The scene is suspended meanwhile, so
+  the view shows a copy, never the live one. The button is an entity window section of its own
+  (`registerEntityWindowSection`, `appliesTo` the entity's `ANIMATION`, order 11, right after the
+  Animation section's 10), so neither that section nor the windows change.
+- **V5. It's the animation feature's editor:** its code is in `features/animation/debug/editor/`, and
+  the feature's `ctx.onDebug` hook registers the view. Those hooks run before `restoreSavedView`, so a
+  refresh returns to it, and an app without `animation()` has no such view. `debug/editors/` keeps
+  only what every editor shares and still imports no feature code.
+- **V6. The transport owns the clip preview's clock** (a pure module, `_dbg__Transport.ts`, tested
+  without a GPU): the mode, the speed, the loop range and the frame step give a time, written with
+  `setClipTime` into a playback held at speed 0. The player has no loop range, and a crossfade has to
+  scrub backward too, so every position is a function of one time. The graph sandbox instead runs on
+  the evaluator's own advance (the world's animation clock × the transport's speed): a graph can't be
+  scrubbed.
+- **V7. What's edited is what the data holds:** `markers`, `notifies` (name, time, bone or role,
+  `minWeight`), `contacts` (spans per foot) and `speed`. The transport's loop mode and speed and "in
+  place" are preview settings, kept per model and clip in LocalStorage, never saved into a clip set.
+  No new schema fields: a loop mode or a tag nobody reads would be data without a user.
+- **V8. The editor never touches the suspended scene's animation state.** Two small `@internal` seams
+  in shipping code, each a null check when unused (`yarn sbp` measures them):
+  1. *An event sink:* while set, the evaluation gives clip events, notifies and action events to it
+     instead of the channels. The editor sets it around its own evaluation and flashes the timeline
+     from it (Phase 1 the seam, with its test).
+  2. *A clip metadata scope:* the registry of markers, notifies, speed and contacts becomes an object,
+     the page's by default, and an attach may bring its own. The sandbox's is the editor's draft
+     (Phase 5).
+- **V9. The toolkit's clip set JSONs become their own source** (Phase 4, its first section).
+  `buildHumanoidLocomotion.ts` and its table go; its tests stay as checks on the JSONs (the same slots
+  in both libraries, each plant inside a contact of its foot, every slot of the graph filled). Why: 8 of
+  the 11 sets are generated, they hold nearly all the metadata, and their times are what this editor is
+  for; p387 edits their slots next. Read-only sets would leave the editor with the showcase's three.
+  The table's hand-correction notes move into each JSON's `description` where they still matter.
+- **V10. One selector for the editors:** the material selector's shell (the cards toolbar, the filter,
+  the collapse, the height handle, a "New" card) is lifted into
+  `debug/editors/_dbg__EditorSelector.ts`, and the material editor keeps its entries and swatches on
+  top. Its tests move with it; nothing changes for the material editor.
+- **V11. One model at a time.** Comparing two rigs on one clip is done by switching the model, which
+  keeps the clip and the time when the other rig has a clip of that name. Side by side is a follow-up.
+- **V12. A library with no mesh isn't a model.** Its clips are listed under every model whose rig they
+  fit: the share of the library's animated bones found by name in the model, from the manifests, at
+  least 0.8. A library no model fits gets a card of its own and shows as a skeleton only. No new field
+  in the rig JSON.
+- **V13. A model's material:** the first character asset's whose `visual` names the import, else a
+  neutral one with vertex colours when the geometry has them; a select in the Stage tab changes it.
+  The material is the registered one, never a copy to edit (that's the material editor's).
+- **V14. The preview's imports have an owner of their own** (`view:animationEditor`), released on exit;
+  one the current scene holds too stays. Libraries load when a clip of theirs is picked, not with the
+  model.
 
 ## Phases
 
+Each section ends with a stop for review. Run `yarn test` and lint at each, `yarn verify:scenes --only
+animationShowcase` after a change to shipping animation code.
+
 ### Phase 1: The view, the stage, the selector
 
-The thin `debug/AnimationEditor.ts` and its `_dbg__` module (`debug/editors/animation/`), registered
-in `Boot.ts` beside the material editor; the stage (a ground grid, a light rig, the environment, a
-turntable), `createViewCamera` with a pose per model; the model selector (cards with a thumbnail
-from `takeSnapshotAsync`); the clip list. The view's icon (a running figure: `personArmsUp` or a new
-one) and its debug keys.
+Done when a model is picked, a clip plays in a loop on the stage, and leaving the view leaves the
+scene as it was. No timeline yet: play and pause by the view's own (F7).
+
+1. **The seams and the shared parts.** `spawnImportedAsset` takes a `world` in its params
+   (every world lookup in it, the groups' and app ids' too; tests on a second world). The event
+   sink (V8.1). A release for an owner key (V14), from `SceneAssetRelease.ts`' existing parts. The
+   selector's shell lifted (V10). An `@internal` builder of an editor view's shared debug keys in
+   `DefaultDebugKeyBindings.ts`, which the material editor's list then uses.
+2. **The view and the stage.** `_dbg__AnimationEditor.ts` (the view, its registration, V5),
+   `_dbg__AnimationEditorStage.ts` (the private scene, a ground grid in metres, a light rig with a
+   shadow, the environment, a turntable, `createViewCamera` with a pose per model, framed from the
+   model's rest box), `_dbg__AnimationEditorPreview.ts` (the world, the spawn, the evaluation from
+   `mainUpdate`, the dispose; a load token, so the last picked model wins). The icon: a new one, by
+   `registerIcon` (`personRunning` is the Animation tab's).
+3. **The models and the clips.** `_dbg__AnimationEditorAssets.ts` (pure: the models, the libraries'
+   fit, a model's clips grouped by import, its material, from the development data), the selector's
+   cards (initials or the type's icon, then a thumbnail from `takeSnapshotAsync` once the model has
+   loaded, kept for the visit), the drawer with its Clips tab (the kit's list with its filter: name,
+   duration, root speed, badges for the sets that hold its metadata) and Stage tab. The selection, the
+   drawer and the preview settings saved in `AEK_debugAnimEditor`.
+4. **The checks.** The test bridge's `openAnimationEditor({ model?, clip? })` as
+   `openMaterialEditor`; a pass over all 7 models and a clip from each of the 4 libraries on WebGPU and
+   WebGL2; entering and leaving ten times leaves the entity, geometry and texture counts where they
+   were; a listener on `animation.notify` in `animationShowcase` hears nothing from the editor.
 
 ### Phase 2: The timeline component
 
-`ui/data/Timeline.ts` (or `ui/components/`, decided with the kit's folders): V2; its demos (a clip,
-a loop range, three marker lanes, read-only and editable), tests, `verify:ui` both themes and
-densities.
+`ui/data/timeline/` (V2), on the kit's parts (`PointerDrag.ts`, `SeparatorInput.ts`' keys as a
+model), no engine import.
+
+1. The ruler (nice steps in seconds or frames), the playhead (`role="slider"`, its value text the time
+   and frame; arrows a frame, Shift 10, Home and End), the loop range, zoom about the pointer and
+   scroll. `setTime` writes in place: it runs every frame, so no rebuild and no allocation.
+2. The lanes: points and spans, labels, a colour per lane with a shape beside it (never colour alone),
+   selection, a flash; a span across a loop's end drawn as its two parts.
+3. Editable lanes: add (a double click or Enter), drag with snapping to frames, rename, delete, a
+   span's ends; `onChange` with `last`, as the kit's fields, so an undo is one gesture.
+4. Demos on the component library page (a clip, a loop range, three lanes, read-only and editable),
+   `COMPONENT_USES`, tests, `yarn verify:ui` in both themes and densities.
 
 ### Phase 3: The transport and the views of the pose
 
-1. The transport (a toolbar button group): play and pause, loop, ping-pong, once, reverse, speed
-   (0.1-2×), step a frame back and forward, to start and end; the timeline's playhead scrubs; keys
-   for each (Space, the arrows, Home, End; no Ctrl + digit).
-2. The skeleton overlay, joint labels on hover, the bone tree (the kit's tree), picking a bone in
-   the stage or the tree (it highlights and shows its local and model transform).
-3. Root motion: in place or travelling (the camera follows), the root curve drawn on the ground, the
-   speed and turn curves in a chart under the timeline.
-4. Two clips at once: a crossfade preview with its duration, so a transition can be judged.
+1. **The transport** (V6): a toolbar over the timeline at the view's bottom, above the selector: play
+   and pause, loop, ping-pong, once, reverse, speed (0.1-2×), a frame back and forward, to the start
+   and the end. Keys: Space, Left and Right, Home, End, `l` for the loop mode; none while a field or a
+   kit control has the focus. The frame is the clip's `frameRate`, 30 when it has none. Space isn't
+   F7: F7 pauses the view (the turntable too).
+2. **The skeleton:** the overlay's line writing taken apart from its scene, so the view draws its own
+   into the private scene (bones, ticks, sockets); joint labels on hover; the bone tree (the kit's
+   tree, each bone's roles beside its name); picking a bone in the stage or the tree highlights it and
+   shows its local and model transform.
+3. **Root motion:** in place, or travelling by the clip's root curves (`getClipRootMotion`), the loops
+   adding up and the camera following, with a reset; the root's path drawn on the ground; the speed
+   and turn curves in a chart on the timeline's time axis.
+4. **The clip's metadata, read-only:** lanes for the markers, the notifies and each foot's contacts
+   from the chosen clip set, flashing as the playhead passes them; the planted foot's sole height and
+   ground speed as a curve, so a wrong contact shows.
+5. **Two clips:** a crossfade preview (the second clip, the duration, where it starts), weights by
+   `setClipWeight`, scrubbed as one timeline.
+6. **The link (V4):** the section, with the model and the clips.
 
-### Phase 4: Clip metadata, saving, undo (after p384's Phase 4)
+### Phase 4: Clip metadata, saving, undo
 
-The clip's fields (p380 D5): loop, speed, root motion mode, tags; sync markers and notifies on the
-timeline's lanes (add, drag, rename, delete); an "auto markers" action placing foot-down markers
-from the feet's height (by role, p381's R3). Undo per edit, a save source writing the clip set's
-JSON, the test bridge's `openAnimationEditor`.
+1. **The JSON as the source (V9):** the script and its table removed, its tests turned into checks of
+   the files, and the mentions updated (`.claude/CLAUDE.md`, the animation notes, `CREDITS.md`, the
+   Animation guide, the sets' descriptions).
+2. **The draft:** per clip set and clip (`importId` and name, not the slot: Grounding), the whole
+   `markers`, `notifies`, `contacts` or `speed` that differ from the file, in `AEK_debugAnimEditor`'s
+   record; undo per gesture in the view's bucket, as `materialEditor.setValue`.
+3. **The editing:** the lanes made editable; a Clip tab with the selected item's fields (the time, the
+   name, the bone or role by a picker, `minWeight`) and the clip's `speed` beside its root's; "Find the
+   plants" filling the markers, notifies and contacts by `findSyncMarkers.ts`' heuristic, its pure part
+   moved where both the script and the editor import it.
+4. **The save source:** a `GLOBAL` change per clip set with the file's whole new JSON, the draft laid
+   over every slot of the set that names the clip, checked against `ClipSetAssetSchema` and the gather's
+   rules first (a contact inside the clip, a sync group's markers in order). A clip in other sets with
+   metadata that differs is listed, with "Copy to them" (the showcase's base set has to agree with the
+   toolkit's; the MPFB copies may differ by a frame or two). A clip in no set yet: "Add to a clip set",
+   a slot's name asked for.
 
-### Phase 5: The graph's parts (after p384)
+### Phase 5: The graph's parts
 
-1. Bone mask preview: the bones coloured by a mask's weight.
-2. A blend space pad (the kit's 2D pad) moving through a 1D or 2D blend space, the samples' weights
-   shown.
-3. The **facts sandbox**: a graph on the model, its Facts set by hand or by a "treadmill" (an intent
-   from the keyboard driving a simulated speed, direction and turn rate, no physics), the layers'
-   AnimStates, transitions and weights shown as in the Character state window (p384's section).
+1. **The scope (V8.2)** and the sandbox's instance: a graph from the data on the model (a character
+   asset's `animation` preselected), its clip sets in order, the drafts of Phase 4 applied live.
+2. **The treadmill:** a stub character whose `state` the editor writes (no physics, no controller
+   code), so `CharacterFacts.ts` fills every Fact as in a game: a speed, a direction, a turn rate, a
+   run, a crouch, a jump and a landing, from the keyboard or from fields; a flat floor for the feet.
+   First check what the step clock reads in the editor's world (`readPresentationStep`): the step
+   events are read against it.
+3. **The state shown** by the Animation section itself, mounted in a Graph tab on the editor's world,
+   with Force, Hold, the actions and the Transition table; it takes a world where it assumes the
+   default one. Every Fact no character fills gets a field (`stance`, `aimYaw`, `aimPitch`, `exertion`,
+   the hit's), the aim a 2D pad.
+4. **The masks and the blend spaces:** the skeleton coloured by a mask's weights; a blend space's
+   points on the 2D pad with its triangles and the weights, dragged (1D: a slider); an additive
+   AnimState shown alone over its reference.
+5. **A socket's item:** a test box or an import at a rig's socket (`attachToBone` in the editor's
+   world).
+6. The link (V4) brings the instance's graph, clip sets, Facts and AnimStates over.
 
 ### Phase 6: Hub and versions
 
 The Animation feature page's editor section and the debug suite page; the timeline on the component
-library page; engine minor; mark done.
+library page; the nested `CLAUDE.md`s (the animation notes' debugging section, `debug/editors/`, the UI
+kit's Data display); engine minor, toolkit patch (V9); mark done. No example scene: the editor opens on
+any scene.
+
+## Risks
+
+1. **The second world.** Code that reaches for the default world inside the spawn or the debug tools
+   shows as entities left in the scene. Phase 1's counts check it, and Phase 5's section is the largest
+   such piece.
+2. **The seams in shipping code** (V8): small, but on the evaluator's path. The bench's allocation
+   figures before and after (`animationBench.ts --paths engine,graph`).
+3. **The timeline's size.** Two lanes of editing features nobody asked for would double it: build what
+   Phases 3 and 4 use.
+4. **Phase 5 is as large as 1-3 together.** If it grows, split it into a plan of its own before p387,
+   and open the PR after Phase 4.
 
 ## Open questions
 
-1. Whether the timeline lives in `data/` (a display with editing) or `forms/` (a value editor).
-2. Whether the view shows several models at once (comparing the mannequin and the MPFB2 human on
-   one clip), or one at a time.
-3. How a clip library with no mesh previews: on the rig's default character (the rig JSON names
-   one), or as a skeleton only.
+1. ~~Where the timeline lives.~~ `ui/data/timeline/` (V2).
+2. ~~Several models at once.~~ One (V11).
+3. ~~How a library with no mesh previews.~~ On the models it fits, else as a skeleton (V12).
+4. ~~The generated clip sets.~~ The JSON becomes the source (V9); to confirm before Phase 4, nothing
+   earlier depends on it.
+
+## Follow-ups (not here)
+
+- Two models side by side on one clip (V11).
+- An onion skin (ghost poses before and after the playhead).
