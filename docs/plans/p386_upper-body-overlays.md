@@ -487,7 +487,8 @@ What the engine and the toolkit graph have, read from the code
   slot `breathHeavy` (`Idle_Tired_Loop`), the layer's reference that slot at 0.95 s (the middle of
   its swing: ±11° about the pose under it, where its first frame would lean the chest back by up to
   20°). The weight is the new Fact `exertion` (`NUMBER`, 0-1, default 0, the app's: its stamina) ×
-  `(1 - 0.6 * aimOn)` (a tired aim sways, about ±4.5°) × `!fullBody`, eased over 0.5 s; the speed `0.8
+  0.7 (added in section 3: ±8° at 1) × `(1 - 0.6 * aimOn)` (a tired aim sways, about ±3°) ×
+  `!fullBody`, eased over 0.5 s; the speed `0.8
   + 0.6 * exertion` (21 to 37 breaths a minute). At 0 it isn't sampled, so no pose and no baseline
   changes.
 - **U31. The layers' order:** `base`, `impact`, `upper`, `upperOneHand`, `aim`, `gesture`, `breath`,
@@ -1833,6 +1834,44 @@ As built (section 2, 2026-12-16):
 - **Docs:** the Animation CLAUDE.md's toolkit graph line, the graph's own description.
 - **For section 3:** a hit during a hit, the drift on a turning body and the breath weren't
   measured here.
+
+As built (section 3, 2026-12-16):
+
+- **The showcase** as planned: `animationShowcaseHits.ts` (pure: `LOCOMOTION_HITS`, the dart's
+  place, the exertion's step and its parameter) with its test; `animationShowcaseItems.ts` lands a
+  hit as an app would (`hitCopy`: the dart, `getAimAngles` to it, the three Facts, the action) and
+  keeps the dart by the moving body. Two changes from the plan: a hit comes from a side of the
+  **world**, not of the body, so a turning body gets every angle and `getAimAngles` does its work;
+  the hits have label lines of their own (`hit START · exertion 0.4`, then `chest, 90° left`), since
+  the other actions' events replaced theirs within frames.
+- **The measure** (`.cache/look/p386p5s3.mts`, WebGPU, both models, the test clock: 1/60 s a frame
+  and physics on `MAIN_THREAD`, so a run with the hits and one without differ by the hits alone;
+  `p386p5s3cmp.mts` compares them frame by frame). Standing over a round of the stances with the
+  scene's table, and over the script's whole loop (380 s) with a hit every 0.9 s, 413 a copy:
+  - A chest hit leans the chest 23-25° away from its side, off it by 2° in the median. Past 20° only
+    where the visual turns under the held turn (a turn in place's end at 17° a frame: 68° once; a
+    pivot 23°): U28's, a flinch turns with its body. Kept.
+  - No step over the clips' own: 8° a frame the chest, 14° the shoulders, 16° the stomach; a hit
+    0.15 s after one from the other side 11°. The 0.06 s stays.
+  - The bodies and the feet 0.0 cm moved, the left hand at most 1.1 cm off its hold (the stomach's
+    bend with the pistol: the aim Facts follow the hand), 0.0 cm on the crate.
+  - Refused only in the tumbles, the rolls, the hard landing and the slide (12 of 413); taken in the
+    throw, the dance, the pick-ups, the crouches and the air.
+  - By eye: each area and side on both models, over the aim, a reload, the gestures, the crate and
+    the lantern. The stomach's 60° bend brings the crate against the mannequin's thighs: the clip's,
+    a game carrying heavy things has `hitStrength`.
+- **The breath tuned:** its weight is `0.7 * exertion * …` (U30 had no factor). At 1 it swung the
+  chest ±12° at 37 breaths a minute, faster than the clip's own: 0.7 takes back the speed's 1.4. Now
+  ±8° at 1, ±2.4° at 0.3, ±3° with the pistol aimed, the hold within 0.1 cm. Its reference (the mean
+  within 0.4° of the pose) and its speed stay. By eye over the idle, the walk and the aim; the
+  script's sprints bring it to 1 about 38 s in, for about 6 % of the loop.
+- **Checks:** `yarn test` 722 files (7302 tests), both `tsc`, eslint, `--check`, the gather,
+  `yarn hub:build`. `yarn verify:scenes --only animationShowcase`, every configuration: the older
+  variants' hashes, paths and snapshots unchanged; their 13 Animation tab shots differ by the two
+  new layers (`breath off · hit off`) and the entity ids the darts moved (by 2), looked at and
+  recorded again with the new variant `locomotionHits`.
+- **For section 4:** the Animation CLAUDE.md's toolkit graph line and locomotion row are written
+  already (this section's); the gym's Animation tab shot will show the same two layers.
 
 ### Phase 6: Hub
 

@@ -57,10 +57,10 @@ export const LOCOMOTION_ACTIONS: Readonly<
 };
 
 /**
- * Whether a request is due between two times into its turn: `from` < `at` ≤ `to` (a turn's first
+ * Whether a request (or a hit, `animationShowcaseHits.ts`) is due between two times into its turn: `from` < `at` ≤ `to` (a turn's first
  * frame from -1).
  */
-export const isActionDue = ({ at }: ShowcaseActionRequest, from: number, to: number) =>
+export const isActionDue = ({ at }: { at: number }, from: number, to: number) =>
   at > from && at <= to;
 
 /** A carry's item */

@@ -33,14 +33,20 @@ import {
   type AnimationClipEvent,
   type GetAimAnglesOptions,
 } from 'aekasha/animation';
+import { getCharacterById, type DynamicCharacterState } from 'aekasha/character';
 import { createLabel, createText, type TextObject } from 'aekasha/text';
 import { isActionDue, LOCOMOTION_ACTIONS } from './animationShowcaseActions';
 import { createGraphRow } from './animationShowcaseGraph';
+import { LOCOMOTION_HITS, parseHeldExertion, stepExertion } from './animationShowcaseHits';
 import {
   clearFloorItems,
   createCopyItems,
+  describeAngle,
+  hitCopy,
   onCopyAction,
   onCopyNotify,
+  setCopyExertion,
+  updateCopyDart,
   updateCopyItems,
   updateCopyStance,
   type CopyItems,
@@ -79,7 +85,9 @@ import {
 // round it, its aim Facts from `getAimAngles`; p386 Phase 4: each stance turn's actions requested
 // on the frame clock, the carries got and left by their pick-ups and put-downs, a thrown ball,
 // `animationShowcaseActions.ts`, `animationShowcaseItems.ts`; `?animationShowcaseLegs=hold` keeps
-// the bodies standing, `?animationShowcaseClock=<s>` starts the stances' clock there). Keys 1-9
+// the bodies standing, `?animationShowcaseClock=<s>` starts the stances' clock there; p386 Phase 5:
+// hits from every side on the same clock, each marked by a dart, and a breath that follows the
+// sprints, `animationShowcaseHits.ts`, `?animationShowcaseExertion=<0-1>` holds it). Keys 1-9
 // and - move the camera to a row's preset, 0 back to the overview;
 // `?animationShowcaseView=<row id>|overview` starts it there (the scene runner's variants).
 // Everything runs on the animation clock and the frame clock, which the test bridge's fixed frames
@@ -98,6 +106,8 @@ const STANCE_PARAM = 'animationShowcaseStance';
 const LEGS_PARAM = 'animationShowcaseLegs';
 /** `?animationShowcaseClock=<seconds>`: where the locomotion row's stance and action clock starts */
 const CLOCK_PARAM = 'animationShowcaseClock';
+/** `?animationShowcaseExertion=<0-1>`: the locomotion row's exertion held there */
+const EXERTION_PARAM = 'animationShowcaseExertion';
 /** Seconds a camera move takes */
 const MOVE_SECONDS = 0.8;
 
@@ -130,8 +140,9 @@ type Visit = {
   /** The clip events the scene acts on, by entity */
   onClipEvent: Map<number, (event: Readonly<AnimationClipEvent>) => void>;
   graphRow: ReturnType<typeof createGraphRow>;
-  /** The locomotion row's label updates (the frame system's) */
-  locomotionLabels: (() => void)[];
+  /** The locomotion row's copies' updates and their labels', by the frame's delta (the frame
+   * system's) */
+  locomotionLabels: ((dt: number) => void)[];
   /** Whether the locomotion row's stances start at the pistol rather than unarmed */
   isArmedFirst: boolean;
   /** The locomotion row's stance held for the visit, null: by the clock */
@@ -140,6 +151,8 @@ type Visit = {
   isLegsHeld: boolean;
   /** Where the locomotion row's stance and action clock starts, s */
   clockStart: number;
+  /** The locomotion row's exertion held for the visit, null: by its sprints */
+  heldExertion: number | null;
 };
 
 /** The player row's behaviours, by copy (`PLAYER_ROW_LABELS`' order) */
@@ -332,12 +345,6 @@ const AIM_FROM: GetAimAnglesOptions = { role: 'RIGHT_HAND' };
 const aimTarget = { x: 0, y: 0, z: 0 };
 const aimAngles: AimAngles = { yaw: 0, pitch: 0 };
 
-/** Whole degrees of an angle and its side: `34° left`, `12° up` */
-const describeAngle = (radians: number, positive: string, negative: string) => {
-  const degrees = Math.round((radians * 180) / Math.PI);
-  return degrees === 0 ? '0°' : `${Math.abs(degrees)}° ${degrees > 0 ? positive : negative}`;
-};
-
 /**
  * A copy's aim, each frame: while it's armed, its target placed round its body by the clock
  * (`writeAimTargetOffset`) and shown, its `aimYaw` and `aimPitch` Facts from `getAimAngles` to it
@@ -384,7 +391,8 @@ const describeUpperState = (upper: string | undefined, oneHand: string | undefin
  * stance sets put on once under their names (`pistol`, `carry`, `carryOneHand`; unseen while the
  * upper layers are at 0), its `stance` Fact set at each turn (the graph draws, holsters and
  * switches, the layers easing in and out by themselves), a carry got and left by its actions, and
- * each turn's actions requested on the clock (p386 Phase 4, `animationShowcaseActions.ts`); its
+ * each turn's actions requested on the clock (p386 Phase 4, `animationShowcaseActions.ts`) and its
+ * hits landed (Phase 5, `animationShowcaseHits.ts`), its exertion following its body's speed; its
  * items, `animationShowcaseItems.ts` */
 const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
   const world = getECSWorld();
@@ -436,7 +444,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
     /** The stance turn the actions were last requested in, and how far into it */
     let turn = -1;
     let into = -1;
-    visit.locomotionLabels.push(() => {
+    visit.locomotionLabels.push((dt) => {
       // Once its graph is on (`getAnimState` answers), its stance sets, then its stance by the clock
       if (!hasSets && getAnimState(entityId, 'base') !== undefined) {
         hasSets = true;
@@ -467,12 +475,23 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
             requestAnimationAction(entityId, request.action, { wait: request.wait });
           } else if (request.trigger) setAnimationFact(entityId, request.trigger, true);
         }
+        for (const hit of LOCOMOTION_HITS[now.stance]) {
+          if (isActionDue(hit, into, now.into)) hitCopy(items, hit, visit.time);
+        }
         into = now.into;
       }
       const { stance } = items;
       const upper = getAnimState(entityId, 'upper');
       const oneHand = getAnimState(entityId, 'upperOneHand');
       updateCopyItems(items, upper, visit.time);
+      updateCopyDart(items, visit.time);
+      const speed =
+        (
+          getCharacterById(character!)?.controller?.state as
+            | Readonly<DynamicCharacterState>
+            | undefined
+        )?.velocity.length ?? 0;
+      setCopyExertion(items, visit.heldExertion ?? stepExertion(items.exertion, speed, dt));
       const aim = updateCopyAim(items, entityId, stance === 'PISTOL', visit.time, isMirrored);
       const word = stance ? LOCOMOTION_STANCE_LABELS[stance] : '';
       const upperState = describeUpperState(upper, oneHand);
@@ -486,8 +505,13 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       const aimLine = aim ? `${aim}\n` : '';
       // The last action event (p386 Phase 4): `throw REFUSED` on the moving legs
       const actionLine = items.lastAction ? `${items.lastAction}\n` : '';
+      // The last hit, the breath (p386 Phase 5; in tenths, so the label is set again on a step) and
+      // where the hit came from, on two short lines: on one, the two copies' labels met
+      const exertion = items.exertion > 0 ? `exertion ${items.exertion.toFixed(1)}` : '';
+      const hits = [items.lastHit, exertion].filter(Boolean).join(' · ');
+      const hitLine = `${hits ? `${hits}\n` : ''}${items.lastHit ? `${items.hitWords}\n` : ''}`;
       const feet = `feet ${describeFootLock(entityId, 'LEFT')} · ${describeFootLock(entityId, 'RIGHT')}`;
-      const text = `${name}: ${describeLocomotionState(entityId)}\n${stanceLine}${aimLine}${actionLine}${feet}\n${script.getLegLabel(i)}`;
+      const text = `${name}: ${describeLocomotionState(entityId)}\n${stanceLine}${aimLine}${actionLine}${hitLine}${feet}\n${script.getLegLabel(i)}`;
       if (text === shown) return;
       shown = text;
       label.setText(text);
@@ -587,6 +611,9 @@ export const scene = async () => {
       0,
       Number(new URLSearchParams(window.location.search).get(CLOCK_PARAM)) || 0
     ),
+    heldExertion: parseHeldExertion(
+      new URLSearchParams(window.location.search).get(EXERTION_PARAM)
+    ),
   };
   const schedule: Schedule = (delaySeconds, fn) => {
     visit.scheduled.push({ at: visit.time + delaySeconds, fn });
@@ -619,7 +646,7 @@ export const scene = async () => {
     visit.time += dt;
     camera.step(dt);
     visit.graphRow.step(dt);
-    for (const update of visit.locomotionLabels) update();
+    for (const update of visit.locomotionLabels) update(dt);
     const { scheduled } = visit;
     for (let i = scheduled.length - 1; i >= 0; i--) {
       if (scheduled[i].at > visit.time) continue;

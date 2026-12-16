@@ -3141,7 +3141,7 @@
         "slot": "breathHeavy",
         "time": 0.95
       },
-      "weight": "exertion * (1 - 0.6 * aimOn) * !fullBody",
+      "weight": "0.7 * exertion * (1 - 0.6 * aimOn) * !fullBody",
       "weightBlendTime": 0.5,
       "entry": "breathing",
       "states": [

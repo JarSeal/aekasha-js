@@ -1013,8 +1013,8 @@ describe('the humanoid locomotion graph', () => {
     });
 
     it('breathes by the exertion, less while a gun aims, not in the full-body AnimStates', () => {
-      expect(weightOf(breath, { exertion: 0.5 })).toBeCloseTo(0.5);
-      expect(weightOf(breath, { exertion: 1, aimOn: true })).toBeCloseTo(0.4);
+      expect(weightOf(breath, { exertion: 0.5 })).toBeCloseTo(0.35);
+      expect(weightOf(breath, { exertion: 1, aimOn: true })).toBeCloseTo(0.28);
       expect(weightOf(breath, { exertion: 1, fullBody: true })).toBe(0);
       expect(breath.weightRate).toBe(2);
       // About the middle of its swing, not its first frame

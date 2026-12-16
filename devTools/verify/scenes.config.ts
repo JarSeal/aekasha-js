@@ -753,6 +753,19 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         },
         reason: 'The locomotion row standing, mid-throw on the action clock',
       },
+      // p386 Phase 5: armed and held standing, the clock started 9.35 s into the pistol's turn, so
+      // the probe at 2 s is 0.25 s into the stomach hit of 11.1 s (the longest reaction, 0.67 s, so a
+      // frame more or less shows the same bend), its dart still showing
+      {
+        id: 'locomotionHits',
+        params: {
+          animationShowcaseView: 'locomotion',
+          animationShowcaseLegs: 'hold',
+          animationShowcaseArmed: 'true',
+          animationShowcaseClock: '9.35',
+        },
+        reason: 'The locomotion row standing with the pistol, bent by a hit',
+      },
     ],
     debugger: { tabs: ['animationControls'] },
   },

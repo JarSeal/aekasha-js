@@ -3,9 +3,11 @@ import { ComponentType, createMeshEntity, getECSWorld, spawnImportedAsset } from
 import {
   attachToBone,
   detachFromBone,
+  getAimAngles,
   getBoneWorldMatrix,
   requestAnimationAction,
   setAnimationFact,
+  type AimAngles,
 } from 'aekasha/animation';
 import {
   CARRY_FLOOR_PLACES,
@@ -19,14 +21,21 @@ import {
   type CarryItem,
   type CarryWay,
 } from './animationShowcaseActions';
+import {
+  HIT_AREA_LABELS,
+  HIT_DART,
+  writeHitDartOffset,
+  type ShowcaseHit,
+} from './animationShowcaseHits';
 import type { LocomotionStance } from './animationShowcaseStances';
 
 // animationShowcase's locomotion copies' items (p386 Phases 2 and 4): the toolkit's pistol between
 // the rig's `holsterR` and `weaponR` sockets, and the carries got and left by their actions (the
 // crate and the lantern box standing on the floor ahead from a pick-up's START, in the hand at its
 // `grip`, back on the floor at a put-down's `release`; the stance Fact set there, as an app would),
-// and the ball a throw lets go of at its `release`, flying a presentation arc. A look, on the frame
-// clock: nothing here is a physics body.
+// and the ball a throw lets go of at its `release`, flying a presentation arc; and the dart of a
+// hit (p386 Phase 5), on the side it comes from. A look, on the frame clock: nothing here is a
+// physics body.
 
 type PistolSocket = 'weaponR' | 'holsterR';
 
@@ -66,8 +75,18 @@ export type CopyItems = {
   ballSince: number;
   ballFrom: { x: number; y: number; z: number };
   ballDirection: { x: number; z: number };
-  /** The last action event's words (`throw START`), for the label */
+  /** The dart of the last hit, the hit (null: not showing), and the frame clock's time it landed */
+  dart: number;
+  hit: ShowcaseHit | null;
+  hitSince: number;
+  /** The last hit's words for the label (`chest, 90° left`) */
+  hitWords: string;
+  /** The `exertion` Fact as last set */
+  exertion: number;
+  /** The last action event's words (`throw START`) and the last hit's (`hit START`), for the
+   * label */
   lastAction: string;
+  lastHit: string;
 };
 
 const setVisible = (entityId: number, isVisible: boolean) => {
@@ -84,7 +103,7 @@ const placePistol = (items: CopyItems, socket: PistolSocket) => {
 };
 
 /**
- * A copy's items, the crate, the lantern box, the target and the ball made hidden and the pistol
+ * A copy's items, the crate, the lantern box, the target, the ball and the dart made hidden and the pistol
  * spawned (in its holster till the graph says otherwise).
  */
 export const createCopyItems = (
@@ -122,7 +141,13 @@ export const createCopyItems = (
     ballSince: -1,
     ballFrom: { x: 0, y: 0, z: 0 },
     ballDirection: { x: 0, z: 1 },
+    dart: hidden(`${character}:dart`, 'animationShowcaseDartGeo', 'animationShowcaseDart'),
+    hit: null,
+    hitSince: 0,
+    hitWords: '',
+    exertion: 0,
     lastAction: '',
+    lastHit: '',
   };
   void spawnImportedAsset('pistol', {
     material: 'animationShowcaseVertexColors',
@@ -265,7 +290,13 @@ export const updateCopyStance = (items: CopyItems, wanted: LocomotionStance) => 
 /** A copy's `animation.action` event at the frame clock's `time`: the label's words, and a carry's
  * way on */
 export const onCopyAction = (items: CopyItems, type: string, action: string, time: number) => {
-  items.lastAction = describeActionEvent(type, action);
+  const words = describeActionEvent(type, action);
+  // A hit lands over the other actions: their last event stays shown
+  if (action === 'hit') {
+    items.lastHit = words;
+    return;
+  }
+  items.lastAction = words;
   const { way } = items;
   if (!way) return;
   if (action === way.pickUp && items.phase === 'PICKING') {
@@ -372,4 +403,63 @@ export const updateCopyItems = (items: CopyItems, upper: string | undefined, tim
       z: items.ballFrom.z + items.ballDirection.z * arc.ahead,
     },
   });
+};
+
+/** Whole degrees of an angle and its side: `34° left`, `12° up` */
+export const describeAngle = (radians: number, positive: string, negative: string) => {
+  const degrees = Math.round((radians * 180) / Math.PI);
+  return degrees === 0 ? '0°' : `${Math.abs(degrees)}° ${degrees > 0 ? positive : negative}`;
+};
+
+const dartPlace = { x: 0, y: 0, z: 0 };
+const hitAngles: AimAngles = { yaw: 0, pitch: 0 };
+
+/** Puts the copy's dart on its hit's side of the body, pointing at it; false without a body */
+const placeDart = (items: CopyItems, hit: ShowcaseHit) => {
+  const world = getECSWorld();
+  const body = world.getComponent(items.instance, ComponentType.OBJECT3D)?.value;
+  if (!body) return false;
+  writeHitDartOffset(hit, dartPlace);
+  dartPlace.x += body.position.x;
+  dartPlace.y += body.position.y;
+  dartPlace.z += body.position.z;
+  const half = (hit.from * Math.PI) / 360;
+  world.setTransform(items.dart, {
+    pos: dartPlace,
+    rot: { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) },
+  });
+  return true;
+};
+
+/**
+ * Hits a copy at the frame clock's `time`, as an app does: its dart shown, its Facts `hitYaw`
+ * (`getAimAngles` to where the hit comes from, against the body's facing), `hitArea` and
+ * `hitStrength` set, then the action `hit` requested.
+ */
+export const hitCopy = (items: CopyItems, hit: ShowcaseHit, time: number) => {
+  const { instance } = items;
+  if (!placeDart(items, hit) || !getAimAngles(instance, dartPlace, hitAngles)) return;
+  items.hit = hit;
+  items.hitSince = time;
+  items.hitWords = `${HIT_AREA_LABELS[hit.area]}, ${describeAngle(hitAngles.yaw, 'left', 'right')}`;
+  setVisible(items.dart, true);
+  setAnimationFact(instance, 'hitYaw', hitAngles.yaw);
+  setAnimationFact(instance, 'hitArea', hit.area);
+  setAnimationFact(instance, 'hitStrength', hit.strength ?? 1);
+  requestAnimationAction(instance, 'hit');
+};
+
+/** The copy's dart beside its body while its hit shows (`HIT_DART.seconds`), each frame */
+export const updateCopyDart = (items: CopyItems, time: number) => {
+  if (!items.hit) return;
+  if (time - items.hitSince <= HIT_DART.seconds && placeDart(items, items.hit)) return;
+  items.hit = null;
+  setVisible(items.dart, false);
+};
+
+/** Sets the copy's `exertion` Fact (only on a change): how hard it breathes */
+export const setCopyExertion = (items: CopyItems, exertion: number) => {
+  if (items.exertion === exertion) return;
+  items.exertion = exertion;
+  setAnimationFact(items.instance, 'exertion', exertion);
 };
