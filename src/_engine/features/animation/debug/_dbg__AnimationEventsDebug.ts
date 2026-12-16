@@ -1,6 +1,7 @@
 // The animation channels' debug descriptions (p379 Phase 3): how the Events tab's recorder and
-// world marks show `animation.notify` (at its bone, else the instance's root) and
-// `animation.clipEvent` (at the root). Registered by the animation debug hook.
+// world marks show `animation.notify` (at its bone, else the instance's root),
+// `animation.clipEvent` and `animation.action` (at the root). Registered by the animation debug
+// hook.
 import * as THREE from 'three/webgpu';
 import { registerEventChannelDebug } from '../../../debug/EventChannelDebug';
 import { getECSWorld } from '../../../kernel/ecs/ECS';
@@ -8,7 +9,7 @@ import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { setFromEntityPosition } from '../../../kernel/events/debug/_dbg__EventPositions';
 import { getBoneWorldMatrix } from '../AnimationPlayer';
 import type { AnimationNotifyEvent } from '../AnimationNotifies';
-import type { AnimationClipEvent } from '../AnimationTypes';
+import type { AnimationActionEvent, AnimationClipEvent } from '../AnimationTypes';
 
 const matrix = new THREE.Matrix4();
 
@@ -32,6 +33,13 @@ export const describeAnimationNotify = (event: Readonly<AnimationNotifyEvent>) =
  */
 export const describeAnimationClipEvent = (event: Readonly<AnimationClipEvent>) =>
   `${event.type} ${event.clip}`;
+
+/**
+ * An action event's line: "START fire (upper · pistolFire)", "REFUSED throw".
+ * @internal
+ */
+export const describeAnimationAction = (event: Readonly<AnimationActionEvent>) =>
+  `${event.type} ${event.action}${event.state ? ` (${event.layer} · ${event.state})` : ''}`;
 
 /**
  * Where a notify happened: its bone's world position as the frame posed it, else the instance's
@@ -60,6 +68,10 @@ export const _registerAnimationEventsDebug = () => {
   });
   registerEventChannelDebug('animation.clipEvent', {
     describe: describeAnimationClipEvent,
+    position: (event, out) => setFromEntityPosition(event.entityId, out),
+  });
+  registerEventChannelDebug('animation.action', {
+    describe: describeAnimationAction,
     position: (event, out) => setFromEntityPosition(event.entityId, out),
   });
 };

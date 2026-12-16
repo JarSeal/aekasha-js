@@ -263,6 +263,12 @@ export type AnimStateDef = {
    * {@link AnimHeightMode}; default `'BODY'`). A base layer's AnimState only; a Phrase's parts take
    * the Phrase's. */
   height?: AnimHeightMode;
+  /** The action it plays: a `TRIGGER` Fact's name, which `requestAnimationAction` sets and its
+   * rows read. While it's its layer's current AnimState the action plays, and the channel
+   * `animation.action` tells its start, its end (left at or past its end) or its cut (left before,
+   * or entered again). Several AnimStates may name one action (a pistol's shot and a rifle's); one
+   * played on two layers at once is named on one of them. Not a Phrase. */
+  action?: string;
 };
 
 /**

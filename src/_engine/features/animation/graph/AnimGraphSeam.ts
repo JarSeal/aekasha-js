@@ -43,8 +43,9 @@ export const ACTIVE_STATES = 4;
  * current one's fade rate (weight a second, 0 when it's in at 1), how many of its outputs the
  * history holds (0-2) and the seconds between them, whether an inertialization waits for this
  * frame's pose (1), a `FROZEN` switch's held pose's weight and its fall a second, whether the
- * debugger holds it (1: its rows don't run), and the layer's applied weight (0-1: its weight's value
- * eased by its `weightBlendTime`).
+ * debugger holds it (1: its rows don't run), the layer's applied weight (0-1: its weight's value
+ * eased by its `weightBlendTime`), and the action its current AnimState plays (an index into the
+ * graph's `actions`, -1 for none: what its next switch ends or cuts).
  * @internal
  */
 export const LAYER_VALUE = {
@@ -57,13 +58,14 @@ export const LAYER_VALUE = {
   FROZEN_RATE: 6,
   HELD: 7,
   WEIGHT: 8,
+  ACTION: 9,
 } as const;
 
 /**
  * How many slots `AnimLayerInstance.values` has.
  * @internal
  */
-export const LAYER_VALUE_COUNT = 9;
+export const LAYER_VALUE_COUNT = 10;
 
 // p385 L18, L26, L35
 /**
@@ -262,6 +264,16 @@ export type AnimModifierInstance = {
  */
 export type AnimGraphInstance = {
   readonly graph: CompiledAnimGraph;
+  /** The instance's entity (its `ANIMATION` root), -1 when the attach wasn't given it: its action
+   * events' `entityId`. */
+  readonly entityId: number;
+  /** Per action of the graph, a `requestAnimationAction`'s wait: the seconds left (0: its next
+   * evaluation only), -1 for none waiting. */
+  readonly actionWaits: Float64Array;
+  /** How many of `actionWaits` wait (0: the frame skips them). */
+  actionsWaiting: number;
+  /** Per action, whether an AnimState naming it started in this evaluation (a request taken). */
+  readonly actionStarts: Uint8Array;
   /** The Facts, Vars and built-ins, by the graph's value slots. */
   readonly values: Float64Array;
   /** The conditions' stack. */
@@ -313,6 +325,8 @@ export type AnimGraphInstance = {
  * @internal
  */
 export type AnimGraphAttachOptions = {
+  /** The instance's entity, for its action events (default -1). */
+  entityId?: number;
   /** Clips by slot, under the clip sets. */
   clips?: Readonly<Record<string, AnimationClipRef>>;
   /** Clip sets by name, in priority order (the last over the others). */

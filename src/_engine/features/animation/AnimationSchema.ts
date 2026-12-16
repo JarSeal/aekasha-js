@@ -393,6 +393,14 @@ const STATE_SHAPE = {
     .describe(
       "Where the visual stands while it's the base layer's current AnimState (default BODY): BODY on the body, GROUND on the floor the character's floor ray sees under it (steps, hops down a slope) within the drift's groundReach."
     ),
+  /** The action it plays: a `TRIGGER` Fact's name. */
+  action: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "The action it plays: a TRIGGER Fact's name, which requestAnimationAction sets and its rows read; animation.action tells its START, END (left at or past its end) and CUT (left before, or entered again). Not a Phrase."
+    ),
 } satisfies Record<keyof AnimStateDef, z.ZodType>;
 
 const TRANSITION_SHAPE = {

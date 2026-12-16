@@ -4,7 +4,8 @@
 // 1. Skipped while the root or an ancestor is hidden; shown again (or new), it settles: every
 //    layer restarts at its entry AnimState and runs its rows up to SETTLE_ROWS times with no fade,
 //    so it shows the current values at once.
-// 2. The character's fact source (`CharacterFacts.ts`) writes its Facts; the Vars' timers advance.
+// 2. The character's fact source (`CharacterFacts.ts`) writes its Facts, the waiting action
+//    requests their triggers (`AnimActions.ts`, p386 U18); the Vars' timers advance.
 // 3. Per layer: its active AnimStates' fades and phases advance (the clips' notifies and events
 //    queued as the clip player's), its rows run (the current AnimState's merged with the any-state
 //    rows, by priority: the first that holds fires), and its active AnimStates' clips are sampled
@@ -12,7 +13,8 @@
 //    Its pose is then finished: an `INERTIALIZE` switch's offsets decayed onto it
 //    (`Inertialization.ts`) or a `FROZEN` switch's held pose faded over it, and kept as its last
 //    output (the next switch's start).
-// 4. The triggers clear, read or not.
+// 4. The action requests are taken or wait on (a switch notes each layer's action as it goes:
+//    its start, end or cut, p386 U19); the triggers clear, read or not.
 // 5. The layers go over the base by their masks and weights (`PoseLayers.ts`).
 // 6. The pose modifiers run on the result (`PoseModifiers.ts`, p385 L12).
 // A distance-matched AnimState's phase comes from the root's path (`DistanceMatch.ts`, p385 L19),
@@ -57,6 +59,7 @@ import {
   resolvePose,
 } from '../PoseBlend';
 import type * as THREE from 'three/webgpu';
+import { noteLayerSwitch, resolveActionRequests, setRequestTriggers } from './AnimActions';
 import { evaluateAnimValue, evaluateCondition } from './AnimCondition';
 import {
   ANIM_MOTION,
@@ -204,6 +207,13 @@ const warnBuild = ({ warnings }: PlaybackBuild) => {
   for (const warning of warnings) lwarn(`animation graph: ${warning}.`);
 };
 
+/** A layer's values: no action playing yet */
+const createLayerValues = () => {
+  const values = new Float64Array(LAYER_VALUE_COUNT);
+  values[LAYER_VALUE.ACTION] = -1;
+  return values;
+};
+
 const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
   const { clips, roles, character, mount } = opts;
   let graph: CompiledAnimGraph;
@@ -251,7 +261,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
       activeWeights: new Float64Array(ACTIVE_STATES),
       activePhases: new Float64Array(ACTIVE_STATES),
       activeCount: 0,
-      values: new Float64Array(LAYER_VALUE_COUNT),
+      values: createLayerValues(),
       playbacks: variants.map((state) => state.map((options) => options[0])),
       variants,
       pointWeights: layer.states.map((state) => new Float32Array(state.slots.length).fill(1)),
@@ -282,6 +292,10 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
   }
   const instance: AnimGraphInstance = {
     graph,
+    entityId: opts.entityId ?? -1,
+    actionWaits: new Float64Array(graph.actions.length).fill(-1),
+    actionsWaiting: 0,
+    actionStarts: new Uint8Array(graph.actions.length),
     character: characterSource,
     characterRoot: waitsForController
       ? character!.entityId
@@ -450,8 +464,9 @@ const clearSwitches = (layer: AnimLayerInstance) => {
   stopInertialization(layer.inertia);
 };
 
-/** A layer back in its entry AnimState alone */
+/** A layer back in its entry AnimState alone (the action its current one played cut) */
 const restartLayer = (instance: AnimGraphInstance, layer: AnimLayerInstance) => {
+  const left = layer.activeCount > 0 ? layer.activeStates[layer.activeCount - 1] : -1;
   layer.activeStates[0] = layer.layer.entry;
   layer.activeWeights[0] = 1;
   layer.activePhases[0] = layer.layer.states[layer.layer.entry].startPhase;
@@ -460,6 +475,7 @@ const restartLayer = (instance: AnimGraphInstance, layer: AnimLayerInstance) => 
   layer.lastRow = -1;
   clearSwitches(layer);
   startState(instance, layer, layer.layer.entry, true);
+  noteLayerSwitch(instance, layer, left, false, layer.layer.entry);
 };
 
 /** An `INERTIALIZE` or `FROZEN` switch over `switchSeconds[0]` seconds from the layer's last
@@ -506,6 +522,9 @@ const enterState = (
   const { states } = layer.layer;
   // The source's point of its sync group's cycle, for a target of the group to land on
   const source = layer.activeCount - 1;
+  const left = source >= 0 ? activeStates[source] : -1;
+  // Left at its end: its action ends rather than being cut (p386 U19)
+  const isEnded = left >= 0 && states[left].loop === 'ONCE' && activePhases[source] >= 1;
   const sourceGroup = source >= 0 ? states[activeStates[source]].syncGroup : -1;
   if (sourceGroup >= 0) readStatePosition(layer, source);
   const sourcePosition = sourceGroup >= 0 ? syncNumbers[SYNC_NUMBER.POSITION] : 0;
@@ -551,6 +570,7 @@ const enterState = (
     instance.drift[DRIFT.TILT_RATE] = duration > 0 ? 1 / duration : Infinity;
   }
   startState(instance, layer, stateIndex, !isFadingOut);
+  noteLayerSwitch(instance, layer, left, isEnded, stateIndex);
   if (k < 0 && sourceGroup >= 0 && states[stateIndex].syncGroup === sourceGroup) {
     syncNumbers[SYNC_NUMBER.POSITION] = sourcePosition;
     setStatePosition(layer, layer.activeCount - 1, SYNC_PLACE.LAND);
@@ -840,6 +860,8 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
     character.numbers[CHARACTER_FACT_NUMBER.DELTA] = dt;
     writeCharacterFacts(character, values, world, data.root, isSettling);
   }
+  // The actions' waiting requests (p386 U18)
+  setRequestTriggers(instance);
   for (let i = 0; i < timerSlots.length; i++) values[timerSlots[i]] += dt;
   // The values' expressions, from this frame's Facts and Vars
   const { expressions } = graph;
@@ -880,6 +902,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
       clearSwitches(layer);
     }
   }
+  resolveActionRequests(instance);
   for (let i = 0; i < triggerSlots.length; i++) values[triggerSlots[i]] = 0;
 
   const { parents } = data.rig;

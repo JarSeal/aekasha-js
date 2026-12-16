@@ -78,6 +78,8 @@ export type AnimationView = {
   readonly modifierValues: Float64Array;
   /** The drift's slots (`DRIFT`: the yaw, the tilt's weight and target) */
   readonly drift: Float64Array;
+  /** Per action of the graph, its request's wait left (-1: none waiting) */
+  readonly actionWaits: Float64Array;
   /** The clip player's playbacks: each one's clip, weight, time and duration */
   readonly playerNames: string[];
   playerWeights: Float64Array;
@@ -132,6 +134,7 @@ export const createAnimationView = (data: AnimationData): AnimationView => {
     layers: graph ? graph.layers.map(createLayerView) : [],
     modifierValues: new Float64Array((graph?.modifiers.length ?? 0) * MODIFIER_VALUE_COUNT),
     drift: new Float64Array(DRIFT_COUNT),
+    actionWaits: new Float64Array(graph?.actionWaits.length ?? 0),
     playerNames: [],
     playerWeights: new Float64Array(4),
     playerTimes: new Float64Array(4),
@@ -202,6 +205,7 @@ export const updateAnimationView = (view: AnimationView) => {
       view.modifierValues.set(values, m * MODIFIER_VALUE_COUNT)
     );
     view.drift.set(graph.drift);
+    view.actionWaits.set(graph.actionWaits);
     return;
   }
   const { playbacks } = data.player;
@@ -226,12 +230,15 @@ export const formatStateName = (layer: CompiledAnimLayer, state: number) => {
   return part ? `${name} · ${part}` : name;
 };
 
-/** The layer's current AnimState with its time in it and its phase */
-export const formatCurrentState = (view: AnimationLayerView) => {
+/** The layer's current AnimState, the action it plays (`actions`, the graph's) and whether the
+ * debugger holds it ("pistolFire · action fire · held") */
+export const formatCurrentState = (view: AnimationLayerView, actions: readonly string[] = []) => {
   const top = view.count - 1;
   if (top < 0) return '–';
+  const action = view.layer.states[view.states[top]].action;
+  const played = action >= 0 ? ` · action ${actions[action]}` : '';
   const held = view.isHeld ? ' · held' : '';
-  return `${formatStateName(view.layer, view.states[top])}${held}`;
+  return `${formatStateName(view.layer, view.states[top])}${played}${held}`;
 };
 
 /** The current AnimState's time and phase ("1.25 s · phase 0.42") */
@@ -439,6 +446,36 @@ export const formatNotifies = (records: readonly EventRecord[], now: number) => 
   for (let i = records.length - 1; i >= 0; i--) {
     const { event, timeMs } = records[i];
     lines.push(`${event.notify} (${event.clip}) ${((now - timeMs) / 1000).toFixed(1)} s ago`);
+  }
+  return lines.join('\n');
+};
+
+// p386 U18, U19
+/**
+ * The requests waiting for their action, one a line with the wait left ("fire 0.15 s"), or
+ * "none".
+ * @internal
+ */
+export const formatActionWaits = (view: AnimationView) => {
+  const actions = view.graph?.graph.actions ?? [];
+  const lines: string[] = [];
+  for (let i = 0; i < view.actionWaits.length; i++) {
+    if (view.actionWaits[i] >= 0) lines.push(`${actions[i]} ${view.actionWaits[i].toFixed(2)} s`);
+  }
+  return lines.length ? lines.join('\n') : 'none';
+};
+
+/**
+ * The entity's last action events, newest first, each its line and its age ("START fire (upper ·
+ * pistolFire) 0.3 s ago").
+ * @internal
+ */
+export const formatActionEvents = (records: readonly EventRecord[], now: number) => {
+  if (!records.length) return 'none yet';
+  const lines: string[] = [];
+  for (let i = records.length - 1; i >= 0; i--) {
+    const { line, timeMs } = records[i];
+    lines.push(`${line} ${((now - timeMs) / 1000).toFixed(1)} s ago`);
   }
   return lines.join('\n');
 };

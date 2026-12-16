@@ -32,10 +32,14 @@ import {
 import { registerAnimationInstanceWindow } from './_dbg__AnimationInstanceWindow';
 import { animationSection } from './_dbg__AnimationSection';
 import {
+  formatActionEvents,
+  formatActionWaits,
   formatAttachments,
+  formatCurrentState,
   formatLayerWeight,
   formatNotifies,
   type AnimationLayerView,
+  type AnimationView,
 } from './_dbg__AnimationSectionView';
 import { emitEvent, getEventChannel, hasEventListeners } from '../../../kernel/events/EventChannel';
 import type { EventRecord } from '../../../kernel/events/debug/_dbg__EventRecorder';
@@ -307,6 +311,39 @@ describe('the Animation section', () => {
     expect(formatLayerWeight(view)).toBe('0.40 → 1.00');
     view.layerWeight = 1;
     expect(formatLayerWeight(view)).toBe('1.00');
+  });
+
+  test("the actions: a current AnimState's action, the requests waiting, the last events", () => {
+    const layer = {
+      count: 1,
+      states: Int16Array.of(1),
+      isHeld: false,
+      layer: {
+        states: [
+          { name: 'idle', action: -1 },
+          { name: 'pistolFire', action: 0 },
+        ],
+      },
+    } as unknown as AnimationLayerView;
+    expect(formatCurrentState(layer, ['fire'])).toBe('pistolFire · action fire');
+    layer.isHeld = true;
+    layer.states[0] = 0;
+    expect(formatCurrentState(layer, ['fire'])).toBe('idle · held');
+    const view = {
+      graph: { graph: { actions: ['fire', 'reload'] } },
+      actionWaits: Float64Array.of(-1, -1),
+    } as unknown as AnimationView;
+    expect(formatActionWaits(view)).toBe('none');
+    view.actionWaits[1] = 0.25;
+    expect(formatActionWaits(view)).toBe('reload 0.25 s');
+    expect(formatActionEvents([], 0)).toBe('none yet');
+    const records = [100, 400].map(
+      (timeMs, i) => ({ timeMs, line: i ? 'END fire' : 'START fire' }) as unknown as EventRecord
+    );
+    expect(formatActionEvents(records, 1000).split('\n')).toEqual([
+      'END fire 0.6 s ago',
+      'START fire 0.9 s ago',
+    ]);
   });
 
   test('the notifies: newest first with their ages, none yet without', () => {

@@ -159,6 +159,8 @@ export type CompiledAnimState = {
   readonly tilt: number;
   /** Its {@link ANIM_HEIGHT} mode. */
   readonly height: number;
+  /** The action it plays (an index into the graph's `actions`), -1 for none. */
+  readonly action: number;
 };
 
 /**
@@ -258,6 +260,10 @@ export type CompiledAnimGraph = {
   readonly expressions: readonly CompiledAnimExpression[];
   /** The deepest condition's or expression's stack. */
   readonly stackSize: number;
+  /** The actions its AnimStates name, each once, in their first use's order, and each one's
+   * `TRIGGER` Fact's slot. */
+  readonly actions: readonly string[];
+  readonly actionTriggerSlots: Int32Array;
 };
 
 // p385 L23
@@ -486,6 +492,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
   /** A value's slot: a bare name's (a numeric Fact's or Var's, as `numericSlot`), or an
    * expression's own, which the frame works out before the layers run (-1 and a problem) */
   const expressions: CompiledAnimExpression[] = [];
+  const actions: string[] = [];
   const numericValue = (path: string, source: string, allowBool: boolean) => {
     if (IDENTIFIER.test(source.trim())) return numericSlot(path, source.trim(), allowBool);
     const program = compileCondition(path, source, (name) =>
@@ -647,6 +654,16 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
         height = HEIGHT_MODES[state.height];
       else problem(`${path}.height`, `unknown height mode '${state.height}'`);
     }
+    let action = -1;
+    if (state.action !== undefined) {
+      const slot = valueSlots.get(state.action);
+      if (slot === undefined || slot >= factCount || kinds[slot] !== ANIM_VALUE_KIND.TRIGGER) {
+        problem(`${path}.action`, `no TRIGGER Fact '${state.action}' (an action is its trigger)`);
+      } else {
+        action = actions.indexOf(state.action);
+        if (action < 0) action = actions.push(state.action) - 1;
+      }
+    }
     return {
       name: state.name,
       part,
@@ -672,6 +689,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       yaw,
       tilt,
       height,
+      action,
     };
   };
 
@@ -797,6 +815,12 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
       };
       const { motion } = state;
       if ('phrase' in motion) {
+        if (state.action !== undefined) {
+          problem(
+            `${statePath}.action`,
+            "a Phrase isn't an action (its parts start and end apart)"
+          );
+        }
         if (state.loop !== undefined) {
           problem(
             `${statePath}.loop`,
@@ -995,5 +1019,7 @@ const compileGraph = (def: AnimGraphDef): CompiledAnimGraph => {
     modifiers,
     expressions,
     stackSize,
+    actions,
+    actionTriggerSlots: Int32Array.from(actions, (action) => valueSlots.get(action)!),
   };
 };

@@ -304,6 +304,7 @@ export const attachAnimationGraphAsync = async (
   if (world.getComponent(entityId, ComponentType.ANIMATION) !== data) return false;
   const problem = runtime.attach(data, resolved.def, {
     ...opts,
+    entityId,
     clipSets: resolved.clipSets,
     roles,
     characterRoot,
@@ -469,6 +470,81 @@ const setCheckedFact = (
     return false;
   }
   values[slot] = value ? 1 : 0;
+  return true;
+};
+
+// p386 U18
+/** Options of {@link requestAnimationAction}. */
+export type RequestAnimationActionOptions = {
+  /** Seconds of the instance's animation clock the request waits for the graph to take it: its
+   * trigger is set again at each evaluation until an AnimState naming the action starts (default
+   * 0: the next evaluation only). Paused or hidden, the wait waits. */
+  wait?: number;
+  /** The instance's world (default the engine's). */
+  world?: ECSWorld;
+};
+
+/** What `requestAnimationAction` warned of, by entity, name and problem: once each */
+const actionWarnings = new Set<string>();
+
+const warnActionOnce = (entityId: number, name: string, problem: string) => {
+  const key = `${entityId}:${name}:${problem}`;
+  if (actionWarnings.has(key)) return;
+  actionWarnings.add(key);
+  lwarn(`requestAnimationAction: entity ${entityId}, action "${name}": ${problem}.`);
+};
+
+/**
+ * Asks the graph driving an instance to play an action (an AnimState's `action`: a shot, an
+ * interact, a pick-up). Its `TRIGGER` Fact is set at the next evaluation, and while the request
+ * waits at each one after, so the graph's rows take it when they allow it (the stance, standing
+ * still, not mid-shot). The channel `animation.action` tells its `START` when an AnimState naming
+ * it becomes its layer's current one, then its `END` or `CUT`; a request not taken within its
+ * `wait`, `REFUSED`. A request of an action already waiting replaces its wait. The animation never
+ * holds the body: a game that wants its character still holds its intent from `START`.
+ * @returns false (warned once per entity, name and problem) for an entity without a graph (one
+ *   still loading included), a name no AnimState names as its action, or a negative wait
+ * @example
+ * ```ts
+ * import { onEvent, getEventChannel } from 'aekasha';
+ * import { requestAnimationAction } from 'aekasha/animation';
+ *
+ * // A shot asked for during the draw's last frames still plays
+ * requestAnimationAction(playerId, 'fire', { wait: 0.2 });
+ * onEvent(
+ *   getEventChannel('animation.action'),
+ *   (event) => {
+ *     if (event.action === 'fire' && event.type === 'REFUSED') showDryClick();
+ *   },
+ *   { entityId: playerId }
+ * );
+ * ```
+ */
+export const requestAnimationAction = (
+  entityId: number,
+  name: string,
+  opts: RequestAnimationActionOptions = {}
+): boolean => {
+  const instance = (opts.world ?? getECSWorld()).getComponent(
+    entityId,
+    ComponentType.ANIMATION
+  )?.graph;
+  if (!instance) {
+    warnActionOnce(entityId, name, 'no animation graph drives the entity');
+    return false;
+  }
+  const index = instance.graph.actions.indexOf(name);
+  if (index < 0) {
+    warnActionOnce(entityId, name, 'no AnimState of its graph plays it (`action`)');
+    return false;
+  }
+  const wait = opts.wait ?? 0;
+  if (!(wait >= 0)) {
+    warnActionOnce(entityId, name, `a wait is 0 or more seconds, not ${wait}`);
+    return false;
+  }
+  if (!(instance.actionWaits[index] >= 0)) instance.actionsWaiting++;
+  instance.actionWaits[index] = wait;
   return true;
 };
 

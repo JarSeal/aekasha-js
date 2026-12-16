@@ -25,6 +25,7 @@ export { setAnimationMount } from './AnimationMount';
 export { attachToBone, detachFromBone } from './BoneSockets';
 export type { AttachToBoneOptions } from './BoneSockets';
 export type {
+  AnimationActionEvent,
   AnimationClipEvent,
   AnimationClipRef,
   AnimationData,
@@ -46,6 +47,7 @@ export {
   getAnimTilt,
   getAnimYawDrift,
   getSceneAnimGraph,
+  requestAnimationAction,
   setAnimationClipSet,
   setAnimationFact,
   setAnimationGraphAsync,
@@ -54,6 +56,7 @@ export type {
   AimAngles,
   CheckedAnimLayers,
   GetAimAnglesOptions,
+  RequestAnimationActionOptions,
   SetAnimationClipSetOptions,
   SetAnimationGraphOptions,
 } from './graph/AnimGraphApi';

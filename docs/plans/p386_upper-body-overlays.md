@@ -269,6 +269,136 @@ What the engine and the toolkit graph have, read from the code
   without a graph the drift is 0. The showcase uses it and the Hub's walkthrough shows it
   (Phase 6). The chest isn't the gun: the right hand's line runs parallel to the chest's, about
   0.25 m beside it, which section 3 measures as the barrel's miss at the target.
+- **U17. An action is an AnimState named by it, requested through its trigger** (Phase 4; engine
+  minor). `AnimStateDef.action?: string`: the name of a `TRIGGER` Fact of the graph (else a compile
+  error), so the rows that enter it read it as any Fact and say when it can play (the stance,
+  standing, not mid-shot). Several AnimStates may name one action (`pistolFire`, `rifleFire`:
+  `fire`). An action played on two layers at once (U23's pick-ups) is named on one of them, so it
+  starts and ends once. A Phrase can't be one (a compile error: its parts' start and end aren't
+  one AnimState's; later if a looping emote with an intro wants it). Rejected: a graph-level
+  `actions` table that forces a layer into an AnimState past its rows: a request would then ignore
+  the graph's own rules, which the rows already state, and every action would need its way back
+  written twice.
+- **U18. `requestAnimationAction(entityId, name, { wait?, world? })` → boolean** (on
+  `aekasha/animation`, `AnimGraphApi.ts`). The instance's next evaluation sets the action's trigger
+  before its expressions and rows, and so does each one after while the request waits: until an
+  AnimState naming the action becomes a layer's current one (the request taken), or `wait` seconds
+  of the instance's animation clock pass (default 0: that one evaluation; paused or hidden, the
+  wait waits), when it's told `REFUSED` (U19). A request of an action already waiting replaces its
+  wait. Refused (false, warned once per entity and name): not an instance, no graph (an attach
+  still loading included), a name no AnimState names. `setAnimationFact(entityId, name, true)` stays
+  a plain trigger (taken or not, nothing told). `wait` is the input buffer a game wants (a shot
+  asked for during the draw's last frames, a throw asked for with the holster still playing) without
+  the app trying every frame. No `getAnimAction`: `getAnimState` per layer answers what plays.
+- **U19. The channel `animation.action`** (`AnimationActionEvent` on `aekasha/animation`: `type`
+  (`START`, `END`, `CUT`, `REFUSED`), `entityId`, `action`, `layer` and `state` (the AnimState's
+  and its layer's names; empty for `REFUSED`)). `START` when an AnimState naming an action becomes a
+  layer's current one (a row, a settle's rows, the debugger's force); `END` when it stops being the
+  current one at or past its end (phase ≥ 1: a `ONCE` clip played out, its row out at `exitPhase`
+  1); `CUT` when before (a looping action, U22's dance, only ever ends so), or when it's entered
+  again (a shot during a shot: `CUT` then `START`, same frame), or a settle restarts its layer. So
+  every `START` gets one `END` or `CUT` while the instance and its graph live (`clearAnimationGraph`,
+  a new graph or the instance's delete tell nothing more: documented). Told right after the frame's
+  notifies (a `release` notify on an action's last frame comes before its `END`), at
+  `APP_RENDER_SYNC` `ANIMATION`; queued only while the channel is heard, the requests resolved
+  either way (E7). No `onAnimationAction` wrapper: `onEvent` on the channel (`entityId` for one
+  character), as p379 E8 leaves the older wrappers' future open. The debug description `START fire
+  (upper · pistolFire)`, its place the instance's root. U6 stands: an action never holds the body;
+  a game that wants its character still holds its intent from `START` to `END` or `CUT`.
+- **U20. The clips** (the library's, measured 2026-12-16 on the UAL mannequin by
+  `.cache/runs/actionClips.ts` and `actionHands.ts`, scratch; none has root motion):
+
+  | Action | Clip | What moves | Where it plays |
+  |---|---|---|---|
+  | `fire` | `Pistol_Shoot` (0.63 s) | from and back to the pistol idle's first frame (1°); the barrel kicks 15° up by frame 3, back by 13; the left hand stays on | `upper` (U24) |
+  | `reload` | `Pistol_Reload` (1.67 s) | from and back to the idle; the barrel tips 53° up and 23° in, the left hand leaves (to 74 cm) and is back at the grip about frame 26 | `upper` |
+  | `interact` | `Interact` (2.0 s) | the left hand to chest height 60 cm ahead; the right hand within 3 cm, the legs still | `gesture` (U21) |
+  | `take` | `PickUp_Table` (0.83 s) | the left hand 56 cm ahead at hip height, then across the body; the right hand 20 cm back (lost on the mask) | `gesture` |
+  | `yes` | `Yes` (2.5 s) | the left hand raised 60 cm ahead, a nod | `gesture` |
+  | `no` | `Idle_No_Loop` once (2.5 s) | a head shake | `gesture` |
+  | `interactLow` | `Chest_Open` (1.37 s) | a bow to knee height: the head 48 cm forward, the hips 6 cm down, the left hand | base (U22) |
+  | `throw` | `OverhandThrow` (1.33 s) | a lunge: the feet 21 cm, the hips 25 cm down, the hand at 21 m/s | base |
+  | `dance` | `Dance_Loop` (1.0 s loop) | the legs | base, looping |
+  | `pickUpCarryOneHand` | `PickUp_Kneeling` (1.93 s) | kneels (the hips to 0.41 m), the right hand to the floor 0.5 m ahead at frame 24 | base + `upperOneHand` (U23) |
+
+  Every clip but the shot and the reload starts and ends on `Idle_Loop`'s first frame (0°). **By
+  script, test quality** (`gapClips.py`, as U9's): `PutDown_Kneeling` (`PickUp_Kneeling` backwards,
+  frame by frame: no AnimState plays a `ONCE` clip in reverse, its phase starting at `startPhase`),
+  `PickUp_Carry` (two hands: `PickUp_Kneeling`'s legs, hips and spine; both hands on IK to the
+  crate's sides, the crate on the floor where the rig's `carryFront` puts it at the grip frame, then
+  carried by `carryFront` up with the chest; the arms ending in `Idle_Carry_Loop`'s first frame) and
+  `PutDown_Carry` (its reverse), so `pickUpCarry`'s and `putDownCarry`'s clips. As Phase 2's draw:
+  retuning `carryFront` means making them again. The notifies (each clip set's, section 2 reads
+  the frames): `shot` (the kick, frame 1), `magIn` (the left hand back on the grip), `reach`
+  (interact's hand furthest), `take`, `lid` (interactLow's hand lowest), `release` (the throw's and
+  the put-downs'), `grip` (the pick-ups').
+- **U21. A `gesture` layer for the left hand and the head.** `interact`, `take`, `yes` and `no`
+  move the left arm and the head alone (U20), so they play on a layer of their own over any stance
+  but the two-hand carry: unarmed, the pistol (the left hand leaves the grip and comes back: in the
+  clips the left arm starts and ends at the side, so the layer's ease takes it from the grip there
+  and back; section 4 looks), the one-hand carry (the free hand). `gesture`: `OVERRIDE`, `MESH`, the
+  mask `gesture` (`NECK` 1 and `LEFT_SHOULDER` 1, each over its subtree; all three rigs map both),
+  weight `gestureOn && !fullBody` eased over 0.2 s, `gestureOn` (BOOL) written by its AnimStates
+  (`off`, the entry: false); **after `aim`**, so the aim's additive pitch doesn't turn the reaching
+  arm (`AIM_YAW` turns the chest under it: the reach goes where the chest faces). Its rows from `off`
+  on each trigger with `stance != 'CARRY' && !fullBody && !bodyAction`, back to `off` at the end
+  or on `stopAction`. Not on `upper`: that machine is the stance's (U10), and an interact there
+  would drop the pistol's hold or need a holster first.
+- **U22. Full-body actions are the base's, from `idle`, unarmed.** `interactLow`, `throw`,
+  `dance` and the four pick-ups and put-downs (U23) are base AnimStates entered from `idle` alone
+  (the clips stand: a kneel, a lunge) on their trigger and their stance's condition (`!upperOn &&
+  !oneHandOn` for the three; U23's for the carries). Each writes the new Var `bodyAction` (BOOL)
+  true, and every other base AnimState false (as `fullBody`, U4); `interactLow`, `throw` and `dance`
+  write `fullBody` true (the upper layers off), the carries' false. They leave to `idle` at their
+  end, or cut when the idle's own leaving holds (a move, `targetSpeed > 0.3 || speed > 0.5`; a
+  crouch; a fall) or on `stopAction` (a `TRIGGER`: the dance's way out but a move), the any-state
+  rows (tumble, jumps, slide) cutting them as anything. Armed, an app holsters first (sets
+  `UNARMED`, requests with a `wait` past the holster's 1.2 s). A moving throw is a clip the library
+  hasn't (an app's).
+- **U23. A carry's way in and out: one clip on two layers.** A pick-up plays the same clip in the
+  base (the legs) and in the stance's layer (`upper`'s `carryEquip`, `upperOneHand`'s
+  `carryOneHandEquip`), entered in the same frame: the base's row first (layers run in order),
+  writing `bodyAction`, which the stance layer's row reads the same frame (`pickUpCarry &&
+  bodyAction`), so the upper body never kneels over walking legs; and cut together (`carryEquip` →
+  `holstered` on `!bodyAction`). At its end the stance layer goes on into the stance's idle
+  (`PickUp_Carry` ends in `Idle_Carry_Loop`'s first frame) when the stance is the carry's (the app
+  sets it at `grip`, attaching the item), else back to `holstered`. The put-down the other way:
+  `carryIdle` → `carryUnequip` on `putDownCarry && bodyAction` (the base from `idle` on
+  `putDownCarry && upperOn && stance == 'CARRY'`); the app detaches the item at `release` and sets
+  `UNARMED`; `holstered` at its end; cut before `release`, back to `carryIdle`. Only the base's
+  AnimState names the action (U17). Rejected: `fullBody` on a pick-up (the upper layers off, eased
+  back in at its end): the base's switch to `idle` and the upper layer's ease together dip the arms
+  toward the idle's while the crate stays on the chest. The stance alone still switches a carry
+  (`holstered` ↔ `carryIdle`, the layer's ease, as now; guarded `!bodyAction`): an item got on the
+  move, a refused pick-up. The slots (`carryEquip`, `carryUnequip`, `carryPickUp`, `carryPutDown`
+  and the one-hand four) are the carry sets', both layers' clips, the base sets filling them with
+  `Idle_Loop` (U10): without a carry set a pick-up is the idle on both layers, harmless.
+- **U24. Fire and reload on `upper`, the aim kept on.** `pistolFire` (`ONCE`, action `fire`) from
+  `pistolIdle` and from itself (a shot during a shot restarts it: 0.05 s `INERTIALIZE`), back at its
+  end; `pistolReload` (`reload`) from `pistolIdle` and `pistolFire`, back at its end; both leave to
+  `pistolUnequip` on the stance as `pistolIdle` does. Both write `aimOn` true: their first and last
+  frames are the idle's, the aim's neutral, so the pitch and `AIM_YAW` stay right through a shot.
+  In the reload the pitch adds to the gun's own 53° tip (section 4 looks at the target's pitch
+  ends); turning the aim off there would swing the chest back to the facing and out again, up to
+  90°. `rifleFire` and `rifleReload` the same for an app's rifle set (U8; the base sets fill them
+  with `Idle_Loop`). Not gated by `!fullBody` (a shot under a landing plays unseen, its `shot`
+  notify untold, as the draw's `grip`). **What's the game's:** a shot's hit is the simulation's at
+  its own step; `shot` is the flash and the sound. A thrown object is the simulation's, made at the
+  step the throw was asked for plus the `release` notify's time in steps (the clip set's data),
+  never on the notify itself (C6; the notify is the frame clock). Phase 6's Hub text says so.
+- **U25. The showcase: an action clock, and the legs held.** `animationShowcaseActions.ts` (pure,
+  tested, beside the stance clock): per stance turn a list of requests at times on the frame clock.
+  Unarmed: `interact`, `yes`, `no`, `take`, `throw`, `interactLow`, `dance` (then `stopAction`).
+  Pistol: shots, a reload, shots, an `interact`. Into the carries by `pickUpCarry` /
+  `pickUpCarryOneHand` (a `wait` of 1 s; `REFUSED`, the stance set straight and the item attached at
+  once, as now), out by the put-downs. On the moving legs the full-body ones are refused or cut,
+  which the label shows (a third line: the last action event, `throw REFUSED`, `fire START`).
+  `?animationShowcaseLegs=hold` keeps the script in its first wait (the bodies stand facing +z), so
+  every action plays: the scene runner variant `locomotionActions`. No new physics body (the thrown
+  ball is a mesh flying a presentation arc from `release` for 1 s), so every other variant's probe
+  and path hashes stay. The crate and the lantern stand on the floor ahead from a pick-up's
+  `START` (their places from the clips' grip frames, section 2), go in the hand at `grip` and back
+  on the floor at `release`.
 
 ## Phases
 
@@ -1049,8 +1179,112 @@ As built (section 4, 2026-12-15):
 
 ### Phase 4: Actions
 
-Fire, reload, pick up and put down (the carries' way in and out), interact, throw, emotes; the action request API and its events (an
-`animation.action` channel: start, end, cut; U6).
+Fire, reload, pick up and put down (the carries' way in and out), interact, throw, emotes; the
+action request API and its events (an `animation.action` channel: start, end, cut, refused; U6,
+U17-U25).
+
+Sections, each stopped for review:
+
+1. **Actions, engine (U17-U19).** `AnimStateDef.action` with its JSDoc, `AnimationSchema.ts`, the
+   compile (the trigger check, a Phrase refused, `CompiledAnimState.action` and the graph's actions:
+   each name, its trigger slot), the runtime (the waiting requests' triggers set before the
+   expressions; per layer the current AnimState's action and its phase when it's left, kept by
+   `enterState` and `restartLayer`; after the layers the requests taken or their wait run down, and
+   the events queued: in a module of its own, `AnimActions.ts`, import-free, since the runtime is
+   past its 800 lines), the seam's state (the requests' waits in a `Float64Array`, no allocation a
+   frame), `AnimationEvaluate.ts`' action queue told after the notifies and its listening flag,
+   `EventTypes.ts`' channel, `requestAnimationAction` and its types on the entry. Debug: the events'
+   description and place (`_dbg__AnimationEventsDebug.ts`), the Animation section's Actions row (the
+   waiting requests; a menu requesting each of the graph's actions), the tab's AnimState with its
+   action. Tests: a new `AnimActions.test.ts` on the test character (taken: `START`; `END` at the
+   end; `CUT` by a row, by entering it again, by a settle; a wait taken on a later frame; `REFUSED`
+   when it runs out, and with no wait; a second request replacing the wait; paused, the wait
+   waits; resolved while unheard, nothing queued; two AnimStates naming one action),
+   `AnimGraphCompile.test.ts`, `AnimationSchema.test.ts`, the API's refusals,
+   `_dbg__AnimationSection.test.ts`. Docs: the Animation CLAUDE.md (the definition's `action`, an
+   Actions bullet in The animation graph, the entry's list), the events CLAUDE.md's channel table and
+   the Hub Events page's copy of it, the root CLAUDE.md's `animation()` line.
+2. **The clips (U20).** The notify frames read by a scratch script (as `actionClips.ts`) on both
+   libraries; `gapClips.py`' `PutDown_Kneeling`, `PickUp_Carry` and `PutDown_Carry` (`build` reading
+   `carryFront` from `ualMannequin.rig.json` as it reads `holsterR` and `weaponR`; the crate's floor
+   place and the hands' grip frames in the report), into `ualHumanoid_gapClips.glb` and `.blend`
+   (`buildUalHumanoid.py`, the sheets with the crate placed per frame), the MPFB human's
+   `mpfbHumanGapClips.glb` (`buildMpfbHuman.py`); `clipCheck.py` and `checkUalPlayback.py`;
+   `yarn assets` (the budgets); the renders looked at; the gap clips' import JSON description,
+   `animations/CREDITS.md`, the root CLAUDE.md's and the Hub Toolkit page's clip counts.
+3. **The toolkit graph (U21-U24).** `humanoidLocomotion.animGraph.json` (by a one-off script and
+   prettier, as before): the triggers (`fire`, `reload`, `interact`, `take`, `yes`, `no`,
+   `interactLow`, `throw`, `dance`, `pickUpCarry`, `putDownCarry`, `pickUpCarryOneHand`,
+   `putDownCarryOneHand`, `stopAction`), the Vars `bodyAction` and `gestureOn`, the mask `gesture`,
+   the layer `gesture` last, `upper`'s fire and reload (pistol and rifle) and the carry's equip and
+   unequip, `upperOneHand`'s, the base's seven action AnimStates and their rows, every base
+   AnimState writing `bodyAction`, the description's action sentences.
+   `buildHumanoidLocomotion.ts`: the base table's action and gesture slots (the library's clips) and
+   every new stance slot filled with `Idle_Loop`; the pistol sets' fire and reload, the carry sets'
+   four slots each; the notifies at section 2's times. Tests: `humanoidLocomotionGraph.test.ts` (the
+   six layers; the `gesture` mask on the three rigs; each action's AnimStates and trigger; every
+   base AnimState writing `bodyAction`; the paths: a shot, a shot during a shot, a reload, the
+   holster mid-shot; a pick-up entering both layers in one frame, cut together by a move, ending
+   in the carry idle or `holstered`; a put-down, and cut before `release`; the stance alone into a
+   carry; the gestures refused under the crate and a full-body action; a full-body action from
+   `idle` only, unarmed only, cut by a move and by `stopAction`), `buildHumanoidLocomotion.test.ts`;
+   `--check`, the gather.
+4. **The showcase (U25).** `animationShowcaseActions.ts` and its test; the scene: the action clock's
+   requests, the label's action line, the crate and the lantern on the floor and in the hand, the
+   thrown ball, `?animationShowcaseLegs=hold`, the variant `locomotionActions`. Checked by eye and
+   measured on WebGPU on both models, held and moving: every action; the shot's kick against the
+   aim; the reload at the target's pitch ends; the gesture's left hand over the pistol, its way
+   off and back on the grip; each pick-up's and put-down's hands against the item at `grip` and
+   `release` (as Phase 2's socket gap); the two layers in step; each cut (a move mid-pick-up, a
+   holster mid-shot, `stopAction`). Tuned there: the gesture's ease, the rows' durations.
+   `yarn verify:scenes --only animationShowcase` (`locomotionActions` new; the others' probe and
+   path hashes unchanged; the debugger's Animation tab shot with the new layer), the row's tests.
+5. **The checks and the plan:** `yarn test`; the gym's and the Character example's baselines
+   (`yarn verify:scenes --only thirdPersonGymScene,exampleCharacter`: nothing requested, the
+   gesture layer at 0, so no pose changes; their Animation tab shots with `gesture off`);
+   `yarn verify:baselines`; the Animation CLAUDE.md's toolkit graph and locomotion row; the plan's
+   As built.
+
+As built (section 1, 2026-12-16):
+
+- **The definition and the compile:** `AnimStateDef.action` (its JSDoc, the schema's `action`, a
+  non-empty string); `CompiledAnimState.action` (an index, -1 none) into `CompiledAnimGraph.actions`
+  (each name once, in its first use's order) with `actionTriggerSlots`. A Fact of another kind, a
+  Var, an unknown name: `no TRIGGER Fact '<name>' (an action is its trigger)`; a Phrase: `a Phrase
+  isn't an action`. `defineAnimGraph`'s `CheckedAnimLayers` doesn't check the name against the
+  Facts (it would take another type parameter on a public type; the compile does).
+- **`AnimActions.ts`** (import-free, as section 1 said): `noteLayerSwitch` from `enterState` and
+  `restartLayer` (`LAYER_VALUE.ACTION`, the 10th slot, -1 at the attach: `createLayerValues`),
+  `setRequestTriggers` right after the character's Facts (before the `TIMER`s and the expressions;
+  it clears `actionStarts`), `resolveActionRequests` after the layers, before the triggers clear;
+  the queue filled only while `beginActionFrame` (once a frame, from `evaluateAnimation`) found the
+  channel heard, told by `emitActionEvents` after the notifies. The seam: `AnimGraphInstance`'s
+  `entityId` (from `AnimGraphAttachOptions.entityId`, which `setAnimationGraphAsync` passes),
+  `actionWaits` (-1 none), `actionsWaiting`, `actionStarts`.
+- **One rule for END and CUT** (a refinement of U19): an action's AnimState left (another entered,
+  or it entered again) at or past its end (`ONCE`, phase ≥ 1) is `END`, else `CUT`; so a shot
+  entered again mid-clip is `CUT` then `START` (U19's case), and one entered again at its very end
+  would be `END` then `START`. A settle's restart is always `CUT`.
+- **The API:** `requestAnimationAction(entityId, name, { wait?, world? })` and
+  `RequestAnimationActionOptions`, `AnimationActionEvent` (in `AnimationTypes.ts` beside the clip
+  event), on `aekasha/animation`; the channel in `EventTypes.ts`. Refused and warned once per
+  entity, name and problem: no graph, a name no AnimState plays, a negative wait.
+- **The debugger:** the events' description (`START fire (upper · pistolFire)`, `REFUSED throw`)
+  at the root; the Animation section's Actions folder (Waiting, an action and a wait with "Request
+  the action", Last actions: the entity's last 8 by a recorder) and its AnimState row naming the
+  action (`pistolFire · action fire`). **Not the Animation tab's line** (the section's plan said
+  so): the line is long already, and naming the action there would change every debugger shot
+  with an action playing for little; the section shows it.
+- **Tests:** `AnimActions.test.ts` (12), `AnimGraphCompile.test.ts` (the compiled actions, the
+  problems), `AnimationSchema.test.ts`, `_dbg__AnimationEventsDebug.test.ts`,
+  `_dbg__AnimationSection.test.ts` (the formatters). `yarn test` 718 files (7239 tests); `tsc`
+  (both), lint and the docs ratchet (100 %: 229 / 229 in the graph folder, the events' 5 / 5)
+  clean. The gather wrote `.schemas/animGraph.schema.json` again (the field, its definitions
+  renumbered after it).
+- **Docs:** the Animation CLAUDE.md (the files, the entry's list, the definition's `action`, an
+  Actions bullet, the frame, the section and the channels' descriptions), the events CLAUDE.md's
+  channel table and the Hub Events page's copy (`AnimationActionEvent` linked), the root
+  CLAUDE.md's `animation()` line.
 
 ### Phase 5: Hits and breathing
 
@@ -1064,10 +1298,14 @@ Phase 3's `aim` layer over the rifle set's own neutral (U14), for an app's rifle
 The Animation page's layers section, the Humanoid locomotion section's upper body, a walkthrough
 of "a pistol over the locomotion" (U8's gate failed: no rifle) with its aim (`getAimAngles`, the
 Facts, U15's rule that the app turns the body), the sockets (`attachToBone`, a rig's `sockets`),
-the Pose modifiers section's `AIM_YAW`, and blend axes taking expressions. The `RIFLE` stance as
-an app's to fill: its three slots (`rifleEquip`, `rifleIdle`, `rifleUnequip`) in a set put on
-under `'rifle'`, all three, since the base's `Idle_Loop` in a `ONCE` slot holds a switch for
-2.5 s.
+the Pose modifiers section's `AIM_YAW`, and blend axes taking expressions. Actions (Phase 4): an
+AnimState's `action`, `requestAnimationAction` and its `wait`, the `animation.action` channel and
+its guarantee (one `END` or `CUT` a `START`), the toolkit's actions table, the app holding its
+intent from `START`, and U24's line between the shot's hit (the simulation's) and its flash (the
+notify's). The `RIFLE` stance as
+an app's to fill: its five slots (`rifleEquip`, `rifleIdle`, `rifleUnequip`, and Phase 4's
+`rifleFire`, `rifleReload`) in a set put on under `'rifle'`, all five, since the base's
+`Idle_Loop` in a `ONCE` slot holds a switch or a shot for 2.5 s.
 
 ### Phase 7: Versions
 

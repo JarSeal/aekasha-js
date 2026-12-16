@@ -40,6 +40,7 @@ import {
 import type { TransferableClip } from './AnimationGLTF';
 import { bindClip, type BoundClip } from './ClipBinding';
 import { readClipBuffer } from './ClipFormat';
+import { beginActionFrame, emitActionEvents } from './graph/AnimActions';
 import { getAnimGraphRuntime } from './graph/AnimGraphSeam';
 import { computeRigWorldMatrices, multiplyMatrices } from './RigMatrices';
 import {
@@ -612,14 +613,15 @@ const poseGraphInstance = (
  * Advances every instance's clips by the world's animation clock and poses it (the animation
  * system, through the runtime). An instance with nothing playing, or paused, is skipped unless a
  * change wants it posed (`player.dirty`), or only its pieces are posed again when its root moved.
- * A simulated instance is left to the steps. The clip events and notifies go out after the last
- * instance (a simulated instance's queued at its steps too).
+ * A simulated instance is left to the steps. The clip events, notifies and graphs' action events
+ * go out after the last instance (a simulated instance's queued at its steps too).
  * @internal
  */
 export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: AnimationInstances) => {
   const frameDelta = getAnimationClock(world).delta;
   const isListening = hasAnimationClipListeners();
   const isNotifying = hasAnimationNotifyListeners();
+  beginActionFrame();
   for (let i = 0; i < data.length; i++) {
     const instance = data[i];
     if (instance.presentation?.dirty) writePresentation(instance, world);
@@ -656,6 +658,9 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
   }
   if (eventCount) emitEvents();
   if (notifyCount) emitNotifies();
+  // A graph's actions (p386 U19): after the notifies, so an action's last notify comes before its
+  // end
+  emitActionEvents();
 };
 
 /**

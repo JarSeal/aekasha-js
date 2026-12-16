@@ -272,6 +272,28 @@ export type AnimationClipEvent = {
 };
 
 /**
+ * What happened to an action of an instance's graph (an AnimState's `action`): `START` when an
+ * AnimState naming it becomes its layer's current one; `END` when that AnimState is left at or past
+ * its end (a `ONCE` clip played out); `CUT` when it's left before (a looping one always), entered
+ * again, or its layer restarts (shown again after it was hidden); `REFUSED` when a
+ * `requestAnimationAction` wasn't taken within its `wait`. Every `START` gets one `END` or `CUT`
+ * while the instance and its graph live (a graph cleared or replaced, or the instance deleted,
+ * tells nothing more).
+ */
+export type AnimationActionEvent = {
+  /** What happened. */
+  type: 'START' | 'END' | 'CUT' | 'REFUSED';
+  /** The instance's entity (its `ANIMATION` root). */
+  entityId: number;
+  /** The action's name (its `TRIGGER` Fact's). */
+  action: string;
+  /** The layer the AnimState is in ('' for `REFUSED`). */
+  layer: string;
+  /** The AnimState that started or was left ('' for `REFUSED`). */
+  state: string;
+};
+
+/**
  * One clip on an instance's player. Its numbers are in `values` (`PLAYBACK`'s slots, in
  * `AnimationPlayer.ts`), so the evaluator keeps them off the call boundaries.
  * @internal

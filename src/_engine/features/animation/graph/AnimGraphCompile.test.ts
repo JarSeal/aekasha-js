@@ -1224,3 +1224,60 @@ describe('compileAnimGraph', () => {
     });
   });
 });
+
+// p386 U17
+describe("an AnimState's action", () => {
+  test("compiled to the graph's actions, each once, with its trigger's slot", () => {
+    const compiled = compileAnimGraph({
+      facts: { speed: { type: 'NUMBER' }, fire: { type: 'TRIGGER' }, wave: { type: 'TRIGGER' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [
+            { name: 'idle', motion: { slot: 'idle' } },
+            { name: 'pistolFire', action: 'fire', loop: 'ONCE', motion: { slot: 'pistolFire' } },
+            { name: 'rifleFire', action: 'fire', loop: 'ONCE', motion: { slot: 'rifleFire' } },
+            { name: 'wave', action: 'wave', loop: 'ONCE', motion: { slot: 'wave' } },
+          ],
+        },
+      ],
+    });
+    expect(compiled.actions).toEqual(['fire', 'wave']);
+    expect(Array.from(compiled.actionTriggerSlots)).toEqual([
+      compiled.valueSlots.get('fire'),
+      compiled.valueSlots.get('wave'),
+    ]);
+    expect(compiled.layers[0].states.map((state) => state.action)).toEqual([-1, 0, 0, 1]);
+  });
+
+  test("a name that isn't a TRIGGER Fact, and a Phrase, are problems", () => {
+    expect(
+      problemsOf({
+        facts: { speed: { type: 'NUMBER' } },
+        vars: { busy: { type: 'BOOL' } },
+        layers: [
+          {
+            name: 'base',
+            entry: 'a',
+            states: [
+              { name: 'a', action: 'speed', motion: { slot: 'a' } },
+              { name: 'b', action: 'busy', motion: { slot: 'b' } },
+              { name: 'c', action: 'nope', motion: { slot: 'c' } },
+              {
+                name: 'd',
+                action: 'speed',
+                motion: { phrase: { loop: { slot: 'd' }, stopWhen: 'true', then: 'a' } },
+              },
+            ],
+          },
+        ],
+      })
+    ).toEqual([
+      "- layers[0].states[0].action: no TRIGGER Fact 'speed' (an action is its trigger)",
+      "- layers[0].states[1].action: no TRIGGER Fact 'busy' (an action is its trigger)",
+      "- layers[0].states[2].action: no TRIGGER Fact 'nope' (an action is its trigger)",
+      "- layers[0].states[3].action: a Phrase isn't an action (its parts start and end apart)",
+    ]);
+  });
+});

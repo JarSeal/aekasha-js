@@ -180,6 +180,11 @@ describe('AnimGraphAssetSchema', () => {
     expect(getIssues(AnimGraphAssetSchema, idle({ match: { phase: '' } }))).toEqual([
       'layers.0.states.0.match.phase: Too small: expected string to have >=1 characters',
     ]);
+    // An action: a trigger's name, not empty (p386 U17)
+    expect(getIssues(AnimGraphAssetSchema, idle({ action: 'fire' }))).toEqual([]);
+    expect(getIssues(AnimGraphAssetSchema, idle({ action: '' }))).toEqual([
+      'layers.0.states.0.action: Too small: expected string to have >=1 characters',
+    ]);
     expect(getIssues(AnimGraphAssetSchema, withBase({ weightBlendTime: -0.1 }))).toEqual([
       'layers.0.weightBlendTime: Too small: expected number to be >=0',
     ]);
