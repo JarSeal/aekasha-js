@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-5 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md (the graph it adds layers to; one branch), _DONE_p384_animation-graph.md (Body layers, Bone masks, Clip sets, additive layers), _DONE_p381_animation-test-assets-and-rig-standard.md (the library's gun, carry and interact clips), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (aim IK and hand IK on weapons)
@@ -1712,7 +1712,7 @@ As built (section 5, 2026-12-16):
   pass unseen under the 0.1 %: compare the gym's by eye. The graph's JSON is in the first download
   (`appData`), so each AnimState added there costs bytes before the first frame.
 
-### Phase 5: Hits and breathing
+### Phase 5: Hits and breathing — done
 
 Additive hit reactions from any direction and by area, a breath that follows exertion, and an
 additive reference per AnimState, with `rifleAim` as its second user (U26-U33).
@@ -1872,6 +1872,35 @@ As built (section 3, 2026-12-16):
   recorded again with the new variant `locomotionHits`.
 - **For section 4:** the Animation CLAUDE.md's toolkit graph line and locomotion row are written
   already (this section's); the gym's Animation tab shot will show the same two layers.
+
+As built (section 4, 2026-12-16):
+
+- **`yarn verify:scenes --only thirdPersonGymScene,exampleCharacter`**, every configuration: the
+  hashes, the character paths and the snapshots unchanged (nothing hit, `exertion` 0). The gym's
+  Animation tab shot passes under the 0.1 % and shows ` · breath off · hit off`, looked at. One
+  shot failed, not this branch's: the Device capabilities tab's CPU benchmark scored 84 against the
+  baseline's 100 on a loaded machine. Not recorded.
+- **`yarn verify:baselines`, recorded (`--update`):** the first download's app data +0.7 kB gzip (the
+  graph's and the sets' JSON), `AnimGraphRuntime.js` 34.0 → 35.2 kB (the rebase, the references),
+  `animationShowcase.js` 13.4 → 14.3 kB; the API's 13 additions all internal (no new public name:
+  `reference` and `turn` are fields of `AnimStateDef`); docs 100 %; both embeds unchanged, no debug
+  code.
+- **The evaluation's time** (`.cache/runs/hitTimeBundle.ts`, a production bundle in Node 22, 40
+  characters on the toolkit graph, 600 frames, the least of 9 rounds; µs a character a frame):
+
+  | | idle | + breath | + hit | + both | pistol aimed | + both | jog | + hit |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | UAL, 65 bones | 14.0 | 21.0 | 25.0 | 32.7 | 33.2 | 51.9 | 19.3 | 30.7 |
+  | MPFB, 164 bones | 26.5 | 47.6 | 57.7 | 78.8 | 74.6 | 127.6 | 37.0 | 68.5 |
+
+  A hit costs 11 µs (UAL) and 31 µs (MPFB) while it plays (a third to two thirds of a second), a
+  breath 7 and 21 while a body is tired; the two layers at rest 1.5 µs (their rows and
+  expressions; against Phase 4's graph). A masked layer samples every bone of its clip, and `torso`
+  holds 5 of the UAL rig's 65 and 69 of the MPFB rig's 164 (its face): a lead for p388, written
+  there.
+- **The leans** are in `p990_follow-ups-from-done-plans.md` (Characters, "Leaning into turns").
+- **Docs:** the root CLAUDE.md's `animation()` line (additive AnimStates, the toolkit graph's upper
+  layers). `readme.md` names neither the aim, the actions nor the hits: Phase 6's, with the Hub.
 
 ### Phase 6: Hub
 

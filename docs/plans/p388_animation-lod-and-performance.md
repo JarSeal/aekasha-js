@@ -19,6 +19,13 @@ where it matters.
   interpolated or held; the thresholds per graph or global.
 - **Bone LOD:** far away, fingers and twist bones stop evaluating (masked out by role, held at the
   rest pose).
+- **A masked layer samples its whole clip** (p386 Phase 5's measure): `accumulateClip` decodes every
+  bound track whatever the layer's mask, and the toolkit graph's `breath` and `hit` (the mask
+  `torso`) need 5 bones of the UAL rig's 65, and 69 of the MPFB rig's 164 (the face's among them, which
+  every retargeted clip has tracks for). On the MPFB rig a hit costs 31 µs a character a frame and a
+  breath 21 (a production bundle in Node). Sampling only the bones a mask weighs (a
+  bone list per layer, at the compile or the attach; a `MESH` layer's parents too) should take much
+  of it, the pistol's and the carries' upper layers' as well.
 - **Skinned mesh LOD:** levels made in Blender on the same skeleton (the LOD chain generator refuses
   skinned geometry, so it's authored), swapped by the LOD feature without a cross-fade.
 - **If `updateMatrixWorld` dominates:** a skeleton update writing `boneMatrices` straight from the

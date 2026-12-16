@@ -541,6 +541,17 @@
       "readClipDuration": "Function",
       "writeClipBuffer": "Function"
     },
+    "src/_engine/features/animation/graph/AdditiveRebase.ts": {
+      "createRebaseScratch": "Function",
+      "rebaseAdditivePose": "Function",
+      "RebaseScratch": "TypeAlias"
+    },
+    "src/_engine/features/animation/graph/AdditiveReferences.ts": {
+      "getReferencePlayback": "Function",
+      "getStateReferencePlaybacks": "Function",
+      "sampleReferencePose": "Function",
+      "sampleStateReferences": "Function"
+    },
     "src/_engine/features/animation/graph/AnimActions.ts": {
       "ACTION_EVENT": "Variable",
       "beginActionFrame": "Function",
@@ -590,6 +601,7 @@
       "ANIM_DISTANCE": "Variable",
       "ANIM_HEIGHT": "Variable",
       "ANIM_MOTION": "Variable",
+      "ANIM_REFERENCE": "Variable",
       "ANIM_TILT": "Variable",
       "ANIM_TRANSITION_KIND": "Variable",
       "ANIM_YAW": "Variable",
@@ -768,7 +780,12 @@
       "createLayerBlendScratch": "Function",
       "LAYER_BLEND": "Variable",
       "LAYER_INPUT": "Variable",
-      "LayerBlendScratch": "TypeAlias"
+      "LayerBlendScratch": "TypeAlias",
+      "multiply": "Function",
+      "multiplyInverseFirst": "Function",
+      "multiplyInverseSecond": "Function",
+      "normalize": "Function",
+      "writeMeshRotations": "Function"
     },
     "src/_engine/features/animation/graph/PoseMath.ts": {
       "LEG_DROP": "Variable",
