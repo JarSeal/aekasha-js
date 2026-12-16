@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../.schemas/camera.schema.json",
+  "camProps": {
+    "type": "PERSPECTIVE",
+    "fov": 45,
+    "near": 0.1,
+    "far": 100,
+    "position": { "x": 0, "y": 3.1, "z": 8 },
+    "lookAtPoint": { "x": 0, "y": 0.9, "z": 2 },
+    "active": true
+  },
+  "entityOpts": {
+    "appId": "exampleArmedCharacterCamera",
+    "debugData": {
+      "name": "Armed character example camera",
+      "description": "Driven by createFollowObjectCameraRig at a (0, 2.2, 6) offset from the character: South of and above it, so North (-Z) is screen-up. This position is the rig's from the spawn point."
+    }
+  }
+}

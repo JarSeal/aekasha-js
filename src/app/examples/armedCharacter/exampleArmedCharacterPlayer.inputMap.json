@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "Armed character",
+  "description": "Moves North, West, South and East, and handles the pistol.",
+  "actions": {
+    "move": { "type": "AXIS_2D", "name": "Move" },
+    "run": { "type": "BUTTON", "name": "Run", "description": "Runs while held." },
+    "draw": { "type": "BUTTON", "name": "Draw or holster" },
+    "nextTarget": { "type": "BUTTON", "name": "Next target" },
+    "fire": { "type": "BUTTON", "name": "Fire" },
+    "reload": { "type": "BUTTON", "name": "Reload" },
+    "hit": {
+      "type": "BUTTON",
+      "name": "Take a hit",
+      "description": "A hit on the chest from the target's side."
+    }
+  },
+  "bindings": {
+    "move": [
+      { "device": "KEYBOARD", "up": ["w"], "down": ["s"], "left": ["a"], "right": ["d"] },
+      {
+        "device": "KEYBOARD",
+        "up": ["ArrowUp"],
+        "down": ["ArrowDown"],
+        "left": ["ArrowLeft"],
+        "right": ["ArrowRight"]
+      }
+    ],
+    "run": [{ "device": "KEYBOARD", "keys": ["Shift"] }],
+    "draw": [{ "device": "KEYBOARD", "keys": ["f"] }],
+    "nextTarget": [{ "device": "KEYBOARD", "keys": ["t"] }],
+    "fire": [
+      { "device": "MOUSE", "button": "LEFT" },
+      { "device": "KEYBOARD", "keys": [" "] }
+    ],
+    "reload": [{ "device": "KEYBOARD", "keys": ["r"] }],
+    "hit": [{ "device": "KEYBOARD", "keys": ["g"] }]
+  }
+}

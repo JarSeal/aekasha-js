@@ -1,0 +1,102 @@
+{
+  "$schema": "../../../../.schemas/scene.schema.json",
+  "id": "exampleArmedCharacter",
+  "sceneFile": "./examples/armedCharacter/exampleArmedCharacter.ts",
+  "name": "Example: Armed character",
+  "description": "The Ækasha mannequin on the toolkit's humanoidLocomotion graph with a pistol: F draws and holsters it (the stance Fact, the clip set humanoidPistol, the pistol moved between the rig's holsterR and weaponR sockets at the clips' grip notifies), and while it's out the body turns to one of three targets in a step system (the intent's faceYaw) and the spine and arms aim at it each frame (getAimAngles from the right hand into aimYaw and aimPitch), so it strafes with W A S D (Shift runs) and the gun stays on the target. T picks the next target, the left button or Space fires (a muzzle flash at the shot notify), R reloads, G takes a hit from the target's side; the HUD shows the last animation.action event. ?exampleArmedCharacterDrawn=true starts with the pistol drawn.",
+  "backgroundColor": "#1c212b",
+  "cameras": ["exampleArmedCharacterCamera"],
+  "lights": ["exampleArmedCharacterAmbient", "exampleArmedCharacterSun"],
+  "geometries": [
+    {
+      "id": "exampleArmedCharacterGroundGeo",
+      "type": "BOX",
+      "params": { "width": 12, "height": 0.2, "depth": 12 }
+    },
+    {
+      "id": "exampleArmedCharacterTargetGeo",
+      "type": "SPHERE",
+      "params": { "radius": 0.18, "widthSegments": 24, "heightSegments": 16 }
+    },
+    {
+      "id": "exampleArmedCharacterMarkerGeo",
+      "type": "CONE",
+      "params": { "radius": 0.12, "height": 0.25, "radialSegments": 16 }
+    },
+    {
+      "id": "exampleArmedCharacterFlashGeo",
+      "type": "SPHERE",
+      "params": { "radius": 0.06, "widthSegments": 12, "heightSegments": 8 }
+    }
+  ],
+  "materials": [
+    "mannequinVertexColors",
+    {
+      "id": "exampleArmedCharacterGround",
+      "type": "STANDARD",
+      "params": { "color": "#59606e", "roughness": 0.95 }
+    },
+    {
+      "id": "exampleArmedCharacterTarget",
+      "type": "STANDARD",
+      "params": { "color": "#e8833a", "roughness": 0.6 }
+    },
+    {
+      "id": "exampleArmedCharacterMarker",
+      "type": "BASIC",
+      "params": { "color": "#f2c14e" }
+    },
+    {
+      "id": "exampleArmedCharacterFlash",
+      "type": "BASIC",
+      "params": { "color": "#fff3c4" }
+    }
+  ],
+  "meshes": [
+    {
+      "props": {
+        "appId": "exampleArmedCharacterGround",
+        "geo": "exampleArmedCharacterGroundGeo",
+        "mat": "exampleArmedCharacterGround",
+        "receiveShadow": true,
+        "position": { "x": 0, "y": -0.1, "z": 0 }
+      }
+    }
+  ],
+  "physicsBodies": [
+    {
+      "id": "exampleArmedCharacterGroundBody",
+      "name": "The ground and an unseen wall round it",
+      "position": { "x": 0, "y": -0.1, "z": 0 },
+      "colliders": [
+        { "type": "BOX", "hx": 6, "hy": 0.1, "hz": 6 },
+        {
+          "type": "BOX",
+          "hx": 6,
+          "hy": 1,
+          "hz": 0.1,
+          "translation": { "x": 0, "y": 1, "z": -6.1 }
+        },
+        { "type": "BOX", "hx": 6, "hy": 1, "hz": 0.1, "translation": { "x": 0, "y": 1, "z": 6.1 } },
+        {
+          "type": "BOX",
+          "hx": 0.1,
+          "hy": 1,
+          "hz": 6,
+          "translation": { "x": -6.1, "y": 1, "z": 0 }
+        },
+        { "type": "BOX", "hx": 0.1, "hy": 1, "hz": 6, "translation": { "x": 6.1, "y": 1, "z": 0 } }
+      ]
+    }
+  ],
+  "importedAssets": ["pistol"],
+  "inputMaps": ["exampleArmedCharacterPlayer"],
+  "characters": [
+    {
+      "id": "exampleArmedCharacterHero",
+      "character": "exampleArmedCharacterHero",
+      "position": { "x": 0, "y": 0.9, "z": 2 },
+      "rotation": { "x": 0, "y": -0.4, "z": 0 }
+    }
+  ]
+}

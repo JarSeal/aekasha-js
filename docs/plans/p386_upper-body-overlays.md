@@ -516,8 +516,9 @@ What the engine and the toolkit graph have, read from the code
 - **U35. The example** (open question 7, answered). `exampleArmedCharacter`, one mannequin on a flat
   floor with three targets standing at different sides and heights, on the toolkit's graph with the
   pistol set alone:
-  - Keys: W A S D moves, F draws and holsters, T picks the next target, the left button or Enter
-    fires, R reloads, H takes a hit from the target's side.
+  - Keys: W A S D moves (Shift runs), F draws and holsters, T picks the next target, the left button
+    or Space fires, R reloads, G takes a hit from the target's side (H and Ctrl+Enter are the
+    debugger's: section 4).
   - **The body turns in a step system** (`intent.faceYaw` to the target while armed, null in the
     holster, so the `WORLD_FIXED` brain turns it to its move again), **the aim each frame**
     (`getAimAngles` from the right hand): U15's two halves, which no scene shows yet (the showcase's
@@ -2067,6 +2068,35 @@ As built (section 3, 2026-12-16):
 - **Checked:** the page's 14 actions and eight rifle slots against the graph's JSON;
   `yarn hub:build` passes with section 1's 21 warnings; the three longest parts looked at in the
   built page (no sideways scroll).
+
+As built (section 4, 2026-12-16):
+
+- **`src/app/examples/armedCharacter/`** as U35: the scene JSON (the floor with unseen walls, the
+  character placed, the pistol's import), `exampleArmedCharacterHero.character.json` (the toolkit's
+  graph with `["humanoidLocomotion", "humanoidPistol"]`, so no code puts the stance's set on), its
+  input map, camera and lights, and `exampleArmedCharacter.ts` in seven regions (`pistol`, `turn`,
+  `aim`, `flash`, `hit`, `keys`, `action-events`, each note naming `hub/pages/examples/armed-character/`).
+  - The pistol goes to `weaponR` or `holsterR` by the clip that told the `grip` (`Pistol_Draw` or
+    not), so a draw asked again during the holster can't put it in the wrong place.
+  - The flash is a mesh on the same socket with the muzzle as its offset, shown 50 ms.
+  - The HUD's last line is the last `animation.action` event.
+  - `?exampleArmedCharacterDrawn=true` starts drawn. No jump and no crouch: the map leaves them out.
+- **Keys moved from U35's:** H toggles the debug drawer and Ctrl+Enter takes a snapshot, which the
+  debug env warned about, so a hit is G and the second fire key Space.
+- **Found: a body of radius 0.3 needs `groundDetectorOffset: 0.18`.** With the default 0.3 the floor
+  sensor hangs clear of the floor, and the character stands in `FALL` for ever: it looks right
+  standing, but slides on after a move. Every app character of that radius sets it; nothing in the
+  Hub says so and nothing warns. Section 5's page says why the example has it.
+- **Looked at** on WebGPU (Windows Chrome, AMD RDNA 3; `.cache/look/p386p6.mts`, `p386p6b.mts`): the
+  draw and the holster with the pistol changing sockets, the aim at each target's height, the turn
+  in place to a target behind with the gun kept up, the strafe, the flash, the reload, the hit; no
+  console error.
+- **The scene runner:** variants `holstered` and `drawn` in `scenes.config.ts`; recorded, and a second
+  run passes all 8 with the same character paths (`19479be9`, `a90e1a43`); `exampleCharacter`'s 8 too.
+- **The Hub image** through the snapshot window's own take (`HUB_IMAGE`), drawn, the camera's field of
+  view narrowed to 31° for it (the scene's is 45°).
+- **Checks:** `yarn test` 722 files (7308 tests), `tsc`, eslint (the scene file on
+  `SIMULATION_FILES`, for its turn).
 
 ### Phase 7: Versions
 

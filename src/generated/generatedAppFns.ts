@@ -8,6 +8,14 @@ export const sceneFileObjects: {
     assets: ScenePrimitiveAssets;
   }) => Promise<void>;
 } = {
+  exampleArmedCharacter: async ({ sceneData, assets }) => {
+    const module = await import('../app/./examples/armedCharacter/exampleArmedCharacter.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   exampleBlenderProp: async ({ sceneData, assets }) => {
     const module = await import('../app/./examples/blenderProp/exampleBlenderProp.ts');
     await (

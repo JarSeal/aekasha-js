@@ -104,6 +104,8 @@ const SIMULATION_FILES = [
   'src/app/scenes/animationShowcase/animationShowcaseLocomotion.ts',
   'src/app/scenes/animationShowcase/animationShowcaseLocomotionLegs.ts',
   'src/app/examples/events/exampleEventsWalker.ts',
+  // Its turn toward the target (a step system)
+  'src/app/examples/armedCharacter/exampleArmedCharacter.ts',
   'src/app/scenes/physicsTiers/physicsTiers.ts',
   'src/app/scenes/streamingPhysics/streamingPhysics.ts',
   'src/app/scenes/batchedMeshSpike/batchedMeshSpike.ts',

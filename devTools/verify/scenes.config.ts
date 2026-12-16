@@ -781,6 +781,18 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
       },
     ],
   },
+  // p386 Phase 6: the upper body's example. The draw takes 1 s, so at the probe (2 s) the drawn
+  // variant's pistol is in the hand, the body turned to its first target and the gun aimed at it
+  exampleArmedCharacter: {
+    variants: [
+      { id: 'holstered', params: {}, reason: 'The pistol in its holster, the example’s start' },
+      {
+        id: 'drawn',
+        params: { exampleArmedCharacterDrawn: 'true' },
+        reason: 'The stance, the aim layer, AIM_YAW and the body turned in the step',
+      },
+    ],
+  },
   // p379 Phase 4: the engine events' example. 5 s: the walker stands to 0.5 s, walks (a print per
   // foot notify), jumps at 3 s and lands about 0.7 s later, and walks again; the counts are the
   // footprints' notifies, the landing's step events and the app's own channel, one per print
