@@ -4468,14 +4468,14 @@
           "fileName": "./ualHumanoid_gapClips.glb",
           "debugData": {
             "name": "UAL humanoid gap clips",
-            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, getting up from the front, and the upper body's: the pistol's draw and holster and a two-hand carry idle), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, getting up from the front, and the upper body's: the pistol's draw and holster, a two-hand carry idle, and the carries' pick-ups and put-downs from the floor, a crate in both hands and a lantern in the right), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
           },
-          "__fileSize": 1847888,
+          "__fileSize": 2140368,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.738d0007.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.60765bbc.glb",
           "__bytes": {
-            "in": 1847888,
-            "out": 537368
+            "in": 2140368,
+            "out": 609816
           },
           "__vramBytes": {
             "in": 0,
@@ -6219,6 +6219,40 @@
                 }
               },
               {
+                "name": "PickUp_Carry",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PickUp_Lantern",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
                 "name": "Pistol_Draw",
                 "duration": 1,
                 "frameRate": 30,
@@ -6241,6 +6275,40 @@
                 "frameRate": 30,
                 "frames": 36,
                 "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PutDown_Carry",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PutDown_Lantern",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 51,
                 "rootMotion": {
                   "delta": [
                     0,
@@ -24883,14 +24951,14 @@
           "fileName": "./ualHumanoid_gapClips.glb",
           "debugData": {
             "name": "UAL humanoid gap clips",
-            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, getting up from the front, and the upper body's: the pistol's draw and holster and a two-hand carry idle), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, getting up from the front, and the upper body's: the pistol's draw and holster, a two-hand carry idle, and the carries' pick-ups and put-downs from the floor, a crate in both hands and a lantern in the right), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
           },
-          "__fileSize": 1847888,
+          "__fileSize": 2140368,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.738d0007.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.60765bbc.glb",
           "__bytes": {
-            "in": 1847888,
-            "out": 537368
+            "in": 2140368,
+            "out": 609816
           },
           "__vramBytes": {
             "in": 0,
@@ -26634,6 +26702,40 @@
                 }
               },
               {
+                "name": "PickUp_Carry",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PickUp_Lantern",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
                 "name": "Pistol_Draw",
                 "duration": 1,
                 "frameRate": 30,
@@ -26656,6 +26758,40 @@
                 "frameRate": 30,
                 "frames": 36,
                 "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PutDown_Carry",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PutDown_Lantern",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 51,
                 "rootMotion": {
                   "delta": [
                     0,
@@ -36884,12 +37020,12 @@
             "name": "MPFB human gap clips",
             "description": "Test quality: ualHumanoid_gapClips' clips (our own movement clips for the library's gaps, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame, as mpfbHumanClips is: root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid_gapClips.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
           },
-          "__fileSize": 3725112,
+          "__fileSize": 4285668,
           "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-          "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.5c56a8d7.glb",
+          "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.115858ef.glb",
           "__bytes": {
-            "in": 3725112,
-            "out": 607028
+            "in": 4285668,
+            "out": 691896
           },
           "__vramBytes": {
             "in": 0,
@@ -40811,6 +40947,40 @@
                 }
               },
               {
+                "name": "PickUp_Carry",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 55,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PickUp_Lantern",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 55,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
                 "name": "Pistol_Draw",
                 "duration": 1,
                 "frameRate": 30,
@@ -40832,6 +41002,40 @@
                 "duration": 1.2,
                 "frameRate": 30,
                 "frames": 36,
+                "tracks": 55,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PutDown_Carry",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 55,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PutDown_Lantern",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
                 "tracks": 55,
                 "rootMotion": {
                   "delta": [
@@ -92486,14 +92690,14 @@
           "fileName": "./ualHumanoid_gapClips.glb",
           "debugData": {
             "name": "UAL humanoid gap clips",
-            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, getting up from the front, and the upper body's: the pistol's draw and holster and a two-hand carry idle), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+            "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, getting up from the front, and the upper body's: the pistol's draw and holster, a two-hand carry idle, and the carries' pick-ups and put-downs from the floor, a crate in both hands and a lantern in the right), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
           },
-          "__fileSize": 1847888,
+          "__fileSize": 2140368,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.738d0007.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.60765bbc.glb",
           "__bytes": {
-            "in": 1847888,
-            "out": 537368
+            "in": 2140368,
+            "out": 609816
           },
           "__vramBytes": {
             "in": 0,
@@ -94237,6 +94441,40 @@
                 }
               },
               {
+                "name": "PickUp_Carry",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PickUp_Lantern",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
                 "name": "Pistol_Draw",
                 "duration": 1,
                 "frameRate": 30,
@@ -94259,6 +94497,40 @@
                 "frameRate": 30,
                 "frames": 36,
                 "tracks": 50,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PutDown_Carry",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 51,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PutDown_Lantern",
+                "duration": 1.933333,
+                "frameRate": 30,
+                "frames": 58,
+                "tracks": 51,
                 "rootMotion": {
                   "delta": [
                     0,
@@ -116248,20 +116520,20 @@
       "fileName": "./ualHumanoid_gapClips.glb",
       "debugData": {
         "name": "UAL humanoid gap clips",
-        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, getting up from the front, and the upper body's: the pistol's draw and holster and a two-hand carry idle), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
+        "description": "Test quality: the movement clips Quaternius' Universal Animation Library lacks (walk and jog starts, starts at an angle, stops, the jog pivots, crouch turns, a running take-off, a tumble loop as a log roll with its start, getting up from the front, and the upper body's: the pistol's draw and holster, a two-hand carry idle, and the carries' pick-ups and put-downs from the floor, a crate in both hands and a lantern in the right), made by script from the library's own clips on its control rig, with root motion on root, on the library's 65-bone skeleton (no mesh). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (gapClips; the clips in gapClips.py, the machinery in clipSynthesis.py); their source to improve by hand is ualHumanoid_gapClips.blend beside it."
       },
       "optimize": {
         "budget": {
-          "downloadMB": 0.6
+          "downloadMB": 0.7
         }
       },
       "__sourcePath": "src/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.importedAsset.json",
-      "__fileSize": 1847888,
+      "__fileSize": 2140368,
       "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.glb",
-      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.738d0007.glb",
+      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid_gapClips.60765bbc.glb",
       "__bytes": {
-        "in": 1847888,
-        "out": 537368
+        "in": 2140368,
+        "out": 609816
       },
       "__vramBytes": {
         "in": 0,
@@ -118005,6 +118277,40 @@
             }
           },
           {
+            "name": "PickUp_Carry",
+            "duration": 1.933333,
+            "frameRate": 30,
+            "frames": 58,
+            "tracks": 51,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "PickUp_Lantern",
+            "duration": 1.933333,
+            "frameRate": 30,
+            "frames": 58,
+            "tracks": 51,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
             "name": "Pistol_Draw",
             "duration": 1,
             "frameRate": 30,
@@ -118027,6 +118333,40 @@
             "frameRate": 30,
             "frames": 36,
             "tracks": 50,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "PutDown_Carry",
+            "duration": 1.933333,
+            "frameRate": 30,
+            "frames": 58,
+            "tracks": 51,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "PutDown_Lantern",
+            "duration": 1.933333,
+            "frameRate": 30,
+            "frames": 58,
+            "tracks": 51,
             "rootMotion": {
               "delta": [
                 0,
@@ -128393,16 +128733,16 @@
       },
       "optimize": {
         "budget": {
-          "downloadMB": 0.7
+          "downloadMB": 0.8
         }
       },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.importedAsset.json",
-      "__fileSize": 3725112,
+      "__fileSize": 4285668,
       "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.glb",
-      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.5c56a8d7.glb",
+      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanGapClips.115858ef.glb",
       "__bytes": {
-        "in": 3725112,
-        "out": 607028
+        "in": 4285668,
+        "out": 691896
       },
       "__vramBytes": {
         "in": 0,
@@ -132324,6 +132664,40 @@
             }
           },
           {
+            "name": "PickUp_Carry",
+            "duration": 1.933333,
+            "frameRate": 30,
+            "frames": 58,
+            "tracks": 55,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "PickUp_Lantern",
+            "duration": 1.933333,
+            "frameRate": 30,
+            "frames": 58,
+            "tracks": 55,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
             "name": "Pistol_Draw",
             "duration": 1,
             "frameRate": 30,
@@ -132345,6 +132719,40 @@
             "duration": 1.2,
             "frameRate": 30,
             "frames": 36,
+            "tracks": 55,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "PutDown_Carry",
+            "duration": 1.933333,
+            "frameRate": 30,
+            "frames": 58,
+            "tracks": 55,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                0
+              ],
+              "distance": 0,
+              "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "PutDown_Lantern",
+            "duration": 1.933333,
+            "frameRate": 30,
+            "frames": 58,
             "tracks": 55,
             "rootMotion": {
               "delta": [
@@ -146245,6 +146653,19 @@
             "y": -2.4,
             "z": -92.8
           }
+        },
+        "carryFrontR": {
+          "role": "RIGHT_HAND",
+          "position": {
+            "x": -0.1468,
+            "y": 0.1071,
+            "z": -0.1368
+          },
+          "rotation": {
+            "x": -61.9,
+            "y": 18.3,
+            "z": 135.4
+          }
         }
       },
       "__sourcePath": "src/toolkit/models/characters/aekashaMannequin/aekashaMannequin.rig.json"
@@ -146365,6 +146786,19 @@
             "y": 0.4,
             "z": -90.1
           }
+        },
+        "carryFrontR": {
+          "role": "RIGHT_HAND",
+          "position": {
+            "x": -0.1413,
+            "y": 0.0948,
+            "z": -0.146
+          },
+          "rotation": {
+            "x": -69.9,
+            "y": 22.2,
+            "z": 135
+          }
         }
       },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHuman.rig.json"
@@ -146478,6 +146912,19 @@
             "x": -110.6,
             "y": -2.4,
             "z": -92.8
+          }
+        },
+        "carryFrontR": {
+          "role": "RIGHT_HAND",
+          "position": {
+            "x": -0.1468,
+            "y": 0.1071,
+            "z": -0.1368
+          },
+          "rotation": {
+            "x": -61.9,
+            "y": 18.3,
+            "z": 135.4
           }
         }
       },

@@ -44,6 +44,17 @@ output; how a clip is sampled, blended, placed and keyed is `clipSynthesis.py`'s
 - **A two-hand carry idle** (`idle_carry`, p386 U9): `Idle_Loop` with `Walk_Carry_Loop`'s arms held
   at their cycle's mean and its chest's lean (in armature space, so the idle's hips don't turn it)
   with the idle's breathing on it; the walk's bob isn't taken.
+- **The carries' pick-ups and put-downs** (`pick_up`, p386 U20, U23: `PickUp_Carry`, `PickUp_Lantern`,
+  and played backwards `PutDown_Carry`, `PutDown_Lantern`): PickUp_Kneeling's legs, hips and timing,
+  the item (the showcase's crate or lantern box) standing on the floor ahead, the hands that hold it
+  in the stance idle (both for the crate, the right for the lantern) on IK to it, the chest bent
+  further while they reach, the item carried up against the chest into where the stance idle holds
+  it (`Idle_Carry_Loop`'s `carryFront`, `Idle_Lantern_Loop`'s `carryR`), ending in that idle's
+  first frame. From the grip the item keeps one offset from the right hand: the lantern's is
+  `carryR`, the crate's the rig JSONs' `carryFrontR` (the report's `sockets`). The IK is aimed at
+  the deform hands (`set_deform_hands`: the deform arm copies the chain's rotations only). Each
+  clip's grip (`pick_up_grips`: where the hands take or leave the item) is its clip set's notify.
+  Retuning the UAL rigs' `carryFront` or `carryR` means making them again.
 """
 
 import itertools
@@ -105,6 +116,8 @@ SOURCES = (
     "Crawl_Exit",
     "Pistol_Idle_Loop",
     "Walk_Carry_Loop",
+    "PickUp_Kneeling",
+    "Idle_Lantern_Loop",
 )
 # The crouch turns and the standing turns they're made from
 CROUCH_TURNS = {f"Crouch_{turn}": turn for turn in ("Turn90_L", "Turn90_R", "Turn180_L", "Turn180_R")}
@@ -239,6 +252,50 @@ PISTOL_PULL = 0.14
 PISTOL_ARC = 0.15
 PISTOL_IK_FRAMES = 4
 PISTOL_FINGERS = 4
+# The carries' pick-ups (p386 U20, U23): PickUp_Kneeling's legs, hips and timing, the item on the
+# floor ahead (`floor`: its centre's x, y in armature space, clear of the kneel's left knee; its
+# centre `height` up: the showcase's crate and lantern box stand on the floor), the hands holding it
+# on IK, `chest` bent `bend` further forward through the reach. The timing in the kneel's frames
+# (59): the arms into IK over the first `ik` (and back to FK over the last), the hands reaching
+# from `reach[0]` and on the item at `reach[1]` (the grip: the kneel's lowest is its frame 21), the
+# item lifted over `lift` on an arc `arc` (metres forward, up) off the straight line, the upper body
+# into the stance idle's over `settle` (the neck and the head over `head`: up as the item comes up
+# past the face), the extra bend in over `bend_in` and out over `bend_out`
+PickUpTiming = namedtuple("PickUpTiming", "ik reach lift settle head bend_in bend_out")
+PickUp = namedtuple("PickUp", "name put_down item socket end_name hands floor height arc bend timing")
+PICK_UP_TIMING = PickUpTiming(ik=4, reach=(4, 23), lift=(28, 50), settle=(36, 54), head=(26, 42), bend_in=(4, 18), bend_out=(28, 44))
+PICK_UP_CARRY = PickUp(
+    name="PickUp_Carry",
+    put_down="PutDown_Carry",
+    item="crate",
+    socket="carryFront",
+    end_name="Idle_Carry_Loop",
+    hands=SIDES,
+    floor=(0.0, -0.65),
+    height=0.15,
+    arc=(0.05, 0.10),
+    bend=math.radians(25),
+    timing=PICK_UP_TIMING,
+)
+PICK_UP_LANTERN = PickUp(
+    name="PickUp_Lantern",
+    put_down="PutDown_Lantern",
+    item="lantern",
+    socket="carryR",
+    end_name="Idle_Lantern_Loop",
+    hands=("R",),
+    floor=(-0.15, -0.55),
+    height=0.10,
+    arc=(0.05, 0.05),
+    bend=math.radians(25),
+    # The lantern held at the wrist's height a hand ahead of it: the wrist reaches it later
+    timing=PICK_UP_TIMING._replace(reach=(4, 25), lift=(27, 50), bend_out=(30, 46)),
+)
+# The items' sizes (x, y up, z front: glTF's axes; the showcase's code meshes), for the sheets'
+# boxes and the knee and head checks (`item_check`: a knee's head and the skull as balls this big)
+ITEM_SIZES = {"crate": (0.38, 0.30, 0.32), "lantern": (0.12, 0.20, 0.12)}
+KNEE_RADIUS = 0.06
+HEAD_RADIUS = 0.10
 # The character's forward in armature space (it faces -y)
 FORWARD = Vector((0, -1, 0))
 # The FK arm controls: a draw keeps the idle's (the arms are in IK once they move)
@@ -964,6 +1021,27 @@ def set_hand_ik(rig, values, root, targets):
     return values
 
 
+# The rounds `set_deform_hands` corrects the IK targets over
+DEFORM_HAND_ROUNDS = 4
+
+
+def set_deform_hands(rig, values, root, targets, ik_offset):
+    """`set_hand_ik` aimed at the deform hands: each side's target in `targets` is where its deform
+    hand is to be (armature space, times `ik_offset`: the IK control's place on it). The deform arm
+    copies the IK chain's rotations only, and its bones' lengths differ from the chain's, so its hand
+    ends about 2 cm from the control: each round moves the control by the hand's miss
+    (DEFORM_HAND_ROUNDS)"""
+    aims = dict(targets)
+    for _ in range(DEFORM_HAND_ROUNDS):
+        values = set_hand_ik(rig, values, root, aims)
+        have = bone_matrices(rig, values, root, tuple(f"hand_{s.lower()}" for s in targets))
+        for s, want in targets.items():
+            (pw, qw), (ph, qh) = split(want), split(have[f"hand_{s.lower()}"] @ ik_offset[s])
+            (pa, qa) = split(aims[s])
+            aims[s] = compose(pa + pw - ph, (qw @ qh.inverted() @ qa).normalized())
+    return set_hand_ik(rig, values, root, aims)
+
+
 def get_up_front(rig, death, crawl, idle):
     """Row 8: `GetUp_Front`, from face down (`death`'s last frame: Death02 ends flat, the arms by the
     hips) to the idle: the body props itself on its forearms over GET_UP_PROP_FRAMES into `crawl`'s
@@ -1249,14 +1327,222 @@ def idle_carry(rig, idle, carry):
     return frames, {"joins": [("Idle_Carry_Loop", 0), ("Idle_Carry_Loop", 0)]}
 
 
-def sheet_props(armature, rig_json, pistol):
-    """The contact sheets' pistol (`pistol`, an object imported from its GLB): a function (clip
-    name, frame) putting it in the holster or in the hand as the draw's and the holster's grips
-    say, hidden in every other clip"""
+def upright(place, height):
+    """`place` (an item's armature-space matrix: its +y up, +z its front, glTF's axes) stood on the
+    floor: its centre `height` up, its up the armature's, its front's heading kept"""
+    front = place.col[2].xyz
+    front = Vector((front.x, front.y, 0)).normalized()
+    up = Vector((0, 0, 1))
+    rotation = Matrix((up.cross(front), up, front)).transposed()
+    return Matrix.Translation((place.translation.x, place.translation.y, height)) @ rotation.to_4x4()
+
+
+def to_socket(matrix):
+    """A bone-space offset as a rig JSON socket (`socket_matrix`'s inverse: its position, and its
+    rotation as three's Euler XYZ in degrees, which is Blender's ZYX order), rounded as the rig JSONs
+    are"""
+    position, rotation, _ = matrix.decompose()
+    euler = rotation.to_euler("ZYX")
+    socket = {
+        "position": {axis: round(position[i], 4) for i, axis in enumerate("xyz")},
+        "rotation": {axis: round(math.degrees(euler[i]), 1) for i, axis in enumerate("xyz")},
+    }
+    error = (socket_matrix(socket).translation - matrix.translation).length
+    if error > 1e-3:
+        raise SystemExit(f"to_socket: the socket is {error * 1000:.1f} mm off its matrix")
+    return socket
+
+
+def pick_up_grips(made):
+    """Each pick-up's and put-down's grip: (its frame, whether the hands take the item there; else
+    they leave it), from `pick_up`'s info"""
+    return {name: (info["item"]["grip"], info["item"]["takes"]) for name, (_, info) in made.items() if "item" in info}
+
+
+def pick_up(rig, kneel, end, sockets, spec):
+    """A pick-up from the floor (`spec`, a PickUp): `kneel`'s (PickUp_Kneeling's) legs, hips and
+    timing, from Idle_Loop's first frame (its own) into `end` (a Frame: the stance idle's first
+    frame), the hands in `spec.hands` on IK to the item. The item ends where the end pose holds it
+    (its socket `spec.socket`), and stands on the floor until the grip: upright, its front's heading
+    kept (`upright`), its centre at `spec.floor` (x, y; armature space) `spec.height` up. The arms
+    switch to IK while their targets are where the FK hands are, the hands reach the item's grips
+    (each hand against the item as the end pose holds it), hold, and from the lift carry it on an
+    arc (`spec.arc`) from the floor to the end place against the chest (`spine_03`: it rises as the
+    back straightens, and ends where the FK hands hold it as the arms switch back). `chest` bends
+    `spec.bend` further forward through the reach and the hold (the kneel's back doesn't bring the
+    shoulders low enough for hands at the item's sides); `chest` and the holding arms' `shoulder`s
+    blend into `end`'s over the settle, `neck` and `head` over `timing.head`, the holding hands'
+    fingers close before the grip, their FK channels go to `end`'s while the IK hides them, and the
+    arms switch back to FK over the last frames. A free arm stays the kneel's. Returns the frames
+    and the item's info for the report and the sheets: its name, floor matrix, `grip` frame, path
+    per frame and `hold`, the item against the right deform hand from the grip on (a socket on
+    `RIGHT_HAND`)"""
+    timing = spec.timing
+    count = kneel.end - kneel.start + 1
+    last = count - 1
+    if spec.socket not in sockets.found:
+        raise SystemExit(f"{spec.name}: the rig JSON has no {spec.socket} socket")
+    rest = rig.armature.data.bones
+    ik_offset = {s: rest[f"hand_{s.lower()}"].matrix_local.inverted() @ rest[f"hand_ik.{s}"].matrix_local for s in SIDES}
+    # The end pose: the item's place and each holding hand's IK target, root-relative
+    pose_frame(rig, end)
+    end_root = end.root.inverted()
+    item_end = end_root @ sockets.place(spec.socket, rig.bones)
+    hands_end = {s: end_root @ rig.bones[f"hand_{s.lower()}"].matrix @ ik_offset[s] for s in spec.hands}
+    hold = (end_root @ rig.bones["hand_r"].matrix).inverted() @ item_end
+    rig.clear_pose()
+    on_chest = (end_root @ rig.bones["spine_03"].matrix).inverted() @ item_end
+    grips = {s: item_end.inverted() @ hands_end[s] for s in spec.hands}
+    floor = upright(item_end, spec.height)
+    floor = Matrix.Translation((spec.floor[0] - floor.translation.x, spec.floor[1] - floor.translation.y, 0)) @ floor
+    end_values = Posed("end", end.values)
+    for f in range(kneel.start, kneel.end + 1):
+        if kneel.root_at(f).translation.length > 1e-3:
+            raise SystemExit(f"{spec.name}: {kneel.name}'s root moves: the item's floor place would move with it")
+    start_hands = {s: kneel.bone_at(f"hand_{s.lower()}", kneel.start) @ ik_offset[s] for s in spec.hands}
+    switches = {s: (f'pose.bones["upper_arm_parent.{s}"]["{IK_SWITCH}"]', 0) for s in spec.hands}
+    upper = {"chest"} | {f"shoulder.{s}" for s in spec.hands}
+    bulge = FORWARD * spec.arc[0] + Vector((0, 0, spec.arc[1]))
+    lift_from = None
+
+    def item_at(t, chest):
+        """The item at frame `t`, the chest (`spine_03`) where the frame poses it: from the lift
+        against the chest, from where the floor is at the lift's start to the end place, the arc's
+        bulge added in armature space"""
+        nonlocal lift_from
+        if t == timing.lift[0]:
+            lift_from = split(chest.inverted() @ floor)
+        if t <= timing.lift[0]:
+            return floor
+        k = window(t, *timing.lift)
+        (p0, q0), (p1, q1) = lift_from, split(on_chest)
+        position, rotation = split(chest @ compose(p0.lerp(p1, k), q0.slerp(q1, k)))
+        return compose(position + bulge * 4 * k * (1 - k), rotation)
+
+    def weight_of(t):
+        def weight(bone):
+            side = bone_side(bone)
+            if is_finger(bone):
+                return window(t, timing.reach[1] - PISTOL_FINGERS, timing.reach[1]) if side in spec.hands else 0.0
+            if side in spec.hands and bone in FK_ARM:
+                # Hidden by the IK from its switch to the switch back
+                return window(t, timing.ik, timing.reach[1])
+            if bone in upper:
+                return window(t, *timing.settle)
+            if bone in ("neck", "head"):
+                return window(t, *timing.head)
+            return 0.0
+
+        return weight
+
+    frames, items = [], []
+    for t in range(count):
+        f = kneel.start + t
+        root = kneel.root_at(f)
+        values = blend_bones(rig, kneel, f, end_values, 0, weight_of(t))
+        bend = spec.bend * window(t, *timing.bend_in) * (1 - window(t, *timing.bend_out))
+        if bend:
+            chest = bone_matrices(rig, values, root, ("chest",))["chest"]
+            head = chest.translation
+            turned = Matrix.Translation(head) @ Matrix.Rotation(bend, 4, "X") @ Matrix.Translation(-head) @ chest
+            posed(rig, values, root)
+            set_rotation(values, "chest", rig.local("chest", turned).to_quaternion().normalized())
+            rig.clear_pose()
+        for s in spec.hands:
+            values[switches[s]] = window(t, last - timing.ik, last) if t > timing.reach[1] else 1 - window(t, 0, timing.ik)
+        item = item_at(t, bone_matrices(rig, values, root, ("spine_03",))["spine_03"])
+        targets = {}
+        for s in spec.hands:
+            on_item = item @ grips[s]
+            if t < timing.reach[1]:
+                k = window(t, *timing.reach)
+                (pa, qa), (pb, qb) = split(start_hands[s]), split(floor @ grips[s])
+                targets[s] = compose(pa.lerp(pb, k), qa.slerp(qb, k))
+            else:
+                targets[s] = on_item
+        values = set_deform_hands(rig, values, root, targets, ik_offset)
+        frames.append(Frame(values, root, {s: split(kneel.foot_at(s, f)) for s in SIDES}))
+        items.append(item)
+    info = {
+        "joins": [(kneel.name, 0), (spec.end_name, 0)],
+        "item": {"name": spec.item, "floor": floor, "grip": timing.reach[1], "takes": True, "hold": hold, "path": items},
+    }
+    return frames, info
+
+
+def put_down(frames, info, end_name, kneel_name):
+    """A pick-up played backwards (`pick_up`'s frames and info): from the stance idle's first frame
+    to the floor and back up into Idle_Loop's, the hands leaving the item where the pick-up's took
+    it"""
+    item = dict(info["item"], grip=len(frames) - 1 - info["item"]["grip"], takes=False, path=info["item"]["path"][::-1])
+    return frames[::-1], {"joins": [(end_name, 0), (kneel_name, 0)], "item": item}
+
+
+def item_check(rig, action, item, hand="hand_r"):
+    """How far the baked `action`'s hand holds the item from its path (`item`'s `path` per frame,
+    `hold` against the deform hand): the largest over the frames it's held (mm, degrees), the
+    hands' and the item's places at the grip, and the item against the knees and the head (the
+    deepest a knee's head, as a KNEE_RADIUS ball, or the skull, a HEAD_RADIUS ball at the middle of
+    the `Head` bone, goes into its box: mm)"""
+    data = rig.armature.animation_data
+    start = round(action.frame_range[0])
+    data.action, data.action_slot = action, action.slots[0]
+    grip, takes = item["grip"], item["takes"]
+    count = len(item["path"])
+    held = range(grip, count) if takes else range(0, grip + 1)
+    (miss, miss_at), turn, (knee, knee_at), (head, head_at) = (0.0, None), 0.0, (0.0, None), (0.0, None)
+    misses = []
+    half = Vector(ITEM_SIZES[item["name"]]) / 2
+    for t in range(count):
+        evaluate(rig.scene, start + t)
+        at = item["path"][t]
+        if t in held:
+            have = rig.bones[hand].matrix @ item["hold"]
+            off = (have.translation - at.translation).length
+            misses.append(round(off * 1000))
+            miss, miss_at = max((miss, miss_at), (off, t))
+            turn = max(turn, math.degrees(have.to_quaternion().rotation_difference(at.to_quaternion()).angle))
+        inside = at.inverted()
+        for side in ("l", "r"):
+            p = inside @ rig.bones[f"calf_{side}"].head
+            # glTF's axes in the item's frame: its size is (x, y up, z front)
+            depth = min(half[i] + KNEE_RADIUS - abs(p[i]) for i in range(3))
+            knee, knee_at = max((knee, knee_at), (depth, t))
+        skull = rig.bones["Head"]
+        p = inside @ ((skull.head + skull.tail) / 2)
+        depth = min(half[i] + HEAD_RADIUS - abs(p[i]) for i in range(3))
+        head, head_at = max((head, head_at), (depth, t))
+    data.action = None
+    rig.clear_pose()
+    return {
+        "gripFrame": grip,
+        "holdOffMmDeg": [round(miss * 1000, 1), round(turn, 1)],
+        "holdOffFrame": miss_at,
+        "holdOffsMm": misses,
+        "floor": [round(c, 3) for c in item["floor"].translation],
+        "kneeInMm": round(max(knee, 0.0) * 1000, 1),
+        "kneeInFrame": knee_at if knee > 0 else None,
+        "headInMm": round(max(head, 0.0) * 1000, 1),
+        "headInFrame": head_at if head > 0 else None,
+    }
+
+
+def sheet_props(armature, rig_json, pistol, items, made):
+    """The contact sheets' props (`pistol`, an object imported from its GLB; `items`, the crate's
+    and the lantern's boxes by name): a function (clip name, frame) putting the pistol in the
+    holster or in the hand as the draw's and the holster's grips say, and a pick-up's or a
+    put-down's item on the floor or on its path (`made`'s info), each hidden in every other clip"""
     sockets, grips = Sockets(rig_json), pistol_grips()
+    carried = {name: info["item"] for name, (_, info) in made.items() if "item" in info}
 
     def place(clip, frame):
         pistol.hide_render = clip not in grips
+        for name, box in items.items():
+            box.hide_render = clip not in carried or carried[clip]["name"] != name
+        if clip in carried:
+            item = carried[clip]
+            path = item["path"]
+            items[item["name"]].matrix_world = armature.matrix_world @ path[min(frame, len(path) - 1)] @ GLTF_FROM_BLENDER
         if clip not in grips:
             return
         grip, takes = grips[clip]
@@ -1297,6 +1583,19 @@ def build(armature, actions, progress, rig_json):
     holster = pistol_draw(rig, idle, pistol, sockets, PISTOL_HOLSTER)[::-1]
     made["Pistol_Holster"] = (holster, {"joins": [(pistol.name, 0), (idle.name, 0)], "grip": grips["Pistol_Holster"][0]})
     made["Idle_Carry_Loop"] = idle_carry(rig, idle, rig.sources["Walk_Carry_Loop"])
+    kneel, lantern = rig.sources["PickUp_Kneeling"], rig.sources["Idle_Lantern_Loop"]
+    ends = {
+        "Idle_Carry_Loop": made["Idle_Carry_Loop"][0][0],
+        "Idle_Lantern_Loop": Frame(
+            {key: lantern.value(key, lantern.start) for key in lantern.channels},
+            lantern.root_at(lantern.start),
+            {s: split(lantern.foot_at(s, lantern.start)) for s in SIDES},
+        ),
+    }
+    for spec in (PICK_UP_CARRY, PICK_UP_LANTERN):
+        frames, info = pick_up(rig, kneel, ends[spec.end_name], sockets, spec)
+        made[spec.name] = (frames, info)
+        made[spec.put_down] = put_down(frames, info, spec.end_name, kneel.name)
     clips, report = [], {}
     for name, (frames, info) in made.items():
         action = rig.bake(name, frames)
@@ -1304,6 +1603,11 @@ def build(armature, actions, progress, rig_json):
         if "grip" in info:
             report[action.name]["gripFrame"] = info["grip"]
             report[action.name]["gripOffMmDeg"] = grip_offset(rig, action, info["grip"], sockets)
+        if "item" in info:
+            report[action.name].update(item_check(rig, action, info["item"]))
         progress(f"{action.name}: { {k: v for k, v in report[action.name].items() if not k.endswith('sMs')} }")
         clips.append(action)
-    return clips, report
+    # The crate's place on the right hand as the carry's pick-up holds it: the rig JSONs' `carryFrontR`
+    report["sockets"] = {"carryFrontR": to_socket(made[PICK_UP_CARRY.name][1]["item"]["hold"])}
+    progress(f"sockets: {report['sockets']}")
+    return clips, report, made

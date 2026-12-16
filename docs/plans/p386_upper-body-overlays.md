@@ -331,7 +331,11 @@ What the engine and the toolkit graph have, read from the code
   retuning `carryFront` means making them again. The notifies (each clip set's, section 2 reads
   the frames): `shot` (the kick, frame 1), `magIn` (the left hand back on the grip), `reach`
   (interact's hand furthest), `take`, `lid` (interactLow's hand lowest), `release` (the throw's and
-  the put-downs'), `grip` (the pick-ups').
+  the put-downs'), `grip` (the pick-ups'). **Changed in section 2** (its As built): the carry's
+  crate can't lie on the floor where `carryFront` is at a kneel, nor the lantern where `carryR`
+  is, so both carries' ways in and out are made (`PickUp_Carry`, `PutDown_Carry`,
+  `PickUp_Lantern`, `PutDown_Lantern`), the item on the floor ahead, the hands on IK to it, and
+  the crate rides the right hand by a new socket `carryFrontR`; `PutDown_Kneeling` isn't made.
 - **U21. A `gesture` layer for the left hand and the head.** `interact`, `take`, `yes` and `no`
   move the left arm and the head alone (U20), so they play on a layer of their own over any stance
   but the two-hand carry: unarmed, the pistol (the left hand leaves the grip and comes back: in the
@@ -1285,6 +1289,107 @@ As built (section 1, 2026-12-16):
   Actions bullet, the frame, the section and the channels' descriptions), the events CLAUDE.md's
   channel table and the Hub Events page's copy (`AnimationActionEvent` linked), the root
   CLAUDE.md's `animation()` line.
+
+As built (section 2, 2026-12-16):
+
+- **U20's carries didn't hold up, so their clips are made** (a change from U20 and U23). Measured
+  on the control rig (`PickUp_Kneeling`, the probe in the session's scratch): at its grip (frame
+  24) the chest is bent about 100°, so `carryFront` holds the crate 0.38 m up and tipped onto its
+  front (its up along the facing); no spine puts it upright on the floor, the socket being 0.34 m
+  in front of the chest. Kneeling, the shoulders are 0.73 m up, and two hands at a 0.3 m crate's
+  sides (its middle, where `Idle_Carry_Loop` holds it) are 0.63 m from them, past the arm's
+  0.55 m. The lantern: `carryR` on the kneel's palm-down hand lays it on its side at the grip.
+  `Fixing_Kneeling` (UAL1, not kept) reaches no lower. So four clips by script, all on
+  `PickUp_Kneeling`'s legs, hips and timing (`gapClips.py`' `pick_up`, specs `PICK_UP_CARRY` and
+  `PICK_UP_LANTERN`, 59 frames, 1.93 s each):
+  - **`PickUp_Carry`**: the crate (the showcase's 0.38 × 0.3 × 0.32 m) upright on the floor 0.65 m
+    ahead, its front's heading the carry's; both arms into IK over the first 4 frames, the hands
+    on the crate's sides where `Idle_Carry_Loop`'s first frame holds them (each hand against the
+    crate there) at frame **23**, `chest` bent 25° further over frames 4-18 and back over 28-44;
+    from frame 28 the crate carried against the chest (`spine_03`), from the floor's place at the
+    lift to where `carryFront` holds it in the carry idle, on an arc 5 cm forward and 10 cm up
+    (clearing the left knee); the chest and the shoulders into the carry idle's over 36-54, the
+    neck and the head over 26-42 (they bent into the crate's path at frame 38), the arms back to
+    FK over the last 4 frames: it ends on `Idle_Carry_Loop`'s first frame.
+  - **`PickUp_Lantern`**: the same with the right hand alone, the lantern box (0.12 × 0.2 × 0.12)
+    0.55 m ahead and 0.15 m right, its grip at frame **25**, the lift from 27 (the extra bend out
+    over 30-46): `carryR` holds the lantern level with the wrist a hand ahead of it, so the wrist
+    goes down to 0.1 m and the reach is later. The left arm stays the kneel's (the base's, under
+    the one-hand mask); it ends on `Idle_Lantern_Loop`'s first frame.
+  - **`PutDown_Carry`**, **`PutDown_Lantern`**: each played backwards (`put_down`), the hands
+    leaving the item at frame **35** and **33** (59 − 1 − the grip). U20's `PutDown_Kneeling`
+    isn't made: the lantern's put-down is `PutDown_Lantern`, and `PickUp_Kneeling` plays no
+    action of its own now.
+- **The crate rides the right hand: a socket `carryFrontR`** (`RIGHT_HAND`, the crate against the
+  hand as `Idle_Carry_Loop`'s first frame holds it: `hold`, the report's `sockets`). From the grip
+  to the end of the pick-up the crate is a fixed offset from the right hand (the hands' targets are
+  the crate's), so an app attaches it there at `grip` and detaches it at `release`; in the carry
+  idle the FK arms move with the chest, so `carryFrontR` and `carryFront` put it in the same place
+  every frame (either serves a carry got without a pick-up). The lantern's is `carryR` already.
+  `carryFrontR` is in `ualMannequin.rig.json` and `aekashaMannequin.rig.json` (from the build's
+  report, -0.1468 / 0.1071 / -0.1368 m, -61.9 / 18.3 / 135.4°; `to_socket` composes it back as
+  the engine does and checks it) and `mpfbHuman.rig.json` (its own, from its retargeted carry
+  idle: the scratch `.cache/runs/carryGrips.ts`). **Retuning `carryFront` or `carryR` on the UAL
+  rigs means making the four clips again**, and `carryFrontR` with them.
+- **The MPFB human** (`buildMpfbHuman.py clips`): `mpfbHumanGapClips.glb` with the 31 (its
+  renders `GAP_RENDER_POSES` get the carry's grip and lift and the lantern's grip; the feet as the
+  library's `PickUp_Kneeling` retargets them, 14 mm, 0.16 m/s); `mpfbHumanClips.glb` came out
+  byte-identical. Its `carryFrontR` (-0.1413 / 0.0948 / -0.146 m, -69.9 / 22.2 / 135°) is the crate
+  against its hand where its own `carryFront` holds it in its retargeted carry idle, so the socket
+  means the same on every rig. **Its hands hold the items low at the grips:** the retarget keeps
+  the pose, and its arms are a little longer for its height, so its wrists end lower: through its
+  own sockets the crate's centre is 0.06 m up (9 cm into the floor) 0.525 m ahead, the lantern's
+  0.017 m (8 cm into it) at (-0.155, 0.421). Section 4 looks (the item stood on the floor and
+  dropping into the hand at `grip` on that rig, or each item's floor place per rig); a hold fitted
+  per rig is p400's hand IK, as the holster's 4.5 cm (Phase 2 section 3).
+- **The IK aims at the deform hands** (`set_deform_hands`): the UAL rig's deform arm copies the
+  IK chain's rotations only and its bones are a little shorter, so the deform wrist ended 21.7 mm
+  from `hand_ik` wherever the target was in reach. Four rounds of moving the target by the hand's
+  miss take it to 0. Only the pick-ups use it, so the draw, the holster and `GetUp_Front` came
+  out identical.
+- **The checks** (`item_check`, in the report): the right hand against the item's path while it
+  holds it (the crate's 5.3 mm worst, in the switch back to FK at frames 56-57, else ≤ 1; the
+  lantern's 1.5 mm at the grip, else ≤ 1), the item's floor place, and a knee's head (a 6 cm ball)
+  or the skull (a 10 cm ball at the middle of `Head`) inside its box: none. `clipCheck`: no root
+  motion, the feet still (≤ 2 mm/s), the ends 0 mm against `PickUp_Kneeling`'s (= `Idle_Loop`'s)
+  first frame and 0.15 mm (carry) / 0.29 mm (lantern) against the idle's. The 27 clips made
+  before have reports identical to section 3's build. On the GLBs, in three's composition
+  (`.cache/runs/carryGrips.ts`): `carryFrontR` as the report has it, and at the grips the crate's
+  centre at (0, 0.149, 0.650) and the lantern's at (-0.150, 0.102, 0.550), glTF axes, +z ahead,
+  0.0° off upright: the showcase stands them there (U25) from the pick-up's `START`.
+- **The sheets** (`--renders`, `.cache/runs/p386p4s2-renders/`): `render_gap_sheets` makes the
+  crate's and the lantern's boxes (`item_box`) and `sheet_props` places a pick-up's item along its
+  path per frame. Looked at from the side and the front: the kneel, both hands down on the
+  crate's sides, the lift with the legs and the back, the crate onto the chest into the carry;
+  the right hand onto the lantern and up into the lantern idle's arm held out.
+- **Encoded** (`yarn assets`, the full run pruning the old outputs): `ualHumanoid_gapClips` 610
+  KB (its budget 0.6 → 0.7 MB: over), `mpfbHumanGapClips` 692 KB (0.7 → 0.8 MB), the budgets about
+  10 % over as before. `checkUalPlayback.py gap` (`.cache/verify/p386p4s2-playback/`): the four
+  within 0.42 mm on the UAL skeleton and 0.57 mm on the MPFB human's (the worst clip still
+  `Jog_Stop_L`'s 2.7 / 2.8 mm). The .blend 4.45 → 5.06 MB, the source GLB 1.85 → 2.14 MB.
+- **Docs:** the gap clips' import JSON description, the root CLAUDE.md's toolkit `animations/`
+  line (31 clips) and its sockets list (`carryFrontR`), the Hub's Toolkit page (31 clips; `yarn
+  hub:build` passes), the build scripts' headers. `animations/CREDITS.md`'s line covers them as
+  it is. `yarn test` 718 files.
+- **The notifies' frames** (the scratch `.cache/runs/actionNotifies.ts`, both libraries; the same
+  but where noted):
+
+  | Notify | Clip | Frame | Time | What |
+  |---|---|---|---|---|
+  | `shot` | `Pistol_Shoot` | 1 | 0.033 s | the kick starts (the barrel +11°; its top, +15°, at frame 5) |
+  | `magIn` | `Pistol_Reload` | 27 | 0.9 s | the left hand stops at the pistol, 9 cm from its grip (back on the grip at 42, the MPFB human's 41) |
+  | `reach` | `Interact` | 22 | 0.733 s | the left hand furthest ahead |
+  | `take` | `PickUp_Table` | 8 | 0.267 s | the left hand furthest ahead (the MPFB human's peak at 7, 1 cm from 8's) |
+  | `lid` | `Chest_Open` | 15 | 0.5 s | the left hand lowest |
+  | `release` | `OverhandThrow` | 10 | 0.333 s | the hand ahead of the head at its highest (the speed's peaks are the keys' steps) |
+  | `grip` | `PickUp_Carry` / `PickUp_Lantern` | 23 / 25 | 0.767 / 0.833 s | the hands take the item |
+  | `release` | `PutDown_Carry` / `PutDown_Lantern` | 35 / 33 | 1.167 / 1.1 s | the hands leave it |
+
+  Section 3 writes them into the sets' table (both libraries the same times).
+- **For section 3:** the slots `carryEquip` / `carryUnequip` play `PickUp_Carry` / `PutDown_Carry`
+  (both layers), `carryOneHandEquip` / `carryOneHandUnequip` `PickUp_Lantern` / `PutDown_Lantern`;
+  U20's table's `pickUpCarryOneHand` row is `PickUp_Lantern` now. The base's own `carryPickUp`
+  and so on (U23's four names per carry) play the same clips.
 
 ### Phase 5: Hits and breathing
 

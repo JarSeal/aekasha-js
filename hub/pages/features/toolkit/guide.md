@@ -289,10 +289,11 @@ graph, for the [Animation](hub:features/animation) feature:
   walks and jogs in eight directions, a sprint, the crouch, jumps, landings, a roll, a slide,
   getting up and more, with root motion. A GLB of a skeleton and clips, no mesh: every model on
   its skeleton plays them.
-- **`ualHumanoid_gapClips`:** 27 clips the library lacks: movement (walk and jog starts, starts
+- **`ualHumanoid_gapClips`:** 31 clips the library lacks: movement (walk and jog starts, starts
   at an angle, stops, the jog pivots, crouch turns, a running take-off, a log roll and its start,
   getting up from the front) and the upper body's (the pistol's draw and holster, a two-hand carry
-  idle), made by script from the library's own clips: test quality.
+  idle, picking up and putting down a crate in both hands and a lantern in the right), made by
+  script from the library's own clips: test quality.
 - **`humanoidLocomotion`:** the locomotion graph on them, with its clip sets for the UAL
   skeleton and the MPFB human: see
   [Humanoid locomotion](hub:features/animation#humanoid-locomotion).
