@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.schemas/clipSet.schema.json",
   "name": "Humanoid pistol (MPFB human)",
-  "description": "The humanoidLocomotion graph's upper-body clips for the PISTOL stance (the Fact stance) from mpfbHumanClips, put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'pistol', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+  "description": "The humanoidLocomotion graph's clips for the PISTOL stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'pistol', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
   "importId": "mpfbHumanClips",
   "clips": {
     "pistolIdle": "Pistol_Idle_Loop",
@@ -33,6 +33,26 @@
     },
     "pistolAimUp": "Pistol_Aim_Up",
     "pistolAimNeutral": "Pistol_Aim_Neutral",
-    "pistolAimDown": "Pistol_Aim_Down"
+    "pistolAimDown": "Pistol_Aim_Down",
+    "pistolFire": {
+      "clip": "Pistol_Shoot",
+      "notifies": [
+        {
+          "name": "shot",
+          "time": 0.033,
+          "bone": "RIGHT_HAND"
+        }
+      ]
+    },
+    "pistolReload": {
+      "clip": "Pistol_Reload",
+      "notifies": [
+        {
+          "name": "magIn",
+          "time": 0.9,
+          "bone": "LEFT_HAND"
+        }
+      ]
+    }
   }
 }

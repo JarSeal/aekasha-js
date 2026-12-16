@@ -19105,7 +19105,7 @@
     },
     "animationShowcase": {
       "name": "Animation showcase",
-      "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. In front, out of this overview, the humanoid locomotion row: the toolkit's humanoidLocomotion graph on the Ækasha mannequin and the MPFB human, two characters from this file's characters run by a script on the physics steps through the eight directions with the facing held (a star of legs at the walk ring's, the jog ring's and the sprint's speeds), a dash past the sprint and a step under the walk; then the starts, stops, pivots and turns in place; then the jumps (standing, at a walk, a jog and the sprint's speed), a walk off a ledge, drops from 1, 3 and 5.5 m standing and at a jog (a dip, a hard landing or a roll, a tumble and its get-up) and a slide down a 48° ramp (the ledges and ramps at the copies' outer sides), each labelled with its AnimState, its tilt and its leg; their stance on the graph's upper layers changing every 12 s, unarmed, pistol (its draw and holster moving the toolkit's pistol between the rigs' holsterR and weaponR sockets on the grip notifies), a two-hand carry (a crate at carryFront) and a one-hand carry (a lantern box at carryR, the free arm the legs'), round again (the stance Fact, the clip sets humanoidPistol, humanoidCarry and humanoidCarryOneHand and their Mpfb copies; ?animationShowcaseArmed=true from the pistol, ?animationShowcaseStance=PISTOL (or another stance) one stance held); armed, each aims at a red sphere sweeping round it 4 m out, 70° either way and from 18° down to 42° up, its aimYaw and aimPitch Facts from getAimAngles at its right hand (the graph's aim layer and AIM_YAW). Behind it, the animation graph's row: aekashaMannequin copies on one graph, animationShowcaseWalkRun.animGraph.json with its clips in animationShowcaseBase.clipSet.json (idle with its variants, a walk Phrase with its start and its stops by the planted foot, a run blending the walk, jog and sprint loops in step) driven by one scripted speed, switched by CROSSFADE, INERTIALIZE and FROZEN, a crossfade unsynced, and a tired clip set swapped in and out; and a character from this file's characters on the same graph by its animation, running the script's speed on a circle behind the row (its graph's speed its body's). Then, front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. Keys 1-9 and - move the camera to a row (1 the locomotion row, 2 the graph's), 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
+      "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. In front, out of this overview, the humanoid locomotion row: the toolkit's humanoidLocomotion graph on the Ækasha mannequin and the MPFB human, two characters from this file's characters run by a script on the physics steps through the eight directions with the facing held (a star of legs at the walk ring's, the jog ring's and the sprint's speeds), a dash past the sprint and a step under the walk; then the starts, stops, pivots and turns in place; then the jumps (standing, at a walk, a jog and the sprint's speed), a walk off a ledge, drops from 1, 3 and 5.5 m standing and at a jog (a dip, a hard landing or a roll, a tumble and its get-up) and a slide down a 48° ramp (the ledges and ramps at the copies' outer sides), each labelled with its AnimState, its tilt and its leg; their stance on the graph's upper layers changing every 12 s (unarmed 21 s), unarmed, pistol (its draw and holster moving the toolkit's pistol between the rigs' holsterR and weaponR sockets on the grip notifies), a two-hand carry (a crate at carryFront) and a one-hand carry (a lantern box at carryR, the free arm the legs'), round again (the stance Fact, the clip sets humanoidPistol, humanoidCarry and humanoidCarryOneHand and their Mpfb copies; ?animationShowcaseArmed=true from the pistol, ?animationShowcaseStance=PISTOL (or another stance) one stance held); armed, each aims at a red sphere sweeping round it 4 m out, 70° either way and from 18° down to 42° up, its aimYaw and aimPitch Facts from getAimAngles at its right hand (the graph's aim layer and AIM_YAW). Each stance turn requests the graph's actions on the clock (requestAnimationAction, its label's line the last animation.action event): unarmed (21 s) interact, yes, no, take, a throw letting go of a ball, interactLow and a dance stopped by stopAction; with the pistol shots, a reload and an interact; under the crate an interact refused; with the lantern a yes; the carries got by their pick-ups (the crate and the lantern on the floor ahead, into the hands at grip, the stance set there) and left by their put-downs (back on the floor at release), refused or cut on the moving legs (the stance then set straight); ?animationShowcaseLegs=hold keeps the bodies standing so every action plays, ?animationShowcaseClock=<s> starts the stance and action clock there. Behind it, the animation graph's row: aekashaMannequin copies on one graph, animationShowcaseWalkRun.animGraph.json with its clips in animationShowcaseBase.clipSet.json (idle with its variants, a walk Phrase with its start and its stops by the planted foot, a run blending the walk, jog and sprint loops in step) driven by one scripted speed, switched by CROSSFADE, INERTIALIZE and FROZEN, a crossfade unsynced, and a tired clip set swapped in and out; and a character from this file's characters on the same graph by its animation, running the script's speed on a circle behind the row (its graph's speed its body's). Then, front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. Keys 1-9 and - move the camera to a row (1 the locomotion row, 2 the graph's), 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
       "backgroundColor": "#2b3440",
       "cameras": [
         {
@@ -19310,6 +19310,15 @@
             "widthSegments": 16,
             "heightSegments": 8
           }
+        },
+        {
+          "id": "animationShowcaseBallGeo",
+          "type": "SPHERE",
+          "params": {
+            "radius": 0.06,
+            "widthSegments": 12,
+            "heightSegments": 8
+          }
         }
       ],
       "materials": [
@@ -19408,6 +19417,14 @@
           "params": {
             "color": "#e0473a",
             "roughness": 0.4
+          },
+          "type": "STANDARD"
+        },
+        {
+          "id": "animationShowcaseBall",
+          "params": {
+            "color": "#e8e4dc",
+            "roughness": 0.6
           },
           "type": "STANDARD"
         }
@@ -138369,7 +138386,7 @@
     },
     "humanoidLocomotion": {
       "name": "Humanoid locomotion",
-      "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters once the floor is over 0.8 m under the capsule (groundGap): a hop down a slope or off a step stays on the ground, its visual on the floor. Once a fall is under 0.15 s from the floor the body's floor ray sees (timeToGround), the air reaches for the ground (Jump_Land up to its contact by a phase match), or braces for a tumble (Tumble_Start, from the air pose into the log roll) when the speed it will land at is past the controller's tumble speed (impactSpeed, tumbleSpeed), so the tumble starts before the impact. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed, after a real flight only (the Var airborne: a hop's landing doesn't dip); under the upper layers, so a stance's chest and arms keep their pose in the model's space through it (a held pistol stays on its aim, the legs and the lower spine taking the landing); past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body (a log roll inside the capsule), and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). A crouch standing still plays Crouch_Enter at the body's crouchBlend (a phase match: the mesh crouches as fast as the capsule, and back if the crouch is let go), then the crouched idle, which holds its yaw and turns in place as idle does (Crouch_Turn90, Crouch_Turn180); standing up plays Crouch_Exit at 1 - crouchBlend (back into the crouch when a stand-up is blocked). Moving crouched is a 2D blend space like move's with the crouch ring and the crouched idle at its centre, crossed to and from move over 0.25 s by wantsCrouch (the crouch's way: isCrouching lasts until the body stands). The ground's AnimStates stand the visual on the floor the body's floor ray sees (height GROUND): the body's bounce over steps and its hops down slopes don't reach the visual. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual); an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing; a FOOT_LOCK holds a foot its clip has down (the sets' contacts) where it went down; and a FOOT_IK puts the feet on the floor (on the ground or hopping, not in the air AnimStates' flight, nor sliding, tumbling or getting up) (never under it: an air pose's hanging foot at a landing), the pelvis lowered as the legs need and the planted feet turned to the floor's slope. Over it, the upper layer plays the stance (the Fact stance: UNARMED, PISTOL, RIFLE, CARRY, CARRY_ONE_HAND) on the spine and above in the model's space (MESH: the chest keeps its direction while the hips turn with the legs), the lower spine taking 0.3 and 0.6 of it: from holstered (the layer off, not sampled) a stance's draw (pistolEquip, rifleEquip) into its idle, its holster back into holstered when the stance changes (a draw let go of before the hand takes the item goes straight back), the two-hand carry's idle (carryIdle) without either; a switch from one stance to another is the holster, then the draw. The layer's weight is the Var upperOn, which its AnimStates write (false in holstered), faded in and out over 0.25 s, and the full-body AnimStates (the hard landing, the roll, the slide, the tumble and its brace, the get-ups) fade it out (the Var fullBody, which every base AnimState writes). The upperOneHand layer, over it, plays the one-hand carry (CARRY_ONE_HAND, carryOneHandIdle) the same way without the left arm (the mask upperOneHand: the left shoulder down at 0), which swings with the legs. The aim layer, over them all, adds the pistol's aim: in pistolIdle (the Var aimOn; rifleIdle turns it on too, for an app's rifle, without a pitch) the library's three aim poses blended over the Fact aimPitch (radians, positive up; their barrels at -81.1°, 4.7° and 83.4°, the blend's points at -82.8°, 4.7° and 88.8°: a blend of the bones' rotations turns the barrel past the poses' own, 6.8 % above the neutral and 2 % below, so the barrel's pitch follows the Fact), added in the model's space against the neutral (the idle's first frame) on the upper body, faded in and out over 0.25 s and by the full-body gate; an AIM_YAW turns the spine toward the Fact aimYaw (radians, positive left, against the body's facing: the visual's lag taken out) by the aim layer's weight, less the idle barrel's 6.6° left, up to 90°. The app sets both (getAimAngles from a point) and turns the body toward its aim past that: the graph never turns the body, and the idle's turns in place follow the body. Each stance's clips are its slots (pistolIdle, pistolEquip, pistolUnequip, pistolAimUp, …), which the library's set fills with the idle and a stance's set fills with its own, put on once with setAnimationClipSet under the stance's name (the toolkit's humanoidPistol, humanoidCarry, humanoidCarryOneHand and their Mpfb copies; the draw's and the holster's notify grip at the frame the hand takes or leaves the pistol). Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+      "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters once the floor is over 0.8 m under the capsule (groundGap): a hop down a slope or off a step stays on the ground, its visual on the floor. Once a fall is under 0.15 s from the floor the body's floor ray sees (timeToGround), the air reaches for the ground (Jump_Land up to its contact by a phase match), or braces for a tumble (Tumble_Start, from the air pose into the log roll) when the speed it will land at is past the controller's tumble speed (impactSpeed, tumbleSpeed), so the tumble starts before the impact. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed, after a real flight only (the Var airborne: a hop's landing doesn't dip); under the upper layers, so a stance's chest and arms keep their pose in the model's space through it (a held pistol stays on its aim, the legs and the lower spine taking the landing); past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body (a log roll inside the capsule), and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). A crouch standing still plays Crouch_Enter at the body's crouchBlend (a phase match: the mesh crouches as fast as the capsule, and back if the crouch is let go), then the crouched idle, which holds its yaw and turns in place as idle does (Crouch_Turn90, Crouch_Turn180); standing up plays Crouch_Exit at 1 - crouchBlend (back into the crouch when a stand-up is blocked). Moving crouched is a 2D blend space like move's with the crouch ring and the crouched idle at its centre, crossed to and from move over 0.25 s by wantsCrouch (the crouch's way: isCrouching lasts until the body stands). The ground's AnimStates stand the visual on the floor the body's floor ray sees (height GROUND): the body's bounce over steps and its hops down slopes don't reach the visual. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual); an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing; a FOOT_LOCK holds a foot its clip has down (the sets' contacts) where it went down; and a FOOT_IK puts the feet on the floor (on the ground or hopping, not in the air AnimStates' flight, nor sliding, tumbling or getting up) (never under it: an air pose's hanging foot at a landing), the pelvis lowered as the legs need and the planted feet turned to the floor's slope. Over it, the upper layer plays the stance (the Fact stance: UNARMED, PISTOL, RIFLE, CARRY, CARRY_ONE_HAND) on the spine and above in the model's space (MESH: the chest keeps its direction while the hips turn with the legs), the lower spine taking 0.3 and 0.6 of it: from holstered (the layer off, not sampled) a stance's draw (pistolEquip, rifleEquip) into its idle, its holster back into holstered when the stance changes (a draw let go of before the hand takes the item goes straight back), the two-hand carry's idle (carryIdle) without either; a switch from one stance to another is the holster, then the draw. The layer's weight is the Var upperOn, which its AnimStates write (false in holstered), faded in and out over 0.25 s, and the full-body AnimStates (the hard landing, the roll, the slide, the tumble and its brace, the get-ups) fade it out (the Var fullBody, which every base AnimState writes). The upperOneHand layer, over it, plays the one-hand carry (CARRY_ONE_HAND, carryOneHandIdle) the same way without the left arm (the mask upperOneHand: the left shoulder down at 0), which swings with the legs. The aim layer, over them all, adds the pistol's aim: in pistolIdle (the Var aimOn; rifleIdle turns it on too, for an app's rifle, without a pitch) the library's three aim poses blended over the Fact aimPitch (radians, positive up; their barrels at -81.1°, 4.7° and 83.4°, the blend's points at -82.8°, 4.7° and 88.8°: a blend of the bones' rotations turns the barrel past the poses' own, 6.8 % above the neutral and 2 % below, so the barrel's pitch follows the Fact), added in the model's space against the neutral (the idle's first frame) on the upper body, faded in and out over 0.25 s and by the full-body gate; an AIM_YAW turns the spine toward the Fact aimYaw (radians, positive left, against the body's facing: the visual's lag taken out) by the aim layer's weight, less the idle barrel's 6.6° left, up to 90°. The app sets both (getAimAngles from a point) and turns the body toward its aim past that: the graph never turns the body, and the idle's turns in place follow the body. Its actions (requestAnimationAction, told on the channel animation.action) are TRIGGER Facts, each played by the AnimState that names it. On the upper layer, fire and reload from a gun's idle (pistolFire, pistolReload; rifleFire, rifleReload for an app's rifle set): a shot during a shot restarts it, a reload follows a shot, each goes back to the idle at its end with the aim kept on (both write aimOn), and a holster cuts either. On the gesture layer, the last (the mask gesture: the neck and the left arm, in the model's space, over the aim, so a reach goes where the chest faces), interact, take, yes and no, over any stance but the two-hand carry and whatever the legs do, faded in and out over 0.2 s (the Var gestureOn). On the base, from idle alone (the clips stand), with the upper layers off and no gesture playing: interactLow, throw and dance (full body: they write fullBody), and the carries' ways in and out, pickUpCarry and putDownCarry (two hands) and pickUpCarryOneHand and putDownCarryOneHand, each one clip played in the base and in its stance's layer, which enters it in the same frame (carryEquip and carryUnequip on upper, carryOneHandEquip and carryOneHandUnequip on upperOneHand), so the upper body never kneels over walking legs. A pick-up goes on into the carry's idle when the app has set the stance by its end (at its grip notify, attaching the item), else back to holstered; a put-down starts from the carry's idle (the Var carryOn, or oneHandOn) and ends holstered, the app detaching the item at its release notify and setting UNARMED. Each base action writes the Var bodyAction (every other base AnimState clears it), which the stance layers read in the same frame; a move, a crouch or a fall cuts it, and the trigger stopAction (the dance's way out; a gesture's too), and the stance layer's half goes with it, back to the carry's idle or holstered by the stance. The animation never holds the body: a game holds its character's intent from an action's START to its END or CUT. The pick-ups' grip and the put-downs' release are told by both layers playing the clip. Each stance's clips are its slots (pistolIdle, pistolEquip, pistolUnequip, pistolAimUp, pistolFire, carryPickUp, …), which the library's set fills with the idle and a stance's set fills with its own, put on once with setAnimationClipSet under the stance's name (the toolkit's humanoidPistol, humanoidCarry, humanoidCarryOneHand and their Mpfb copies; the draw's and the holster's notify grip at the frame the hand takes or leaves the pistol). Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
       "facts": {
         "speed": {
           "type": "NUMBER"
@@ -138474,6 +138491,48 @@
         },
         "aimPitch": {
           "type": "NUMBER"
+        },
+        "fire": {
+          "type": "TRIGGER"
+        },
+        "reload": {
+          "type": "TRIGGER"
+        },
+        "interact": {
+          "type": "TRIGGER"
+        },
+        "take": {
+          "type": "TRIGGER"
+        },
+        "yes": {
+          "type": "TRIGGER"
+        },
+        "no": {
+          "type": "TRIGGER"
+        },
+        "interactLow": {
+          "type": "TRIGGER"
+        },
+        "throw": {
+          "type": "TRIGGER"
+        },
+        "dance": {
+          "type": "TRIGGER"
+        },
+        "pickUpCarry": {
+          "type": "TRIGGER"
+        },
+        "putDownCarry": {
+          "type": "TRIGGER"
+        },
+        "pickUpCarryOneHand": {
+          "type": "TRIGGER"
+        },
+        "putDownCarryOneHand": {
+          "type": "TRIGGER"
+        },
+        "stopAction": {
+          "type": "TRIGGER"
         }
       },
       "vars": {
@@ -138493,6 +138552,15 @@
           "type": "BOOL"
         },
         "aimOn": {
+          "type": "BOOL"
+        },
+        "bodyAction": {
+          "type": "BOOL"
+        },
+        "carryOn": {
+          "type": "BOOL"
+        },
+        "gestureOn": {
           "type": "BOOL"
         }
       },
@@ -138528,6 +138596,16 @@
             "role": "LEFT_SHOULDER",
             "weight": 0
           }
+        ],
+        "gesture": [
+          {
+            "role": "NECK",
+            "weight": 1
+          },
+          {
+            "role": "LEFT_SHOULDER",
+            "weight": 1
+          }
         ]
       },
       "syncGroups": {
@@ -138549,7 +138627,8 @@
                 "slot": "idle"
               },
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "yaw": "HOLD",
               "height": "GROUND"
@@ -138804,7 +138883,8 @@
                 }
               },
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "sync": "feet",
               "match": {
@@ -138819,7 +138899,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "yaw": "CLIP",
               "height": "GROUND"
@@ -138831,7 +138912,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "yaw": "CLIP",
               "height": "GROUND"
@@ -138843,7 +138925,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "yaw": "CLIP",
               "height": "GROUND"
@@ -138855,7 +138938,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "yaw": "CLIP",
               "height": "GROUND"
@@ -138867,7 +138951,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "sync": "feet",
               "match": {
@@ -138883,7 +138968,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "sync": "feet",
               "match": {
@@ -138899,7 +138985,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "match": {
                 "phase": "crouchBlend"
@@ -138913,7 +139000,8 @@
                 "slot": "crouchIdle"
               },
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "yaw": "HOLD",
               "height": "GROUND"
@@ -138992,7 +139080,8 @@
                 }
               },
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "sync": "feet",
               "match": {
@@ -139007,7 +139096,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "match": {
                 "phase": "1 - crouchBlend"
@@ -139022,7 +139112,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "yaw": "CLIP",
               "height": "GROUND"
@@ -139034,7 +139125,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "yaw": "CLIP",
               "height": "GROUND"
@@ -139046,7 +139138,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "yaw": "CLIP",
               "height": "GROUND"
@@ -139058,7 +139151,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "yaw": "CLIP",
               "height": "GROUND"
@@ -139072,7 +139166,8 @@
               "loop": "ONCE",
               "onEnter": {
                 "airborne": true,
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               }
             },
             {
@@ -139084,7 +139179,8 @@
               "loop": "ONCE",
               "onEnter": {
                 "airborne": true,
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               }
             },
             {
@@ -139094,7 +139190,8 @@
               },
               "onEnter": {
                 "airborne": true,
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               }
             },
             {
@@ -139104,7 +139201,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": false
+                "fullBody": false,
+                "bodyAction": false
               },
               "match": {
                 "phase": "0.053 * max(clamp(1 - timeToGround / 0.15, 0, 1), isGrounded)"
@@ -139117,7 +139215,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": true
+                "fullBody": true,
+                "bodyAction": false
               }
             },
             {
@@ -139129,7 +139228,8 @@
               "loop": "ONCE",
               "onEnter": {
                 "airborne": false,
-                "fullBody": true
+                "fullBody": true,
+                "bodyAction": false
               },
               "height": "GROUND"
             },
@@ -139141,7 +139241,8 @@
               "loop": "ONCE",
               "onEnter": {
                 "airborne": false,
-                "fullBody": true
+                "fullBody": true,
+                "bodyAction": false
               },
               "match": {
                 "distance": "START"
@@ -139166,7 +139267,8 @@
                 }
               },
               "onEnter": {
-                "fullBody": true
+                "fullBody": true,
+                "bodyAction": false
               },
               "yaw": "TRAVEL",
               "tilt": "GROUND"
@@ -139178,7 +139280,8 @@
               },
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": true
+                "fullBody": true,
+                "bodyAction": false
               },
               "yaw": "TRAVEL",
               "tilt": "GROUND"
@@ -139190,7 +139293,8 @@
               },
               "onEnter": {
                 "airborne": false,
-                "fullBody": true
+                "fullBody": true,
+                "bodyAction": false
               }
             },
             {
@@ -139201,7 +139305,8 @@
               "speed": 1.5,
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": true
+                "fullBody": true,
+                "bodyAction": false
               },
               "tilt": "UPRIGHT"
             },
@@ -139213,9 +139318,107 @@
               "speed": 1.5,
               "loop": "ONCE",
               "onEnter": {
-                "fullBody": true
+                "fullBody": true,
+                "bodyAction": false
               },
               "tilt": "UPRIGHT"
+            },
+            {
+              "name": "carryPickUp",
+              "motion": {
+                "slot": "carryPickUp"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "fullBody": false,
+                "bodyAction": true
+              },
+              "yaw": "HOLD",
+              "height": "GROUND",
+              "action": "pickUpCarry"
+            },
+            {
+              "name": "carryOneHandPickUp",
+              "motion": {
+                "slot": "carryOneHandPickUp"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "fullBody": false,
+                "bodyAction": true
+              },
+              "yaw": "HOLD",
+              "height": "GROUND",
+              "action": "pickUpCarryOneHand"
+            },
+            {
+              "name": "carryPutDown",
+              "motion": {
+                "slot": "carryPutDown"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "fullBody": false,
+                "bodyAction": true
+              },
+              "yaw": "HOLD",
+              "height": "GROUND",
+              "action": "putDownCarry"
+            },
+            {
+              "name": "carryOneHandPutDown",
+              "motion": {
+                "slot": "carryOneHandPutDown"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "fullBody": false,
+                "bodyAction": true
+              },
+              "yaw": "HOLD",
+              "height": "GROUND",
+              "action": "putDownCarryOneHand"
+            },
+            {
+              "name": "interactLow",
+              "motion": {
+                "slot": "interactLow"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "fullBody": true,
+                "bodyAction": true
+              },
+              "yaw": "HOLD",
+              "height": "GROUND",
+              "action": "interactLow"
+            },
+            {
+              "name": "throw",
+              "motion": {
+                "slot": "throw"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "fullBody": true,
+                "bodyAction": true
+              },
+              "yaw": "HOLD",
+              "height": "GROUND",
+              "action": "throw"
+            },
+            {
+              "name": "dance",
+              "motion": {
+                "slot": "dance"
+              },
+              "onEnter": {
+                "fullBody": true,
+                "bodyAction": true
+              },
+              "yaw": "HOLD",
+              "height": "GROUND",
+              "action": "dance"
             }
           ],
           "transitions": [
@@ -140140,6 +140343,349 @@
               "duration": 0.3,
               "kind": "INERTIALIZE",
               "exitPhase": 1
+            },
+            {
+              "from": "idle",
+              "to": "carryPickUp",
+              "when": "pickUpCarry && !upperOn && !oneHandOn && !gestureOn",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "idle",
+              "to": "carryOneHandPickUp",
+              "when": "pickUpCarryOneHand && !upperOn && !oneHandOn && !gestureOn",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "idle",
+              "to": "carryPutDown",
+              "when": "putDownCarry && carryOn && stance == 'CARRY' && !gestureOn",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "idle",
+              "to": "carryOneHandPutDown",
+              "when": "putDownCarryOneHand && oneHandOn && stance == 'CARRY_ONE_HAND' && !gestureOn",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "idle",
+              "to": "interactLow",
+              "when": "interactLow && !upperOn && !oneHandOn && !gestureOn",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "idle",
+              "to": "throw",
+              "when": "throw && !upperOn && !oneHandOn && !gestureOn",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "idle",
+              "to": "dance",
+              "when": "dance && !upperOn && !oneHandOn && !gestureOn",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryPickUp",
+              "to": "crouchEnter",
+              "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryPickUp",
+              "to": "crouchMove",
+              "when": "wantsCrouch",
+              "duration": 0.25,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryPickUp",
+              "to": "move",
+              "when": "targetSpeed > 0.3 || speed > 0.5",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryPickUp",
+              "to": "idle",
+              "when": "stopAction",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryPickUp",
+              "to": "idle",
+              "duration": 0.2,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "carryPickUp",
+              "to": "air",
+              "when": "locomotionState == 'FALL' && groundGap > 0.8",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "carryOneHandPickUp",
+              "to": "crouchEnter",
+              "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryOneHandPickUp",
+              "to": "crouchMove",
+              "when": "wantsCrouch",
+              "duration": 0.25,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryOneHandPickUp",
+              "to": "move",
+              "when": "targetSpeed > 0.3 || speed > 0.5",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryOneHandPickUp",
+              "to": "idle",
+              "when": "stopAction",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryOneHandPickUp",
+              "to": "idle",
+              "duration": 0.2,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "carryOneHandPickUp",
+              "to": "air",
+              "when": "locomotionState == 'FALL' && groundGap > 0.8",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "carryPutDown",
+              "to": "crouchEnter",
+              "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryPutDown",
+              "to": "crouchMove",
+              "when": "wantsCrouch",
+              "duration": 0.25,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryPutDown",
+              "to": "move",
+              "when": "targetSpeed > 0.3 || speed > 0.5",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryPutDown",
+              "to": "idle",
+              "when": "stopAction",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryPutDown",
+              "to": "idle",
+              "duration": 0.2,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "carryPutDown",
+              "to": "air",
+              "when": "locomotionState == 'FALL' && groundGap > 0.8",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "carryOneHandPutDown",
+              "to": "crouchEnter",
+              "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryOneHandPutDown",
+              "to": "crouchMove",
+              "when": "wantsCrouch",
+              "duration": 0.25,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryOneHandPutDown",
+              "to": "move",
+              "when": "targetSpeed > 0.3 || speed > 0.5",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryOneHandPutDown",
+              "to": "idle",
+              "when": "stopAction",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryOneHandPutDown",
+              "to": "idle",
+              "duration": 0.2,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "carryOneHandPutDown",
+              "to": "air",
+              "when": "locomotionState == 'FALL' && groundGap > 0.8",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "interactLow",
+              "to": "crouchEnter",
+              "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "interactLow",
+              "to": "crouchMove",
+              "when": "wantsCrouch",
+              "duration": 0.25,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "interactLow",
+              "to": "move",
+              "when": "targetSpeed > 0.3 || speed > 0.5",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "interactLow",
+              "to": "idle",
+              "when": "stopAction",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "interactLow",
+              "to": "idle",
+              "duration": 0.2,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "interactLow",
+              "to": "air",
+              "when": "locomotionState == 'FALL' && groundGap > 0.8",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "throw",
+              "to": "crouchEnter",
+              "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "throw",
+              "to": "crouchMove",
+              "when": "wantsCrouch",
+              "duration": 0.25,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "throw",
+              "to": "move",
+              "when": "targetSpeed > 0.3 || speed > 0.5",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "throw",
+              "to": "idle",
+              "when": "stopAction",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "throw",
+              "to": "idle",
+              "duration": 0.2,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "throw",
+              "to": "air",
+              "when": "locomotionState == 'FALL' && groundGap > 0.8",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
+            },
+            {
+              "from": "dance",
+              "to": "crouchEnter",
+              "when": "wantsCrouch && !(targetSpeed > 0.3 || speed > 0.5)",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "dance",
+              "to": "crouchMove",
+              "when": "wantsCrouch",
+              "duration": 0.25,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "dance",
+              "to": "move",
+              "when": "targetSpeed > 0.3 || speed > 0.5",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "dance",
+              "to": "idle",
+              "when": "stopAction",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "dance",
+              "to": "air",
+              "when": "locomotionState == 'FALL' && groundGap > 0.8",
+              "duration": 0.3,
+              "kind": "INERTIALIZE",
+              "priority": 1
             }
           ]
         },
@@ -140206,7 +140752,8 @@
               },
               "onEnter": {
                 "upperOn": false,
-                "aimOn": false
+                "aimOn": false,
+                "carryOn": false
               }
             },
             {
@@ -140217,7 +140764,8 @@
               "loop": "ONCE",
               "onEnter": {
                 "upperOn": true,
-                "aimOn": false
+                "aimOn": false,
+                "carryOn": false
               }
             },
             {
@@ -140227,7 +140775,8 @@
               },
               "onEnter": {
                 "upperOn": true,
-                "aimOn": true
+                "aimOn": true,
+                "carryOn": false
               }
             },
             {
@@ -140238,8 +140787,35 @@
               "loop": "ONCE",
               "onEnter": {
                 "upperOn": true,
-                "aimOn": false
+                "aimOn": false,
+                "carryOn": false
               }
+            },
+            {
+              "name": "pistolFire",
+              "motion": {
+                "slot": "pistolFire"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "upperOn": true,
+                "aimOn": true,
+                "carryOn": false
+              },
+              "action": "fire"
+            },
+            {
+              "name": "pistolReload",
+              "motion": {
+                "slot": "pistolReload"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "upperOn": true,
+                "aimOn": true,
+                "carryOn": false
+              },
+              "action": "reload"
             },
             {
               "name": "rifleEquip",
@@ -140249,7 +140825,8 @@
               "loop": "ONCE",
               "onEnter": {
                 "upperOn": true,
-                "aimOn": false
+                "aimOn": false,
+                "carryOn": false
               }
             },
             {
@@ -140259,7 +140836,8 @@
               },
               "onEnter": {
                 "upperOn": true,
-                "aimOn": true
+                "aimOn": true,
+                "carryOn": false
               }
             },
             {
@@ -140270,8 +140848,35 @@
               "loop": "ONCE",
               "onEnter": {
                 "upperOn": true,
-                "aimOn": false
+                "aimOn": false,
+                "carryOn": false
               }
+            },
+            {
+              "name": "rifleFire",
+              "motion": {
+                "slot": "rifleFire"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "upperOn": true,
+                "aimOn": true,
+                "carryOn": false
+              },
+              "action": "fire"
+            },
+            {
+              "name": "rifleReload",
+              "motion": {
+                "slot": "rifleReload"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "upperOn": true,
+                "aimOn": true,
+                "carryOn": false
+              },
+              "action": "reload"
             },
             {
               "name": "carryIdle",
@@ -140280,11 +140885,43 @@
               },
               "onEnter": {
                 "upperOn": true,
-                "aimOn": false
+                "aimOn": false,
+                "carryOn": true
+              }
+            },
+            {
+              "name": "carryEquip",
+              "motion": {
+                "slot": "carryEquip"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "upperOn": true,
+                "aimOn": false,
+                "carryOn": false
+              }
+            },
+            {
+              "name": "carryUnequip",
+              "motion": {
+                "slot": "carryUnequip"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "upperOn": true,
+                "aimOn": false,
+                "carryOn": false
               }
             }
           ],
           "transitions": [
+            {
+              "from": "holstered",
+              "to": "carryEquip",
+              "when": "pickUpCarry && bodyAction && !fullBody && !oneHandOn",
+              "duration": 0.15,
+              "kind": "INERTIALIZE"
+            },
             {
               "from": "holstered",
               "to": "pistolEquip",
@@ -140329,6 +140966,62 @@
               "exitPhase": 1
             },
             {
+              "from": "pistolIdle",
+              "to": "pistolFire",
+              "when": "fire",
+              "duration": 0.05,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "pistolIdle",
+              "to": "pistolReload",
+              "when": "reload",
+              "duration": 0.15,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "pistolFire",
+              "to": "pistolUnequip",
+              "when": "stance != 'PISTOL'",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "pistolFire",
+              "to": "pistolFire",
+              "when": "fire",
+              "duration": 0.05,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "pistolFire",
+              "to": "pistolReload",
+              "when": "reload",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "pistolFire",
+              "to": "pistolIdle",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "pistolReload",
+              "to": "pistolUnequip",
+              "when": "stance != 'PISTOL'",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "pistolReload",
+              "to": "pistolIdle",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
               "from": "holstered",
               "to": "rifleEquip",
               "when": "stance == 'RIFLE'",
@@ -140364,16 +141057,132 @@
               "exitPhase": 1
             },
             {
+              "from": "rifleIdle",
+              "to": "rifleFire",
+              "when": "fire",
+              "duration": 0.05,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "rifleIdle",
+              "to": "rifleReload",
+              "when": "reload",
+              "duration": 0.15,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "rifleFire",
+              "to": "rifleUnequip",
+              "when": "stance != 'RIFLE'",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "rifleFire",
+              "to": "rifleFire",
+              "when": "fire",
+              "duration": 0.05,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "rifleFire",
+              "to": "rifleReload",
+              "when": "reload",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "rifleFire",
+              "to": "rifleIdle",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "rifleReload",
+              "to": "rifleUnequip",
+              "when": "stance != 'RIFLE'",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "rifleReload",
+              "to": "rifleIdle",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
               "from": "holstered",
               "to": "carryIdle",
-              "when": "stance == 'CARRY'",
+              "when": "stance == 'CARRY' && !bodyAction",
               "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryIdle",
+              "to": "carryUnequip",
+              "when": "putDownCarry && bodyAction",
+              "duration": 0.15,
               "kind": "INERTIALIZE"
             },
             {
               "from": "carryIdle",
               "to": "holstered",
               "when": "stance != 'CARRY'",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryEquip",
+              "to": "carryIdle",
+              "when": "stance == 'CARRY'",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1,
+              "exitPhase": 1
+            },
+            {
+              "from": "carryEquip",
+              "to": "holstered",
+              "duration": 0.2,
+              "kind": "INERTIALIZE",
+              "priority": 1,
+              "exitPhase": 1
+            },
+            {
+              "from": "carryEquip",
+              "to": "carryIdle",
+              "when": "!bodyAction && stance == 'CARRY'",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryEquip",
+              "to": "holstered",
+              "when": "!bodyAction",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryUnequip",
+              "to": "holstered",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1,
+              "exitPhase": 1
+            },
+            {
+              "from": "carryUnequip",
+              "to": "carryIdle",
+              "when": "!bodyAction && stance == 'CARRY'",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryUnequip",
+              "to": "holstered",
+              "when": "!bodyAction",
               "duration": 0.2,
               "kind": "INERTIALIZE"
             }
@@ -140404,20 +141213,107 @@
               "onEnter": {
                 "oneHandOn": true
               }
+            },
+            {
+              "name": "carryOneHandEquip",
+              "motion": {
+                "slot": "carryOneHandEquip"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "oneHandOn": true
+              }
+            },
+            {
+              "name": "carryOneHandUnequip",
+              "motion": {
+                "slot": "carryOneHandUnequip"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "oneHandOn": true
+              }
             }
           ],
           "transitions": [
             {
               "from": "holstered",
+              "to": "carryOneHandEquip",
+              "when": "pickUpCarryOneHand && bodyAction && !fullBody && !upperOn",
+              "duration": 0.15,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "holstered",
               "to": "carryOneHandIdle",
-              "when": "stance == 'CARRY_ONE_HAND'",
+              "when": "stance == 'CARRY_ONE_HAND' && !bodyAction",
               "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryOneHandIdle",
+              "to": "carryOneHandUnequip",
+              "when": "putDownCarryOneHand && bodyAction",
+              "duration": 0.15,
               "kind": "INERTIALIZE"
             },
             {
               "from": "carryOneHandIdle",
               "to": "holstered",
               "when": "stance != 'CARRY_ONE_HAND'",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryOneHandEquip",
+              "to": "carryOneHandIdle",
+              "when": "stance == 'CARRY_ONE_HAND'",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1,
+              "exitPhase": 1
+            },
+            {
+              "from": "carryOneHandEquip",
+              "to": "holstered",
+              "duration": 0.2,
+              "kind": "INERTIALIZE",
+              "priority": 1,
+              "exitPhase": 1
+            },
+            {
+              "from": "carryOneHandEquip",
+              "to": "carryOneHandIdle",
+              "when": "!bodyAction && stance == 'CARRY_ONE_HAND'",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryOneHandEquip",
+              "to": "holstered",
+              "when": "!bodyAction",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryOneHandUnequip",
+              "to": "holstered",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "priority": 1,
+              "exitPhase": 1
+            },
+            {
+              "from": "carryOneHandUnequip",
+              "to": "carryOneHandIdle",
+              "when": "!bodyAction && stance == 'CARRY_ONE_HAND'",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "carryOneHandUnequip",
+              "to": "holstered",
+              "when": "!bodyAction",
               "duration": 0.2,
               "kind": "INERTIALIZE"
             }
@@ -140481,6 +141377,155 @@
               "when": "stance != 'PISTOL'",
               "duration": 0.25,
               "kind": "CROSSFADE"
+            }
+          ]
+        },
+        {
+          "name": "gesture",
+          "mask": "gesture",
+          "space": "MESH",
+          "weight": "gestureOn && !fullBody",
+          "weightBlendTime": 0.2,
+          "entry": "off",
+          "states": [
+            {
+              "name": "off",
+              "motion": {
+                "slot": "unarmedIdle"
+              },
+              "onEnter": {
+                "gestureOn": false
+              }
+            },
+            {
+              "name": "interact",
+              "motion": {
+                "slot": "interact"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "gestureOn": true
+              },
+              "action": "interact"
+            },
+            {
+              "name": "take",
+              "motion": {
+                "slot": "take"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "gestureOn": true
+              },
+              "action": "take"
+            },
+            {
+              "name": "yes",
+              "motion": {
+                "slot": "yes"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "gestureOn": true
+              },
+              "action": "yes"
+            },
+            {
+              "name": "no",
+              "motion": {
+                "slot": "no"
+              },
+              "loop": "ONCE",
+              "onEnter": {
+                "gestureOn": true
+              },
+              "action": "no"
+            }
+          ],
+          "transitions": [
+            {
+              "from": "off",
+              "to": "interact",
+              "when": "interact && stance != 'CARRY' && !fullBody && !bodyAction",
+              "duration": 0.15,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "off",
+              "to": "take",
+              "when": "take && stance != 'CARRY' && !fullBody && !bodyAction",
+              "duration": 0.15,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "off",
+              "to": "yes",
+              "when": "yes && stance != 'CARRY' && !fullBody && !bodyAction",
+              "duration": 0.15,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "off",
+              "to": "no",
+              "when": "no && stance != 'CARRY' && !fullBody && !bodyAction",
+              "duration": 0.15,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "interact",
+              "to": "off",
+              "when": "stopAction",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "interact",
+              "to": "off",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "take",
+              "to": "off",
+              "when": "stopAction",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "take",
+              "to": "off",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "yes",
+              "to": "off",
+              "when": "stopAction",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "yes",
+              "to": "off",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
+            },
+            {
+              "from": "no",
+              "to": "off",
+              "when": "stopAction",
+              "duration": 0.2,
+              "kind": "INERTIALIZE"
+            },
+            {
+              "from": "no",
+              "to": "off",
+              "duration": 0.15,
+              "kind": "INERTIALIZE",
+              "exitPhase": 1
             }
           ]
         }
@@ -140885,12 +141930,64 @@
     },
     "humanoidCarry": {
       "name": "Humanoid carry (UAL)",
-      "description": "The humanoidLocomotion graph's upper-body clips for the CARRY stance (the Fact stance) from ualHumanoid, put on over humanoidLocomotion with setAnimationClipSet under the name 'carry', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotion with setAnimationClipSet under the name 'carry', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
       "importId": "ualHumanoid",
       "clips": {
         "carryIdle": {
           "importId": "ualHumanoid_gapClips",
           "name": "Idle_Carry_Loop"
+        },
+        "carryEquip": {
+          "clip": {
+            "importId": "ualHumanoid_gapClips",
+            "name": "PickUp_Carry"
+          },
+          "notifies": [
+            {
+              "name": "grip",
+              "time": 0.767,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "carryUnequip": {
+          "clip": {
+            "importId": "ualHumanoid_gapClips",
+            "name": "PutDown_Carry"
+          },
+          "notifies": [
+            {
+              "name": "release",
+              "time": 1.167,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "carryPickUp": {
+          "clip": {
+            "importId": "ualHumanoid_gapClips",
+            "name": "PickUp_Carry"
+          },
+          "notifies": [
+            {
+              "name": "grip",
+              "time": 0.767,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "carryPutDown": {
+          "clip": {
+            "importId": "ualHumanoid_gapClips",
+            "name": "PutDown_Carry"
+          },
+          "notifies": [
+            {
+              "name": "release",
+              "time": 1.167,
+              "bone": "RIGHT_HAND"
+            }
+          ]
         }
       },
       "id": "humanoidCarry",
@@ -140898,12 +141995,64 @@
     },
     "humanoidCarryMpfb": {
       "name": "Humanoid carry (MPFB human)",
-      "description": "The humanoidLocomotion graph's upper-body clips for the CARRY stance (the Fact stance) from mpfbHumanClips, put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carry', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carry', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
       "importId": "mpfbHumanClips",
       "clips": {
         "carryIdle": {
           "importId": "mpfbHumanGapClips",
           "name": "Idle_Carry_Loop"
+        },
+        "carryEquip": {
+          "clip": {
+            "importId": "mpfbHumanGapClips",
+            "name": "PickUp_Carry"
+          },
+          "notifies": [
+            {
+              "name": "grip",
+              "time": 0.767,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "carryUnequip": {
+          "clip": {
+            "importId": "mpfbHumanGapClips",
+            "name": "PutDown_Carry"
+          },
+          "notifies": [
+            {
+              "name": "release",
+              "time": 1.167,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "carryPickUp": {
+          "clip": {
+            "importId": "mpfbHumanGapClips",
+            "name": "PickUp_Carry"
+          },
+          "notifies": [
+            {
+              "name": "grip",
+              "time": 0.767,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "carryPutDown": {
+          "clip": {
+            "importId": "mpfbHumanGapClips",
+            "name": "PutDown_Carry"
+          },
+          "notifies": [
+            {
+              "name": "release",
+              "time": 1.167,
+              "bone": "RIGHT_HAND"
+            }
+          ]
         }
       },
       "id": "humanoidCarryMpfb",
@@ -140911,20 +142060,124 @@
     },
     "humanoidCarryOneHand": {
       "name": "Humanoid carry one hand (UAL)",
-      "description": "The humanoidLocomotion graph's upper-body clips for the CARRY_ONE_HAND stance (the Fact stance) from ualHumanoid, put on over humanoidLocomotion with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips for the CARRY_ONE_HAND stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotion with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
       "importId": "ualHumanoid",
       "clips": {
-        "carryOneHandIdle": "Idle_Lantern_Loop"
+        "carryOneHandIdle": "Idle_Lantern_Loop",
+        "carryOneHandEquip": {
+          "clip": {
+            "importId": "ualHumanoid_gapClips",
+            "name": "PickUp_Lantern"
+          },
+          "notifies": [
+            {
+              "name": "grip",
+              "time": 0.833,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "carryOneHandUnequip": {
+          "clip": {
+            "importId": "ualHumanoid_gapClips",
+            "name": "PutDown_Lantern"
+          },
+          "notifies": [
+            {
+              "name": "release",
+              "time": 1.1,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "carryOneHandPickUp": {
+          "clip": {
+            "importId": "ualHumanoid_gapClips",
+            "name": "PickUp_Lantern"
+          },
+          "notifies": [
+            {
+              "name": "grip",
+              "time": 0.833,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "carryOneHandPutDown": {
+          "clip": {
+            "importId": "ualHumanoid_gapClips",
+            "name": "PutDown_Lantern"
+          },
+          "notifies": [
+            {
+              "name": "release",
+              "time": 1.1,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        }
       },
       "id": "humanoidCarryOneHand",
       "__sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidCarryOneHand.clipSet.json"
     },
     "humanoidCarryOneHandMpfb": {
       "name": "Humanoid carry one hand (MPFB human)",
-      "description": "The humanoidLocomotion graph's upper-body clips for the CARRY_ONE_HAND stance (the Fact stance) from mpfbHumanClips, put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips for the CARRY_ONE_HAND stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
       "importId": "mpfbHumanClips",
       "clips": {
-        "carryOneHandIdle": "Idle_Lantern_Loop"
+        "carryOneHandIdle": "Idle_Lantern_Loop",
+        "carryOneHandEquip": {
+          "clip": {
+            "importId": "mpfbHumanGapClips",
+            "name": "PickUp_Lantern"
+          },
+          "notifies": [
+            {
+              "name": "grip",
+              "time": 0.833,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "carryOneHandUnequip": {
+          "clip": {
+            "importId": "mpfbHumanGapClips",
+            "name": "PutDown_Lantern"
+          },
+          "notifies": [
+            {
+              "name": "release",
+              "time": 1.1,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "carryOneHandPickUp": {
+          "clip": {
+            "importId": "mpfbHumanGapClips",
+            "name": "PickUp_Lantern"
+          },
+          "notifies": [
+            {
+              "name": "grip",
+              "time": 0.833,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "carryOneHandPutDown": {
+          "clip": {
+            "importId": "mpfbHumanGapClips",
+            "name": "PutDown_Lantern"
+          },
+          "notifies": [
+            {
+              "name": "release",
+              "time": 1.1,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        }
       },
       "id": "humanoidCarryOneHandMpfb",
       "__sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidCarryOneHandMpfb.clipSet.json"
@@ -143680,6 +144933,49 @@
             }
           ]
         },
+        "interact": {
+          "clip": "Interact",
+          "notifies": [
+            {
+              "name": "reach",
+              "time": 0.733,
+              "bone": "LEFT_HAND"
+            }
+          ]
+        },
+        "take": {
+          "clip": "PickUp_Table",
+          "notifies": [
+            {
+              "name": "take",
+              "time": 0.267,
+              "bone": "LEFT_HAND"
+            }
+          ]
+        },
+        "yes": "Yes",
+        "no": "Idle_No_Loop",
+        "interactLow": {
+          "clip": "Chest_Open",
+          "notifies": [
+            {
+              "name": "lid",
+              "time": 0.5,
+              "bone": "LEFT_HAND"
+            }
+          ]
+        },
+        "throw": {
+          "clip": "OverhandThrow",
+          "notifies": [
+            {
+              "name": "release",
+              "time": 0.333,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "dance": "Dance_Loop",
         "unarmedIdle": "Idle_Loop",
         "pistolIdle": "Idle_Loop",
         "pistolEquip": "Idle_Loop",
@@ -143691,7 +144987,19 @@
         "carryOneHandIdle": "Idle_Loop",
         "pistolAimUp": "Idle_Loop",
         "pistolAimNeutral": "Idle_Loop",
-        "pistolAimDown": "Idle_Loop"
+        "pistolAimDown": "Idle_Loop",
+        "pistolFire": "Idle_Loop",
+        "pistolReload": "Idle_Loop",
+        "rifleFire": "Idle_Loop",
+        "rifleReload": "Idle_Loop",
+        "carryEquip": "Idle_Loop",
+        "carryUnequip": "Idle_Loop",
+        "carryPickUp": "Idle_Loop",
+        "carryPutDown": "Idle_Loop",
+        "carryOneHandEquip": "Idle_Loop",
+        "carryOneHandUnequip": "Idle_Loop",
+        "carryOneHandPickUp": "Idle_Loop",
+        "carryOneHandPutDown": "Idle_Loop"
       },
       "id": "humanoidLocomotion",
       "__sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidLocomotion.clipSet.json"
@@ -146447,6 +147755,49 @@
             }
           ]
         },
+        "interact": {
+          "clip": "Interact",
+          "notifies": [
+            {
+              "name": "reach",
+              "time": 0.733,
+              "bone": "LEFT_HAND"
+            }
+          ]
+        },
+        "take": {
+          "clip": "PickUp_Table",
+          "notifies": [
+            {
+              "name": "take",
+              "time": 0.267,
+              "bone": "LEFT_HAND"
+            }
+          ]
+        },
+        "yes": "Yes",
+        "no": "Idle_No_Loop",
+        "interactLow": {
+          "clip": "Chest_Open",
+          "notifies": [
+            {
+              "name": "lid",
+              "time": 0.5,
+              "bone": "LEFT_HAND"
+            }
+          ]
+        },
+        "throw": {
+          "clip": "OverhandThrow",
+          "notifies": [
+            {
+              "name": "release",
+              "time": 0.333,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "dance": "Dance_Loop",
         "unarmedIdle": "Idle_Loop",
         "pistolIdle": "Idle_Loop",
         "pistolEquip": "Idle_Loop",
@@ -146458,14 +147809,26 @@
         "carryOneHandIdle": "Idle_Loop",
         "pistolAimUp": "Idle_Loop",
         "pistolAimNeutral": "Idle_Loop",
-        "pistolAimDown": "Idle_Loop"
+        "pistolAimDown": "Idle_Loop",
+        "pistolFire": "Idle_Loop",
+        "pistolReload": "Idle_Loop",
+        "rifleFire": "Idle_Loop",
+        "rifleReload": "Idle_Loop",
+        "carryEquip": "Idle_Loop",
+        "carryUnequip": "Idle_Loop",
+        "carryPickUp": "Idle_Loop",
+        "carryPutDown": "Idle_Loop",
+        "carryOneHandEquip": "Idle_Loop",
+        "carryOneHandUnequip": "Idle_Loop",
+        "carryOneHandPickUp": "Idle_Loop",
+        "carryOneHandPutDown": "Idle_Loop"
       },
       "id": "humanoidLocomotionMpfb",
       "__sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidLocomotionMpfb.clipSet.json"
     },
     "humanoidPistol": {
       "name": "Humanoid pistol (UAL)",
-      "description": "The humanoidLocomotion graph's upper-body clips for the PISTOL stance (the Fact stance) from ualHumanoid, put on over humanoidLocomotion with setAnimationClipSet under the name 'pistol', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips for the PISTOL stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', put on over humanoidLocomotion with setAnimationClipSet under the name 'pistol', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
       "importId": "ualHumanoid",
       "clips": {
         "pistolIdle": "Pistol_Idle_Loop",
@@ -146497,14 +147860,34 @@
         },
         "pistolAimUp": "Pistol_Aim_Up",
         "pistolAimNeutral": "Pistol_Aim_Neutral",
-        "pistolAimDown": "Pistol_Aim_Down"
+        "pistolAimDown": "Pistol_Aim_Down",
+        "pistolFire": {
+          "clip": "Pistol_Shoot",
+          "notifies": [
+            {
+              "name": "shot",
+              "time": 0.033,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "pistolReload": {
+          "clip": "Pistol_Reload",
+          "notifies": [
+            {
+              "name": "magIn",
+              "time": 0.9,
+              "bone": "LEFT_HAND"
+            }
+          ]
+        }
       },
       "id": "humanoidPistol",
       "__sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidPistol.clipSet.json"
     },
     "humanoidPistolMpfb": {
       "name": "Humanoid pistol (MPFB human)",
-      "description": "The humanoidLocomotion graph's upper-body clips for the PISTOL stance (the Fact stance) from mpfbHumanClips, put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'pistol', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips for the PISTOL stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'pistol', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
       "importId": "mpfbHumanClips",
       "clips": {
         "pistolIdle": "Pistol_Idle_Loop",
@@ -146536,7 +147919,27 @@
         },
         "pistolAimUp": "Pistol_Aim_Up",
         "pistolAimNeutral": "Pistol_Aim_Neutral",
-        "pistolAimDown": "Pistol_Aim_Down"
+        "pistolAimDown": "Pistol_Aim_Down",
+        "pistolFire": {
+          "clip": "Pistol_Shoot",
+          "notifies": [
+            {
+              "name": "shot",
+              "time": 0.033,
+              "bone": "RIGHT_HAND"
+            }
+          ]
+        },
+        "pistolReload": {
+          "clip": "Pistol_Reload",
+          "notifies": [
+            {
+              "name": "magIn",
+              "time": 0.9,
+              "bone": "LEFT_HAND"
+            }
+          ]
+        }
       },
       "id": "humanoidPistolMpfb",
       "__sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidPistolMpfb.clipSet.json"

@@ -1,12 +1,64 @@
 {
   "$schema": "../../../../.schemas/clipSet.schema.json",
   "name": "Humanoid carry (UAL)",
-  "description": "The humanoidLocomotion graph's upper-body clips for the CARRY stance (the Fact stance) from ualHumanoid, put on over humanoidLocomotion with setAnimationClipSet under the name 'carry', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+  "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotion with setAnimationClipSet under the name 'carry', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
   "importId": "ualHumanoid",
   "clips": {
     "carryIdle": {
       "importId": "ualHumanoid_gapClips",
       "name": "Idle_Carry_Loop"
+    },
+    "carryEquip": {
+      "clip": {
+        "importId": "ualHumanoid_gapClips",
+        "name": "PickUp_Carry"
+      },
+      "notifies": [
+        {
+          "name": "grip",
+          "time": 0.767,
+          "bone": "RIGHT_HAND"
+        }
+      ]
+    },
+    "carryUnequip": {
+      "clip": {
+        "importId": "ualHumanoid_gapClips",
+        "name": "PutDown_Carry"
+      },
+      "notifies": [
+        {
+          "name": "release",
+          "time": 1.167,
+          "bone": "RIGHT_HAND"
+        }
+      ]
+    },
+    "carryPickUp": {
+      "clip": {
+        "importId": "ualHumanoid_gapClips",
+        "name": "PickUp_Carry"
+      },
+      "notifies": [
+        {
+          "name": "grip",
+          "time": 0.767,
+          "bone": "RIGHT_HAND"
+        }
+      ]
+    },
+    "carryPutDown": {
+      "clip": {
+        "importId": "ualHumanoid_gapClips",
+        "name": "PutDown_Carry"
+      },
+      "notifies": [
+        {
+          "name": "release",
+          "time": 1.167,
+          "bone": "RIGHT_HAND"
+        }
+      ]
     }
   }
 }

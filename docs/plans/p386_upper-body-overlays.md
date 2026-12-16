@@ -1391,6 +1391,190 @@ As built (section 2, 2026-12-16):
   U20's table's `pickUpCarryOneHand` row is `PickUp_Lantern` now. The base's own `carryPickUp`
   and so on (U23's four names per carry) play the same clips.
 
+As built (section 3, 2026-12-16):
+
+- **The graph** (`humanoidLocomotion.animGraph.json`, by a one-off script and prettier, the
+  scratch `p386p4s3Graph.mjs` in the session's scratchpad): the 14 triggers after `aimPitch`, the
+  Vars `bodyAction`, `carryOn`, `gestureOn`, the mask `gesture` (`NECK` 1, `LEFT_SHOULDER` 1), the
+  layers `base`, `impact`, `upper`, `upperOneHand`, `aim`, `gesture`. 13 actions compile (the
+  graph's `actions`), 96 slots. The file 60 → 86 kB (the base's 42 cut rows the most of it;
+  section 5's `yarn verify:baselines` measures the data's gzip). The description's action
+  sentences, and its slot list names `pistolFire` and `carryPickUp`.
+- **The base:** seven AnimStates after `getUpBack`: `carryPickUp`, `carryOneHandPickUp`,
+  `carryPutDown`, `carryOneHandPutDown`, `interactLow`, `throw`, `dance` (each its slot of the
+  same name, its action U20's, `ONCE` but the dance, **`yaw: 'HOLD'` and `height: 'GROUND'`** as
+  `idle`: the visual stays while the body turns, `idle`'s turn rows after; `fullBody` true in the
+  last three); every other base AnimState writes `bodyAction` false. Their rows from `idle`, after
+  its own (a crouch, a move, a turn in place first), 0.2 s `INERTIALIZE`, the two-hand pick-up first
+  (so with both pick-ups asked the base takes it, and the one-hand layer's guard refuses its half).
+  **Each also needs `!gestureOn`** (not in U22): a throw or a pick-up asked during an interact
+  waits for it, as a gesture waits for a body action (`!bodyAction`). Leaving: at the end to `idle`
+  (0.2 s); **cut to where `idle`'s rows would go** (U22 said "cut"), `crouchEnter` / `crouchMove`
+  on `wantsCrouch`, `move` (the Phrase's choice picks the start) on `targetSpeed > 0.3 || speed >
+  0.5`, `air` (priority 1) on a fall past 0.8 m, `idle` on `stopAction`; the any-state rows as
+  everywhere.
+- **The guards U23 didn't hold, and what they are now:**
+  - **The put-down's `carryOn`** (a new Var, true in `carryIdle` alone, written by every `upper`
+    AnimState): U23's `putDownCarry && upperOn && stance == 'CARRY'` also holds while a pistol
+    holsters after a switch straight to `CARRY` (`pistolUnequip` writes `upperOn` true), which
+    would kneel the legs under the holster. The one-hand put-down's `oneHandOn` is exact (that
+    layer has the one carry).
+  - **The stance layers' pick-up rows** `pickUpCarry && bodyAction && !fullBody && !oneHandOn`
+    (the one-hand's `… && !upperOn`): `bodyAction` alone is true in a throw, a dance or the other
+    carry's put-down too, so a request waiting through one of them (its trigger set each frame)
+    would start the upper half alone. In a pick-up's first frame no stance layer is on yet, so the
+    guards hold only then. The row is the first of `holstered`'s, over a draw the stance would
+    start in the same frame.
+  - **The cuts go by the stance**, not the grip's phase: a pick-up's or a put-down's stance half
+    cut (`!bodyAction`) goes to the carry's idle when the stance is the carry's (the app set it at
+    `grip`, or hasn't cleared it at `release`), else `holstered` (U23 said `holstered` for a cut
+    pick-up, which after the grip would pass a frame through `holstered` with the crate held).
+  - **The end rows have priority 1:** at a pick-up's end the base's row to `idle` runs first and
+    writes `bodyAction` false, so in the same frame the stance layer's end row (into the idle by
+    the stance, else `holstered`) must win over the cut row.
+  - `holstered` → the carry's idle by the stance alone is guarded `!bodyAction` (U23).
+- **`upper`** (rebuilt by the script, its old rows unchanged): `pistolFire`, `pistolReload`,
+  `rifleFire`, `rifleReload`, `carryEquip`, `carryUnequip`; `aimOn` true in the four guns'
+  actions and the two idles, `carryOn` in every AnimState. The shot's rows **0.05 s `INERTIALIZE`
+  from the idle too** (U24 named it for the restart only: the clip starts on the idle's first frame
+  and the kick begins at frame 1), the reload's 0.15 s from the idle and 0.2 s from a shot, the
+  ends 0.15 s; each shot and reload state's holster row first, so a holster wins over a shot asked
+  in the same frame. A shot at a shot's end with `fire` set chains (`END` then `START`); no shot
+  mid-reload (a request's `wait` takes it after).
+- **`upperOneHand`:** `carryOneHandEquip`, `carryOneHandUnequip`, the carry's rows by the same
+  function as `upper`'s.
+- **`gesture`:** `off` (`unarmedIdle`, `gestureOn` false) and `interact`, `take`, `yes`, `no`
+  (`ONCE`, each its action), in from `off` on the trigger `&& stance != 'CARRY' && !fullBody &&
+  !bodyAction` (0.15 s), out at the end (0.15 s) or on `stopAction` (0.2 s), its weight eased 0.2 s
+  (U21). A gesture's left hand overrides a reload's (not guarded: section 4 looks).
+- **The sets** (`buildHumanoidLocomotion.ts`): the library's sets get the action and gesture slots
+  (`interact` `Interact` with `reach`, `take` `PickUp_Table` with `take`, `yes`, `no`
+  `Idle_No_Loop`, `interactLow` `Chest_Open` with `lid`, `throw` `OverhandThrow` with `release` at
+  the `RIGHT_HAND`, the rest at the `LEFT_HAND`; **`dance` bare**: the showcase's clip player row
+  registers `Dance_Loop`'s notifies in code, and a set giving others would be warned and ignored)
+  and the 12 new stance slots as `Idle_Loop`; `humanoidPistol*` `pistolFire` (`Pistol_Shoot`,
+  `shot` at the `RIGHT_HAND`) and `pistolReload` (`Pistol_Reload`, `magIn` at the `LEFT_HAND`);
+  the carry sets (`CARRY_WAYS`) the pick-up and put-down in both layers' slots, the same clip and
+  notifies in each (one signature: registered once, no warning), `grip` and `release` at the
+  `RIGHT_HAND`. A carry set fills base slots now, so its description says so.
+- **The notifies of a clip on two layers are told twice** (once per layer playing it: a notify is
+  its playback's, `advanceLayer`, and the event names no layer), so a pick-up's `grip` and a
+  put-down's `release` come twice in one frame. Harmless to an attach made only when the socket
+  changes (the showcase's way); the action's `START` / `END` come once (named on the base alone).
+  **Kept so** (the review, 2026-12-16): no engine dedupe; Phase 6's Hub text says it.
+- **Tests:** `humanoidLocomotionGraph.test.ts` (the six layers; the actions' AnimStates per
+  trigger and layer; the base actions' loop, yaw and height; the gesture layer's mask on the three
+  rigs, weight and Vars; the gestures over each stance and moving, refused under the crate, a
+  full-body or body action, back at the end and on `stopAction`; the shot, the shot during a shot,
+  chained at its end, the reload, none mid-reload or from the draw, the holster mid-shot over a
+  shot asked; the full-body actions from `idle` alone, unarmed, no gesture, a move asked winning;
+  every base action's end and cuts; `bodyAction` and `carryOn` written; a pick-up on both layers
+  in one frame, the guards against a waiting request, its end and cut by the stance; the put-down
+  and its guard against a holstering pistol, cut either side of the release; the stance alone);
+  `buildHumanoidLocomotion.test.ts` (the action and gesture clips, the stance sets' new slots, the
+  plants check skipping the actions' notifies). `--check` passes; the gather passes, no warning;
+  `yarn test` 718 files (7251 tests); `tsc` and lint clean.
+- **Docs:** the Animation CLAUDE.md's toolkit graph line (the actions), the root CLAUDE.md's build
+  command line.
+- **For section 4:** the showcase places the pistol by the upper AnimState (`weaponR` in
+  `pistolIdle`, `holsterR` outside the draw and the holster), so `pistolFire` and `pistolReload`
+  must count as in hand; the crate at `carryFront` / lantern at `carryR` while their idle plays,
+  so the pick-ups' and put-downs' AnimStates need `carryFrontR` / `carryR` between `grip` and
+  `release`. The debugger shots change with the `gesture off` row.
+
+As built (section 4, 2026-12-16):
+
+- **The action clock** (`animationShowcaseActions.ts`, pure, its test `animationShowcaseActions.test.ts`):
+  `LOCOMOTION_ACTIONS` per stance turn, as U25 listed: unarmed `interact` 2.5 s, `yes` 5, `no` 8,
+  `take` 11, `throw` 12.5, `interactLow` 14.5, `dance` 16.5, `stopAction` 19.5 (a Fact: no
+  AnimState names it, so `requestAnimationAction` would refuse it); with the pistol three shots
+  from 3 s 0.4 s apart, a reload at 5, three shots from 7.2, an `interact` at 9; under the crate an
+  `interact` at 7 (refused: the label shows it); with the lantern a `yes` at 7. Waits 0.5 s (a shot's
+  0.3). The first of each turn after 2 s, so `locomotion`'s and `locomotionArmed`'s probes see what
+  they saw. `isActionDue` (the scene loops the table: no array a frame), `CARRY_WAYS`,
+  `CARRY_FLOOR_PLACES`, `THROW_ARC` / `writeThrowArc`, `getCarryHangShare`.
+- **The stance clock's turns per stance** (`animationShowcaseStances.ts`): unarmed's seven actions
+  don't fit 12 s, so `LOCOMOTION_STANCE_SECONDS` is per stance (unarmed 21 s, the others 12) and
+  `getLocomotionTurn` gives the turn, its number and the time into it (a held stance's turn over
+  and over); `getLocomotionStance` is its stance.
+- **The carries by their actions** (`animationShowcaseItems.ts`, the items moved out of
+  `animationShowcase.ts`, which is 642 lines now): `updateCopyStance` sets the `stance` Fact as the
+  row's stance turns, but a carry is got by its pick-up (the Fact set to `UNARMED` first, so a
+  pistol holsters, and the request's **wait 2 s**, not U25's 1 s: the holster takes 1.23 s) and
+  left by its put-down (1 s). From the pick-up's `START` the item stands on the floor where the
+  copy's hands take it (`CARRY_FLOOR_PLACES`, per rig, through the skin frame: the visual's frame,
+  public on `AnimationData`), any item lying there before hidden; at `grip` it goes on
+  `carryFrontR` / `carryR` and the Fact is set to the carry; at the pick-up's end the crate goes on
+  `carryFront`. A refusal holds it at once (the Fact set straight, as before this phase), a cut
+  before the grip hides it and asks again, a cut after it holds it. The put-down's `START` puts the
+  crate on `carryFrontR`; its `release` (or its end, when the release went untold) stands the item
+  on the floor and sets `UNARMED`; a refusal hides it; a cut before the release holds it again.
+  The floor's items are hidden at the next turn. The double `grip` / `release` (section 3) changes
+  nothing the second time.
+- **The lantern's hang** (`CarryWay.hang`, `getCarryHangShare`): the clips carry the lantern's
+  centre at `carryR` (on the floor at the grip, inside the fist in the idle: a box held up), the
+  row hung it 0.14 m under the fist; so the hang eases in over the 1.1 s from the grip to the
+  pick-up's end and out over the put-down's start to its release (re-attached each frame of the
+  ease). No pop: at the grip it's at the socket, in the idle it hangs.
+- **The pistol in hand** in `pistolFire` and `pistolReload` too (section 3's note).
+- **The thrown ball** (`<character id>:ball`, the scene JSON's `animationShowcaseBallGeo` and
+  `animationShowcaseBall`): from the hand's bone (the notify's `boneIndex`) at `release` along the
+  visual's forward, 6 m/s ahead and 3 up under gravity, hidden after 1 s or under the floor. A
+  mesh, no body.
+- **The label's line** after the aim: the last `animation.action` event (`throw REFUSED`), from an
+  `onEvent` listener on the channel.
+- **`?animationShowcaseLegs=hold`** (`startLocomotionScript`'s `isHeld`: the first leg, a wait, for
+  ever) and **`?animationShowcaseClock=<s>`** (where the stance and action clock starts: a turn's
+  later part without waiting for it). The scene runner variant `locomotionActions`: held, the clock
+  from 11 s, so the probe at 2 s is the throw (asked at 12.5).
+- **The look** (WebGPU in the Windows Chrome, AMD RDNA 3; `.cache/look/p386p4s4.mts`: a frame log
+  of the four layers' AnimStates, the action events and notifies, the items' sockets and their
+  jump at a socket change, close-ups at times or after named events):
+  - **Held, a round (57 s), three runs:** every action of the clock plays on both copies as
+    scripted: the gestures; the throw (its `release`, the ball on its arc), `interactLow` (`lid`),
+    the dance cut by `stopAction`; the draw; the shots, a shot during a shot `CUT` then `START`, the
+    third's `END`; the reload (`magIn`); the interact over the pistol, the left hand off the grip and
+    back; the holster, then the pick-up's `START` the frame the holster ends (base and `upper` in
+    the same frame), `grip` twice, the crate's jump onto `carryFrontR` **0.1 cm** on the mannequin
+    and **9.0 cm** on the MPFB human (section 2's low hold: the crate goes 9 cm into the floor for
+    the 0.2 s to the lift), onto `carryFront` at the end 0.0-0.1 cm; the interact refused under the
+    crate; the put-down, the crate onto `carryFrontR` at its start 0.1 cm, on the floor at
+    `release`; the lantern's pick-up the frame the put-down ends, its jump at the grip 0.1 cm and
+    **8.3 cm** (the MPFB human), the hang easing in; the `yes` with the free hand; the lantern's
+    put-down. No console error. The MPFB human's dip is left for p400's hand IK, as the holster's.
+  - **Moving, two rounds (120 s):** the gestures play over the gait; the full-body actions are
+    refused while the legs move (one `interactLow` played in a wait); the shots and the reload on
+    the move; the pick-ups and put-downs refused on the move and the stance set straight (one of
+    each played whole, a turn's start in a wait); a lantern put-down cut by a move after its
+    release (nothing to undo). One `no` refused in the first round: a hitch's long frame passed
+    the clock over `yes` and `no` at once, and a gesture can't start under another.
+  - **The barrel against the target** (`.cache/look/p386p4s4aim.mts`, Phase 3's measure keyed by
+    the upper AnimState and the gesture, the legs held at the pistol, 60 s, both models): the idle
+    **1.2-1.3°** on average as in Phase 3; with the interact over it **1.2-1.4°** (the gesture's
+    neck and left arm leave the gun alone); a shot **11° on average, 18° at most, all pitch** (the
+    clip's 15° kick on the aim; the yaw within 1°); the reload **36° on average, 55° at most** (the
+    clip's 53° tip added to the aim, U24: kept).
+  - **Nothing tuned:** the gesture's 0.2 s ease, the shot's 0.05 s and the rows' durations stay as
+    section 3 wrote them. The checks were the frame log (no AnimState flickering between two) and
+    stills at the events, not a frame-by-frame measure of each switch's pose.
+- **`yarn verify:scenes --only animationShowcase`** against Phase 3's baselines: in all 12 old
+  variants every probe hash, character path hash, snapshot and system order passed (`locomotion`
+  and `locomotionArmed` see nothing of the actions by their probes); only the debugger
+  configuration's Animation tab shot failed in each (0.18 %: `gesture off` on the locomotion
+  copies' lines, the entity ids 2 higher, the balls). `locomotionActions` new: both copies
+  mid-throw at the probe (`throw START` on the labels; the ball too small to see at 512 × 288).
+  Recorded (`--update`).
+- **Tests:** `animationShowcaseActions.test.ts` (the table's actions and triggers against the
+  toolkit graph's, in their turns and order, after the probe; due once; the carries' actions and
+  the rigs' sockets; the floor places; the ball's arc; the hang's ease),
+  `animationShowcaseStances.test.ts` (the turns per stance, `getLocomotionTurn`, a held stance's).
+  `yarn test` 719 files (7260 tests); `tsc` (both) and lint clean.
+- **Docs:** the Animation CLAUDE.md's locomotion row (the turns, the items and the carries, the
+  action clock, the ball, the label's line, the two URL parameters, the variant); the scene JSON's
+  description; `scenes.config.ts`' variant with its reason.
+- **For section 5:** the gym's and the Character example's debugger shots change with `gesture
+  off`; the look scripts are `.cache/look/p386p4s4.mts` and `p386p4s4aim.mts`.
+
 ### Phase 5: Hits and breathing
 
 Additive hit reactions (a trigger Fact with a direction) and breathing. The hit clips are full body

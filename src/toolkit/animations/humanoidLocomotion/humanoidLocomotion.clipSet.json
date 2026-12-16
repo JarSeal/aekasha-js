@@ -2750,6 +2750,49 @@
         }
       ]
     },
+    "interact": {
+      "clip": "Interact",
+      "notifies": [
+        {
+          "name": "reach",
+          "time": 0.733,
+          "bone": "LEFT_HAND"
+        }
+      ]
+    },
+    "take": {
+      "clip": "PickUp_Table",
+      "notifies": [
+        {
+          "name": "take",
+          "time": 0.267,
+          "bone": "LEFT_HAND"
+        }
+      ]
+    },
+    "yes": "Yes",
+    "no": "Idle_No_Loop",
+    "interactLow": {
+      "clip": "Chest_Open",
+      "notifies": [
+        {
+          "name": "lid",
+          "time": 0.5,
+          "bone": "LEFT_HAND"
+        }
+      ]
+    },
+    "throw": {
+      "clip": "OverhandThrow",
+      "notifies": [
+        {
+          "name": "release",
+          "time": 0.333,
+          "bone": "RIGHT_HAND"
+        }
+      ]
+    },
+    "dance": "Dance_Loop",
     "unarmedIdle": "Idle_Loop",
     "pistolIdle": "Idle_Loop",
     "pistolEquip": "Idle_Loop",
@@ -2761,6 +2804,18 @@
     "carryOneHandIdle": "Idle_Loop",
     "pistolAimUp": "Idle_Loop",
     "pistolAimNeutral": "Idle_Loop",
-    "pistolAimDown": "Idle_Loop"
+    "pistolAimDown": "Idle_Loop",
+    "pistolFire": "Idle_Loop",
+    "pistolReload": "Idle_Loop",
+    "rifleFire": "Idle_Loop",
+    "rifleReload": "Idle_Loop",
+    "carryEquip": "Idle_Loop",
+    "carryUnequip": "Idle_Loop",
+    "carryPickUp": "Idle_Loop",
+    "carryPutDown": "Idle_Loop",
+    "carryOneHandEquip": "Idle_Loop",
+    "carryOneHandUnequip": "Idle_Loop",
+    "carryOneHandPickUp": "Idle_Loop",
+    "carryOneHandPutDown": "Idle_Loop"
   }
 }

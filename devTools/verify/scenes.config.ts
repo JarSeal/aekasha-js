@@ -741,6 +741,18 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         params: { animationShowcaseView: 'locomotion', animationShowcaseArmed: 'true' },
         reason: 'The locomotion row armed with the pistol on the upper layer',
       },
+      // p386 Phase 4: the locomotion row's bodies held standing (every action plays from idle),
+      // its stance and action clock started 11 s in, so the probe at 2 s sees the unarmed turn's
+      // throw (asked at 12.5 s) mid-lunge, its ball just let go
+      {
+        id: 'locomotionActions',
+        params: {
+          animationShowcaseView: 'locomotion',
+          animationShowcaseLegs: 'hold',
+          animationShowcaseClock: '11',
+        },
+        reason: 'The locomotion row standing, mid-throw on the action clock',
+      },
     ],
     debugger: { tabs: ['animationControls'] },
   },

@@ -20,8 +20,9 @@ import { HUMANOID_LOCOMOTION_DIR } from './buildHumanoidLocomotion';
 // p385 Phase 2 (L16, L21): the toolkit locomotion graph's starts, stops, pivots and turns in
 // place, Phase 3 (L22, L28): its air, landings, slide, tumble and get-ups, and Phase 4 (L30, L31,
 // L37): its crouch and the ground ahead; p386 Phase 1 (U2, U4, U5): its upper layer, and Phase 2
-// (U9, U10): the stances' machine and the one-hand carry's layer, and Phase 3 (U13-U15): the
-// aim layer and the AIM_YAW; its compiled rows
+// (U9, U10): the stances' machine and the one-hand carry's layer, Phase 3 (U13-U15): the aim
+// layer and the AIM_YAW, and Phase 4 (U17, U21-U24): the actions and the gesture layer; its
+// compiled rows
 // and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
 // checks the graph's data says what the plan decided)
 
@@ -35,6 +36,7 @@ const impact = layerOf('impact');
 const upper = layerOf('upper');
 const oneHand = layerOf('upperOneHand');
 const aim = layerOf('aim');
+const gesture = layerOf('gesture');
 const modifierOf = (type: string) => graph.modifiers.find(({ typeName }) => typeName === type)!;
 const stack = new Float64Array(graph.stackSize);
 
@@ -302,6 +304,14 @@ describe('the humanoid locomotion graph', () => {
       'crouchTurnRight180',
       'landHard',
       'roll',
+      // p386 U22: the actions from idle, which stand
+      'carryPickUp',
+      'carryOneHandPickUp',
+      'carryPutDown',
+      'carryOneHandPutDown',
+      'interactLow',
+      'throw',
+      'dance',
     ]);
     for (const name of [
       'air',
@@ -431,6 +441,7 @@ describe('the humanoid locomotion graph', () => {
       'upper',
       'upperOneHand',
       'aim',
+      'gesture',
     ]);
     expect(upper).toMatchObject({ maskName: 'upperBody', isMeshSpace: true, isAdditive: false });
     expect(oneHand).toMatchObject({
@@ -492,6 +503,10 @@ describe('the humanoid locomotion graph', () => {
       'tumble',
       'getUpFront',
       'getUpBack',
+      // p386 U22: the full-body actions (the carries' ways in and out aren't: U23)
+      'interactLow',
+      'throw',
+      'dance',
     ]);
   });
 
@@ -509,16 +524,35 @@ describe('the humanoid locomotion graph', () => {
         ['pistolEquip', 'pistolEquip'],
         ['pistolIdle', 'pistolIdle'],
         ['pistolUnequip', 'pistolUnequip'],
+        ['pistolFire', 'pistolFire'],
+        ['pistolReload', 'pistolReload'],
         ['rifleEquip', 'rifleEquip'],
         ['rifleIdle', 'rifleIdle'],
         ['rifleUnequip', 'rifleUnequip'],
+        ['rifleFire', 'rifleFire'],
+        ['rifleReload', 'rifleReload'],
         ['carryIdle', 'carryIdle'],
+        ['carryEquip', 'carryEquip'],
+        ['carryUnequip', 'carryUnequip'],
       ]);
       expect(slotsOf(oneHand)).toEqual([
         ['holstered', 'unarmedIdle'],
         ['carryOneHandIdle', 'carryOneHandIdle'],
+        ['carryOneHandEquip', 'carryOneHandEquip'],
+        ['carryOneHandUnequip', 'carryOneHandUnequip'],
       ]);
-      for (const name of ['pistolEquip', 'pistolUnequip', 'rifleEquip', 'rifleUnequip']) {
+      for (const name of [
+        'pistolEquip',
+        'pistolUnequip',
+        'pistolFire',
+        'pistolReload',
+        'rifleEquip',
+        'rifleUnequip',
+        'rifleFire',
+        'rifleReload',
+        'carryEquip',
+        'carryUnequip',
+      ]) {
         expect(upper.states.find((state) => state.name === name)!.loop, name).toBe('ONCE');
       }
     });
@@ -609,9 +643,11 @@ describe('the humanoid locomotion graph', () => {
       expect(weightOf(aim, {})).toBe(0);
       expect(weightOf(aim, { aimOn: true, upperOn: true })).toBe(1);
       expect(weightOf(aim, { aimOn: true, fullBody: true })).toBe(0);
+      // A shot and a reload keep it on (U24): they start and end on the idle's first frame
+      const aiming = ['pistolIdle', 'pistolFire', 'pistolReload', 'rifleIdle', 'rifleFire'];
       for (const state of upper.states) {
         expect(writesVar(upper, state.name, 'aimOn'), state.name).toBe(
-          state.name === 'pistolIdle' || state.name === 'rifleIdle' ? 1 : 0
+          [...aiming, 'rifleReload'].includes(state.name) ? 1 : 0
         );
       }
       // The one-hand layer leaves it alone: only the upper layer's AnimStates write it
@@ -637,6 +673,282 @@ describe('the humanoid locomotion graph', () => {
           expect(roles[role], `${rig} ${role}`).toBeTruthy();
         }
       }
+    });
+  });
+
+  // p386 U17, U21-U24
+  describe('the actions', () => {
+    /** Each action's AnimStates, `<layer> <AnimState>` */
+    const playedBy = (action: string) =>
+      graph.layers.flatMap(({ name, states }) =>
+        states
+          .filter((state) => state.action >= 0 && graph.actions[state.action] === action)
+          .map((state) => `${name} ${state.name}`)
+      );
+    const BODY_ACTIONS = [
+      'carryPickUp',
+      'carryOneHandPickUp',
+      'carryPutDown',
+      'carryOneHandPutDown',
+      'interactLow',
+      'throw',
+      'dance',
+    ];
+
+    it('names each trigger on one layer: the guns on upper, the gestures, the rest the base', () => {
+      expect(Object.fromEntries(graph.actions.map((action) => [action, playedBy(action)]))).toEqual(
+        {
+          fire: ['upper pistolFire', 'upper rifleFire'],
+          reload: ['upper pistolReload', 'upper rifleReload'],
+          interact: ['gesture interact'],
+          take: ['gesture take'],
+          yes: ['gesture yes'],
+          no: ['gesture no'],
+          interactLow: ['base interactLow'],
+          throw: ['base throw'],
+          dance: ['base dance'],
+          // Played on two layers, named on the base's (U17, U23): it starts and ends once
+          pickUpCarry: ['base carryPickUp'],
+          putDownCarry: ['base carryPutDown'],
+          pickUpCarryOneHand: ['base carryOneHandPickUp'],
+          putDownCarryOneHand: ['base carryOneHandPutDown'],
+        }
+      );
+      expect(definition.facts!.stopAction).toEqual({ type: 'TRIGGER' });
+      for (const name of BODY_ACTIONS) {
+        expect(stateOf(name), name).toMatchObject({
+          loop: name === 'dance' ? 'LOOP' : 'ONCE',
+          yaw: ANIM_YAW.HOLD,
+          height: ANIM_HEIGHT.GROUND,
+        });
+      }
+    });
+
+    it('plays a gesture on the neck and the left arm in MESH, last, eased, off in the full-body AnimStates', () => {
+      expect(gesture).toMatchObject({ maskName: 'gesture', isMeshSpace: true, isAdditive: false });
+      expect(gesture.weightRate).toBe(5);
+      expect(gesture.mask).toEqual([
+        { role: 'NECK', weight: 1 },
+        { role: 'LEFT_SHOULDER', weight: 1 },
+      ]);
+      for (const [rig, roles] of RIG_ROLES) {
+        for (const { role } of gesture.mask!) expect(roles[role!], `${rig} ${role}`).toBeTruthy();
+      }
+      expect(gesture.states[gesture.entry].name).toBe('off');
+      expect(weightOf(gesture, {})).toBe(0);
+      expect(weightOf(gesture, { gestureOn: true })).toBe(1);
+      expect(weightOf(gesture, { gestureOn: true, fullBody: true })).toBe(0);
+      for (const state of gesture.states) {
+        expect(writesVar(gesture, state.name, 'gestureOn'), state.name).toBe(
+          state.name === 'off' ? 0 : 1
+        );
+        if (state.name !== 'off') expect(state.loop, state.name).toBe('ONCE');
+      }
+    });
+
+    it('gestures over any stance but the two-hand carry, not over a body action', () => {
+      const on = (set: Values) => fire('off', set, -1, gesture);
+      for (const name of ['interact', 'take', 'yes', 'no']) {
+        expect(on({ [name]: true }), name).toBe(name);
+        for (const stance of ['PISTOL', 'CARRY_ONE_HAND', 'RIFLE']) {
+          expect(on({ [name]: true, stance }), `${name} ${stance}`).toBe(name);
+        }
+        // Moving: the gesture's arm and head over the legs' gait
+        expect(on({ [name]: true, speed: 4, targetSpeed: 4 }), name).toBe(name);
+        expect(on({ [name]: true, stance: 'CARRY' }), name).toBeNull();
+        expect(on({ [name]: true, fullBody: true }), name).toBeNull();
+        expect(on({ [name]: true, bodyAction: true }), name).toBeNull();
+        // Back at its end, or cut by stopAction; not entered again until then
+        expect(fireAt(name, {}, 0.5, gesture), name).toBeNull();
+        expect(fireAt(name, { interact: true, yes: true }, 0.5, gesture), name).toBeNull();
+        expect(fireAt(name, {}, 1, gesture), name).toBe('off');
+        expect(fireAt(name, { stopAction: true }, 0.5, gesture), name).toBe('off');
+      }
+    });
+
+    it('fires and reloads from the idle, a shot during a shot restarting it, the holster cutting either', () => {
+      const at = (from: string, set: Values, phase = 0.5) =>
+        fireAt(from, { stance: 'PISTOL', ...set }, phase, upper);
+      for (const s of ['pistol', 'rifle']) {
+        const stance = s === 'pistol' ? 'PISTOL' : 'RIFLE';
+        const gun = (from: string, set: Values, phase?: number) =>
+          at(from, { stance, ...set }, phase);
+        expect(gun(`${s}Idle`, { fire: true })).toBe(`${s}Fire`);
+        expect(gun(`${s}Idle`, { reload: true })).toBe(`${s}Reload`);
+        expect(gun(`${s}Fire`, {})).toBeNull();
+        expect(gun(`${s}Fire`, { fire: true })).toBe(`${s}Fire`);
+        expect(gun(`${s}Fire`, { reload: true })).toBe(`${s}Reload`);
+        expect(gun(`${s}Fire`, {}, 1)).toBe(`${s}Idle`);
+        // A shot held at the end of a shot: the next shot
+        expect(gun(`${s}Fire`, { fire: true }, 1)).toBe(`${s}Fire`);
+        // No shot mid-reload: a request's wait takes it once the reload has ended
+        expect(gun(`${s}Reload`, { fire: true })).toBeNull();
+        expect(gun(`${s}Reload`, {}, 1)).toBe(`${s}Idle`);
+        // The holster mid-shot or mid-reload, over a shot asked in the same frame
+        for (const from of [`${s}Fire`, `${s}Reload`]) {
+          expect(gun(from, { stance: 'UNARMED', fire: true }), from).toBe(`${s}Unequip`);
+        }
+        // Not from the draw: a request waits for its end
+        expect(gun(`${s}Equip`, { fire: true })).toBeNull();
+      }
+      // The aim stays on through both, in the pistol's stance
+      expect(fireAt('pistolAim', { stance: 'PISTOL', fire: true }, 0.5, aim)).toBeNull();
+    });
+
+    it('enters the full-body actions from idle alone, unarmed, no gesture playing', () => {
+      for (const name of ['interactLow', 'throw', 'dance']) {
+        expect(fire('idle', { [name]: true }), name).toBe(name);
+        expect(fire('idle', { [name]: true, upperOn: true }), name).toBeNull();
+        expect(fire('idle', { [name]: true, oneHandOn: true }), name).toBeNull();
+        expect(fire('idle', { [name]: true, gestureOn: true }), name).toBeNull();
+        // Standing only: a move asked wins
+        expect(fire('idle', { ...STANDING, intentForward: 1, [name]: true }), name).toBe(
+          'move start: jogStartFwd'
+        );
+        for (const from of ['move loop', 'crouchIdle', 'turnLeft90', 'landHard']) {
+          expect(
+            fire(from, { [name]: true, crouchBlend: 1, wantsCrouch: from === 'crouchIdle' }),
+            `${from} ${name}`
+          ).not.toBe(name);
+        }
+      }
+    });
+
+    it("ends the base's actions in idle, or cuts them by a move, a crouch, a fall or stopAction", () => {
+      for (const name of BODY_ACTIONS) {
+        expect(fire(name, {}), name).toBeNull();
+        expect(fireAt(name, {}, 1, base), name).toBe(name === 'dance' ? null : 'idle');
+        expect(fire(name, { ...STANDING, intentForward: 1 }), name).toBe('move start: jogStartFwd');
+        expect(fire(name, { speed: 3, velocityForward: 3, targetSpeed: 3 }), name).toBe(
+          'move loop'
+        );
+        expect(fire(name, { wantsCrouch: true }), name).toBe('crouchEnter');
+        expect(fire(name, { ...STANDING, intentForward: 1, wantsCrouch: true }), name).toBe(
+          'crouchMove'
+        );
+        expect(fire(name, { locomotionState: 'FALL', groundGap: 1 }), name).toBe('air');
+        expect(fire(name, { stopAction: true }), name).toBe('idle');
+        // The any-state rows as anywhere
+        expect(fire(name, { takeOff: true }), name).toBe('jumpStart');
+        expect(fire(name, { locomotionState: 'TUMBLE' }), name).toBe('tumble');
+      }
+    });
+
+    it('writes bodyAction in every base AnimState, true in the actions', () => {
+      const bodyAction = graph.valueSlots.get('bodyAction')!;
+      const written = base.states.map((state, s) => {
+        const k = Array.from(state.onEnterSlots).indexOf(bodyAction);
+        return [nameOf(s), k < 0 ? null : state.onEnterValues[k]] as const;
+      });
+      expect(
+        written.filter(([name, value]) => value === null && !name.includes(' stop: '))
+      ).toEqual([]);
+      expect(written.filter(([, value]) => value === 1).map(([name]) => name)).toEqual(
+        BODY_ACTIONS
+      );
+      // The carries' halves in the upper layers aren't full body (U23)
+      for (const name of ['carryPickUp', 'carryPutDown']) {
+        expect(writesVar(base, name, 'fullBody'), name).toBe(0);
+      }
+      // carryOn: the two-hand carry's idle alone, which a put-down starts from
+      for (const state of upper.states) {
+        expect(writesVar(upper, state.name, 'carryOn'), state.name).toBe(
+          state.name === 'carryIdle' ? 1 : 0
+        );
+      }
+    });
+
+    describe("the carries' ways in and out", () => {
+      const up = (from: string, set: Values, phase = 0.5) => fireAt(from, set, phase, upper);
+      const one = (from: string, set: Values, phase = 0.5) => fireAt(from, set, phase, oneHand);
+
+      it('picks up on both layers in one frame: the base first, its bodyAction the stance layer’s cue', () => {
+        expect(fire('idle', { pickUpCarry: true })).toBe('carryPickUp');
+        expect(fire('idle', { pickUpCarryOneHand: true })).toBe('carryOneHandPickUp');
+        // Both asked: the two-hand one, which the one-hand layer's guard then refuses
+        expect(fire('idle', { pickUpCarry: true, pickUpCarryOneHand: true })).toBe('carryPickUp');
+        expect(fire('idle', { pickUpCarry: true, upperOn: true })).toBeNull();
+        expect(fire('idle', { pickUpCarry: true, oneHandOn: true })).toBeNull();
+        // The same frame, after the base's row wrote bodyAction
+        expect(up('holstered', { pickUpCarry: true, bodyAction: true })).toBe('carryEquip');
+        expect(one('holstered', { pickUpCarryOneHand: true, bodyAction: true })).toBe(
+          'carryOneHandEquip'
+        );
+        // A request waiting through another body action doesn't start the stance layer's half:
+        // a throw (full body), the other carry's put-down (its layer on)
+        expect(up('holstered', { pickUpCarry: true })).toBeNull();
+        expect(up('holstered', { pickUpCarry: true, bodyAction: true, fullBody: true })).toBeNull();
+        expect(
+          up('holstered', { pickUpCarry: true, bodyAction: true, oneHandOn: true })
+        ).toBeNull();
+        expect(
+          one('holstered', { pickUpCarryOneHand: true, bodyAction: true, upperOn: true })
+        ).toBeNull();
+        // Over the draw a stance would start in the same frame
+        expect(up('holstered', { pickUpCarry: true, bodyAction: true, stance: 'PISTOL' })).toBe(
+          'carryEquip'
+        );
+      });
+
+      it("goes on into the carry's idle when the stance is set by its end, else holstered", () => {
+        const carrying = { stance: 'CARRY', bodyAction: true };
+        expect(up('carryEquip', carrying)).toBeNull();
+        // The base's row to idle wrote bodyAction false first: the end's row wins over the cut
+        expect(up('carryEquip', { stance: 'CARRY' }, 1)).toBe('carryIdle');
+        expect(up('carryEquip', {}, 1)).toBe('holstered');
+        expect(one('carryOneHandEquip', { stance: 'CARRY_ONE_HAND' }, 1)).toBe('carryOneHandIdle');
+        expect(one('carryOneHandEquip', {}, 1)).toBe('holstered');
+        // The base: back to idle at its end
+        expect(fireAt('carryPickUp', {}, 1, base)).toBe('idle');
+      });
+
+      it('is cut on both layers by a move, by the stance after the grip', () => {
+        expect(fire('carryPickUp', { ...STANDING, intentForward: 1 })).toBe(
+          'move start: jogStartFwd'
+        );
+        // Before the grip (the stance not set yet): holstered; after it, the carry's idle
+        expect(up('carryEquip', {})).toBe('holstered');
+        expect(up('carryEquip', { stance: 'CARRY' })).toBe('carryIdle');
+        expect(one('carryOneHandEquip', {})).toBe('holstered');
+        expect(one('carryOneHandEquip', { stance: 'CARRY_ONE_HAND' })).toBe('carryOneHandIdle');
+      });
+
+      it("puts down from the carry's idle, cut before the release back into it", () => {
+        const holding = { stance: 'CARRY', carryOn: true, upperOn: true };
+        expect(fire('idle', { ...holding, putDownCarry: true })).toBe('carryPutDown');
+        // A pistol still holstering after a switch to CARRY (upperOn, not carryOn): no put-down
+        expect(fire('idle', { stance: 'CARRY', upperOn: true, putDownCarry: true })).toBeNull();
+        expect(fire('idle', { ...holding, putDownCarry: true, stance: 'UNARMED' })).toBeNull();
+        expect(
+          fire('idle', { stance: 'CARRY_ONE_HAND', oneHandOn: true, putDownCarryOneHand: true })
+        ).toBe('carryOneHandPutDown');
+        expect(up('carryIdle', { stance: 'CARRY', putDownCarry: true, bodyAction: true })).toBe(
+          'carryUnequip'
+        );
+        expect(up('carryIdle', { stance: 'CARRY', putDownCarry: true })).toBeNull();
+        expect(
+          one('carryOneHandIdle', {
+            stance: 'CARRY_ONE_HAND',
+            putDownCarryOneHand: true,
+            bodyAction: true,
+          })
+        ).toBe('carryOneHandUnequip');
+        // Playing, whatever the stance; at its end holstered
+        expect(up('carryUnequip', { stance: 'UNARMED', bodyAction: true })).toBeNull();
+        expect(up('carryUnequip', { stance: 'UNARMED' }, 1)).toBe('holstered');
+        expect(one('carryOneHandUnequip', {}, 1)).toBe('holstered');
+        // Cut before the release (the item still held, the stance the carry's), or after it
+        expect(up('carryUnequip', { stance: 'CARRY' })).toBe('carryIdle');
+        expect(up('carryUnequip', { stance: 'UNARMED' })).toBe('holstered');
+        expect(one('carryOneHandUnequip', { stance: 'CARRY_ONE_HAND' })).toBe('carryOneHandIdle');
+      });
+
+      it('takes a carry by the stance alone (an item got on the move), not during a body action', () => {
+        expect(up('holstered', { stance: 'CARRY' })).toBe('carryIdle');
+        expect(up('holstered', { stance: 'CARRY', bodyAction: true })).toBeNull();
+        expect(one('holstered', { stance: 'CARRY_ONE_HAND' })).toBe('carryOneHandIdle');
+        expect(one('holstered', { stance: 'CARRY_ONE_HAND', bodyAction: true })).toBeNull();
+      });
     });
   });
 

@@ -1,6 +1,7 @@
 // animationShowcase's locomotion row's stances (p386 Phase 2): the toolkit graph's `stance` Fact
 // on the frame clock, a look independent of the legs' script, so each stance is seen over every
-// kind of leg as the two run past each other. Round the four in turn: the pistol's draw from
+// kind of leg as the two run past each other (p386 Phase 4: the carries got and left by their
+// actions, `animationShowcaseActions.ts`). Round the four in turn: the pistol's draw from
 // unarmed, its holster then the two-hand carry (a switch from one stance to another), the carry to
 // the one-hand carry (the free arm the base's), and that back to unarmed.
 
@@ -15,8 +16,14 @@ export const LOCOMOTION_STANCES: readonly LocomotionStance[] = [
   'CARRY_ONE_HAND',
 ];
 
-/** How long each stance holds, s */
-export const LOCOMOTION_STANCE_SECONDS = 12;
+/** How long each stance holds, s: the unarmed turn's seven actions (p386 Phase 4,
+ * `animationShowcaseActions.ts`) take longer than the others' */
+export const LOCOMOTION_STANCE_SECONDS: Readonly<Record<LocomotionStance, number>> = {
+  UNARMED: 21,
+  PISTOL: 12,
+  CARRY: 12,
+  CARRY_ONE_HAND: 12,
+};
 
 /** A stance's word on the copies' labels (none unarmed) */
 export const LOCOMOTION_STANCE_LABELS: Readonly<Record<LocomotionStance, string>> = {
@@ -26,15 +33,54 @@ export const LOCOMOTION_STANCE_LABELS: Readonly<Record<LocomotionStance, string>
   CARRY_ONE_HAND: 'one-hand carry',
 };
 
+/** A round of the four stances, s */
+const ROUND_SECONDS = LOCOMOTION_STANCES.reduce(
+  (sum, stance) => sum + LOCOMOTION_STANCE_SECONDS[stance],
+  0
+);
+
+/** A stance's turn: its stance, its number from the visit's first (0) and the seconds into it */
+export type LocomotionTurn = { stance: LocomotionStance; turn: number; into: number };
+
 /**
- * The row's stance `seconds` into the visit: round `LOCOMOTION_STANCES`, from `PISTOL` when
- * `isArmedFirst` (`?animationShowcaseArmed=true`), else from `UNARMED`.
+ * The row's turn `seconds` into the visit: round `LOCOMOTION_STANCES`, each for its
+ * `LOCOMOTION_STANCE_SECONDS`, from `PISTOL` when `isArmedFirst` (`?animationShowcaseArmed=true`),
+ * else from `UNARMED`; `held` (`?animationShowcaseStance=<name>`) one stance's turn over and over.
  */
-export const getLocomotionStance = (seconds: number, isArmedFirst: boolean): LocomotionStance => {
-  const turn =
-    Math.floor(Math.max(0, seconds) / LOCOMOTION_STANCE_SECONDS) + (isArmedFirst ? 1 : 0);
-  return LOCOMOTION_STANCES[turn % LOCOMOTION_STANCES.length];
+export const getLocomotionTurn = (
+  seconds: number,
+  isArmedFirst: boolean,
+  held: LocomotionStance | null = null
+): LocomotionTurn => {
+  const t = Math.max(0, seconds);
+  if (held) {
+    const length = LOCOMOTION_STANCE_SECONDS[held];
+    return { stance: held, turn: Math.floor(t / length), into: t % length };
+  }
+  const first = isArmedFirst ? 1 : 0;
+  const rounds = Math.floor(t / ROUND_SECONDS);
+  let into = t - rounds * ROUND_SECONDS;
+  // The last turn takes what a round's rounding leaves
+  for (let i = 0; i < LOCOMOTION_STANCES.length - 1; i++) {
+    const stance = LOCOMOTION_STANCES[(first + i) % LOCOMOTION_STANCES.length];
+    if (into < LOCOMOTION_STANCE_SECONDS[stance]) {
+      return { stance, turn: rounds * LOCOMOTION_STANCES.length + i, into };
+    }
+    into -= LOCOMOTION_STANCE_SECONDS[stance];
+  }
+  const last = LOCOMOTION_STANCES.length - 1;
+  return {
+    stance: LOCOMOTION_STANCES[(first + last) % LOCOMOTION_STANCES.length],
+    turn: rounds * LOCOMOTION_STANCES.length + last,
+    into,
+  };
 };
+
+/**
+ * The row's stance `seconds` into the visit (`getLocomotionTurn`'s).
+ */
+export const getLocomotionStance = (seconds: number, isArmedFirst: boolean): LocomotionStance =>
+  getLocomotionTurn(seconds, isArmedFirst).stance;
 
 /**
  * `?animationShowcaseStance=<name>`'s stance, held for the whole visit in place of the clock (a

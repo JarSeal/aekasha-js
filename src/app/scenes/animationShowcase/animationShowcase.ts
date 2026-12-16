@@ -2,20 +2,19 @@ import type * as THREE from 'three/webgpu';
 import {
   cameraLookAtPoint,
   ComponentType,
-  createMeshEntity,
   ECSSystemStage,
   existsOrThrow,
   getActionMap,
   getECSWorld,
   getEntityIdByAppId,
+  getEventChannel,
   lwarn,
+  onEvent,
   registerOnSceneExit,
   spawnImportedAsset,
 } from 'aekasha';
 import {
-  attachToBone,
   crossFadeTo,
-  detachFromBone,
   getAimAngles,
   getAnimFootLock,
   getAnimState,
@@ -26,20 +25,30 @@ import {
   onAnimationNotify,
   playClip,
   registerClipNotifies,
+  requestAnimationAction,
   setAnimationClipSet,
   setAnimationFact,
   unregisterClipNotifies,
   type AimAngles,
   type AnimationClipEvent,
-  type BoneSocketOffset,
   type GetAimAnglesOptions,
 } from 'aekasha/animation';
 import { createLabel, createText, type TextObject } from 'aekasha/text';
+import { isActionDue, LOCOMOTION_ACTIONS } from './animationShowcaseActions';
 import { createGraphRow } from './animationShowcaseGraph';
+import {
+  clearFloorItems,
+  createCopyItems,
+  onCopyAction,
+  onCopyNotify,
+  updateCopyItems,
+  updateCopyStance,
+  type CopyItems,
+} from './animationShowcaseItems';
 import { startLocomotionScript } from './animationShowcaseLocomotion';
 import { startShowcaseRunner } from './animationShowcaseRunner';
 import {
-  getLocomotionStance,
+  getLocomotionTurn,
   LOCOMOTION_STANCE_LABELS,
   parseHeldStance,
   writeAimTargetOffset,
@@ -67,7 +76,11 @@ import {
 // graph's upper layers every 12 s, unarmed, pistol, carry and one-hand carry, holding the toolkit's
 // pistol, a crate or a lantern box at its rig's sockets, `?animationShowcaseArmed=true` from the
 // pistol, `?animationShowcaseStance=<name>` one stance held; armed, each aims at a target sweeping
-// round it, its aim Facts from `getAimAngles`). Keys 1-9 and - move the camera to a row's preset, 0 back to the overview;
+// round it, its aim Facts from `getAimAngles`; p386 Phase 4: each stance turn's actions requested
+// on the frame clock, the carries got and left by their pick-ups and put-downs, a thrown ball,
+// `animationShowcaseActions.ts`, `animationShowcaseItems.ts`; `?animationShowcaseLegs=hold` keeps
+// the bodies standing, `?animationShowcaseClock=<s>` starts the stances' clock there). Keys 1-9
+// and - move the camera to a row's preset, 0 back to the overview;
 // `?animationShowcaseView=<row id>|overview` starts it there (the scene runner's variants).
 // Everything runs on the animation clock and the frame clock, which the test bridge's fixed frames
 // make the same on every run, or on the physics steps.
@@ -81,6 +94,10 @@ const VIEW_PARAM = 'animationShowcaseView';
 const ARMED_PARAM = 'animationShowcaseArmed';
 /** `?animationShowcaseStance=<name>`: the locomotion row held in one stance (`PISTOL`, …) */
 const STANCE_PARAM = 'animationShowcaseStance';
+/** `?animationShowcaseLegs=hold`: the locomotion row's bodies held standing (every action plays) */
+const LEGS_PARAM = 'animationShowcaseLegs';
+/** `?animationShowcaseClock=<seconds>`: where the locomotion row's stance and action clock starts */
+const CLOCK_PARAM = 'animationShowcaseClock';
 /** Seconds a camera move takes */
 const MOVE_SECONDS = 0.8;
 
@@ -119,6 +136,10 @@ type Visit = {
   isArmedFirst: boolean;
   /** The locomotion row's stance held for the visit, null: by the clock */
   heldStance: LocomotionStance | null;
+  /** Whether the locomotion row's bodies stand, its legs' script held in its first wait */
+  isLegsHeld: boolean;
+  /** Where the locomotion row's stance and action clock starts, s */
+  clockStart: number;
 };
 
 /** The player row's behaviours, by copy (`PLAYER_ROW_LABELS`' order) */
@@ -303,108 +324,6 @@ const STANCE_SETS = {
   carry: 'humanoidCarry',
   carryOneHand: 'humanoidCarryOneHand',
 } as const;
-/** The lantern-sized box hangs from the hand at `carryR` (the socket is the grip, upright) */
-const LANTERN_OFFSET = { position: { x: 0, y: -0.14, z: 0 } };
-
-type PistolSocket = 'weaponR' | 'holsterR';
-
-/** A locomotion copy's items: the toolkit's pistol (spawned, so maybe not there yet), the crate
- * and the lantern box (the scene's own meshes, hidden while not carried) */
-type CopyItems = {
-  instance: number;
-  pistol: number | undefined;
-  /** Where the pistol is to be, and where it's attached (null: not yet) */
-  pistolSocket: PistolSocket;
-  pistolAttached: PistolSocket | null;
-  crate: number;
-  lantern: number;
-  isCrateCarried: boolean;
-  isLanternCarried: boolean;
-  /** The aim target's sphere (shown while armed) */
-  target: number;
-  isAiming: boolean;
-};
-
-/** Puts the copy's pistol in a socket (attached once it's spawned; again only on a change) */
-const placePistol = (items: CopyItems, socket: PistolSocket) => {
-  items.pistolSocket = socket;
-  if (items.pistol === undefined || items.pistolAttached === socket) return;
-  items.pistolAttached = socket;
-  attachToBone(items.pistol, { instance: items.instance, socket });
-};
-
-/** Shows a carried item at its socket, or hides it and takes it off */
-const carryItem = (
-  item: number,
-  instance: number,
-  isCarried: boolean,
-  socket: string,
-  offset?: BoneSocketOffset
-) => {
-  const object = getECSWorld().getComponent(item, ComponentType.OBJECT3D)?.value;
-  if (isCarried) attachToBone(item, { instance, socket, offset });
-  else detachFromBone(item);
-  if (object) object.visible = isCarried;
-};
-
-/** A copy's items, the crate and the lantern box made hidden and the pistol spawned (in its
- * holster till the graph says otherwise) */
-const createCopyItems = (character: string, instance: number, visit: Visit): CopyItems => {
-  const hidden = (appId: string, geo: string, mat: string) => {
-    const entityId = createMeshEntity({ geo, mat, castShadow: true }, { appId });
-    const object = getECSWorld().getComponent(entityId, ComponentType.OBJECT3D)?.value;
-    if (object) object.visible = false;
-    return entityId;
-  };
-  const items: CopyItems = {
-    instance,
-    pistol: undefined,
-    pistolSocket: 'holsterR',
-    pistolAttached: null,
-    crate: hidden(`${character}:crate`, 'animationShowcaseCrateGeo', 'animationShowcaseCrate'),
-    lantern: hidden(
-      `${character}:lantern`,
-      'animationShowcaseLanternGeo',
-      'animationShowcaseLantern'
-    ),
-    isCrateCarried: false,
-    isLanternCarried: false,
-    target: hidden(`${character}:target`, 'animationShowcaseTargetGeo', 'animationShowcaseTarget'),
-    isAiming: false,
-  };
-  void spawnImportedAsset('pistol', {
-    material: 'animationShowcaseVertexColors',
-    castShadow: true,
-    entityOpts: { appId: `${character}:pistol` },
-  }).then(({ meshEntityIds }) => {
-    if (!visit.isCurrent || meshEntityIds[0] === undefined) return;
-    items.pistol = meshEntityIds[0];
-    placePistol(items, items.pistolSocket);
-  });
-  return items;
-};
-
-/**
- * A copy's items by its upper layers' AnimStates, each frame: the pistol in the hand while its idle
- * plays and in the holster outside the draw and the holster (whose `grip` notifies move it: a
- * draw or a holster under a full-body AnimState, the layer at 0, tells none), the crate at
- * `carryFront` in the two-hand carry and the box at `carryR` in the one-hand carry.
- */
-const updateCopyItems = (items: CopyItems, upper: string | undefined, oneHand?: string) => {
-  if (upper === 'pistolIdle') placePistol(items, 'weaponR');
-  else if (upper !== 'pistolEquip' && upper !== 'pistolUnequip') placePistol(items, 'holsterR');
-  const isCrateCarried = upper === 'carryIdle';
-  if (isCrateCarried !== items.isCrateCarried) {
-    items.isCrateCarried = isCrateCarried;
-    carryItem(items.crate, items.instance, isCrateCarried, 'carryFront');
-  }
-  const isLanternCarried = oneHand === 'carryOneHandIdle';
-  if (isLanternCarried !== items.isLanternCarried) {
-    items.isLanternCarried = isLanternCarried;
-    carryItem(items.lantern, items.instance, isLanternCarried, 'carryR', LANTERN_OFFSET);
-  }
-};
-
 // p386 Phase 3
 /** Where an aim is taken from: the right hand, which the barrel's line runs close by (the wrist
  * about 8 cm under the bore: 8-9 cm of miss at the target; from the chest, the default, 22-26 cm,
@@ -460,13 +379,13 @@ const describeUpperState = (upper: string | undefined, oneHand: string | undefin
 
 /** The locomotion row's JSON characters (made by the scene load, on the toolkit graph by their
  * `animation`): the script on the steps, and a label over each, its stance and upper AnimState,
- * its base AnimState, its feet's locks and its leg. Their stance on the frame clock (a look, not
- * the simulation; `animationShowcaseStances.ts`): each copy's library's stance sets put on once
- * under their names (`pistol`, `carry`, `carryOneHand`; unseen while the upper layers are at 0),
- * its `stance` Fact set at each turn (the graph draws, holsters and switches, the layers easing
- * in and out by themselves); its pistol moved between the rig's `holsterR` and `weaponR` sockets on
- * the draw's and the holster's `grip` notifies, the crate at `carryFront` and the lantern box at
- * `carryR` while carried (p386 Phase 2) */
+ * its base AnimState, its last action event, its feet's locks and its leg. Their stance on the
+ * frame clock (a look, not the simulation; `animationShowcaseStances.ts`): each copy's library's
+ * stance sets put on once under their names (`pistol`, `carry`, `carryOneHand`; unseen while the
+ * upper layers are at 0), its `stance` Fact set at each turn (the graph draws, holsters and
+ * switches, the layers easing in and out by themselves), a carry got and left by its actions, and
+ * each turn's actions requested on the clock (p386 Phase 4, `animationShowcaseActions.ts`); its
+ * items, `animationShowcaseItems.ts` */
 const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
   const world = getECSWorld();
   const script = startLocomotionScript(
@@ -475,17 +394,21 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       const x = getCopyX(row, i);
       // The copy on the left runs it mirrored, so the two stars spread outward
       return { characterId: character!, x, z: row.z, isMirrored: x < 0 };
-    })
+    }),
+    { isHeld: visit.isLegsHeld }
   );
   visit.removers.push(script.stop);
   const itemsByInstance = new Map<number, CopyItems>();
-  // The pistol in the hand at the draw's grip, back in the holster at the holster's
+  // The pistol between its sockets at the draw's and the holster's grip, an item into the hands
+  // and out at a carry's grip and release, the ball at a throw's release
   visit.removers.push(
-    onAnimationNotify(({ notify, clip, entityId }) => {
+    onAnimationNotify(({ notify, clip, entityId, boneIndex }) => {
       const items = itemsByInstance.get(entityId);
-      if (!items || notify !== 'grip') return;
-      if (clip === 'Pistol_Draw') placePistol(items, 'weaponR');
-      else if (clip === 'Pistol_Holster') placePistol(items, 'holsterR');
+      if (items) onCopyNotify(items, notify, clip, boneIndex, visit.time);
+    }),
+    onEvent(getEventChannel('animation.action'), ({ type, action, entityId }) => {
+      const items = itemsByInstance.get(entityId);
+      if (items) onCopyAction(items, type, action, visit.time);
     })
   );
   row.copies.forEach(({ character, label: name }, i) => {
@@ -504,13 +427,15 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       offset: { x: 0, y: LOCOMOTION_LABEL_Y, z: 0 },
       align: 'LEFT',
     });
-    const items = createCopyItems(character!, entityId, visit);
+    const items = createCopyItems(character!, entityId, () => visit.isCurrent);
     itemsByInstance.set(entityId, items);
     // The copy running its script mirrored aims round the other way
     const isMirrored = getCopyX(row, i) < 0;
     let shown = '';
     let hasSets = false;
-    let stance: LocomotionStance | null = null;
+    /** The stance turn the actions were last requested in, and how far into it */
+    let turn = -1;
+    let into = -1;
     visit.locomotionLabels.push(() => {
       // Once its graph is on (`getAnimState` answers), its stance sets, then its stance by the clock
       if (!hasSets && getAnimState(entityId, 'base') !== undefined) {
@@ -519,14 +444,35 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
         for (const [setName, set] of Object.entries(STANCE_SETS))
           setAnimationClipSet(entityId, setName, `${set}${suffix}`);
       }
-      const stanceNow = visit.heldStance ?? getLocomotionStance(visit.time, visit.isArmedFirst);
-      if (hasSets && stanceNow !== stance) {
-        stance = stanceNow;
-        setAnimationFact(entityId, 'stance', stance);
+      if (hasSets) {
+        const now = getLocomotionTurn(
+          visit.clockStart + visit.time,
+          visit.isArmedFirst,
+          visit.heldStance
+        );
+        // The first frame: where the clock is (`?animationShowcaseClock` may start it mid-turn) is
+        // past the requests before it
+        if (turn < 0) {
+          turn = now.turn;
+          into = now.into;
+        } else if (now.turn !== turn) {
+          turn = now.turn;
+          into = -1;
+          clearFloorItems(items);
+        }
+        updateCopyStance(items, now.stance);
+        for (const request of LOCOMOTION_ACTIONS[now.stance]) {
+          if (!isActionDue(request, into, now.into)) continue;
+          if (request.action) {
+            requestAnimationAction(entityId, request.action, { wait: request.wait });
+          } else if (request.trigger) setAnimationFact(entityId, request.trigger, true);
+        }
+        into = now.into;
       }
+      const { stance } = items;
       const upper = getAnimState(entityId, 'upper');
       const oneHand = getAnimState(entityId, 'upperOneHand');
-      updateCopyItems(items, upper, oneHand);
+      updateCopyItems(items, upper, visit.time);
       const aim = updateCopyAim(items, entityId, stance === 'PISTOL', visit.time, isMirrored);
       const word = stance ? LOCOMOTION_STANCE_LABELS[stance] : '';
       const upperState = describeUpperState(upper, oneHand);
@@ -538,8 +484,10 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
           : '';
       // The aim on a line of its own too: beside the stance, the two copies' labels met again
       const aimLine = aim ? `${aim}\n` : '';
+      // The last action event (p386 Phase 4): `throw REFUSED` on the moving legs
+      const actionLine = items.lastAction ? `${items.lastAction}\n` : '';
       const feet = `feet ${describeFootLock(entityId, 'LEFT')} · ${describeFootLock(entityId, 'RIGHT')}`;
-      const text = `${name}: ${describeLocomotionState(entityId)}\n${stanceLine}${aimLine}${feet}\n${script.getLegLabel(i)}`;
+      const text = `${name}: ${describeLocomotionState(entityId)}\n${stanceLine}${aimLine}${actionLine}${feet}\n${script.getLegLabel(i)}`;
       if (text === shown) return;
       shown = text;
       label.setText(text);
@@ -634,6 +582,11 @@ export const scene = async () => {
     locomotionLabels: [],
     isArmedFirst: new URLSearchParams(window.location.search).get(ARMED_PARAM) === 'true',
     heldStance: parseHeldStance(new URLSearchParams(window.location.search).get(STANCE_PARAM)),
+    isLegsHeld: new URLSearchParams(window.location.search).get(LEGS_PARAM) === 'hold',
+    clockStart: Math.max(
+      0,
+      Number(new URLSearchParams(window.location.search).get(CLOCK_PARAM)) || 0
+    ),
   };
   const schedule: Schedule = (delaySeconds, fn) => {
     visit.scheduled.push({ at: visit.time + delaySeconds, fn });

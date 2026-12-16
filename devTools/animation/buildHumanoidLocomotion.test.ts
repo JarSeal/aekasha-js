@@ -68,6 +68,8 @@ describe("the humanoid locomotion graph's clip sets", () => {
       for (const clip of clips) {
         if (typeof clip !== 'object' || !('notifies' in clip)) continue;
         for (const { name, time } of clip.notifies ?? []) {
+          // The actions' notifies (reach, release, …) aren't plants
+          if (!(name in role)) continue;
           const isIn = (clip.contacts ?? []).some(
             ({ foot, start, end }) =>
               foot === role[name] &&
@@ -104,7 +106,7 @@ describe("the humanoid locomotion graph's clip sets", () => {
     }
   });
 
-  it("fill the stances' upper-layer slots only, the same on both libraries", () => {
+  it("fill the stances' slots only (the upper layers', a carry's base half), the same on both libraries", () => {
     const graph = JSON.parse(
       fs.readFileSync(
         path.join(HUMANOID_LOCOMOTION_DIR, 'humanoidLocomotion.animGraph.json'),
@@ -121,6 +123,14 @@ describe("the humanoid locomotion graph's clip sets", () => {
         ])
     );
     expect(upperSlots).toContain('pistolAimNeutral');
+    // A carry's pick-up and put-down play one clip on the base and the stance's layer (p386 U23)
+    const stanceSlots = new Set([
+      ...upperSlots,
+      'carryPickUp',
+      'carryPutDown',
+      'carryOneHandPickUp',
+      'carryOneHandPutDown',
+    ]);
     expect(HUMANOID_STANCES).toEqual(['pistol', 'carry', 'carryOneHand']);
     // The MPFB human's gap clips are its own import's
     const toUal = (clips: unknown) =>
@@ -129,13 +139,37 @@ describe("the humanoid locomotion graph's clip sets", () => {
       const [ual, mpfb] = LOCOMOTION_LIBRARIES.map((library) =>
         buildStanceClipSet(library, stance)
       );
-      expect(Object.keys(ual.clips).filter((slot) => !upperSlots.has(slot))).toEqual([]);
+      expect(Object.keys(ual.clips).filter((slot) => !stanceSlots.has(slot))).toEqual([]);
       expect(toUal(mpfb.clips)).toEqual(ual.clips);
       expect(mpfb.importId).toBe('mpfbHumanClips');
     }
     // The base sets fill every stance slot with the idle (a stance without its set plays it)
     const base = buildLocomotionClipSet(LOCOMOTION_LIBRARIES[0]).clips;
-    for (const slot of upperSlots) expect(base[slot], slot).toBe('Idle_Loop');
+    for (const slot of stanceSlots) expect(base[slot], slot).toBe('Idle_Loop');
+    // The actions any character plays are the library's, in its set (p386 U20)
+    expect(
+      Object.fromEntries(
+        ['interact', 'take', 'yes', 'no', 'interactLow', 'throw', 'dance'].map((slot) => [
+          slot,
+          base[slot],
+        ])
+      )
+    ).toEqual({
+      interact: { clip: 'Interact', notifies: [{ name: 'reach', time: 0.733, bone: 'LEFT_HAND' }] },
+      take: { clip: 'PickUp_Table', notifies: [{ name: 'take', time: 0.267, bone: 'LEFT_HAND' }] },
+      yes: 'Yes',
+      no: 'Idle_No_Loop',
+      interactLow: {
+        clip: 'Chest_Open',
+        notifies: [{ name: 'lid', time: 0.5, bone: 'LEFT_HAND' }],
+      },
+      throw: {
+        clip: 'OverhandThrow',
+        notifies: [{ name: 'release', time: 0.333, bone: 'RIGHT_HAND' }],
+      },
+      // Its notifies are the showcase's code registration's
+      dance: 'Dance_Loop',
+    });
 
     const sets = Object.fromEntries(
       HUMANOID_STANCES.map((stance) => [
@@ -144,9 +178,13 @@ describe("the humanoid locomotion graph's clip sets", () => {
       ])
     );
     // The draw's and the holster's grip at the frames the hand takes and leaves the pistol
-    const gap = (name: string, time: number) => ({
+    const gap = (name: string, time: number, notify = 'grip') => ({
       clip: { importId: 'ualHumanoid_gapClips', name },
-      notifies: [{ name: 'grip', time, bone: 'RIGHT_HAND' }],
+      notifies: [{ name: notify, time, bone: 'RIGHT_HAND' }],
+    });
+    const lib = (clip: string, notify: string, time: number, bone: string) => ({
+      clip,
+      notifies: [{ name: notify, time, bone }],
     });
     expect(sets).toEqual({
       pistol: {
@@ -157,9 +195,25 @@ describe("the humanoid locomotion graph's clip sets", () => {
         pistolAimUp: 'Pistol_Aim_Up',
         pistolAimNeutral: 'Pistol_Aim_Neutral',
         pistolAimDown: 'Pistol_Aim_Down',
+        // The shot and the reload (p386 U24)
+        pistolFire: lib('Pistol_Shoot', 'shot', 0.033, 'RIGHT_HAND'),
+        pistolReload: lib('Pistol_Reload', 'magIn', 0.9, 'LEFT_HAND'),
       },
-      carry: { carryIdle: { importId: 'ualHumanoid_gapClips', name: 'Idle_Carry_Loop' } },
-      carryOneHand: { carryOneHandIdle: 'Idle_Lantern_Loop' },
+      // The ways in and out in both layers' slots, the same clip and notifies (U23)
+      carry: {
+        carryIdle: { importId: 'ualHumanoid_gapClips', name: 'Idle_Carry_Loop' },
+        carryEquip: gap('PickUp_Carry', 0.767),
+        carryUnequip: gap('PutDown_Carry', 1.167, 'release'),
+        carryPickUp: gap('PickUp_Carry', 0.767),
+        carryPutDown: gap('PutDown_Carry', 1.167, 'release'),
+      },
+      carryOneHand: {
+        carryOneHandIdle: 'Idle_Lantern_Loop',
+        carryOneHandEquip: gap('PickUp_Lantern', 0.833),
+        carryOneHandUnequip: gap('PutDown_Lantern', 1.1, 'release'),
+        carryOneHandPickUp: gap('PickUp_Lantern', 0.833),
+        carryOneHandPutDown: gap('PutDown_Lantern', 1.1, 'release'),
+      },
     });
   });
 });

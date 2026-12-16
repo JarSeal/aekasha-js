@@ -10,7 +10,10 @@
  * `mpfbHumanGapClips`: the MPFB human), and the stances' sets for the graph's upper layers (p386
  * U5, U10: `humanoidPistol`, `humanoidCarry`, `humanoidCarryOneHand`, each per library, the MPFB
  * human's `…Mpfb`), which an app puts on over the library's set with `setAnimationClipSet` under
- * the stance's name. Each plant is a sync marker and a notify at the foot's role
+ * the stance's name; p386 Phase 4's actions: the library's interact, gesture, throw and dance
+ * clips in the library's set, the pistol's shot and reload and the carries' pick-ups and put-downs
+ * in the stances', each with its notifies (`reach`, `take`, `lid`, `release`, `shot`, `magIn`,
+ * `grip`). Each plant is a sync marker and a notify at the foot's role
  * (`LEFT_FOOT`, `RIGHT_FOOT`), `minWeight` 0.5: the footsteps a game's sounds and decals hear on
  * `animation.notify`. Each contact (p385 L32) is a clip set's `contacts` entry at the foot's role,
  * which a `FOOT_LOCK` holds the foot over: a foot that's down, from its plant (or the clip's start)
@@ -839,6 +842,19 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       ['footR', 0, 1.667],
     ],
   },
+  // p386 U20-U22: the actions any character plays, the library's clips (each starts and ends on
+  // Idle_Loop's first frame): the gesture layer's, the left arm and the head (`reach`, `take`: the
+  // left hand furthest ahead), and the base's, full body (`lid`: the left hand lowest; `release`:
+  // the throwing hand ahead of the head at its highest). The notifies' frames are p386 Phase 4
+  // section 2's, the same on both libraries. The dance has none: the showcase's clip player row
+  // registers Dance_Loop's in code, and a clip's notifies are the first registration's
+  interact: { name: 'Interact', notifies: [['reach', 0.733, 'LEFT_HAND']] },
+  take: { name: 'PickUp_Table', notifies: [['take', 0.267, 'LEFT_HAND']] },
+  yes: { name: 'Yes' },
+  no: { name: 'Idle_No_Loop' },
+  interactLow: { name: 'Chest_Open', notifies: [['lid', 0.5, 'LEFT_HAND']] },
+  throw: { name: 'OverhandThrow', notifies: [['release', 0.333, 'RIGHT_HAND']] },
+  dance: { name: 'Dance_Loop' },
   // p386 U10: the upper layers' slots, a stance's own, filled with the idle for the attach (it
   // needs a clip in every slot): `unarmedIdle` is `holstered`'s, where the layers are at weight 0
   // (never sampled); a stance whose set isn't on plays the idle there (the rifle's until U8's gate)
@@ -857,9 +873,39 @@ const SLOTS: Readonly<Record<string, SlotClip | { variants: readonly SlotClip[] 
       'pistolAimUp',
       'pistolAimNeutral',
       'pistolAimDown',
+      // p386 U23, U24: the guns' shot and reload, and the carries' ways in and out, both the
+      // stance layer's (`…Equip`, `…Unequip`) and the base's (`…PickUp`, `…PutDown`): without a
+      // carry set a pick-up plays the idle on both layers
+      'pistolFire',
+      'pistolReload',
+      'rifleFire',
+      'rifleReload',
+      'carryEquip',
+      'carryUnequip',
+      'carryPickUp',
+      'carryPutDown',
+      'carryOneHandEquip',
+      'carryOneHandUnequip',
+      'carryOneHandPickUp',
+      'carryOneHandPutDown',
     ].map((slot) => [slot, { name: 'Idle_Loop' }])
   ),
 };
+
+/** The carries' ways in and out (p386 U23, the gap clips of Phase 4 section 2): each played by
+ * the base and the stance's layer at once, so in two slots of the set (the same clip and notifies:
+ * a clip's are the clip's), `grip` where the hands take the item and `release` where they leave it,
+ * so an app attaches it to the rig's socket (`carryFrontR`, `carryR`) and detaches it there */
+const CARRY_WAYS = {
+  carryUp: { name: 'PickUp_Carry', gap: true, notifies: [['grip', 0.767, 'RIGHT_HAND']] },
+  carryDown: { name: 'PutDown_Carry', gap: true, notifies: [['release', 1.167, 'RIGHT_HAND']] },
+  lanternUp: { name: 'PickUp_Lantern', gap: true, notifies: [['grip', 0.833, 'RIGHT_HAND']] },
+  lanternDown: {
+    name: 'PutDown_Lantern',
+    gap: true,
+    notifies: [['release', 1.1, 'RIGHT_HAND']],
+  },
+} as const satisfies Record<string, SlotClip>;
 
 /** The stances' sets (p386 U5, U10): the upper layers' slots each stance fills over the base set's,
  * by the stance's name (its `stance` Fact's name in `STANCE_FACTS`) */
@@ -884,9 +930,25 @@ const STANCE_SLOTS: Readonly<Record<string, Readonly<Record<string, SlotClip>>>>
     pistolAimUp: { name: 'Pistol_Aim_Up' },
     pistolAimNeutral: { name: 'Pistol_Aim_Neutral' },
     pistolAimDown: { name: 'Pistol_Aim_Down' },
+    // p386 U24: the shot (`shot`: the kick's start) and the reload (`magIn`: the left hand back
+    // at the pistol), from and back to the idle's first frame
+    pistolFire: { name: 'Pistol_Shoot', notifies: [['shot', 0.033, 'RIGHT_HAND']] },
+    pistolReload: { name: 'Pistol_Reload', notifies: [['magIn', 0.9, 'LEFT_HAND']] },
   },
-  carry: { carryIdle: { name: 'Idle_Carry_Loop', gap: true } },
-  carryOneHand: { carryOneHandIdle: { name: 'Idle_Lantern_Loop' } },
+  carry: {
+    carryIdle: { name: 'Idle_Carry_Loop', gap: true },
+    carryEquip: CARRY_WAYS.carryUp,
+    carryUnequip: CARRY_WAYS.carryDown,
+    carryPickUp: CARRY_WAYS.carryUp,
+    carryPutDown: CARRY_WAYS.carryDown,
+  },
+  carryOneHand: {
+    carryOneHandIdle: { name: 'Idle_Lantern_Loop' },
+    carryOneHandEquip: CARRY_WAYS.lanternUp,
+    carryOneHandUnequip: CARRY_WAYS.lanternDown,
+    carryOneHandPickUp: CARRY_WAYS.lanternUp,
+    carryOneHandPutDown: CARRY_WAYS.lanternDown,
+  },
 };
 
 /** Each stance's value of the graph's `stance` Fact */
@@ -991,7 +1053,7 @@ export const buildStanceClipSet = (library: Library, stance: string) => {
   return {
     $schema: '../../../../.schemas/clipSet.schema.json',
     name: `Humanoid ${words} (${library.label})`,
-    description: `The humanoidLocomotion graph's upper-body clips for the ${STANCE_FACTS[stance]} stance (the Fact stance) from ${library.importId}, put on over ${library.file.replace('.clipSet.json', '')} with setAnimationClipSet under the name '${stance}', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.`,
+    description: `The humanoidLocomotion graph's clips for the ${STANCE_FACTS[stance]} stance (the Fact stance) from ${library.importId}: its upper layers' AnimStates'${stance.startsWith('carry') ? ", the pick-up's and the put-down's in the base too (one clip on both layers)" : ''}, put on over ${library.file.replace('.clipSet.json', '')} with setAnimationClipSet under the name '${stance}', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.`,
     importId: library.importId,
     clips: Object.fromEntries(
       Object.entries(STANCE_SLOTS[stance]).map(([slot, def]) => [slot, toClip(def, library)])

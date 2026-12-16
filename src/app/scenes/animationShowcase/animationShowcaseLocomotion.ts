@@ -182,14 +182,19 @@ const faceLeg = (character: CharacterObject, leg: LocomotionLeg) => {
   }
 };
 
-/** The leg's move this step, written into the intent (none at its end: the next leg's then) */
-const driveRunner = (world: ECSWorld, state: RunnerState, step: number) => {
+/** The leg's move this step, written into the intent (none at its end: the next leg's then); held,
+ * the first leg (a wait) for ever */
+const driveRunner = (world: ECSWorld, state: RunnerState, step: number, isHeld: boolean) => {
   const character = getCharacterById(state.runner.characterId);
   const position = (character?.controller?.state as Readonly<DynamicCharacterState> | undefined)
     ?.position;
   if (!character || !position) return;
   if (state.legStart < 0) state.legStart = step;
   updateLie(world, state, character);
+  if (isHeld) {
+    faceLeg(character, state.legs[0]);
+    return;
+  }
   const { intent } = character;
   // A step's legs: a wait or a move that ends here hands the step to the next one
   for (let tries = 0; tries < state.legs.length; tries++) {
@@ -231,10 +236,15 @@ const driveRunner = (world: ECSWorld, state: RunnerState, step: number) => {
 
 /**
  * Starts the script for `runners` in `world`'s steps (an `APP_PHYSICS_STEP` system, before the
- * characters' controllers), each from its first step with a controller.
+ * characters' controllers), each from its first step with a controller; `isHeld`
+ * (`?animationShowcaseLegs=hold`, p386 Phase 4) keeps them in its first leg, standing.
  * @returns its stop, and each runner's leg's label (by index) for the row's labels
  */
-export const startLocomotionScript = (world: ECSWorld, runners: LocomotionRunner[]) => {
+export const startLocomotionScript = (
+  world: ECSWorld,
+  runners: LocomotionRunner[],
+  { isHeld = false }: { isHeld?: boolean } = {}
+) => {
   const states: RunnerState[] = runners.map((runner) => ({
     runner,
     legs: runner.isMirrored ? mirrorLegs(LOCOMOTION_LEGS) : LOCOMOTION_LEGS,
@@ -246,7 +256,7 @@ export const startLocomotionScript = (world: ECSWorld, runners: LocomotionRunner
   }));
   world.addSystem(ECSSystemStage.APP_PHYSICS_STEP, SYSTEM_ID, () => {
     const step = getPhysicsSubStepIndex();
-    for (const state of states) driveRunner(world, state, step);
+    for (const state of states) driveRunner(world, state, step, isHeld);
   });
   return {
     stop: () => world.removeSystem(SYSTEM_ID),
