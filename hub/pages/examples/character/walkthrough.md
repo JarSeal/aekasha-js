@@ -125,7 +125,7 @@ The scene's JSON lists the model, its material, the graph and its clip set:
 
 A scene's load fetches every import its data lists, and none later, so the mannequin and the
 clip libraries the clip set names (which the gather adds to the scene's imports) load with the
-scene, about 1.7 MB, while the capsule is the look; the graph's code loads with its first call.
+scene, about 1.9 MB, while the capsule is the look; the graph's code loads with its first call.
 The data holds only the ids: nothing is added to the first download.
 
 <<< src/app/examples/character/exampleCharacter.ts#look-switch

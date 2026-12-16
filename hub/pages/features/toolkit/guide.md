@@ -29,7 +29,7 @@ src/toolkit/
                             *.rig.json); CREDITS.md
   animations/<id>/          a clip library: its GLB and *.importedAsset.json; CREDITS.md
   animations/humanoidLocomotion/
-                            the locomotion graph and its two clip sets
+                            the locomotion graph, its clip sets and its stances'
   fonts/<id>/               a font next to its *.font.json and licences; CREDITS.md
   textures/<setId>/         a texture set: its JSON, recipes and source.json; CREDITS.md
   textures/<id>/            macroNoise, rippleAtlas: a texture JSON over its committed PNG;
@@ -271,11 +271,15 @@ triangles, and three scaled into rocks `RockA`-`C` at 400) and `namaqualandBould
 
 The animated models, each with its import JSON (CC0, the sources in `models/CREDITS.md`):
 
-- **Characters** (`characters/`), each with its `*.rig.json` (its bone for each role):
+- **Characters** (`characters/`), each with its `*.rig.json` (its bone for each role, and its
+  [sockets](hub:features/animation#bones-sockets-and-attachments): a hand, a holster, where a crate
+  or a lantern is carried):
   `aekashaMannequin` (our own low-poly figure, 1,404 triangles) and `ualMannequin` (Quaternius'
   mannequin, 13,744), both on the `ualHumanoid` library's 65-bone skeleton with no clips of their
   own; `mpfbHuman` (a textured MPFB 2 human, 31,820 triangles, on MPFB's 163-bone skeleton) with
   the library's clips retargeted onto it beside it (`mpfbHumanClips`, `mpfbHumanGapClips`).
+- **A prop to hold:** `props/pistol` (376 triangles), its origin at the grip, so `attachToBone` puts
+  it in the hand or the holster of any of the three.
 - **Tests of the other kinds of rig:** `machines/roboticArm` (rigid skinning),
   `creatures/tentacle` (soft skinning and a morph target), `creatures/horse` (a quadruped) and
   `props/treasureChest` (node animation, no skin), each with clips of its own.
@@ -296,7 +300,10 @@ graph, for the [Animation](hub:features/animation) feature:
   script from the library's own clips: test quality.
 - **`humanoidLocomotion`:** the locomotion graph on them, with its clip sets for the UAL
   skeleton and the MPFB human: see
-  [Humanoid locomotion](hub:features/animation#humanoid-locomotion).
+  [Humanoid locomotion](hub:features/animation#humanoid-locomotion). Over the legs it plays
+  [the upper body](hub:features/animation#the-upper-body): a pistol drawn, aimed and fired, a crate
+  or a lantern carried, gestures, hits from any side. The stances' clips are sets of their own:
+  `humanoidPistol`, `humanoidCarry` and `humanoidCarryOneHand`.
 
 ### Fonts
 

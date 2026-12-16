@@ -2047,6 +2047,27 @@ As built (section 2, 2026-12-16):
 - **Checked:** the sections' code blocks type-checked as app code (scratch files, removed);
   `yarn hub:build` passes, its 21 warnings section 1's.
 
+As built (section 3, 2026-12-16):
+
+- **The Animation page's `### The upper body`** (under Humanoid locomotion, after What it plays), with
+  a `####` per part:
+  - The seven layers over `base` as a table.
+  - **Stances:** the set put on once and the Fact, the five stances with their sets, ways in and out
+    and sockets; a character asset may list a stance's set after the locomotion's; the item moved at
+    `grip`, with the check by `getAnimState` for a draw faded out under a roll (which tells none).
+  - **The aim**, **Its actions** (the 14 as a table, `stopAction`, the holster first with a 1.5 s wait,
+    the carries in four steps), **Hits and breath**.
+  - **A rifle of your own:** the eight slots as a clip set's JSON. **Found while writing it:** the
+    graph's `AIM_YAW` takes the pistol idle's 6.6° off `aimYaw` in every stance, so a rifle pointing
+    straight ahead needs 0.115 added to the Fact; the page says so. The graph isn't changed.
+  - Its clip sets (the stances' sets, what the gap clips hold, the sizes: 1.2 and 0.6 MB, the MPFB
+    human's 1.4 and 0.7), Making it yours (the showcase's URL parameters), the intro's panel, tags.
+- **The Toolkit page:** `props/pistol`, the rigs' sockets, the graph's upper body and stance sets, tags.
+- **The Character example's walkthrough** gave the load as 1.7 MB: 1.9 with the gap clips since Phase 4.
+- **Checked:** the page's 14 actions and eight rifle slots against the graph's JSON;
+  `yarn hub:build` passes with section 1's 21 warnings; the three longest parts looked at in the
+  built page (no sideways scroll).
+
 ### Phase 7: Versions
 
 Shares p385's `CHANGELOG.md` entry (`2026-12-15 — p385-p386_locomotion-and-upper-body`): its

@@ -1077,7 +1077,8 @@ intent.faceYaw = isAiming ? Math.atan2(-(target.z - body.z), target.x - body.x) 
 
 The toolkit's `humanoidLocomotion` graph is a character's locomotion, ready to use: idle, walk,
 jog and sprint in any direction with their starts, stops and turns, the crouch, jumps, landings,
-slides, tumbles and getting up, all driven by the body. It fits any character whose model has
+slides, tumbles and getting up, all driven by the body. Over the legs goes [the upper
+body](#the-upper-body): a pistol aimed at a target, something carried, a shot, a hit. It fits any character whose model has
 the humanoid [roles](#layers-and-bone-masks) (the toolkit's mannequins and MPFB human have them)
 on a [dynamic character](hub:features/characters#controllers). A character asset takes it by id:
 
@@ -1148,29 +1149,214 @@ gather); the set's clip libraries are added to its imports. The
 - **The visual on the floor:** the ground's AnimStates are `height: 'GROUND'`, so a body bouncing
   over steps or hopping down a slope doesn't carry the mesh with it.
 - **Its pose modifiers**, in this order: a `STRIDE_WARP`, an `ORIENTATION_WARP` over the body's
-  velocity, a `FOOT_LOCK` weighted `!airborne && groundGap <= 0.8` and a `FOOT_IK` weighted
+  velocity, the aim's `AIM_YAW` (off without a gun), a `FOOT_LOCK` weighted `!airborne && groundGap <= 0.8` and a `FOOT_IK` weighted
   `(isGrounded || !airborne) && groundGap <= 0.8`, both 0 while sliding, tumbling or getting up
   (the Var `airborne` is set by the air's AnimStates and cleared by a landing).
 
 It reads the Facts a character fills (the table in
 [A character on a graph](#a-character-on-a-graph)); on another instance, your code sets them.
 
+### The upper body
+
+Seven layers go over the legs' `base`, in this order. All but the landing's dip wait for the Facts
+your code sets: until then they're at weight 0 and aren't sampled.
+
+| Layer          | What it plays                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| `impact`       | A landing's dip. Under the rest, so a held gun stays on its aim through a landing.                 |
+| `upper`        | The stance on the spine, the head and both arms: the pistol, a rifle, the two-hand carry.          |
+| `upperOneHand` | The one-hand carry: as `upper`, the left arm left to swing with the legs.                          |
+| `aim`          | A gun's pitch, additive. Its yaw is the `AIM_YAW`.                                                 |
+| `gesture`      | The left arm and the head: an interact, a nod.                                                     |
+| `breath`       | A heavy breath, additive, by how tired the body is.                                                |
+| `hit`          | A hit's reaction, additive, on the spine and the head. The arms follow the chest, so a hold stays. |
+
+Full-body moves (a roll, a hard landing, a slide, a tumble, a get-up) fade the stance and its aim
+out, and they come back after.
+
+#### Stances
+
+The Fact `stance` picks what the upper body holds. Its clips are a clip set of their own, put on
+once, when the character gets the item:
+
+```ts
+import { setAnimationClipSet, setAnimationFact } from 'aekasha/animation';
+
+// The character finds a pistol
+setAnimationClipSet(hero, 'pistol', 'humanoidPistol');
+
+// Drawn, then put away: the graph plays the draw and the holster
+setAnimationFact(hero, 'stance', 'PISTOL');
+setAnimationFact(hero, 'stance', 'UNARMED');
+```
+
+| `stance`           | Clip set               | In and out                                  | The item's sockets                                                     |
+| ------------------ | ---------------------- | ------------------------------------------- | ---------------------------------------------------------------------- |
+| `'UNARMED'`        |                        |                                             |                                                                        |
+| `'PISTOL'`         | `humanoidPistol`       | A draw and a holster, on the Fact           | `holsterR`, and `weaponR` in the hand                                  |
+| `'CARRY'`          | `humanoidCarry`        | `pickUpCarry`, `putDownCarry`               | `carryFrontR` while picked up and put down, `carryFront` while carried |
+| `'CARRY_ONE_HAND'` | `humanoidCarryOneHand` | `pickUpCarryOneHand`, `putDownCarryOneHand` | `carryR`                                                               |
+| `'RIFLE'`          | Yours                  | Yours                                       | [A rifle of your own](#a-rifle-of-your-own)                            |
+
+- The MPFB human's sets are the same names with `Mpfb` after them. The toolkit's three humanoids have
+  all five sockets.
+- List the sets in the scene's `clipSets`. A character that always has the item can have its set from
+  the start, after the locomotion's: `"clipSets": ["humanoidLocomotion", "humanoidPistol"]` in a
+  character asset, or two in `setAnimationGraphAsync`'s.
+- From one stance straight to another, the graph holsters first, then draws. Without its set a stance
+  holds the idle's arms.
+- **The item moves at the `grip` notify**, which the draw and the holster tell in the frame the
+  hand takes or leaves it: [attach it](#bones-sockets-and-attachments) to the other socket there. A
+  draw during a roll is faded out and tells none, so also check where the item should be once
+  [`getAnimState`](api:getAnimState)`(hero, 'upper')` is `'pistolIdle'`.
+
+#### The aim
+
+While a gun is out, the Facts `aimYaw` and `aimPitch` point it: radians against the body's facing,
+positive left and up, from [`getAimAngles`](#aiming) with the role `RIGHT_HAND`. The pistol's poses
+cover straight down to straight up, the yaw 90° either way. Turning the body past that is yours, and
+the turns in place follow it. Measured over the showcase's whole course, the barrel stays 1-2° off
+the target on average, and a pivot's fast turn puts it about 10° off for a moment.
+
+#### Its actions
+
+Asked for with [`requestAnimationAction`](#actions):
+
+| Action                                | When it plays                                                      | Notifies                                            |
+| ------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------- |
+| `fire`                                | A gun held; during a shot, again                                   | `shot`: the flash and the sound                     |
+| `reload`                              | A gun held, or after a shot                                        | `magIn`: the magazine in                            |
+| `interact`, `take`                    | Any stance but the two-hand carry, whatever the legs do            | `reach`, `take`: the left hand furthest ahead       |
+| `yes`, `no`                           | As `interact`                                                      |                                                     |
+| `interactLow`, `throw`                | Standing, unarmed                                                  | `lid`: the hand lowest. `release`: the hand lets go |
+| `dance`                               | Standing, unarmed, until `stopAction`                              |                                                     |
+| `pickUpCarry`, `pickUpCarryOneHand`   | Standing, unarmed                                                  | `grip`: the hands take the item                     |
+| `putDownCarry`, `putDownCarryOneHand` | Standing, carrying it                                              | `release`: the hands leave it                       |
+| `hit`                                 | Any time but a roll, a hard landing, a slide, a tumble or a get-up |                                                     |
+
+- The standing ones are cut by a move, a crouch or a fall. The trigger `stopAction`
+  (`setAnimationFact(hero, 'stopAction', true)`) ends those and the gestures.
+- With a pistol out, holster it first: set `'UNARMED'` and give the request a `wait` of 1.5 s, past the
+  holster.
+- The clips are only the pose: the flash, the sound, the ball and the crate are yours.
+
+**Picking up and putting down.** The item stands on the floor ahead of the character (the crate's
+middle 0.65 m ahead of a mannequin of the rig's own 1.8 m, a lantern's 0.55 m ahead and 0.15 m
+right; less on a smaller body). Then:
+
+1. Request `pickUpCarry`. The legs kneel and both hands go down together.
+2. At `grip`, attach the item to `carryFrontR` and set the stance to `'CARRY'`. Cut before the grip,
+   the item is still on the floor; cut after it, the character goes on carrying it.
+3. At the action's `END` (or a `CUT` after the grip), attach it to `carryFront`.
+4. To put it down, request `putDownCarry` and attach it to `carryFrontR` at its `START`. At `release`,
+   detach it and set `'UNARMED'`.
+
+The one-hand pair is the same with `carryR` throughout. Both layers playing the clip tell `grip` and
+`release`, so each comes twice. An item got on the move (the pick-up `REFUSED`) can go straight into
+the hands: attach it and set the stance.
+
+#### Hits and breath
+
+When the game lands a hit, say where it came from, what it struck and how hard, then ask for `hit`:
+
+```ts
+import { getAimAngles, requestAnimationAction, setAnimationFact } from 'aekasha/animation';
+
+// `from`: a point the hit came from
+const angles = { yaw: 0, pitch: 0 };
+if (getAimAngles(hero, from, angles)) {
+  setAnimationFact(hero, 'hitYaw', angles.yaw);
+  setAnimationFact(hero, 'hitArea', 'CHEST');
+  setAnimationFact(hero, 'hitStrength', 0.6); // 0-1, default 1
+  requestAnimationAction(hero, 'hit');
+}
+```
+
+- **`hitYaw`** is where the hit came from against the body's facing (radians, positive left, 0
+  ahead). The body leans away from it, from any side.
+- **`hitArea`** picks the clip:
+
+  | `hitArea`                             | What plays                                                                         |
+  | ------------------------------------- | ---------------------------------------------------------------------------------- |
+  | `'CHEST'`                             | The chest thrown back, 25° at full strength                                        |
+  | `'HEAD'`                              | The head thrown back, the chest a little                                           |
+  | `'STOMACH'`                           | A deep bend, for a hit within 60° of ahead; else the chest's                       |
+  | `'LEFT_SHOULDER'`, `'RIGHT_SHOULDER'` | That shoulder driven back; from behind, driven forward; from the side, the chest's |
+
+- A hit throws a held gun off its aim for about a quarter of a second, as a flinch does; a lower
+  `hitStrength` throws it less. A hit during a hit starts again from where the body is.
+- **It's only the flinch.** A hit never cuts an action, moves the body or slows it. A stagger, a
+  knockback, a reload that's lost: your game decides those.
+- **`exertion`** (0-1, default 0) makes the body breathe hard: set it from your stamina. At 1 the
+  chest swings 8° either way at 37 breaths a minute; with a gun aimed it's 0.4 of that, so a tired aim
+  sways.
+
+#### A rifle of your own
+
+The graph has a `'RIFLE'` stance, with everything the pistol's does, and the toolkit has no clips
+for it. Give it eight in a clip set of yours:
+
+```json
+{
+  "$schema": "../../../.schemas/clipSet.schema.json",
+  "name": "Rifle",
+  "importId": "myRifleClips",
+  "clips": {
+    "rifleEquip": {
+      "clip": "Rifle_Draw",
+      "notifies": [{ "name": "grip", "time": 0.4, "bone": "RIGHT_HAND" }]
+    },
+    "rifleIdle": "Rifle_Idle",
+    "rifleUnequip": {
+      "clip": "Rifle_Holster",
+      "notifies": [{ "name": "grip", "time": 0.8, "bone": "RIGHT_HAND" }]
+    },
+    "rifleFire": {
+      "clip": "Rifle_Shoot",
+      "notifies": [{ "name": "shot", "time": 0.03, "bone": "RIGHT_HAND" }]
+    },
+    "rifleReload": "Rifle_Reload",
+    "rifleAimUp": "Rifle_Aim_Up",
+    "rifleAimNeutral": "Rifle_Aim_Neutral",
+    "rifleAimDown": "Rifle_Aim_Down"
+  }
+}
+```
+
+Put it on with `setAnimationClipSet(hero, 'rifle', 'myRifle')`, and add sockets for the rifle to your
+model's rig JSON.
+
+- **Fill all eight.** A slot you leave out plays the idle: a draw or a shot then holds still for the
+  idle's 2.5 s, and the aim doesn't go up or down.
+- The shot, the reload and the draw should start or end on `rifleIdle`'s first frame, and
+  `rifleAimNeutral` should be that frame.
+- **The pitch:** the three aim poses are taken as straight down, level and straight up. If yours reach
+  less, move the points of `rifleAim` in a copy of the graph.
+- **The yaw:** the graph takes 6.6° off `aimYaw`, how far left the pistol's idle points. If your
+  rifle's idle points straight ahead, add 0.115 to the Fact.
+- The left hand is where the clips put it: nothing fits it to the weapon yet, so make the clips with
+  your rifle in the hands.
+
 ### Its clip sets
 
 - `humanoidLocomotion`: the `ualHumanoid` library (73 clips of Quaternius' Universal Animation
-  Library, CC0) and `ualHumanoid_gapClips` (the starts, stops, pivots, crouch turns, running
-  take-off, log roll and get-up the library lacks: made by script, test quality), for the Ækasha
-  and the UAL mannequin.
+  Library, CC0) and `ualHumanoid_gapClips` (what the library lacks, made by script, test quality:
+  the starts, stops, pivots, crouch turns, running take-off, log roll and get-up, the pistol's draw
+  and holster, the carry's idle, the pick-ups and put-downs), for the Ækasha and the UAL mannequin.
 - `humanoidLocomotionMpfb`: the same clips retargeted onto the MPFB human's skeleton.
 
-Both fill the same slots with the same foot plants: `footL` and `footR` markers and notifies at
+- `humanoidPistol`, `humanoidCarry` and `humanoidCarryOneHand`, and each with `Mpfb` after it: the
+  [stances'](#stances) clips, put on over the first two. They load nothing more: their clips are in
+  the same files.
+
+The first two fill the same slots with the same foot plants: `footL` and `footR` markers and notifies at
 the `LEFT_FOOT` and `RIGHT_FOOT` roles (footstep sounds and decals hear them: the
 [events example](hub:examples/events)) and the feet's contacts. `devTools/animation/buildHumanoidLocomotion.ts`
-writes both from one table: change the table, not the JSONs (`--check` and its test fail on a
+writes them all from one table: change the table, not the JSONs (`--check` and its test fail on a
 file that differs).
 
-A scene on it loads the clip libraries with the model: about 1.2 MB and 0.5 MB for the UAL
-set's. The graph's code is the [lazy chunk](#installing-it) every graph shares.
+A scene on it loads the clip libraries with the model: about 1.2 MB and 0.6 MB for the UAL
+set's, 1.4 MB and 0.7 MB for the MPFB human's. The graph's code is the [lazy chunk](#installing-it) every graph shares.
 
 ### Making it yours
 
@@ -1184,8 +1370,11 @@ set's. The graph's code is the [lazy chunk](#installing-it) every graph shares.
   stop's foot, a landing's speed): a copy of the graph can keep a copy of the test.
 - The app's `animationShowcase` scene shows it in its locomotion row: the Ækasha mannequin and the
   MPFB human, one on each clip set, walking a scripted course of every move above, each labelled
-  with its AnimState and its feet's locks. Open it with
-  `?isDebug=true&startScene=animationShowcase`.
+  with its AnimState and its feet's locks. Their upper bodies go through the stances meanwhile, with
+  the actions, a moving target to aim at and hits from every side. Open it with
+  `?isDebug=true&startScene=animationShowcase`, and add `&animationShowcaseStance=PISTOL` (or
+  `UNARMED`, `CARRY`, `CARRY_ONE_HAND`) to hold one stance, `&animationShowcaseLegs=hold` to keep
+  them standing, or `&animationShowcaseExertion=1` to tire them.
 
 ## Bones: sockets and attachments
 
