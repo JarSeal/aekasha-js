@@ -29,7 +29,12 @@ and the Hub's Character example, which gets the mannequin and a switch to the ca
      another rig (the notes below).
   3. Building a locomotion graph: Facts, layers, blend spaces, Phrases, Transition tables, sync
      markers, the clip set, on the toolkit's `humanoidLocomotion`.
-  4. Upper body over locomotion: masks, the mesh-space spine, aim offsets, stances.
+  4. Upper body over locomotion: masks, the mesh-space spine, aim offsets, stances. p386 Phase 6
+     wrote the reference for it on the Animation page (Additive layers, Actions, Aiming, Bones:
+     sockets and attachments, The upper body) and an app's walkthrough (the Armed character example,
+     `hub/pages/examples/armed-character/`), so the guide is what those leave out: making the clips
+     and a stance of your own from start to end (the rifle's eight slots, the aim's points placed by
+     measure, the sockets), linking them for the rest.
   5. Debugging animation: the Character state window's section, the editor's sandbox, the freeze
      and step, the skeleton overlay, common failures (feet sliding, popping, a mesh outside the
      capsule) and their fixes.

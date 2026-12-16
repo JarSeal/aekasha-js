@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: in progress | Phases 1-6 implemented
 Category: Animation, Characters
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md (the graph it adds layers to; one branch), _DONE_p384_animation-graph.md (Body layers, Bone masks, Clip sets, additive layers), _DONE_p381_animation-test-assets-and-rig-standard.md (the library's gun, carry and interact clips), the IK epic prompt (p400) in `docs/templates/todo-plan-prompts.txt` (aim IK and hand IK on weapons)
@@ -1923,7 +1923,7 @@ As built (section 4, 2026-12-16):
 - **Docs:** the root CLAUDE.md's `animation()` line (additive AnimStates, the toolkit graph's upper
   layers). `readme.md` names neither the aim, the actions nor the hits: Phase 6's, with the Hub.
 
-### Phase 6: Hub
+### Phase 6: Hub — done
 
 The Hub's pages for Phases 1-5 and `readme.md`. Today no page names the sockets, the aim, the
 actions, the additive references, the hits or the breath, but for the Events page's
@@ -2120,6 +2120,29 @@ As built (section 5, 2026-12-16):
   long scene id (the panel's own style, every example's; the page itself doesn't scroll sideways).
 - **Checks:** `yarn hub:build` exit 0, its 21 warnings the ones from before; the page, the Examples card
   and the issue looked at in the built Hub at 1440 and 390 px (`.cache/look/p386p6s5.mts`); `yarn test`.
+
+As built (section 6, 2026-12-16):
+
+- **`readme.md`:** the Animation feature (the aim over a strafe, actions asked for once with a wait and
+  heard of, a hit clip for any side), the Animation clips (31 gap clips with the pick-ups and
+  put-downs; the graph's stances with the aim and a rifle of your own, its actions, hits and breath),
+  the Examples (seventeen: fifteen scenes, the armed character after the Character). No command, flag,
+  asset type or signature it lists changed in p386.
+- **The Animation `CLAUDE.md`:** the how-to's pointers name Additive layers, Actions, Aiming, Bones and
+  The upper body, and the Armed character example. **p389's guide 4** says what's written here, and what's
+  left for it: making the clips and a stance of your own.
+- **`yarn verify:baselines`:** two changes, both the new scene's, recorded: `exampleArmedCharacter.js` (1.7 kB
+  gzip), and `BoneSockets.js` (1.6 kB) out of `animationShowcase.js` (14.3 → 13.0 kB), since two scenes
+  use the sockets now. The main chunk's app data +0.6 kB. The embeds, the API and the docs are
+  unchanged, and no debug code ships.
+- **`yarn verify:scenes --only exampleArmedCharacter,exampleCharacter`:** 16 of 16 pass, the character paths
+  `19479be9` (holstered), `a90e1a43` (drawn) and `48892fe7` (the Character example) as before. Phase 6
+  changed no engine code but a JSDoc, so the gym and the showcase weren't run again.
+- **Checks:** `yarn hub:build` exit 0 (the same 21 warnings), `yarn test` 722 files (7308 tests, 1 skipped),
+  `tsc` (both).
+- **For Phase 7:** the CHANGELOG entry also gets the Armed character example (App), the Hub's new
+  sections, and the filed i045. The parts' bumps stay p385's minors unless the diff against `main` says
+  otherwise.
 
 ### Phase 7: Versions
 
