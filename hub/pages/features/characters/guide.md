@@ -16,7 +16,9 @@ character. The [character example](hub:examples/character) makes its player like
   with it.
 - `config` tunes it ([`DynamicCharacterConfig`](api:DynamicCharacterConfig)): its size, speeds,
   jump and slope limits, over the defaults (`config: { maxVelocity: 5 }`{ts}). The example sets
-  two of the movement keys (see [Movement](#movement)).
+  two of the movement keys (see [Movement](#movement)). **A `radius` of 0.375 or less needs a
+  `groundDetectorOffset` too, 0.6 × the radius:** with the default the character
+  [never finds the ground](hub:issues/small-character-never-grounded).
 - `worldBounds` respawns it when it falls out of the level (see
   [Falling out of the level](#falling-out-of-the-level)).
 - `body` is its body plan ([`CharacterBodyPlan`](api:CharacterBodyPlan)): the colliders, how
@@ -476,7 +478,7 @@ with the humanoid roles.
   [bone](hub:features/animation#bones-sockets-and-attachments), a gun that
   [follows its target](hub:features/animation#aiming) while the legs walk, and
   [actions](hub:features/animation#actions) (a shot, a reload) your code asks for and hears the end
-  of.
+  of. The [Armed character example](hub:examples/armed-character) has them all.
 
 The animation never moves the body: the controller's path is the same with any visual, so a
 scene keeps its [determinism](#determinism) whichever look a character has. The model can part

@@ -198,7 +198,7 @@ export const scene = async () => {
     armed.target = (armed.target + 1) % TARGETS.length;
     markTarget(armed.target);
   });
-  // A press a little early still counts: the last shot or the draw is still playing
+  // A press a little early still counts: the draw or a reload is still playing
   keys.onPressed('fire', () => requestAnimationAction(hero, 'fire', { wait: 0.3 }));
   keys.onPressed('reload', () => requestAnimationAction(hero, 'reload', { wait: 0.3 }));
   keys.onPressed('hit', () => takeHit(hero, TARGETS[armed.target]));

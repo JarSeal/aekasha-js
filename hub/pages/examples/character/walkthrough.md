@@ -116,6 +116,8 @@ graph: it starts, stops, turns in place, crouches, jumps and lands as the body d
   1.82 m to the capsule's 1.6 m.
 - **The hidden look costs nothing.** A hidden graph isn't evaluated, and shown again it settles
   straight into what the character is doing then; the capsule's crouch pose waits the same way.
+- The same graph has an upper body: the [Armed character example](hub:examples/armed-character) puts a
+  pistol in its hand.
 - The mannequin crouches by its crouch clip at the controller's `crouchBlend`, the clip as fast as
   the capsule, and its crouched pose fits inside the leaned capsule: it doesn't lean.
 

@@ -615,7 +615,7 @@ const graph = defineAnimGraph({
 import { getEventChannel, onEvent } from 'aekasha';
 import { requestAnimationAction } from 'aekasha/animation';
 
-// Asked for up to 0.2 s early (the last shot still playing, the gun still being drawn)
+// Asked for up to 0.2 s early (the gun still being drawn, a reload about to end)
 requestAnimationAction(hero, 'fire', { wait: 0.2 });
 
 const off = onEvent(
@@ -1113,7 +1113,8 @@ if (visual) {
 
 The scene lists the model, the graph and its clip set (the JSON character's are added by the
 gather); the set's clip libraries are added to its imports. The
-[Character example](hub:examples/character#the-second-look) switches between a capsule and the mannequin on it.
+[Character example](hub:examples/character#the-second-look) switches between a capsule and the mannequin on it, and
+the [Armed character example](hub:examples/armed-character) has a pistol over it.
 
 ### What it plays
 
@@ -1158,7 +1159,8 @@ It reads the Facts a character fills (the table in
 
 ### The upper body
 
-Seven layers go over the legs' `base`, in this order. All but the landing's dip wait for the Facts
+The [Armed character example](hub:examples/armed-character) is a pistol on this graph, start to
+end. Seven layers go over the legs' `base`, in this order. All but the landing's dip wait for the Facts
 your code sets: until then they're at weight 0 and aren't sampled.
 
 | Layer          | What it plays                                                                                      |

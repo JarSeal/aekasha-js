@@ -2098,6 +2098,29 @@ As built (section 4, 2026-12-16):
 - **Checks:** `yarn test` 722 files (7308 tests), `tsc`, eslint (the scene file on
   `SIMULATION_FILES`, for its turn).
 
+As built (section 5, 2026-12-16):
+
+- **The page:** `hub/pages/examples/armed-character/` (`index.html`, `aek:order` 26, its image the
+  scene's; `intro.md`, the `::: scene` panel; `walkthrough.md`, all seven regions and the three
+  JSONs, the scene's and the input map's collapsed). "Try it" has the debugger's Animation and Events
+  tabs, the body's turn taken out, and another `hitArea`.
+- **Linked from** the Animation guide (Humanoid locomotion, The upper body), the Characters guide (An
+  animated character) and the Character example (The second look). The Examples page's card comes by
+  itself.
+- **The issue:** `docs/issues/i045_small-character-never-grounded.md`. Measured in a scratch Rapier
+  test (removed): with the default `groundDetectorOffset` a radius of 0.38 stands and one of 0.37 is in
+  `FALL` for ever, slides at full speed after a move (7.40 m in 2 s against 0.56 m) and can't jump. Its
+  fix is an engine change outside this plan: a default of 0.6 × `radius`, and a debug warning. The
+  Characters guide (A character), the example's page and the Characters `CLAUDE.md` (Body plans) name
+  the trap until then.
+- **Corrected while writing, against the graph's rows:** a shot during a shot restarts at once, so
+  `wait` is for the draw and a reload (the scene's comment and the Animation guide's Actions example
+  said the last shot). The draw is a change of stance, not an action: only its `grip` is told.
+- **Seen, not changed:** on a phone's width the `::: scene` panel clips the "Run it locally" URL of a
+  long scene id (the panel's own style, every example's; the page itself doesn't scroll sideways).
+- **Checks:** `yarn hub:build` exit 0, its 21 warnings the ones from before; the page, the Examples card
+  and the issue looked at in the built Hub at 1440 and 390 px (`.cache/look/p386p6s5.mts`); `yarn test`.
+
 ### Phase 7: Versions
 
 Shares p385's `CHANGELOG.md` entry (`2026-12-15 — p385-p386_locomotion-and-upper-body`): its
