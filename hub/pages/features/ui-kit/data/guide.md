@@ -640,6 +640,116 @@ frameTime.setDelta(-4.2); // "−4.2 %", read as "down 4.2 %"
 | Keys              | None                                                                                                                   |
 | Assistive tech    | Plain text in reading order, the change in words; the arrow and the signed text `aria-hidden`; not live                |
 
+## Timelines
+
+[`createTimeline`](api:createTimeline) shows a time range with a playhead the user drags: an
+animation clip, a cutscene, a sound. It only shows a time and reports what the user does; your code
+plays.
+
+```ts
+const timeline = createTimeline({
+  label: 'Walk clip',
+  range: { start: 0, end: clip.duration }, // seconds, as every time here
+  frameRate: 30, // what a key steps by and a drag snaps to
+  loop: true, // a loop bar, over the whole range until the user narrows it
+  lanes: [
+    {
+      id: 'steps',
+      label: 'Footsteps',
+      items: [
+        { id: 'left', time: 0.1, label: 'footL' },
+        { id: 'right', time: 0.9, label: 'footR' },
+      ],
+    },
+    // An end before the start: across the range's end, drawn as its two parts
+    { id: 'contact', label: 'Left foot', items: [{ id: 'down', time: 1.5, end: 0.8 }] },
+  ],
+  onTimeChange: (time, { last }) => {
+    player.isHeld = !last; // held while the user drags
+    player.time = time;
+  },
+  onLoopChange: (loop) => {
+    player.loop = loop;
+  },
+});
+panel.add(timeline.cmp);
+
+const onFrame = () => timeline.setTime(player.time); // every frame: written in place
+```
+
+::: demo timeline
+:::
+
+- **The playhead.** `setTime` moves it without calling `onTimeChange`, as often as every frame: it
+  makes no element, and writes a text only when it changed. Zoomed in, the view turns a page when
+  the playhead leaves it, unless the user scrolled away. `setRange` shows another clip on the same
+  timeline.
+- **The ruler** counts in seconds or, with `units: 'frames'` (`setUnits`), in frames from time 0. Its
+  steps follow the zoom.
+- **The loop range** is the part your player repeats. The timeline shows it and reports its moves;
+  `getLoop` reads it, and a double click on the bar (or `setLoop(true)`) makes it the whole range
+  again.
+- **Zoom and scroll.** Ctrl or ⌘ + the wheel, or a pinch on a trackpad, zooms about the pointer, down
+  to a few frames; Shift + the wheel scrolls. `setView` shows a part, and `onViewChange` tells what's
+  drawn beside it on the same time axis to follow.
+- **Lanes.** Each is a row of points (`time`) and spans (`time` and `end`) with a colour and a mark,
+  by its place or its own. `setLanes` keeps rows and items by `id`, so give each item an id that
+  stays its own when others come and go, not its index. One item is selected at a time
+  (`onSelectionChange`), and `flash(lane, item)` lights one up for a moment: call it when your player
+  passes a footstep.
+
+### Editing a lane
+
+An `editable` lane lets the user add, move, name and delete its items. The timeline shows an edit at
+once and gives you the lane's items after it:
+
+```ts
+type Edit = { lane: string; items: TimelineItem[] };
+const undos: Edit[] = [];
+
+const timeline = createTimeline({
+  label: 'Walk clip',
+  range: { start: 0, end: 1.6 },
+  lanes: [
+    { id: 'steps', label: 'Footsteps', items: steps, editable: true, named: true },
+    {
+      id: 'contact',
+      label: 'Left foot',
+      items: contacts,
+      editable: true,
+      adds: 'span',
+      wraps: true,
+    },
+  ],
+  onChange: (items, { lane, prev, last }) => {
+    if (!last) return; // a drag's steps
+    undos.push({ lane, items: prev }); // the items before the gesture
+    saveLane(lane, items);
+  },
+});
+```
+
+::: demo timelineEdit
+:::
+
+- **`last`**, as a field's: a drag and a held key report each step with `false`, then once with
+  `true`, and `prev` is then what was there before the gesture. An add, a rename and a delete
+  report once. To take an edit back, or refuse it, call `setLanes` with the items you want.
+- **How a lane is edited.** `adds: 'span'` makes a new item a span of five frames; `named` starts a
+  new item with its name's field (Escape or an empty name takes it away again, unreported); `wraps`
+  lets a span go over the range's end and on from its start, for a clip that loops.
+- **Your own fields stay.** An edited item is a copy of yours with its `time`, `end` or `label`
+  changed. A new one has an `id` of its own in its lane (`item-3`).
+
+| Timeline          |                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Props             | [`TimelineProps`](api:TimelineProps), a lane's [`TimelineLane`](api:TimelineLane), an item's [`TimelineItem`](api:TimelineItem), an edit's [`TimelineItemsChange`](api:TimelineItemsChange)                                                                                                                                                                                                                   |
+| Parts             | `.aekTimeline` holding `__scroll`: `__corner` (`__seconds`, `__frames`), `__loop` (`__loopBand`, two `__loopHandle`s), `__ruler` (`__tick`s, `__tickLabel`s), `__playhead` (`__playheadLine`, `__playheadHead`), `__loopArea`, and per lane `__laneLabel` (`__mark`, `__laneName`) and `__lane` with its `__item`s (`__mark`, `__itemLabel`), an `__itemRest` and, editable, `__grip`s and the `__name` field |
+| States            | The loop bar's `data-whole` and `data-moving`; a lane's `data-shape` and `data-editable`; an item's `aria-selected`, `data-span`, `data-across` and `data-flash`                                                                                                                                                                                                                                              |
+| Custom properties | `--aek-timeline-label-width` (the column beside the time), `--aek-timeline-max-height` (the lanes scroll past it), `--aek-timeline-bg`, `--aek-timeline-playhead-color`, `--aek-timeline-loop-color`                                                                                                                                                                                                          |
+| Keys              | The playhead and the loop range's ends: the arrows a frame, Shift or PageUp / PageDown 10, Home, End; the playhead's `+` and `-` zoom, `0` shows everything. A lane: Left / Right its items, Up / Down the next lane, Home, End, Space. Editable: Alt + Left / Right move, Alt + Up / Down a span's end (Shift 10), Enter adds at the playhead, Delete, F2                                                    |
+| Assistive tech    | A `group` named by `label`; the playhead and the loop range's ends `slider`s saying the time and the frame (while your code plays, at most once a second); each lane a `listbox` of `option`s, each with its name and time; a key's move and a delete announced                                                                                                                                               |
+
 ## Showing live data
 
 Every piece here can show figures that change while the app runs: a profiler's, a HUD's, an
@@ -707,6 +817,7 @@ requestAnimationFrame(tick);
 | [Stacked bar](#stacked-bars)   | A whole's parts, a budget                                      | `setParts` now and then                                                                            |
 | [Chart](#charts)               | A few series that change now and then, their values as a table | `setSeries`, which draws it whole                                                                  |
 | [Time series](#time-series)    | Figures that change every frame                                | `push` / `pushAll` every frame: drawn at most once a frame, only while it shows                    |
+| [Timeline](#timelines)         | A time in a range, and what happens in it                      | `setTime` every frame; `setLanes` when its items change                                            |
 | [Table](#tables)               | Figures in columns                                             | `setCell` for the figures that changed; `rows` a function on a scheduler for rows that come and go |
 | [List](#lists), [tree](#trees) | An app's objects                                               | `setItem` / `setNode` for one; `items` / `roots` a function on a scheduler                         |
 

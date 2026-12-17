@@ -68,7 +68,8 @@
 
   :where(.aekTimeline__corner) {
     position: sticky;
-    z-index: 4;
+    // Over the lanes' labels too, which scroll under it
+    z-index: 5;
     top: 0;
     left: 0;
     display: flex;
@@ -368,7 +369,8 @@
     min-width: 24px;
     margin-left: -12px;
     padding: 0 7px;
-    overflow: hidden;
+    // Not hidden: a span's label sticks to the scrolling box, not to the span
+    overflow: clip;
     outline-offset: -2px;
     cursor: pointer;
   }
@@ -405,6 +407,12 @@
 
   :where(.aekTimeline__item[data-span] .aekTimeline__mark) {
     display: none;
+  }
+
+  // A span whose start scrolled away keeps its label in view
+  :where(.aekTimeline__item[data-span] .aekTimeline__itemLabel) {
+    position: sticky;
+    left: calc(var(--_label) + var(--aek-space-2));
   }
 
   :where(.aekTimeline__itemRest) {

@@ -5887,7 +5887,8 @@
       "formatTick": "Function",
       "getNiceCeiling": "Function",
       "getNiceStep": "Function",
-      "getNiceTicks": "Function"
+      "getNiceTicks": "Function",
+      "getStepDecimals": "Function"
     },
     "src/_engine/ui/data/graphs/Donut.ts": {
       "createDonut": "Function",
@@ -5998,6 +5999,67 @@
       "TableProps": "TypeAlias",
       "TableSort": "TypeAlias",
       "TableTone": "TypeAlias"
+    },
+    "src/_engine/ui/data/timeline/Timeline.ts": {
+      "createTimeline": "Function"
+    },
+    "src/_engine/ui/data/timeline/TimelineLaneEdit.ts": {
+      "createTimelineLaneEdit": "Function",
+      "TimelineLaneEditHost": "TypeAlias"
+    },
+    "src/_engine/ui/data/timeline/TimelineLanes.ts": {
+      "createTimelineLanes": "Function",
+      "getItemName": "Function",
+      "TimelineItemView": "TypeAlias",
+      "TimelineLanes": "TypeAlias",
+      "TimelineLaneView": "TypeAlias"
+    },
+    "src/_engine/ui/data/timeline/TimelineLoop.ts": {
+      "createTimelineLoop": "Function",
+      "TimelineLoop": "TypeAlias"
+    },
+    "src/_engine/ui/data/timeline/TimelineMath.ts": {
+      "clamp": "Function",
+      "formatRulerTick": "Function",
+      "getFrame": "Function",
+      "getItemPlace": "Function",
+      "getKeyFrames": "Function",
+      "getMaxZoom": "Function",
+      "getRulerStep": "Function",
+      "getSpanLength": "Function",
+      "moveItem": "Function",
+      "RulerStep": "TypeAlias",
+      "snapAround": "Function",
+      "snapToFrame": "Function",
+      "stepFrames": "Function",
+      "TimelineItemPart": "TypeAlias",
+      "TimelineItemPlace": "TypeAlias"
+    },
+    "src/_engine/ui/data/timeline/TimelineRuler.ts": {
+      "createTimelineRuler": "Function"
+    },
+    "src/_engine/ui/data/timeline/TimelineSlider.ts": {
+      "createGesture": "Function",
+      "createTimeSlider": "Function",
+      "getSpokenTime": "Function"
+    },
+    "src/_engine/ui/data/timeline/TimelineTypes.ts": {
+      "Timeline": "TypeAlias",
+      "TimelineChange": "TypeAlias",
+      "TimelineEditAction": "TypeAlias",
+      "TimelineItem": "TypeAlias",
+      "TimelineItemRef": "TypeAlias",
+      "TimelineItemsChange": "TypeAlias",
+      "TimelineLane": "TypeAlias",
+      "TimelineLaneShape": "TypeAlias",
+      "TimelineProps": "TypeAlias",
+      "TimelineRange": "TypeAlias",
+      "TimelineUnits": "TypeAlias"
+    },
+    "src/_engine/ui/data/timeline/TimelineView.ts": {
+      "createTimelineView": "Function",
+      "TimelineView": "TypeAlias",
+      "TimelineViewProps": "TypeAlias"
     },
     "src/_engine/ui/data/Tree.ts": {
       "createTree": "Function"
@@ -9864,6 +9926,17 @@
       "TimeSeriesProps",
       "TimeSeriesSeries",
       "TimeSeriesThreshold",
+      "Timeline",
+      "TimelineChange",
+      "TimelineEditAction",
+      "TimelineItem",
+      "TimelineItemRef",
+      "TimelineItemsChange",
+      "TimelineLane",
+      "TimelineLaneShape",
+      "TimelineProps",
+      "TimelineRange",
+      "TimelineUnits",
       "ToastDirection",
       "ToastProps",
       "ToastType",
@@ -9986,6 +10059,7 @@
       "createTag",
       "createTextField",
       "createTimeSeries",
+      "createTimeline",
       "createToaster",
       "createTooltip",
       "createTree",

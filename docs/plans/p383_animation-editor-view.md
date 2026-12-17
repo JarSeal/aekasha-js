@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
 Blocks: p387_animation-graph-editing.md (the view it adds the editing to), p389_animation-showcase-and-handbook.md (its guides use the editor)
@@ -249,7 +249,7 @@ build on:
 - **Left for Phase 6:** the Hub, the versions and the changelog, with the kit's list fix (`List.scss`)
   among them.
 
-### Phase 2: The timeline component
+### Phase 2: The timeline component — done
 
 `ui/data/timeline/` (V2), on the kit's parts (`PointerDrag.ts`, `SeparatorInput.ts`' keys as a
 model), no engine import.
@@ -291,6 +291,31 @@ model), no engine import.
    s): Phase 4 rounds at the save.
 4. Demos on the component library page (a clip, a loop range, three lanes, read-only and editable),
    `COMPONENT_USES`, tests, `yarn verify:ui` in both themes and densities.
+   *Built:* two boxes, `timeline` (a clip with four lanes and a loop range, a minute in frames with
+   scrolled lanes) and `timelineEdit`, each with its states and keyboard scripts, and, as Writing a
+   component asks, the Hub's data page (Timelines, Editing a lane), the kit's notes, the readme and the
+   baselines. The scrolled demo found two flaws, fixed: the lane labels scrolled over the time's
+   readout, and a span's label left the view with its start (it sticks now).
+
+As built (Phase 2, 2026-12-17; the sections' *Built* notes have the detail), what the later phases
+build on:
+
+- **The editor calls, the timeline shows:** one timeline for the view, `setRange({ start, end,
+  frameRate })` then `setLanes` when the clip changes, `setTime` every frame. `onTimeChange`'s first
+  `last: false` is where the transport holds its clock, `last: true` where it lets go.
+- **The keys (Phase 3's section 1):** the timeline uses the arrows, Home, End, PageUp / PageDown, `+`,
+  `-` and `0` on the playhead and stops them; Space is free on the playhead and the loop range's ends but
+  selects on a lane's item, so the view's Space must leave a focused item alone.
+- **The loop range** is never null: the transport plays `getLoop()` as it is. `setRange` keeps a narrowed
+  one where it fits the new clip.
+- **Curves on the same axis (Phase 3's sections 3 and 4)** aren't lanes: what draws them follows
+  `onViewChange`. The time's column starts after the label column and 24 px of inset
+  (`--aek-timeline-label-width`), which a chart beside it has to leave free too.
+- **Ids:** a clip set's markers, notifies and contacts have none. Give each one at the load and keep
+  it through the edits; the file's JSON never sees them.
+- **Left out** until something needs them: several items selected, a drag from lane to lane, a key
+  for a span's start, the Escape that cancels a drag (undo does).
+- **Left for Phase 6:** the versions and the changelog (a kit component: engine minor).
 
 ### Phase 3: The transport and the views of the pose
 
@@ -354,9 +379,9 @@ model), no engine import.
 
 ### Phase 6: Hub and versions
 
-The Animation feature page's editor section and the debug suite page; the timeline on the component
-library page; the nested `CLAUDE.md`s (the animation notes' debugging section, `debug/editors/`, the UI
-kit's Data display); engine minor, toolkit patch (V9); mark done. No example scene: the editor opens on
+The Animation feature page's editor section and the debug suite page; the nested `CLAUDE.md`s (the
+animation notes' debugging section, `debug/editors/`; the timeline's Hub pages and kit notes came with
+Phase 2); engine minor, toolkit patch (V9); mark done. No example scene: the editor opens on
 any scene.
 
 ## Risks

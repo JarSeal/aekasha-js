@@ -86,7 +86,7 @@ export type TimelineChange = {
   last: boolean;
 };
 
-/** What {@link createTimeline} makes a timeline from. */
+/** What `createTimeline` makes a timeline from. */
 export type TimelineProps = {
   /** The timeline's accessible name: what it's the time of ("Walk clip"). */
   label: string;
@@ -130,7 +130,7 @@ export type TimelineProps = {
   id?: string;
 };
 
-/** A timeline {@link createTimeline} made: its CMP and its controls. */
+/** A timeline `createTimeline` made: its CMP and its controls. */
 export type Timeline = {
   /** The timeline's element: add it where it goes. */
   cmp: CMPHandle;

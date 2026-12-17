@@ -38,6 +38,43 @@ const WALK_LANES: TimelineLane[] = [
   },
 ];
 
+/** A cutscene's lanes: more than the box shows, with a colour and a mark of their own */
+const CUTSCENE_LANES: TimelineLane[] = [
+  {
+    id: 'camera',
+    label: 'Camera',
+    items: [
+      { id: 'wide', time: 0, end: 14, label: 'Wide' },
+      { id: 'close', time: 14, end: 31, label: 'Close up' },
+      { id: 'crane', time: 31, end: 60, label: 'Crane out' },
+    ],
+  },
+  {
+    id: 'dialogue',
+    label: 'Dialogue',
+    items: [
+      { id: 'ask', time: 16, end: 21, label: '“Who built this?”' },
+      { id: 'answer', time: 23, end: 30, label: '“Nobody remembers.”' },
+    ],
+  },
+  { id: 'music', label: 'Music', items: [{ id: 'theme', time: 4, end: 52, label: 'Theme' }] },
+  {
+    id: 'lights',
+    label: 'Lights',
+    items: [
+      { id: 'dim', time: 14, label: 'dim' },
+      { id: 'dawn', time: 33, label: 'dawn' },
+    ],
+  },
+  {
+    id: 'cues',
+    label: 'Cues',
+    color: 'var(--aek-danger)',
+    shape: 'circle',
+    items: [{ id: 'door', time: 31, label: 'door opens' }],
+  },
+];
+
 /** A labelled row on the surface the timeline sits on */
 const addPanel = (root: HTMLElement, label: string) => {
   const group = addGroup(root, label);
@@ -95,7 +132,26 @@ const initTimelineDemo: Demo = (box) => {
   addButton(clipPanel, 'Zoom to the loop range', () => clip.setView(clip.getLoop()!));
   addButton(clipPanel, 'Show all of it', () => clip.setView(true));
 
-  const editPanel = addPanel(root, 'The same lanes, editable');
+  const longPanel = addPanel(
+    root,
+    'A minute, counted in frames, without a loop bar, its lanes scrolled'
+  );
+  longPanel.style.setProperty('--aek-timeline-max-height', '108px');
+  const long = createTimeline({
+    id: TIMELINE_ID('Minute'),
+    label: 'Cutscene',
+    range: { start: 0, end: 60 },
+    units: 'frames',
+    time: 12,
+    lanes: CUTSCENE_LANES,
+    selected: { lane: 'camera', item: 'close' },
+  });
+  longPanel.append(long.cmp.elem);
+};
+
+const initTimelineEditDemo: Demo = (box) => {
+  const root = addKitRoot(box);
+  const editPanel = addPanel(root, 'A clip’s lanes, editable');
   let lanes: TimelineLane[] = WALK_LANES.map((lane) => ({
     ...lane,
     editable: true,
@@ -128,17 +184,10 @@ const initTimelineDemo: Demo = (box) => {
     edited.setLanes(lanes);
     status.textContent = `${undos.length} to undo`;
   });
-
-  const longPanel = addPanel(root, 'A minute, counted in frames, without a loop bar');
-  const long = createTimeline({
-    id: TIMELINE_ID('Minute'),
-    label: 'Cutscene',
-    range: { start: 0, end: 60 },
-    units: 'frames',
-    time: 12,
-  });
-  longPanel.append(long.cmp.elem);
 };
 
-/** The timeline's demo by its box's key (`data-hub-demo`) */
-export const TIMELINE_DEMOS: Record<string, Demo> = { timeline: initTimelineDemo };
+/** The timeline's demos by their box's key (`data-hub-demo`): editing in a box of its own */
+export const TIMELINE_DEMOS: Record<string, Demo> = {
+  timeline: initTimelineDemo,
+  timelineEdit: initTimelineEditDemo,
+};

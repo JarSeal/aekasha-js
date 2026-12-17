@@ -54,6 +54,7 @@
 | [Chart](hub:features/ui-kit/data#charts)                                                        | [`createChart`](api:createChart)                                                                                                                     | Lines or bars of a few series, with the values as a table                    |
 | [Time series](hub:features/ui-kit/data#time-series)                                             | [`createTimeSeries`](api:createTimeSeries)                                                                                                           | Figures that change every frame as lines, on a canvas                        |
 | [Stat tile](hub:features/ui-kit/data#stat-tiles)                                                | [`createStatTile`](api:createStatTile)                                                                                                               | One figure, its unit, its change and a sparkline                             |
+| [Timeline](hub:features/ui-kit/data#timelines)                                                  | [`createTimeline`](api:createTimeline)                                                                                                               | A time range with a playhead to drag, a loop range and lanes of events       |
 
 The kit is in five pages, with a [component library](hub:features/ui-kit/library) that shows
 every piece in every state:
