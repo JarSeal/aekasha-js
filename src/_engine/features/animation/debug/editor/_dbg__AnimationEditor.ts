@@ -323,6 +323,35 @@ const createUI = () => {
 /** The preview of this visit, null outside the view (the checks'). */
 export const _getAnimationEditorPreview = () => preview;
 
+/** What the test bridge marks. */
+export const _getAnimationEditorTestInfo = () => ({
+  selectorElement: ui?.selector.elem ?? null,
+  modelId: state.modelId,
+});
+
+/**
+ * Shows a model (the one kept without `model`) and plays a clip by its name, the view entered: the
+ * test bridge's.
+ * @returns null once they're on the stage, else why not
+ */
+export const _openInAnimationEditorAsync = async (opts: {
+  model?: string;
+  clip?: string;
+}): Promise<string | null> => {
+  const id = opts.model ?? state.modelId;
+  if (!id || !getModelData(id)) return `no model "${id}" in the animation editor`;
+  const clip =
+    opts.clip === undefined
+      ? null
+      : findMatchingClip(getClipGroups(getData(), id), { importId: id, name: opts.clip });
+  if (opts.clip !== undefined && !clip) return `no clip "${opts.clip}" for the model "${id}"`;
+  if (!(await showEditorModel(id))) {
+    return `the model "${id}" wasn't shown: ${failures.get(id) ?? 'another one was picked'}`;
+  }
+  if (clip && !(await playEditorClip(clip))) return `the clip "${clip.name}" doesn't play`;
+  return null;
+};
+
 /** Makes the preview and shows the model and clip kept */
 const startPreview = () => {
   preview = createAnimationPreview({

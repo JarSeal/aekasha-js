@@ -1,4 +1,4 @@
-Status: draft | not-implemented (refined 2026-12-16, after p384, p379, p385 and p386)
+Status: in progress | Phase 1 implemented
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
 Blocks: p387_animation-graph-editing.md (the view it adds the editing to), p389_animation-showcase-and-handbook.md (its guides use the editor)
@@ -173,7 +173,7 @@ spaces, Facts, stances and actions. Editing the graph is p387, and this view is 
 Each section ends with a stop for review. Run `yarn test` and lint at each, `yarn verify:scenes --only
 animationShowcase` after a change to shipping animation code.
 
-### Phase 1: The view, the stage, the selector
+### Phase 1: The view, the stage, the selector — done
 
 Done when a model is picked, a clip plays in a loop on the stage, and leaving the view leaves the
 scene as it was. No timeline yet: play and pause by the view's own (F7).
@@ -224,6 +224,30 @@ scene as it was. No timeline yet: play and pause by the view's own (F7).
    `openMaterialEditor`; a pass over all 7 models and a clip from each of the 4 libraries on WebGPU and
    WebGL2; entering and leaving ten times leaves the entity, geometry and texture counts where they
    were; a listener on `animation.notify` in `animationShowcase` hears nothing from the editor.
+   *Built:* as planned, with `closeAnimationEditor()`. Checked on WebGPU and WebGL2 (2026-12-17): every
+   model on the stage with its clip playing, the 4 libraries each on every model that fits it; none of
+   `animation.notify`, `animation.clipEvent` and `animation.action` heard from the editor in
+   `animationShowcase` while clips with notifies played; worlds, entities, geometries and textures the
+   same after ten visits as after the first.
+
+As built (Phase 1, 2026-12-17; the sections' *Built* notes have the detail), what the later phases
+build on:
+
+- **The first visit leaves the stage**, once per page: the studio environment, the axes gizmo and the
+  environment ball (the material editor leaves the same) and the key light's 2048² shadow map, 67 MB by
+  three's count. Everything a model or a clip loaded is released at the exit.
+- **A scene load while the view is open** deletes the preview's world; the view makes it again
+  (`isAlive()`). What Phases 3-5 put in that world has to come back the same way.
+- **The event sink is there and empty** (`eventSink` in `_dbg__AnimationEditor.ts`): Phase 3's flashes
+  are its first reader.
+- **The skeleton of a library no model fits** needs an instance without meshes, which a spawn doesn't
+  make: Phase 3's section 2 decides whether it does, or the card stays unavailable.
+- **The state** (`_dbg__AnimationEditorStore.ts`) validates each field on the read; Phase 4's draft
+  gets a key of its own in it.
+- **The clips' figures** (duration, root speed) come from the import's animation manifest, so the list
+  loads nothing.
+- **Left for Phase 6:** the Hub, the versions and the changelog, with the kit's list fix (`List.scss`)
+  among them.
 
 ### Phase 2: The timeline component
 
