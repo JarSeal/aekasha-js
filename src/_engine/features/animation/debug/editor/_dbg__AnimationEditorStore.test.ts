@@ -25,6 +25,8 @@ const DEFAULTS = {
   clip: null,
   clipFilter: '',
   turntable: { isOn: false, speed: 30 },
+  skeleton: { isShown: true, isOnTop: true, hasSockets: true, tickLength: 0.02 },
+  bone: null,
   materials: {},
   clips: {},
   selector: {},
@@ -45,6 +47,8 @@ test('what is written is read back', () => {
     clip: { importId: 'moves', name: 'Walk' },
     clipFilter: 'walk',
     turntable: { isOn: true, speed: -45 },
+    skeleton: { isShown: false, isOnTop: false, hasSockets: true, tickLength: 0.1 },
+    bone: 'hand_r',
     materials: { hero: 'gold' },
     clips: {
       hero: {
@@ -63,6 +67,8 @@ test('values of another type are left out, the others kept', () => {
     modelId: 5,
     clip: { importId: 'moves' },
     turntable: { isOn: 'yes', speed: 60 },
+    skeleton: { isShown: false, tickLength: 'long' },
+    bone: 7,
     materials: { hero: 'gold', horse: 3 },
     clips: {
       hero: { 'a/b': { mode: 'BOUNCE', speed: 2, range: { start: 1, end: 0 } }, 'a/c': 5 },
@@ -74,6 +80,7 @@ test('values of another type are left out, the others kept', () => {
   expect(readAnimationEditorState()).toEqual({
     ...DEFAULTS,
     turntable: { isOn: false, speed: 60 },
+    skeleton: { ...DEFAULTS.skeleton, isShown: false },
     materials: { hero: 'gold' },
     clips: { hero: { 'a/b': { speed: 2 } } },
     selector: { height: 120 },

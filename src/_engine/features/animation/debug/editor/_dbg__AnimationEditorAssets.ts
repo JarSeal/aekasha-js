@@ -8,6 +8,7 @@ import type { EditorSelectorEntry } from '../../../../debug/editors/_dbg__Editor
 import type { MaterialAsset } from '../../../../schemas/MaterialSchema';
 import type { ImportAssetParams } from '../../../../kernel/assets/import/ImportTypes';
 import type { AnimationManifest } from '../../../../schemas/AnimationManifestSchema';
+import type { SceneRigDef } from '../../AnimationSchema';
 import type { ClipDef, ClipSetDef } from '../../graph/AnimGraphTypes';
 
 /** An imported asset as the development data has it: its params, its animation manifest (an import
@@ -28,6 +29,7 @@ export type AnimationEditorData = {
   materials?: Record<string, MaterialAsset>;
   characters?: Record<string, CharacterData>;
   clipSets?: Record<string, ClipSetDef>;
+  rigs?: Record<string, SceneRigDef>;
 };
 
 /** A clip by the import it's in: a model's own or a library's. */
@@ -78,6 +80,9 @@ export const getAnimationModels = (data: AnimationEditorData): ImportedAssetData
 export const getClipLibraries = (data: AnimationEditorData): ImportedAssetData[] =>
   getAnimated(data).filter((asset) => !hasMeshes(asset) && asset.__animation!.clips.length > 0);
 
+/** Whether an import is a skeleton alone (a clip library), so nothing but its bones shows. */
+export const isSkeletonOnly = (asset: ImportedAssetData) => !hasMeshes(asset);
+
 /** The names of a library's bones: its skins' joints, without a skin its animated nodes (the
  * manifest doesn't say which of them each clip moves) */
 const getBoneNames = ({ nodes, skins }: AnimationManifest) => {
@@ -95,6 +100,23 @@ export const getLibraryFit = (library: ImportedAssetData, model: ImportedAssetDa
 
 const isFitting = (library: ImportedAssetData, model: ImportedAssetData) =>
   getLibraryFit(library, model) >= MIN_LIBRARY_FIT;
+
+// p383 V12
+/** The clip libraries no model fits: each is shown as its skeleton. */
+export const getSkeletonModels = (data: AnimationEditorData): ImportedAssetData[] => {
+  const models = getAnimationModels(data);
+  return getClipLibraries(data).filter(
+    (library) => !models.some((model) => isFitting(library, model))
+  );
+};
+
+/** An import the editor can show, by its id: a model, or a library no model fits. */
+export const findEditorModel = (data: AnimationEditorData, id: string | null) =>
+  [...getAnimationModels(data), ...getSkeletonModels(data)].find((asset) => asset.id === id);
+
+/** A model's rig JSON (its roles and sockets), undefined without one. */
+export const getModelRig = (data: AnimationEditorData, importId: string) =>
+  Object.values(data.rigs ?? {}).find(({ importedAsset }) => importedAsset === importId);
 
 export const getClipKey = ({ importId, name }: EditorClipRef) => `${importId}/${name}`;
 
@@ -181,14 +203,9 @@ const getInitials = (name: string) => {
 
 // p383 V12
 /**
- * The selector's cards: the models, and each library no model fits, listed unavailable (nothing
- * draws it without its skeleton).
+ * The selector's cards: the models, and each library no model fits, which shows as its skeleton.
  */
 export const getModelEntries = (data: AnimationEditorData): EditorSelectorEntry[] => {
-  const models = getAnimationModels(data);
-  const orphans = getClipLibraries(data).filter(
-    (library) => !models.some((model) => isFitting(library, model))
-  );
   const toEntry = (asset: ImportedAssetData): EditorSelectorEntry => {
     const clipCount = getClipGroups(data, asset.id).reduce((n, { clips }) => n + clips.length, 0);
     const name = getName(asset);
@@ -202,11 +219,11 @@ export const getModelEntries = (data: AnimationEditorData): EditorSelectorEntry[
     };
   };
   return [
-    ...models.map(toEntry),
-    ...orphans.map((library) => ({
-      ...toEntry(library),
-      unavailableReason: 'a clip library whose bones no model in the project has',
-    })),
+    ...getAnimationModels(data).map(toEntry),
+    ...getSkeletonModels(data).map((library) => {
+      const entry = toEntry(library);
+      return { ...entry, badges: [...entry.badges!, { label: 'skeleton' }] };
+    }),
   ];
 };
 

@@ -127,6 +127,8 @@ export type AnimationEditorStage = {
   scene: THREE.Scene;
   /** What the preview's root goes in: it turns by the turntable. */
   turntable: THREE.Group;
+  /** What's drawn over the model and turns with it: its skeleton. */
+  overlay: THREE.Group;
   ground: THREE.Mesh;
   key: THREE.DirectionalLight;
   settings: TurntableSettings;
@@ -154,9 +156,12 @@ const createStage = (): AnimationEditorStage => {
 
   const turntable = new THREE.Group();
   turntable.name = 'animationEditorTurntable';
+  const overlay = new THREE.Group();
+  overlay.name = 'animationEditorOverlay';
+  turntable.add(overlay);
   const ground = createGround();
   scene.add(hemi, key, key.target, fill, ground, turntable);
-  return { scene, turntable, ground, key, settings: { ...DEFAULT_TURNTABLE } };
+  return { scene, turntable, overlay, ground, key, settings: { ...DEFAULT_TURNTABLE } };
 };
 
 /** Puts the key light over a model and its shadow camera around it, with room for its clips */
@@ -225,10 +230,11 @@ export const setTurntable = (settings: TurntableSettings) => {
 /**
  * A picture of the shown model alone (no ground, no background) from its framed pose, whatever the
  * camera and the turntable show.
+ * @param hasOverlay whether what's drawn over it is in it: a skeleton with no model around it
  * @returns its blob URL, the caller's to revoke
  */
-export const takeModelThumbnailAsync = async (restBox: THREE.Box3) => {
-  const { scene, turntable, ground } = ensureStage();
+export const takeModelThumbnailAsync = async (restBox: THREE.Box3, hasOverlay = false) => {
+  const { scene, turntable, overlay, ground } = ensureStage();
   const { position, target, fov } = getFramedPose(restBox, THUMBNAIL_MARGIN, 0);
   const camera = new THREE.PerspectiveCamera(fov, 1, 0.01, 200);
   camera.position.copy(position);
@@ -237,6 +243,7 @@ export const takeModelThumbnailAsync = async (restBox: THREE.Box3) => {
   const { y } = turntable.rotation;
   turntable.rotation.y = 0;
   ground.visible = false;
+  overlay.visible = hasOverlay;
   let snapshot;
   try {
     // It renders before its first await: the stage is as it was before the next frame
@@ -249,7 +256,7 @@ export const takeModelThumbnailAsync = async (restBox: THREE.Box3) => {
     });
   } finally {
     turntable.rotation.y = y;
-    ground.visible = true;
+    ground.visible = overlay.visible = true;
   }
   return URL.createObjectURL(await snapshotToBlobAsync(await snapshot));
 };

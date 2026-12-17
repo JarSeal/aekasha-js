@@ -1,5 +1,5 @@
 // The animation editor's HUD (p383; on the tokens, unlayered, as the debugger's other stylesheets)
-// its transport and its Clips tab. The selector's styles are debug/editors/EditorSelector.module.scss'.
+// the joints' names, its transport, its Clips and Skeleton tabs. The selector's styles are debug/editors/EditorSelector.module.scss'.
 
 // A direct child of the HUD root (with KEEP_IN_VIEWS_CLASS), shown only while the animation editor
 // view is active (Views.ts' `aekView_<id>` body class)
@@ -79,6 +79,55 @@
   font-size: var(--aek-font-size-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+// p383 Phase 3: a joint's ring on the stage with the bone's name, over the canvas: on a plate of its
+// own, since the stage shows through
+.boneMarker {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  color: var(--aek-text);
+  font-family: var(--aek-font-mono);
+  font-size: var(--aek-font-size-xs);
+  pointer-events: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: -6px;
+    box-sizing: border-box;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--aek-text);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--aek-surface);
+  }
+
+  &[data-kind='selected']::before {
+    background: var(--aek-accent);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.boneName {
+  position: absolute;
+  top: calc(var(--aek-space-7) * -0.5);
+  left: var(--aek-space-5);
+  padding: var(--aek-space-1) var(--aek-space-3);
+  border-radius: var(--aek-radius-sm);
+  background: var(--aek-surface);
+  white-space: nowrap;
+}
+
+.bones {
+  --aek-tree-max-height: 40vh;
 }
 
 .clips {

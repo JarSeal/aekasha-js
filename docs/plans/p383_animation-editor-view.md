@@ -243,7 +243,7 @@ build on:
 - **The event sink is there and empty** (`eventSink` in `_dbg__AnimationEditor.ts`): its first reader
   is Phase 5's sandbox (a clip the transport holds tells nothing, see V8).
 - **The skeleton of a library no model fits** needs an instance without meshes, which a spawn doesn't
-  make: Phase 3's section 2 decides whether it does, or the card stays unavailable.
+  make (Phase 3's section 2 makes it in the preview).
 - **The state** (`_dbg__AnimationEditorStore.ts`) validates each field on the read; Phase 4's draft
   gets a key of its own in it.
 - **The clips' figures** (duration, root speed) come from the import's animation manifest, so the list
@@ -343,6 +343,23 @@ build on:
    into the private scene (bones, ticks, sockets); joint labels on hover; the bone tree (the kit's
    tree, each bone's roles beside its name); picking a bone in the stage or the tree highlights it and
    shows its local and model transform.
+   *Built:* `debug/_dbg__SkeletonLines.ts` (the six lines and what's written into them, the overlay's
+   too), `_dbg__AnimationEditorSkeleton.ts` (the stage's skeleton, its pointer and the joints' names),
+   `_dbg__AnimationEditorBones.ts` (pure: the bones, their transforms as text, the pick) and the
+   Skeleton tab, `_dbg__AnimationEditorBonesTab.ts`. The lines are in the stage's new `overlay` group,
+   a child of the turntable, and are written in its space: the view turns the turntable after
+   `mainUpdate`, so lines in the world's space would trail it by a frame. What section 3 draws over the
+   model goes there too. They're at 0.95 opacity, so they come after the ground, which is
+   transparent, and one with nothing in it is hidden (WebGPU warned about its empty draw; the overlay's
+   too). The sockets and roles are the project's rig's (`rigs` of the development data,
+   `getModelRig`), not the scene's: `resolveRigSockets` takes a rig now. The skeleton is shown by
+   default, over the model; a joint within 14 px of the pointer is named in a DOM label (no debug
+   text: that draws into the root scene); a click on it selects it, a click beside every joint
+   selects none, a drag is the camera's. The selected bone's name is kept, over the models that have
+   one of it. A library no model fits is shown (V12): the preview makes its spawn an instance through
+   the import extension's own seam, its box its bones', its skeleton drawn whatever the settings say;
+   its card has a "skeleton" badge. The project has none: checked with `mpfbHuman` taken out of the
+   data.
 3. **Root motion:** in place, or travelling by the clip's root curves (`getClipRootMotion`), the loops
    adding up and the camera following, with a reset; the root's path drawn on the ground; the speed
    and turn curves in a chart on the timeline's time axis.

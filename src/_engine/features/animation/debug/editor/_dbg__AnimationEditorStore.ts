@@ -25,6 +25,7 @@ import {
   TRANSPORT_MODES,
   type TransportSettings,
 } from './_dbg__Transport';
+import { DEFAULT_SKELETON, type SkeletonSettings } from './_dbg__AnimationEditorSkeleton';
 import { DEFAULT_TURNTABLE, type TurntableSettings } from './_dbg__AnimationEditorStage';
 
 export const ANIMATION_EDITOR_LS_KEY = 'AEK_debugAnimEditor';
@@ -44,6 +45,9 @@ export type AnimationEditorState = {
   /** The Clips tab's search */
   clipFilter: string;
   turntable: TurntableSettings;
+  skeleton: SkeletonSettings;
+  /** The selected bone's name, kept over the models that have one of it */
+  bone: string | null;
   /** A model's material by its id, when it isn't its default one */
   materials: Record<string, string>;
   /** The clips' preview settings by model, then by the clip's key */
@@ -125,6 +129,7 @@ export const keepTransportSettings = (
 export const readAnimationEditorState = (): AnimationEditorState => {
   const saved = readLSObject(ANIMATION_EDITOR_LS_KEY);
   const turntable = isPlainObject(saved.turntable) ? saved.turntable : {};
+  const skeleton = isPlainObject(saved.skeleton) ? saved.skeleton : {};
   const materials = isPlainObject(saved.materials) ? saved.materials : {};
   return {
     modelId: pickString(saved.modelId) ?? null,
@@ -134,6 +139,13 @@ export const readAnimationEditorState = (): AnimationEditorState => {
       isOn: pickBoolean(turntable.isOn) ?? DEFAULT_TURNTABLE.isOn,
       speed: pickNumber(turntable.speed) ?? DEFAULT_TURNTABLE.speed,
     },
+    skeleton: {
+      isShown: pickBoolean(skeleton.isShown) ?? DEFAULT_SKELETON.isShown,
+      isOnTop: pickBoolean(skeleton.isOnTop) ?? DEFAULT_SKELETON.isOnTop,
+      hasSockets: pickBoolean(skeleton.hasSockets) ?? DEFAULT_SKELETON.hasSockets,
+      tickLength: pickNumber(skeleton.tickLength) ?? DEFAULT_SKELETON.tickLength,
+    },
+    bone: pickString(saved.bone) ?? null,
     materials: Object.fromEntries(
       Object.entries(materials).filter((entry): entry is [string, string] =>
         Boolean(pickString(entry[1]))

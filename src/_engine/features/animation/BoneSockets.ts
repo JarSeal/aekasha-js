@@ -19,7 +19,7 @@ import type {
   RigSocketDef,
 } from './AnimationTypes';
 import { findSceneRigRoles, findSceneRigSockets } from './graph/AnimGraphSceneData';
-import type { BoneRole } from './graph/AnimGraphTypes';
+import type { BoneRole, BoneRoleMap } from './graph/AnimGraphTypes';
 
 /** {@link attachToBone}'s options: the instance, and one of `socket`, `role` or `bone`. */
 export type AttachToBoneOptions = {
@@ -40,7 +40,6 @@ export type AttachToBoneOptions = {
 };
 
 const DEG_TO_RAD = Math.PI / 180;
-const IDENTITY = new THREE.Matrix4().elements;
 
 const composed = new THREE.Matrix4();
 const part = new THREE.Matrix4();
@@ -240,17 +239,24 @@ export const listInstanceAttachments = (instanceId: number, world: ECSWorld) => 
 };
 
 /**
- * The named sockets of an instance's rig it can resolve (its import's rig in the scene's data),
- * each its bone and its offset's 16 floats (the skeleton overlay's).
+ * The named sockets of an instance's rig it can resolve, each its bone and its offset's 16 floats
+ * (the skeleton drawings'): of the import's rig in the scene's data, or of `rig` (the animation
+ * editor's, of the project's).
  * @internal
  */
-export const resolveRigSockets = (data: AnimationData) => {
+export const resolveRigSockets = (
+  data: AnimationData,
+  rig?: { roles?: BoneRoleMap; sockets?: Readonly<Record<string, RigSocketDef>> }
+) => {
+  const { importId, rig: bones } = data;
+  const sockets = rig ? rig.sockets : findSceneRigSockets(importId);
+  const roles = rig?.roles ?? data.graph?.roles ?? findSceneRigRoles(importId);
   const resolved: { name: string; bone: number; offset: Float32Array }[] = [];
-  for (const name of Object.keys(findSceneRigSockets(data.importId) ?? {})) {
-    const target = resolveBone(data, { instance: -1, socket: name });
-    if (typeof target === 'string') continue;
-    const offset = getOffsetArray(target.socketOffset, undefined);
-    resolved.push({ name, bone: target.bone, offset: offset ?? new Float32Array(IDENTITY) });
+  for (const [name, socket] of Object.entries(sockets ?? {})) {
+    const boneName = socket.bone ?? (socket.role && roles?.[socket.role]);
+    const bone = boneName === undefined ? -1 : bones.names.indexOf(boneName);
+    if (bone < 0) continue;
+    resolved.push({ name, bone, offset: getOffsetArray(socket, undefined)! });
   }
   return resolved;
 };

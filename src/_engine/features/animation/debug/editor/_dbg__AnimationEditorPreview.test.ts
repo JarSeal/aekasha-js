@@ -193,6 +193,18 @@ describe('showModelAsync', () => {
     expect(getShownMaterial().vertexColors).toBe(true);
   });
 
+  test('shows a clip library as its skeleton: an instance without meshes, its box its bones', async () => {
+    const shown = await preview.showModelAsync(model('library'));
+    expect(shown!.restBox.min.toArray()).toEqual([0, 1, 0]);
+    const instance = preview.getInstance()!;
+    expect(instance.rig.names).toEqual(['lid']);
+    expect(await preview.showClipAsync('rise', 0.5)).toBe(true);
+    preview.update(0);
+    expect(instance.worldMatrices[13]).toBeCloseTo(2);
+    expect(await preview.showModelAsync(null)).toBeNull();
+    expect(preview.getInstance()).toBeNull();
+  });
+
   test('keeps the shown model until the next is ready, then deletes it', async () => {
     await preview.showModelAsync(model('first'));
     const [root] = parent.children;

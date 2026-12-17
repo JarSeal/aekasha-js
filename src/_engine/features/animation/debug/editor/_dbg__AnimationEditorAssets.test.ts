@@ -12,6 +12,9 @@ import {
   getMaterialOptions,
   getModelEntries,
   getModelMaterial,
+  getModelRig,
+  findEditorModel,
+  isSkeletonOnly,
   NEUTRAL_MATERIAL,
 } from './_dbg__AnimationEditorAssets';
 
@@ -166,7 +169,7 @@ describe("a model's clips", () => {
   });
 });
 
-test('the cards are the models with their clip counts, and a library no model fits, unavailable', () => {
+test('the cards are the models with their clip counts, and a library no model fits, as its skeleton', () => {
   const entries = getModelEntries(RIGS);
   expect(entries.map(({ id, badges }) => [id, badges?.[0].label])).toEqual([
     ['hero', '3 clips'],
@@ -174,13 +177,27 @@ test('the cards are the models with their clip counts, and a library no model fi
     ['horse', '1 clip'],
     [fish.id, '1 clip'],
   ]);
-  expect(entries.map(({ unavailableReason }) => Boolean(unavailableReason))).toEqual([
-    false,
-    false,
-    false,
-    true,
+  expect(entries.map(({ badges }) => badges?.[1]?.label)).toEqual([
+    undefined,
+    undefined,
+    undefined,
+    'skeleton',
   ]);
+  expect(findEditorModel(RIGS, 'fish')).toBe(fish);
+  expect(isSkeletonOnly(fish)).toBe(true);
+  expect(isSkeletonOnly(hero)).toBe(false);
+  // Its clips are listed under the models that fit it
+  expect(findEditorModel(RIGS, 'moves')).toBeUndefined();
+  expect(getClipGroups(RIGS, 'fish').map(({ title }) => title)).toEqual(['Own clips']);
   expect(entries[0]).toMatchObject({ name: 'The hero', initials: 'TH' });
+});
+
+test("a model's rig is the JSON naming its import", () => {
+  const rig = { id: 'heroRig', importedAsset: 'hero', roles: { HIPS: 'hips' } };
+  const data = { ...RIGS, rigs: { heroRig: rig } } as unknown as AnimationEditorData;
+  expect(getModelRig(data, 'hero')).toBe(rig);
+  expect(getModelRig(data, 'horse')).toBeUndefined();
+  expect(getModelRig(RIGS, 'hero')).toBeUndefined();
 });
 
 describe('the material choices', () => {

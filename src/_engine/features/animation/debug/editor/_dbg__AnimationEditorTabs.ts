@@ -1,8 +1,9 @@
 // p383 Phase 1
 /**
  * The animation editor's right drawer tabs, built again for every model: **Clips** (the model's
- * clips, a list per import they're in, over one search) and **Stage** (the model's material, the
- * turntable, the camera).
+ * clips, a list per import they're in, over one search), **Skeleton** (its bones:
+ * `_dbg__AnimationEditorBonesTab.ts`) and **Stage** (the model's material, the turntable, the
+ * camera).
  */
 import type { AnyDebuggerTabDef } from '../../../../debug/DebuggerGUI';
 import type { ViewCamera } from '../../../../debug/editors/_dbg__ViewCamera';
@@ -18,6 +19,7 @@ import {
   type EditorClipGroup,
   formatClipFigures,
 } from './_dbg__AnimationEditorAssets';
+import { type AnimationEditorBonesCtx, getBonesTab } from './_dbg__AnimationEditorBonesTab';
 import { DEFAULT_TURNTABLE, type TurntableSettings } from './_dbg__AnimationEditorStage';
 import styles from './AnimationEditor.module.scss';
 
@@ -27,6 +29,8 @@ export const ANIMATION_EDITOR_STAGE_TAB_ID = 'animEditorStage';
 const TABS_UI_LS_KEY = 'AEK_debugAnimEditorTabsUI';
 
 export type AnimationEditorTabsCtx = {
+  /** The Skeleton tab's. */
+  bones: AnimationEditorBonesCtx;
   /** The model's clips by import, none without a model. */
   getGroups: () => EditorClipGroup[];
   /** The key of the clip shown, null at rest. */
@@ -229,5 +233,6 @@ const getStageTab = (ctx: AnimationEditorTabsCtx): AnyDebuggerTabDef => ({
 /** The drawer's tabs, in menu order. */
 export const createAnimationEditorTabs = (ctx: AnimationEditorTabsCtx): AnyDebuggerTabDef[] => [
   getClipsTab(ctx),
+  getBonesTab(ctx.bones),
   getStageTab(ctx),
 ];

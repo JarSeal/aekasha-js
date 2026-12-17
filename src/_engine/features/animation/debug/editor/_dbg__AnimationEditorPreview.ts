@@ -20,6 +20,7 @@
 import * as THREE from 'three/webgpu';
 import { getViewOwnerKey, runInAssetOwnerScope } from '../../../../kernel/assets/AssetOwners';
 import { dropGeometryRef, getGeometry, incGeometryRef } from '../../../../kernel/assets/Geometry';
+import { getImportAnimation } from '../../../../kernel/assets/import/ImportExtensions';
 import type { ImportAssetParams } from '../../../../kernel/assets/import/ImportTypes';
 import {
   getImportedAnimation,
@@ -52,7 +53,8 @@ import {
   getAnimationInstances,
   getAnimationRuntime,
 } from '../../AnimationSystem';
-import type { AnimationClipRef } from '../../AnimationTypes';
+import type { AnimationClipRef, AnimationData } from '../../AnimationTypes';
+import { computeRigWorldMatrices } from '../../RigMatrices';
 import { getSkinnedRestBox } from '../../SkinnedBounds';
 
 /** The preview world's id. */
@@ -101,6 +103,8 @@ export type AnimationPreview = {
   /** Moves the shown clip to a time, in seconds from its start. Nothing without one. */
   setTime: (time: number) => void;
   getShownModel: () => ShownModel | null;
+  /** The shown model's instance: its rig and its pose, null without one. */
+  getInstance: () => AnimationData | null;
   /** Whether its world is still there: a scene load deletes every world but the default one, so one
    * loaded while the view is active (app code, HMR) ends the preview. Make another then. */
   isAlive: () => boolean;
@@ -146,7 +150,8 @@ const getAssetLists = ({ importParams, material }: PreviewModel): SceneAssetList
 
 /**
  * A model's box at rest, in its root's space: a skinned mesh's vertices skinned by the rest pose (a
- * quantized geometry's own box is in another space), a plain piece's box where it stands.
+ * quantized geometry's own box is in another space), a plain piece's box where it stands; without
+ * meshes, its bones'.
  */
 const getRestBox = (importId: string, root: THREE.Object3D) => {
   const box = new THREE.Box3();
@@ -175,7 +180,31 @@ const getRestBox = (importId: string, root: THREE.Object3D) => {
     child.updateMatrix();
     box.union(geometry.boundingBox!.clone().applyMatrix4(child.matrix));
   }
+  if (animation && box.isEmpty()) {
+    const { parents, restTRS } = animation.rig;
+    const matrices = new Float32Array(parents.length * 16);
+    computeRigWorldMatrices(parents, restTRS, matrices);
+    const joint = new THREE.Vector3();
+    parents.forEach((_, i) => box.expandByPoint(joint.fromArray(matrices, i * 16 + 12)));
+  }
   return box;
+};
+
+// p383 V12
+/** Makes a spawn without meshes (a clip library's) an animated instance: a spawn makes one for its
+ * skinned meshes and its moving pieces only. */
+const addSkeletonInstanceAsync = async (
+  importId: string,
+  rootEntityId: number,
+  world: ECSWorld
+) => {
+  const manifest = getImportedAsset(importId);
+  const animation = getImportedAnimation(importId);
+  const spawner = await getImportAnimation()?.loadSpawnInstanceAsync();
+  // Deleted meanwhile with its world
+  if (!manifest || !animation || !world.isAlive(rootEntityId)) return;
+  const parts = { meshes: [], pieces: [] };
+  spawner?.spawnInstance({ importId, animation, rootEntityId, ...parts, manifest, world });
 };
 
 /**
@@ -254,6 +283,9 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
         world,
       });
     });
+    if (groupEntityId !== undefined && !geometryIds.length) {
+      await addSkeletonInstanceAsync(importId, groupEntityId, world);
+    }
     const root =
       groupEntityId !== undefined
         ? world.getComponent(groupEntityId, ComponentType.OBJECT3D)?.value
@@ -317,6 +349,8 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
       if (shown && shownClip) setClipTime(shown.entityId, shownClip, time, world);
     },
     getShownModel: () => shown,
+    getInstance: () =>
+      (shown && world.getComponent(shown.entityId, ComponentType.ANIMATION)) ?? null,
     isAlive: () => !isDisposed && ECSWorld.getWorld(ANIMATION_EDITOR_WORLD_ID) === world,
     update: (delta) => {
       if (!shown) return;

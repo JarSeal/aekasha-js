@@ -3,7 +3,7 @@
  * The animation editor, an editor view of the animation feature: an animated model on a stage of
  * its own (`_dbg__AnimationEditorStage.ts`), showing a clip through the engine's evaluator
  * (`_dbg__AnimationEditorPreview.ts`) at the transport's time (`_dbg__Transport.ts`, its bar
- * `_dbg__TransportBar.ts`). The model is picked in the selector (the bottom drawer, the transport
+ * `_dbg__TransportBar.ts`), its bones over it (`_dbg__AnimationEditorSkeleton.ts`). The model is picked in the selector (the bottom drawer, the transport
  * over its cards), its clip and the stage's settings in the right drawer
  * (`_dbg__AnimationEditorTabs.ts`), from the project's imports (`_dbg__AnimationEditorAssets.ts`); what's picked is saved
  * (`_dbg__AnimationEditorStore.ts`). The feature's debug hook registers it, so it's there with
@@ -21,6 +21,7 @@ import {
   createEditorSelector,
   type EditorSelector,
 } from '../../../../debug/editors/_dbg__EditorSelector';
+import { getCanvasElem } from '../../../../kernel/render/Renderer';
 import { isViewPlaying, registerView } from '../../../../kernel/render/Views';
 import { getGeneratedAppData } from '../../../../kernel/scene/Scene';
 import { getHUDRootCMP, KEEP_IN_VIEWS_CLASS } from '../../../../ui/core/HUD';
@@ -32,6 +33,7 @@ import {
   type AnimationEditorData,
   CHARACTER_MATERIAL,
   type EditorClipRef,
+  findEditorModel,
   findMatchingClip,
   getAnimationModels,
   getClipGroups,
@@ -41,12 +43,16 @@ import {
   getMaterialOptions,
   getModelEntries,
   getModelMaterial,
+  getModelRig,
+  isSkeletonOnly,
 } from './_dbg__AnimationEditorAssets';
+import type { EditorBone } from './_dbg__AnimationEditorBones';
 import {
   type AnimationPreview,
   createAnimationPreview,
   type ShownModel,
 } from './_dbg__AnimationEditorPreview';
+import { createEditorSkeleton, type EditorSkeleton } from './_dbg__AnimationEditorSkeleton';
 import {
   ANIMATION_EDITOR_VIEW_ID,
   applyModelStage,
@@ -91,7 +97,12 @@ let preview: AnimationPreview | null = null;
 /** What's saved: the model and clip shown, the UI's and the stage's settings; read at the
  * registration */
 let state: AnimationEditorState;
-let ui: { selector: EditorSelector; drawer: EditorDrawer; bar: TransportBar } | null = null;
+let ui: {
+  selector: EditorSelector;
+  drawer: EditorDrawer;
+  bar: TransportBar;
+  skeleton: EditorSkeleton;
+} | null = null;
 /** The clip preview's clock */
 const transport = createTransport();
 
@@ -110,8 +121,7 @@ let keptTime: { name: string; time: number } | null = null;
 const thumbnails = new Map<string, string>();
 
 const getData = () => getGeneratedAppData() as unknown as AnimationEditorData;
-const getModelData = (id: string | null) =>
-  getAnimationModels(getData()).find((model) => model.id === id);
+const getModelData = (id: string | null) => findEditorModel(getData(), id);
 const getModelName = (id: string) => getModelData(id)?.debugData?.name || id;
 
 const persist = () => writeAnimationEditorState(state);
@@ -189,7 +199,9 @@ const takeThumbnailAsync = async (current: AnimationPreview, { importId, restBox
   try {
     // Posed first: no frame has drawn it yet
     current.update(0);
-    const url = await takeModelThumbnailAsync(restBox);
+    ui?.skeleton.update();
+    const hasSkeleton = Boolean(ui?.skeleton.getModel()?.isSkeletonOnly);
+    const url = await takeModelThumbnailAsync(restBox, hasSkeleton);
     const old = thumbnails.get(importId);
     thumbnails.set(importId, url);
     ui?.selector.setPreview(importId, url);
@@ -197,6 +209,28 @@ const takeThumbnailAsync = async (current: AnimationPreview, { importId, restBox
   } catch (err) {
     lwarn(`No thumbnail of "${importId}" (the animation editor).`, err);
   }
+};
+
+/** Gives the stage's skeleton the shown model, the bone kept when it has one of that name */
+const showSkeleton = () => {
+  const data = preview?.getInstance();
+  const model = getModelData(data?.importId ?? null);
+  if (!ui) return;
+  const { skeleton } = ui;
+  skeleton.setModel(
+    data && model
+      ? { data, rig: getModelRig(getData(), model.id), isSkeletonOnly: isSkeletonOnly(model) }
+      : null
+  );
+  skeleton.setSelected(skeleton.getBones().findIndex(({ name }) => name === state.bone));
+};
+
+/** Selects a bone, picked in the stage or in the tree */
+const selectBone = (bone: EditorBone | null) => {
+  state.bone = bone?.name ?? null;
+  ui?.skeleton.setSelected(bone?.index ?? -1);
+  persist();
+  ui?.drawer.refresh();
 };
 
 // p383 V11
@@ -252,6 +286,7 @@ export const showEditorModel = async (id: string): Promise<boolean> => {
   // The model before this one played on until now
   keepClipTime();
   playingClip = null;
+  showSkeleton();
   refreshUI();
   if (!shown) return false;
   applyModelStage(id, shown.restBox);
@@ -284,6 +319,16 @@ const setModelMaterial = (choice: string) => {
 
 const getDrawerTabs = () =>
   createAnimationEditorTabs({
+    bones: {
+      getSkeleton: () => ui?.skeleton ?? null,
+      getSettings: () => state.skeleton,
+      setSettings: (settings, last) => {
+        state.skeleton = settings;
+        ui?.skeleton.setSettings(settings);
+        if (last) persist();
+      },
+      selectBone,
+    },
     getGroups: () => (state.modelId ? getClipGroups(getData(), state.modelId) : []),
     getClipKey: () => state.clip && getClipKey(state.clip),
     playClip: (clip) => void playEditorClip(clip),
@@ -312,6 +357,15 @@ const createUI = () => {
   const hud = getHUDRootCMP().add({
     ...getDebuggerRootProps(),
     class: [styles.hud, KEEP_IN_VIEWS_CLASS],
+  });
+  // First, so the drawers are over the joints' names
+  const skeleton = createEditorSkeleton({
+    group: ensureStage().overlay,
+    hud,
+    canvas: getCanvasElem(),
+    getCamera: () => getViewCam()?.camera ?? null,
+    settings: state.skeleton,
+    onPick: selectBone,
   });
   const bar = createTransportBar({ transport, onSettingsChange: persistTransport });
   const selector = createEditorSelector({
@@ -346,7 +400,7 @@ const createUI = () => {
     getTitle: () => (state.modelId ? getModelName(state.modelId) : 'No model selected'),
     getTabs: getDrawerTabs,
   });
-  return { selector, drawer, bar };
+  return { selector, drawer, bar, skeleton };
 };
 
 /** The preview of this visit, null outside the view (the checks'). */
@@ -407,6 +461,7 @@ const onEnter = () => {
   // Hidden outside the view, it lost its scroll position
   ui.selector.restoreScroll();
   window.addEventListener('keydown', onKeyDown);
+  ui.skeleton.setActive(true);
   startPreview();
 };
 
@@ -417,6 +472,8 @@ const onExit = () => {
   keepClipTime();
   preview?.dispose();
   preview = null;
+  showSkeleton();
+  ui?.skeleton.setActive(false);
   modelToken++;
   loadingModelId = loadingClip = playingClip = null;
   ui?.drawer.setActive(false);
@@ -455,6 +512,7 @@ export const _registerAnimationEditorView = () => {
         keepClipTime();
         preview.dispose();
         startPreview();
+        showSkeleton();
       }
       // Posed while the view is paused too (F7): the clip stands still, and a scrub still shows
       const step = isViewPlaying(ANIMATION_EDITOR_VIEW_ID) ? delta : 0;
@@ -463,6 +521,7 @@ export const _registerAnimationEditorView = () => {
         preview?.setTime(transport.getTime());
       }
       preview?.update(step);
+      ui?.skeleton.update();
       ui?.bar.update();
     },
     toggleDrawer: () => ui?.drawer.toggle(),

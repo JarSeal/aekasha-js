@@ -1,0 +1,200 @@
+// p383 Phase 3
+/**
+ * The animation editor's Skeleton tab: how the skeleton is drawn, the model's bones as a tree with
+ * their roles, and the selected bone's transforms as the clip moves it.
+ */
+import { getNoteItem } from '../../../../debug/_dbg__DebugWindowGrid';
+import type { AnyDebuggerTabDef, DebuggerPaneItem } from '../../../../debug/DebuggerGUI';
+import { CMP } from '../../../../ui/core/CMP';
+import { createTree } from '../../../../ui/data/Tree';
+import type { Tree } from '../../../../ui/data/TreeTypes';
+import {
+  type EditorBone,
+  getBoneTransform,
+  type TransformText,
+} from './_dbg__AnimationEditorBones';
+import {
+  canDrawSkeleton,
+  DEFAULT_SKELETON,
+  type EditorSkeleton,
+  type SkeletonSettings,
+} from './_dbg__AnimationEditorSkeleton';
+import styles from './AnimationEditor.module.scss';
+
+export const ANIMATION_EDITOR_BONES_TAB_ID = 'animEditorSkeleton';
+/** The folders' states */
+const UI_LS_KEY = 'AEK_debugAnimEditorTabsUI';
+/** How often the transforms are read, in ms */
+const TRANSFORM_INTERVAL_MS = 100;
+const NONE = '–';
+const NO_BONES: readonly EditorBone[] = [];
+
+export type AnimationEditorBonesCtx = {
+  getSkeleton: () => EditorSkeleton | null;
+  getSettings: () => SkeletonSettings;
+  /** `last`: the gesture's end, which saves it. */
+  setSettings: (settings: SkeletonSettings, last: boolean) => void;
+  selectBone: (bone: EditorBone | null) => void;
+};
+
+const getSettingItems = (ctx: AnimationEditorBonesCtx): DebuggerPaneItem[] => {
+  const disabled = !canDrawSkeleton();
+  const getToggle = (key: 'isShown' | 'isOnTop' | 'hasSockets', label: string, hint?: string) => ({
+    label,
+    hint,
+    disabled,
+    default: DEFAULT_SKELETON[key],
+    get: () => ctx.getSettings()[key],
+    set: () => {},
+    onChange: (value: unknown) =>
+      ctx.setSettings({ ...ctx.getSettings(), [key]: value === true }, true),
+  });
+  return [
+    ...(disabled ? [getNoteItem('The skeleton needs the lines() feature.')] : []),
+    getToggle(
+      'isShown',
+      'Show the skeleton',
+      'Point at a joint for its name, click it to select it'
+    ),
+    getToggle('isOnTop', 'Over the model'),
+    getToggle('hasSockets', 'Sockets'),
+    {
+      label: 'Axis ticks',
+      hint: "Each bone's axes: x red, y green, z blue",
+      kind: 'slider',
+      min: 0,
+      max: 0.2,
+      step: 0.005,
+      unit: 'm',
+      disabled,
+      default: DEFAULT_SKELETON.tickLength,
+      get: () => ctx.getSettings().tickLength,
+      set: () => {},
+      onChange: (value, { last }) =>
+        ctx.setSettings({ ...ctx.getSettings(), tickLength: Number(value) }, last),
+    },
+  ];
+};
+
+/** The selected bone's figures, read while the tab shows */
+const getBoneItems = (ctx: AnimationEditorBonesCtx): DebuggerPaneItem[] => {
+  const getRow = (
+    label: string,
+    read: (bone: EditorBone, skeleton: EditorSkeleton) => string,
+    interval: number | 'refresh' = 'refresh'
+  ) => ({
+    label,
+    readonly: true as const,
+    interval,
+    get: () => {
+      const skeleton = ctx.getSkeleton();
+      const bone = skeleton?.getSelected();
+      return (bone && read(bone, skeleton!)) || NONE;
+    },
+  });
+  const getTransformRows = (space: 'LOCAL' | 'MODEL', title: string) => ({
+    type: 'folder' as const,
+    title,
+    content: (['position', 'rotation', 'scale'] as (keyof TransformText)[]).map((part) =>
+      getRow(
+        part[0].toUpperCase() + part.slice(1),
+        ({ index }, skeleton) => getBoneTransform(skeleton.getModel()!.data, index, space)[part],
+        TRANSFORM_INTERVAL_MS
+      )
+    ),
+  });
+  return [
+    getRow('Bone', ({ name }) => name),
+    getRow('Roles', ({ roles }) => roles.join(', ')),
+    getRow('Sockets', ({ sockets }) => sockets.join(', ')),
+    getTransformRows('LOCAL', 'Local (to its parent)'),
+    getTransformRows('MODEL', "Model (the rig's root)"),
+  ];
+};
+
+/** The bone tree and its refresh: made when a model is shown, all of it open, again for another */
+const createBoneTree = (ctx: AnimationEditorBonesCtx) => {
+  const root = CMP({ class: styles.bones });
+  let shownBones: readonly EditorBone[] | null = null;
+  let shownSelected: string | undefined;
+  let tree: Tree<EditorBone> | null = null;
+
+  const makeTree = (bones: readonly EditorBone[]) => {
+    const children = new Set(bones.flatMap((bone) => bone.children));
+    return createTree<EditorBone>({
+      heading: 'Bones',
+      headingLevel: 4,
+      roots: bones.filter((bone) => !children.has(bone)),
+      getChildren: (bone) => bone.children,
+      title: ({ name }) => name,
+      suffix: ({ roles }) => roles.join(', ') || null,
+      expanded: bones.map(({ id }) => id),
+      selection: 'single',
+      onSelectionChange: ([id]) => {
+        // What the user picked is in view: no scroll to it
+        shownSelected = id;
+        ctx.selectBone(bones[Number(id)] ?? null);
+      },
+      // A click selects, and doesn't also close the bone
+      onActivate: () => {},
+      filter: {
+        field: true,
+        fieldLabel: 'Filter the bones by name or role',
+        placeholder: 'Filter by name or role',
+      },
+      empty: 'No model on the stage.',
+    });
+  };
+
+  const refresh = () => {
+    const skeleton = ctx.getSkeleton();
+    const bones = skeleton?.getBones() ?? NO_BONES;
+    if (bones !== shownBones) {
+      tree?.cmp.remove();
+      tree = makeTree((shownBones = bones));
+      root.add(tree.cmp);
+      shownSelected = undefined;
+    }
+    const id = skeleton?.getSelected()?.id;
+    if (id === shownSelected) return;
+    shownSelected = id;
+    tree!.setSelected(id === undefined ? [] : [id]);
+    if (id !== undefined) tree!.scrollToKey(id);
+  };
+  refresh();
+  /** Once the tab is mounted: a tree built before has nothing to scroll */
+  const revealSelected = () => {
+    if (shownSelected !== undefined) tree!.scrollToKey(shownSelected);
+  };
+  return { root, refresh, revealSelected };
+};
+
+/** The Skeleton tab. */
+export const getBonesTab = (ctx: AnimationEditorBonesCtx): AnyDebuggerTabDef => {
+  let refreshTree = () => {};
+  let revealSelected = () => {};
+  return {
+    id: ANIMATION_EDITOR_BONES_TAB_ID,
+    title: 'Skeleton',
+    icon: 'bone',
+    uiLsKey: UI_LS_KEY,
+    onRefresh: () => refreshTree(),
+    content: () => {
+      const tree = createBoneTree(ctx);
+      refreshTree = tree.refresh;
+      revealSelected = tree.revealSelected;
+      return [
+        {
+          pane: true,
+          content: [{ type: 'folder', title: 'Drawing', content: getSettingItems(ctx) }],
+        },
+        tree.root,
+        { pane: true, content: getBoneItems(ctx) },
+      ];
+    },
+    onOpen: () => {
+      revealSelected();
+      return () => (refreshTree = () => {});
+    },
+  };
+};
