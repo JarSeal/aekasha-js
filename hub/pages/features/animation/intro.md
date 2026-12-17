@@ -10,6 +10,10 @@ picks and blends them itself from what the game knows (a speed, a landing, a sta
 layers, state machines, blend spaces, feet kept in step and switches that react at once,
 written as JSON or in code.
 
+The debugger's [animation editor](#the-animation-editor) plays any clip on any model it fits, on a
+timeline with its skeleton, root motion and footsteps, edits a clip set's times and saves them, and
+runs a graph by hand.
+
 ::: scene animationShowcase
 Every test model in a row of its own, each copy playing one clip, and a row showing the clip
 player: a crossfade cycle, ping-pong, reverse, half and double speed, a 50/50 blend, a chain of

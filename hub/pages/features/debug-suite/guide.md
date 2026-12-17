@@ -251,9 +251,9 @@ view's:
 | `Ctrl/⌘ + S`      | Save scene (with `Shift`: Save specific data…).                             |
 | `Ctrl/⌘ + Enter`  | Opens the [snapshot window](#snapshots); while it's open, takes a snapshot. |
 
-The material editor's list has the same keys but `F1`, `F5`, `o` and `p` (it has no debug
-camera, play button, or camera and scene lists), and its `h` and `F7` open its own drawer and
-pause the view itself. Production test mode has a list of its own: `F5` stops it, `Shift+F7` and
+The editor views' lists (the material editor's, the animation editor's) have the same keys but
+`F1`, `F5`, `o` and `p` (they have no debug camera, play button, or camera and scene lists), and
+their `h` and `F7` open the view's own drawer and pause the view itself. Production test mode has a list of its own: `F5` stops it, `Shift+F7` and
 `F7` the loops, and `F8` opens the profiler when it's enabled there; each gives way to an app
 binding of the same key.
 
@@ -270,7 +270,8 @@ a tab you chose with the mouse or the arrows. Escape closes it.
 - A view's tab (Runtime, Material editor, then each editor view with keys) lists its keys by
   group, with what `src/CONFIG.ts` or app code changed about each (rebound, unbound, disabled) and
   the keys `CONFIG.ts` adds. Hints list what isn't a key binding: the camera's drags and wheel,
-  the axes gizmo's clicks, the ray tester's pick. The Runtime tab has the production test mode
+  the axes gizmo's clicks, the ray tester's pick, the animation editor's
+  [transport keys](hub:features/animation#the-timeline). The Runtime tab has the production test mode
   keys as a group of their own.
 - The App tab (current scene) lists the scene's key bindings and action maps' actions by their
   [groups](hub:features/input#groups); what isn't grouped stays under its map, as before groups.
@@ -571,12 +572,24 @@ material key it owns: the decals feature's **Decals** tab edits a material's
 on the shape, and [bakes them](hub:features/decals#baking-material-decals) into textures, shown
 against the live decals and exported into the repo.
 
+The second is the **animation editor**, there when the app lists `animation()`: every animated model
+of the project on a stage, with the clips that fit its rig.
+
+- It plays a clip on a timeline you can scrub, over its skeleton, its root motion and its feet's
+  curves, and fades one clip into another.
+- It edits a clip set's sync markers, footstep notifies and contacts on the timeline, finds the feet's
+  plants for you, and "Save scene" writes them into the set's JSON.
+- It runs a whole animation graph, its Facts and a stand-in character in your hands.
+- A scene's animated instance opens in it from its window, in the pose of that moment.
+
+See [The animation editor](hub:features/animation#the-animation-editor).
+
 ## Snapshots
 
 The snapshot window takes an image of the scene at any size and saves it. Open it with
 `Ctrl+Enter` (`⌘Enter` on a Mac) or the Æ menu's **Take snapshot…**; while it's open, the same
 key takes a snapshot, as its **Take snapshot** button does. It stays open in the editor views, so
-it takes the material editor's preview too.
+it takes an editor's preview too.
 
 - **Size:** the canvas's, twice the canvas's, a common size (HD to 4K, a square, the Hub's card
   and hero) or your own, with the aspect kept as you type. The window shows the image's aspect
@@ -616,16 +629,17 @@ debug environment, and none of it is in a production build.
 
 The debugger keeps your edits in localStorage: a sky box's layers, a fog's values, a PostFX
 pass's params, a camera's or light's values, the material editor's materials (their decals
-included), a scene's PostFX switch, a spatial domain's cell size, and a scene JSON's texts and
-placed decals. The Æ menu, the Æ button at the top left, writes them into the asset
+included), the animation editor's clip sets, a scene's PostFX switch, a spatial domain's cell size,
+and a scene JSON's texts and placed decals. The Æ menu, the Æ button at the top left, writes them into the asset
 JSONs as [per-scene overrides](hub:features/scenes-and-assets#per-scene-overrides), through the
 [dev file server](#dev-file-server):
 
-- **Save scene** (`Ctrl+S`, `⌘S` on a Mac) saves the current scene's changes in one write. The
+- **Save scene** (`Ctrl+S`, `⌘S` on a Mac) saves the current scene's changes, and the global ones
+  (a clip set is no scene's), in one write. The
   page reloads with them and the debugger's own copies are cleared, so what you see is the
   files'. Other scenes' changes stay where they are.
-- **Save specific data…** (`Ctrl+Shift+S`) lists every change with a checkbox: this scene's
-  (checked), the other scenes' you edited before (unchecked), and the ones that can't be saved,
+- **Save specific data…** (`Ctrl+Shift+S`) lists every change with a checkbox: this scene's and
+  the global ones (checked), the other scenes' you edited before (unchecked), and the ones that can't be saved,
   with why.
 - An entry holds only what differs from the file, built over the scene's latest entry. A file
   you changed in your editor since the page loaded fails the save with `CONFLICT`, and your edits
@@ -635,6 +649,8 @@ JSONs as [per-scene overrides](hub:features/scenes-and-assets#per-scene-override
   When the id or that file is taken, it isn't saved, and the dialog says by which file.
 - The material editor's edits save into the current scene's entry, for the materials its JSON
   lists. "Save scene" names the others in a warning, and they keep their edits.
+- The animation editor's edits save into the clip set's JSON itself, not an entry, so every scene
+  using the set gets them.
 - While a save runs the Æ button is a spinner, and a second `Ctrl+S` does nothing. The menu's
   items are disabled with the reason when saving is off: no dev file server, or a save history
   size of 0.

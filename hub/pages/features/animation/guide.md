@@ -432,7 +432,9 @@ group's clips then go from marker to marker together, each at its own pace in be
 The markers for a GLB's clips can be found by script: `npx tsx devTools/animation/findSyncMarkers.ts
 <file.glb> --rig <file.rig.json> --clips Walk_Fwd_Loop,Jog_Fwd_Loop` prints the frames each foot
 plants (low and still, with the clip's root motion) as a clip set's `markers`. Check them on the
-model before you rely on them: a shuffle or a slide can fool it.
+model before you rely on them: a shuffle or a slide can fool it. The
+[animation editor](#editing-a-clip-set) finds them too, on its timeline, where you can correct them
+against the feet's curves.
 
 ### Phrases
 
@@ -1355,7 +1357,8 @@ The first two fill the same slots with the same foot plants: `footL` and `footR`
 the `LEFT_FOOT` and `RIGHT_FOOT` roles (footstep sounds and decals hear them: the
 [events example](hub:examples/events)) and the feet's contacts. The JSONs are their own source: the
 times were found by `devTools/animation/findSyncMarkers.ts` and corrected by hand where each set's
-`description` says. Edit a set and its MPFB copy together: `devTools/animation/humanoidLocomotionClipSets.test.ts`
+`description` says, and the [animation editor](#editing-a-clip-set) edits them. Edit a set and its
+MPFB copy together: `devTools/animation/humanoidLocomotionClipSets.test.ts`
 fails when the two disagree by more than two frames, or a plant isn't a marker and a footstep notify
 inside a contact of its foot.
 
@@ -1503,6 +1506,154 @@ Without colliders, a prop animates at render time like a character.
 - **Morph targets** a clip weighs (a creature's pulse, a face's shapes) play with the bones, on
   skinned meshes and on a prop's meshes alike.
 
+## The animation editor
+
+An [editor view](hub:features/debug-suite#editor-views) for your models and their clips: play a
+clip on any model whose rig it fits, scrub it on a timeline with its skeleton, its root motion and
+its footsteps in view, correct a clip set's times and save them into its JSON, and run a whole
+[animation graph](#the-animation-graph) on a flat stage, driven by hand. The scene is suspended
+meanwhile, and nothing you do in the editor reaches it: its footstep listeners hear none of the
+editor's steps.
+
+Open it in debug mode in one of two ways:
+
+- **The film strip button** at the top left. The view comes back on the model, the clip and the
+  settings you left it with, over reloads too.
+- **Open in animation editor**, in the window of any animated instance: the one a click on the
+  Animation tab's row opens, or a character's state window. The editor shows a copy of that
+  instance, paused in its pose of that moment: its clip at its time, or its graph with its
+  AnimStates and Facts (see [From a running scene](#from-a-running-scene)).
+
+### Models and their clips
+
+The cards at the bottom are the project's models: every animated import with a mesh, whatever the
+current scene lists. The drawer's **Clips** tab lists the picked model's clips, searched by name or
+clip set: its own, then those of each clip library that fits it (at least 80 % of the library's
+bones are in the model by name). A row has the clip's length, its root's speed and the clip sets
+that hold its metadata. A click plays it, and a library loads then, not with the model.
+
+Another model keeps the clip and its time when it has a clip of that name: the way to compare two
+rigs. A library that fits no model has a card of its own and shows as a skeleton.
+
+The **Stage** tab has the material (the one a character asset gives the model by default), a
+turntable, the camera's field of view and **Frame the model**.
+
+### The timeline
+
+The transport over the cards plays the clip: once, looping or back and forth, reversed, at 0.1 to
+2 times its speed. Drag the playhead to scrub, drag the bar above it by its ends to repeat a part
+of the clip, and zoom with `Ctrl/⌘` + the wheel. It's the UI kit's
+[timeline](hub:features/ui-kit/data#timelines).
+
+| Key            | Does                                          |
+| -------------- | --------------------------------------------- |
+| `Space`        | Plays and pauses.                             |
+| `←` / `→`      | A frame back or on (with `Shift`: ten).       |
+| `Home` / `End` | To the clip's start or end.                   |
+| `L`            | The next loop mode: loop, ping-pong, once.    |
+| `T`            | Root motion: in place, or travelling with it. |
+
+The keys work while no field or control has the focus. How a clip plays is kept per model and clip,
+in your browser: a preview setting, never part of a clip set.
+
+Under the timeline are the clip's curves, on the same time axis: the root's speed and turn, and for
+each foot the height of its sole over the floor and its speed along the ground, with its
+[contacts](#pose-modifiers) shaded behind. Inside a contact both should stay at the bottom: a sole
+that rises there, or moves, is a contact at the wrong time or a foot that slides in the clip.
+
+**Travelling** moves the model by its clip's root motion, each loop going on from where the last
+one ended, its path drawn on the ground and the camera following.
+
+### The skeleton
+
+The skeleton is drawn over the model. Point at a joint for its name and its
+[bone roles](#layers-and-bone-masks), and click it to select it; the **Skeleton** tab has the bone
+tree, searched by name or role, and the selected bone's roles, sockets and transforms. The skeleton
+needs [lines](hub:features/lines).
+
+**Item at a socket** in the same tab puts a test box or any still model of the project at one of the
+rig's [named sockets](#bones-sockets-and-attachments), so you can check a grip against every clip
+and stance while you edit the socket's offset in the rig's `*.rig.json`.
+
+### A crossfade
+
+The Clips tab's **Crossfade** folder fades the clip into a second one, on one timeline you can scrub
+both ways: how long the fade takes, where it starts in the first clip, where the second one starts,
+and whether the first loops on past its end. The curves are the blend's, so feet that would slide in
+the fade show it. It plays in place.
+
+### Editing a clip set
+
+While a [clip set](#clip-sets) names the clip, its sync markers, notifies and contacts are lanes on
+the timeline, and they light up as the clip plays past them. With several sets naming it, the **Clip
+set** select picks whose you see and edit.
+
+- **Click** an item to select it, and drag it, or a contact's ends: it snaps to the clip's frames.
+- **Double-click** an empty place on a lane to add one there; `Enter` on a lane adds one at the
+  playhead.
+- `Alt` + the arrows move the selected item, `F2` renames it and `Delete` deletes it.
+- The **Clip** tab has the selected item's fields: its name, its time to the millisecond, a notify's
+  bone or role and its `minWeight`, a contact's foot. And the clip's own **Speed**, for a
+  [speed match](#matching-the-body) on a clip whose feet go faster than its root.
+
+**Find the plants** fills in each foot's plants: the markers and footstep notifies `footL` and
+`footR`, and the contacts, as [`findSyncMarkers.ts`](#sync-groups) finds them in a GLB, on the model
+on the stage. It needs the `LEFT_FOOT` and `RIGHT_FOOT` roles in the model's rig JSON. Check the
+result on the curves: a shuffle or a slide can fool it, and it replaces times corrected by hand.
+
+Every edit undoes with `Ctrl/⌘ + Z`. Edits stay in your browser, also over a reload, until **Save
+scene** (`Ctrl/⌘ + S`) writes them into the set's JSON: every slot naming the clip gets them. The
+save refuses what the data check would refuse, and the Clip tab says why; it also warns when the
+markers no longer fit a graph's [sync group](#sync-groups).
+
+A clip's metadata is the clip's, whichever set names it, so sets a scene uses together should agree:
+**Other clip sets** lists those that differ, and **Copy to them** copies the kinds you tick. A clip
+in no set yet has **Add to a clip set**, which adds a slot to a set's file.
+
+### Running a graph
+
+The **Graph** tab runs a whole graph on the model in its clip's place. **Run the graph** starts it
+with the graph and clip sets of the character asset that has the model (else of one whose clips fit
+it); pick another graph, and reorder the sets, take one off or add one. Your unsaved clip set edits are in it.
+
+There's no physics here: the **Body** folder is a stand-in for the character, moving as the
+[dynamic controller](hub:features/characters) would on an endless flat floor, with the model's
+character's speeds. A stick and sliders give its direction, speed and turn, with switches to run and
+crouch, a jump, and a drop from a height for the landings. Or drive it by the keys: `W` `A` `S` `D`
+move, `Q` `E` turn, `Shift` runs, `C` crouches and `J` jumps. So every Fact a character fills has its
+value as in a game. Slopes, the slide and the tumble need a world: enter their AnimStates by force.
+
+Under it:
+
+- **Game's Facts:** a field for each Fact your game sets (a stance, an aim, a hit's direction), an
+  aim as a pad.
+- **Bone masks:** a mask of the graph's on the skeleton, each bone in its weight's colour.
+- **One AnimState:** a blend space on a pad, its clips as points sized by their weights, live as the
+  graph runs; with **Play it alone** you drag through the space yourself. An additive AnimState
+  alone plays over its reference pose.
+- **State:** the same section as an [instance's window](#debugging) has: each layer's AnimState and
+  weights, Force and Hold, the actions to ask for, the pose modifiers and the Transition table.
+
+Picking a clip ends the graph.
+
+### From a running scene
+
+Opened from an instance on one of the project's graphs, the editor holds the graph where the
+instance was: the same AnimStates at the same phase on every layer, the same Facts, the visual turned
+against the body as it was. `Space` lets it go on from there, the body moving as the game asked of
+it, and `→` goes a frame at a time. So a moment that looks wrong in the game opens for a closer look.
+
+A freshly switched AnimState opens on its target pose, without the rest of its
+[inertialization](#transitions), and the floor is flat: a foot set on a step stands on the stage's.
+A graph made in code isn't in the project's data, so its instance opens on the clip it shows most of.
+
+### In your project
+
+The editor comes with `animation()` and lists what your project's data has: a model with clips, a
+clip set or a graph of yours is there as soon as its JSON is. None of it is in a production build.
+What isn't here yet: editing a graph itself, its AnimStates and Transition table. Change its JSON,
+and the page reloads with it.
+
 ## What it costs
 
 Measured on 2026-12-10 (100 copies of a 65-bone mannequin, WebGPU in Chrome on an AMD RDNA 3 GPU,
@@ -1591,6 +1742,9 @@ finger bones pays most. A layer at weight 0 costs only its rows and expressions.
 
   The controls stay on the instance when the window closes (the tab's row says "×0.25", "held");
   **Reset the controls** puts them back.
+
+  Its **Animation editor** section opens the instance in the [animation editor](#the-animation-editor):
+  a copy of it, paused in this moment's pose (a frozen window's own moment).
 
 - **The Transition table** ("Transition table…" in the section): a layer's rows as a table, the
   Phrases' generated rows after the table's own, the rows the current AnimState tries in full
