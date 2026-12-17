@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.schemas/clipSet.schema.json",
   "name": "Humanoid locomotion (MPFB human)",
-  "description": "The humanoidLocomotion graph's clips retargeted onto the MPFB human (mpfbHumanClips, mpfbHumanGapClips), the same slots and plants as humanoidLocomotion.clipSet.json. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+  "description": "The humanoidLocomotion graph's clips retargeted onto the MPFB human (mpfbHumanClips, mpfbHumanGapClips): the same slots, clips, plants and contacts as humanoidLocomotion.clipSet.json, whose description has their notes. findSyncMarkers.ts finds this copy's plants within two frames of the library's, whose times are kept: a frame off on walkLeft, walkRight's left foot, jogStart90L's and jogStart180L's first, jogStopL's second, jogPivotL's fourth, turn180L's last, getUpBack and crouchExit's right foot, two on crouchFwdLeft's left foot; jumpLand's touch-down 0.05 s off, and crouchTurn90R's left foot settling at 1 s (the library's down throughout). Edit it with humanoidLocomotion.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
   "importId": "mpfbHumanClips",
   "clips": {
     "idle": {

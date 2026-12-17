@@ -1353,9 +1353,11 @@ model's rig JSON.
 
 The first two fill the same slots with the same foot plants: `footL` and `footR` markers and notifies at
 the `LEFT_FOOT` and `RIGHT_FOOT` roles (footstep sounds and decals hear them: the
-[events example](hub:examples/events)) and the feet's contacts. `devTools/animation/buildHumanoidLocomotion.ts`
-writes them all from one table: change the table, not the JSONs (`--check` and its test fail on a
-file that differs).
+[events example](hub:examples/events)) and the feet's contacts. The JSONs are their own source: the
+times were found by `devTools/animation/findSyncMarkers.ts` and corrected by hand where each set's
+`description` says. Edit a set and its MPFB copy together: `devTools/animation/humanoidLocomotionClipSets.test.ts`
+fails when the two disagree by more than two frames, or a plant isn't a marker and a footstep notify
+inside a contact of its foot.
 
 A scene on it loads the clip libraries with the model: about 1.2 MB and 0.6 MB for the UAL
 set's, 1.4 MB and 0.7 MB for the MPFB human's. The graph's code is the [lazy chunk](#installing-it) every graph shares.

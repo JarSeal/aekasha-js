@@ -16,7 +16,6 @@ import {
 import type { AnimGraphDef } from '../../src/_engine/features/animation/graph/AnimGraphTypes';
 import { resolveChoice } from '../../src/_engine/features/animation/graph/Phrases';
 import { SRC_DIR } from '../paths';
-import { HUMANOID_LOCOMOTION_DIR } from './buildHumanoidLocomotion';
 
 // p385 Phase 2 (L16, L21): the toolkit locomotion graph's starts, stops, pivots and turns in
 // place, Phase 3 (L22, L28): its air, landings, slide, tumble and get-ups, and Phase 4 (L30, L31,
@@ -25,6 +24,8 @@ import { HUMANOID_LOCOMOTION_DIR } from './buildHumanoidLocomotion';
 // layer and the AIM_YAW, Phase 4 (U17, U21-U24): the actions and the gesture layer, and Phase 5
 // (U29-U32): the hits, the breath and the rifle's aim; its compiled rows and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
 // checks the graph's data says what the plan decided)
+
+const HUMANOID_LOCOMOTION_DIR = path.join(SRC_DIR, 'toolkit/animations/humanoidLocomotion');
 
 const definition = JSON.parse(
   fs.readFileSync(path.join(HUMANOID_LOCOMOTION_DIR, 'humanoidLocomotion.animGraph.json'), 'utf8')

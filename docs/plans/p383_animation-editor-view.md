@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
 Blocks: p387_animation-graph-editing.md (the view it adds the editing to), p389_animation-showcase-and-handbook.md (its guides use the editor)
@@ -319,7 +319,7 @@ build on:
   for a span's start, the Escape that cancels a drag (undo does).
 - **Left for Phase 6:** the versions and the changelog (a kit component: engine minor).
 
-### Phase 3: The transport and the views of the pose
+### Phase 3: The transport and the views of the pose — done
 
 1. **The transport** (V6): a toolbar over the timeline at the view's bottom, above the selector: play
    and pause, loop, ping-pong, once, reverse, speed (0.1-2×), a frame back and forward, to the start
@@ -462,11 +462,66 @@ build on:
    `mpfbHuman` and the treasure chest each open on their clip within a frame of the instance's time,
    paused, and the view's close returns to the running scene; no console errors.
 
+As built (Phase 3, 2026-12-17; the sections' *Built* notes have the detail), what the later phases
+build on:
+
+- **The clock is the transport's** (`_dbg__Transport.ts`, pure): the preview holds every clip as
+  `ONCE` at speed 0 and the view writes the transport's time each frame (`setTime`, or `setBlend` in
+  a crossfade). Nothing in the preview advances by itself; the world's animation clock `delta` is set
+  by hand (0 while the view is paused) for what runs on the evaluator's own advance (Phase 5's
+  graph). The preview's world runs no systems: whatever Phase 5 needs per frame, the view calls.
+- **The saved state** (`_dbg__AnimationEditorStore.ts`, `AEK_debugAnimEditor`): per model and clip
+  key (`getClipKey`: `importId/name`) in `clips`, deviation-only: the transport's mode, speed,
+  direction and range, `isTravelling`, `clipSet` and `crossfade` (with its own range while it plays,
+  `keepTransportSettings`). Phase 4's draft is another record beside it, per clip set and clip, not
+  in `clips`.
+- **The metadata's view side:** the transport bar's Clip set select (`showMetadata(sets, setId,
+  lanes)`, `getPickedSetId`), the default set `getDefaultClipSet`, the lanes `getMetadataLanes`
+  (`ClipMetadata.ts`: Markers, Notifies, a Contacts lane per foot by `getContactsLaneId`), the items'
+  ids their index in the set's list. Phase 4 swaps those ids for its own and makes the lanes editable;
+  a crossfade's lanes (`getCrossfadeLanes`: two clips' items merged, ids `a:` / `a1:` / `b:` and split
+  spans `:0` / `:1`) aren't one clip's, so they stay read-only while a crossfade plays.
+- **The curves** (`sampleClipCurves`, `_dbg__SampledCurves.ts`) are sampled once per clip, set and
+  crossfade (`_dbg__AnimationEditorMetadata.ts`, from the view's `showClipMetadata`), the contacts
+  shaded from the lanes' items: an edited contact needs only its rows' bands again, not a new sample.
+- **`_dbg__AnimationEditor.ts` is 792 lines:** Phase 4's code goes into modules of its own (the draft,
+  the Clip tab, the save source), the view wiring them in a few lines.
+- **The link** (V4): `getInstanceClip` (a graph's base layer's largest share, else the player's
+  heaviest) and `_openInstanceInAnimationEditorAsync({ model, clip, time })`, which sets the
+  editor's state before the view's enter. Phase 5's step 6 adds the graph, clip sets and Facts to
+  both, the button unchanged.
+- **The crossfade** plays in place, no travel: a blend's root moves at its clips' mean velocity,
+  which no root bone shows (`TransportRootMotion.reason` says so on the button).
+- **Left as it is:** the framed camera pose doesn't measure the transport bar, so the lanes and curves
+  (about 300 px for a walk) cover the model's lower half at the default pose; the camera can be moved
+  and its pose is saved. The test bridge's `openAnimationEditor` is unchanged (`TEST_BRIDGE_VERSION`
+  kept). Section 6 was checked on WebGPU only; sections 1-5 on WebGPU and WebGL2.
+- **Left for Phase 6:** the Hub (the Animation page's editor section, the debug suite page), the
+  versions and the changelog.
+
 ### Phase 4: Clip metadata, saving, undo
 
 1. **The JSON as the source (V9):** the script and its table removed, its tests turned into checks of
    the files, and the mentions updated (`.claude/CLAUDE.md`, the animation notes, `CREDITS.md`, the
    Animation guide, the sets' descriptions).
+   *Built:* `buildHumanoidLocomotion.ts` and its test removed; `devTools/animation/humanoidLocomotionClipSets.test.ts`
+   checks the eight files: each parses with `ClipSetAssetSchema` and is its library's (its import or
+   its gap clips); each library's set and its MPFB copy fill the same slots with the same clips and
+   metadata (markers' and notifies' names, bones and `minWeight`, contacts' feet, `speed`), their
+   times within two frames at 30 fps, so the copies can now differ where the rigs' feet do; each
+   foot's notify (`footL`, `footR`) has a marker of its name at its time, its foot's role and
+   `minWeight` 0.5; each plant is inside a contact of its foot but the four starts' sync plant at
+   their end; both base sets fill every slot of the graph and every stance slot with `Idle_Loop`; the
+   stance sets fill only the stances' slots, a carry's way in or out the same in both its layers'
+   slots; the actions', hits', breath's and pistol's slots name their clips and their notifies'
+   names and bones (not their times: those are the editor's to change). The table's notes are in the
+   descriptions: the base set's has every correction by hand (the starts' added plant, the steps
+   that aren't, the clips by hand, the clips without contacts, the actions' notify frames), the MPFB
+   copy's where the heuristic finds its plants a frame or two off the library's kept times, the
+   stances' where their notifies are. `humanoidLocomotionGraph.test.ts` keeps the folder's path
+   itself. The mentions: `.claude/CLAUDE.md` (the command's entry gone; `findSyncMarkers.ts`' says
+   the sets hold its times, their own source, and the test), the readme's command row gone, the
+   animation notes, `CREDITS.md`, the Animation guide's Humanoid locomotion.
 2. **The draft:** per clip set and clip (`importId` and name, not the slot: Grounding), the whole
    `markers`, `notifies`, `contacts` or `speed` that differ from the file, in `AEK_debugAnimEditor`'s
    record; undo per gesture in the view's bucket, as `materialEditor.setValue`.
@@ -525,8 +580,7 @@ any scene.
 1. ~~Where the timeline lives.~~ `ui/data/timeline/` (V2).
 2. ~~Several models at once.~~ One (V11).
 3. ~~How a library with no mesh previews.~~ On the models it fits, else as a skeleton (V12).
-4. ~~The generated clip sets.~~ The JSON becomes the source (V9); to confirm before Phase 4, nothing
-   earlier depends on it.
+4. ~~The generated clip sets.~~ The JSON becomes the source (V9); confirmed with Phase 4's start.
 
 ## Follow-ups (not here)
 
