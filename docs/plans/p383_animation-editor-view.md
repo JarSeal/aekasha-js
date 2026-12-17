@@ -442,6 +442,25 @@ build on:
    bar names both clips (`Walk_Fwd_Loop → Walk_Stop_L`); the travel button's tooltip says why it's
    off (`TransportRootMotion.reason`).
 6. **The link (V4):** the section, with the model and the clips.
+   *Built:* `_dbg__AnimationEditorLink.ts`, `animationEditorLinkSection` (id `animationEditorLink`,
+   title "Animation editor", order 11, registered by the debug hook beside the Animation section):
+   an "Opens" row (`ualMannequin · Idle_Loop (ualHumanoid) at 1.55 s`, the clip's import named when
+   it isn't the model's) and "Open in animation editor", off with its reason when the import isn't a
+   model of the project's data (an import made in code: `findEditorModel`). "Its current clips" is
+   the clip it shows most of, held at its time (`getInstanceClip`): a graph's base layer's clip with
+   the largest share (AnimState weight × blend weight), else the player's heaviest that isn't fading
+   out, the later of equals (a crossfade half way: the one coming in); nothing playing opens the
+   model alone. Read at the window's update, so a frozen window opens its moment. The view's side
+   is `_openInstanceInAnimationEditorAsync({ model, clip, time })`: outside the view the model, the
+   clip and its time are put in the editor's state before `setActiveView`, so the enter's load
+   (`startPreview`, kept as `entering`) is that model and plays that clip there, no other model
+   loaded first; inside it, `showEditorModel` then `playEditorClip`. Then the transport is paused:
+   the view opens on the instance's pose. A clip the model's groups don't hold (a library that
+   doesn't fit it) opens the model without it, a warning toast saying so. Checked on WebGPU in
+   `animationShowcase` (2026-12-17): the clip player's `ualMannequin`, the JSON character (from its
+   Character state window: `Walk_Start_Fwd` of the gap clips mid-start), a graph row copy of
+   `mpfbHuman` and the treasure chest each open on their clip within a frame of the instance's time,
+   paused, and the view's close returns to the running scene; no console errors.
 
 ### Phase 4: Clip metadata, saving, undo
 

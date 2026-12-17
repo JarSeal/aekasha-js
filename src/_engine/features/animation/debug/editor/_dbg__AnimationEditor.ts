@@ -23,7 +23,12 @@ import {
   type EditorSelector,
 } from '../../../../debug/editors/_dbg__EditorSelector';
 import { getCanvasElem } from '../../../../kernel/render/Renderer';
-import { isViewPlaying, registerView } from '../../../../kernel/render/Views';
+import {
+  getActiveViewId,
+  isViewPlaying,
+  registerView,
+  setActiveView,
+} from '../../../../kernel/render/Views';
 import { getGeneratedAppData } from '../../../../kernel/scene/Scene';
 import { getHUDRootCMP, KEEP_IN_VIEWS_CLASS } from '../../../../ui/core/HUD';
 import { registerIcon } from '../../../../ui/core/icons/SvgIcon';
@@ -141,6 +146,8 @@ let crossfade: { clip: EditorClip; lengths: CrossfadeLengths; timing: CrossfadeT
 const blend = new Float64Array(4);
 /** Where the last model's clip was, for the next one's of that name */
 let keptTime: { name: string; time: number } | null = null;
+/** The enter's model load (`startPreview`'s), which a link waits on */
+let entering: Promise<boolean> | null = null;
 /** Each shown model's picture, a blob URL, for the page's life */
 const thumbnails = new Map<string, string>();
 
@@ -629,6 +636,45 @@ export const _openInAnimationEditorAsync = async (opts: {
   return null;
 };
 
+// p383 V4
+/**
+ * Opens the view on a model with a clip held at a time: the entity windows' link from an animated
+ * instance. Outside the view they're picked before its enter, so the enter loads them.
+ * @returns null once they're on the stage, else why not (a clip not found: the model without it)
+ */
+export const _openInstanceInAnimationEditorAsync = async (opts: {
+  model: string;
+  clip: EditorClipRef | null;
+  time: number;
+}): Promise<string | null> => {
+  const { model: id, time } = opts;
+  if (!getModelData(id)) return `"${id}" isn't a model of the project's data`;
+  const found = opts.clip && findMatchingClip(getClipGroups(getData(), id), opts.clip);
+  const clip = found && { importId: found.importId, name: found.name };
+  let isShown: boolean;
+  if (getActiveViewId() === ANIMATION_EDITOR_VIEW_ID) {
+    isShown = await showEditorModel(id);
+    if (isShown && clip) isShown = await playEditorClip(clip, time);
+  } else {
+    if (state.modelId !== id) ui?.drawer.rebuild();
+    state.modelId = id;
+    if (clip) {
+      state.clip = clip;
+      // The enter's load plays it from there (`showEditorModel`)
+      keptTime = { name: clip.name, time };
+    }
+    persist();
+    if (!(await setActiveView(ANIMATION_EDITOR_VIEW_ID))) return 'the view did not open';
+    isShown = Boolean(await entering) && (!clip || playingClip?.name === clip.name);
+  }
+  if (!isShown)
+    return `"${getModelName(id)}" wasn't shown: ${failures.get(id) ?? 'another one was picked'}`;
+  // The instance's moment, held
+  transport.pause();
+  refreshUI();
+  return opts.clip && !clip ? `"${opts.clip.name}" isn't one of its clips here` : null;
+};
+
 /** Makes the preview and shows the model and clip kept */
 const startPreview = () => {
   preview = createAnimationPreview({
@@ -640,7 +686,7 @@ const startPreview = () => {
   playingClip = crossfade = null;
   const modelId = state.modelId ?? getDefaultModel(getAnimationModels(getData()))?.id;
   // Not awaited: the view shows the stage while the model loads
-  if (modelId) void showEditorModel(modelId);
+  entering = modelId ? showEditorModel(modelId) : null;
 };
 
 const onKeyDown = (e: KeyboardEvent) => ui?.bar.handleKey(e);
