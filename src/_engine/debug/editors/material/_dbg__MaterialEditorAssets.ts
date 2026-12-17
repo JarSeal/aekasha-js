@@ -14,7 +14,7 @@ import { loadMaterialLayersAsync } from '../../../kernel/assets/MaterialLayers';
 import { getAppData } from '../../../kernel/scene/AppData';
 import { getMaterialSwatch } from '../../../kernel/assets/debug/_dbg__MaterialSwatch';
 import type { MaterialAsset } from '../../../schemas/MaterialSchema';
-import type { MaterialSelectorEntry } from './_dbg__MaterialEditorSelector';
+import type { EditorSelectorEntry } from '../_dbg__EditorSelector';
 import {
   runMaterialEditorPreparerExits,
   runMaterialEditorPreparersAsync,
@@ -156,14 +156,20 @@ export const retagLoadedTextures = () => {
   runMaterialEditorPreparerExits();
 };
 
-export const getSelectorEntries = (): MaterialSelectorEntry[] =>
-  Object.values(getMaterialAssets()).map((asset) => ({
-    id: asset.id,
-    name: asset.debugData?.name || asset.id,
-    type: asset.type,
-    isTsl: 'tslFile' in asset && Boolean(asset.tslFile),
-    sourcePath: asset.__sourcePath,
-    description: asset.debugData?.description,
-    swatch: getMaterialSwatch(asset),
-    unavailableReason: getUnavailableReason(asset),
-  }));
+/** The selector's cards: each project material with its colour (else its texture set's average, else
+ * its type's initials), badged by its type (without its NodeMaterial suffix) and a TSL file. */
+export const getSelectorEntries = (): EditorSelectorEntry[] =>
+  Object.values(getMaterialAssets()).map((asset) => {
+    const type = asset.type.replace(/NODEMATERIAL$/, '');
+    const isTsl = 'tslFile' in asset && Boolean(asset.tslFile);
+    return {
+      id: asset.id,
+      name: asset.debugData?.name || asset.id,
+      initials: type.slice(0, 2),
+      swatch: getMaterialSwatch(asset),
+      badges: [{ label: type }, ...(isTsl ? [{ label: 'TSL', tone: 'info' as const }] : [])],
+      sourcePath: asset.__sourcePath,
+      description: asset.debugData?.description,
+      unavailableReason: getUnavailableReason(asset),
+    };
+  });

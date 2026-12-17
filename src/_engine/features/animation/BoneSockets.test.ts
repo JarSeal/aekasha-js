@@ -14,7 +14,12 @@ import {
   untrackBoneSocket,
 } from './AnimationSystem';
 import type { AnimationData } from './AnimationTypes';
-import { attachToBone, detachFromBone, listInstanceAttachments } from './BoneSockets';
+import {
+  attachToBone,
+  detachFromBone,
+  listInstanceAttachments,
+  resolveRigSockets,
+} from './BoneSockets';
 import {
   createGraphTestInstance,
   graphTestRuntime,
@@ -214,6 +219,26 @@ describe('attachToBone', () => {
     ]);
     expect(getBoneSocketList(world).entityIds).toEqual([]);
     world.deleteEntity(physical);
+  });
+});
+
+describe('resolveRigSockets', () => {
+  it("resolves the scene's rig, or the one given, leaving out what isn't in the rig", () => {
+    sceneRig.roles = { HIPS: 'hips' };
+    sceneRig.sockets = { belt: { role: 'HIPS' }, back: { role: 'SPINE_3' } };
+    expect(resolveRigSockets(instance).map(({ name }) => name)).toEqual(['belt']);
+    const given = resolveRigSockets(instance, {
+      roles: { SPINE_3: 'chest' },
+      sockets: {
+        back: { role: 'SPINE_3', position: { x: 0, y: 1, z: 0 } },
+        tail: { bone: 'tail' },
+      },
+    });
+    expect(given.map(({ name, bone }) => [name, instance.rig.names[bone]])).toEqual([
+      ['back', 'chest'],
+    ]);
+    expect(given[0].offset[13]).toBe(1);
+    expect(resolveRigSockets(instance, {})).toEqual([]);
   });
 });
 

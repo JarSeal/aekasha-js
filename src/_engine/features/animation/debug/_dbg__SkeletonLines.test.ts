@@ -3,12 +3,13 @@ import { expect, test, vi } from 'vitest';
 import { createArrayWriteTarget, LineWriter } from '../../lines/LineWriter';
 import { createAnimationPlayer } from '../AnimationPlayer';
 import type { AnimationData, AnimationRig } from '../AnimationTypes';
+import { resolveRigSockets } from '../BoneSockets';
 import { computeRigWorldMatrices } from '../RigMatrices';
 import {
   writeSkeletonSegments,
   writeSocketSegments,
   type SkeletonWriters,
-} from './_dbg__SkeletonOverlay';
+} from './_dbg__SkeletonLines';
 
 vi.mock(import('../graph/AnimGraphSceneData'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -107,7 +108,7 @@ test("a rig's sockets: a segment from the bone and their axis ticks, three times
   const data = createInstance();
   const { writers, segments } = createWriters();
   writeSkeletonSegments(data, root.elements, 0.05, writers);
-  writeSocketSegments(data, root.elements, 0.05, writers);
+  writeSocketSegments(data, resolveRigSockets(data), root.elements, 0.05, writers);
   // The grip 0.5 along the tip's x (the world's up), scaled 2: 1 m above the tip
   expect(segments('sockets')).toEqual([10, 3, 0, 10, 4, 0]);
   // After the nodes' ticks: 0.15 in the root's space, 0.3 in the world's

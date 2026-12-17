@@ -11,6 +11,7 @@ import {
   onEvent,
 } from '../../kernel/events/EventChannel';
 import type { EventChannel } from '../../kernel/events/EventTypes';
+import { getAnimationEventSink } from './AnimationEventSink';
 import type { ClipNotifyList } from './AnimationTypes';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the JSDoc's {@link} (TypeDoc resolves a name in scope)
 import type { getBoneWorldMatrix } from './AnimationPlayer';
@@ -52,7 +53,14 @@ export type AnimationNotifyEvent = {
   clip: string;
 };
 
-const lists = new Map<string, ClipNotifyList>();
+/**
+ * Clips' notify lists, by `importId\nname`.
+ * @internal
+ */
+export type ClipNotifyLists = Map<string, ClipNotifyList>;
+
+/** The page's: what every instance's clips tell, but those of a graph with a registry of its own */
+const pageLists: ClipNotifyLists = new Map();
 const notifyIds = new Map<string, number>();
 
 const EMPTY_TIMES = new Float64Array(0);
@@ -89,8 +97,13 @@ export const getAnimationNotifyId = (name: string) => {
  * The notify list of a clip, made empty on first use and kept: a playback holds it, so a later
  * registration reaches the clips already playing.
  * @internal
+ * @param lists the registry it's in (default the page's)
  */
-export const getClipNotifyList = (importId: string, clip: string): ClipNotifyList => {
+export const getClipNotifyList = (
+  importId: string,
+  clip: string,
+  lists: ClipNotifyLists = pageLists
+): ClipNotifyList => {
   const key = `${importId}\n${clip}`;
   let list = lists.get(key);
   if (!list) {
@@ -98,6 +111,19 @@ export const getClipNotifyList = (importId: string, clip: string): ClipNotifyLis
     lists.set(key, list);
   }
   return list;
+};
+
+/**
+ * Writes a clip's notifies into its list, in place of those there, sorted by time.
+ * @internal
+ */
+export const writeClipNotifyList = (list: ClipNotifyList, notifies: readonly ClipNotify[]) => {
+  const sorted = [...notifies].sort((a, b) => a.time - b.time);
+  list.times = Float64Array.from(sorted, ({ time }) => time);
+  list.minWeights = Float64Array.from(sorted, ({ minWeight }) => minWeight ?? 0);
+  list.names = sorted.map(({ name }) => name);
+  list.ids = Int32Array.from(sorted, ({ name }) => getAnimationNotifyId(name));
+  list.bones = sorted.map(({ bone }) => bone ?? null);
 };
 
 /**
@@ -122,13 +148,7 @@ export const registerClipNotifies = (
   clip: { importId: string; name: string },
   notifies: readonly ClipNotify[]
 ) => {
-  const sorted = [...notifies].sort((a, b) => a.time - b.time);
-  const list = getClipNotifyList(clip.importId, clip.name);
-  list.times = Float64Array.from(sorted, ({ time }) => time);
-  list.minWeights = Float64Array.from(sorted, ({ minWeight }) => minWeight ?? 0);
-  list.names = sorted.map(({ name }) => name);
-  list.ids = Int32Array.from(sorted, ({ name }) => getAnimationNotifyId(name));
-  list.bones = sorted.map(({ bone }) => bone ?? null);
+  writeClipNotifyList(getClipNotifyList(clip.importId, clip.name), notifies);
 };
 
 /** Removes a clip's notifies ({@link registerClipNotifies}). */
@@ -149,17 +169,21 @@ export const onAnimationNotify = (listener: (event: Readonly<AnimationNotifyEven
   onEvent(getNotifyChannel(), listener);
 
 /**
- * Whether anything listens to the notifies (the evaluator tests none otherwise).
+ * Whether anything takes the notifies, a sink (`AnimationEventSink.ts`) or a listener (the
+ * evaluator tests none otherwise).
  * @internal
  */
-export const hasAnimationNotifyListeners = () => hasEventListeners(getNotifyChannel());
+export const hasAnimationNotifyListeners = () =>
+  getAnimationEventSink() !== null || hasEventListeners(getNotifyChannel());
 
 /**
- * Tells the listeners of a notify.
+ * Tells the sink, else the listeners, of a notify.
  * @internal
  */
 export const emitAnimationNotify = (event: Readonly<AnimationNotifyEvent>) => {
-  emitEvent(getNotifyChannel(), event);
+  const sink = getAnimationEventSink();
+  if (sink) sink.notify(event);
+  else emitEvent(getNotifyChannel(), event);
 };
 
 /**

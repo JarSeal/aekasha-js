@@ -63,8 +63,8 @@ bubble to align the camera to an axis, or drag it to orbit.
 ## Views
 
 A view is what the whole canvas shows. The **Runtime** view is the game: the loaded scene and its
-debugger. Editor views, such as the material editor, take over the canvas with a scene, a camera
-and drawers of their own (see [Debug suite](hub:features/debug-suite#editor-views)).
+debugger. Editor views, the material and the animation editor, take over the canvas with a scene, a
+camera and drawers of their own (see [Debug suite](hub:features/debug-suite#editor-views)).
 
 - While an editor view is active, the game scene is suspended: no ECS stage runs, no scene
   looper, no physics step, and its time stands still. Physics resumes without catching up, so a

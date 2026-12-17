@@ -458,6 +458,20 @@ export type {
   TimeSeriesSeries,
   TimeSeriesThreshold,
 } from './data/graphs/TimeSeries';
+export { createTimeline } from './data/timeline/Timeline';
+export type {
+  Timeline,
+  TimelineChange,
+  TimelineEditAction,
+  TimelineItem,
+  TimelineItemRef,
+  TimelineItemsChange,
+  TimelineLane,
+  TimelineLaneShape,
+  TimelineProps,
+  TimelineRange,
+  TimelineUnits,
+} from './data/timeline/TimelineTypes';
 export { createStatTile } from './data/StatTile';
 export type { StatTile, StatTileProps } from './data/StatTile';
 export { createTable } from './data/Table';

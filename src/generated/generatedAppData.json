@@ -149009,7 +149009,7 @@
     },
     "humanoidCarry": {
       "name": "Humanoid carry (UAL)",
-      "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotion with setAnimationClipSet under the name 'carry', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotion with setAnimationClipSet under the name 'carry', once, when the character gets the item. The pick-up's grip where the hands take the item, the put-down's release where they leave it, so an app attaches it to the rig's socket (carryFrontR) and detaches it there; the same clip and notifies in both layers' slots. Edit this file, by hand or in the animation editor, and keep its MPFB copy in step: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
       "importId": "ualHumanoid",
       "clips": {
         "carryIdle": {
@@ -149074,7 +149074,7 @@
     },
     "humanoidCarryMpfb": {
       "name": "Humanoid carry (MPFB human)",
-      "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carry', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carry', once, when the character gets the item. The pick-up's grip where the hands take the item, the put-down's release where they leave it, so an app attaches it to the rig's socket (carryFrontR) and detaches it there; the same clip and notifies in both layers' slots. Edit it with humanoidCarry.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
       "importId": "mpfbHumanClips",
       "clips": {
         "carryIdle": {
@@ -149139,7 +149139,7 @@
     },
     "humanoidCarryOneHand": {
       "name": "Humanoid carry one hand (UAL)",
-      "description": "The humanoidLocomotion graph's clips for the CARRY_ONE_HAND stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotion with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips for the CARRY_ONE_HAND stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotion with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. The pick-up's grip where the hand takes the lantern, the put-down's release where it leaves it, so an app attaches it to the rig's socket (carryR) and detaches it there; the same clip and notifies in both layers' slots. Edit this file, by hand or in the animation editor, and keep its MPFB copy in step: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
       "importId": "ualHumanoid",
       "clips": {
         "carryOneHandIdle": "Idle_Lantern_Loop",
@@ -149201,7 +149201,7 @@
     },
     "humanoidCarryOneHandMpfb": {
       "name": "Humanoid carry one hand (MPFB human)",
-      "description": "The humanoidLocomotion graph's clips for the CARRY_ONE_HAND stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips for the CARRY_ONE_HAND stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. The pick-up's grip where the hand takes the lantern, the put-down's release where it leaves it, so an app attaches it to the rig's socket (carryR) and detaches it there; the same clip and notifies in both layers' slots. Edit it with humanoidCarryOneHand.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
       "importId": "mpfbHumanClips",
       "clips": {
         "carryOneHandIdle": "Idle_Lantern_Loop",
@@ -149263,7 +149263,7 @@
     },
     "humanoidLocomotion": {
       "name": "Humanoid locomotion (UAL)",
-      "description": "The humanoidLocomotion graph's clips from Quaternius' Universal Animation Library (ualHumanoid) and its gap clips, for the rigs on its skeleton (the Ækasha and UAL mannequins). Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips from Quaternius' Universal Animation Library (ualHumanoid) and its gap clips, for the rigs on its skeleton (the Ækasha and UAL mannequins). Each foot's plant is a sync marker and a footstep notify at the foot's role (footL, footR; minWeight 0.5), and each contact the span a foot is down from its plant (a loop's across its end where its end is before its start), found by devTools/animation/findSyncMarkers.ts --contacts and corrected by hand where it was wrong: the starts that found one plant (walkStartFwd, walkStart90R, walkStart180R, jogStartFwd) have their next foot added at their end, outside a contact, since a synced ONCE clip needs two markers; jogLeft's right foot settling at 0.6 s and jogStopR's left at 0.733 s aren't steps; roll's left foot at 0 is the landing it starts from, and slideExit's the feet sliding as it lies (no plant or contact); getUpFront (the right foot set under the body, then the left stepping up), getUpBack (the right foot's step as it stands; the left is drawn in, not lifted) and crouchRight (each foot's landing and lift where its speed crosses 0.4 m/s; the left is down on its toes 16-17 cm up) are by hand, each contact from its plant to the clip's end in the get-ups; crouchEnter's right foot lands on its toes at its end, not found; crouchExit's flat left foot at 0 isn't a step; crouchIdle has markers without notifies (crouchMove's centre: a cycle over its length, no footstep); the take-offs, the air, the slide's start and loop and the tumble have no plants or contacts (the take-offs' are before their startPhase, the others' feet are in the air or sliding), nor the 180° crouch turns, whose feet shuffle under 3 cm. The actions' notifies: interact's reach and take's take where the left hand is furthest ahead, interactLow's lid where it's lowest, throw's release where the throwing hand is ahead of the head at its highest; dance has none (the showcase registers Dance_Loop's in code). Edit this file, by hand or in the animation editor, and keep its MPFB copy in step: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
       "importId": "ualHumanoid",
       "clips": {
         "idle": {
@@ -152094,7 +152094,7 @@
     },
     "humanoidLocomotionMpfb": {
       "name": "Humanoid locomotion (MPFB human)",
-      "description": "The humanoidLocomotion graph's clips retargeted onto the MPFB human (mpfbHumanClips, mpfbHumanGapClips), the same slots and plants as humanoidLocomotion.clipSet.json. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips retargeted onto the MPFB human (mpfbHumanClips, mpfbHumanGapClips): the same slots, clips, plants and contacts as humanoidLocomotion.clipSet.json, whose description has their notes. findSyncMarkers.ts finds this copy's plants within two frames of the library's, whose times are kept: a frame off on walkLeft, walkRight's left foot, jogStart90L's and jogStart180L's first, jogStopL's second, jogPivotL's fourth, turn180L's last, getUpBack and crouchExit's right foot, two on crouchFwdLeft's left foot; jumpLand's touch-down 0.05 s off, and crouchTurn90R's left foot settling at 1 s (the library's down throughout). Edit it with humanoidLocomotion.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
       "importId": "mpfbHumanClips",
       "clips": {
         "idle": {
@@ -154925,7 +154925,7 @@
     },
     "humanoidPistol": {
       "name": "Humanoid pistol (UAL)",
-      "description": "The humanoidLocomotion graph's clips for the PISTOL stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', put on over humanoidLocomotion with setAnimationClipSet under the name 'pistol', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips for the PISTOL stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', put on over humanoidLocomotion with setAnimationClipSet under the name 'pistol', once, when the character gets the item. The draw's and the holster's grip where the hand takes and leaves the pistol (frame 10 of 31, 24 of 37 at 30 fps), so an app moves it between the rig's holsterR and weaponR sockets there; the shot's at the kick's start, the reload's magIn where the left hand is back at the pistol. The aim's poses are added against the neutral, the idle's first frame. Edit this file, by hand or in the animation editor, and keep its MPFB copy in step: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
       "importId": "ualHumanoid",
       "clips": {
         "pistolIdle": "Pistol_Idle_Loop",
@@ -154984,7 +154984,7 @@
     },
     "humanoidPistolMpfb": {
       "name": "Humanoid pistol (MPFB human)",
-      "description": "The humanoidLocomotion graph's clips for the PISTOL stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'pistol', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+      "description": "The humanoidLocomotion graph's clips for the PISTOL stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'pistol', once, when the character gets the item. The draw's and the holster's grip where the hand takes and leaves the pistol (frame 10 of 31, 24 of 37 at 30 fps), so an app moves it between the rig's holsterR and weaponR sockets there; the shot's at the kick's start, the reload's magIn where the left hand is back at the pistol. The aim's poses are added against the neutral, the idle's first frame. Edit it with humanoidPistol.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
       "importId": "mpfbHumanClips",
       "clips": {
         "pistolIdle": "Pistol_Idle_Loop",

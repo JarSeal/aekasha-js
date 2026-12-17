@@ -12,7 +12,6 @@
  *   every material (a material's clear doesn't reset them).
  */
 import {
-  lsGetItem,
   lsGetKeysWithPrefix,
   lsRemoveItem,
   lsSetItem,
@@ -23,7 +22,14 @@ import {
   type ViewCameraStore,
 } from '../_dbg__ViewCamera';
 import type { EditorDrawerState } from '../_dbg__EditorDrawer';
-import type { MaterialSelectorState } from './_dbg__MaterialEditorSelector';
+import type { EditorSelectorState } from '../_dbg__EditorSelector';
+import {
+  isPlainObject,
+  parseEditorDrawerState,
+  parseEditorSelectorState,
+  pickString,
+  readLSObject,
+} from '../_dbg__EditorUIState';
 import { SETUP_INPUTS } from './_dbg__MaterialEditorParams';
 import {
   DEFAULT_MATERIAL_EDITOR_SETTINGS,
@@ -41,7 +47,7 @@ export const MATERIAL_EDITOR_TABS_UI_LS_KEY = 'AEK_debugMatEditorTabsUI';
  * the view camera's own, in 'AEK_debugViewCams'). */
 export type MaterialEditorUIState = {
   selectedMaterialId: string | null;
-  selector: Partial<MaterialSelectorState>;
+  selector: Partial<EditorSelectorState>;
   drawer: Partial<EditorDrawerState>;
 };
 
@@ -82,19 +88,6 @@ export type MaterialEditorRecordPatch = {
   [K in keyof MaterialEditorRecord]?: MaterialEditorRecord[K] | undefined;
 };
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** An object from LocalStorage, or an empty one (a missing or broken value). */
-const readObject = (key: string) => {
-  try {
-    const value: unknown = lsGetItem(key, {});
-    return isPlainObject(value) ? value : {};
-  } catch {
-    return {};
-  }
-};
-
 /**
  * The LocalStorage key of a material's record.
  * @param materialId (string) a `*.material.json` id
@@ -109,7 +102,7 @@ export const getMaterialRecordKey = (materialId: string) =>
  * @returns ({@link MaterialEditorRecord})
  */
 export const readMaterialRecord = (materialId: string) =>
-  readObject(getMaterialRecordKey(materialId)) as MaterialEditorRecord;
+  readLSObject(getMaterialRecordKey(materialId)) as MaterialEditorRecord;
 
 /**
  * Merges a patch into a material's record and writes it; a record left empty is removed.
@@ -293,45 +286,17 @@ export const createMaterialCameraStore = (viewId: string): ViewCameraStore => {
   };
 };
 
-const pickBoolean = (value: unknown) => (typeof value === 'boolean' ? value : undefined);
-const pickString = (value: unknown) => (typeof value === 'string' ? value : undefined);
-const pickNumber = (value: unknown) =>
-  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-
-/** Drops the undefined values, so a state's own defaults apply to them. */
-const withoutUndefined = <T extends Record<string, unknown>>(obj: T) =>
-  Object.fromEntries(Object.entries(obj).filter(([, value]) => value !== undefined)) as Partial<T>;
-
 /**
  * Reads the editor's UI state; values of the wrong type (a hand-edited or older value) are left
  * out, so their defaults apply.
  * @returns ({@link MaterialEditorUIState})
  */
 export const readMaterialEditorUIState = (): MaterialEditorUIState => {
-  const saved = readObject(MATERIAL_EDITOR_UI_LS_KEY);
-  const selector = isPlainObject(saved.selector) ? saved.selector : {};
-  const drawer = isPlainObject(saved.drawer) ? saved.drawer : {};
-  const scrollPos: Record<string, number> = {};
-  if (isPlainObject(drawer.scrollPos)) {
-    for (const [tabId, value] of Object.entries(drawer.scrollPos)) {
-      const pos = pickNumber(value);
-      if (pos !== undefined) scrollPos[tabId] = pos;
-    }
-  }
+  const saved = readLSObject(MATERIAL_EDITOR_UI_LS_KEY);
   return {
     selectedMaterialId: pickString(saved.selectedMaterialId) ?? null,
-    selector: withoutUndefined({
-      isOpen: pickBoolean(selector.isOpen),
-      filterText: pickString(selector.filterText),
-      scrollTop: pickNumber(selector.scrollTop),
-      height: pickNumber(selector.height),
-    }),
-    drawer: withoutUndefined({
-      isOpen: pickBoolean(drawer.isOpen),
-      currentTabId: pickString(drawer.currentTabId),
-      scrollPos,
-      width: pickNumber(drawer.width),
-    }),
+    selector: parseEditorSelectorState(saved.selector),
+    drawer: parseEditorDrawerState(saved.drawer),
   };
 };
 

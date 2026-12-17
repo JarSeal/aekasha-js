@@ -1,8 +1,7 @@
-Status: draft | not-implemented (refined when p383 and p384 land)
+Status: draft | not-implemented (to refine: p383 and p384 are in)
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
-Blocked by: p383_animation-editor-view.md (the view)
-Related: _DONE_p384_animation-graph.md (the data it edits), `src/_engine/debug/CLAUDE.md` (create forms, save sources, undo), `src/_engine/ui/CLAUDE.md` (writing a component: the node graph), `src/_engine/debug/editors/CLAUDE.md` (the material editor's edit and undo model)
+Related: _DONE_p383_animation-editor-view.md (the view; its Phase 5 and 6 As built lists), _DONE_p384_animation-graph.md (the data it edits), `src/_engine/debug/CLAUDE.md` (create forms, save sources, undo), `src/_engine/ui/CLAUDE.md` (writing a component: the node graph), `src/_engine/debug/editors/CLAUDE.md` (the material editor's edit and undo model)
 
 # Animation Graph Editing
 
@@ -26,6 +25,11 @@ a save source.
   JSON.
 
 ## Phases (an outline)
+
+Before Phase 1, p383's two follow-ups that pay off here: the editor's notes moved into
+`features/animation/debug/editor/CLAUDE.md` (a nested file of its own), and the editor in the scene
+runner's `debugger` configuration (`openAnimationEditor`, each drawer tab shot), so this plan's
+changes to it are checked.
 
 1. The create forms and their `createForms.test.ts` examples; `SCENE_ID_LISTS` only if a scene lists
    one of the types.

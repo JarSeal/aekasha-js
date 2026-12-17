@@ -10,7 +10,7 @@ const TEST_BRIDGE_QUERY_PARAM = 'aekTest';
  * bridge's and the scene runner's.
  * @internal
  */
-export const TEST_BRIDGE_VERSION = 11;
+export const TEST_BRIDGE_VERSION = 12;
 
 /**
  * Key events the bridge dispatches right before fixed physics steps of the first scene's world
@@ -230,6 +230,14 @@ export type AekTestBridge = {
   openMaterialEditor: (opts: { material?: string }) => Promise<TestBridgeDebuggerRoot>;
   /** Goes back to the Runtime view */
   closeMaterialEditor: () => Promise<void>;
+  // p383 Phase 1
+  /** Enters the animation editor's view, shows `model` (an import's id; the kept one without) and
+   * plays `clip` (a name in one of the model's imports, its library loaded first), then marks its
+   * selector as root `animationSelector`; MISSING without the `animation()` feature, or when the
+   * model or the clip isn't there or fails */
+  openAnimationEditor: (opts: { model?: string; clip?: string }) => Promise<TestBridgeDebuggerRoot>;
+  /** Goes back to the Runtime view */
+  closeAnimationEditor: () => Promise<void>;
   /** Marks the on-screen stats panels' root as root `statsPanels`; MISSING when they aren't
    * shown (measuring off) */
   markStatsPanels: () => Promise<TestBridgeDebuggerRoot>;

@@ -1,4 +1,4 @@
-**Title:** `yarn verify:ui` fails two screenshots intermittently: `settingsMenu`'s flash and `itemDetails`' tooltip
+**Title:** `yarn verify:ui` fails three screenshots by timing: `settingsMenu`'s flash, `itemDetails`' tooltip and `timeSeries`' summary
 
 Status: open
 Category: Tooling (`yarn verify:ui`)
@@ -52,8 +52,18 @@ the slot with its own width, so a width measured before its content finished lay
 details' figures, a font) puts it a fraction off, and nothing moves it after the settle's two
 polls.
 
+## `timeSeries`: the shot races the summary's text
+
+Found 2026-12-17 (p383 Phase 2, WSL2's Chromium). "A long frame" in dark compact fails every run there
+(mean 0.06, 0.10 % of the pixels), because the local baseline is the wrong rendering: it says "max 11.3"
+beside a 30 ms spike. The time series writes its summary at most every 250 ms (`SUMMARY_MS`,
+`TimeSeries.ts`), so a shot right after the button's press shows the old figures; today's shows the new
+ones. Nothing is animating meanwhile, as with the flash.
+
 ## What it would take
 
+- **The summary:** the state's steps wait for the new text ("max 30.0") before the shot (a `UiCheckStep`
+  that expects a text, as the keyboard scripts have), then its four shots are recorded again.
 - **The flash:** the settle wait also waits until no element in the box or the HUD root has
   `data-flash`. A flash is transient by definition, and this fixes every field that flashes, not
   only this state. With that in, record `settingsMenu`'s four "Changed from outside" shots again.

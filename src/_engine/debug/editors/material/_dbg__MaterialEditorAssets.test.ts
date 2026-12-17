@@ -44,7 +44,11 @@ vi.mock(import('../../../kernel/scene/Scene'), async (importOriginal) => ({
     }) as never,
 }));
 
-import { getMaterialAssets, getMaterialBase } from './_dbg__MaterialEditorAssets';
+import {
+  getMaterialAssets,
+  getMaterialBase,
+  getSelectorEntries,
+} from './_dbg__MaterialEditorAssets';
 
 afterEach(() => {
   scene.id = 'sceneA';
@@ -75,5 +79,23 @@ describe('getMaterialBase', () => {
 
   it('is undefined for a material the project has not', () => {
     expect(getMaterialBase('missing')).toBeUndefined();
+  });
+});
+
+describe('getSelectorEntries', () => {
+  it("is a card per material: its colour, else its type's initials, and its type's badges", () => {
+    const [glow, plain] = getSelectorEntries();
+    expect(glow).toMatchObject({
+      id: 'glow',
+      name: 'Glow',
+      initials: 'ST',
+      badges: [{ label: 'STANDARD' }, { label: 'TSL', tone: 'info' }],
+      sourcePath: 'src/app/materials/glow.material.json',
+    });
+    expect(plain).toMatchObject({
+      name: 'plain',
+      swatch: '#00ff00',
+      badges: [{ label: 'STANDARDMATERIAL' }],
+    });
   });
 });

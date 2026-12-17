@@ -42,6 +42,7 @@ import { LAYOUT_DEMOS } from './_library/layout';
 import { getKitRoot } from './_kitRoot';
 import { kitRoots, type Demo } from './_library/page';
 import { STRESS_DEMOS } from './_library/stress';
+import { TIMELINE_DEMOS } from './_library/timeline';
 
 const DEMOS: Record<string, Demo> = {
   ...CORE_DEMOS,
@@ -54,6 +55,7 @@ const DEMOS: Record<string, Demo> = {
   ...CONTAINERS_DEMOS,
   ...DATA_DEMOS,
   ...GRAPHS_DEMOS,
+  ...TIMELINE_DEMOS,
   ...GAME_DEMOS,
   ...GAME_TEXT_DEMOS,
   ...GAME_MENUS_DEMOS,

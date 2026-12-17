@@ -29,6 +29,7 @@ import { GRAPHS_CHECKS } from './_library/graphsChecks';
 import { LAYOUT_CHECKS } from './_library/layoutChecks';
 import { OVERLAYS_CHECKS } from './_library/overlaysChecks';
 import { PALETTE_CHECKS } from './_library/paletteChecks';
+import { TIMELINE_CHECKS } from './_library/timelineChecks';
 
 /** A step that opens a state: a Hub button in the demo box by its text, an element in the HUD
  * root, or a kit element drawn in the box */
@@ -122,6 +123,7 @@ export const UI_DEMO_CHECKS: Record<string, UiDemoChecks> = {
   ...CONTAINERS_CHECKS,
   ...DATA_CHECKS,
   ...GRAPHS_CHECKS,
+  ...TIMELINE_CHECKS,
   ...GAME_CHECKS,
   ...GAME_TEXT_CHECKS,
   ...GAME_MENUS_CHECKS,

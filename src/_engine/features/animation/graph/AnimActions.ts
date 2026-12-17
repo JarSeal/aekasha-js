@@ -11,6 +11,7 @@
 // either way.
 import { emitEvent, getEventChannel, hasEventListeners } from '../../../kernel/events/EventChannel';
 import type { EventChannel } from '../../../kernel/events/EventTypes';
+import { getAnimationEventSink } from '../AnimationEventSink';
 import type { AnimationActionEvent } from '../AnimationTypes';
 import { LAYER_VALUE, type AnimGraphInstance, type AnimLayerInstance } from './AnimGraphSeam';
 import { SYNC_NUMBER, syncNumbers } from './SyncGroups';
@@ -32,7 +33,8 @@ const queuedActions: string[] = [];
 const queuedLayers: string[] = [];
 const queuedStates: string[] = [];
 let queuedCount = 0;
-/** Whether the channel was heard when the frame began: the queue is filled only then */
+/** Whether the channel was heard (or a sink set) when the frame began: the queue is filled only
+ * then */
 let isHeard = false;
 const event: AnimationActionEvent = {
   type: 'START',
@@ -63,17 +65,19 @@ const queueAction = (
  * @internal
  */
 export const beginActionFrame = () => {
-  isHeard = hasEventListeners(getActionChannel());
+  isHeard = getAnimationEventSink() !== null || hasEventListeners(getActionChannel());
 };
 
 /**
- * Tells the frame's queued action events, in their order.
+ * Tells the sink (`AnimationEventSink.ts`), else the channel, the frame's queued action events, in
+ * their order.
  * @internal
  */
 export const emitActionEvents = () => {
   if (!queuedCount) return;
   const count = queuedCount;
   queuedCount = 0;
+  const sink = getAnimationEventSink();
   const actionChannel = getActionChannel();
   for (let i = 0; i < count; i++) {
     event.type = TYPES[queuedTypes[i]];
@@ -81,7 +85,8 @@ export const emitActionEvents = () => {
     event.action = queuedActions[i];
     event.layer = queuedLayers[i];
     event.state = queuedStates[i];
-    emitEvent(actionChannel, event);
+    if (sink) sink.action(event);
+    else emitEvent(actionChannel, event);
   }
 };
 

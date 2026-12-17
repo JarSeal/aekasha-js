@@ -1,0 +1,446 @@
+// The animation editor's HUD (p383; on the tokens, unlayered, as the debugger's other stylesheets)
+// the joints' names, its transport, its Clips and Skeleton tabs. The selector's styles are debug/editors/EditorSelector.module.scss'.
+
+// A direct child of the HUD root (with KEEP_IN_VIEWS_CLASS), shown only while the animation editor
+// view is active (Views.ts' `aekView_<id>` body class)
+.hud {
+  display: none;
+
+  :global(body.aekView_animationEditor) & {
+    display: block;
+  }
+}
+
+// The debug toaster's toasts above the selector and below the right drawer, as in the material
+// editor
+:global(body.aekView_animationEditor .aekToaster) {
+  z-index: 10150;
+}
+
+// p383 Phase 3: the transport, over the selector's cards in the bottom drawer
+.transport {
+  --aek-timeline-max-height: 30vh;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--aek-space-3);
+  padding: var(--aek-space-3) var(--aek-space-4);
+  border-bottom: 1px solid var(--aek-border);
+
+  &[data-empty] > :not(.transportEmpty) {
+    display: none;
+  }
+
+  // An animation graph runs: no time to show, no loop mode, travel or clip set
+  &[data-graph] > :not(.transportBar),
+  &[data-graph] .clipOnly {
+    display: none;
+  }
+}
+
+.transportEmpty {
+  display: none;
+  margin: 0;
+  color: var(--aek-text-muted);
+
+  .transport[data-empty] > & {
+    display: block;
+  }
+}
+
+.transportBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--aek-space-2) var(--aek-space-4);
+}
+
+// Its icon is the action's: play, and pause while the clip plays
+.pauseIcon,
+.play[data-playing='true'] .playIcon {
+  display: none;
+}
+
+.play[data-playing='true'] .pauseIcon {
+  display: contents;
+}
+
+// Its label beside its control, as the buttons are: one line
+.speed {
+  flex: 0 1 calc(var(--aek-space-7) * 9);
+  flex-direction: row;
+  align-items: center;
+  gap: var(--aek-space-3);
+
+  :global(.aekField__control) {
+    flex: 1;
+  }
+}
+
+// Its label beside its select: the clip set whose metadata the lanes show
+.clipSet {
+  flex: 0 1 calc(var(--aek-space-7) * 8);
+  flex-direction: row;
+  align-items: center;
+  gap: var(--aek-space-3);
+
+  &[hidden] {
+    display: none;
+  }
+
+  :global(.aekField__control) {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.transportClip {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--aek-text-muted);
+  font-family: var(--aek-font-mono);
+  font-size: var(--aek-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// p383 Phase 3: the clip's curves under the timeline, in the timeline's columns: its label column
+// and the time 24 px in from both ends, so a time is where the timeline draws it. A row per thing
+// followed (the root, each foot), the playhead across them all
+.curves {
+  --_label: var(--aek-timeline-label-width, calc(var(--aek-base) * 112 / 14));
+
+  display: grid;
+  grid-template-columns: var(--_label) minmax(0, 1fr);
+  // At least that tall, else as tall as its label (the compact density's space is smaller than
+  // its three lines)
+  grid-auto-rows: minmax(calc(var(--aek-space-7) * 1.5), auto);
+  border: 1px solid var(--aek-border);
+  border-radius: var(--aek-radius-sm);
+  background-color: var(--aek-surface);
+  font-size: var(--aek-font-size-xs);
+  line-height: 1.25;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.curvesRows {
+  display: contents;
+}
+
+.curvesLabel {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 var(--aek-space-2);
+  border-right: 1px solid var(--aek-border);
+  font-family: var(--aek-font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  // A line between rows
+  &:not(:first-child) {
+    border-top: 1px solid var(--aek-border);
+  }
+}
+
+.curvesName {
+  flex-shrink: 0;
+  overflow: hidden;
+  // Room for an underscore under the clipped box
+  line-height: 1.4;
+  color: var(--aek-text-muted);
+  font-family: var(--aek-font-sans);
+  text-overflow: ellipsis;
+}
+
+// A swatch before each value, its line's colour
+.curvesValue {
+  flex-shrink: 0;
+}
+
+.curvesValue::before {
+  content: '';
+  display: inline-block;
+  width: 0.8em;
+  height: 0.2em;
+  margin-right: 0.4em;
+  vertical-align: middle;
+  background-color: var(--_line);
+}
+
+.curvesPlot {
+  grid-column: 2;
+  position: relative;
+  margin: 0 24px;
+
+  &:not(:nth-child(2)) {
+    box-shadow: 0 -1px 0 var(--aek-border);
+  }
+
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+}
+
+.curvesLine {
+  fill: none;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.curvesBand {
+  fill: color-mix(in srgb, var(--aek-chart-3) 18%, transparent);
+}
+
+.curvesZero {
+  stroke: var(--aek-border);
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.curvesHeadLayer {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1 / span var(--_rows, 1);
+  margin: 0 24px;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.curvesHead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background-color: var(--aek-accent);
+}
+
+.curvesEmpty {
+  grid-column: 1 / -1;
+  align-self: center;
+  margin: 0 var(--aek-space-3);
+  color: var(--aek-text-muted);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+// p383 Phase 3: a joint's ring on the stage with the bone's name, over the canvas: on a plate of its
+// own, since the stage shows through
+.boneMarker {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  color: var(--aek-text);
+  font-family: var(--aek-font-mono);
+  font-size: var(--aek-font-size-xs);
+  pointer-events: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: -6px;
+    box-sizing: border-box;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--aek-text);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--aek-surface);
+  }
+
+  &[data-kind='selected']::before {
+    background: var(--aek-accent);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.boneName {
+  position: absolute;
+  top: calc(var(--aek-space-7) * -0.5);
+  left: var(--aek-space-5);
+  padding: var(--aek-space-1) var(--aek-space-3);
+  border-radius: var(--aek-radius-sm);
+  background: var(--aek-surface);
+  white-space: nowrap;
+}
+
+.bones {
+  --aek-tree-max-height: 40vh;
+}
+
+.clips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aek-space-4);
+}
+
+// Its label is visually hidden and its clear button empties it: the head row takes no room
+.search {
+  gap: 0;
+
+  :global(.aekField__head) {
+    min-height: 0;
+  }
+
+  :global(.aekField__reset) {
+    display: none;
+  }
+}
+
+// What the editor is doing: loading a clip's library, a failed model
+.status {
+  margin: 0;
+  color: var(--aek-text-muted);
+  font-size: var(--aek-font-size-sm);
+
+  &:empty {
+    display: none;
+  }
+}
+
+// p383 Phase 5: the Graph tab's clip sets
+.sandboxSets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aek-space-3);
+  margin-block: var(--aek-space-4);
+}
+
+// A row of the Clips tab: the name and its figures, the clip sets under them
+.clip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--aek-space-1) var(--aek-space-3);
+  width: 100%;
+  min-width: 0;
+}
+
+.clipName {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.clipFigures {
+  color: var(--aek-text-muted);
+  font-size: var(--aek-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clipSets {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: var(--aek-space-2);
+  font-size: var(--aek-font-size-xs);
+}
+
+// p383 Phase 5: a field under its label, across both of the property grid's columns
+.wideField {
+  // Over the columns' separator, whose drag would take the pad's
+  position: relative;
+  z-index: 1;
+
+  > :global(.aekField__control) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  > :global(.aekField__message) {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+}
+
+// A blend space on the kit's 2D pad, its triangles and points under the pad's own point. The graph
+// moves it ten times a second while it runs: no flash
+.blendSpace {
+  --aek-field-flash-color: var(--aek-surface);
+
+  :global(.aekPad2D__pad) {
+    width: min(100%, calc(var(--aek-space-7) * 10));
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  // The way from 0 says nothing here
+  :global(.aekPad2D__line) {
+    display: none;
+  }
+}
+
+.blendFigure {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+
+  polygon {
+    fill: transparent;
+    stroke: var(--aek-border-control);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+
+    &[data-active] {
+      fill: color-mix(in srgb, var(--aek-chart-4) 25%, transparent);
+    }
+  }
+
+  circle {
+    fill: var(--aek-text-muted);
+
+    &[data-active] {
+      fill: var(--aek-chart-4);
+    }
+  }
+}
+
+// What the mask's colours are, as they're on the skeleton
+.maskLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aek-space-2) var(--aek-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--aek-text-muted);
+  font-size: var(--aek-font-size-xs);
+  font-variant-numeric: tabular-nums;
+
+  &:empty {
+    display: none;
+  }
+
+  li::before {
+    content: '';
+    display: inline-block;
+    width: 1em;
+    height: 0.6em;
+    margin-right: 0.5em;
+    border-radius: var(--aek-radius-sm);
+    background-color: var(--_mask);
+  }
+}

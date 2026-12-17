@@ -202,4 +202,43 @@ describe('the Transition table', () => {
     expect(toneOf('2')).toBeNull();
     expect(toneOf('3')).toBe('muted');
   });
+
+  test("follows its instance's graph: another one's layers and rows, the layer kept by its name", async () => {
+    const other = defineAnimGraph({
+      facts: { a: { type: 'NUMBER' }, b: { type: 'NUMBER' }, c: { type: 'NUMBER' } },
+      layers: [
+        { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'idle' } }] },
+        {
+          name: 'upper',
+          entry: 'off',
+          mask: 'all',
+          states: [
+            { name: 'off', motion: { slot: 'idle' } },
+            { name: 'wave', motion: { slot: 'wave' } },
+          ],
+          transitions: [{ from: 'off', to: 'wave', when: 'a + b * c > 1', duration: 0 }],
+        },
+      ],
+      masks: { all: [{ bone: data.rig.names[0], weight: 1 }] },
+    });
+    await attach();
+    vi.useFakeTimers();
+    const root = _createAnimGraphTableWindowContent({ entityId });
+    built.push(root);
+    document.body.append(root.elem);
+    expect(root.elem.querySelectorAll('input[type="radio"]')).toHaveLength(0);
+
+    const set = () => setAnimationGraphAsync(entityId, other, { clips: GRAPH_TEST_CLIPS });
+    expect(await set()).toBe(true);
+    vi.advanceTimersByTime(200);
+    const radios = [...root.elem.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    expect(radios).toHaveLength(2);
+    radios[1].click();
+    expect(root.elem.querySelectorAll('tbody tr')).toHaveLength(1);
+    // Started again
+    expect(await set()).toBe(true);
+    vi.advanceTimersByTime(200);
+    expect(root.elem.querySelector('caption')?.textContent).toContain('upper');
+    expect(root.elem.querySelector('tr[data-key="0"]')?.textContent).toContain('a + b * c > 1');
+  });
 });

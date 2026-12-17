@@ -8,7 +8,8 @@
 // `animation.notify`), or the clip player's clips. Its rows read the view
 // (`_dbg__AnimationSectionView.ts`) the window's update fills, so a frozen window keeps its moment;
 // the controls act on the instance (G21: they outlive the window, and the Animation tab's row
-// shows them).
+// shows them). The animation editor mounts it too, on its sandbox's instance
+// (`AnimationSectionOptions`, p383 V8).
 import type {
   EntityWindowSection,
   EntityWindowSectionContext,
@@ -25,7 +26,7 @@ import type {
   PropertyGridItem,
 } from '../../../ui/forms/PropertyGridItems';
 import { createEventRecorder } from '../../../kernel/events/debug/_dbg__EventRecorder';
-import type { EventRecord } from '../../../kernel/events/debug/_dbg__EventRecorder';
+import type { EventRecord, EventRecorder } from '../../../kernel/events/debug/_dbg__EventRecorder';
 import { readStatsClock } from '../../../utils/StatsClock';
 import { pauseAnimation, resumeAnimation } from '../AnimationPlayer';
 import type { AnimationData } from '../AnimationTypes';
@@ -390,33 +391,56 @@ const getGraphName = (view: AnimationView) => {
   return def.name ?? def.id ?? '(defined in code)';
 };
 
-/** The last notifies the section shows */
-const SHOWN_NOTIFIES = 8;
+/**
+ * The last notifies and action events the section shows.
+ * @internal
+ */
+export const SHOWN_EVENTS = 8;
 
-const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSectionHandle => {
+/** An entity's last events on a channel, for as long as a section shows them */
+type SectionRecorder = Pick<EventRecorder, 'getRecords' | 'dispose'>;
+
+// p383 V8
+/**
+ * What a host other than an entity window builds the section with: one whose instance is in a world
+ * of its own, its events kept from the channels.
+ * @internal
+ */
+export type AnimationSectionOptions = {
+  /** Leaves out the pause, the speed, the step, the reset and the skeleton: the host has its own */
+  isPlaybackHidden?: boolean;
+  /** Where the last notifies and action events come from (default: the channels, the entity's) */
+  createRecorder?: (channel: 'animation.notify' | 'animation.action') => SectionRecorder;
+  /** Opens the Transition table (default: the instance's window) */
+  openTable?: () => void;
+};
+
+/**
+ * Builds the section's rows for an instance.
+ * @internal
+ */
+export const buildAnimationSection = (
+  ctx: EntityWindowSectionContext,
+  options: AnimationSectionOptions = {}
+): EntityWindowSectionHandle => {
   const { world, entityId } = ctx;
+  const createRecorder =
+    options.createRecorder ??
+    ((channel) => createEventRecorder({ capacity: SHOWN_EVENTS, channels: [channel], entityId }));
   const data = world.getComponent(entityId, ComponentType.ANIMATION)!;
   const view = createAnimationView(data);
   // The entity's own listener (E6: not tried on every instance's notifies) while the section lives
-  const notifies = createEventRecorder({
-    capacity: SHOWN_NOTIFIES,
-    channels: ['animation.notify'],
-    entityId,
-  });
+  const notifies = createRecorder('animation.notify');
   /** The notifies as the last update read them, and when: a frozen window keeps its moment */
   let shownNotifies: EventRecord[] = [];
   let shownAt = 0;
   // The entity's action events, while the section lives (p386 U19)
-  const actionEvents = createEventRecorder({
-    capacity: SHOWN_NOTIFIES,
-    channels: ['animation.action'],
-    entityId,
-  });
+  const actionEvents = createRecorder('animation.action');
   let shownActions: EventRecord[] = [];
   /** The attachments as the last update read them */
   let shownAttachments: { name: string; socket: string; bone: number }[] = [];
   const disposers: (() => void)[] = [notifies.dispose, actionEvents.dispose];
-  const items: PropertyGridItem[] = [...getPlaybackItems(ctx, data, view)];
+  const items = options.isPlaybackHidden ? [] : getPlaybackItems(ctx, data, view);
   if (view.graph) {
     const graph = view.graph;
     items.push(
@@ -427,7 +451,10 @@ const buildAnimationSection = (ctx: EntityWindowSectionContext): EntityWindowSec
       {
         type: 'button',
         title: 'Transition table…',
-        onClick: () => toggleAnimGraphTableWindow(entityId, getGraphName(view)),
+        onClick: () =>
+          options.openTable
+            ? options.openTable()
+            : toggleAnimGraphTableWindow(entityId, getGraphName(view)),
       },
       ...view.layers.map((_, l) => getLayerFolder(ctx, data, view, l, disposers)),
       ...(graph.graph.actions.length
@@ -503,5 +530,5 @@ export const animationSection: EntityWindowSection = {
   title: 'Animation',
   order: 10,
   appliesTo: (world, entityId) => world.hasComponent(entityId, ComponentType.ANIMATION),
-  build: buildAnimationSection,
+  build: (ctx) => buildAnimationSection(ctx),
 };

@@ -69,6 +69,7 @@ export const DATA_CHECKS: Record<string, UiDemoChecks> = {
           { press: 'r' },
           { press: 'o' },
           { expectText: COUNT('Objects'), text: '2 of 12' },
+          { expectStyle: ROW('Objects', 'sun'), name: 'display', value: 'none' },
           { expectText: `${ROW('Objects', 'rock')} .aekList__title mark`, text: 'Ro' },
           { expectText: `${ROW('Objects', 'player')} .aekList__suffix mark`, text: 'ro' },
           { press: 'ArrowDown' },
@@ -82,6 +83,7 @@ export const DATA_CHECKS: Record<string, UiDemoChecks> = {
           { press: 'Escape' },
           { expectValue: SEARCH('Objects'), value: '' },
           { expectText: COUNT('Objects'), text: '12' },
+          { expectStyle: ROW('Objects', 'sun'), name: 'display', value: 'flex' },
         ],
       },
       {

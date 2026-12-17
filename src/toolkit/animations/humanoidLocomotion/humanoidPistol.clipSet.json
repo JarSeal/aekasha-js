@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.schemas/clipSet.schema.json",
   "name": "Humanoid pistol (UAL)",
-  "description": "The humanoidLocomotion graph's clips for the PISTOL stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', put on over humanoidLocomotion with setAnimationClipSet under the name 'pistol', once, when the character gets the item. Written by devTools/animation/buildHumanoidLocomotion.ts: change its table, not this file.",
+  "description": "The humanoidLocomotion graph's clips for the PISTOL stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', put on over humanoidLocomotion with setAnimationClipSet under the name 'pistol', once, when the character gets the item. The draw's and the holster's grip where the hand takes and leaves the pistol (frame 10 of 31, 24 of 37 at 30 fps), so an app moves it between the rig's holsterR and weaponR sockets there; the shot's at the kick's start, the reload's magIn where the left hand is back at the pistol. The aim's poses are added against the neutral, the idle's first frame. Edit this file, by hand or in the animation editor, and keep its MPFB copy in step: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
   "importId": "ualHumanoid",
   "clips": {
     "pistolIdle": "Pistol_Idle_Loop",

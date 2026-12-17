@@ -1,5 +1,5 @@
 // The test bridge's debugger methods (p806 D14): what the scene runner's `debugger` configuration
-// drives the drawer, the profiler window, the debug windows, the material editor and the stats
+// drives the drawer, the profiler window, the debug windows, the editor views and the stats
 // panels through. It names things by tab id, list row and control name, never by the debugger's
 // classes, so its scripts outlive the port from Tweakpane to the UI kit. Debug env only (the drawer and the profiler are lazy imports: the
 // bridge also loads in prod test mode, where neither may exist).
@@ -53,6 +53,8 @@ const missing = (reason: string) => ({ status: 'MISSING' as const, reason });
 const loadDrawer = () => import('./_dbg__DebuggerGUI');
 const loadProfiler = () => import('./profiler/_dbg__Profiler');
 const loadMaterialEditor = () => import('./editors/material/_dbg__MaterialEditor');
+const loadAnimationEditor = () =>
+  import('../features/animation/debug/editor/_dbg__AnimationEditor');
 const loadStatsPanels = () => import('./_dbg__StatsPanels');
 
 /** Marks `element` as `root`, the only element with that mark */
@@ -210,7 +212,24 @@ const openMaterialEditor: AekTestBridge['openMaterialEditor'] = async ({ materia
   return { status: 'OPEN', root: 'materialSelector', title: material ?? 'none' };
 };
 
-const closeMaterialEditor: AekTestBridge['closeMaterialEditor'] = async () => {
+const openAnimationEditor: AekTestBridge['openAnimationEditor'] = async ({ model, clip }) => {
+  if (!IS_DEBUG_ENV) return missing('the debugger runs in the debug env only');
+  const editor = await loadAnimationEditor();
+  // False without the animation() feature, whose debug hook registers the view
+  if (!(await setActiveView(editor.ANIMATION_EDITOR_VIEW_ID))) {
+    return missing('the animation editor view did not open');
+  }
+  const problem = await editor._openInAnimationEditorAsync({ model, clip });
+  if (problem) return missing(problem);
+  await afterTwoFrames();
+  const { selectorElement, modelId } = editor._getAnimationEditorTestInfo();
+  if (!selectorElement) return missing("the animation editor's selector is missing");
+  markRoot(selectorElement, 'animationSelector');
+  return { status: 'OPEN', root: 'animationSelector', title: modelId ?? 'none' };
+};
+
+/** Both editors' close */
+const closeEditorView = async () => {
   await setActiveView(RUNTIME_VIEW_ID);
   await afterTwoFrames();
 };
@@ -289,6 +308,8 @@ export const testBridgeDebugger = {
   markDebuggerWindows,
   closeDebuggerWindows,
   openMaterialEditor,
-  closeMaterialEditor,
+  closeMaterialEditor: closeEditorView,
+  openAnimationEditor,
+  closeAnimationEditor: closeEditorView,
   markStatsPanels,
 } satisfies Partial<AekTestBridge>;

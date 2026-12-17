@@ -4,6 +4,7 @@ import type { TextureMapKeys } from '../Material';
 import type { TexOpts } from '../Texture';
 import type { MeshProps } from '../../mesh/Mesh';
 import type { CoreEntityOpts } from '../../../schemas/_HelperSchemas';
+import type { ECSWorld } from '../../ecs/ECS';
 import type { GeneratedAssetUrls } from '../AssetUrl';
 import type { LodChainOptions } from '../../../features/lod/LodChainOptions';
 import type { MeshMergeDef } from '../../../features/merging/MergeTypes';
@@ -224,6 +225,9 @@ export type SpawnImportedParams = {
    * headless physics entities. Spawning one import twice needs a different appId for stable
    * ids. */
   entityOpts?: CoreEntityOpts;
+  /** The world the entities are made in (default: the default world). Physics moves
+   * the default world's entities only: elsewhere, leave the nodes' bodies out with `group`. */
+  world?: ECSWorld;
 };
 
 /** The entities `spawnImportedAsset` created, by the role they have. */

@@ -90,6 +90,7 @@
     },
     "src/_engine/debug/DefaultDebugKeyBindings.ts": {
       "APP_DEBUG_KEYS_ACTION_MAP_ID": "Variable",
+      "createEditorViewDebugKeys": "Function",
       "DEBUG_KEYS_ACTION_MAP_ID_PREFIX": "Variable",
       "DebugKeyBindingConfig": "TypeAlias",
       "DebugKeyBindingsConfig": "TypeAlias",
@@ -370,6 +371,11 @@
       "writePresentation": "Function",
       "writePresentationTransform": "Function"
     },
+    "src/_engine/features/animation/AnimationEventSink.ts": {
+      "AnimationEventSink": "TypeAlias",
+      "getAnimationEventSink": "Function",
+      "runWithAnimationEventSink": "Function"
+    },
     "src/_engine/features/animation/AnimationFeature.ts": {
       "animation": "Function",
       "animationImportExtension": "Variable"
@@ -390,6 +396,7 @@
     "src/_engine/features/animation/AnimationNotifies.ts": {
       "AnimationNotifyEvent": "TypeAlias",
       "ClipNotify": "TypeAlias",
+      "ClipNotifyLists": "TypeAlias",
       "emitAnimationNotify": "Function",
       "getAnimationNotifyId": "Function",
       "getClipNotifyList": "Function",
@@ -398,7 +405,8 @@
       "NOTIFY_SPAN": "Variable",
       "onAnimationNotify": "Function",
       "registerClipNotifies": "Function",
-      "unregisterClipNotifies": "Function"
+      "unregisterClipNotifies": "Function",
+      "writeClipNotifyList": "Function"
     },
     "src/_engine/features/animation/AnimationPlayer.ts": {
       "createAnimationPlayer": "Function",
@@ -588,6 +596,7 @@
       "getAnimTilt": "Function",
       "getAnimYawDrift": "Function",
       "getSceneAnimGraph": "Function",
+      "loadAnimGraphRuntimeAsync": "Function",
       "requestAnimationAction": "Function",
       "RequestAnimationActionOptions": "TypeAlias",
       "setAnimationClipSet": "Function",
@@ -726,6 +735,8 @@
     },
     "src/_engine/features/animation/graph/ClipSets.ts": {
       "clearClipSetMetadata": "Function",
+      "ClipMetadataRegistry": "TypeAlias",
+      "createClipMetadata": "Function",
       "drawVariant": "Function",
       "getClipContacts": "Function",
       "getClipMarkers": "Function",
@@ -734,12 +745,14 @@
       "getSlotPlaybacks": "Function",
       "isSameSlot": "Function",
       "NamedClipSet": "TypeAlias",
+      "pageClipMetadata": "Variable",
       "PlaybackBuild": "TypeAlias",
       "PlaybackCache": "TypeAlias",
       "registerClipSetMetadata": "Function",
       "resolveClipSlots": "Function",
       "ResolvedClip": "TypeAlias",
-      "ResolvedSlot": "TypeAlias"
+      "ResolvedSlot": "TypeAlias",
+      "writePlaybackMetadata": "Function"
     },
     "src/_engine/features/animation/graph/DistanceMatch.ts": {
       "advanceDistanceMatches": "Function",
@@ -750,7 +763,8 @@
     "src/_engine/features/animation/graph/FootModifiers.ts": {
       "applyFootIk": "Function",
       "applyFootLock": "Function",
-      "createFootModifierState": "Function"
+      "createFootModifierState": "Function",
+      "LOCK": "Variable"
     },
     "src/_engine/features/animation/graph/Inertialization.ts": {
       "applyInertialization": "Function",
@@ -4033,6 +4047,7 @@
       "getAssetOwners": "Function",
       "getAssetOwnerScope": "Function",
       "getCellOwnerKey": "Function",
+      "getViewOwnerKey": "Function",
       "isSceneOwnerKey": "Function",
       "recordAssetOwner": "Function",
       "releaseAssetOwners": "Function",
@@ -4109,6 +4124,7 @@
       "decGeometryRef": "Function",
       "deleteGeometry": "Function",
       "doesGeoExist": "Function",
+      "dropGeometryRef": "Function",
       "GeoBaseProps": "TypeAlias",
       "GeoDebugData": "TypeAlias",
       "GeometryDeleteListener": "TypeAlias",
@@ -4268,6 +4284,7 @@
       "deleteMaterial": "Function",
       "deleteTexturesFromMaterial": "Function",
       "doesMatExist": "Function",
+      "dropMaterialRef": "Function",
       "getKeptTextures": "Function",
       "getMaterial": "Function",
       "getMaterialMapTexture": "Function",
@@ -4336,6 +4353,7 @@
       "countReleasedAssets": "Function",
       "releaseCellOwnedAssets": "Function",
       "ReleasedAssets": "TypeAlias",
+      "releaseOwnerKeyAssets": "Function",
       "releaseSceneOwnedAssets": "Function",
       "setSceneImportRelease": "Function"
     },
@@ -5877,7 +5895,8 @@
       "formatTick": "Function",
       "getNiceCeiling": "Function",
       "getNiceStep": "Function",
-      "getNiceTicks": "Function"
+      "getNiceTicks": "Function",
+      "getStepDecimals": "Function"
     },
     "src/_engine/ui/data/graphs/Donut.ts": {
       "createDonut": "Function",
@@ -5988,6 +6007,67 @@
       "TableProps": "TypeAlias",
       "TableSort": "TypeAlias",
       "TableTone": "TypeAlias"
+    },
+    "src/_engine/ui/data/timeline/Timeline.ts": {
+      "createTimeline": "Function"
+    },
+    "src/_engine/ui/data/timeline/TimelineLaneEdit.ts": {
+      "createTimelineLaneEdit": "Function",
+      "TimelineLaneEditHost": "TypeAlias"
+    },
+    "src/_engine/ui/data/timeline/TimelineLanes.ts": {
+      "createTimelineLanes": "Function",
+      "getItemName": "Function",
+      "TimelineItemView": "TypeAlias",
+      "TimelineLanes": "TypeAlias",
+      "TimelineLaneView": "TypeAlias"
+    },
+    "src/_engine/ui/data/timeline/TimelineLoop.ts": {
+      "createTimelineLoop": "Function",
+      "TimelineLoop": "TypeAlias"
+    },
+    "src/_engine/ui/data/timeline/TimelineMath.ts": {
+      "clamp": "Function",
+      "formatRulerTick": "Function",
+      "getFrame": "Function",
+      "getItemPlace": "Function",
+      "getKeyFrames": "Function",
+      "getMaxZoom": "Function",
+      "getRulerStep": "Function",
+      "getSpanLength": "Function",
+      "moveItem": "Function",
+      "RulerStep": "TypeAlias",
+      "snapAround": "Function",
+      "snapToFrame": "Function",
+      "stepFrames": "Function",
+      "TimelineItemPart": "TypeAlias",
+      "TimelineItemPlace": "TypeAlias"
+    },
+    "src/_engine/ui/data/timeline/TimelineRuler.ts": {
+      "createTimelineRuler": "Function"
+    },
+    "src/_engine/ui/data/timeline/TimelineSlider.ts": {
+      "createGesture": "Function",
+      "createTimeSlider": "Function",
+      "getSpokenTime": "Function"
+    },
+    "src/_engine/ui/data/timeline/TimelineTypes.ts": {
+      "Timeline": "TypeAlias",
+      "TimelineChange": "TypeAlias",
+      "TimelineEditAction": "TypeAlias",
+      "TimelineItem": "TypeAlias",
+      "TimelineItemRef": "TypeAlias",
+      "TimelineItemsChange": "TypeAlias",
+      "TimelineLane": "TypeAlias",
+      "TimelineLaneShape": "TypeAlias",
+      "TimelineProps": "TypeAlias",
+      "TimelineRange": "TypeAlias",
+      "TimelineUnits": "TypeAlias"
+    },
+    "src/_engine/ui/data/timeline/TimelineView.ts": {
+      "createTimelineView": "Function",
+      "TimelineView": "TypeAlias",
+      "TimelineViewProps": "TypeAlias"
     },
     "src/_engine/ui/data/Tree.ts": {
       "createTree": "Function"
@@ -9854,6 +9934,17 @@
       "TimeSeriesProps",
       "TimeSeriesSeries",
       "TimeSeriesThreshold",
+      "Timeline",
+      "TimelineChange",
+      "TimelineEditAction",
+      "TimelineItem",
+      "TimelineItemRef",
+      "TimelineItemsChange",
+      "TimelineLane",
+      "TimelineLaneShape",
+      "TimelineProps",
+      "TimelineRange",
+      "TimelineUnits",
       "ToastDirection",
       "ToastProps",
       "ToastType",
@@ -9976,6 +10067,7 @@
       "createTag",
       "createTextField",
       "createTimeSeries",
+      "createTimeline",
       "createToaster",
       "createTooltip",
       "createTree",

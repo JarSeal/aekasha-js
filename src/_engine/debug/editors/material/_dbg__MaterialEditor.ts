@@ -31,10 +31,10 @@ import {
   type EditorDrawerState,
 } from '../_dbg__EditorDrawer';
 import {
-  createMaterialSelector,
-  type MaterialSelector,
-  type MaterialSelectorState,
-} from './_dbg__MaterialEditorSelector';
+  createEditorSelector,
+  type EditorSelector,
+  type EditorSelectorState,
+} from '../_dbg__EditorSelector';
 import { createMaterialEditorTabs } from './_dbg__MaterialEditorTabs';
 import {
   getMaterialEditorLayerKeys,
@@ -113,7 +113,7 @@ export const MATERIAL_EDITOR_COPY_PREFIX = '__matEditor__';
 type EditorUI = {
   hud: CMPHandle;
   notice: CMPHandle;
-  selector: MaterialSelector;
+  selector: EditorSelector;
   drawer: EditorDrawer;
 };
 
@@ -133,7 +133,7 @@ let drawerHasSettings = false;
 const failures = new Map<string, string>();
 /** The selector's and the right drawer's UI state, as saved (read at registration, kept in sync
  * by their onStateChange; the UI is created with it on the first enter). */
-let selectorState: Partial<MaterialSelectorState> = {};
+let selectorState: Partial<EditorSelectorState> = {};
 let drawerState: Partial<EditorDrawerState> = {};
 
 const persistUIState = () =>
@@ -383,9 +383,14 @@ const createUI = (): EditorUI => {
   });
   // "Preview not supported" over the canvas, read when it's set
   const notice = hud.add({ class: styles.notice, text: '', attr: { role: 'status' } });
-  const selector = createMaterialSelector({
+  const selector = createEditorSelector({
     parent: hud,
     entries: getSelectorEntries(),
+    texts: {
+      singular: 'material',
+      plural: 'materials',
+      empty: 'No project materials (*.material.json) found.',
+    },
     onSelect,
     onCreate: openNewMaterialDialog,
     getSelectedId: getSelectedMaterialId,

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import type { AppConfig } from '../../kernel/config/Config';
-import { ECSWorld } from '../../kernel/ecs/ECS';
+import { deleteECSWorld, ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { saveBufferGeometry } from '../../kernel/assets/Geometry';
 import { createMaterial } from '../../kernel/assets/Material';
@@ -17,7 +17,7 @@ import type { TransferableAnimation } from './AnimationGLTF';
 import { animation } from './AnimationFeature';
 import { writeBoneMatrices, writePieces } from './AnimationEvaluate';
 import { pauseAnimation, playClip } from './AnimationPlayer';
-import { animationSystem } from './AnimationSystem';
+import { animationSystem, getAnimationInstances } from './AnimationSystem';
 import { CLIP_INTERPOLATION, CLIP_TRACK_PATH, writeClipBuffer } from './ClipFormat';
 import { SKINNED_BOUNDS_MARGIN } from './SkinnedBounds';
 
@@ -215,6 +215,27 @@ describe('a skinned import spawns as a skinned instance (animation())', () => {
     expect(result.animationEntityId).toBe(result.groupEntityId);
     const group = world.getComponent(result.groupEntityId!, ComponentType.OBJECT3D)!.value;
     expect(body.parent).toBe(group);
+  });
+
+  // p383 V1: an editor view's preview world, evaluated by the view
+  test("in another world it's an instance of that world, disposed with it", async () => {
+    const dispose = vi.spyOn(THREE.Skeleton.prototype, 'dispose');
+    const preview = new ECSWorld({ id: 'skinTestPreview', applyGlobalPlugins: false });
+    state.animation = createAnimation();
+    const { animationEntityId, meshEntityIds } = await spawnImportedAsset(MANIFEST, {
+      material: 'skinTestMat',
+      group: true,
+      world: preview,
+    });
+    const data = preview.getComponent(animationEntityId!, ComponentType.ANIMATION)!;
+    const body = preview.getComponent(meshEntityIds[0], ComponentType.OBJECT3D)!.value;
+    expect(body.parent).toBe(data.root);
+    expect(getAnimationInstances(preview).data).toEqual([data]);
+    expect(getAnimationInstances(world).data).toEqual([]);
+    expect(world.getEntityCount()).toBe(0);
+    deleteECSWorld(preview.id);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(getAnimationInstances(preview).data).toEqual([]);
   });
 
   test("the root's delete disposes its skeletons", async () => {

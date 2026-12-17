@@ -435,8 +435,8 @@ the rebinds kept in the browser, and the HUD's prompts following them.
 ## Debug keys
 
 The engine's debug keys are action maps in the `DEBUG` context, so they work while the loop is
-paused. Each view has its own list (the Runtime view, the material editor, an editor view of your
-own through `ViewDef.debugKeys`), and only the active view's keys run.
+paused. Each view has its own list (the Runtime view, the material editor, the animation editor, an editor
+view of your own through `ViewDef.debugKeys`), and only the active view's keys run.
 `AppConfig.debugKeyBindings` in `src/CONFIG.ts` rebinds a list's keys, turns them off, replaces
 the list or adds your own (the [debug suite's keys](hub:features/debug-suite#keys)). A gameplay
 binding on a Runtime view key's chord logs a warning in debug mode. The older `debugKeys` still

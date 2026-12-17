@@ -19,12 +19,14 @@ import type { AnimationData } from '../AnimationTypes';
 import {
   defineAnimGraph,
   defineClipSet,
+  loadAnimGraphRuntimeAsync,
   setAnimationClipSet,
   setAnimationFact,
   setAnimationGraphAsync,
   type SetAnimationGraphOptions,
 } from './AnimGraphApi';
 import { LAYER_VALUE } from './AnimGraphSeam';
+import type { ClipSetDef } from './AnimGraphTypes';
 import {
   ARM,
   createGraphTestInstance,
@@ -35,6 +37,7 @@ import {
 } from './AnimGraphTestRig';
 import {
   clearClipSetMetadata,
+  createClipMetadata,
   getClipMarkers,
   getClipSpeed,
   isSameSlot,
@@ -469,6 +472,43 @@ describe("the clips' markers and notifies", () => {
     );
     expect(getClipMarkers('library', 'walk')).toEqual([{ name: 'footL', time: 0.2 }]);
     expect(getClipMarkers('character', 'walk')).toBeNull();
+  });
+
+  // p383 V8
+  test("an attach's own registry: neither the page's metadata nor its notifies, no scene's exit", async () => {
+    const pageSet: ClipSetDef = {
+      clips: { walk: { clip: 'walk', notifies: [{ name: 'scene', time: 0.6 }] } },
+    };
+    registerClipSetMetadata([{ name: 'scene', set: pageSet }], 'character');
+    const conflicts: string[] = [];
+    const metadata = createClipMetadata((message) => conflicts.push(message));
+    const runtime = await loadAnimGraphRuntimeAsync();
+    const own: ClipSetDef = {
+      clips: {
+        idle: 'idle',
+        walk: { clip: 'walk', speed: 3, notifies: [{ name: 'own', time: 0.6 }] },
+      },
+    };
+    expect(runtime.attach(data, GRAPH, { clipSets: { own }, metadata })).toBeNull();
+    expect(getClipSpeed('character', 'walk')).toBeNull();
+    expect(getClipSpeed('character', 'walk', metadata)).toBe(3);
+    expect(base().playbacks[1][0].rootSpeed).toBe(3);
+    // The scene's exit forgets the page's alone
+    runAnimationSceneExit(undefined);
+    expect(getClipNotifyList('character', 'walk').names).toEqual([]);
+    const notifies: string[] = [];
+    const off = onAnimationNotify(({ notify }) => notifies.push(notify));
+    setAnimationFact(entityId, 'go', true);
+    run(4);
+    expect(notifies).toEqual(['own']);
+    off();
+    // A set put on later registers in it too, its conflicts told there
+    const other: ClipSetDef = { clips: { walk: { clip: 'walk', speed: 1 } } };
+    expect(setAnimationClipSet(entityId, 'other', other)).toBe(true);
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]).toContain('clip set "other"');
+    expect(warn).not.toHaveBeenCalled();
+    expect(getClipSpeed('character', 'walk')).toBeNull();
   });
 
   test("a clip's speed is its root motion's, or its set's over it, the clip's like its markers", async () => {

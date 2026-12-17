@@ -13,7 +13,7 @@ import type { CompiledAnimGraph, CompiledAnimLayer } from './AnimGraphCompile';
 import type { CharacterObject } from '../../character/CharacterTypes';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
 import type { CharacterFactSource } from './CharacterFacts';
-import type { NamedClipSet, PlaybackCache, ResolvedSlot } from './ClipSets';
+import type { ClipMetadataRegistry, NamedClipSet, PlaybackCache, ResolvedSlot } from './ClipSets';
 import type { InertializationState } from './Inertialization';
 import type { CompiledAnimModifier } from './PoseModifierCompile';
 
@@ -309,6 +309,8 @@ export type AnimGraphInstance = {
   slots: readonly ResolvedSlot[];
   /** Its playbacks, by place and clip: a set swapped back finds its own. */
   readonly playbackCache: PlaybackCache;
+  /** Where its clips' metadata is registered: the page's registry, or the attach's own. */
+  readonly metadata: ClipMetadataRegistry;
   /** The seeded stream its variants are drawn from: `anim:<id>`. */
   readonly streamName: string;
   /** The rig's bone per role it was attached with (its masks' and its notifies' roles). */
@@ -349,6 +351,9 @@ export type AnimGraphAttachOptions = {
   /** Where its skinned meshes sit in the root: over the character's body's (once it's bound), or
    * the mount itself without a character; neither leaves the instance's as it is. */
   mount?: AnimationMount;
+  /** A registry of its own for its clip sets' metadata (the animation editor's sandbox), read in
+   * debug builds only; default the page's. */
+  metadata?: ClipMetadataRegistry;
 };
 
 /**

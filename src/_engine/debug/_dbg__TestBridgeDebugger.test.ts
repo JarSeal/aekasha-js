@@ -84,3 +84,11 @@ describe('focusDebuggerControl', () => {
     expect(document.activeElement).toBe(item);
   });
 });
+
+describe('openAnimationEditor', () => {
+  it('says the view is missing without the animation() feature', async () => {
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => setTimeout(run));
+    const { openAnimationEditor } = testBridgeDebugger;
+    expect(await openAnimationEditor({ model: 'horse' })).toMatchObject({ status: 'MISSING' });
+  });
+});

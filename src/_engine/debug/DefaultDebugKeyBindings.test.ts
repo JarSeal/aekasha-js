@@ -8,6 +8,7 @@ import { toggleActiveViewDrawer, toggleViewPlay } from '../kernel/render/Views';
 import { cycleDebugKeyShortcutsDialog, toggleEnvBall } from './DebugTools';
 import {
   APP_DEBUG_KEYS_ACTION_MAP_ID,
+  createEditorViewDebugKeys,
   getConfiguredViewDebugKeyList,
   getDebugKeyChordLabel,
   getDebugKeysActionMapId,
@@ -526,6 +527,44 @@ describe('debugKeyBindings', () => {
     expect(down('F1').defaultPrevented).toBe(true);
     expect(down('F5').defaultPrevented).toBe(true);
     expect(toggleDebugCameraWithToast).not.toHaveBeenCalled();
+  });
+});
+
+// p383 V10
+describe('createEditorViewDebugKeys', () => {
+  it("is the material editor's list, with the view's title as where its camera hints work", () => {
+    const { keys, groups, hints } = getDefaultDebugKeyBindings(MATERIAL_EDITOR_VIEW_ID).debug;
+    const list = createEditorViewDebugKeys('Other editor');
+    expect(list.map(({ id }) => id)).toEqual([...groups, ...keys, ...hints].map(({ id }) => id));
+    const getContext = (entries: readonly object[]) =>
+      entries.find((e) => 'id' in e && e.id === 'aek-hint-camera-orbit');
+    expect(getContext(list)).toMatchObject({ context: 'Other editor' });
+    expect(getContext(hints)).toMatchObject({ context: 'Material editor' });
+  });
+
+  it("is an editor view's own list, its keys after the shared ones, without a warning", () => {
+    const fn = vi.fn();
+    registerDefaultDebugKeyBindings();
+    views.defs = [
+      {
+        id: 'otherEditor',
+        debugKeys: [
+          ...createEditorViewDebugKeys('Other editor'),
+          { id: 'tool-a', type: 'KEY_DOWN', chord: { key: 'a' }, fn },
+        ],
+      },
+    ];
+    switchView('otherEditor');
+    down('h');
+    up('h');
+    down('a');
+    up('a');
+    expect(toggleActiveViewDrawer).toHaveBeenCalledTimes(1);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(down('F1').defaultPrevented).toBe(true);
+    up('F1');
+    expect(toggleDebugCameraWithToast).not.toHaveBeenCalled();
+    expect(lwarn).not.toHaveBeenCalled();
   });
 });
 

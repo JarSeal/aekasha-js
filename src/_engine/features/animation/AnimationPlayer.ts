@@ -23,6 +23,7 @@ import type {
   ClipPlayback,
 } from './AnimationTypes';
 import { getClipNotifyList } from './AnimationNotifies';
+import { getAnimationEventSink } from './AnimationEventSink';
 import { getAnimationRuntime } from './AnimationSystem';
 import { readClipDuration } from './ClipFormat';
 
@@ -393,17 +394,21 @@ export const onAnimationClipEvent = (listener: (event: Readonly<AnimationClipEve
   onEvent(getClipEventChannel(), listener);
 
 /**
- * Whether anything listens to the clips' events (the evaluator queues none otherwise).
+ * Whether anything takes the clips' events, a sink (`AnimationEventSink.ts`) or a listener (the
+ * evaluator queues none otherwise).
  * @internal
  */
-export const hasAnimationClipListeners = () => hasEventListeners(getClipEventChannel());
+export const hasAnimationClipListeners = () =>
+  getAnimationEventSink() !== null || hasEventListeners(getClipEventChannel());
 
 /**
- * Tells the listeners of a clip event.
+ * Tells the sink, else the listeners, of a clip event.
  * @internal
  */
 export const emitAnimationClipEvent = (event: Readonly<AnimationClipEvent>) => {
-  emitEvent(getClipEventChannel(), event);
+  const sink = getAnimationEventSink();
+  if (sink) sink.clipEvent(event);
+  else emitEvent(getClipEventChannel(), event);
 };
 
 /**

@@ -120,6 +120,17 @@ export const releaseSceneOwnedAssets = (sceneId: string) => {
   return released;
 };
 
+// p383 V14
+/**
+ * Releases what one owner key holds (an editor view's, `getViewOwnerKey`) as
+ * {@link releaseSceneOwnedAssets} does a scene's: an asset another owner holds too stays theirs,
+ * and one still in use stays the key's until its next release. Not logged.
+ * @internal
+ * @returns the released ids by kind
+ */
+export const releaseOwnerKeyAssets = (ownerKey: string) =>
+  releaseOwnedAssets((owner) => owner === ownerKey);
+
 /**
  * Releases what a streaming cell's content holds (its owner key, `getCellOwnerKey`; with `layer`,
  * one of its other layers' key) as {@link releaseSceneOwnedAssets} does a scene's: an asset
@@ -129,7 +140,5 @@ export const releaseSceneOwnedAssets = (sceneId: string) => {
  * @internal
  * @returns the released ids by kind
  */
-export const releaseCellOwnedAssets = (sceneId: string, cellKey: number, layer?: string) => {
-  const key = getCellOwnerKey(sceneId, cellKey, layer);
-  return releaseOwnedAssets((owner) => owner === key);
-};
+export const releaseCellOwnedAssets = (sceneId: string, cellKey: number, layer?: string) =>
+  releaseOwnerKeyAssets(getCellOwnerKey(sceneId, cellKey, layer));

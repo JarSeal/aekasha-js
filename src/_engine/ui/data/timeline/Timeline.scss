@@ -1,0 +1,537 @@
+// The timeline's default styles (Timeline.ts, p383 V2), on the design tokens and layered (p803
+// D5). One scrolling box with a grid in it: the label column, which sticks to its left, and the
+// time beside it, as wide as the box's rest times `--_zoom` (the script sets it). Each cell of the
+// time keeps 24 px free at both ends (`--_inset`), so the ends' handles and the playhead fit at the
+// range's own ends; its `__track` is what the range is drawn across, in percents. The loop bar and
+// the ruler are 24 px tall (WCAG 2.5.8's target, in both densities) and stick to the top. The
+// playhead is a layer as wide as the track, moved by its transform, so a percent is a time.
+@layer aek.components {
+  :where(.aekTimeline) {
+    --_bg: var(--aek-timeline-bg, var(--aek-surface));
+    --_label: var(--aek-timeline-label-width, calc(var(--aek-base) * 112 / 14));
+    --_inset: 24px;
+    --_row: 24px;
+
+    display: flex;
+    flex-direction: column;
+    // Its own content has no width to give a flex row: the box's
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    // Time runs left to right in every script
+    direction: ltr;
+    color: var(--aek-text);
+    font-size: var(--aek-font-size-sm);
+    line-height: var(--aek-line-height-tight);
+    user-select: none;
+  }
+
+  :where(.aekTimeline__scroll) {
+    box-sizing: border-box;
+    flex: 1;
+    min-height: 0;
+    max-height: var(--aek-timeline-max-height, none);
+    overflow: auto;
+    overscroll-behavior-x: contain;
+    // An item the keys go to isn't left under the fixed parts
+    scroll-padding: calc(2 * var(--_row)) var(--_inset) 0 calc(var(--_label) + var(--_inset));
+    border: 1px solid var(--aek-border);
+    border-radius: var(--aek-radius-sm);
+    background-color: var(--_bg);
+  }
+
+  :where(.aekTimeline__content) {
+    --_head: 0px;
+
+    position: relative;
+    display: grid;
+    grid-template-rows: auto auto;
+    align-content: start;
+    grid-template-columns: var(--_label) minmax(0, 1fr);
+    width: calc(
+      var(--_label) + 2 * var(--_inset) + (100% - var(--_label) - 2 * var(--_inset)) *
+        var(--_zoom, 1)
+    );
+    min-height: 100%;
+  }
+
+  :where(.aekTimeline__content[data-loop]) {
+    --_head: var(--_row);
+  }
+
+  :where(.aekTimeline__track) {
+    position: absolute;
+    inset: 0 var(--_inset);
+  }
+
+  // --- The readout, over both bars ---
+
+  :where(.aekTimeline__corner) {
+    position: sticky;
+    // Over the lanes' labels too, which scroll under it
+    z-index: 5;
+    top: 0;
+    left: 0;
+    display: flex;
+    flex-wrap: wrap;
+    grid-row: 1 / 3;
+    grid-column: 1;
+    gap: 0 var(--aek-space-3);
+    align-content: center;
+    align-items: baseline;
+    box-sizing: border-box;
+    padding: 0 var(--aek-space-3);
+    border-right: 1px solid var(--aek-border);
+    border-bottom: 1px solid var(--aek-border);
+    background-color: var(--_bg);
+    font-variant-numeric: var(--aek-numeric-tabular);
+    white-space: nowrap;
+  }
+
+  :where(.aekTimeline__seconds) {
+    font-weight: var(--aek-font-weight-semibold);
+  }
+
+  :where(.aekTimeline__frames) {
+    color: var(--aek-text-muted);
+  }
+
+  // --- The loop bar ---
+
+  :where(.aekTimeline__loop, .aekTimeline__ruler) {
+    position: sticky;
+    z-index: 2;
+    box-sizing: border-box;
+    grid-column: 2;
+    height: var(--_row);
+    background-color: var(--_bg);
+    // A drag is the timeline's, not the page's scroll
+    touch-action: none;
+  }
+
+  :where(.aekTimeline__loop) {
+    --_loop: var(--aek-timeline-loop-color, var(--aek-border-control));
+
+    top: 0;
+    grid-row: 1;
+  }
+
+  :where(.aekTimeline__loop[data-moving]) {
+    --_loop: var(--aek-accent);
+  }
+
+  :where(.aekTimeline__loopBand) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    cursor: grab;
+  }
+
+  :where(.aekTimeline__loop[data-moving='both'] .aekTimeline__loopBand) {
+    cursor: grabbing;
+  }
+
+  :where(.aekTimeline__loopBand)::before {
+    content: '';
+    position: absolute;
+    inset: 9px 0;
+    background-color: var(--_loop);
+    opacity: 0.45;
+  }
+
+  // Nothing narrowed: quieter
+  :where(.aekTimeline__loop[data-whole] .aekTimeline__loopBand)::before {
+    opacity: 0.2;
+  }
+
+  // A handle is outside its end, so the two never cover each other
+  :where(.aekTimeline__loopHandle) {
+    position: absolute;
+    top: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--aek-radius-sm);
+    outline-offset: -2px;
+    cursor: ew-resize;
+  }
+
+  :where(.aekTimeline__loopHandle[data-end='start']) {
+    margin-left: -24px;
+  }
+
+  :where(.aekTimeline__loopHandle)::before {
+    content: '';
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: 0;
+    width: 6px;
+    border-radius: 0 3px 3px 0;
+    background-color: var(--_loop);
+  }
+
+  :where(.aekTimeline__loopHandle[data-end='start'])::before {
+    right: 0;
+    left: auto;
+    border-radius: 3px 0 0 3px;
+  }
+
+  // --- The ruler ---
+
+  :where(.aekTimeline__ruler) {
+    top: var(--_head);
+    grid-row: 2;
+    overflow: clip;
+    border-bottom: 1px solid var(--aek-border);
+    cursor: pointer;
+  }
+
+  :where(.aekTimeline__tick) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid transparent;
+    pointer-events: none;
+  }
+
+  // The tick's own line, then the marks to the next one: both from its left edge
+  :where(.aekTimeline__tick)::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: -1px;
+    width: 1px;
+    height: 8px;
+    background-color: var(--aek-border-control);
+  }
+
+  :where(.aekTimeline__tick)::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: -1px;
+    width: 100%;
+    height: 4px;
+    background: linear-gradient(90deg, var(--aek-border-control) 1px, transparent 1px) 0 0 /
+      calc(100% / var(--_parts, 5)) 100%;
+    clip-path: inset(0 var(--_cut, 0%) 0 0);
+  }
+
+  :where(.aekTimeline__tickLabel) {
+    position: absolute;
+    top: 2px;
+    left: 0;
+    color: var(--aek-text-muted);
+    font-size: var(--aek-font-size-xs);
+    font-variant-numeric: var(--aek-numeric-tabular);
+    line-height: 1;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
+  // --- The playhead, over the time (not the label column) ---
+
+  :where(.aekTimeline__overlay) {
+    position: absolute;
+    z-index: 3;
+    inset: 0 0 0 var(--_label);
+    overflow: clip;
+    pointer-events: none;
+  }
+
+  :where(.aekTimeline__playhead) {
+    --_playhead: var(--aek-timeline-playhead-color, var(--aek-accent));
+
+    position: absolute;
+    inset: 0;
+  }
+
+  :where(.aekTimeline__playheadLine) {
+    position: absolute;
+    top: calc(var(--_head) + var(--_row) - 4px);
+    bottom: 0;
+    left: -1px;
+    width: 2px;
+    background-color: var(--_playhead);
+  }
+
+  :where(.aekTimeline__playheadHead) {
+    position: sticky;
+    top: var(--_head);
+    display: block;
+    width: 24px;
+    height: 24px;
+    margin-top: var(--_head);
+    margin-left: -12px;
+    border-radius: var(--aek-radius-sm);
+    outline-offset: -2px;
+  }
+
+  :where(.aekTimeline__playheadHead)::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 6px;
+    width: 12px;
+    height: 12px;
+    background-color: var(--_playhead);
+    clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 50%);
+  }
+
+  // --- The lanes ---
+
+  // The loop range behind them: the ruler's cover is opaque, so it shows under it only
+  :where(.aekTimeline__ground) {
+    position: absolute;
+    inset: 0 0 0 var(--_label);
+    overflow: clip;
+    pointer-events: none;
+  }
+
+  :where(.aekTimeline__loopArea) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    border: 0 dashed var(--aek-border-control);
+    border-width: 0 1px;
+    background-color: var(--aek-surface-hover);
+  }
+
+  :where(.aekTimeline__laneLabel) {
+    position: sticky;
+    z-index: 4;
+    left: 0;
+    display: flex;
+    grid-column: 1;
+    gap: var(--aek-space-2);
+    align-items: center;
+    box-sizing: border-box;
+    height: var(--_row);
+    padding: 0 var(--aek-space-3);
+    border-right: 1px solid var(--aek-border);
+    background-color: var(--_bg);
+  }
+
+  :where(.aekTimeline__laneName) {
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.aekTimeline__lane) {
+    position: relative;
+    grid-column: 2;
+    box-sizing: border-box;
+    height: var(--_row);
+    overflow: clip;
+  }
+
+  // A line between the rows, over their content's ground
+  :where(.aekTimeline__laneLabel, .aekTimeline__lane) {
+    border-bottom: 1px solid var(--aek-border);
+  }
+
+  // The lane's mark: beside its label and on its points
+  :where(.aekTimeline__mark) {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    background-color: var(--_lane);
+  }
+
+  :where([data-shape='circle'] .aekTimeline__mark) {
+    border-radius: 50%;
+  }
+
+  :where([data-shape='square'] .aekTimeline__mark) {
+    border-radius: 1px;
+  }
+
+  :where([data-shape='diamond'] .aekTimeline__mark) {
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  }
+
+  :where([data-shape='triangle'] .aekTimeline__mark) {
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+
+  // A point: its mark centred on its time, 24 px of target around it, the label after it
+  :where(.aekTimeline__item) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    gap: var(--aek-space-1);
+    align-items: center;
+    box-sizing: border-box;
+    min-width: 24px;
+    margin-left: -12px;
+    padding: 0 7px;
+    // Not hidden: a span's label sticks to the scrolling box, not to the span
+    overflow: clip;
+    outline-offset: -2px;
+    cursor: pointer;
+  }
+
+  :where(.aekTimeline__itemLabel) {
+    position: relative;
+    overflow: hidden;
+    min-width: 0;
+    font-size: var(--aek-font-size-xs);
+    line-height: var(--aek-line-height-base);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :where(.aekTimeline__item:not([data-span]) .aekTimeline__mark) {
+    position: relative;
+  }
+
+  // The ground of a selected or flashing point
+  :where(.aekTimeline__item:not([data-span]))::before {
+    content: '';
+    position: absolute;
+    inset: 2px 1px;
+    border: 1px solid transparent;
+    border-radius: var(--aek-radius-sm);
+  }
+
+  // A span: a bar in the lane's colour, its ends marked
+  :where(.aekTimeline__item[data-span]) {
+    min-width: 3px;
+    margin-left: 0;
+    padding: 0 var(--aek-space-2);
+  }
+
+  :where(.aekTimeline__item[data-span] .aekTimeline__mark) {
+    display: none;
+  }
+
+  // A span whose start scrolled away keeps its label in view
+  :where(.aekTimeline__item[data-span] .aekTimeline__itemLabel) {
+    position: sticky;
+    left: calc(var(--_label) + var(--aek-space-2));
+  }
+
+  :where(.aekTimeline__itemRest) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    min-width: 3px;
+    cursor: pointer;
+  }
+
+  :where(.aekTimeline__item[data-span], .aekTimeline__itemRest)::before {
+    content: '';
+    position: absolute;
+    inset: 4px 0;
+    box-sizing: border-box;
+    border: 1px solid var(--_lane);
+    border-width: 1px 2px;
+    border-radius: 3px;
+    background-color: color-mix(in srgb, var(--_lane) 25%, transparent);
+  }
+
+  // Across the range's end: the two parts are open where they go on
+  :where(.aekTimeline__item[data-across])::before {
+    border-right-style: dashed;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  :where(.aekTimeline__itemRest)::before {
+    border-left-style: dashed;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+
+  :where(
+      .aekTimeline__item[aria-selected='true'],
+      [aria-selected='true'] + .aekTimeline__itemRest
+    )::before {
+    border-color: var(--aek-accent);
+    background-color: var(--aek-accent-soft);
+    box-shadow: 0 0 0 1px var(--aek-accent);
+  }
+
+  // The focus is on the first part: the ring on both
+  :where(.aekTimeline__item:focus-visible + .aekTimeline__itemRest) {
+    outline: var(--aek-focus-ring-width) solid var(--aek-focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  // --- Editing ---
+
+  // A drag is the item's, not the page's scroll
+  :where(.aekTimeline__lane[data-editable] :is(.aekTimeline__item, .aekTimeline__itemRest)) {
+    cursor: grab;
+    touch-action: none;
+  }
+
+  :where(
+      .aekTimeline__content[data-dragging]
+        .aekTimeline__lane[data-editable]
+        :is(.aekTimeline__item, .aekTimeline__itemRest)
+    ) {
+    cursor: grabbing;
+  }
+
+  // A span's end: a third of a short one at most, so its middle still moves it
+  :where(.aekTimeline__lane[data-editable] .aekTimeline__grip) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(10px, 33%);
+    cursor: ew-resize;
+  }
+
+  :where(.aekTimeline__lane[data-editable] .aekTimeline__grip[data-end='end']) {
+    right: 0;
+    left: auto;
+  }
+
+  :where(.aekTimeline__naming) {
+    pointer-events: none;
+  }
+
+  :where(.aekTimeline__name) {
+    --_width: calc(var(--aek-base) * 120 / 14);
+
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    bottom: 0;
+    // After the item's mark, or against the end
+    left: min(var(--_at, 0%) + 8px, 100% - var(--_width) + var(--_inset));
+    box-sizing: border-box;
+    width: var(--_width);
+    margin: 0;
+    padding: 0 var(--aek-space-2);
+    border: 1px solid var(--aek-border-control);
+    border-radius: var(--aek-radius-sm);
+    outline-offset: -2px;
+    background-color: var(--aek-surface);
+    color: var(--aek-text);
+    font-size: var(--aek-font-size-xs);
+    pointer-events: auto;
+    user-select: text;
+  }
+
+  // Lit at once (a point's mark stays visible on it), then fading out when the attribute goes
+  :where(.aekTimeline__item, .aekTimeline__itemRest)::before {
+    transition: background-color var(--aek-motion-slow) var(--aek-ease-standard);
+  }
+
+  :where(.aekTimeline__item[data-flash], [data-flash] + .aekTimeline__itemRest)::before {
+    background-color: color-mix(in srgb, var(--_lane) 55%, transparent);
+    transition-duration: 0s;
+  }
+
+  :where(.aekTimeline [hidden]) {
+    display: none;
+  }
+}

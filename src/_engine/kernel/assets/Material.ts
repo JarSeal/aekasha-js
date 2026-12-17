@@ -198,6 +198,17 @@ export const decMaterialRef = (id: string) => {
   }
 };
 
+// p383 V14
+/**
+ * Releases a ref without freeing the material if it was the last one, as `dropGeometryRef` does a
+ * geometry's.
+ * @internal
+ */
+export const dropMaterialRef = (id: string) => {
+  const entry = materials[id];
+  if (entry && entry.count > 0) entry.count--;
+};
+
 /** The classic params three keeps as a `Vector2`: its `setValues` copies one only from a
  * `Vector2`, so a JSON's `[x, y]` would replace it with a plain array (a `uniformArray` in the
  * node material three builds for it) */

@@ -4,12 +4,17 @@ import { createRootScene, getRootScene } from '../scene/Scene';
 import {
   getAssetOwners,
   getCellOwnerKey,
+  getViewOwnerKey,
   retagAssetOwner,
   runInAssetOwnerScope,
   setAssetOwnerScene,
 } from './AssetOwners';
 import { decGeometryRef, getGeometry, incGeometryRef, saveBufferGeometry } from './Geometry';
-import { releaseCellOwnedAssets, releaseSceneOwnedAssets } from './SceneAssetRelease';
+import {
+  releaseCellOwnedAssets,
+  releaseOwnerKeyAssets,
+  releaseSceneOwnedAssets,
+} from './SceneAssetRelease';
 import { deleteTexture, getTexture, saveTexture } from './Texture';
 
 beforeAll(() => {
@@ -69,6 +74,33 @@ describe("releaseSceneOwnedAssets and a texture that takes others with it (a bak
     expect(getTexture('releaseBake.normalHeight')).toBeUndefined();
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+});
+
+describe('releaseOwnerKeyAssets (an editor view, p383 V14)', () => {
+  const VIEW = getViewOwnerKey('testEditor');
+
+  test("frees what the view alone holds; the current scene's stays, without the view", () => {
+    setAssetOwnerScene('viewScene');
+    const save = (id: string) => saveBufferGeometry(new THREE.BufferGeometry(), { id });
+    const shared = save('viewShared');
+    runInAssetOwnerScope(VIEW, () => {
+      retagAssetOwner(shared);
+      save('viewOnly');
+      save('viewInUse');
+    });
+    incGeometryRef('viewInUse');
+
+    // A scene's release takes nothing of the view's
+    expect(releaseSceneOwnedAssets('view').geometries).toEqual([]);
+    expect(releaseOwnerKeyAssets(VIEW).geometries).toEqual(['viewOnly']);
+    expect(getAssetOwners(shared)).toEqual(['viewScene']);
+    expect(getGeometry('viewShared')).toBe(shared);
+    // Still in use: the view's until its last ref goes
+    expect(getAssetOwners(getGeometry('viewInUse')!)).toEqual([VIEW]);
+    decGeometryRef('viewInUse');
+    expect(getGeometry('viewInUse')).toBeUndefined();
+    setAssetOwnerScene(null);
   });
 });
 
