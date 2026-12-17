@@ -1,9 +1,18 @@
 import { describe, expect, test } from 'vitest';
 import {
   type AnimationEditorData,
+  CHARACTER_MATERIAL,
+  findMatchingClip,
+  formatClipFigures,
   getAnimationModels,
+  getClipGroups,
   getDefaultModel,
+  getFirstOwnClip,
+  getLibraryFit,
+  getMaterialOptions,
+  getModelEntries,
   getModelMaterial,
+  NEUTRAL_MATERIAL,
 } from './_dbg__AnimationEditorAssets';
 
 const asset = (id: string, clips: string[] | null, vertexBytes = 100) => ({
@@ -11,6 +20,17 @@ const asset = (id: string, clips: string[] | null, vertexBytes = 100) => ({
   fileName: `./${id}.glb`,
   __vramBytes: { in: vertexBytes, out: vertexBytes },
   ...(clips ? { __animation: { clips: clips.map((name) => ({ name })) } } : {}),
+});
+
+/** An import with a skin of `bones`, its clips 1 s long */
+const rigged = (id: string, bones: string[], clips: string[], vertexBytes = 100) => ({
+  ...asset(id, null, vertexBytes),
+  debugData: { name: `The ${id}` },
+  __animation: {
+    nodes: ['Armature', ...bones].map((name) => ({ name })),
+    skins: [{ joints: bones.map((_, i) => i + 1) }],
+    clips: clips.map((name) => ({ name, duration: 1 })),
+  },
 });
 
 const DATA = {
@@ -56,5 +76,135 @@ describe("the animation editor's models", () => {
       params: {},
     });
     expect(getModelMaterial(DATA, 'horse')).toBeNull();
+  });
+});
+
+const BONES = ['hips', 'spine', 'head', 'handL', 'handR'];
+const RIGS = {
+  importedAssets: {
+    hero: rigged('hero', BONES, []),
+    // One bone short of the library's: 0.8
+    robot: rigged('robot', BONES.slice(0, 4), ['Boot', 'Walk']),
+    horse: rigged('horse', ['spine', 'tail'], ['Gallop']),
+    moves: rigged('moves', BONES, ['Walk', 'Run'], 0),
+    extras: rigged('extras', BONES, ['Wave'], 0),
+    fish: rigged('fish', ['fin', 'gill'], ['Swim'], 0),
+  },
+  clipSets: {
+    locomotion: {
+      importId: 'moves',
+      clips: {
+        idle: 'Run',
+        walk: { clip: 'Walk', markers: [{ name: 'footL', time: 0 }] },
+        greet: {
+          variants: [{ clip: { clip: { importId: 'extras', name: 'Wave' }, speed: 0 } }],
+        },
+      },
+    },
+    own: { clips: { gallop: { clip: 'Gallop', contacts: [] } } },
+    bare: { importId: 'moves', clips: { walk: { clip: 'Walk' } } },
+  },
+} as unknown as AnimationEditorData;
+
+const { hero, robot, horse, moves, fish } = RIGS.importedAssets!;
+
+describe("a model's clips", () => {
+  test("are its own, then each library's whose bones it has (0.8 of them)", () => {
+    expect(getLibraryFit(moves, hero)).toBe(1);
+    expect(getLibraryFit(moves, robot)).toBe(0.8);
+    expect(getLibraryFit(moves, horse)).toBe(0.2);
+    const list = (id: string) =>
+      getClipGroups(RIGS, id).map(({ title, clips }) => [title, clips.map(({ name }) => name)]);
+    expect(list('hero')).toEqual([
+      ['The moves', ['Walk', 'Run']],
+      ['The extras', ['Wave']],
+    ]);
+    expect(list('robot')[0]).toEqual(['Own clips', ['Boot', 'Walk']]);
+    expect(list('robot')).toHaveLength(3);
+    expect(list('horse')).toEqual([['Own clips', ['Gallop']]]);
+    expect(list('missing')).toEqual([]);
+  });
+
+  test('name the clip sets that hold metadata of them, not those that only play them', () => {
+    const sets = (id: string) =>
+      Object.fromEntries(
+        getClipGroups(RIGS, id).flatMap(({ clips }) => clips.map((c) => [c.key, c.clipSets]))
+      );
+    expect(sets('hero')).toEqual({
+      'moves/Walk': ['locomotion'],
+      'moves/Run': [],
+      'extras/Wave': ['locomotion'],
+    });
+    // Without an importId a set's clips are the model's own
+    expect(sets('horse')).toEqual({ 'horse/Gallop': ['own'] });
+  });
+
+  test('a clip is kept over a model switch: the same one, else the first of its name', () => {
+    const find = (id: string, importId: string, name: string) =>
+      findMatchingClip(getClipGroups(RIGS, id), { importId, name })?.key;
+    expect(find('robot', 'moves', 'Walk')).toBe('moves/Walk');
+    expect(find('robot', 'other', 'Walk')).toBe('robot/Walk');
+    expect(find('horse', 'moves', 'Walk')).toBeUndefined();
+  });
+
+  test("the first one is the model's own, never a library's", () => {
+    expect(getFirstOwnClip(getClipGroups(RIGS, 'robot'), 'robot')?.name).toBe('Boot');
+    expect(getFirstOwnClip(getClipGroups(RIGS, 'hero'), 'hero')).toBeNull();
+  });
+
+  test('read their length, and their speed when the root travels', () => {
+    const clip = { importId: 'a', name: 'b', key: 'a/b', duration: 1.3333, clipSets: [] };
+    expect(formatClipFigures({ ...clip, speed: 1.011 })).toBe('1.33 s · 1.01 m/s');
+    expect(formatClipFigures({ ...clip, speed: 0.001 })).toBe('1.33 s');
+  });
+});
+
+test('the cards are the models with their clip counts, and a library no model fits, unavailable', () => {
+  const entries = getModelEntries(RIGS);
+  expect(entries.map(({ id, badges }) => [id, badges?.[0].label])).toEqual([
+    ['hero', '3 clips'],
+    ['robot', '5 clips'],
+    ['horse', '1 clip'],
+    [fish.id, '1 clip'],
+  ]);
+  expect(entries.map(({ unavailableReason }) => Boolean(unavailableReason))).toEqual([
+    false,
+    false,
+    false,
+    true,
+  ]);
+  expect(entries[0]).toMatchObject({ name: 'The hero', initials: 'TH' });
+});
+
+describe('the material choices', () => {
+  const data = {
+    ...DATA,
+    materials: {
+      ...DATA.materials,
+      gold: { id: 'gold', type: 'PHYSICAL', params: {}, debugData: { name: 'Gold' } },
+      wire: { id: 'wire', type: 'LINEBASIC', params: {} },
+      ground: {
+        id: 'ground',
+        type: 'STANDARDNODEMATERIAL',
+        inputs: { layers: { textureSetArray: ['sand01'] } },
+      },
+    },
+  } as unknown as AnimationEditorData;
+
+  test("are the character's, a neutral one and the project's mesh materials by name", () => {
+    expect(getMaterialOptions(data, 'mannequin')).toEqual([
+      { label: 'The character’s (skin)', value: CHARACTER_MATERIAL },
+      { label: 'Neutral', value: NEUTRAL_MATERIAL },
+      { label: 'Gold', value: 'gold' },
+      { label: 'skin', value: 'skin' },
+    ]);
+    expect(getMaterialOptions(data, 'horse')[0].label).toBe('Default (neutral)');
+  });
+
+  test("give the model's material; one that's gone is the default", () => {
+    expect(getModelMaterial(data, 'mannequin', 'gold')?.id).toBe('gold');
+    expect(getModelMaterial(data, 'horse', 'gold')?.id).toBe('gold');
+    expect(getModelMaterial(data, 'mannequin', NEUTRAL_MATERIAL)).toBeNull();
+    expect(getModelMaterial(data, 'mannequin', 'gone')?.id).toBe('skin');
   });
 });

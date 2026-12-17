@@ -209,6 +209,17 @@ scene as it was. No timeline yet: play and pause by the view's own (F7).
    loaded, kept for the visit), the drawer with its Clips tab (the kit's list with its filter: name,
    duration, root speed, badges for the sets that hold its metadata) and Stage tab. The selection, the
    drawer and the preview settings saved in `AEK_debugAnimEditor`.
+   *Built:* as planned, with `_dbg__AnimationEditorStore.ts` (the saved state) and
+   `_dbg__AnimationEditorTabs.ts` (the two tabs: one search over a list per import). The fit (V12)
+   compares the skin joints' names: the manifest doesn't say which bones a clip animates. A library no
+   model fits can't be shown as a skeleton yet (a spawn without meshes makes no animated instance, and
+   the skeleton's drawing is Phase 3's section 2): its card is listed, unavailable with that reason; the
+   project has none. The Material select (V13) leaves out what a mesh can't take (lines, points, sprites)
+   and the terrain materials (their texture set array is built by a scene with the terrain); a picked
+   material that fails falls back to the default one. Thumbnails are kept for the page's life. The
+   selector's `setPreview` and the saved selector and drawer state (`_dbg__EditorUIState.ts`) are shared
+   with the material editor. A kit bug fixed on the way: a filtered `createList` without virtual rows
+   hid nothing (`List.scss`).
 4. **The checks.** The test bridge's `openAnimationEditor({ model?, clip? })` as
    `openMaterialEditor`; a pass over all 7 models and a clip from each of the 4 libraries on WebGPU and
    WebGL2; entering and leaving ten times leaves the entity, geometry and texture counts where they

@@ -27,10 +27,6 @@
     list-style: none;
   }
 
-  :where(.aekList__rows[hidden], .aekList__row[hidden]) {
-    display: none;
-  }
-
   // Virtual rows (D8): every row one height, the box 12 rows tall unless the app says, the
   // spacers standing in for the rows not rendered, the focused row kept at its offset
   :where(.aekList__rows[data-virtual]) {
@@ -72,6 +68,11 @@
     align-items: center;
     min-width: 0;
     padding: var(--aek-space-1) var(--aek-space-3);
+  }
+
+  // After every `display` of a row: each rule here has no specificity, so the last one wins
+  :where(.aekList__rows[hidden], .aekList__row[hidden]) {
+    display: none;
   }
 
   :where(.aekList__rows[data-mode='listbox'] > .aekList__row, .aekList__main) {

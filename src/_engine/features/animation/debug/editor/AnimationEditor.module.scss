@@ -1,0 +1,79 @@
+// The animation editor's HUD (p383; on the tokens, unlayered, as the debugger's other stylesheets)
+// and its Clips tab. The selector's styles are debug/editors/EditorSelector.module.scss'.
+
+// A direct child of the HUD root (with KEEP_IN_VIEWS_CLASS), shown only while the animation editor
+// view is active (Views.ts' `aekView_<id>` body class)
+.hud {
+  display: none;
+
+  :global(body.aekView_animationEditor) & {
+    display: block;
+  }
+}
+
+// The debug toaster's toasts above the selector and below the right drawer, as in the material
+// editor
+:global(body.aekView_animationEditor .aekToaster) {
+  z-index: 10150;
+}
+
+.clips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aek-space-4);
+}
+
+// Its label is visually hidden and its clear button empties it: the head row takes no room
+.search {
+  gap: 0;
+
+  :global(.aekField__head) {
+    min-height: 0;
+  }
+
+  :global(.aekField__reset) {
+    display: none;
+  }
+}
+
+// What the editor is doing: loading a clip's library, a failed model
+.status {
+  margin: 0;
+  color: var(--aek-text-muted);
+  font-size: var(--aek-font-size-sm);
+
+  &:empty {
+    display: none;
+  }
+}
+
+// A row of the Clips tab: the name and its figures, the clip sets under them
+.clip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--aek-space-1) var(--aek-space-3);
+  width: 100%;
+  min-width: 0;
+}
+
+.clipName {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.clipFigures {
+  color: var(--aek-text-muted);
+  font-size: var(--aek-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clipSets {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: var(--aek-space-2);
+  font-size: var(--aek-font-size-xs);
+}

@@ -24,6 +24,7 @@ import {
   type ViewCamera,
   type ViewCameraPose,
 } from '../../../../debug/editors/_dbg__ViewCamera';
+import { snapshotToBlobAsync, takeSnapshotAsync } from '../../../../kernel/render/Snapshot';
 
 /** The animation editor's view id. */
 export const ANIMATION_EDITOR_VIEW_ID = 'animationEditor';
@@ -39,8 +40,13 @@ const FADE_START = 8;
 const FADE_END = 19;
 
 const FOV = 40;
-/** How much wider than the model's sphere the default pose frames */
-const FRAME_MARGIN = 1.25;
+/** How much wider than the model's sphere the default pose frames, and how far below its centre the
+ * pose looks, in the sphere's radii: the selector covers the view's bottom, so the model stands in
+ * the part above it */
+const FRAME_MARGIN = 1.5;
+const FRAME_DROP = 0.35;
+/** A thumbnail's margin: the model fills it */
+const THUMBNAIL_MARGIN = 1;
 /** Where the default pose looks from, against the model's front (+z): a little left and above */
 const VIEW_DIRECTION = new THREE.Vector3(0.45, 0.3, 1).normalize();
 /** A box to frame while no model is shown: a standing person's */
@@ -59,12 +65,19 @@ const getBoxSphere = (box: THREE.Box3) => {
 };
 
 /**
- * The default camera pose for a model: its box at rest fitted in the view's height, seen from its
- * front, a little to the side and from above.
+ * A camera pose for a model: its box at rest fitted in the view's height, seen from its front, a
+ * little to the side and from above. By default the view's own, over the selector.
+ * @param margin how much wider than the model's sphere the pose frames
+ * @param drop how far below its centre it looks, in the sphere's radii
  */
-export const getFramedPose = (box: THREE.Box3): ViewCameraPose => {
+export const getFramedPose = (
+  box: THREE.Box3,
+  margin = FRAME_MARGIN,
+  drop = FRAME_DROP
+): ViewCameraPose => {
   const { center, radius } = getBoxSphere(box);
-  const distance = (radius * FRAME_MARGIN) / Math.sin(THREE.MathUtils.degToRad(FOV / 2));
+  center.y -= radius * drop;
+  const distance = (radius * margin) / Math.sin(THREE.MathUtils.degToRad(FOV / 2));
   const { x, y, z } = VIEW_DIRECTION;
   return {
     position: {
@@ -105,10 +118,16 @@ const createGround = () => {
 /** How the turntable turns the model. */
 export type TurntableSettings = { isOn: boolean; /** Degrees a second */ speed: number };
 
+export const DEFAULT_TURNTABLE: Readonly<TurntableSettings> = { isOn: false, speed: 30 };
+
+/** A thumbnail's side in pixels: its card's slot at twice its size */
+const THUMBNAIL_SIZE = 128;
+
 export type AnimationEditorStage = {
   scene: THREE.Scene;
   /** What the preview's root goes in: it turns by the turntable. */
   turntable: THREE.Group;
+  ground: THREE.Mesh;
   key: THREE.DirectionalLight;
   settings: TurntableSettings;
 };
@@ -135,8 +154,9 @@ const createStage = (): AnimationEditorStage => {
 
   const turntable = new THREE.Group();
   turntable.name = 'animationEditorTurntable';
-  scene.add(hemi, key, key.target, fill, createGround(), turntable);
-  return { scene, turntable, key, settings: { isOn: false, speed: 30 } };
+  const ground = createGround();
+  scene.add(hemi, key, key.target, fill, ground, turntable);
+  return { scene, turntable, ground, key, settings: { ...DEFAULT_TURNTABLE } };
 };
 
 /** Puts the key light over a model and its shadow camera around it, with room for its clips */
@@ -193,4 +213,43 @@ export const getViewCam = () => viewCam;
 export const turnTurntable = (delta: number) => {
   if (!stage?.settings.isOn) return;
   stage.turntable.rotation.y += delta * THREE.MathUtils.degToRad(stage.settings.speed);
+};
+
+/** Sets the turntable; switched off, the model faces the front again. */
+export const setTurntable = (settings: TurntableSettings) => {
+  const { turntable, settings: current } = ensureStage();
+  Object.assign(current, settings);
+  if (!current.isOn) turntable.rotation.y = 0;
+};
+
+/**
+ * A picture of the shown model alone (no ground, no background) from its framed pose, whatever the
+ * camera and the turntable show.
+ * @returns its blob URL, the caller's to revoke
+ */
+export const takeModelThumbnailAsync = async (restBox: THREE.Box3) => {
+  const { scene, turntable, ground } = ensureStage();
+  const { position, target, fov } = getFramedPose(restBox, THUMBNAIL_MARGIN, 0);
+  const camera = new THREE.PerspectiveCamera(fov, 1, 0.01, 200);
+  camera.position.copy(position);
+  camera.lookAt(target.x, target.y, target.z);
+  camera.updateMatrixWorld();
+  const { y } = turntable.rotation;
+  turntable.rotation.y = 0;
+  ground.visible = false;
+  let snapshot;
+  try {
+    // It renders before its first await: the stage is as it was before the next frame
+    snapshot = takeSnapshotAsync({
+      width: THUMBNAIL_SIZE,
+      height: THUMBNAIL_SIZE,
+      scene,
+      camera,
+      transparent: true,
+    });
+  } finally {
+    turntable.rotation.y = y;
+    ground.visible = true;
+  }
+  return URL.createObjectURL(await snapshotToBlobAsync(await snapshot));
 };

@@ -92,6 +92,9 @@ export type EditorSelector = {
   elem: HTMLElement;
   /** Re-reads the selected, loading and failed subjects into the cards. */
   refresh: () => void;
+  /** Shows an image in a card's preview slot (a thumbnail's URL), in place of its swatch or
+   * initials; null puts those back. An id with no card does nothing. */
+  setPreview: (id: string, imageUrl: string | null) => void;
   setOpen: (isOpen: boolean) => void;
   getState: () => EditorSelectorState;
   /** Puts the saved scroll position back: a hidden element (display: none, eg. the editor's HUD
@@ -117,6 +120,7 @@ type GridItem = { elem: HTMLButtonElement; isShown: boolean };
 type Card = GridItem & {
   entry: EditorSelectorEntry;
   button: Button;
+  slot: HTMLElement;
   tooltip: Tooltip;
   searchText: string;
 };
@@ -154,6 +158,18 @@ const clampHeight = (height: number) => {
   return Math.round(Math.min(max, Math.max(SELECTOR_MIN_HEIGHT, height)));
 };
 
+/** Draws a card's preview slot: the image, else the entry's swatch, else its initials */
+const drawSlot = (slot: HTMLElement, entry: EditorSelectorEntry, imageUrl: string | null) => {
+  slot.style.background = imageUrl ? '' : entry.swatch ?? '';
+  slot.textContent = imageUrl || entry.swatch ? '' : entry.initials;
+  if (!imageUrl) return;
+  const image = document.createElement('img');
+  image.setAttribute('src', imageUrl);
+  // The card's name says what it is
+  image.setAttribute('alt', '');
+  slot.append(image);
+};
+
 /** A card: a kit button with the preview slot before its name, and the id and the badges after */
 const createCard = (entry: EditorSelectorEntry, onPick: (id: string) => void): Card => {
   const button = createButton({
@@ -169,12 +185,10 @@ const createCard = (entry: EditorSelectorEntry, onPick: (id: string) => void): C
     },
   });
   const elem = button.cmp.elem as HTMLButtonElement;
-  // Reserved for the preview thumbnails (later): the swatch, or the initials
   const slot = document.createElement('span');
   slot.className = styles.previewSlot;
   slot.setAttribute('aria-hidden', 'true');
-  if (entry.swatch) slot.style.background = entry.swatch;
-  else slot.textContent = entry.initials;
+  drawSlot(slot, entry, null);
   elem.prepend(slot);
 
   const meta = button.cmp.add({ tag: 'span', class: styles.cardMeta });
@@ -191,6 +205,7 @@ const createCard = (entry: EditorSelectorEntry, onPick: (id: string) => void): C
     entry,
     button,
     elem,
+    slot,
     tooltip,
     searchText: `${entry.id}\n${entry.name}`.toLowerCase(),
     isShown: true,
@@ -486,6 +501,10 @@ export const createEditorSelector = (opts: EditorSelectorOpts): EditorSelector =
     cmp: root,
     elem: root.elem,
     refresh,
+    setPreview: (id, imageUrl) => {
+      const card = cards.find(({ entry }) => entry.id === id);
+      if (card) drawSlot(card.slot, card.entry, imageUrl);
+    },
     setOpen,
     getState: () => ({ ...state }),
     restoreScroll,

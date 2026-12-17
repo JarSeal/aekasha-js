@@ -96,9 +96,13 @@
   min-width: calc(var(--aek-space-7) * 4);
   gap: 0;
 
-  // Its label is visually hidden and it has no reset button: the head row takes no room
+  // Its label is visually hidden and its clear button empties it: the head row takes no room
   :global(.aekField__head) {
     min-height: 0;
+  }
+
+  :global(.aekField__reset) {
+    display: none;
   }
 }
 
@@ -197,7 +201,7 @@
   }
 }
 
-// Reserved for the preview thumbnails (later); a swatch or initials for now
+// A card's thumbnail, swatch or initials
 .previewSlot {
   grid-row: span 2;
   display: flex;
@@ -210,6 +214,17 @@
   color: var(--aek-text-muted);
   font-size: var(--aek-font-size-lg);
   font-weight: var(--aek-font-weight-semibold);
+
+  // Only then: clipping moves the initials by a part of a pixel
+  &:has(img) {
+    overflow: hidden;
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
 }
 
 .cardMeta {

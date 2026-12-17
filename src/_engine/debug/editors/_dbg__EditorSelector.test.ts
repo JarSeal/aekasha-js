@@ -89,6 +89,23 @@ describe('an editor selector on the kit (p806 D10, p383 V10)', () => {
     expect(slots[2].style.background).toBeTruthy();
   });
 
+  it("shows a thumbnail in a card's preview slot, and its swatch or initials again without", () => {
+    const { selector, cards } = mount();
+    const slot = (index: number) => cards()[index].firstElementChild as HTMLElement;
+    selector.setPreview('grid', 'blob:grid');
+    selector.setPreview('rock', 'blob:rock');
+    selector.setPreview('missing', 'blob:none');
+    expect(slot(0).querySelector('img')?.getAttribute('src')).toBe('blob:grid');
+    expect(slot(0).querySelector('img')?.getAttribute('alt')).toBe('');
+    expect(slot(0).textContent).toBe('');
+    expect(slot(2).style.background).toBeFalsy();
+    selector.setPreview('grid', null);
+    selector.setPreview('rock', null);
+    expect(slot(0).querySelector('img')).toBeNull();
+    expect(slot(0).textContent).toBe('BA');
+    expect(slot(2).style.background).toBeTruthy();
+  });
+
   it("takes the editor's words for its subjects", () => {
     const texts = { singular: 'model', plural: 'models', empty: 'No animated imports found.' };
     const { selector } = mount({ texts, entries: [], onCreate: vi.fn() });

@@ -6,8 +6,8 @@ const box = (min: [number, number, number], max: [number, number, number]) =>
   new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max));
 
 /** The box's corners in the pose's view, as normalized device coordinates (square view) */
-const projectCorners = ({ min, max }: THREE.Box3) => {
-  const { position, target, fov } = getFramedPose(new THREE.Box3(min, max));
+const projectCorners = ({ min, max }: THREE.Box3, ...framing: [margin?: number, drop?: number]) => {
+  const { position, target, fov } = getFramedPose(new THREE.Box3(min, max), ...framing);
   const camera = new THREE.PerspectiveCamera(fov, 1, 0.01, 200);
   camera.position.set(position.x, position.y, position.z);
   camera.lookAt(target.x, target.y, target.z);
@@ -29,17 +29,23 @@ describe('getFramedPose', () => {
     const reach = Math.max(...corners.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)]));
     expect(reach).toBeLessThan(1);
     expect(reach).toBeGreaterThan(0.5);
+    // Above the selector, which covers the bottom 22 % of an 860 px high page
+    expect(Math.min(...corners.map(({ y }) => y))).toBeGreaterThan(-1 + 2 * 0.22);
+    // A thumbnail's: the whole model, larger
+    const thumbnail = projectCorners(model, 1, 0).flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)]);
+    expect(Math.max(...thumbnail)).toBeLessThan(1.02);
+    expect(Math.max(...thumbnail)).toBeGreaterThan(reach);
   });
 
-  test('looks at its centre from its front, above', () => {
-    const { position, target } = getFramedPose(box([-1, 0, -1], [1, 2, 1]));
+  test('looks at it from its front, above', () => {
+    const { position, target } = getFramedPose(box([-1, 0, -1], [1, 2, 1]), 1, 0);
     expect(target).toEqual({ x: 0, y: 1, z: 0 });
     expect(position.z).toBeGreaterThan(0);
     expect(position.y).toBeGreaterThan(target.y);
   });
 
   test('an empty box frames a standing person, a tiny one keeps a distance', () => {
-    expect(getFramedPose(new THREE.Box3()).target.y).toBeCloseTo(0.9);
+    expect(getFramedPose(new THREE.Box3(), 1, 0).target.y).toBeCloseTo(0.9);
     const { position } = getFramedPose(box([0, 0, 0], [0, 0, 0]));
     expect(Math.hypot(position.x, position.y, position.z)).toBeGreaterThan(0.2);
   });

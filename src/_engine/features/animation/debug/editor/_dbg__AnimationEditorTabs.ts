@@ -1,0 +1,233 @@
+// p383 Phase 1
+/**
+ * The animation editor's right drawer tabs, built again for every model: **Clips** (the model's
+ * clips, a list per import they're in, over one search) and **Stage** (the model's material, the
+ * turntable, the camera).
+ */
+import type { AnyDebuggerTabDef } from '../../../../debug/DebuggerGUI';
+import type { ViewCamera } from '../../../../debug/editors/_dbg__ViewCamera';
+import { createBadge } from '../../../../ui/components/Badge';
+import { CMP } from '../../../../ui/core/CMP';
+import type { BindingScheduler } from '../../../../ui/forms/binding/BindingScheduler';
+import { createTextField } from '../../../../ui/forms/TextField';
+import { foldText, getQueryWords, matchesWords } from '../../../../ui/data/Filter';
+import { createList } from '../../../../ui/data/List';
+import {
+  CHARACTER_MATERIAL,
+  type EditorClip,
+  type EditorClipGroup,
+  formatClipFigures,
+} from './_dbg__AnimationEditorAssets';
+import { DEFAULT_TURNTABLE, type TurntableSettings } from './_dbg__AnimationEditorStage';
+import styles from './AnimationEditor.module.scss';
+
+export const ANIMATION_EDITOR_CLIPS_TAB_ID = 'animEditorClips';
+export const ANIMATION_EDITOR_STAGE_TAB_ID = 'animEditorStage';
+/** The tabs' folder states */
+const TABS_UI_LS_KEY = 'AEK_debugAnimEditorTabsUI';
+
+export type AnimationEditorTabsCtx = {
+  /** The model's clips by import, none without a model. */
+  getGroups: () => EditorClipGroup[];
+  /** The key of the clip shown, null at rest. */
+  getClipKey: () => string | null;
+  playClip: (clip: EditorClip) => void;
+  /** What the editor is doing, or why the model isn't there; null when it's shown. */
+  getStatus: () => string | null;
+  getFilter: () => string;
+  setFilter: (query: string) => void;
+  getMaterialOptions: () => { label: string; value: string }[];
+  getMaterial: () => string;
+  setMaterial: (choice: string) => void;
+  getTurntable: () => TurntableSettings;
+  /** `last`: the gesture's end, which saves it. */
+  setTurntable: (settings: TurntableSettings, last: boolean) => void;
+  getViewCamera: () => ViewCamera | null;
+  /** Refreshes the drawer. */
+  refresh: () => void;
+};
+
+/** What the search finds a clip by: its name and its clip sets' */
+const isClipMatch = ({ name, clipSets }: EditorClip, query: string) =>
+  matchesWords(foldText([name, ...clipSets].join('\n')), getQueryWords(query));
+
+const renderClip = (clip: EditorClip) => {
+  const row = CMP({ class: styles.clip });
+  row.add({ tag: 'span', class: styles.clipName, text: clip.name });
+  row.add({ tag: 'span', class: styles.clipFigures, text: formatClipFigures(clip) });
+  if (clip.clipSets.length) {
+    const sets = row.add({ tag: 'span', class: styles.clipSets });
+    for (const label of clip.clipSets) sets.add(createBadge({ label, tone: 'info' }).cmp);
+  }
+  return row;
+};
+
+/** The Clips tab's content, and its refresh: the status, the clip shown and the search */
+const createClipLists = (ctx: AnimationEditorTabsCtx, scheduler: BindingScheduler) => {
+  const root = CMP({ class: styles.clips });
+  const status = root.add({ tag: 'p', class: styles.status, attr: { role: 'status' }, text: '' });
+  const groups = ctx.getGroups();
+  if (!groups.length) {
+    root.add({ tag: 'p', class: styles.status, text: 'No clips for this model.' });
+  }
+
+  const setFilter = (query: string) => {
+    ctx.setFilter(query);
+    for (const list of lists) if (list.getQuery() !== query) list.setQuery(query);
+  };
+  const search = createTextField({
+    type: 'search',
+    label: 'Filter clips by name or clip set',
+    labelHidden: true,
+    placeholder: 'Filter by name or clip set',
+    live: true,
+    get: ctx.getFilter,
+    set: setFilter,
+    scheduler,
+    class: styles.search,
+  });
+  if (groups.length) root.add(search.cmp);
+
+  const getSelected = () => {
+    const key = ctx.getClipKey();
+    return key === null ? [] : [key];
+  };
+  const lists = groups.map(({ title, clips }) => {
+    const list = createList<EditorClip>({
+      heading: title,
+      headingLevel: 4,
+      items: clips,
+      getKey: ({ key }) => key,
+      title: ({ name }) => name,
+      render: renderClip,
+      tooltip: ({ clipSets }) =>
+        clipSets.length ? `Markers, notifies, a speed or contacts in ${clipSets.join(', ')}` : null,
+      selection: 'single',
+      selected: getSelected(),
+      // A click, Enter and Space alike; nothing picked (Ctrl + a click) keeps the clip
+      onSelectionChange: ([key]) => {
+        const clip = clips.find((candidate) => candidate.key === key);
+        if (clip) ctx.playClip(clip);
+        else ctx.refresh();
+      },
+      filter: {
+        query: ctx.getFilter(),
+        match: isClipMatch,
+        // A list's own "Clear the filter"
+        onQueryChange: (query) => {
+          setFilter(query);
+          search.setValue(query, { silent: true });
+        },
+      },
+    });
+    root.add(list.cmp);
+    return list;
+  });
+
+  let shownStatus = '';
+  const refresh = () => {
+    const next = ctx.getStatus() ?? '';
+    if (next !== shownStatus) status.updateText((shownStatus = next));
+    for (const list of lists) list.setSelected(getSelected());
+  };
+  refresh();
+  return { root, refresh };
+};
+
+const getClipsTab = (ctx: AnimationEditorTabsCtx): AnyDebuggerTabDef => {
+  let refreshLists = () => {};
+  return {
+    id: ANIMATION_EDITOR_CLIPS_TAB_ID,
+    title: 'Clips',
+    icon: 'animationEditor',
+    onRefresh: () => refreshLists(),
+    content: ({ scheduler }) => {
+      const { root, refresh } = createClipLists(ctx, scheduler);
+      refreshLists = refresh;
+      return [root];
+    },
+    // The lists of a tab that's gone
+    onOpen: () => () => (refreshLists = () => {}),
+  };
+};
+
+const getStageTab = (ctx: AnimationEditorTabsCtx): AnyDebuggerTabDef => ({
+  id: ANIMATION_EDITOR_STAGE_TAB_ID,
+  title: 'Stage',
+  icon: 'gear',
+  uiLsKey: TABS_UI_LS_KEY,
+  content: () => [
+    {
+      pane: true,
+      content: [
+        {
+          label: 'Material',
+          kind: 'select',
+          searchable: true,
+          options: ctx.getMaterialOptions(),
+          default: CHARACTER_MATERIAL,
+          get: ctx.getMaterial,
+          set: (value) => ctx.setMaterial(String(value)),
+        },
+        {
+          type: 'folder',
+          title: 'Turntable',
+          content: [
+            {
+              label: 'Turn the model',
+              default: DEFAULT_TURNTABLE.isOn,
+              get: () => ctx.getTurntable().isOn,
+              set: () => {},
+              onChange: (value) =>
+                ctx.setTurntable({ ...ctx.getTurntable(), isOn: value === true }, true),
+            },
+            {
+              label: 'Speed',
+              kind: 'slider',
+              min: -180,
+              max: 180,
+              step: 5,
+              unit: '°/s',
+              default: DEFAULT_TURNTABLE.speed,
+              get: () => ctx.getTurntable().speed,
+              set: () => {},
+              onChange: (value, { last }) =>
+                ctx.setTurntable({ ...ctx.getTurntable(), speed: Number(value) }, last),
+            },
+          ],
+        },
+        {
+          type: 'folder',
+          title: 'Camera',
+          content: [
+            {
+              label: 'FOV',
+              kind: 'slider',
+              min: 10,
+              max: 120,
+              step: 1,
+              unit: '°',
+              get: () => ctx.getViewCamera()?.getPose().fov ?? 0,
+              set: () => {},
+              onChange: (value, { last }) => ctx.getViewCamera()?.setFov(Number(value), last),
+            },
+            {
+              type: 'button',
+              title: 'Frame the model',
+              onClick: () => {
+                ctx.getViewCamera()?.resetPose();
+                ctx.refresh();
+              },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+});
+
+/** The drawer's tabs, in menu order. */
+export const createAnimationEditorTabs = (ctx: AnimationEditorTabsCtx): AnyDebuggerTabDef[] => [
+  getClipsTab(ctx),
+  getStageTab(ctx),
+];
