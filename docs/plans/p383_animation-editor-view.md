@@ -389,7 +389,7 @@ build on:
    from the chosen clip set, flashing as the playhead passes them; the planted foot's sole height and
    ground speed as a curve, so a wrong contact shows.
    *Built:* `_dbg__ClipMetadata.ts` (pure: what a set holds for a clip, the feet, the lanes, what the
-   playhead passed), `_dbg__FootCurves.ts` (pure: the feet sampled), `_dbg__AnimationEditorMetadata.ts`
+   playhead passed), `_dbg__FootCurves.ts` (pure: the feet sampled; section 5 made it `_dbg__SampledCurves.ts`), `_dbg__AnimationEditorMetadata.ts`
    (the view's side, on the transport bar). The clip set is a select in the transport bar ("Clip
    set", hidden when no set holds the clip's metadata), its default the set holding the most kinds of
    it (markers, notifies, contacts, a speed; the first of those in the data's order), so a walk opens
@@ -414,6 +414,33 @@ build on:
    model's lower half at the default pose.
 5. **Two clips:** a crossfade preview (the second clip, the duration, where it starts), weights by
    `setClipWeight`, scrubbed as one timeline.
+   *Built:* `_dbg__Crossfade.ts` (pure: the timing, each clip's time and weight at a time, the
+   lanes). "Where it starts" is where the fade starts in the first clip; two more settings: where the
+   second clip starts in its own time (`crossFadeTo`'s `from`: a walk entered at its other foot) and
+   whether the first loops on past its end through the fade (else it holds its last frame). The
+   timeline runs from the first clip's start to the second's end (start + the second's length less
+   `from`); the second's weight rises linearly over the fade (the player's crossfade), and the
+   preview writes both clips' times and weights every frame (`showSecondClipAsync`: the second
+   beside the first, held at speed 0; `setBlend`: `setClipTime` and `setClipWeight` on each), so it
+   scrubs backwards too. A clip can't fade into itself (a clip plays once on an instance), so the
+   second clip's list leaves the shown one out. The settings are the Clips tab's Crossfade folder
+   (on or off, "Second clip" (a searchable select of the model's clips), Fade, Starts at, Second
+   from, First loops), saved with the first clip per model (`crossfade` in `clips`, its own loop
+   range in it while it plays, the clip's own kept). A crossfade plays in place (the travel button
+   off, "A crossfade plays in place"): a body following a blend moves at its clips' mean velocity,
+   which no root bone of one clip shows. The lanes: a Crossfade span (named by the second clip),
+   then each kind's lane merged, the first clip's items up to the fade's end (again for each loop
+   it plays on), the second's moved to where it starts (ids `a:` and `b:` before the clip's; a span
+   across a clip's end split in two), its metadata from the picked set when that holds it, else its
+   own default. The curves are the blend's: `_dbg__SampledCurves.ts` (section 4's foot sampler,
+   renamed) samples a clip or a blend of clips, each clip's time and weight per sample from
+   `readCrossfade`, and the root's travel the clips' changes blended by weight (the mean velocity;
+   one clip's travel is its offset as before), so the root's row is sampled too and
+   `getRootMotionCurves` (keys only) went. On `ualMannequin`, `Walk_Fwd_Loop` into `Walk_Stop_L`
+   at the defaults (the fade 0.2 s at the walk's end) leaves the left foot 2.9 cm up and sliding at
+   0.71 m/s mid-fade where the stop plants it: a fade there would slide the feet, and it shows. The
+   bar names both clips (`Walk_Fwd_Loop → Walk_Stop_L`); the travel button's tooltip says why it's
+   off (`TransportRootMotion.reason`).
 6. **The link (V4):** the section, with the model and the clips.
 
 ### Phase 4: Clip metadata, saving, undo

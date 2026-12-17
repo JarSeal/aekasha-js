@@ -46,7 +46,8 @@ const mount = (groups = GROUPS) => {
     setFilter: (query: string) => (filter = query),
     refresh: () => clips.onRefresh?.(),
   } as unknown as AnimationEditorTabsCtx);
-  const [root] = clips.content({ scheduler: createBindingScheduler() }) as CMPHandle[];
+  // The crossfade's pane, then the lists
+  const [, root] = clips.content({ scheduler: createBindingScheduler() }) as [unknown, CMPHandle];
   document.body.append(root.elem);
   const rows = () => [...root.elem.querySelectorAll<HTMLElement>('[data-key]')];
   return {
@@ -126,5 +127,65 @@ describe('the Clips tab', () => {
     const empty = mount([]);
     expect(empty.root.textContent).toContain('No clips for this model.');
     expect(empty.root.querySelector('input')).toBeNull();
+  });
+});
+
+describe("the Clips tab's crossfade", () => {
+  type Item = Record<string, unknown> & { label?: string };
+  const getFolder = (ctx: Partial<AnimationEditorTabsCtx>) => {
+    const [clips] = createAnimationEditorTabs({
+      getGroups: () => GROUPS,
+      getClipKey: () => shownKey,
+      getStatus: () => null,
+      getFilter: () => '',
+      ...ctx,
+    } as unknown as AnimationEditorTabsCtx);
+    const [pane] = clips.content({ scheduler: createBindingScheduler() }) as unknown as [
+      { content: [{ title: string; content: Item[] }] },
+    ];
+    return pane.content[0];
+  };
+  const CROSSFADE = {
+    isOn: true,
+    clip: { importId: 'moves', name: 'Run' },
+    duration: 0.3,
+    start: 0.7,
+    from: 0,
+    isFirstLooping: true,
+  };
+
+  test('its fields read the crossfade and change it, disabled without a clip', () => {
+    const setCrossfade = vi.fn();
+    const setCrossfadeClip = vi.fn();
+    const folder = getFolder({
+      getCrossfade: () => CROSSFADE,
+      setCrossfade,
+      setCrossfadeClip,
+      getCrossfadeOptions: () => [{ label: 'Run', value: 'moves/Run' }],
+    });
+    expect(folder.title).toBe('Crossfade');
+    const item = (label: string) => folder.content.find((one) => one.label === label)!;
+    expect(folder.content.map(({ label }) => label)).toEqual([
+      'Crossfade',
+      'Second clip',
+      'Fade',
+      'Starts at',
+      'Second from',
+      'First loops',
+    ]);
+    expect((item('Second clip').get as () => string)()).toBe('moves/Run');
+    expect((item('Starts at').get as () => number)()).toBe(0.7);
+    (item('Second clip').onChange as (value: unknown) => void)('moves/Walk');
+    expect(setCrossfadeClip).toHaveBeenCalledWith('moves/Walk');
+    (item('Fade').onChange as (value: unknown, change: { last: boolean }) => void)(0.4, {
+      last: false,
+    });
+    expect(setCrossfade).toHaveBeenLastCalledWith({ duration: 0.4 }, false);
+    (item('Crossfade').onChange as (value: unknown) => void)(false);
+    expect(setCrossfade).toHaveBeenLastCalledWith({ isOn: false }, true);
+    expect((item('Fade').disabled as () => boolean)()).toBe(false);
+    const none = getFolder({ getCrossfade: () => null });
+    expect((none.content[2].disabled as () => boolean)()).toBe(true);
+    expect((none.content[0].get as () => boolean)()).toBe(false);
   });
 });

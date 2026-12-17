@@ -194,7 +194,11 @@ describe('the keys', () => {
 describe('the root motion', () => {
   test('without any, it plays in place', () => {
     show();
-    bar.showRootMotion({ hasMotion: false, canTravel: false, isTravelling: false });
+    bar.showRootMotion({
+      canTravel: false,
+      isTravelling: false,
+      reason: 'No root motion in this clip',
+    });
     expect(button('Travel').getAttribute('aria-disabled')).toBe('true');
     press('t');
     expect(onTravelChange).not.toHaveBeenCalled();
@@ -202,7 +206,7 @@ describe('the root motion', () => {
 
   test('travels by its button and its key, with a reset while it travels', () => {
     show();
-    bar.showRootMotion({ hasMotion: true, canTravel: true, isTravelling: false });
+    bar.showRootMotion({ canTravel: true, isTravelling: false, reason: '' });
     expect(button('Back to the start').getAttribute('aria-disabled')).toBe('true');
     button('Travel').click();
     expect(onTravelChange).toHaveBeenLastCalledWith(true);

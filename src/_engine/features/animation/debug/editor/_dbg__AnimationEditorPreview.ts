@@ -6,7 +6,9 @@
  *
  * - The world has none of the features' systems (`applyGlobalPlugins: false`), but the component
  *   hooks are every world's, so deleting it disposes of every preview entity.
- * - A clip is held where `setTime` puts it: the transport has the clock.
+ * - A clip is held where `setTime` puts it: the transport has the clock. A crossfade's second clip
+ *   (`showSecondClipAsync`) plays beside it, each clip's time and weight `setBlend`'s
+ *   (`setClipTime`, `setClipWeight`).
  * - Its clip events, notifies and action events go to a sink (`AnimationEventSink.ts`), never to the
  *   suspended scene's listeners.
  * - What it loads (the import, its material, a clip library) has the view's owner key
@@ -46,7 +48,7 @@ import {
 } from '../../../../kernel/scene/SceneDataLoader';
 import type { MaterialAsset } from '../../../../schemas/MaterialSchema';
 import { type AnimationEventSink, runWithAnimationEventSink } from '../../AnimationEventSink';
-import { crossFadeTo, setClipTime } from '../../AnimationPlayer';
+import { crossFadeTo, playClip, setClipTime, setClipWeight, stopClip } from '../../AnimationPlayer';
 import { resetAnimationFrameCounts } from '../../AnimationStats';
 import {
   getAnimationClock,
@@ -102,6 +104,14 @@ export type AnimationPreview = {
   showClipAsync: (clip: AnimationClipRef, time?: number) => Promise<boolean>;
   /** Moves the shown clip to a time, in seconds from its start. Nothing without one. */
   setTime: (time: number) => void;
+  /** Puts a crossfade's second clip beside the clip shown (its library loaded first), held at its
+   * start at weight 0, in place of the second clip there; null takes it off. The clip shown again
+   * can't be one: a clip plays once on an instance. A later call, clip or model wins.
+   * @returns whether this call's second clip shows */
+  showSecondClipAsync: (clip: AnimationClipRef | null) => Promise<boolean>;
+  /** Moves both clips of a crossfade, each to its time (seconds) and weight, the second's
+   * `secondWeight` and the first's the rest. Nothing without both. */
+  setBlend: (firstTime: number, secondTime: number, secondWeight: number) => void;
   getShownModel: () => ShownModel | null;
   /** The shown model's instance: its rig and its pose, null without one. */
   getInstance: () => AnimationData | null;
@@ -223,8 +233,10 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
   /** The newest model and clip asked for: a load overtaken by one ends without showing anything */
   let modelToken = 0;
   let clipToken = 0;
+  let secondToken = 0;
   let shown: ShownModel | null = null;
   let shownClip: AnimationClipRef | null = null;
+  let secondClip: AnimationClipRef | null = null;
   /** The geometries and materials held for the visit, each by one ref of the preview's */
   const heldGeometries = new Set<string>();
   const heldMaterials = new Set<string>();
@@ -253,8 +265,22 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
 
   const deleteShown = () => {
     if (shown) world.deleteEntity(shown.entityId);
-    shown = shownClip = null;
+    shown = shownClip = secondClip = null;
   };
+
+  /** Loads a clip's library when it isn't loaded */
+  const loadLibraryAsync = async (clip: AnimationClipRef) => {
+    const libraryId = typeof clip === 'string' ? undefined : clip.importId;
+    if (!libraryId || getImportedAsset(libraryId)) return;
+    const importParams = opts.getImportParams(libraryId);
+    if (!importParams) throw new Error(`No import "${libraryId}" in the project's data.`);
+    await loadSceneAssetsAsync({ importedAssets: [importParams] } as SceneAssetLists, owner);
+  };
+
+  const isSameClip = (a: AnimationClipRef, b: AnimationClipRef) =>
+    typeof a === 'string' || typeof b === 'string'
+      ? a === b
+      : a.importId === b.importId && a.name === b.name;
 
   const spawnModelAsync = async ({ importParams, material }: PreviewModel, token: number) => {
     const importId = importParams.id;
@@ -308,6 +334,7 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
     showModelAsync: (model) => {
       const token = ++modelToken;
       clipToken++;
+      secondToken++;
       if (!model) {
         deleteShown();
         return Promise.resolve(null);
@@ -324,15 +351,13 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
     },
     showClipAsync: (clip, time = 0) => {
       const token = ++clipToken;
+      // The crossfade below takes the second clip off
+      secondToken++;
       return enqueue(async () => {
         if (token !== clipToken || !shown) return false;
-        const libraryId = typeof clip === 'string' ? undefined : clip.importId;
-        if (libraryId && !getImportedAsset(libraryId)) {
-          const importParams = opts.getImportParams(libraryId);
-          if (!importParams) throw new Error(`No import "${libraryId}" in the project's data.`);
-          await loadSceneAssetsAsync({ importedAssets: [importParams] } as SceneAssetLists, owner);
-          if (token !== clipToken || !shown) return false;
-        }
+        await loadLibraryAsync(clip);
+        if (token !== clipToken || !shown) return false;
+        secondClip = null;
         // `ONCE`, so its last frame shows (a loop's end is its start), at speed 0: it's held
         const isShown = crossFadeTo(shown.entityId, clip, {
           from: time,
@@ -347,6 +372,39 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
     },
     setTime: (time) => {
       if (shown && shownClip) setClipTime(shown.entityId, shownClip, time, world);
+    },
+    showSecondClipAsync: (clip) => {
+      const token = ++secondToken;
+      return enqueue(async () => {
+        if (token !== secondToken || !shown || !shownClip) return false;
+        if (clip) await loadLibraryAsync(clip);
+        if (token !== secondToken || !shown || !shownClip) return false;
+        const { entityId } = shown;
+        if (secondClip && !(clip && isSameClip(clip, secondClip))) {
+          stopClip(entityId, secondClip, { world });
+          secondClip = null;
+        }
+        // The first at its whole weight again
+        setClipWeight(entityId, shownClip, 1, world);
+        if (!clip || isSameClip(clip, shownClip)) return false;
+        const isShown = playClip(entityId, clip, {
+          loop: 'ONCE',
+          speed: 0,
+          from: 0,
+          weight: 0,
+          world,
+        });
+        if (isShown) secondClip = clip;
+        return isShown;
+      });
+    },
+    setBlend: (firstTime, secondTime, secondWeight) => {
+      if (!shown || !shownClip || !secondClip) return;
+      const { entityId } = shown;
+      setClipTime(entityId, shownClip, firstTime, world);
+      setClipTime(entityId, secondClip, secondTime, world);
+      setClipWeight(entityId, shownClip, 1 - secondWeight, world);
+      setClipWeight(entityId, secondClip, secondWeight, world);
     },
     getShownModel: () => shown,
     getInstance: () =>
@@ -365,6 +423,7 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
       isDisposed = true;
       modelToken++;
       clipToken++;
+      secondToken++;
       deleteShown();
       deleteECSWorld(world.id);
       // After the loads already running, before those of the view's next visit

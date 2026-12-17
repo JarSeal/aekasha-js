@@ -28,6 +28,7 @@ import {
 import { DEFAULT_SKELETON, type SkeletonSettings } from './_dbg__AnimationEditorSkeleton';
 import { DEFAULT_TURNTABLE, type TurntableSettings } from './_dbg__AnimationEditorStage';
 import { DEFAULT_ROOT_MOTION, type RootMotionSettings } from './_dbg__AnimationEditorRootMotion';
+import { type CrossfadeTiming, DEFAULT_CROSSFADE_DURATION } from './_dbg__Crossfade';
 
 export const ANIMATION_EDITOR_LS_KEY = 'AEK_debugAnimEditor';
 
@@ -41,7 +42,30 @@ export type ClipPreviewSettings = Partial<TransportSettings> & {
   isTravelling?: true;
   /** The clip set whose metadata shows, when it isn't the default one */
   clipSet?: string;
+  /** A crossfade from it to a second clip, once one was set up */
+  crossfade?: SavedCrossfade;
 };
+
+/** A crossfade from a clip, as saved with the clip. */
+export type SavedCrossfade = CrossfadeTiming & {
+  /** It plays (else the clip alone) */
+  isOn: boolean;
+  /** The second clip, null before one is picked */
+  clip: EditorClipRef | null;
+  /** The part of its timeline that plays, when it isn't the whole */
+  range?: TimelineRange;
+};
+
+/** A crossfade's settings before any is set up: off, the fade's start and from 0 (the editor fits
+ * them to the clips) */
+export const createSavedCrossfade = (): SavedCrossfade => ({
+  isOn: false,
+  clip: null,
+  duration: DEFAULT_CROSSFADE_DURATION,
+  start: 0,
+  from: 0,
+  isFirstLooping: true,
+});
 
 /** The structure of 'AEK_debugAnimEditor' in LocalStorage. */
 export type AnimationEditorState = {
@@ -76,6 +100,25 @@ const parseRange = (value: unknown): TimelineRange | undefined => {
   return start !== undefined && end !== undefined && start < end ? { start, end } : undefined;
 };
 
+const parseCrossfade = (value: unknown): SavedCrossfade | undefined => {
+  if (!isPlainObject(value)) return undefined;
+  const defaults = createSavedCrossfade();
+  const pickTime = (key: string) => {
+    const time = pickNumber(value[key]);
+    return time !== undefined && time >= 0 ? time : undefined;
+  };
+  const range = parseRange(value.range);
+  return {
+    isOn: pickBoolean(value.isOn) ?? defaults.isOn,
+    clip: parseClip(value.clip),
+    duration: pickTime('duration') ?? defaults.duration,
+    start: pickTime('start') ?? defaults.start,
+    from: pickTime('from') ?? defaults.from,
+    isFirstLooping: pickBoolean(value.isFirstLooping) ?? defaults.isFirstLooping,
+    ...(range && { range }),
+  };
+};
+
 const parseClipSettings = (value: unknown): ClipPreviewSettings => {
   const saved = isPlainObject(value) ? value : {};
   const mode = TRANSPORT_MODES.find((known) => known === saved.mode);
@@ -83,6 +126,7 @@ const parseClipSettings = (value: unknown): ClipPreviewSettings => {
   const isReversed = pickBoolean(saved.isReversed);
   const range = parseRange(saved.range);
   const clipSet = pickString(saved.clipSet);
+  const crossfade = parseCrossfade(saved.crossfade);
   return {
     ...(mode && { mode }),
     ...(speed !== undefined && { speed }),
@@ -90,6 +134,7 @@ const parseClipSettings = (value: unknown): ClipPreviewSettings => {
     ...(range && { range }),
     ...(saved.isTravelling === true && { isTravelling: true }),
     ...(clipSet && { clipSet }),
+    ...(crossfade && { crossfade }),
   };
 };
 
@@ -118,24 +163,41 @@ const writeClipSettings = (
   if (clips[modelId] && !Object.keys(clips[modelId]).length) delete clips[modelId];
 };
 
-/** Keeps how the transport plays a clip on a model, whether it travels and the clip set picked,
- * what differs from the defaults. */
+/** What `keepTransportSettings` keeps besides the transport's settings. */
+export type KeptClipSettings = Pick<
+  ClipPreviewSettings,
+  'isTravelling' | 'clipSet' | 'crossfade'
+> & {
+  /** The transport plays the crossfade's timeline: its loop range is the crossfade's, and the
+   * clip's own stays as saved */
+  isCrossfading?: boolean;
+};
+
+/** Keeps how the transport plays a clip on a model, whether it travels, the clip set picked and its
+ * crossfade, what differs from the defaults. */
 export const keepTransportSettings = (
   { clips }: AnimationEditorState,
   modelId: string,
   key: string,
   transport: Transport,
-  { isTravelling, clipSet }: Pick<ClipPreviewSettings, 'isTravelling' | 'clipSet'> = {}
+  { isTravelling, clipSet, crossfade, isCrossfading = false }: KeptClipSettings = {}
 ) => {
   const { mode, speed, isReversed } = transport.getSettings();
   const range = transport.getRange();
+  const ownRange = isCrossfading ? clips[modelId]?.[key]?.range : range;
+  let kept = crossfade;
+  if (crossfade && isCrossfading) {
+    const { range: _old, ...rest } = crossfade;
+    kept = { ...rest, ...(range && { range }) };
+  }
   writeClipSettings(clips, modelId, key, {
     ...(mode !== DEFAULT_TRANSPORT.mode && { mode }),
     ...(speed !== DEFAULT_TRANSPORT.speed && { speed }),
     ...(isReversed !== DEFAULT_TRANSPORT.isReversed && { isReversed }),
-    ...(range && { range }),
+    ...(ownRange && { range: ownRange }),
     ...(isTravelling && { isTravelling }),
     ...(clipSet && { clipSet }),
+    ...(kept && { crossfade: kept }),
   });
 };
 

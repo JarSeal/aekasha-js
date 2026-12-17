@@ -288,6 +288,52 @@ describe('showClipAsync and setTime', () => {
   });
 });
 
+describe('showSecondClipAsync and setBlend', () => {
+  test("a crossfade's second clip beside the first, each at its time and weight", async () => {
+    const { entityId } = (await preview.showModelAsync(model('chest')))!;
+    await preview.showClipAsync('rise');
+    const second = { importId: 'library', name: 'rise' };
+    // The clip shown can't be its own second clip
+    expect(await preview.showSecondClipAsync('rise')).toBe(false);
+    expect(await preview.showSecondClipAsync(second)).toBe(true);
+    expect(state.loads).toEqual(['chest', 'library']);
+    expect(getClipTime(entityId, second, preview.world)).toBe(0);
+    const mesh = parent.children[0].children[0];
+    // Held at weight 0 until the blend: the first clip alone
+    preview.update(0);
+    expect(mesh.position.y).toBeCloseTo(1);
+    preview.setBlend(0, 1, 0.5);
+    preview.update(0);
+    expect(mesh.position.y).toBeCloseTo(2);
+    preview.setBlend(0, 0.5, 1);
+    preview.update(0);
+    expect(mesh.position.y).toBeCloseTo(2);
+    // Taken off: the first at its whole weight again
+    expect(await preview.showSecondClipAsync(null)).toBe(false);
+    expect(getClipTime(entityId, second, preview.world)).toBeUndefined();
+    preview.setTime(0.5);
+    preview.update(0);
+    expect(mesh.position.y).toBeCloseTo(2);
+  });
+
+  test('another first clip takes the second off; a later second clip wins', async () => {
+    const { entityId } = (await preview.showModelAsync(model('chest')))!;
+    await preview.showClipAsync('rise');
+    const second = { importId: 'library', name: 'rise' };
+    await preview.showSecondClipAsync(second);
+    await preview.showClipAsync(second);
+    expect(getClipTime(entityId, 'rise', preview.world)).toBeUndefined();
+    // No second clip now: a blend does nothing
+    preview.setBlend(0, 0.5, 1);
+    expect(getClipTime(entityId, second, preview.world)).toBe(0);
+    const first = preview.showSecondClipAsync('rise');
+    const last = preview.showSecondClipAsync(null);
+    expect(await first).toBe(false);
+    expect(await last).toBe(false);
+    expect(getClipTime(entityId, 'rise', preview.world)).toBeUndefined();
+  });
+});
+
 describe('dispose', () => {
   test('frees what the preview loaded', async () => {
     await preview.showModelAsync(model('chest', SKIN));

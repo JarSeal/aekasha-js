@@ -33,6 +33,7 @@ import type { AnimationEventSink } from '../../AnimationEventSink';
 import {
   type AnimationEditorData,
   CHARACTER_MATERIAL,
+  type EditorClip,
   type EditorClipRef,
   findEditorModel,
   findMatchingClip,
@@ -69,11 +70,23 @@ import {
 } from './_dbg__AnimationEditorStage';
 import {
   type AnimationEditorState,
+  type ClipPreviewSettings,
+  createSavedCrossfade,
   keepTransportSettings,
   readAnimationEditorState,
+  type SavedCrossfade,
   writeAnimationEditorState,
 } from './_dbg__AnimationEditorStore';
 import { createAnimationEditorTabs } from './_dbg__AnimationEditorTabs';
+import {
+  CROSSFADE,
+  type CrossfadeLengths,
+  type CrossfadeTiming,
+  fitCrossfade,
+  getCrossfadeLength,
+  getDefaultCrossfade,
+  readCrossfade,
+} from './_dbg__Crossfade';
 import { createTransport, DEFAULT_TRANSPORT } from './_dbg__Transport';
 import { createTransportBar, TRANSPORT_KEY_HINTS, type TransportBar } from './_dbg__TransportBar';
 import styles from './AnimationEditor.module.scss';
@@ -120,6 +133,12 @@ let loadingClip: EditorClipRef | null = null;
 const failures = new Map<string, string>();
 /** The clip on the shown model, which the transport plays */
 let playingClip: EditorClipRef | null = null;
+/** The playing clip's crossfade, null while it plays alone: its second clip, the clips' lengths and
+ * the fade's timing, fitted to them */
+let crossfade: { clip: EditorClip; lengths: CrossfadeLengths; timing: CrossfadeTiming } | null =
+  null;
+/** A frame's clip times and weights in a crossfade (`readCrossfade`) */
+const blend = new Float64Array(4);
 /** Where the last model's clip was, for the next one's of that name */
 let keptTime: { name: string; time: number } | null = null;
 /** Each shown model's picture, a blob URL, for the page's life */
@@ -152,7 +171,23 @@ const keepClipTime = () => {
 const findClip = (clip: EditorClipRef) =>
   findMatchingClip(getClipGroups(getData(), state.modelId ?? ''), clip);
 
-/** Shows the playing clip's metadata from a clip set (null: the first holding it) and its curves */
+/** What's saved of a clip on the shown model */
+const getSavedClip = (clip: EditorClipRef): ClipPreviewSettings =>
+  state.clips[state.modelId ?? '']?.[getClipKey(clip)] ?? {};
+
+/** The crossfade from the playing clip: as saved, or a new one's at the clip's end */
+const getCrossfadeDraft = (): SavedCrossfade | null => {
+  const clip = playingClip && findClip(playingClip);
+  if (!clip) return null;
+  return (
+    getSavedClip(clip).crossfade ?? {
+      ...createSavedCrossfade(),
+      ...getDefaultCrossfade({ first: clip.duration, second: Infinity }),
+    }
+  );
+};
+
+/** Shows the playing clip's metadata from a clip set (null: the default) and its curves */
 const showClipMetadata = (setId: string | null) => {
   if (!ui) return;
   const clip = playingClip && findClip(playingClip);
@@ -170,7 +205,7 @@ const showClipMetadata = (setId: string | null) => {
     clipSets: project.clipSets,
     data,
     roles: getModelRig(project, modelId)?.roles,
-    motion: ui.rootMotion.getMotion(),
+    crossfade: crossfade && { clip: crossfade.clip, timing: crossfade.timing },
   });
 };
 
@@ -178,17 +213,30 @@ const showClipMetadata = (setId: string | null) => {
  * was last previewed there */
 const startTransport = (clip: EditorClipRef, time: number | undefined) => {
   const { duration, frameRate } = findClip(clip) ?? { duration: 0, frameRate: null };
-  const saved = state.clips[state.modelId ?? '']?.[getClipKey(clip)] ?? {};
-  const { range, isTravelling = false, clipSet = null, ...settings } = saved;
-  transport.setClip({ duration, frameRate }, { ...DEFAULT_TRANSPORT, ...settings }, range, time);
+  const saved = getSavedClip(clip);
+  const { range, isTravelling = false, clipSet = null, crossfade: _, ...settings } = saved;
+  const length = crossfade ? getCrossfadeLength(crossfade.timing, crossfade.lengths) : duration;
+  const playing = crossfade ? saved.crossfade?.range : range;
+  transport.setClip(
+    { duration: length, frameRate },
+    { ...DEFAULT_TRANSPORT, ...settings },
+    playing,
+    time
+  );
   if (!ui) return;
-  ui.bar.showClip(clip.name);
-  const motion = ui.rootMotion.setClip(clip, preview?.getInstance() ?? null);
-  ui.rootMotion.setTravelling(isTravelling);
+  ui.bar.showClip(crossfade ? `${clip.name} → ${crossfade.clip.name}` : clip.name);
+  // A crossfade plays in place: the root's travel is one clip's
+  const motion = ui.rootMotion.setClip(crossfade ? null : clip, preview?.getInstance() ?? null);
+  ui.rootMotion.setTravelling(isTravelling && !crossfade);
+  const isSkinned = Boolean(preview?.getInstance()?.skeletons.length);
   ui.bar.showRootMotion({
-    hasMotion: motion !== null,
     canTravel: ui.rootMotion.canTravel(),
     isTravelling,
+    reason: crossfade
+      ? 'A crossfade plays in place'
+      : motion && !isSkinned
+        ? 'A prop plays its nodes where its clip puts them'
+        : 'No root motion in this clip',
   });
   showClipMetadata(clipSet);
 };
@@ -196,12 +244,66 @@ const startTransport = (clip: EditorClipRef, time: number | undefined) => {
 /** Saves how the clip plays */
 const persistTransport = () => {
   if (!playingClip || !state.modelId) return;
+  const saved = getSavedClip(playingClip);
   const clipSet = ui?.metadata.getPickedSetId();
+  const isTravelling = crossfade ? saved.isTravelling : ui?.rootMotion.isTravelling();
   keepTransportSettings(state, state.modelId, getClipKey(playingClip), transport, {
-    ...(ui?.rootMotion.isTravelling() && { isTravelling: true }),
+    ...(isTravelling && { isTravelling: true }),
     ...(clipSet && { clipSet }),
+    ...(saved.crossfade && { crossfade: saved.crossfade }),
+    isCrossfading: crossfade !== null,
   });
   persist();
+};
+
+/**
+ * Plays the playing clip's crossfade when it's on (its second clip shown beside it, its library
+ * loaded first), else the clip alone; then the transport from `time`.
+ */
+const showCrossfadeAsync = async (clip: EditorClipRef, time: number | undefined) => {
+  const first = findClip(clip);
+  const saved = getSavedClip(clip).crossfade;
+  const second = saved?.isOn && saved.clip ? findClip(saved.clip) : null;
+  const target = second && first && second.key !== first.key ? second : null;
+  const isShown = (await preview?.showSecondClipAsync(target)) ?? false;
+  // Overtaken by another clip or model
+  if (playingClip !== clip) return;
+  crossfade = isShown && first && target && saved ? getCrossfade(first, target, saved) : null;
+  startTransport(clip, time);
+};
+
+const getCrossfade = (first: EditorClip, second: EditorClip, timing: CrossfadeTiming) => {
+  const lengths: CrossfadeLengths = { first: first.duration, second: second.duration };
+  return { clip: second, lengths, timing: fitCrossfade(timing, lengths) };
+};
+
+/** Changes the playing clip's crossfade: its timing at once, its second clip or switch through a
+ * load */
+const setCrossfade = (changes: Partial<SavedCrossfade>, last: boolean) => {
+  const clip = playingClip;
+  const draft = getCrossfadeDraft();
+  if (!clip || !draft || !state.modelId) return;
+  const next = { ...draft, ...changes };
+  const isTimingOnly = !('isOn' in changes) && !('clip' in changes);
+  const saved = getSavedClip(clip);
+  keepTransportSettings(state, state.modelId, getClipKey(clip), transport, {
+    isTravelling: saved.isTravelling,
+    clipSet: saved.clipSet,
+    crossfade: next,
+    isCrossfading: crossfade !== null,
+  });
+  if (last) persist();
+  const time = transport.getTime();
+  if (isTimingOnly && crossfade) {
+    crossfade = getCrossfade(findClip(clip)!, crossfade.clip, next);
+    startTransport(clip, time);
+  } else if (!isTimingOnly) {
+    void showCrossfadeAsync(
+      clip,
+      crossfade && !next.isOn ? Math.min(time, findClip(clip)!.duration) : time
+    );
+  }
+  ui?.drawer.refresh();
 };
 
 /** Shows the clip's metadata from another clip set */
@@ -235,8 +337,9 @@ export const playEditorClip = async (next: EditorClipRef, time?: number): Promis
     isShown = await current.showClipAsync(clip, time);
     if (isShown) {
       playingClip = clip;
-      startTransport(clip, time);
-      if (time === undefined) transport.play();
+      crossfade = null;
+      await showCrossfadeAsync(clip, time);
+      if (time === undefined && playingClip === clip) transport.play();
     }
   } catch (err) {
     // Not the clip shown any more, so picking it again tries it again
@@ -339,7 +442,7 @@ export const showEditorModel = async (id: string): Promise<boolean> => {
   loadingModelId = null;
   // The model before this one played on until now
   keepClipTime();
-  playingClip = null;
+  playingClip = crossfade = null;
   ui?.rootMotion.setClip(null, null);
   ui?.metadata.show(null);
   showSkeleton();
@@ -388,6 +491,19 @@ const getDrawerTabs = () =>
     getGroups: () => (state.modelId ? getClipGroups(getData(), state.modelId) : []),
     getClipKey: () => state.clip && getClipKey(state.clip),
     playClip: (clip) => void playEditorClip(clip),
+    getCrossfade: getCrossfadeDraft,
+    setCrossfade,
+    getCrossfadeOptions: () =>
+      getClipGroups(getData(), state.modelId ?? '').flatMap(({ clips }) =>
+        clips
+          .filter(({ key }) => !playingClip || key !== getClipKey(playingClip))
+          .map(({ key, name }) => ({ label: name, value: key }))
+      ),
+    setCrossfadeClip: (key) => {
+      const groups = getClipGroups(getData(), state.modelId ?? '');
+      const clip = groups.flatMap(({ clips }) => clips).find((one) => one.key === key);
+      if (clip) setCrossfade({ clip: { importId: clip.importId, name: clip.name } }, true);
+    },
     getStatus,
     getFilter: () => state.clipFilter,
     setFilter: (query) => {
@@ -521,7 +637,7 @@ const startPreview = () => {
     getImportParams: (importId) => getData().importedAssets?.[importId],
     sink: eventSink,
   });
-  playingClip = null;
+  playingClip = crossfade = null;
   const modelId = state.modelId ?? getDefaultModel(getAnimationModels(getData()))?.id;
   // Not awaited: the view shows the stage while the model loads
   if (modelId) void showEditorModel(modelId);
@@ -556,7 +672,7 @@ const onExit = () => {
   ui?.rootMotion.setClip(null, null);
   ui?.rootMotion.follow();
   modelToken++;
-  loadingModelId = loadingClip = playingClip = null;
+  loadingModelId = loadingClip = playingClip = crossfade = null;
   ui?.drawer.setActive(false);
 };
 
@@ -607,7 +723,14 @@ export const _registerAnimationEditorView = () => {
         const range = transport.readRange();
         ui?.rootMotion.update(time, loops, range);
         if (isPlaying) ui?.metadata.flashPassed(before, time, loops, range);
-        preview?.setTime(time);
+        if (crossfade) {
+          readCrossfade(crossfade.timing, crossfade.lengths, time, blend);
+          preview?.setBlend(
+            blend[CROSSFADE.FIRST_TIME],
+            blend[CROSSFADE.SECOND_TIME],
+            blend[CROSSFADE.SECOND_WEIGHT]
+          );
+        } else preview?.setTime(time);
       }
       preview?.update(step);
       ui?.skeleton.update();

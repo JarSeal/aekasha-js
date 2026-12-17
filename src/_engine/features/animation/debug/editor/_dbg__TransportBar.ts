@@ -115,12 +115,13 @@ export type TransportBarOpts = {
 
 /** The shown clip's root motion, as the bar shows it. */
 export type TransportRootMotion = {
-  /** Whether it has root motion */
-  hasMotion: boolean;
   /** Whether it can travel: it has root motion, on a skinned model (a prop's nodes play where its
-   * clip puts them) */
+   * clip puts them), and plays alone (a crossfade plays in place) */
   canTravel: boolean;
+  /** Whether it travels (it can) */
   isTravelling: boolean;
+  /** Why it can't travel: the button's tooltip */
+  reason: string;
 };
 
 export type TransportBar = {
@@ -393,12 +394,7 @@ export const createTransportBar = ({
     showRootMotion: (next) => {
       canTravel = next.canTravel;
       travel.setPressed(next.isTravelling && canTravel);
-      travel.setDisabled(
-        !canTravel,
-        next.hasMotion
-          ? 'A prop plays its nodes where its clip puts them'
-          : 'No root motion in this clip'
-      );
+      travel.setDisabled(!canTravel, next.reason);
       resetTravel.setDisabled(!(next.isTravelling && canTravel), 'Plays in place');
     },
     showMetadata: (sets, setId, lanes) => {

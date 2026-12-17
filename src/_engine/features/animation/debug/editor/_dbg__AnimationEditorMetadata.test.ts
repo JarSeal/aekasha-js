@@ -5,21 +5,42 @@ import type { ClipRootMotion } from '../../RootMotion';
 import type { EditorClip } from './_dbg__AnimationEditorAssets';
 import { createEditorMetadata } from './_dbg__AnimationEditorMetadata';
 import type { CurveRow } from './_dbg__ClipCurvesChart';
-import type { FootCurvesInput } from './_dbg__FootCurves';
+import { CROSSFADE } from './_dbg__Crossfade';
+import type { SampledCurvesInput } from './_dbg__SampledCurves';
 
+const BUFFERS = { Walk: new ArrayBuffer(8), Stop: new ArrayBuffer(8) };
 vi.mock('../../../../kernel/assets/import/ImportRegistry', () => ({
   getImportedAnimation: (importId: string) =>
     importId === 'moves'
-      ? { rig: { names: ['root'] }, clips: [{ name: 'Walk', buffer: new ArrayBuffer(8) }] }
+      ? {
+          rig: { names: ['root'] },
+          clips: Object.entries(BUFFERS).map(([name, buffer]) => ({ name, buffer })),
+        }
       : undefined,
 }));
-const sampled: FootCurvesInput[] = [];
-vi.mock('./_dbg__FootCurves', () => ({
-  sampleFootCurves: (input: FootCurvesInput) => {
+const MOTION = {
+  distance: 2,
+  times: Float32Array.from([0, 2]),
+  distances: Float32Array.from([0, 2]),
+  yawTimes: Float32Array.from([0, 2]),
+  yaws: Float32Array.from([0, 0]),
+} as ClipRootMotion;
+const STILL = { ...MOTION, distance: 0 } as ClipRootMotion;
+/** The walk moves; the stop, and the walk with `isWalkStill`, don't */
+let isWalkStill = false;
+vi.mock('../../RootMotion', () => ({
+  getClipRootMotion: (buffer: ArrayBuffer) =>
+    buffer === BUFFERS.Walk && !isWalkStill ? MOTION : STILL,
+}));
+const sampled: SampledCurvesInput[] = [];
+vi.mock('./_dbg__SampledCurves', () => ({
+  sampleClipCurves: (input: SampledCurvesInput) => {
     sampled.push(input);
     const times = Float32Array.from([0, 1]);
+    const isMoving = input.clips.some(({ motion }) => motion);
     return {
       times,
+      root: isMoving ? { speeds: times, turns: times, maxSpeed: 1, maxTurn: 1 } : null,
       feet: input.feet
         .filter(({ bone }) => bone >= 0)
         .map(({ bone }) => ({ bone, heights: Float32Array.from([0, 0.2]), speeds: times })),
@@ -35,6 +56,7 @@ beforeEach(() => {
   bar.showCurves.mockClear();
   bar.flash.mockClear();
   sampled.length = 0;
+  isWalkStill = false;
 });
 
 const CLIP: EditorClip = {
@@ -59,26 +81,35 @@ const CLIP_SETS: Record<string, ClipSetDef> = {
   },
   tired: {
     importId: 'moves',
-    clips: { walk: { clip: 'Walk', notifies: [{ name: 'step', time: 1 }] } },
+    clips: {
+      walk: { clip: 'Walk', notifies: [{ name: 'step', time: 1 }] },
+      stop: {
+        clip: 'Stop',
+        markers: [{ name: 'halt', time: 0.25 }],
+        contacts: [{ foot: 'RIGHT_FOOT', start: 0.5, end: 1 }],
+      },
+    },
   },
+};
+const STOP: EditorClip = {
+  ...CLIP,
+  name: 'Stop',
+  key: 'moves/Stop',
+  duration: 1,
+  clipSets: ['tired'],
 };
 const DATA = { rig: { names: ['root', 'foot_l', 'foot_r', 'toes_l'] } } as unknown as AnimationData;
 const ROLES = { LEFT_FOOT: 'foot_l', RIGHT_FOOT: 'foot_r', LEFT_TOES: 'toes_l' };
-const MOTION = {
-  times: Float32Array.from([0, 2]),
-  distances: Float32Array.from([0, 2]),
-  yawTimes: Float32Array.from([0, 2]),
-  yaws: Float32Array.from([0, 0]),
-} as ClipRootMotion;
+const TIMING = { duration: 0.5, start: 1.5, from: 0, isFirstLooping: true };
 
-const source = (setId: string | null, motion: ClipRootMotion | null = MOTION) => ({
+const source = (setId: string | null, isCrossfade = false) => ({
   modelId: 'hero',
   clip: CLIP,
   setId,
   clipSets: CLIP_SETS,
   data: DATA,
   roles: ROLES,
-  motion,
+  crossfade: isCrossfade ? { clip: STOP, timing: TIMING } : null,
 });
 const lastRows = (): CurveRow[] => bar.showCurves.mock.lastCall![0];
 
@@ -92,15 +123,18 @@ describe("the editor's metadata", () => {
     expect(lanes.map(({ id }: { id: string }) => id)).toEqual(['markers', 'contacts:LEFT_FOOT']);
     // Only the foot its contacts name, sampled with the root's curves
     expect(sampled[0].feet.map(({ bone, toes }) => [bone, toes])).toEqual([[1, 3]]);
-    expect(sampled[0].motion).toBe(MOTION);
+    expect(sampled[0].clips.map(({ motion }) => motion)).toEqual([MOTION]);
+    expect(sampled[0].duration).toBe(2);
     expect(lastRows().map(({ id }) => id)).toEqual(['root', 'foot:LEFT_FOOT']);
-    expect(lastRows()[1].bands).toEqual([{ foot: 'LEFT_FOOT', start: 1.5, end: 0.25 }]);
+    expect(lastRows()[1].bands).toEqual([{ start: 1.5, end: 0.25 }]);
+    expect(lastRows()[1].duration).toBe(2);
     expect(bar.showCurves.mock.lastCall![1]).toBe(true);
   });
 
   test('a set picked; one no longer holding the clip is the first; no root row in place', () => {
     const metadata = createEditorMetadata(bar, true);
-    metadata.show(source('tired', null));
+    isWalkStill = true;
+    metadata.show(source('tired'));
     expect(metadata.getSetId()).toBe('tired');
     expect(bar.showMetadata.mock.lastCall![2].map(({ id }: { id: string }) => id)).toEqual([
       'notifies',
@@ -131,9 +165,37 @@ describe("the editor's metadata", () => {
     expect(bar.showCurves.mock.lastCall).toEqual([lastRows(), true]);
     metadata.show(null);
     expect(metadata.getSetId()).toBeNull();
+    expect(bar.showCurves.mock.lastCall).toEqual([[], true]);
     expect(bar.showMetadata.mock.lastCall).toEqual([[], null, []]);
     bar.flash.mockClear();
     metadata.flashPassed(0, 2, 2, range);
     expect(bar.flash).not.toHaveBeenCalled();
+  });
+
+  test("a crossfade: the fade's span, each clip's lanes on its part, the blend sampled", () => {
+    const metadata = createEditorMetadata(bar, true);
+    metadata.show(source(null, true));
+    // The walk's set has no stop: the stop's metadata is its own default's
+    const lanes = bar.showMetadata.mock.lastCall![2];
+    expect(
+      lanes.map(({ id, items }: { id: string; items: { id: string; time: number }[] }) => [
+        id,
+        items.map(({ id: item, time }) => `${item}@${time}`),
+      ])
+    ).toEqual([
+      ['crossfade', ['0@1.5']],
+      ['markers', ['a:0@0.5', 'b:0@1.75']],
+      ['contacts:LEFT_FOOT', ['a:0:0@1.5', 'a:0:1@0']],
+      ['contacts:RIGHT_FOOT', ['b:0@2']],
+    ]);
+    const input = sampled[0];
+    expect(input.clips.map(({ duration }) => duration)).toEqual([2, 1]);
+    expect(input.duration).toBe(2.5);
+    const out = new Float64Array(4);
+    input.readClips!(1.75, out);
+    expect(out[CROSSFADE.SECOND_TIME]).toBeCloseTo(0.25);
+    expect(out[CROSSFADE.SECOND_WEIGHT]).toBeCloseTo(0.5);
+    expect(lastRows().map(({ id }) => id)).toEqual(['root', 'foot:LEFT_FOOT', 'foot:RIGHT_FOOT']);
+    expect(lastRows()[2].bands).toEqual([{ start: 2, end: 2.5 }]);
   });
 });

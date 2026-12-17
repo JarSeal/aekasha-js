@@ -1,7 +1,8 @@
 // p383 Phase 1
 /**
- * The animation editor's right drawer tabs, built again for every model: **Clips** (the model's
- * clips, a list per import they're in, over one search), **Skeleton** (its bones:
+ * The animation editor's right drawer tabs, built again for every model: **Clips** (the crossfade
+ * from the clip shown to a second one, then the model's clips, a list per import they're in, over
+ * one search), **Skeleton** (its bones:
  * `_dbg__AnimationEditorBonesTab.ts`) and **Stage** (the model's material, the turntable, how the
  * root motion shows, the camera).
  */
@@ -22,6 +23,8 @@ import {
 import { type AnimationEditorBonesCtx, getBonesTab } from './_dbg__AnimationEditorBonesTab';
 import { DEFAULT_TURNTABLE, type TurntableSettings } from './_dbg__AnimationEditorStage';
 import { DEFAULT_ROOT_MOTION, type RootMotionSettings } from './_dbg__AnimationEditorRootMotion';
+import type { SavedCrossfade } from './_dbg__AnimationEditorStore';
+import { DEFAULT_CROSSFADE_DURATION, MAX_CROSSFADE_DURATION } from './_dbg__Crossfade';
 import styles from './AnimationEditor.module.scss';
 
 export const ANIMATION_EDITOR_CLIPS_TAB_ID = 'animEditorClips';
@@ -37,6 +40,14 @@ export type AnimationEditorTabsCtx = {
   /** The key of the clip shown, null at rest. */
   getClipKey: () => string | null;
   playClip: (clip: EditorClip) => void;
+  /** The crossfade from the clip shown (as saved, or a new one's), null without a clip. */
+  getCrossfade: () => SavedCrossfade | null;
+  /** Changes the crossfade; `last`: the gesture's end, which saves it. */
+  setCrossfade: (changes: Partial<Omit<SavedCrossfade, 'clip'>>, last: boolean) => void;
+  /** The clips the crossfade can go to: the model's but the one shown, by key. */
+  getCrossfadeOptions: () => { label: string; value: string }[];
+  /** The crossfade's second clip, by its key. */
+  setCrossfadeClip: (key: string) => void;
   /** What the editor is doing, or why the model isn't there; null when it's shown. */
   getStatus: () => string | null;
   getFilter: () => string;
@@ -142,17 +153,84 @@ const createClipLists = (ctx: AnimationEditorTabsCtx, scheduler: BindingSchedule
   return { root, refresh };
 };
 
+/** A crossfade's number: its fade, where it starts, where the second clip starts (seconds) */
+const getCrossfadeTime = (
+  ctx: AnimationEditorTabsCtx,
+  key: 'duration' | 'start' | 'from',
+  label: string,
+  hint: string
+) => ({
+  label,
+  hint,
+  kind: 'number' as const,
+  min: 0,
+  ...(key === 'duration' && { max: MAX_CROSSFADE_DURATION, default: DEFAULT_CROSSFADE_DURATION }),
+  step: 0.01,
+  unit: 's',
+  disabled: () => !ctx.getCrossfade(),
+  get: () => ctx.getCrossfade()?.[key] ?? 0,
+  set: () => {},
+  onChange: (value: unknown, { last }: { last: boolean }) =>
+    ctx.setCrossfade({ [key]: Number(value) }, last),
+});
+
+// p383 Phase 3 (section 5)
+/** The crossfade's folder: on or off, the second clip, the fade's timing */
+const getCrossfadeFolder = (ctx: AnimationEditorTabsCtx) => ({
+  type: 'folder' as const,
+  title: 'Crossfade',
+  content: [
+    {
+      label: 'Crossfade',
+      hint: 'From the clip shown to a second one, on one timeline',
+      kind: 'switch' as const,
+      default: false,
+      disabled: () => !ctx.getCrossfade(),
+      get: () => ctx.getCrossfade()?.isOn ?? false,
+      set: () => {},
+      onChange: (value: unknown) => ctx.setCrossfade({ isOn: value === true }, true),
+    },
+    {
+      label: 'Second clip',
+      kind: 'select' as const,
+      searchable: true,
+      placeholder: 'Pick a clip',
+      options: ctx.getCrossfadeOptions,
+      disabled: () => !ctx.getCrossfade(),
+      get: () => {
+        const clip = ctx.getCrossfade()?.clip;
+        return clip ? `${clip.importId}/${clip.name}` : '';
+      },
+      set: () => {},
+      onChange: (value: unknown) => ctx.setCrossfadeClip(String(value)),
+    },
+    getCrossfadeTime(ctx, 'duration', 'Fade', 'Seconds the second clip takes to fade in'),
+    getCrossfadeTime(ctx, 'start', 'Starts at', 'Where the fade starts, in the first clip'),
+    getCrossfadeTime(ctx, 'from', 'Second from', 'Where the second clip starts, in its own time'),
+    {
+      label: 'First loops',
+      hint: 'Past its end, through the fade (else it holds its last frame)',
+      default: true,
+      disabled: () => !ctx.getCrossfade(),
+      get: () => ctx.getCrossfade()?.isFirstLooping ?? true,
+      set: () => {},
+      onChange: (value: unknown) => ctx.setCrossfade({ isFirstLooping: value === true }, true),
+    },
+  ],
+});
+
 const getClipsTab = (ctx: AnimationEditorTabsCtx): AnyDebuggerTabDef => {
   let refreshLists = () => {};
   return {
     id: ANIMATION_EDITOR_CLIPS_TAB_ID,
     title: 'Clips',
     icon: 'animationEditor',
+    uiLsKey: TABS_UI_LS_KEY,
     onRefresh: () => refreshLists(),
     content: ({ scheduler }) => {
       const { root, refresh } = createClipLists(ctx, scheduler);
       refreshLists = refresh;
-      return [root];
+      return [{ pane: true, content: [getCrossfadeFolder(ctx)] }, root];
     },
     // The lists of a tab that's gone
     onOpen: () => () => (refreshLists = () => {}),

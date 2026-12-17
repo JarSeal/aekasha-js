@@ -106,7 +106,9 @@
 
   display: grid;
   grid-template-columns: var(--_label) minmax(0, 1fr);
-  grid-auto-rows: calc(var(--aek-space-7) * 1.5);
+  // At least that tall, else as tall as its label (the compact density's space is smaller than
+  // its three lines)
+  grid-auto-rows: minmax(calc(var(--aek-space-7) * 1.5), auto);
   border: 1px solid var(--aek-border);
   border-radius: var(--aek-radius-sm);
   background-color: var(--aek-surface);
@@ -141,6 +143,7 @@
 }
 
 .curvesName {
+  flex-shrink: 0;
   overflow: hidden;
   // Room for an underscore under the clipped box
   line-height: 1.4;
@@ -150,6 +153,10 @@
 }
 
 // A swatch before each value, its line's colour
+.curvesValue {
+  flex-shrink: 0;
+}
+
 .curvesValue::before {
   content: '';
   display: inline-block;

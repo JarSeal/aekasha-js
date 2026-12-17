@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   ANIMATION_EDITOR_LS_KEY,
+  createSavedCrossfade,
   keepTransportSettings,
   readAnimationEditorState,
   writeAnimationEditorState,
@@ -60,6 +61,15 @@ test('what is written is read back', () => {
           range: { start: 0.2, end: 0.8 },
           isTravelling: true as const,
           clipSet: 'heroMoves',
+          crossfade: {
+            isOn: true,
+            clip: { importId: 'moves', name: 'Stop' },
+            duration: 0.3,
+            start: 0.6,
+            from: 0.1,
+            isFirstLooping: false,
+            range: { start: 0.2, end: 1 },
+          },
         },
       },
     },
@@ -87,6 +97,7 @@ test('values of another type are left out, the others kept', () => {
           range: { start: 1, end: 0 },
           isTravelling: 'yes',
           clipSet: 4,
+          crossfade: { isOn: 'yes', duration: -1, start: 0.5 },
         },
         'a/c': 5,
       },
@@ -101,7 +112,15 @@ test('values of another type are left out, the others kept', () => {
     skeleton: { ...DEFAULTS.skeleton, isShown: false },
     rootMotion: { ...DEFAULTS.rootMotion, hasPath: false },
     materials: { hero: 'gold' },
-    clips: { hero: { 'a/b': { speed: 2 } } },
+    clips: {
+      hero: {
+        'a/b': {
+          speed: 2,
+          // What's missing or wrong of a crossfade is the default's
+          crossfade: { ...createSavedCrossfade(), start: 0.5 },
+        },
+      },
+    },
     selector: { height: 120 },
     drawer: { isOpen: true, scrollPos: { b: 2 } },
   });
@@ -130,4 +149,23 @@ test("a clip's transport, travel and clip set are kept per model, only what diff
   });
   keepTransportSettings(state, 'hero', 'moves/Walk', transport);
   expect(state.clips).toEqual({});
+});
+
+test("a crossfade's loop range is its own while it plays, the clip's kept", () => {
+  const state = readAnimationEditorState();
+  const transport = createTransport();
+  transport.setClip({ duration: 2, frameRate: 30 }, DEFAULT_TRANSPORT);
+  transport.setRange({ start: 0.5, end: 2 });
+  keepTransportSettings(state, 'hero', 'moves/Walk', transport);
+  const crossfade = { ...createSavedCrossfade(), isOn: true };
+  transport.setRange({ start: 1, end: 1.5 });
+  keepTransportSettings(state, 'hero', 'moves/Walk', transport, { crossfade, isCrossfading: true });
+  expect(state.clips.hero['moves/Walk']).toEqual({
+    range: { start: 0.5, end: 2 },
+    crossfade: { ...crossfade, range: { start: 1, end: 1.5 } },
+  });
+  // Off again: the clip's own range from the transport, the crossfade's kept as it was given
+  transport.setRange({ start: 0, end: 2 });
+  keepTransportSettings(state, 'hero', 'moves/Walk', transport, { crossfade });
+  expect(state.clips.hero['moves/Walk']).toEqual({ crossfade });
 });

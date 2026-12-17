@@ -1,21 +1,27 @@
-// p383 Phase 3
+// p383 Phase 3 (sections 4 and 5)
 /**
  * The animation editor's clip metadata and curves, shown with the transport bar: the clip sets that
  * hold the shown clip's metadata (one picked), its lanes on the timeline (`_dbg__ClipMetadata.ts`),
  * flashed as the playing transport passes them (its clock, not the evaluator's notifies: V8), and
  * the curves under it (`_dbg__ClipCurvesChart.ts`): the root's ground speed and turn, and each
- * foot's height and ground speed (`_dbg__FootCurves.ts`) over its contacts.
+ * foot's sole height and ground speed (`_dbg__SampledCurves.ts`) over its contacts.
+ *
+ * A crossfade (`_dbg__Crossfade.ts`) shows both clips on its timeline: the fade as a span, the first
+ * clip's lanes up to the fade's end, the second's from its start (its metadata from the picked set
+ * when that holds it, else its own default), the curves sampled from the blend.
  */
-import type { TimelineRange } from '../../../../ui/data/timeline/TimelineTypes';
 import { getImportedAnimation } from '../../../../kernel/assets/import/ImportRegistry';
+import type { TimelineLane, TimelineRange } from '../../../../ui/data/timeline/TimelineTypes';
 import type { AnimationData } from '../../AnimationTypes';
-import type { BoneRoleMap, ClipContact, ClipSetDef } from '../../graph/AnimGraphTypes';
-import type { ClipRootMotion } from '../../RootMotion';
+import type { BoneRoleMap, ClipSetDef } from '../../graph/AnimGraphTypes';
+import { getClipRootMotion } from '../../RootMotion';
 import type { EditorClip } from './_dbg__AnimationEditorAssets';
 import type { CurveRow } from './_dbg__ClipCurvesChart';
 import {
+  type ClipMetadata,
   type EditorFoot,
   getClipMetadata,
+  getContactsLaneId,
   getDefaultClipSet,
   getEditorFeet,
   getMetadataLanes,
@@ -23,12 +29,19 @@ import {
   isTimePassed,
   type PassableItem,
 } from './_dbg__ClipMetadata';
+import {
+  type CrossfadeLengths,
+  type CrossfadeTiming,
+  getCrossfadeLanes,
+  getCrossfadeLength,
+  readCrossfade,
+} from './_dbg__Crossfade';
+import { hasRootMotion } from './_dbg__RootTravel';
+import { type SampledClip, type SampledCurves, sampleClipCurves } from './_dbg__SampledCurves';
 import { DEFAULT_FRAME_RATE } from './_dbg__Transport';
 import type { TransportBar } from './_dbg__TransportBar';
-import { getRootMotionCurves } from './_dbg__RootTravel';
-import { sampleFootCurves } from './_dbg__FootCurves';
 
-/** What the curves of a clip are drawn from. */
+/** What the metadata and the curves are drawn from. */
 export type ClipCurvesSource = {
   /** The model's id: a clip set's bare names without an import are its */
   modelId: string;
@@ -40,8 +53,8 @@ export type ClipCurvesSource = {
   data: AnimationData;
   /** Its rig JSON's roles */
   roles: BoneRoleMap | undefined;
-  /** The clip's root curves when its root moves or turns */
-  motion: ClipRootMotion | null;
+  /** A crossfade to a second clip, null for the clip alone */
+  crossfade: { clip: EditorClip; timing: CrossfadeTiming } | null;
 };
 
 export type EditorMetadata = {
@@ -68,58 +81,62 @@ const MIN_SPEED_SCALE = 0.5;
 const MIN_TURN_SCALE = 45;
 const MIN_HEIGHT_SCALE = 0.1;
 
-/** The root's row: its ground speed and its turn */
-const getRootRow = (motion: ClipRootMotion): CurveRow => {
-  const curves = getRootMotionCurves(motion);
-  const turnScale = Math.max(MIN_TURN_SCALE, curves.maxTurn);
+/** A clip as the sampler takes it: its buffer, and its root's curves when it moves or turns */
+const getSampledClip = ({ importId, name, duration }: EditorClip): SampledClip | null => {
+  const animation = getImportedAnimation(importId);
+  const found = animation?.clips.find((candidate) => candidate.name === name);
+  if (!animation || !found) return null;
+  const motion = getClipRootMotion(found.buffer, animation.rig);
   return {
-    id: 'root',
-    label: 'Root',
-    series: [
-      {
-        label: 'Speed',
-        times: curves.speedTimes,
-        values: curves.speeds,
-        min: 0,
-        max: Math.max(MIN_SPEED_SCALE, curves.maxSpeed),
-        color: 'var(--aek-chart-1)',
-        format: formatSpeed,
-        step: 0.01,
-      },
-      {
-        label: 'Turn',
-        times: curves.turnTimes,
-        values: curves.turns,
-        min: -turnScale,
-        max: turnScale,
-        color: 'var(--aek-chart-2)',
-        format: formatTurn,
-        step: 1,
-      },
-    ],
-    zero: { series: 1, value: 0 },
+    buffer: found.buffer,
+    clipRig: animation.rig,
+    duration,
+    motion: hasRootMotion(motion) ? motion : null,
   };
 };
 
-/** A row per foot: its height and its ground speed, its contacts behind them */
+/** The root's row: its ground speed and its turn */
+const getRootRow = ({ times, root }: SampledCurves): CurveRow[] => {
+  if (!root) return [];
+  const turnScale = Math.max(MIN_TURN_SCALE, root.maxTurn);
+  return [
+    {
+      id: 'root',
+      label: 'Root',
+      series: [
+        {
+          label: 'Speed',
+          times,
+          values: root.speeds,
+          min: 0,
+          max: Math.max(MIN_SPEED_SCALE, root.maxSpeed),
+          color: 'var(--aek-chart-1)',
+          format: formatSpeed,
+          step: 0.01,
+        },
+        {
+          label: 'Turn',
+          times,
+          values: root.turns,
+          min: -turnScale,
+          max: turnScale,
+          color: 'var(--aek-chart-2)',
+          format: formatTurn,
+          step: 1,
+        },
+      ],
+      zero: { series: 1, value: 0 },
+    },
+  ];
+};
+
+/** A row per foot: its sole's height and its ground speed, its contacts' lane's spans behind */
 const getFootRows = (
-  source: ClipCurvesSource,
+  curves: SampledCurves,
   feet: readonly EditorFoot[],
-  contacts: readonly ClipContact[]
+  lanes: readonly TimelineLane[],
+  duration: number
 ): CurveRow[] => {
-  const { clip, data, motion } = source;
-  const animation = getImportedAnimation(clip.importId);
-  const found = animation?.clips.find(({ name }) => name === clip.name);
-  if (!animation || !found) return [];
-  const curves = sampleFootCurves({
-    rig: data.rig,
-    buffer: found.buffer,
-    clipRig: animation.rig,
-    duration: clip.duration,
-    frameRate: clip.frameRate || DEFAULT_FRAME_RATE,
-    motion,
-    feet,
-  });
   let minHeight = 0;
   for (const { heights } of curves.feet)
     for (const h of heights) minHeight = Math.min(minHeight, h);
@@ -127,6 +144,7 @@ const getFootRows = (
   const maxSpeed = Math.max(MIN_SPEED_SCALE, curves.maxSpeed);
   return curves.feet.map(({ bone, heights, speeds }) => {
     const foot = feet.find((candidate) => candidate.bone === bone)!;
+    const contacts = lanes.find(({ id }) => id === getContactsLaneId(foot.foot));
     return {
       id: `foot:${foot.foot}`,
       label: foot.label,
@@ -152,12 +170,16 @@ const getFootRows = (
           step: 0.01,
         },
       ],
-      bands: contacts.filter((contact) => contact.foot === foot.foot),
-      duration: clip.duration,
+      bands: (contacts?.items ?? []).map(({ time, end }) => ({ start: time, end: end ?? time })),
+      duration,
       zero: { series: 0, value: 0 },
     };
   });
 };
+
+/** Both clips' contacts, for their feet */
+const joinContacts = (first: ClipMetadata | null, second: ClipMetadata | null) =>
+  first && second ? { ...first, contacts: [...first.contacts, ...second.contacts] } : first;
 
 /** Creates the editor's metadata view on the transport bar (nothing shown). */
 export const createEditorMetadata = (
@@ -169,29 +191,73 @@ export const createEditorMetadata = (
   let passable: PassableItem[] = [];
   let rows: CurveRow[] = [];
   let isShown = isCurvesShown;
+  /** A crossfade's clip times and weights, for its sampler */
+  const blend = new Float64Array(4);
+
+  const show = (source: ClipCurvesSource) => {
+    const { modelId, clip, clipSets, crossfade } = source;
+    const sets = clip.clipSets;
+    defaultId = getDefaultClipSet(clipSets, sets, modelId, clip);
+    setId = source.setId && sets.includes(source.setId) ? source.setId : defaultId;
+    const first = getClipMetadata(clipSets, setId, modelId, clip);
+    const second =
+      crossfade &&
+      getClipMetadata(
+        clipSets,
+        setId && crossfade.clip.clipSets.includes(setId)
+          ? setId
+          : getDefaultClipSet(clipSets, crossfade.clip.clipSets, modelId, crossfade.clip),
+        modelId,
+        crossfade.clip
+      );
+    const feet = getEditorFeet(source.data.rig, source.roles, joinContacts(first, second));
+    const lengths: CrossfadeLengths = {
+      first: clip.duration,
+      second: crossfade?.clip.duration ?? 0,
+    };
+    const lanes = crossfade
+      ? getCrossfadeLanes(
+          getMetadataLanes(first, feet),
+          getMetadataLanes(second, feet),
+          crossfade.timing,
+          lengths,
+          crossfade.clip.name
+        )
+      : getMetadataLanes(first, feet);
+    passable = getPassableItems(lanes);
+    bar.showMetadata(sets, setId, lanes);
+
+    const sampled = [clip, ...(crossfade ? [crossfade.clip] : [])].map(getSampledClip);
+    const duration = crossfade ? getCrossfadeLength(crossfade.timing, lengths) : clip.duration;
+    const curves = sampled.every((one) => one)
+      ? sampleClipCurves({
+          rig: source.data.rig,
+          clips: sampled as SampledClip[],
+          duration,
+          frameRate: clip.frameRate || DEFAULT_FRAME_RATE,
+          feet,
+          ...(crossfade && {
+            readClips: (time: number, out: Float64Array) => {
+              readCrossfade(crossfade.timing, lengths, time, blend);
+              out.set(blend);
+            },
+          }),
+        })
+      : null;
+    rows = curves ? [...getRootRow(curves), ...getFootRows(curves, feet, lanes, duration)] : [];
+    bar.showCurves(rows, isShown);
+  };
 
   return {
     show: (source) => {
-      if (!source) {
-        setId = defaultId = null;
-        passable = rows = [];
-        bar.showMetadata([], null, []);
-        bar.showCurves([], isShown);
+      if (source) {
+        show(source);
         return;
       }
-      const sets = source.clip.clipSets;
-      defaultId = getDefaultClipSet(source.clipSets, sets, source.modelId, source.clip);
-      setId = source.setId && sets.includes(source.setId) ? source.setId : defaultId;
-      const metadata = getClipMetadata(source.clipSets, setId, source.modelId, source.clip);
-      const feet = getEditorFeet(source.data.rig, source.roles, metadata);
-      const lanes = getMetadataLanes(metadata, feet);
-      passable = getPassableItems(lanes);
-      bar.showMetadata(sets, setId, lanes);
-      rows = [
-        ...(source.motion ? [getRootRow(source.motion)] : []),
-        ...getFootRows(source, feet, metadata?.contacts ?? []),
-      ];
-      bar.showCurves(rows, isShown);
+      setId = defaultId = null;
+      passable = rows = [];
+      bar.showMetadata([], null, []);
+      bar.showCurves([], isShown);
     },
     getSetId: () => setId,
     getPickedSetId: () => (setId === defaultId ? null : setId),

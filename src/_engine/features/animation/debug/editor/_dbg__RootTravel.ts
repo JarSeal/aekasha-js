@@ -222,43 +222,6 @@ export const createRootTravel = (): RootTravel => {
   };
 };
 
-/** A clip's root speed and turn over its time, per key: what the editor's chart draws. */
-export type RootMotionCurves = {
-  /** The translation's key times, seconds, and the ground speed at each, metres a second */
-  speedTimes: Float32Array;
-  speeds: Float32Array;
-  /** The rotation's key times and the turn at each, degrees a second, positive left */
-  turnTimes: Float32Array;
-  turns: Float32Array;
-  /** The highest speed, and the largest turn either way */
-  maxSpeed: number;
-  maxTurn: number;
-};
-
-/** A curve's rate of change at each key: the slope across its neighbours (one side at the ends) */
-const getRates = (times: Float32Array, values: Float32Array, scale: number) => {
-  const count = times.length;
-  const rates = new Float32Array(count);
-  for (let k = 0; k < count; k++) {
-    const before = Math.max(0, k - 1);
-    const after = Math.min(count - 1, k + 1);
-    const span = times[after] - times[before];
-    rates[k] = span > 0 ? ((values[after] - values[before]) / span) * scale : 0;
-  }
-  return rates;
-};
-
-/** A clip's root speed and turn curves (see `RootMotionCurves`). */
-export const getRootMotionCurves = (motion: ClipRootMotion): RootMotionCurves => {
-  const speeds = getRates(motion.times, motion.distances, 1);
-  const turns = getRates(motion.yawTimes, motion.yaws, 180 / Math.PI);
-  let maxSpeed = 0;
-  let maxTurn = 0;
-  for (const speed of speeds) maxSpeed = Math.max(maxSpeed, speed);
-  for (const turn of turns) maxTurn = Math.max(maxTurn, Math.abs(turn));
-  return { speedTimes: motion.times, speeds, turnTimes: motion.yawTimes, turns, maxSpeed, maxTurn };
-};
-
 /** A curve's value at a time: linear between its keys, held past its ends; 0 without keys. */
 export const readCurveAt = (times: Float32Array, values: Float32Array, time: number) => {
   const count = times.length;

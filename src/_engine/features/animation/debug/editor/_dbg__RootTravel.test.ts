@@ -3,7 +3,6 @@ import type { ClipRootMotion } from '../../RootMotion';
 import {
   composePlaces,
   createRootTravel,
-  getRootMotionCurves,
   type GroundPlace,
   hasRootMotion,
   invertPlace,
@@ -124,13 +123,9 @@ describe('createRootTravel', () => {
 });
 
 describe('curves', () => {
-  test('the speed and the turn at each key, and a value between keys', () => {
+  test('whether a root moves, and a value between keys', () => {
     const motion = makeMotion();
     expect(hasRootMotion(motion)).toBe(true);
-    const curves = getRootMotionCurves(motion);
-    expect(Array.from(curves.speeds)).toEqual([1, 1, 1]);
-    expect(Array.from(curves.turns).map(Math.round)).toEqual([90, 90, 90]);
-    expect(curves.maxSpeed).toBe(1);
     expect(readCurveAt(motion.times, motion.offsetsZ, 0.75)).toBeCloseTo(0.75);
     expect(readCurveAt(motion.times, motion.offsetsZ, 9)).toBe(1);
     const still = makeMotion({ z: [0, 0], yaws: [0, 0] });
