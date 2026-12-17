@@ -71,6 +71,23 @@
   }
 }
 
+// Its label beside its select: the clip set whose metadata the lanes show
+.clipSet {
+  flex: 0 1 calc(var(--aek-space-7) * 8);
+  flex-direction: row;
+  align-items: center;
+  gap: var(--aek-space-3);
+
+  &[hidden] {
+    display: none;
+  }
+
+  :global(.aekField__control) {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
 .transportClip {
   margin-left: auto;
   overflow: hidden;
@@ -79,6 +96,134 @@
   font-size: var(--aek-font-size-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+// p383 Phase 3: the clip's curves under the timeline, in the timeline's columns: its label column
+// and the time 24 px in from both ends, so a time is where the timeline draws it. A row per thing
+// followed (the root, each foot), the playhead across them all
+.curves {
+  --_label: var(--aek-timeline-label-width, calc(var(--aek-base) * 112 / 14));
+
+  display: grid;
+  grid-template-columns: var(--_label) minmax(0, 1fr);
+  grid-auto-rows: calc(var(--aek-space-7) * 1.5);
+  border: 1px solid var(--aek-border);
+  border-radius: var(--aek-radius-sm);
+  background-color: var(--aek-surface);
+  font-size: var(--aek-font-size-xs);
+  line-height: 1.25;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.curvesRows {
+  display: contents;
+}
+
+.curvesLabel {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 var(--aek-space-2);
+  border-right: 1px solid var(--aek-border);
+  font-family: var(--aek-font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  // A line between rows
+  &:not(:first-child) {
+    border-top: 1px solid var(--aek-border);
+  }
+}
+
+.curvesName {
+  overflow: hidden;
+  // Room for an underscore under the clipped box
+  line-height: 1.4;
+  color: var(--aek-text-muted);
+  font-family: var(--aek-font-sans);
+  text-overflow: ellipsis;
+}
+
+// A swatch before each value, its line's colour
+.curvesValue::before {
+  content: '';
+  display: inline-block;
+  width: 0.8em;
+  height: 0.2em;
+  margin-right: 0.4em;
+  vertical-align: middle;
+  background-color: var(--_line);
+}
+
+.curvesPlot {
+  grid-column: 2;
+  position: relative;
+  margin: 0 24px;
+
+  &:not(:nth-child(2)) {
+    box-shadow: 0 -1px 0 var(--aek-border);
+  }
+
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+}
+
+.curvesLine {
+  fill: none;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.curvesBand {
+  fill: color-mix(in srgb, var(--aek-chart-3) 18%, transparent);
+}
+
+.curvesZero {
+  stroke: var(--aek-border);
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.curvesHeadLayer {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1 / span var(--_rows, 1);
+  margin: 0 24px;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.curvesHead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background-color: var(--aek-accent);
+}
+
+.curvesEmpty {
+  grid-column: 1 / -1;
+  align-self: center;
+  margin: 0 var(--aek-space-3);
+  color: var(--aek-text-muted);
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 // p383 Phase 3: a joint's ring on the stage with the bone's name, over the canvas: on a plate of its

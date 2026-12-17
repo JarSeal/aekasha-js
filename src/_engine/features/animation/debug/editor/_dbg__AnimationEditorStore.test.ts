@@ -26,6 +26,7 @@ const DEFAULTS = {
   clipFilter: '',
   turntable: { isOn: false, speed: 30 },
   skeleton: { isShown: true, isOnTop: true, hasSockets: true, tickLength: 0.02 },
+  rootMotion: { isFollowing: true, hasPath: true, hasCurves: true },
   bone: null,
   materials: {},
   clips: {},
@@ -48,11 +49,18 @@ test('what is written is read back', () => {
     clipFilter: 'walk',
     turntable: { isOn: true, speed: -45 },
     skeleton: { isShown: false, isOnTop: false, hasSockets: true, tickLength: 0.1 },
+    rootMotion: { isFollowing: false, hasPath: true, hasCurves: false },
     bone: 'hand_r',
     materials: { hero: 'gold' },
     clips: {
       hero: {
-        'moves/Walk': { mode: 'PING_PONG' as const, speed: 0.5, range: { start: 0.2, end: 0.8 } },
+        'moves/Walk': {
+          mode: 'PING_PONG' as const,
+          speed: 0.5,
+          range: { start: 0.2, end: 0.8 },
+          isTravelling: true as const,
+          clipSet: 'heroMoves',
+        },
       },
     },
     selector: { isOpen: false, filterText: 'he', scrollTop: 10, height: 200 },
@@ -68,10 +76,20 @@ test('values of another type are left out, the others kept', () => {
     clip: { importId: 'moves' },
     turntable: { isOn: 'yes', speed: 60 },
     skeleton: { isShown: false, tickLength: 'long' },
+    rootMotion: { hasPath: false, hasCurves: 'no' },
     bone: 7,
     materials: { hero: 'gold', horse: 3 },
     clips: {
-      hero: { 'a/b': { mode: 'BOUNCE', speed: 2, range: { start: 1, end: 0 } }, 'a/c': 5 },
+      hero: {
+        'a/b': {
+          mode: 'BOUNCE',
+          speed: 2,
+          range: { start: 1, end: 0 },
+          isTravelling: 'yes',
+          clipSet: 4,
+        },
+        'a/c': 5,
+      },
       horse: 'fast',
     },
     selector: { isOpen: 'no', height: 120 },
@@ -81,6 +99,7 @@ test('values of another type are left out, the others kept', () => {
     ...DEFAULTS,
     turntable: { isOn: false, speed: 60 },
     skeleton: { ...DEFAULTS.skeleton, isShown: false },
+    rootMotion: { ...DEFAULTS.rootMotion, hasPath: false },
     materials: { hero: 'gold' },
     clips: { hero: { 'a/b': { speed: 2 } } },
     selector: { height: 120 },
@@ -88,7 +107,7 @@ test('values of another type are left out, the others kept', () => {
   });
 });
 
-test("a clip's transport is kept per model, only what differs from the defaults", () => {
+test("a clip's transport, travel and clip set are kept per model, only what differs from the defaults", () => {
   const state = readAnimationEditorState();
   const transport = createTransport();
   transport.setClip({ duration: 2, frameRate: 30 }, { ...DEFAULT_TRANSPORT, speed: 0.5 });
@@ -102,6 +121,13 @@ test("a clip's transport is kept per model, only what differs from the defaults"
   keepTransportSettings(state, 'hero', 'moves/Walk', transport);
   expect(state.clips.hero).toEqual({ 'moves/Walk': { mode: 'ONCE', isReversed: true } });
   transport.setSettings(DEFAULT_TRANSPORT);
+  keepTransportSettings(state, 'hero', 'moves/Walk', transport, {
+    isTravelling: true,
+    clipSet: 'heroMoves',
+  });
+  expect(state.clips).toEqual({
+    hero: { 'moves/Walk': { isTravelling: true, clipSet: 'heroMoves' } },
+  });
   keepTransportSettings(state, 'hero', 'moves/Walk', transport);
   expect(state.clips).toEqual({});
 });

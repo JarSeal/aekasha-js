@@ -58,6 +58,35 @@ describe('LOOP', () => {
     expect(play(2, 0.4)).toEqual([1.6, 1.2]);
   });
 
+  test('counts the loops gone round, backwards less, and no jump into the range', () => {
+    set({}, { start: 0.5, end: 1.5 });
+    play(3, 0.4);
+    expect(transport.takeLoops()).toBe(1);
+    expect(transport.takeLoops()).toBe(0);
+    // Two and a bit in one frame
+    play(1, 2.1);
+    expect(transport.takeLoops()).toBe(2);
+    transport.seek(1.9);
+    play(1, 0.4);
+    expect(transport.takeLoops()).toBe(0);
+    transport.setSettings({ isReversed: true });
+    transport.seek(0.7);
+    play(1, 0.4);
+    expect(transport.takeLoops()).toBe(-1);
+    transport.seek(0.2);
+    play(1, 0.4);
+    expect(transport.takeLoops()).toBe(0);
+    // A ping-pong turns, a seek jumps: neither is a loop
+    transport.setSettings({ mode: 'PING_PONG', isReversed: false });
+    play(6, 0.4);
+    expect(transport.takeLoops()).toBe(0);
+    // Another clip starts at none
+    transport.setSettings({ mode: 'LOOP' });
+    play(4, 0.4);
+    set();
+    expect(transport.takeLoops()).toBe(0);
+  });
+
   test('plays at its speed, kept between a tenth and twice', () => {
     set({ speed: 0.5 });
     expect(play(1)).toEqual([0.25]);

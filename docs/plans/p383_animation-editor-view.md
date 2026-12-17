@@ -363,9 +363,55 @@ build on:
 3. **Root motion:** in place, or travelling by the clip's root curves (`getClipRootMotion`), the loops
    adding up and the camera following, with a reset; the root's path drawn on the ground; the speed
    and turn curves in a chart on the timeline's time axis.
+   *Built:* `_dbg__RootTravel.ts` (pure: the travel's maths, the chart's curves),
+   `_dbg__AnimationEditorRootMotion.ts` (the stage's side) and `_dbg__RootMotionChart.ts` (the
+   chart; section 4 made it the clip's curves, `_dbg__ClipCurvesChart.ts`). The preview still plays its clip in place; the stage's new `mover` group (in the
+   turntable, the preview's root in it) is placed by the curves' ground offset, so the root bone's
+   yaw keeps playing in the pose. A loop of the range moves the place by L = G(end) G(start)⁻¹, G the
+   root bone's ground frame (its rest place on the model's rig plus the offset, and the yaw), so a
+   loop of a part of the clip and a turn clip go on where the last ended, about the bone; backwards
+   by L⁻¹. The transport counts the loops (`takeLoops`: a `LOOP`'s wraps, backwards less; a seek, a
+   ping-pong's turn or a play into the range from outside it none). Travelling is a preview setting
+   per model and clip (`isTravelling` in `clips`, V7), the button by the loop modes, its key `t`, and
+   a reset beside it; a prop doesn't travel (its nodes play where its clip puts them), nor a clip
+   whose root neither moves nor turns. The path (a `THIN` line in the stage's new `guides` group,
+   left out of the thumbnails) shows the loops travelled, 16 at most either way of the current one,
+   a tick at each loop's start, or in place where the clip would go. The camera follows through the
+   view camera's new follow offset (`setOffset`: a pose is saved without it, so it stays the
+   model's); the key light follows the model, the ground's fade where the camera looks (its centre
+   moved, its fade now from its own centre; the grid's lines stay in the world). The chart is a strip
+   under the timeline in its columns (the label column, then the time 24 px in), following its
+   `onViewChange`: the root's ground speed from the bottom and its turn either way of the middle,
+   their values at the playhead in the label column, "No root motion in this clip." without any.
+   The Stage tab's Root motion folder: the camera follows, the path, the chart (`rootMotion`, saved).
+   Leaving the view puts the model back at the start.
 4. **The clip's metadata, read-only:** lanes for the markers, the notifies and each foot's contacts
    from the chosen clip set, flashing as the playhead passes them; the planted foot's sole height and
    ground speed as a curve, so a wrong contact shows.
+   *Built:* `_dbg__ClipMetadata.ts` (pure: what a set holds for a clip, the feet, the lanes, what the
+   playhead passed), `_dbg__FootCurves.ts` (pure: the feet sampled), `_dbg__AnimationEditorMetadata.ts`
+   (the view's side, on the transport bar). The clip set is a select in the transport bar ("Clip
+   set", hidden when no set holds the clip's metadata), its default the set holding the most kinds of
+   it (markers, notifies, contacts, a speed; the first of those in the data's order), so a walk opens
+   on a set with its contacts, not an example's markers; another pick is a preview setting per model
+   and clip (`clipSet` in `clips`). The lanes: Markers (diamonds), Notifies (circles, `name @bone`)
+   and a Contacts lane per foot (spans, a loop's across the clip's end), each kind only when the set
+   holds it, the items' ids their index in the set's list (Phase 4 gives them ids of their own). The
+   feet are those the contacts name (a bone, else a role), else the rig JSON's `LEFT_FOOT` and
+   `RIGHT_FOOT`. They flash from the transport's own clock, and only while it plays (`isTimePassed`
+   over the frame's move and its loops; a seek, a scrub or a step flashes none). The curves: section
+   3's chart became `_dbg__ClipCurvesChart.ts`, a row per thing followed in the timeline's columns,
+   one playhead over them: the root's speed and turn (only for a clip whose root moves 1 mm or turns
+   0.1°: a prop's root keys differ by float noise, which read as motion before), and per foot its
+   sole's height over its rest and its ground speed with its contacts shaded behind. The sole is the
+   lower of the foot and its toes (the `LEFT_TOES` / `RIGHT_TOES` roles) over their rest heights:
+   the ankle alone rose 4 cm through a walk's contact as the heel peeled off, which read as a wrong
+   contact; with the toes the planted sole stays within 0.5 cm of the floor (`ualMannequin`'s
+   `Walk_Fwd_Loop`), the MPFB rig (no toes roles) shows its ankle. Its ground speed is that part's
+   with the root's travel counted, so a sliding plant shows. The Stage tab's toggle is "Curves under
+   the timeline" (`rootMotion.hasCurves`, was `hasChart`). The camera's framed pose doesn't measure
+   the bar, which the lanes and curves make taller (about 300 px for a walk), so they cover the
+   model's lower half at the default pose.
 5. **Two clips:** a crossfade preview (the second clip, the duration, where it starts), weights by
    `setClipWeight`, scrubbed as one timeline.
 6. **The link (V4):** the section, with the model and the clips.

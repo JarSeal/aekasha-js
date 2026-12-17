@@ -57,6 +57,9 @@ export type Transport = {
   setRange: (range: TimelineRange) => void;
   /** The part that plays, null for the whole clip. */
   getRange: () => TimelineRange | null;
+  /** The part that plays, the whole clip's too: the transport's own object (no copy, for every
+   * frame), which the next `setClip` or `setRange` replaces. */
+  readRange: () => Readonly<TimelineRange>;
   getTime: () => number;
   /** Moves to a time of the clip (clamped to it), playing or not. */
   seek: (time: number) => void;
@@ -70,6 +73,10 @@ export type Transport = {
   setHeld: (isHeld: boolean) => void;
   /** Moves the time on by the frame's `delta`, in seconds. */
   advance: (delta: number) => void;
+  /** The times a `LOOP` went round its range since the last call (or the clip's start), less
+   * those it went round backwards: what a travelling root adds up. A seek, a ping-pong's turn and
+   * a play into the range from outside it count none. */
+  takeLoops: () => number;
 };
 
 const mod = (value: number, period: number) => ((value % period) + period) % period;
@@ -85,6 +92,8 @@ export const createTransport = (): Transport => {
   let isHeld = false;
   /** Which way it plays now: the settings', turned at each end by a ping-pong */
   let direction = 1;
+  /** The loops gone round since the last `takeLoops` */
+  let loops = 0;
 
   const getPlayStart = () => (settings.isReversed ? range.end : range.start);
   const resetDirection = () => (direction = settings.isReversed ? -1 : 1);
@@ -130,6 +139,7 @@ export const createTransport = (): Transport => {
       setRange(nextRange ?? { start: 0, end: duration });
       resetDirection();
       isHeld = false;
+      loops = 0;
       seek(at ?? getPlayStart());
     },
     getDuration: () => duration,
@@ -150,6 +160,7 @@ export const createTransport = (): Transport => {
     },
     setRange,
     getRange: () => (range.start <= 0 && range.end >= duration ? null : { ...range }),
+    readRange: () => range,
     getTime: () => time,
     seek,
     step: (frames) => {
@@ -179,10 +190,18 @@ export const createTransport = (): Transport => {
         time = direction > 0 ? range.end : range.start;
         isPlaying = false;
       } else if (direction > 0) {
+        // From past the range it's a jump into it, not a loop
+        if (time <= range.end) loops += Math.floor((next - range.start) / length);
         time = time > range.end ? range.start : range.start + mod(next - range.end, length);
       } else {
+        if (time >= range.start) loops -= Math.floor((range.end - next) / length);
         time = time < range.start ? range.end : range.end - mod(range.start - next, length);
       }
+    },
+    takeLoops: () => {
+      const taken = loops;
+      loops = 0;
+      return taken;
     },
   };
 };

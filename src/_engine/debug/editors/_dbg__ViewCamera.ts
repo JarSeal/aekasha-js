@@ -1,4 +1,4 @@
-// p083 DD7
+// p083 DD7, p383 Phase 3 (the follow offset)
 /**
  * An editor view's orbit camera, written once for every editor (material, particles, skybox,
  * animation, …). A `PerspectiveCamera` with `OrbitControls` on the canvas, owned by the view (not
@@ -14,6 +14,9 @@
  * `onMoveEnd`). The default store is LocalStorage `AEK_debugViewCams`; an editor that keeps
  * per-subject data in its own record passes a `store` that writes there. The Runtime view's
  * debug camera and its per-scene state (`AEK_debugCams`) are never touched.
+ *
+ * A follow offset (`setOffset`: a travelling model) moves the camera and its target along
+ * with its subject; poses are kept without it, so a pose saved while following is the subject's.
  */
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
@@ -64,6 +67,9 @@ export type ViewCamera = {
   setFov: (fov: number, save?: boolean) => void;
   /** Applies the default pose and clears the current key's saved one. */
   resetPose: () => void;
+  /** Moves the camera and its target by the change from the last offset: they follow a subject
+   * that moved by it. Poses (`getPose`, the saved ones, the defaults) are without it. */
+  setOffset: (x: number, y: number, z: number) => void;
   /** For the view's `onEnter`: enables the controls' input and fits the aspect. */
   onEnter: () => void;
   /** For the view's `onExit`: disables the controls' input. */
@@ -151,6 +157,8 @@ const copyPose = (pose: ViewCameraPose): ViewCameraPose => ({
 });
 
 const _size = new THREE.Vector2();
+/** A follow offset's change (`setOffset`) */
+const _move = new THREE.Vector3();
 
 /**
  * Creates an editor view's orbit camera, with its rig and pose memory (see the file comment).
@@ -178,6 +186,8 @@ export const createViewCamera = (opts: ViewCameraOpts): ViewCamera => {
 
   let isEntered = false;
   let isControlsSuspended = false;
+  /** The follow offset, which a pose is without */
+  const offset = new THREE.Vector3();
 
   // Off while the master loop is off too: no frame runs to show a move, so a drag would only
   // show as a jump once it runs. A drag in progress stops; its pointerup still ends it.
@@ -187,14 +197,22 @@ export const createViewCamera = (opts: ViewCameraOpts): ViewCamera => {
   const removeMasterPlayListener = onMasterPlayChange(syncControlsEnabled);
 
   const getPose = (): ViewCameraPose => ({
-    position: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
-    target: { x: controls.target.x, y: controls.target.y, z: controls.target.z },
+    position: {
+      x: camera.position.x - offset.x,
+      y: camera.position.y - offset.y,
+      z: camera.position.z - offset.z,
+    },
+    target: {
+      x: controls.target.x - offset.x,
+      y: controls.target.y - offset.y,
+      z: controls.target.z - offset.z,
+    },
     fov: camera.fov,
   });
 
   const applyPose = (pose: ViewCameraPose) => {
-    camera.position.set(pose.position.x, pose.position.y, pose.position.z);
-    controls.target.set(pose.target.x, pose.target.y, pose.target.z);
+    camera.position.set(pose.position.x, pose.position.y, pose.position.z).add(offset);
+    controls.target.set(pose.target.x, pose.target.y, pose.target.z).add(offset);
     if (camera.fov !== pose.fov) {
       camera.fov = pose.fov;
       camera.updateProjectionMatrix();
@@ -273,6 +291,13 @@ export const createViewCamera = (opts: ViewCameraOpts): ViewCamera => {
     resetPose: () => {
       store.clear(poseKey);
       applyDefaultPose();
+    },
+    setOffset: (x, y, z) => {
+      if (offset.x === x && offset.y === y && offset.z === z) return;
+      _move.set(x - offset.x, y - offset.y, z - offset.z);
+      offset.set(x, y, z);
+      camera.position.add(_move);
+      controls.target.add(_move);
     },
     onEnter: () => {
       isEntered = true;

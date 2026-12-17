@@ -2,8 +2,8 @@
 /**
  * The animation editor's right drawer tabs, built again for every model: **Clips** (the model's
  * clips, a list per import they're in, over one search), **Skeleton** (its bones:
- * `_dbg__AnimationEditorBonesTab.ts`) and **Stage** (the model's material, the turntable, the
- * camera).
+ * `_dbg__AnimationEditorBonesTab.ts`) and **Stage** (the model's material, the turntable, how the
+ * root motion shows, the camera).
  */
 import type { AnyDebuggerTabDef } from '../../../../debug/DebuggerGUI';
 import type { ViewCamera } from '../../../../debug/editors/_dbg__ViewCamera';
@@ -21,6 +21,7 @@ import {
 } from './_dbg__AnimationEditorAssets';
 import { type AnimationEditorBonesCtx, getBonesTab } from './_dbg__AnimationEditorBonesTab';
 import { DEFAULT_TURNTABLE, type TurntableSettings } from './_dbg__AnimationEditorStage';
+import { DEFAULT_ROOT_MOTION, type RootMotionSettings } from './_dbg__AnimationEditorRootMotion';
 import styles from './AnimationEditor.module.scss';
 
 export const ANIMATION_EDITOR_CLIPS_TAB_ID = 'animEditorClips';
@@ -46,6 +47,9 @@ export type AnimationEditorTabsCtx = {
   getTurntable: () => TurntableSettings;
   /** `last`: the gesture's end, which saves it. */
   setTurntable: (settings: TurntableSettings, last: boolean) => void;
+  getRootMotion: () => RootMotionSettings;
+  /** Changes how the root motion shows (saved). */
+  setRootMotion: (settings: RootMotionSettings) => void;
   getViewCamera: () => ViewCamera | null;
   /** Refreshes the drawer. */
   refresh: () => void;
@@ -199,6 +203,29 @@ const getStageTab = (ctx: AnimationEditorTabsCtx): AnyDebuggerTabDef => ({
                 ctx.setTurntable({ ...ctx.getTurntable(), speed: Number(value) }, last),
             },
           ],
+        },
+        {
+          type: 'folder',
+          title: 'Root motion',
+          content: (
+            [
+              ['isFollowing', 'Camera follows', 'A travelling model: the camera goes with it'],
+              ['hasPath', 'Path on the ground', "The root's way over the clip, a tick a loop"],
+              [
+                'hasCurves',
+                'Curves under the timeline',
+                "The root's speed and turn, each foot's height and ground speed",
+              ],
+            ] as const
+          ).map(([key, label, hint]) => ({
+            label,
+            hint,
+            default: DEFAULT_ROOT_MOTION[key],
+            get: () => ctx.getRootMotion()[key],
+            set: () => {},
+            onChange: (value: unknown) =>
+              ctx.setRootMotion({ ...ctx.getRootMotion(), [key]: value === true }),
+          })),
         },
         {
           type: 'folder',

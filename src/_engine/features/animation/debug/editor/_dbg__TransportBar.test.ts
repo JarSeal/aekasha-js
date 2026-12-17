@@ -1,9 +1,15 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createHudRoot, getHUDRootCMP } from '../../../../ui/core/HUD';
 import { registerBuiltInIcons } from '../../../../ui/core/icons/SvgIcon';
-import { dispatchKey, stubKitDomAsync, stubResizeObserver } from '../../../../ui/testing/KitDom';
+import {
+  dispatchKey,
+  dispatchPointer,
+  stubKitDomAsync,
+  stubResizeObserver,
+} from '../../../../ui/testing/KitDom';
 import { createTransport, DEFAULT_TRANSPORT, type Transport } from './_dbg__Transport';
 import { createTransportBar, type TransportBar } from './_dbg__TransportBar';
+import type { CurveRow } from './_dbg__ClipCurvesChart';
 
 beforeAll(async () => {
   await stubKitDomAsync();
@@ -15,13 +21,25 @@ let observers: ReturnType<typeof stubResizeObserver>;
 let transport: Transport;
 let bar: TransportBar;
 const onSettingsChange = vi.fn();
+const onTravelChange = vi.fn();
+const onTravelReset = vi.fn();
+const onClipSetChange = vi.fn();
 const onKeyDown = (e: Event) => bar.handleKey(e as KeyboardEvent);
 
 beforeEach(() => {
   observers = stubResizeObserver();
   onSettingsChange.mockClear();
+  onTravelChange.mockClear();
+  onTravelReset.mockClear();
+  onClipSetChange.mockClear();
   transport = createTransport();
-  bar = createTransportBar({ transport, onSettingsChange });
+  bar = createTransportBar({
+    transport,
+    onSettingsChange,
+    onTravelChange,
+    onTravelReset,
+    onClipSetChange,
+  });
   getHUDRootCMP().add(bar.cmp);
   window.addEventListener('keydown', onKeyDown);
 });
@@ -170,5 +188,161 @@ describe('the keys', () => {
     expect(transport.isPlaying()).toBe(false);
     press(' ', {}, slider('Loop end'));
     expect(transport.isPlaying()).toBe(true);
+  });
+});
+
+describe('the root motion', () => {
+  test('without any, it plays in place', () => {
+    show();
+    bar.showRootMotion({ hasMotion: false, canTravel: false, isTravelling: false });
+    expect(button('Travel').getAttribute('aria-disabled')).toBe('true');
+    press('t');
+    expect(onTravelChange).not.toHaveBeenCalled();
+  });
+
+  test('travels by its button and its key, with a reset while it travels', () => {
+    show();
+    bar.showRootMotion({ hasMotion: true, canTravel: true, isTravelling: false });
+    expect(button('Back to the start').getAttribute('aria-disabled')).toBe('true');
+    button('Travel').click();
+    expect(onTravelChange).toHaveBeenLastCalledWith(true);
+    expect(isPressed('Travel')).toBe(true);
+    button('Back to the start').click();
+    expect(onTravelReset).toHaveBeenCalledTimes(1);
+    press('t');
+    expect(onTravelChange).toHaveBeenLastCalledWith(false);
+    expect(isPressed('Travel')).toBe(false);
+    expect(button('Back to the start').getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe("the clip's metadata", () => {
+  const LANES = [
+    { id: 'markers', label: 'Markers', items: [{ id: '0', time: 0.5, label: 'footL' }] },
+    {
+      id: 'contacts:LEFT_FOOT',
+      label: 'Contacts: Left foot',
+      items: [{ id: '0', time: 1.5, end: 0.25 }],
+    },
+  ];
+  const items = () => [...bar.cmp.elem.querySelectorAll<HTMLElement>('.aekTimeline__item')];
+  const clipSet = () => bar.cmp.elem.querySelector<HTMLElement>('[data-kind="select"]')!;
+
+  test('lanes and a clip set to pick, hidden without sets', () => {
+    show();
+    bar.showMetadata([], null, []);
+    expect(clipSet().hidden).toBe(true);
+    expect(items()).toHaveLength(0);
+    bar.showMetadata(['base', 'tired'], 'base', LANES);
+    expect(clipSet().hidden).toBe(false);
+    expect(clipSet().querySelector('.aekDropDownLabel')!.textContent).toBe('base');
+    expect(items()).toHaveLength(2);
+    dispatchPointer(clipSet().querySelector('.aekDropDownTrigger')!, 'click');
+    const list = document.querySelector<HTMLElement>('#hudRoot .aekDropDownList')!;
+    dispatchKey(list, 'keydown', 'ArrowDown');
+    dispatchKey(list, 'keydown', 'Enter');
+    expect(onClipSetChange).toHaveBeenCalledExactlyOnceWith('tired');
+  });
+
+  test('an item flashes as the playhead passes it', () => {
+    vi.useFakeTimers();
+    show();
+    bar.showMetadata(['base'], 'base', LANES);
+    bar.flash('markers', '0');
+    expect(items()[0].hasAttribute('data-flash')).toBe(true);
+    expect(items()[1].hasAttribute('data-flash')).toBe(false);
+    vi.advanceTimersByTime(500);
+    expect(items()[0].hasAttribute('data-flash')).toBe(false);
+    vi.useRealTimers();
+  });
+});
+
+describe('the curves', () => {
+  const chart = () =>
+    bar.cmp.elem.querySelector<HTMLElement>('[aria-label="Clip curves"][role="group"]')!;
+  const times = Float32Array.from([0, 1, 2]);
+  const ROWS: CurveRow[] = [
+    {
+      id: 'root',
+      label: 'Root',
+      series: [
+        {
+          label: 'Speed',
+          times,
+          values: Float32Array.from([1, 1, 1]),
+          min: 0,
+          max: 1,
+          color: 'red',
+          format: (v) => `${v.toFixed(2)} m/s`,
+          step: 0.01,
+        },
+        {
+          label: 'Turn',
+          times,
+          values: Float32Array.from([0, 45, 90]),
+          min: -90,
+          max: 90,
+          color: 'blue',
+          format: (v) => `${v}°/s`,
+          step: 1,
+        },
+      ],
+      zero: { series: 1, value: 0 },
+    },
+    {
+      id: 'foot:LEFT_FOOT',
+      label: 'Left foot · foot_l',
+      series: [
+        {
+          label: 'Height',
+          times,
+          values: Float32Array.from([0, 0.1, 0]),
+          min: 0,
+          max: 0.1,
+          color: 'green',
+          format: (v) => `${(v * 100).toFixed(1)} cm`,
+          step: 0.001,
+        },
+      ],
+      bands: [{ start: 1.5, end: 0.5 }],
+      duration: 2,
+    },
+  ];
+
+  test('without rows the chart says so; hidden when not shown', () => {
+    show();
+    bar.showCurves([], true);
+    expect(chart().hidden).toBe(false);
+    expect(chart().textContent).toContain('No root motion');
+    bar.showCurves(ROWS, false);
+    expect(chart().hidden).toBe(true);
+  });
+
+  test('a row per thing followed, its curves, bands and values at the playhead', () => {
+    show();
+    bar.showCurves(ROWS, true);
+    expect(chart().textContent).toContain('Root');
+    expect(chart().textContent).toContain('Left foot · foot_l');
+    const svgs = chart().querySelectorAll('svg');
+    expect(svgs).toHaveLength(2);
+    // The turn's 0 halfway up; the speed a line at the top
+    expect(svgs[0].querySelector('line')!.getAttribute('y1')).toBe('50.00');
+    expect(svgs[0].querySelector('polyline')!.getAttribute('points')).toBe(
+      '0.0,10.00 500.0,10.00 1000.0,10.00'
+    );
+    // A contact across the clip's end: from 1.5 s to the end, and from the start to 0.5 s
+    const bands = [...svgs[1].querySelectorAll('rect')].map((band) => [
+      band.getAttribute('x'),
+      band.getAttribute('width'),
+    ]);
+    expect(bands).toEqual([
+      ['0.0', '250.0'],
+      ['750.0', '250.0'],
+    ]);
+    transport.seek(1);
+    bar.update();
+    expect(chart().textContent).toContain('1.00 m/s');
+    expect(chart().textContent).toContain('45°/s');
+    expect(chart().textContent).toContain('10.0 cm');
   });
 });

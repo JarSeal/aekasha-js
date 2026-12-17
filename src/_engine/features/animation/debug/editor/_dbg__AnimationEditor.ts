@@ -3,10 +3,11 @@
  * The animation editor, an editor view of the animation feature: an animated model on a stage of
  * its own (`_dbg__AnimationEditorStage.ts`), showing a clip through the engine's evaluator
  * (`_dbg__AnimationEditorPreview.ts`) at the transport's time (`_dbg__Transport.ts`, its bar
- * `_dbg__TransportBar.ts`), its bones over it (`_dbg__AnimationEditorSkeleton.ts`). The model is picked in the selector (the bottom drawer, the transport
- * over its cards), its clip and the stage's settings in the right drawer
- * (`_dbg__AnimationEditorTabs.ts`), from the project's imports (`_dbg__AnimationEditorAssets.ts`); what's picked is saved
- * (`_dbg__AnimationEditorStore.ts`). The feature's debug hook registers it, so it's there with
+ * `_dbg__TransportBar.ts`), its bones over it (`_dbg__AnimationEditorSkeleton.ts`), in place or
+ * travelling by its root motion (`_dbg__AnimationEditorRootMotion.ts`). The model is picked in the
+ * selector (the bottom drawer, the transport over its cards), its clip and the stage's settings in
+ * the right drawer (`_dbg__AnimationEditorTabs.ts`), from the project's imports
+ * (`_dbg__AnimationEditorAssets.ts`); what's picked is saved (`_dbg__AnimationEditorStore.ts`). The feature's debug hook registers it, so it's there with
  * `animation()` only, and before the saved view is restored.
  *
  * The preview lives while the view is active: made on its enter, disposed on its exit.
@@ -47,11 +48,13 @@ import {
   isSkeletonOnly,
 } from './_dbg__AnimationEditorAssets';
 import type { EditorBone } from './_dbg__AnimationEditorBones';
+import { createEditorMetadata, type EditorMetadata } from './_dbg__AnimationEditorMetadata';
 import {
   type AnimationPreview,
   createAnimationPreview,
   type ShownModel,
 } from './_dbg__AnimationEditorPreview';
+import { createEditorRootMotion, type EditorRootMotion } from './_dbg__AnimationEditorRootMotion';
 import { createEditorSkeleton, type EditorSkeleton } from './_dbg__AnimationEditorSkeleton';
 import {
   ANIMATION_EDITOR_VIEW_ID,
@@ -102,6 +105,8 @@ let ui: {
   drawer: EditorDrawer;
   bar: TransportBar;
   skeleton: EditorSkeleton;
+  rootMotion: EditorRootMotion;
+  metadata: EditorMetadata;
 } | null = null;
 /** The clip preview's clock */
 const transport = createTransport();
@@ -147,19 +152,68 @@ const keepClipTime = () => {
 const findClip = (clip: EditorClipRef) =>
   findMatchingClip(getClipGroups(getData(), state.modelId ?? ''), clip);
 
-/** Gives the transport the clip just put on the model, as it was last previewed there */
+/** Shows the playing clip's metadata from a clip set (null: the first holding it) and its curves */
+const showClipMetadata = (setId: string | null) => {
+  if (!ui) return;
+  const clip = playingClip && findClip(playingClip);
+  const data = preview?.getInstance();
+  const modelId = state.modelId;
+  if (!clip || !data || !modelId) {
+    ui.metadata.show(null);
+    return;
+  }
+  const project = getData();
+  ui.metadata.show({
+    modelId,
+    clip,
+    setId,
+    clipSets: project.clipSets,
+    data,
+    roles: getModelRig(project, modelId)?.roles,
+    motion: ui.rootMotion.getMotion(),
+  });
+};
+
+/** Gives the transport, the root motion and the metadata the clip just put on the model, as it
+ * was last previewed there */
 const startTransport = (clip: EditorClipRef, time: number | undefined) => {
   const { duration, frameRate } = findClip(clip) ?? { duration: 0, frameRate: null };
-  const { range, ...settings } = state.clips[state.modelId ?? '']?.[getClipKey(clip)] ?? {};
+  const saved = state.clips[state.modelId ?? '']?.[getClipKey(clip)] ?? {};
+  const { range, isTravelling = false, clipSet = null, ...settings } = saved;
   transport.setClip({ duration, frameRate }, { ...DEFAULT_TRANSPORT, ...settings }, range, time);
-  ui?.bar.showClip(clip.name);
+  if (!ui) return;
+  ui.bar.showClip(clip.name);
+  const motion = ui.rootMotion.setClip(clip, preview?.getInstance() ?? null);
+  ui.rootMotion.setTravelling(isTravelling);
+  ui.bar.showRootMotion({
+    hasMotion: motion !== null,
+    canTravel: ui.rootMotion.canTravel(),
+    isTravelling,
+  });
+  showClipMetadata(clipSet);
 };
 
 /** Saves how the clip plays */
 const persistTransport = () => {
   if (!playingClip || !state.modelId) return;
-  keepTransportSettings(state, state.modelId, getClipKey(playingClip), transport);
+  const clipSet = ui?.metadata.getPickedSetId();
+  keepTransportSettings(state, state.modelId, getClipKey(playingClip), transport, {
+    ...(ui?.rootMotion.isTravelling() && { isTravelling: true }),
+    ...(clipSet && { clipSet }),
+  });
   persist();
+};
+
+/** Shows the clip's metadata from another clip set */
+const setClipSet = (setId: string) => {
+  showClipMetadata(setId);
+  persistTransport();
+};
+
+/** Puts the clip in place, or travelling */
+const setTravelling = (isTravelling: boolean) => {
+  ui?.rootMotion.setTravelling(isTravelling);
+  persistTransport();
 };
 
 /**
@@ -286,6 +340,8 @@ export const showEditorModel = async (id: string): Promise<boolean> => {
   // The model before this one played on until now
   keepClipTime();
   playingClip = null;
+  ui?.rootMotion.setClip(null, null);
+  ui?.metadata.show(null);
   showSkeleton();
   refreshUI();
   if (!shown) return false;
@@ -341,6 +397,14 @@ const getDrawerTabs = () =>
     getMaterialOptions: () => getMaterialOptions(getData(), state.modelId ?? ''),
     getMaterial: () => state.materials[state.modelId ?? ''] ?? CHARACTER_MATERIAL,
     setMaterial: setModelMaterial,
+    getRootMotion: () => state.rootMotion,
+    setRootMotion: (settings) => {
+      state.rootMotion = settings;
+      persist();
+      if (!ui) return;
+      ui.rootMotion.setSettings(settings);
+      ui.metadata.setCurvesShown(settings.hasCurves);
+    },
     getTurntable: () => state.turntable,
     setTurntable: (settings, last) => {
       state.turntable = settings;
@@ -367,7 +431,21 @@ const createUI = () => {
     settings: state.skeleton,
     onPick: selectBone,
   });
-  const bar = createTransportBar({ transport, onSettingsChange: persistTransport });
+  const stage = ensureStage();
+  const rootMotion = createEditorRootMotion({
+    mover: stage.mover,
+    guides: stage.guides,
+    getViewCam,
+    settings: state.rootMotion,
+  });
+  const bar = createTransportBar({
+    transport,
+    onSettingsChange: persistTransport,
+    onTravelChange: setTravelling,
+    onTravelReset: rootMotion.reset,
+    onClipSetChange: setClipSet,
+  });
+  const metadata = createEditorMetadata(bar, state.rootMotion.hasCurves);
   const selector = createEditorSelector({
     parent: hud,
     top: bar.cmp,
@@ -400,7 +478,7 @@ const createUI = () => {
     getTitle: () => (state.modelId ? getModelName(state.modelId) : 'No model selected'),
     getTabs: getDrawerTabs,
   });
-  return { selector, drawer, bar, skeleton };
+  return { selector, drawer, bar, skeleton, rootMotion, metadata };
 };
 
 /** The preview of this visit, null outside the view (the checks'). */
@@ -439,7 +517,7 @@ export const _openInAnimationEditorAsync = async (opts: {
 const startPreview = () => {
   preview = createAnimationPreview({
     viewId: ANIMATION_EDITOR_VIEW_ID,
-    parent: ensureStage().turntable,
+    parent: ensureStage().mover,
     getImportParams: (importId) => getData().importedAssets?.[importId],
     sink: eventSink,
   });
@@ -474,6 +552,9 @@ const onExit = () => {
   preview = null;
   showSkeleton();
   ui?.skeleton.setActive(false);
+  // The stage as it was, for the next visit and the thumbnails
+  ui?.rootMotion.setClip(null, null);
+  ui?.rootMotion.follow();
   modelToken++;
   loadingModelId = loadingClip = playingClip = null;
   ui?.drawer.setActive(false);
@@ -517,15 +598,26 @@ export const _registerAnimationEditorView = () => {
       // Posed while the view is paused too (F7): the clip stands still, and a scrub still shows
       const step = isViewPlaying(ANIMATION_EDITOR_VIEW_ID) ? delta : 0;
       if (playingClip) {
+        const before = transport.getTime();
+        // Its own playing only: a seek or a scrub flashes nothing (the clip's ONCE end included)
+        const isPlaying = step > 0 && transport.isPlaying();
         transport.advance(step);
-        preview?.setTime(transport.getTime());
+        const time = transport.getTime();
+        const loops = transport.takeLoops();
+        const range = transport.readRange();
+        ui?.rootMotion.update(time, loops, range);
+        if (isPlaying) ui?.metadata.flashPassed(before, time, loops, range);
+        preview?.setTime(time);
       }
       preview?.update(step);
       ui?.skeleton.update();
       ui?.bar.update();
     },
     toggleDrawer: () => ui?.drawer.toggle(),
-    update: turnTurntable,
+    update: (delta) => {
+      turnTurntable(delta);
+      ui?.rootMotion.follow();
+    },
     debugKeys: [...createEditorViewDebugKeys(TITLE), ...TRANSPORT_KEY_HINTS],
   });
 };

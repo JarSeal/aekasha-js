@@ -27,6 +27,7 @@ import {
 } from './_dbg__Transport';
 import { DEFAULT_SKELETON, type SkeletonSettings } from './_dbg__AnimationEditorSkeleton';
 import { DEFAULT_TURNTABLE, type TurntableSettings } from './_dbg__AnimationEditorStage';
+import { DEFAULT_ROOT_MOTION, type RootMotionSettings } from './_dbg__AnimationEditorRootMotion';
 
 export const ANIMATION_EDITOR_LS_KEY = 'AEK_debugAnimEditor';
 
@@ -36,6 +37,10 @@ export const ANIMATION_EDITOR_LS_KEY = 'AEK_debugAnimEditor';
 export type ClipPreviewSettings = Partial<TransportSettings> & {
   /** The part of it that plays, when it isn't the whole clip */
   range?: TimelineRange;
+  /** It travels by its root motion (else in place) */
+  isTravelling?: true;
+  /** The clip set whose metadata shows, when it isn't the default one */
+  clipSet?: string;
 };
 
 /** The structure of 'AEK_debugAnimEditor' in LocalStorage. */
@@ -46,6 +51,7 @@ export type AnimationEditorState = {
   clipFilter: string;
   turntable: TurntableSettings;
   skeleton: SkeletonSettings;
+  rootMotion: RootMotionSettings;
   /** The selected bone's name, kept over the models that have one of it */
   bone: string | null;
   /** A model's material by its id, when it isn't its default one */
@@ -76,11 +82,14 @@ const parseClipSettings = (value: unknown): ClipPreviewSettings => {
   const speed = pickNumber(saved.speed);
   const isReversed = pickBoolean(saved.isReversed);
   const range = parseRange(saved.range);
+  const clipSet = pickString(saved.clipSet);
   return {
     ...(mode && { mode }),
     ...(speed !== undefined && { speed }),
     ...(isReversed !== undefined && { isReversed }),
     ...(range && { range }),
+    ...(saved.isTravelling === true && { isTravelling: true }),
+    ...(clipSet && { clipSet }),
   };
 };
 
@@ -109,12 +118,14 @@ const writeClipSettings = (
   if (clips[modelId] && !Object.keys(clips[modelId]).length) delete clips[modelId];
 };
 
-/** Keeps how the transport plays a clip on a model, what differs from the defaults. */
+/** Keeps how the transport plays a clip on a model, whether it travels and the clip set picked,
+ * what differs from the defaults. */
 export const keepTransportSettings = (
   { clips }: AnimationEditorState,
   modelId: string,
   key: string,
-  transport: Transport
+  transport: Transport,
+  { isTravelling, clipSet }: Pick<ClipPreviewSettings, 'isTravelling' | 'clipSet'> = {}
 ) => {
   const { mode, speed, isReversed } = transport.getSettings();
   const range = transport.getRange();
@@ -123,6 +134,8 @@ export const keepTransportSettings = (
     ...(speed !== DEFAULT_TRANSPORT.speed && { speed }),
     ...(isReversed !== DEFAULT_TRANSPORT.isReversed && { isReversed }),
     ...(range && { range }),
+    ...(isTravelling && { isTravelling }),
+    ...(clipSet && { clipSet }),
   });
 };
 
@@ -130,6 +143,7 @@ export const readAnimationEditorState = (): AnimationEditorState => {
   const saved = readLSObject(ANIMATION_EDITOR_LS_KEY);
   const turntable = isPlainObject(saved.turntable) ? saved.turntable : {};
   const skeleton = isPlainObject(saved.skeleton) ? saved.skeleton : {};
+  const rootMotion = isPlainObject(saved.rootMotion) ? saved.rootMotion : {};
   const materials = isPlainObject(saved.materials) ? saved.materials : {};
   return {
     modelId: pickString(saved.modelId) ?? null,
@@ -144,6 +158,11 @@ export const readAnimationEditorState = (): AnimationEditorState => {
       isOnTop: pickBoolean(skeleton.isOnTop) ?? DEFAULT_SKELETON.isOnTop,
       hasSockets: pickBoolean(skeleton.hasSockets) ?? DEFAULT_SKELETON.hasSockets,
       tickLength: pickNumber(skeleton.tickLength) ?? DEFAULT_SKELETON.tickLength,
+    },
+    rootMotion: {
+      isFollowing: pickBoolean(rootMotion.isFollowing) ?? DEFAULT_ROOT_MOTION.isFollowing,
+      hasPath: pickBoolean(rootMotion.hasPath) ?? DEFAULT_ROOT_MOTION.hasPath,
+      hasCurves: pickBoolean(rootMotion.hasCurves) ?? DEFAULT_ROOT_MOTION.hasCurves,
     },
     bone: pickString(saved.bone) ?? null,
     materials: Object.fromEntries(

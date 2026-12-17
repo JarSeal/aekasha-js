@@ -1,9 +1,12 @@
 // p383 Phase 3
 /**
  * The animation editor's transport bar, over the selector's cards: the clip's buttons (its ends, a
- * frame back and on, play, reverse, the loop mode), its speed, and the timeline with its playhead
- * and the part that plays. It shows the transport (`_dbg__Transport.ts`), which the view moves on:
- * `update` every frame, `showClip` when the clip changed.
+ * frame back and on, play, reverse, the loop mode), its speed, its root motion (in place or
+ * travelling, and the travel's reset), the clip set whose metadata shows, the timeline with its
+ * playhead, the part that plays and the metadata's lanes (flashed as the playhead passes them), and
+ * under it the clip's curves (`_dbg__ClipCurvesChart.ts`) on its time axis. It shows the transport
+ * (`_dbg__Transport.ts`), which the view moves on: `update` every frame, the rest when the clip
+ * changed.
  *
  * Its keys (`handleKey`, from the view's listener) aren't debug key bindings: those prevent their
  * key's default wherever the focus is, so a focused button wouldn't take Space, nor a radio the
@@ -15,7 +18,9 @@ import type { CMPHandle } from '../../../../ui/core/CMPTypes';
 import { createButton, type Button } from '../../../../ui/components/Button';
 import { createButtonGroup } from '../../../../ui/components/ButtonGroup';
 import { createTimeline } from '../../../../ui/data/timeline/Timeline';
+import { createSelectField } from '../../../../ui/forms/SelectField';
 import { createSlider } from '../../../../ui/forms/Slider';
+import type { TimelineLane } from '../../../../ui/data/timeline/TimelineTypes';
 import { getSvgIcon } from '../../../../ui/core/icons/SvgIcon';
 import type { DebugKeyListEntry } from '../../../../debug/DefaultDebugKeyBindings';
 import {
@@ -26,6 +31,7 @@ import {
   type TransportMode,
   TRANSPORT_MODES,
 } from './_dbg__Transport';
+import { createClipCurvesChart, type CurveRow } from './_dbg__ClipCurvesChart';
 import styles from './AnimationEditor.module.scss';
 
 const icon = (paths: string) =>
@@ -41,6 +47,8 @@ const ICONS = {
   ),
   PING_PONG: icon('<path d="M2 8h12M4.5 5 2 8l2.5 3M11.5 5 14 8l-2.5 3"/>'),
   ONCE: icon('<path d="M2 8h8.5M7.5 5l3 3-3 3M13.5 3.5v9"/>'),
+  travel: icon('<path d="M2.5 11h8.5M8 8l3 3-3 3"/><path d="M3 4.5h1.5M7 4.5h1.5M11 4.5h1.5"/>'),
+  resetTravel: icon('<path d="M3.2 9.5A5 5 0 1 0 4.5 4.3"/><path d="M4.5 1.5v3h3"/>'),
 } as const;
 
 const MODE_LABELS: Record<TransportMode, string> = {
@@ -67,6 +75,7 @@ export const TRANSPORT_KEY_HINTS: readonly DebugKeyListEntry[] = [
       ],
       ['ends', { keys: [{ key: 'Home' }, { key: 'End' }] }, "To the clip's start or end"],
       ['mode', { keys: { key: 'l' } }, 'The next loop mode: loop, ping-pong, once'],
+      ['travel', { keys: { key: 't' } }, 'Root motion: in place or travelling'],
     ] as const
   ).map(
     ([id, input, name]): DebugKeyListEntry => ({
@@ -96,12 +105,37 @@ export type TransportBarOpts = {
   transport: Transport;
   /** The user changed how the clip plays (a gesture's end): keep it. */
   onSettingsChange: () => void;
+  /** The user put the clip's root motion in place, or travelling. */
+  onTravelChange: (isTravelling: boolean) => void;
+  /** The user put the travelling model back where it started. */
+  onTravelReset: () => void;
+  /** The user picked the clip set whose metadata shows. */
+  onClipSetChange: (setId: string) => void;
+};
+
+/** The shown clip's root motion, as the bar shows it. */
+export type TransportRootMotion = {
+  /** Whether it has root motion */
+  hasMotion: boolean;
+  /** Whether it can travel: it has root motion, on a skinned model (a prop's nodes play where its
+   * clip puts them) */
+  canTravel: boolean;
+  isTravelling: boolean;
 };
 
 export type TransportBar = {
   cmp: CMPHandle;
   /** Shows the transport's clip under its name; null for none. */
   showClip: (name: string | null) => void;
+  /** Shows the clip's root motion (after `showClip`). */
+  showRootMotion: (rootMotion: TransportRootMotion) => void;
+  /** Shows the clip sets holding the clip's metadata and the one picked (none hides the select),
+   * and its lanes. */
+  showMetadata: (sets: readonly string[], setId: string | null, lanes: TimelineLane[]) => void;
+  /** Shows the clip's curves, or hides them (after `showClip`). */
+  showCurves: (rows: readonly CurveRow[], isShown: boolean) => void;
+  /** Lights a lane's item up: the playhead passed it. */
+  flash: (lane: string, item: string) => void;
   /** Shows the transport's time and whether it plays (every frame: it writes what changed). */
   update: () => void;
   /** Takes a keydown when it's one of the transport's. */
@@ -112,8 +146,14 @@ export type TransportBar = {
 export const createTransportBar = ({
   transport,
   onSettingsChange,
+  onTravelChange,
+  onTravelReset,
+  onClipSetChange,
 }: TransportBarOpts): TransportBar => {
   let hasClip = false;
+  let canTravel = false;
+  let clipSets: readonly string[] = [];
+  let clipSet: string | null = null;
 
   const toggle = () => {
     if (transport.isPlaying()) transport.pause();
@@ -196,6 +236,46 @@ export const createTransportBar = ({
     onChange: (index) => setMode(TRANSPORT_MODES[index]),
   });
 
+  const travel = createButton({
+    label: 'Travel',
+    tooltip: 'Travel by the root motion, else in place (T)',
+    icon: ICONS.travel,
+    iconOnly: true,
+    variant: 'ghost',
+    pressed: false,
+    focusableWhenDisabled: true,
+    attr: { 'aria-keyshortcuts': 't' },
+    onPressedChange: (isTravelling) => changeTravel(isTravelling),
+  });
+  const resetTravel = createButton({
+    label: 'Back to the start',
+    icon: ICONS.resetTravel,
+    iconOnly: true,
+    variant: 'ghost',
+    focusableWhenDisabled: true,
+    onClick: onTravelReset,
+  });
+  /** The user's change: the reset goes with it */
+  const changeTravel = (isTravelling: boolean) => {
+    resetTravel.setDisabled(!isTravelling, 'Plays in place');
+    onTravelChange(isTravelling);
+  };
+  const rootMotion = createButtonGroup({
+    label: 'Root motion',
+    toolbar: true,
+    buttons: [travel, resetTravel],
+  });
+  const chart = createClipCurvesChart();
+  const clipSetField = createSelectField<string>({
+    label: 'Clip set',
+    options: () => clipSets.map((id) => ({ label: id, value: id })),
+    get: () => clipSet ?? '',
+    set: (id) => (clipSet = id),
+    onChange: (id) => onClipSetChange(id),
+    placement: 'top',
+    class: styles.clipSet,
+  });
+
   const speed = createSlider({
     label: 'Speed',
     min: MIN_TRANSPORT_SPEED,
@@ -223,6 +303,7 @@ export const createTransportBar = ({
       transport.setRange(range);
       if (last) onSettingsChange();
     },
+    onViewChange: chart.setView,
     class: styles.timeline,
   });
 
@@ -245,9 +326,12 @@ export const createTransportBar = ({
   });
   bar.add(controls.cmp);
   bar.add(modes.cmp);
+  bar.add(rootMotion.cmp);
   bar.add(speed.cmp);
+  bar.add(clipSetField.cmp);
   const clipName = bar.add({ tag: 'span', class: styles.transportClip, text: '' });
   cmp.add(timeline.cmp);
+  cmp.add(chart.cmp);
   cmp.add({
     tag: 'p',
     class: styles.transportEmpty,
@@ -258,6 +342,7 @@ export const createTransportBar = ({
   const update = () => {
     if (!hasClip) return;
     timeline.setTime(transport.getTime());
+    chart.setTime(transport.getTime());
     const isPlaying = transport.isPlaying();
     if (isPlaying === isShownPlaying) return;
     isShownPlaying = isPlaying;
@@ -276,6 +361,12 @@ export const createTransportBar = ({
       const next = (modes.getPressedIndex() + 1) % TRANSPORT_MODES.length;
       modes.setPressedIndex(next);
       setMode(TRANSPORT_MODES[next]);
+    },
+    t: (e) => {
+      if (e.repeat || !canTravel) return;
+      const isTravelling = !travel.isPressed();
+      travel.setPressed(isTravelling);
+      changeTravel(isTravelling);
     },
   };
 
@@ -296,8 +387,33 @@ export const createTransportBar = ({
         frameRate: transport.getFrameRate(),
       });
       timeline.setLoop(transport.getRange() ?? true);
+      chart.setView(timeline.getView());
       update();
     },
+    showRootMotion: (next) => {
+      canTravel = next.canTravel;
+      travel.setPressed(next.isTravelling && canTravel);
+      travel.setDisabled(
+        !canTravel,
+        next.hasMotion
+          ? 'A prop plays its nodes where its clip puts them'
+          : 'No root motion in this clip'
+      );
+      resetTravel.setDisabled(!(next.isTravelling && canTravel), 'Plays in place');
+    },
+    showMetadata: (sets, setId, lanes) => {
+      clipSets = sets;
+      clipSet = setId;
+      clipSetField.setHidden(!sets.length);
+      clipSetField.refresh();
+      timeline.setLanes(lanes);
+    },
+    showCurves: (rows, isShown) => {
+      chart.setRows(rows, isShown);
+      chart.setView(timeline.getView());
+      chart.setTime(transport.getTime());
+    },
+    flash: (lane, item) => timeline.flash(lane, item),
     update,
     handleKey: (e) => {
       if (!hasClip || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;

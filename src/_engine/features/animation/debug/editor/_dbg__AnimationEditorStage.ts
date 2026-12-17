@@ -3,6 +3,10 @@
  * The animation editor's stage: its private scene with a ground grid in metres, a light rig whose
  * key light casts a shadow, the studio environment and a turntable the preview stands on, and the
  * view's orbit camera with a pose per model, framed from the model's box at rest.
+ *
+ * A travelling model (its clip's root motion) moves in the turntable's `mover`; the key light
+ * follows it (`setStageFocus`) and the ground's fade where the camera looks (`setGroundCenter`), the
+ * grid's lines staying where they are in the world.
  */
 import * as THREE from 'three/webgpu';
 import {
@@ -15,6 +19,7 @@ import {
   max,
   min,
   mix,
+  positionGeometry,
   positionWorld,
   smoothstep,
 } from 'three/tsl';
@@ -102,7 +107,10 @@ const createGround = () => {
   };
   const lines = max(getLine(1, 0.5).mul(0.45), getLine(MAJOR_STEP, 0.9));
   material.colorNode = mix(color(GROUND_COLOR), color(GRID_COLOR), lines);
-  material.opacityNode = float(1).sub(smoothstep(FADE_START, FADE_END, length(positionWorld.xz)));
+  // Around its own centre, which follows a travelling model
+  material.opacityNode = float(1).sub(
+    smoothstep(FADE_START, FADE_END, length(positionGeometry.xz))
+  );
   material.depthWrite = false;
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(GROUND_HALF_SIZE * 2, GROUND_HALF_SIZE * 2).rotateX(-Math.PI / 2),
@@ -125,13 +133,19 @@ const THUMBNAIL_SIZE = 128;
 
 export type AnimationEditorStage = {
   scene: THREE.Scene;
-  /** What the preview's root goes in: it turns by the turntable. */
+  /** What turns by the turntable: the mover, the overlay and the guides. */
   turntable: THREE.Group;
-  /** What's drawn over the model and turns with it: its skeleton. */
+  /** What the preview's root goes in, moved by its clip's root motion. */
+  mover: THREE.Group;
+  /** What's drawn over the model and turns with it, in the turntable's space: its skeleton. */
   overlay: THREE.Group;
+  /** What's drawn on the ground in the turntable's space: the root's path (not in a thumbnail). */
+  guides: THREE.Group;
   ground: THREE.Mesh;
   key: THREE.DirectionalLight;
   settings: TurntableSettings;
+  /** What the key light is on, on the ground (x, z) */
+  focus: THREE.Vector2;
 };
 
 let stage: AnimationEditorStage | null = null;
@@ -156,17 +170,33 @@ const createStage = (): AnimationEditorStage => {
 
   const turntable = new THREE.Group();
   turntable.name = 'animationEditorTurntable';
+  const mover = new THREE.Group();
+  mover.name = 'animationEditorMover';
   const overlay = new THREE.Group();
   overlay.name = 'animationEditorOverlay';
-  turntable.add(overlay);
+  const guides = new THREE.Group();
+  guides.name = 'animationEditorGuides';
+  turntable.add(mover, overlay, guides);
   const ground = createGround();
   scene.add(hemi, key, key.target, fill, ground, turntable);
-  return { scene, turntable, overlay, ground, key, settings: { ...DEFAULT_TURNTABLE } };
+  return {
+    scene,
+    turntable,
+    mover,
+    overlay,
+    guides,
+    ground,
+    key,
+    settings: { ...DEFAULT_TURNTABLE },
+    focus: new THREE.Vector2(),
+  };
 };
 
 /** Puts the key light over a model and its shadow camera around it, with room for its clips */
-const fitKeyLight = ({ key }: AnimationEditorStage, box: THREE.Box3) => {
+const fitKeyLight = ({ key, focus }: AnimationEditorStage, box: THREE.Box3) => {
   const { center, radius } = getBoxSphere(box);
+  center.x += focus.x;
+  center.z += focus.y;
   const reach = radius * 2.5;
   key.target.position.copy(center);
   key.position
@@ -214,6 +244,24 @@ export const ensureViewCamera = () =>
 /** The view's camera, once created. */
 export const getViewCam = () => viewCam;
 
+/** Puts the key light on a travelling model, on the ground (x, z in the world): its shadow is
+ * fitted around it. */
+export const setStageFocus = (x: number, z: number) => {
+  const { focus, key } = ensureStage();
+  if (focus.x === x && focus.y === z) return;
+  const dx = x - focus.x;
+  const dz = z - focus.y;
+  focus.set(x, z);
+  key.position.x += dx;
+  key.position.z += dz;
+  key.target.position.x += dx;
+  key.target.position.z += dz;
+};
+
+/** Puts the ground's centre (its fade's) where the camera looks, on the ground (x, z in the
+ * world). */
+export const setGroundCenter = (x: number, z: number) => ensureStage().ground.position.set(x, 0, z);
+
 /** Turns the model by the turntable (the view's `update`). */
 export const turnTurntable = (delta: number) => {
   if (!stage?.settings.isOn) return;
@@ -234,7 +282,7 @@ export const setTurntable = (settings: TurntableSettings) => {
  * @returns its blob URL, the caller's to revoke
  */
 export const takeModelThumbnailAsync = async (restBox: THREE.Box3, hasOverlay = false) => {
-  const { scene, turntable, overlay, ground } = ensureStage();
+  const { scene, turntable, mover, overlay, guides, ground } = ensureStage();
   const { position, target, fov } = getFramedPose(restBox, THUMBNAIL_MARGIN, 0);
   const camera = new THREE.PerspectiveCamera(fov, 1, 0.01, 200);
   camera.position.copy(position);
@@ -242,7 +290,11 @@ export const takeModelThumbnailAsync = async (restBox: THREE.Box3, hasOverlay = 
   camera.updateMatrixWorld();
   const { y } = turntable.rotation;
   turntable.rotation.y = 0;
-  ground.visible = false;
+  // Where it starts: the framing is its box at rest's
+  const moved = { x: mover.position.x, z: mover.position.z, yaw: mover.rotation.y };
+  mover.position.set(0, 0, 0);
+  mover.rotation.set(0, 0, 0);
+  ground.visible = guides.visible = false;
   overlay.visible = hasOverlay;
   let snapshot;
   try {
@@ -256,6 +308,9 @@ export const takeModelThumbnailAsync = async (restBox: THREE.Box3, hasOverlay = 
     });
   } finally {
     turntable.rotation.y = y;
+    mover.position.set(moved.x, 0, moved.z);
+    mover.rotation.set(0, moved.yaw, 0);
+    guides.visible = true;
     ground.visible = overlay.visible = true;
   }
   return URL.createObjectURL(await snapshotToBlobAsync(await snapshot));
