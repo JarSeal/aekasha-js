@@ -136,3 +136,72 @@ export const getItemPlace = (
   if (time > range.end || end < range.start) return null;
   return { start: Math.max(time, range.start), end: Math.min(end, range.end), restEnd: NaN };
 };
+
+/** A value brought into `[0, length)` */
+const wrap = (value: number, length: number) => value - Math.floor(value / length) * length;
+
+/**
+ * A time moved to its nearest frame, beside the range too: past an end it's on the frames of the
+ * next time around
+ * @internal
+ */
+export const snapAround = (time: number, frameRate: number, range: TimelineRange) => {
+  const duration = range.end - range.start;
+  const shift = time > range.end ? duration : time < range.start ? -duration : 0;
+  return Math.round((time - shift) * frameRate) / frameRate + shift;
+};
+
+/**
+ * What a move or an end's drag takes hold of: a point or a whole span, or one end of a span
+ * @internal
+ */
+export type TimelineItemPart = 'both' | 'start' | 'end';
+
+/**
+ * A span's length, one across the range's end too
+ * @internal
+ */
+export const getSpanLength = (item: Pick<TimelineItem, 'time' | 'end'>, range: TimelineRange) => {
+  const length = (item.end ?? item.time) - item.time;
+  return length < 0 ? length + range.end - range.start : length;
+};
+
+/**
+ * An item's times with a part of it moved to `target` (its start, or for `'end'` its end, counted on
+ * past the range for a span across it), kept in the range, or around its end with `wraps`. A span
+ * stays a frame long and, across the end, a frame short of the whole range.
+ * @internal
+ */
+export const moveItem = (
+  item: Pick<TimelineItem, 'time' | 'end'>,
+  part: TimelineItemPart,
+  target: number,
+  { range, frame, wraps }: { range: TimelineRange; frame: number; wraps: boolean }
+): Pick<TimelineItem, 'time' | 'end'> => {
+  if (item.end === undefined) return { time: clamp(target, range.start, range.end) };
+  const duration = range.end - range.start;
+  const length = getSpanLength(item, range);
+  const isAround = (wraps || item.end < item.time) && duration > 0;
+  /** From unwrapped ends to the item's */
+  const read = (start: number, end: number) => {
+    if (!isAround) return { time: start, end };
+    const time = range.start + wrap(start - range.start, duration);
+    const last = time + (end - start);
+    return { time, end: last > range.end + FRAME_EPSILON * frame ? last - duration : last };
+  };
+  if (part === 'start') {
+    const end = item.time + length;
+    const least = isAround ? end - (duration - frame) : range.start;
+    const start = clamp(target, least, Math.max(least, end - frame));
+    return read(start, end);
+  }
+  if (part === 'end') {
+    const most = isAround ? item.time + duration - frame : range.end;
+    return read(item.time, Math.min(most, Math.max(item.time + frame, target)));
+  }
+  // One as long as the range has nowhere to go
+  if (length > duration - frame) return { time: item.time, end: item.end };
+  if (isAround) return read(target, target + length);
+  const start = clamp(target, range.start, range.end - length);
+  return { time: start, end: start + length };
+};

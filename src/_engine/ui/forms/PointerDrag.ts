@@ -7,8 +7,8 @@
  * @internal
  */
 export type PointerDragHandlers = {
-  /** Whether a primary press may start a drag (not while disabled) */
-  canPress: () => boolean;
+  /** Whether a primary press may start a drag (not while disabled, or not where it is) */
+  canPress: (e: PointerEvent) => boolean;
   /** The press: the pointer is captured and `data-dragging` set */
   onPress: (e: PointerEvent) => void;
   /** Each move of the pressed pointer */
@@ -34,7 +34,7 @@ export const createPointerDrag = (elem: HTMLElement, handlers: PointerDragHandle
   };
 
   const onPointerDown = (e: PointerEvent) => {
-    if (e.button !== 0 || pointerId !== null || !handlers.canPress()) return;
+    if (e.button !== 0 || pointerId !== null || !handlers.canPress(e)) return;
     e.preventDefault();
     pointerId = e.pointerId;
     elem.setPointerCapture?.(e.pointerId);

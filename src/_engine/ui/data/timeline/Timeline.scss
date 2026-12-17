@@ -455,6 +455,64 @@
     outline-offset: -2px;
   }
 
+  // --- Editing ---
+
+  // A drag is the item's, not the page's scroll
+  :where(.aekTimeline__lane[data-editable] :is(.aekTimeline__item, .aekTimeline__itemRest)) {
+    cursor: grab;
+    touch-action: none;
+  }
+
+  :where(
+      .aekTimeline__content[data-dragging]
+        .aekTimeline__lane[data-editable]
+        :is(.aekTimeline__item, .aekTimeline__itemRest)
+    ) {
+    cursor: grabbing;
+  }
+
+  // A span's end: a third of a short one at most, so its middle still moves it
+  :where(.aekTimeline__lane[data-editable] .aekTimeline__grip) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(10px, 33%);
+    cursor: ew-resize;
+  }
+
+  :where(.aekTimeline__lane[data-editable] .aekTimeline__grip[data-end='end']) {
+    right: 0;
+    left: auto;
+  }
+
+  :where(.aekTimeline__naming) {
+    pointer-events: none;
+  }
+
+  :where(.aekTimeline__name) {
+    --_width: calc(var(--aek-base) * 120 / 14);
+
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    bottom: 0;
+    // After the item's mark, or against the end
+    left: min(var(--_at, 0%) + 8px, 100% - var(--_width) + var(--_inset));
+    box-sizing: border-box;
+    width: var(--_width);
+    margin: 0;
+    padding: 0 var(--aek-space-2);
+    border: 1px solid var(--aek-border-control);
+    border-radius: var(--aek-radius-sm);
+    outline-offset: -2px;
+    background-color: var(--aek-surface);
+    color: var(--aek-text);
+    font-size: var(--aek-font-size-xs);
+    pointer-events: auto;
+    user-select: text;
+  }
+
   // Lit at once (a point's mark stays visible on it), then fading out when the attribute goes
   :where(.aekTimeline__item, .aekTimeline__itemRest)::before {
     transition: background-color var(--aek-motion-slow) var(--aek-ease-standard);

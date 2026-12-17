@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   formatRulerTick,
   getFrame,
+  getItemPlace,
   getMaxZoom,
   getRulerStep,
+  getSpanLength,
+  moveItem,
+  snapAround,
   snapToFrame,
   stepFrames,
 } from './TimelineMath';
@@ -81,5 +85,60 @@ describe('the ruler’s steps', () => {
     expect(getMaxZoom({ start: 0, end: 2 }, 30, 600)).toBe(4);
     expect(getMaxZoom({ start: 0, end: 0.1 }, 30, 600)).toBe(1);
     expect(getMaxZoom({ start: 0, end: 0 }, 30, 600)).toBe(1);
+  });
+});
+
+describe('an item’s place and moves', () => {
+  const range = { start: 0, end: 2 };
+  const opts = { range, frame: 0.1, wraps: false };
+  const around = { ...opts, wraps: true };
+  const near = (item: { time: number; end?: number }) => [
+    Math.round(item.time * 1e6) / 1e6,
+    Math.round((item.end ?? NaN) * 1e6) / 1e6,
+  ];
+
+  it('a span across the range’s end is two parts; what’s outside is nowhere', () => {
+    expect(getItemPlace({ time: 1.5, end: 0.4 }, range)).toEqual({
+      start: 1.5,
+      end: 2,
+      restEnd: 0.4,
+    });
+    expect(getItemPlace({ time: 1.5, end: 3 }, range)).toEqual({
+      start: 1.5,
+      end: 2,
+      restEnd: NaN,
+    });
+    expect(getItemPlace({ time: 2.1 }, range)).toBe(null);
+    expect(getItemPlace({ time: 2.1, end: 3 }, range)).toBe(null);
+    expect(getSpanLength({ time: 1.5, end: 0.4 }, range)).toBeCloseTo(0.9);
+  });
+
+  it('a span keeps its length, stopping at the ends or going around them', () => {
+    const span = { time: 1, end: 1.5 };
+    expect(near(moveItem(span, 'both', 1.8, opts))).toEqual([1.5, 2]);
+    expect(near(moveItem(span, 'both', -1, opts))).toEqual([0, 0.5]);
+    expect(near(moveItem(span, 'both', 1.8, around))).toEqual([1.8, 0.3]);
+    expect(near(moveItem(span, 'both', 1.5, around))).toEqual([1.5, 2]);
+    expect(near(moveItem(span, 'both', -0.2, around))).toEqual([1.8, 0.3]);
+    // One already across goes around without `wraps` too
+    expect(near(moveItem({ time: 1.8, end: 0.3 }, 'both', 2.1, opts))).toEqual([0.1, 0.6]);
+    expect(moveItem({ time: 0, end: 2 }, 'both', 0.5, around)).toEqual({ time: 0, end: 2 });
+  });
+
+  it('its ends stay a frame apart, and a frame short of the whole range around it', () => {
+    const span = { time: 1, end: 1.5 };
+    expect(near(moveItem(span, 'start', 1.9, opts))).toEqual([1.4, 1.5]);
+    expect(near(moveItem(span, 'end', 0.2, opts))).toEqual([1, 1.1]);
+    expect(near(moveItem(span, 'end', 2.4, opts))).toEqual([1, 2]);
+    expect(near(moveItem(span, 'end', 2.4, around))).toEqual([1, 0.4]);
+    expect(near(moveItem(span, 'end', 9, around))).toEqual([1, 0.9]);
+    expect(near(moveItem(span, 'start', -0.2, around))).toEqual([1.8, 1.5]);
+  });
+
+  it('past an end it snaps to the frames of the next time around', () => {
+    const odd = { start: 0, end: 1.05 };
+    expect(snapAround(0.52, 10, odd)).toBe(0.5);
+    expect(snapAround(1.27, 10, odd)).toBeCloseTo(1.25);
+    expect(snapAround(-0.07, 10, odd)).toBeCloseTo(-0.05);
   });
 });

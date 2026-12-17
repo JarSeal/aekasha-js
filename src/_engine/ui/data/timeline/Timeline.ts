@@ -41,13 +41,18 @@ const readRange = (range: TimelineRange): TimelineRange => ({
  *   beside the band brings the nearer end there; a double click on the band loops the whole range
  *   again. Ctrl or ⌘ + the wheel (a trackpad's pinch) zooms about the pointer, Shift + the wheel
  *   scrolls along the time. A drag past an edge scrolls. A click on an item selects it, one beside
- *   them on a lane selects none.
+ *   them on a lane selects none. On an `editable` lane, a drag moves an item frame by frame (Alt
+ *   between them) and one on a span's end moves that end; a double click beside the items adds one
+ *   there, one on an item of a `named` lane opens its name.
  * - Keys: on the playhead and on each end of the loop range, the arrows move a frame, with Shift
  *   10, PageUp and PageDown 10, Home and End to its own ends; each keyup ends the gesture. On the
  *   playhead, `+` and `-` zoom about it and `0` shows the whole range. Each lane is one tab stop:
  *   Left and Right go to the item before and after, Up and Down to the nearest one in the lane above
  *   and below, Home and End to the lane's first and last, each selecting it; Space selects the one
- *   with the focus. The keys it uses reach no key binding.
+ *   with the focus. On an `editable` lane, Alt + Left and Right move the item a frame, Alt + Up and
+ *   Down a span's end (with Shift 10), each keyup ending the gesture; Enter adds an item at the
+ *   playhead, Delete or Backspace deletes it, F2 opens its name (Enter or a blur keeps the text,
+ *   Escape doesn't, and takes a new item away again). The keys it uses reach no key binding.
  * - While `setTime` moves a playhead that's in view, zoomed in, the view turns a page with it; a
  *   user who scrolled away from it is left there.
  * - Parts: `.aekTimeline` with `.aekTimeline__scroll` (the box that scrolls) holding
@@ -58,7 +63,8 @@ const readRange = (range: TimelineRange): TimelineRange => ({
  *   lanes), and per lane a `.aekTimeline__laneLabel` (its `__mark` and `__laneName`) and a
  *   `.aekTimeline__lane` (both `data-shape`) with its `__item`s (`data-span`, `data-across`,
  *   `aria-selected`, `data-flash`; `__mark`, `__itemLabel`) and the `__itemRest` of a span across
- *   the range's end.
+ *   the range's end. On an editable lane (`data-editable`), a span's two `__grip`s (`data-end`)
+ *   and the `__name` field.
  * - Custom properties (read on any ancestor, the token as the fallback):
  *   `--aek-timeline-label-width` (the column beside the time, default 112 px at the default size),
  *   `--aek-timeline-max-height` (the box scrolls past it, default none), `--aek-timeline-bg`
@@ -70,7 +76,7 @@ const readRange = (range: TimelineRange): TimelineRange => ({
  *   the frame. While code moves the playhead its value is written at most once a second, so a
  *   screen reader on it isn't flooded. The ruler, the band and the readout are `aria-hidden`. A lane
  *   with items is a `listbox` named by its label, its items `option`s in time order, each named by
- *   its label, its time and its frame.
+ *   its label, its time and its frame. A key's move and a delete are announced.
  * - Motion: an item's flash fades out over `--aek-motion-slow` (under reduced motion it's shown and
  *   gone, without the fade).
  * @example
@@ -309,6 +315,10 @@ export const createTimeline = (props: TimelineProps): Timeline => {
     getRange,
     getFrameRate,
     toPercent,
+    getTimeAt: view.getTimeAt,
+    getTime: () => time,
+    reveal: view.reveal,
+    onChange: (items, change) => props.onChange?.(items, change),
     onSelect: (selected) => props.onSelectionChange?.(selected),
     onFocusLost: () => playhead.elem.focus({ preventScroll: true }),
   });

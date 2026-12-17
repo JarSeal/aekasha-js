@@ -279,6 +279,16 @@ model), no engine import.
    its own clock for the markers and contacts. The loop range shows behind the lanes while narrowed.
 3. Editable lanes: add (a double click or Enter), drag with snapping to frames, rename, delete, a
    span's ends; `onChange` with `last`, as the kit's fields, so an undo is one gesture.
+   *Built:* `TimelineLaneEdit.ts`. Per lane `editable`, and how: `adds` (`'point'`, `'span'`), `named`
+   (its items have a name: a new one starts with its field, F2 or a double click opens it again) and
+   `wraps` (a moved span goes over the range's end; only for a looping clip's contacts). `onChange(items,
+   { lane, item, action, prev, last })` gives the lane's whole items in time order, as Phase 4's draft
+   keeps them, `prev` with `last: true` those before the gesture (the undo step); an item keeps the
+   fields the app gave it beside the timeline's (`minWeight`, a bone). The timeline shows the edit
+   itself; `setLanes` with other items takes it back (an undo, a refused edit). An added item's id is
+   new in its lane only (`item-3`). Keys: Alt + Left / Right move, Alt + Up / Down move a span's end
+   (its start: a move and an end), Enter adds at the playhead, Delete, F2. Times aren't rounded (17 / 30
+   s): Phase 4 rounds at the save.
 4. Demos on the component library page (a clip, a loop range, three lanes, read-only and editable),
    `COMPONENT_USES`, tests, `yarn verify:ui` in both themes and densities.
 

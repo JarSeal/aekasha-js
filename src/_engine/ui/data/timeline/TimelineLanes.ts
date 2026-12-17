@@ -5,9 +5,11 @@ import { createFlash } from '../../forms/binding/BindingScheduler';
 import { createElem, placeElems, useCollectionKey, writeAttr } from '../CollectionParts';
 import { getFrame, getItemPlace } from './TimelineMath';
 import { getSpokenTime } from './TimelineSlider';
+import { createTimelineLaneEdit } from './TimelineLaneEdit';
 import type {
   TimelineItem,
   TimelineItemRef,
+  TimelineItemsChange,
   TimelineLane,
   TimelineLaneShape,
   TimelineRange,
@@ -16,43 +18,60 @@ import type {
 const SHAPES: readonly TimelineLaneShape[] = ['diamond', 'circle', 'square', 'triangle'];
 const CHART_COLORS = 6;
 
-/** An item's elements */
-type ItemView = {
+/**
+ * An item's elements
+ * @internal
+ */
+export type TimelineItemView = {
   item: TimelineItem;
-  lane: LaneView;
+  lane: TimelineLaneView;
   elem: HTMLElement;
   text: Text;
   /** A span's part after the range's end, made when it first has one */
   rest: HTMLElement | null;
+  /** An editable span's ends, to drag: the end's is in `rest` while there's one */
+  grips: { start: HTMLElement; end: HTMLElement } | null;
   flash: ReturnType<typeof createFlash>;
 };
 
-/** A lane's elements and its items in time order */
-type LaneView = {
+/**
+ * A lane's elements and its items in time order
+ * @internal
+ */
+export type TimelineLaneView = {
   lane: TimelineLane;
   label: HTMLElement;
   labelText: Text;
   row: HTMLElement;
   /** The listbox, across the range */
   track: HTMLElement;
-  items: Map<string, ItemView>;
-  order: ItemView[];
+  items: Map<string, TimelineItemView>;
+  order: TimelineItemView[];
   /** The item Tab goes to */
-  stop: ItemView | null;
+  stop: TimelineItemView | null;
 };
 
 const writeStyle = (elem: HTMLElement, name: 'left' | 'width' | 'maxWidth', value: string) => {
   if (elem.style[name] !== value) elem.style[name] = value;
 };
 
-/** An item as assistive tech says it: "footL, 0.50 seconds, frame 15" */
-const getItemName = (view: ItemView, frameRate: number) => {
+/**
+ * An item as assistive tech says it: "footL, 0.50 seconds, frame 15"
+ * @internal
+ */
+export const getItemName = (view: TimelineItemView, frameRate: number) => {
   const { time, end, label } = view.item;
   const name = label ?? view.lane.lane.label;
   if (end === undefined) return `${name}, ${getSpokenTime(time, frameRate)}`;
   const frames = `frames ${getFrame(time, frameRate)} to ${getFrame(end, frameRate)}`;
   const across = end < time ? ', across the end' : '';
   return `${name}, ${time.toFixed(2)} to ${end.toFixed(2)} seconds, ${frames}${across}`;
+};
+
+const createGrip = (end: 'start' | 'end') => {
+  const grip = createElem('span', 'aekTimeline__grip');
+  grip.setAttribute('data-end', end);
+  return grip;
 };
 
 /**
@@ -67,6 +86,12 @@ export const createTimelineLanes = (props: {
   getRange: () => TimelineRange;
   getFrameRate: () => number;
   toPercent: (time: number) => number;
+  getTimeAt: (clientX: number) => number;
+  /** The playhead's time: where Enter adds an item */
+  getTime: () => number;
+  /** Scrolls a moved item's time into view */
+  reveal: (time: number) => void;
+  onChange: (items: TimelineItem[], change: TimelineItemsChange) => void;
   /** The user's selection, and one new data took away */
   onSelect: (selected: TimelineItemRef | null) => void;
   /** The focus was on an item that's gone, with no other in its lane */
@@ -75,12 +100,12 @@ export const createTimelineLanes = (props: {
   const { content } = props;
   /** The grid's own parts, which stay before the rows */
   const before = [...content.children] as HTMLElement[];
-  const lanes = new Map<string, LaneView>();
-  let laneOrder: LaneView[] = [];
-  let selected: ItemView | null = null;
+  const lanes = new Map<string, TimelineLaneView>();
+  let laneOrder: TimelineLaneView[] = [];
+  let selected: TimelineItemView | null = null;
   let laneCount = 0;
 
-  const createLane = (lane: TimelineLane): LaneView => {
+  const createLane = (lane: TimelineLane): TimelineLaneView => {
     const label = createElem('div', 'aekTimeline__laneLabel');
     label.id = `${props.id}__lane-${++laneCount}`;
     const mark = createElem('span', 'aekTimeline__mark');
@@ -94,7 +119,7 @@ export const createTimelineLanes = (props: {
     return { lane, label, labelText, row, track, items: new Map(), order: [], stop: null };
   };
 
-  const createItem = (item: TimelineItem, lane: LaneView): ItemView => {
+  const createItem = (item: TimelineItem, lane: TimelineLaneView): TimelineItemView => {
     const elem = createElem('div', 'aekTimeline__item');
     elem.setAttribute('role', 'option');
     elem.setAttribute('aria-selected', 'false');
@@ -103,18 +128,20 @@ export const createTimelineLanes = (props: {
     const text = document.createTextNode('');
     name.append(text);
     elem.append(createElem('span', 'aekTimeline__mark'), name);
-    return { item, lane, elem, text, rest: null, flash: createFlash(elem) };
+    return { item, lane, elem, text, rest: null, grips: null, flash: createFlash(elem) };
   };
 
-  const removeItem = (view: ItemView) => {
+  const removeItem = (view: TimelineItemView) => {
     view.flash.dispose();
     view.elem.remove();
     view.rest?.remove();
     view.lane.items.delete(view.item.id);
   };
 
+  const isShown = (view: TimelineItemView) => !view.elem.hasAttribute('hidden');
+
   /** A span's part from the range's start */
-  const drawRest = (view: ItemView, restEnd: number) => {
+  const drawRest = (view: TimelineItemView, restEnd: number) => {
     if (Number.isNaN(restEnd)) {
       view.rest?.remove();
       view.rest = null;
@@ -127,8 +154,22 @@ export const createTimelineLanes = (props: {
     writeStyle(view.rest, 'width', `${props.toPercent(restEnd)}%`);
   };
 
+  /** An editable span's ends, each in the part it's the end of */
+  const drawGrips = (view: TimelineItemView, isWanted: boolean) => {
+    if (!isWanted) {
+      view.grips?.start.remove();
+      view.grips?.end.remove();
+      view.grips = null;
+      return;
+    }
+    view.grips ??= { start: createGrip('start'), end: createGrip('end') };
+    const last = view.rest ?? view.elem;
+    if (view.grips.start.parentNode !== view.elem) view.elem.append(view.grips.start);
+    if (view.grips.end.parentNode !== last) last.append(view.grips.end);
+  };
+
   /** Places a lane's items and writes their texts, in time order */
-  const drawItems = (lane: LaneView) => {
+  const drawItems = (lane: TimelineLaneView) => {
     const range = props.getRange();
     const frameRate = props.getFrameRate();
     lane.order = [...lane.items.values()].sort((a, b) => a.item.time - b.item.time);
@@ -142,6 +183,7 @@ export const createTimelineLanes = (props: {
       view.elem.toggleAttribute('hidden', place === null);
       view.elem.toggleAttribute('data-span', isSpan);
       drawRest(view, place ? place.restEnd : NaN);
+      drawGrips(view, isSpan && Boolean(lane.lane.editable));
       view.elem.toggleAttribute('data-across', view.rest !== null);
       const label = view.item.label ?? '';
       if (view.text.data !== label) view.text.data = label;
@@ -158,17 +200,17 @@ export const createTimelineLanes = (props: {
       nextLeft = left;
     }
     placeElems(lane.track, elems);
-    // An empty listbox has nothing to choose from
-    const isEmpty = lane.order.length === 0;
-    writeAttr(lane.track, 'role', isEmpty ? null : 'listbox');
-    writeAttr(lane.track, 'aria-labelledby', isEmpty ? null : lane.label.id);
-    writeAttr(lane.track, 'aria-orientation', isEmpty ? null : 'horizontal');
+    // An empty listbox has nothing to choose from, but an editable one takes the focus: Enter adds
+    const isEmpty = !lane.order.some(isShown);
+    const isListbox = !isEmpty || Boolean(lane.lane.editable);
+    writeAttr(lane.track, 'role', isListbox ? 'listbox' : null);
+    writeAttr(lane.track, 'aria-labelledby', isListbox ? lane.label.id : null);
+    writeAttr(lane.track, 'aria-orientation', isListbox ? 'horizontal' : null);
+    writeAttr(lane.track, 'tabindex', isEmpty && isListbox ? '0' : null);
   };
 
-  const isShown = (view: ItemView) => !view.elem.hasAttribute('hidden');
-
   /** Moves the lane's tab stop */
-  const setStop = (lane: LaneView, view: ItemView | null) => {
+  const setStop = (lane: TimelineLaneView, view: TimelineItemView | null) => {
     if (lane.stop === view) return;
     lane.stop?.elem.setAttribute('tabindex', '-1');
     lane.stop = view;
@@ -176,8 +218,8 @@ export const createTimelineLanes = (props: {
   };
 
   /** The shown item nearest a time */
-  const findNearest = (lane: LaneView, time: number) => {
-    let nearest: ItemView | null = null;
+  const findNearest = (lane: TimelineLaneView, time: number) => {
+    let nearest: TimelineItemView | null = null;
     for (const view of lane.order) {
       if (!isShown(view)) continue;
       if (!nearest || Math.abs(view.item.time - time) < Math.abs(nearest.item.time - time)) {
@@ -188,12 +230,12 @@ export const createTimelineLanes = (props: {
   };
 
   /** The tab stop stays while its item shows, else goes to the nearest one */
-  const keepStop = (lane: LaneView, from: ItemView | null) => {
+  const keepStop = (lane: TimelineLaneView, from: TimelineItemView | null) => {
     if (from && lane.items.get(from.item.id) === from && isShown(from)) return;
     setStop(lane, findNearest(lane, from?.item.time ?? -Infinity));
   };
 
-  const markSelected = (view: ItemView | null) => {
+  const markSelected = (view: TimelineItemView | null) => {
     if (view === selected) return false;
     selected?.elem.setAttribute('aria-selected', 'false');
     selected = view;
@@ -207,26 +249,26 @@ export const createTimelineLanes = (props: {
   const getSelected = (): TimelineItemRef | null =>
     selected && { lane: selected.lane.lane.id, item: selected.item.id };
 
-  const select = (view: ItemView | null) => {
+  const select = (view: TimelineItemView | null) => {
     if (markSelected(view)) props.onSelect(getSelected());
   };
 
   const find = (ref: TimelineItemRef | null) =>
     (ref && lanes.get(ref.lane)?.items.get(ref.item)) || null;
 
-  /** The item an event is on (a span's other part counts as it) */
-  const getItemAt = (target: EventTarget | null) => {
-    for (const lane of laneOrder) {
-      if (!lane.row.contains(target as Node)) continue;
-      for (const view of lane.order) {
-        if (view.elem.contains(target as Node) || view.rest === target) return view;
-      }
-      return null;
-    }
-    return null;
-  };
+  /** The lane an event is on (not its label, nor a name's field) */
+  const getLaneAt = (target: EventTarget | null) =>
+    (target as Element | null)?.tagName === 'INPUT'
+      ? null
+      : laneOrder.find((lane) => lane.row.contains(target as Node)) ?? null;
 
-  const getMove = (from: ItemView, key: string) => {
+  /** The item an event is on (a span's other part counts as it) */
+  const getItemAt = (target: EventTarget | null) =>
+    getLaneAt(target)?.order.find(
+      (view) => view.elem.contains(target as Node) || view.rest?.contains(target as Node)
+    ) ?? null;
+
+  const getMove = (from: TimelineItemView, key: string) => {
     const shown = from.lane.order.filter(isShown);
     const at = shown.indexOf(from);
     switch (key) {
@@ -266,11 +308,10 @@ export const createTimelineLanes = (props: {
   };
 
   const onClick = (e: Event) => {
-    const isOnLane = laneOrder.some((lane) => lane.row.contains(e.target as Node));
-    if (!isOnLane) return;
+    if (!getLaneAt(e.target)) return;
     const view = getItemAt(e.target);
     // A press on a span's other part focuses nothing by itself
-    if (view?.rest === e.target) view?.elem.focus({ preventScroll: true });
+    if (view && !view.elem.contains(e.target as Node)) view.elem.focus({ preventScroll: true });
     select(view);
   };
 
@@ -286,7 +327,7 @@ export const createTimelineLanes = (props: {
   ];
   for (const [type, fn] of listeners) content.addEventListener(type, fn as EventListener);
 
-  const removeLane = (view: LaneView) => {
+  const removeLane = (view: TimelineLaneView) => {
     for (const item of [...view.items.values()]) removeItem(item);
     view.label.remove();
     view.row.remove();
@@ -294,7 +335,7 @@ export const createTimelineLanes = (props: {
   };
 
   /** A lane's items as given: the ones gone removed, the others kept */
-  const readItems = (view: LaneView, items: readonly TimelineItem[]) => {
+  const readItems = (view: TimelineLaneView, items: readonly TimelineItem[]) => {
     const kept = new Set<string>();
     for (const item of items) {
       kept.add(item.id);
@@ -304,6 +345,52 @@ export const createTimelineLanes = (props: {
     }
     for (const item of [...view.items.values()]) if (!kept.has(item.item.id)) removeItem(item);
   };
+
+  /** The focus of an item that's gone: to the nearest in its lane, the empty lane itself while it
+   * takes one, else the playhead */
+  const focusLane = (lane: TimelineLaneView) => {
+    if (!lane.row.isConnected) props.onFocusLost();
+    else if (lane.stop) lane.stop.elem.focus();
+    else if (lane.track.hasAttribute('tabindex')) lane.track.focus();
+    else props.onFocusLost();
+  };
+
+  const edit = createTimelineLaneEdit({
+    content,
+    getRange: props.getRange,
+    getFrameRate: props.getFrameRate,
+    toPercent: props.toPercent,
+    getTimeAt: props.getTimeAt,
+    getTime: props.getTime,
+    reveal: props.reveal,
+    onChange: props.onChange,
+    getLaneAt,
+    getItemAt,
+    isAlive: (view) => view.lane.items.get(view.item.id) === view && view.lane.row.isConnected,
+    select,
+    put: (lane, item) => {
+      let view = lane.items.get(item.id);
+      if (view) view.item = item;
+      else {
+        view = createItem(item, lane);
+        lane.items.set(item.id, view);
+      }
+      drawItems(lane);
+      keepStop(lane, lane.stop);
+      return view;
+    },
+    remove: (view) => {
+      const { lane } = view;
+      const hadFocus = view.elem.contains(document.activeElement);
+      removeItem(view);
+      drawItems(lane);
+      keepStop(lane, view);
+      if (hadFocus) focusLane(lane);
+    },
+    dropSelection: (view) => {
+      if (selected === view) select(null);
+    },
+  });
 
   const set = (next: readonly TimelineLane[]) => {
     const focused = getItemAt(document.activeElement);
@@ -321,6 +408,7 @@ export const createTimelineLanes = (props: {
           elem.style.setProperty('--_lane', color);
         writeAttr(elem, 'data-shape', shape);
       }
+      view.row.toggleAttribute('data-editable', Boolean(lane.editable));
       const stop = view.stop;
       readItems(view, lane.items);
       drawItems(view);
@@ -328,12 +416,9 @@ export const createTimelineLanes = (props: {
       return view;
     });
     placeElems(content, [...before, ...laneOrder.flatMap((view) => [view.label, view.row])]);
+    edit.sync();
     if (selected && find(getSelected()) !== selected) select(null);
-    if (focused && !focused.elem.isConnected) {
-      const stop = lanes.get(focused.lane.lane.id)?.stop;
-      if (stop) stop.elem.focus();
-      else props.onFocusLost();
-    }
+    if (focused && !focused.elem.isConnected) focusLane(focused.lane);
   };
 
   return {
@@ -351,6 +436,7 @@ export const createTimelineLanes = (props: {
     getSelected,
     flash: (lane: string, item: string) => lanes.get(lane)?.items.get(item)?.flash.flash(),
     dispose: () => {
+      edit.dispose();
       for (const [type, fn] of listeners) content.removeEventListener(type, fn as EventListener);
       for (const lane of laneOrder) for (const view of lane.order) view.flash.dispose();
     },

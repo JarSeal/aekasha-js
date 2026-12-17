@@ -4,7 +4,7 @@
  * the box, off at the start.
  */
 import { createTimeline } from 'aekasha/ui';
-import type { TimelineLane } from 'aekasha/ui';
+import type { TimelineItem, TimelineLane } from 'aekasha/ui';
 import { addLiveSwitch, createFrameLoop } from './graphs';
 import { ID_PREFIX, addButton, addGroup, addKitRoot } from './page';
 import type { Demo } from './page';
@@ -94,6 +94,40 @@ const initTimelineDemo: Demo = (box) => {
   });
   addButton(clipPanel, 'Zoom to the loop range', () => clip.setView(clip.getLoop()!));
   addButton(clipPanel, 'Show all of it', () => clip.setView(true));
+
+  const editPanel = addPanel(root, 'The same lanes, editable');
+  let lanes: TimelineLane[] = WALK_LANES.map((lane) => ({
+    ...lane,
+    editable: true,
+    named: !lane.id.endsWith('Foot'),
+    adds: lane.id.endsWith('Foot') ? 'span' : 'point',
+    wraps: true,
+  }));
+  const undos: TimelineLane[][] = [];
+  const setItems = (id: string, items: readonly TimelineItem[]) =>
+    lanes.map((lane) => (lane.id === id ? { ...lane, items } : lane));
+  const status = document.createElement('p');
+  status.className = 'hubDemoLine';
+  status.textContent = 'No edit yet';
+  const edited = createTimeline({
+    id: TIMELINE_ID('Edited'),
+    label: 'Edited walk clip',
+    range: { start: 0, end: 1.6 },
+    time: 0.5,
+    lanes,
+    onChange: (items, { lane, item, action, prev, last }) => {
+      // One undo step a gesture
+      if (last) undos.push(setItems(lane, prev));
+      lanes = setItems(lane, items);
+      status.textContent = `${action} ${lane} / ${item}${last ? '' : ' …'}`;
+    },
+  });
+  editPanel.append(edited.cmp.elem, status);
+  addButton(editPanel, 'Undo', () => {
+    lanes = undos.pop() ?? lanes;
+    edited.setLanes(lanes);
+    status.textContent = `${undos.length} to undo`;
+  });
 
   const longPanel = addPanel(root, 'A minute, counted in frames, without a loop bar');
   const long = createTimeline({

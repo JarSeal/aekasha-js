@@ -43,6 +43,32 @@ export type TimelineLane = {
   color?: string;
   /** Its mark, so the colour isn't all that tells lanes apart (default by its place). */
   shape?: TimelineLaneShape;
+  /** The user adds, moves and deletes its items (default false: they're only shown and
+   * selected). */
+  editable?: boolean;
+  /** What the user adds to it: a point (the default), or a span of five frames. */
+  adds?: 'point' | 'span';
+  /** The user names its items (`label`): a new one starts with its name's field, which F2 or a
+   * double click opens again. Default false. */
+  named?: boolean;
+  /** A span the user moves may go over the range's end and on from its start, as on a looping
+   * clip (default false: it stops at the ends). */
+  wraps?: boolean;
+};
+
+/** What the user did to a lane's item: a span's `'resize'` moves one of its ends. */
+export type TimelineEditAction = 'add' | 'move' | 'resize' | 'rename' | 'delete';
+
+/** What a timeline's `onChange` gets with a lane's items. */
+export type TimelineItemsChange = TimelineChange & {
+  /** The lane's id. */
+  lane: string;
+  /** The id of the item it was done to: an added one's is new in its lane. */
+  item: string;
+  /** What was done. */
+  action: TimelineEditAction;
+  /** The lane's items before this step, or with `last: true` before the gesture's first step. */
+  prev: TimelineItem[];
 };
 
 /** An item on a timeline: its lane's id and its own. */
@@ -83,6 +109,11 @@ export type TimelineProps = {
   onLoopChange?: (loop: TimelineRange, change: TimelineChange) => void;
   /** The rows under the ruler. */
   lanes?: readonly TimelineLane[];
+  /** The user edited a lane's items (`editable`): all of them after it, in time order. Each step of
+   * a drag or a held key with `last: false`, then once with `last: true`; an add, a name and a
+   * delete once. The timeline shows the edit by itself; `setLanes` with other items takes it back.
+   * An item keeps the fields the app gave it beside these. */
+  onChange?: (items: TimelineItem[], change: TimelineItemsChange) => void;
   /** The item selected at the start. */
   selected?: TimelineItemRef | null;
   /** The user selected an item (a click, the arrows, Space) or none (a click beside them), or
