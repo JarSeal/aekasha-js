@@ -46,11 +46,14 @@ const LOCK_SHARE = 0.5;
  * holds no lock anyway), teleported: the locks dropped */
 const TELEPORT = 1;
 const TELEPORT_SPEED = 25;
-/** A `FOOT_LOCK`'s `state`: per foot (the left's, then the right's at `SIDE`) its lock in the
+/**
+ * A `FOOT_LOCK`'s `state`: per foot (the left's, then the right's at `SIDE`) its lock in the
  * world, its weight (1 held, falling as it blends back), whether it's held (1) and whether it
  * waits for the share to fall before it locks again (1: let go past `maxDistance`); then the
- * root's world position last frame and whether there was one */
-const LOCK = { X: 0, Y: 1, Z: 2, WEIGHT: 3, HELD: 4, WAITS: 5, SIDE: 6 } as const;
+ * root's world position last frame and whether there was one.
+ * @internal
+ */
+export const LOCK = { X: 0, Y: 1, Z: 2, WEIGHT: 3, HELD: 4, WAITS: 5, SIDE: 6 } as const;
 const LOCK_ROOT = 12;
 const LOCK_HAS_ROOT = 15;
 const LOCK_STATE_COUNT = 16;

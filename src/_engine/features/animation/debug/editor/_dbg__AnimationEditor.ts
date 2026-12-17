@@ -79,6 +79,7 @@ import {
   type SandboxInstance,
 } from './_dbg__AnimationEditorGraphState';
 import { getPreviewItem } from './_dbg__AnimationEditorSocketItem';
+import { getMomentControls, getMomentFacts, type InstanceGraph } from './_dbg__InstanceMoment';
 import { createEditorSandbox } from './_dbg__AnimationEditorSandbox';
 import { createSandboxEvents } from './_dbg__SandboxEvents';
 import {
@@ -930,21 +931,69 @@ export const _openInAnimationEditorAsync = async (opts: {
   return null;
 };
 
+/** Enters the view on the model, clip and sandbox picked, or shows them in it
+ * @returns whether the model is on the stage with them */
+const openPickedAsync = async (id: string) => {
+  persist();
+  // The tabs are the model's
+  ui?.drawer.rebuild();
+  if (getActiveViewId() === ANIMATION_EDITOR_VIEW_ID) return showEditorModel(id);
+  return (await setActiveView(ANIMATION_EDITOR_VIEW_ID)) && Boolean(await entering);
+};
+
+// p383 Phase 5 (section 6)
+/** Opens the view with the sandbox on an instance's graph, sets and Facts, held at its moment */
+const openInstanceGraphAsync = async (
+  id: string,
+  clip: EditorClipRef | null,
+  { setup, missingSets, moment }: InstanceGraph
+): Promise<string | null> => {
+  state.modelId = id;
+  if (clip) state.clip = clip;
+  state.sandbox.isOn = true;
+  sandbox.solo.setAlone(false);
+  sandbox.setSetup(setup);
+  sandbox.setFacts(null);
+  sandbox.setFacts(getMomentFacts(moment));
+  const body = sandbox.getBody();
+  if (body) Object.assign(state.sandbox.body, getMomentControls(moment, body.config));
+  sandbox.setStartMoment(moment);
+  // Before it starts: a frame played would go on from the moment
+  transport.pause();
+  let isShown: boolean;
+  try {
+    isShown = await openPickedAsync(id);
+  } finally {
+    sandbox.setStartMoment(null);
+  }
+  refreshUI();
+  if (!isShown)
+    return `"${getModelName(id)}" wasn't shown: ${failures.get(id) ?? 'another one was picked'}`;
+  const problem = sandbox.getProblem();
+  if (problem) return `${setup.graph} doesn't run: ${problem}`;
+  return missingSets.length
+    ? `Without its clip sets made in code: ${missingSets.join(', ')}`
+    : null;
+};
+
 // p383 V4
 /**
- * Opens the view on a model with a clip held at a time: the entity windows' link from an animated
- * instance. Outside the view they're picked before its enter, so the enter loads them.
+ * Opens the view on a model with a clip held at a time, or running an instance's graph held at its
+ * moment (the clip then shows once the graph is turned off): the entity windows' link from an
+ * animated instance. Outside the view they're picked before its enter, so the enter loads them.
  * @returns null once they're on the stage, else why not (a clip not found: the model without it)
  */
 export const _openInstanceInAnimationEditorAsync = async (opts: {
   model: string;
   clip: EditorClipRef | null;
   time: number;
+  graph: InstanceGraph | null;
 }): Promise<string | null> => {
-  const { model: id, time } = opts;
+  const { model: id, time, graph } = opts;
   if (!getModelData(id)) return `"${id}" isn't a model of the project's data`;
   const found = opts.clip && findMatchingClip(getClipGroups(getData(), id), opts.clip);
   const clip = found && { importId: found.importId, name: found.name };
+  if (graph) return openInstanceGraphAsync(id, clip, graph);
   let isShown: boolean;
   if (getActiveViewId() === ANIMATION_EDITOR_VIEW_ID) {
     isShown = await showEditorModel(id);

@@ -148,3 +148,32 @@ describe('the jump and the drop', () => {
     expect(events()[0][1]).toBeCloseTo(-10, 0);
   });
 });
+
+describe('a start on its way', () => {
+  const START = {
+    ...{ forward: 2, left: 0.5, crouchBlend: 0, isRunning: false },
+    ...{ isInAir: false, gap: 0, fallSpeed: 0 },
+  };
+
+  test('goes at once as it went, against its facing, with no event of it', () => {
+    const { state, start, run } = create();
+    start(START);
+    // Facing +z, its left +x
+    expect(state.velocity.z).toBeCloseTo(2);
+    expect(state.velocity.x).toBeCloseTo(0.5);
+    expect([state.locomotionState, state.events.written]).toEqual(['WALK', 0]);
+    run(1);
+    expect(state.locomotionState).toBe('IDLE');
+  });
+
+  test('crouched, and falling onto the floor', () => {
+    const { state, place, start, run, events } = create();
+    start({ ...START, crouchBlend: 1 });
+    expect([state.isCrouching, state.locomotionState]).toEqual([true, 'CROUCH_WALK']);
+    start({ ...START, isInAir: true, gap: 1, fallSpeed: 3 });
+    expect([place.y, state.locomotionState]).toEqual([1.8, 'FALL']);
+    run(1);
+    expect(state.isGrounded).toBe(true);
+    expect(events()).toEqual([['LAND', expect.closeTo(-5.5, 0)]]);
+  });
+});

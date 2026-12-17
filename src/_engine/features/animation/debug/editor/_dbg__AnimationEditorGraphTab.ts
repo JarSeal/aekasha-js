@@ -29,6 +29,7 @@ export type AnimationEditorGraphCtx = {
     EditorSandbox,
     | 'isActive'
     | 'isRunning'
+    | 'isHeld'
     | 'isLoading'
     | 'getSetup'
     | 'getDefault'
@@ -58,6 +59,7 @@ const getStatus = ({ sandbox }: AnimationEditorGraphCtx) => {
   if (!sandbox.isActive()) return `Off: the model shows its clip. Ready to run ${setup.graph}.`;
   if (sandbox.isLoading()) return `Loading ${setup.graph}’s clips…`;
   if (problem) return `${setup.graph} doesn’t run: ${problem}`;
+  if (sandbox.isHeld()) return `${setup.graph}, held where the instance was until it plays.`;
   return sandbox.isRunning() ? `Runs ${setup.graph}.` : 'Starting…';
 };
 

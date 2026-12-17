@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-5 implemented
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
 Blocks: p387_animation-graph-editing.md (the view it adds the editing to), p389_animation-showcase-and-handbook.md (its guides use the editor)
@@ -657,7 +657,7 @@ build on:
 - The view (`_dbg__AnimationEditor.ts`) is about 850 lines, its header saying why it isn't split; the
   Clip tab is `animEditorClip`, after Clips.
 
-### Phase 5: The graph's parts
+### Phase 5: The graph's parts — done
 
 1. **The scope (V8.2)** and the sandbox's instance: a graph from the data on the model (a character
    asset's `animation` preselected), its clip sets in order, the drafts of Phase 4 applied live.
@@ -772,6 +772,50 @@ build on:
    pistol stance and a travelling clip; the socket kept on `ualMannequin` and on the next visit; no
    console error. No shipping code changed.
 6. The link (V4) brings the instance's graph, clip sets, Facts and AnimStates over.
+   *Built:* **What comes over** (`_dbg__InstanceMoment.ts`): the project's graph and clip sets the
+   instance runs, found by the definitions themselves (a copy made in code keeps the id but isn't the
+   project's), the Facts no character fills, each layer's AnimStates with their weights, phases and
+   variants, the visual's turn against its body, the locked feet, and how the body moves. The link
+   reads it at the window's update, so a frozen window opens its moment. **Held, then played:** the
+   sandbox settles the graph on its own body, writes the moment over it and holds it (no rows run, no
+   character fills the Facts; the Graph tab says so), so the view opens on the instance's pose; Space or
+   a frame on lets it go on from there, the Body folder's stick, speed, run and crouch set to what the
+   game asked of the body. **Not brought over:** a switch's inertialization (its history is poses of the
+   other instance; a blend opened mid-switch shows its target), a body's tilt, the floor under the feet
+   (the sandbox's is flat), and the instance's own body: the sandbox keeps the model's default
+   character's size and speeds. An instance on a graph made in code (the showcase's graph row) opens on
+   its clip as before, and an "Its graph" row says why; a clip set made in code is left out with a
+   warning. **Found:** the drift's yaw is written into the visual only as it changes, and the locks are
+   points in the world, so both are put against the sandbox's own body at the hold; before that a turn
+   in place opened facing its body, and a planted foot up to 24 cm off. Checked in the browser
+   (`.cache/look/p383p5s6.mts`, WebGPU): `aekashaMannequin` and `mpfbHuman` opened from
+   `animationShowcase` in a jog, two strafes (one with the pistol), a turn, the air and a crouch, and the
+   graph row's character: every layer where it was, every joint within 0.23 cm (the crouch 1.2 cm: the
+   game's foot IK), each plays on; the button itself from the Character state window and from the window
+   of a graph made in code; no console error. The only shipping file touched is `FootModifiers.ts`, its
+   lock's layout exported (`@internal`).
+
+**As built** (what Phase 6 and p387 build on):
+
+- **The sandbox** (`_dbg__AnimationEditorSandbox.ts`) owns the running graph: `getGraphDef()` (the
+  definition, running or not), `setSetup`, `setFacts`, `startAsync`, `getMotion()`, `solo`,
+  `setStartMoment`. It attaches whatever definition the project's data holds under the graph's id: an
+  edited graph (p387) is a new object to attach, since the compile is cached per definition, and
+  `holdInstanceMoment` keeps its place only over the same compiled graph.
+- **The state is the Animation section itself** and the Transition table's window one content with a
+  `getGraph` (`createAnimGraphTableContent`), so p387's editing goes into those two and shows in the
+  entity windows only if it's asked to.
+- **The body is a stub by the controller's rules**, its config defaults copies a test compares: a change
+  to the dynamic controller's speeds, stop or jump is made in `_dbg__BodyMotion.ts` too.
+- **Saved** in `AEK_debugAnimEditor`: `sandbox` (`isOn`, `speed`, `models`, `facts`, `body`) and
+  `socketItem`, deviation-only; one AnimState alone, the mask shown and a held moment are per visit.
+- **Nothing here told the page's channels or the page's clip metadata** (checked in the browser,
+  sections 1 and 4; one early run of section 4's check heard events on the channels that weren't
+  traced, perhaps the scene's from before the view opened, and no later run did); the seams in shipping
+  code are the registry's (105 B gzip, the graph's lazy chunk) and two exports.
+- Checked on WebGPU in every section, on WebGL2 in section 1 only.
+- **Left for Phase 6:** the Hub (the Animation page's editor section with the sandbox and the link, the
+  debug suite page), the bench's figures before and after (Risks 2), the versions and the changelog.
 
 ### Phase 6: Hub and versions
 

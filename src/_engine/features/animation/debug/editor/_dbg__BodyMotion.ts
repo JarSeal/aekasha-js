@@ -97,6 +97,19 @@ export type BodyInput = {
 /** Where the body is: its centre and its yaw (its forward +x at 0). */
 export type BodyPlace = { x: number; y: number; z: number; yaw: number };
 
+/** How a body is going as it starts, its velocity against its facing. */
+export type BodyStart = {
+  /** m/s */
+  forward: number;
+  left: number;
+  crouchBlend: number;
+  isRunning: boolean;
+  isInAir: boolean;
+  /** In the air: how far its feet are over the floor, metres, and how fast it falls, m/s */
+  gap: number;
+  fallSpeed: number;
+};
+
 export type BodyMotion = {
   /** What the graph is attached with. */
   character: CharacterObject;
@@ -105,6 +118,8 @@ export type BodyMotion = {
   state: DynamicCharacterState;
   /** Moves the body `delta` seconds on. */
   update: (delta: number, input: BodyInput) => void;
+  /** Puts the body, where it stands, on its way as a running one's was; no event is told of it. */
+  start: (start: BodyStart) => void;
   /** Jumps at the next step: from the ground, standing. */
   jump: () => void;
   /** Lifts the body over the floor and lets it fall, as off a ledge. */
@@ -357,6 +372,28 @@ export const createBodyMotion = (
     floorRay.point.z = z;
   };
 
+  const start = ({ forward, left, gap, ...from }: BodyStart) => {
+    const { velocity, relVelocity } = state;
+    const cos = Math.cos(state.charRotation);
+    const sin = Math.sin(state.charRotation);
+    velocity.x = forward * cos - left * sin;
+    velocity.z = -forward * sin - left * cos;
+    state.hasMoveInput = Math.hypot(forward, left) > 0;
+    state.isRunning = from.isRunning;
+    state.crouchBlend = from.crouchBlend;
+    state.isCrouching = from.crouchBlend > 0;
+    state.isGrounded = !from.isInAir;
+    state.position.y = half + (from.isInAir ? gap : 0);
+    velocity.y = from.isInAir ? -from.fallSpeed : 0;
+    isJumping = false;
+    // Long enough to be a fall, so it lands
+    airTime = from.isInAir ? values.fallStateDelay / 1000 : 0;
+    state.locomotionState = getLocomotionState();
+    velocity.length = Math.hypot(velocity.x, velocity.y, velocity.z);
+    Object.assign(relVelocity, velocity);
+    writePlace();
+  };
+
   return {
     character: {
       id,
@@ -378,6 +415,7 @@ export const createBodyMotion = (
       for (let i = 0; i < steps; i++) updateStep(delta / steps, input);
       writePlace();
     },
+    start,
     jump: () => {
       isJumpWanted = true;
     },

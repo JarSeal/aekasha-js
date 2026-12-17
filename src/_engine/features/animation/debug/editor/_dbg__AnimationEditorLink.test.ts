@@ -9,6 +9,7 @@ import { registerEntityWindowSection } from '../../../../debug/EntityWindowSecti
 import { playClip, stopClip } from '../../AnimationPlayer';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../../AnimationSystem';
 import type { AnimationData } from '../../AnimationTypes';
+import type { AnimGraphDef } from '../../graph/AnimGraphTypes';
 import {
   defineAnimGraph,
   setAnimationFact,
@@ -20,11 +21,17 @@ import {
   graphTestRuntime,
 } from '../../graph/AnimGraphTestRig';
 import type { AnimationEditorData } from './_dbg__AnimationEditorAssets';
+import type { InstanceGraph } from './_dbg__InstanceMoment';
 
 // p383 V4: the entity windows' link into the animation editor
 
 const open = vi.hoisted(() => vi.fn<(opts: unknown) => Promise<string | null>>(async () => null));
 vi.mock('./_dbg__AnimationEditor', () => ({ _openInstanceInAnimationEditorAsync: open }));
+const project = vi.hoisted(() => ({}) as Pick<AnimationEditorData, 'animGraphs' | 'clipSets'>);
+vi.mock(import('../../../../kernel/scene/Scene'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getGeneratedAppData: () => project as never,
+}));
 const models = vi.hoisted(() => new Set<string>(['character']));
 vi.mock('./_dbg__AnimationEditorAssets', () => ({
   findEditorModel: (_data: AnimationEditorData, id: string | null) =>
@@ -121,6 +128,24 @@ test("the row's text and why the link is off", () => {
   expect(formatLinkTarget('hero', { importId: 'moves', name: 'Run', time: 0 })).toBe(
     'hero · Run (moves) at 0.00 s'
   );
+  const graph = {
+    setup: { graph: 'locomotion', clipSets: [] },
+    missingSets: [],
+    moment: {
+      graph: {
+        layers: [
+          {
+            states: [
+              { name: 'idle', part: null },
+              { name: 'move', part: 'loop' },
+            ],
+          },
+        ],
+      },
+      layers: [{ states: Int16Array.of(0, 1), count: 2 }],
+    },
+  } as unknown as InstanceGraph;
+  expect(formatLinkTarget('hero', null, graph)).toBe('hero · locomotion at move · loop');
   const empty = {} as AnimationEditorData;
   expect(getLinkOffReason(empty, 'character')).toBeNull();
   expect(getLinkOffReason(empty, 'madeInCode')).toMatch(/isn't a model of the project's data/);
@@ -163,6 +188,34 @@ describe('the section in an entity window', () => {
     expect(opts.model).toBe('character');
     expect(opts.clip).toMatchObject({ importId: 'character', name: 'walk' });
     expect(opts.time).toBeCloseTo(0.3, 6);
+  });
+
+  test("a project's graph comes over with its sets and Facts; one made in code as its clip", async () => {
+    project.animGraphs = { walker: GRAPH } as never;
+    project.clipSets = { base: { clips: GRAPH_TEST_CLIPS } };
+    const start = (graph: AnimGraphDef) =>
+      setAnimationGraphAsync(entityId, graph, { clipSets: { base: project.clipSets!.base } });
+    expect(await start(GRAPH)).toBe(true);
+    setAnimationFact(entityId, 'speed', 1);
+    run(8);
+    const { update, button, text } = openSections();
+    update();
+    expect(text()).toBe('character · walker at walk');
+    button().click();
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+    expect(open.mock.calls[0][0]).toMatchObject({
+      model: 'character',
+      clip: { name: 'walk' },
+      graph: { setup: { graph: 'walker', clipSets: ['base'] }, missingSets: [] },
+    });
+    // A copy of it isn't the project's
+    expect(await start({ ...GRAPH })).toBe(true);
+    run(8);
+    update();
+    expect(text()).toMatch(/^character · idle at/);
+    button().click();
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+    expect(open.mock.calls[1][0]).toMatchObject({ clip: { name: 'idle' }, graph: null });
   });
 
   test("a frozen window opens its moment; an import the editor doesn't show is off", async () => {

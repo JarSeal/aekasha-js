@@ -22,6 +22,7 @@ import { createEditorSandbox, type EditorSandboxDeps } from './_dbg__AnimationEd
 import { createBodyControls } from './_dbg__BodyControls';
 import type { BodyInput, BodyPlace } from './_dbg__BodyMotion';
 import type { ClipDrafts } from './_dbg__ClipDraft';
+import { getMomentFacts, readInstanceGraph } from './_dbg__InstanceMoment';
 import type { SandboxState } from './_dbg__SandboxData';
 
 const warn = vi.hoisted(() => vi.fn());
@@ -432,5 +433,55 @@ describe('one AnimState alone', () => {
     state.models = {};
     expect(sandbox.solo.isAlone()).toBe(false);
     expect([sandbox.solo.getStates(), sandbox.solo.getPicked()]).toEqual([[], null]);
+  });
+});
+
+describe("an instance's moment", () => {
+  const get = (name: string) => data.graph!.values[data.graph!.graph.valueSlots.get(name)!];
+  const getLayer = () => {
+    const { activeStates, activeWeights, activePhases, activeCount } = data.graph!.layers[0];
+    return [activeStates, activeWeights, activePhases].map((list) => [
+      ...list.slice(0, activeCount),
+    ]);
+  };
+
+  test('is where the graph starts, held until it plays on, the body on its way', async () => {
+    // The scene's: walking at 2 m/s, its third of a clip in
+    const live = data;
+    const { animGraphs, clipSets } = DATA;
+    await loadAnimGraphRuntimeAsync().then((runtime) =>
+      runtime.attach(live, animGraphs!.walker, { clipSets: { own: clipSets!.base } })
+    );
+    setAnimationFact(entityId, 'go', true);
+    setAnimationFact(entityId, 'speed', 2);
+    animationSystem(world, 0);
+    animationSystem(world, 0.35);
+    const { setup, missingSets, moment } = readInstanceGraph(DATA, live)!;
+    expect([setup, missingSets]).toEqual([{ graph: 'walker', clipSets: ['base'] }, []]);
+    expect(getMomentFacts(moment)).toEqual({ go: true });
+    const expected = getLayer();
+    const pose = [...live.pose];
+    live.graph = null;
+
+    const sandbox = createSandbox();
+    sandbox.setFacts(getMomentFacts(moment));
+    sandbox.setStartMoment(moment);
+    await sandbox.startAsync();
+    sandbox.setStartMoment(null);
+    expect(sandbox.isHeld()).toBe(true);
+    for (let i = 0; i < 3; i++) sandbox.update(0);
+    expect(getLayer()).toEqual(expected);
+    expect([...data.pose].map((v) => v.toFixed(5))).toEqual(pose.map((v) => v.toFixed(5)));
+    expect(get('speed')).toBe(2);
+    // Played on: from there, the character filling the Facts
+    input = { speed: 2, z: 1, isLocal: true };
+    sandbox.update(0.1);
+    expect(sandbox.isHeld()).toBe(false);
+    expect(getLayer()[2][0]).toBeCloseTo(expected[2][0] + 0.1);
+    expect(get('speed')).toBeCloseTo(2);
+    expect(place!.z).toBeGreaterThan(0.15);
+    // The next start is from its entry
+    await sandbox.startAsync();
+    expect(sandbox.isHeld()).toBe(false);
   });
 });

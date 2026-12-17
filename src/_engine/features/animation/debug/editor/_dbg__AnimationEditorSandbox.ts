@@ -1,4 +1,4 @@
-// p383 Phase 5 (sections 1-4)
+// p383 Phase 5 (sections 1-6)
 /**
  * The animation editor's graph sandbox: the shown model on an animation graph of the project's, with
  * its clip sets in order (`_dbg__SandboxData.ts`), run on the evaluator's own advance at the
@@ -19,6 +19,8 @@
  *   starts, and at each change.
  * - One AnimState can play alone in the graph's place (`_dbg__AnimationEditorSolo.ts`): a small graph
  *   of its own, without a body.
+ * - The link's instance is opened at its moment (`_dbg__InstanceMoment.ts`): the graph starts there,
+ *   held until it plays on, its body going as the instance's went.
  */
 import { lwarn } from '../../../../utils/Logger';
 import type { AnimationData } from '../../AnimationTypes';
@@ -55,6 +57,7 @@ import {
   type SandboxState,
 } from './_dbg__SandboxData';
 import { type FactValues, getFactValue, listGameFacts, withFactValues } from './_dbg__SandboxFacts';
+import { getMomentBody, holdInstanceMoment, type InstanceMoment } from './_dbg__InstanceMoment';
 import { DEFAULT_FRAME_RATE } from './_dbg__Transport';
 
 /** The sandbox's instance, as its variants' stream names it */
@@ -121,6 +124,10 @@ export type EditorSandbox = {
   setTrigger: (name: string) => void;
   /** One AnimState in the graph's place; a pick or a switch of it starts the graph again */
   solo: SandboxSolo;
+  /** Where the next start of its graph begins, held until it plays; null for its entry AnimStates */
+  setStartMoment: (moment: InstanceMoment | null) => void;
+  /** Whether the graph is held where an instance's was */
+  isHeld: () => boolean;
   /** The clip the running graph plays a slot with (its first variant), null without it */
   getClipName: (slot: string) => string | null;
 };
@@ -188,6 +195,9 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
   let syncWarnings: string[] = [];
   let pendingFrames = 0;
   let body: { data: SandboxBody; motion: BodyMotion } | null = null;
+  let startMoment: InstanceMoment | null = null;
+  /** Lets the held graph play on */
+  let release: (() => void) | null = null;
   const input = createBodyInput();
 
   const getInstance = () => deps.getPreview()?.getInstance() ?? null;
@@ -231,7 +241,7 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
   const solo = createSandboxSolo({ getGraphDef, getInstance, writeFact });
 
   const endBody = () => {
-    body = null;
+    body = release = null;
     deps.placeBody(null);
   };
 
@@ -245,6 +255,21 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
     solo.beforeUpdate();
     deps.getPreview()?.update(delta);
     solo.afterUpdate();
+  };
+
+  const play = () => {
+    release?.();
+    release = null;
+  };
+
+  /** Puts the graph just started where an instance's was. The settle comes first: it makes the
+   * drift, the mount and the modifiers the sandbox's own */
+  const startAtMoment = (moment: InstanceMoment) => {
+    const data = getInstance();
+    if (!data || data.graph?.graph !== moment.graph) return;
+    body?.motion.start(getMomentBody(moment));
+    advance(0);
+    release = holdInstanceMoment(data, moment);
   };
 
   const end = (reason: string | null) => {
@@ -274,6 +299,7 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
     },
     startAsync: async () => {
       const token = ++startToken;
+      const moment = startMoment;
       const preview = deps.getPreview();
       const modelId = deps.getModelId();
       const setup = getSetup();
@@ -317,6 +343,7 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
         if (token !== startToken) return false;
         // Before its first evaluation, which settles it
         writeFacts();
+        if (isShown && moment) startAtMoment(moment);
         end(null);
         return isShown;
       } catch (error) {
@@ -347,6 +374,7 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
       pendingFrames += Math.max(0, frames);
     },
     update: (delta) => {
+      if (delta > 0 || pendingFrames > 0) play();
       // A frame each, as it would play: one long step would jump the fades
       for (; pendingFrames > 0; pendingFrames--) advance(1 / DEFAULT_FRAME_RATE);
       advance(delta);
@@ -368,6 +396,8 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
     },
     setTrigger: (name) => writeFact(name, true),
     solo,
+    setStartMoment: (moment) => (startMoment = moment),
+    isHeld: () => release !== null,
     getClipName: (slot) => {
       const instance = getInstance()?.graph;
       return instance?.slots[instance.graph.slots.indexOf(slot)]?.[0]?.name ?? null;

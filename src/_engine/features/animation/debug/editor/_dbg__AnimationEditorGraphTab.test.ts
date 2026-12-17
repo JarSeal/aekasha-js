@@ -21,6 +21,7 @@ afterEach(() => list?.remove());
 const build = (setup: SandboxSetup | null) => {
   const sandbox = {
     isActive: () => false,
+    isHeld: () => false,
     isRunning: () => false,
     isLoading: () => false,
     getSetup: () => setup,
