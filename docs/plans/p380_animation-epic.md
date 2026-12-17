@@ -1,6 +1,6 @@
 Status: draft | not-implemented (an epic: p379, p381-p389)
 Category: Animation, Characters
-Blocks: _DONE_p379_engine-events.md, _DONE_p381_animation-test-assets-and-rig-standard.md, _DONE_p382_skinned-import-and-pose-evaluator.md, p383_animation-editor-view.md, _DONE_p384_animation-graph.md, _DONE_p385_humanoid-locomotion-set.md, _DONE_p386_upper-body-overlays.md, p387_animation-graph-editing.md, p388_animation-lod-and-performance.md, p389_animation-showcase-and-handbook.md
+Blocks: _DONE_p379_engine-events.md, _DONE_p381_animation-test-assets-and-rig-standard.md, _DONE_p382_skinned-import-and-pose-evaluator.md, _DONE_p383_animation-editor-view.md, _DONE_p384_animation-graph.md, _DONE_p385_humanoid-locomotion-set.md, _DONE_p386_upper-body-overlays.md, p387_animation-graph-editing.md, p388_animation-lod-and-performance.md, p389_animation-showcase-and-handbook.md
 Related: `src/_engine/features/character/CLAUDE.md` (the actor, controller and brain contracts, the locomotion state, the Character state window), p420_npc-simulation-tiers.md (The gameplay contracts: C6, which this epic decides; animation cost per tier), p421_kinematic-character-controller.md (reports the same locomotion state and facts, D7), p424_ai-brains-and-navigation.md (behaviour trees belong there, not here), p510_headless-simulation-runtime.md (The multiplayer path: root motion and a server without three, D8), `src/_engine/kernel/assets/` (the glTF import in the assets worker), `devTools/assetPipeline/CLAUDE.md` (what the encoder does to a skinned GLB), `src/_engine/debug/editors/CLAUDE.md` and `src/_engine/kernel/render/CLAUDE.md`'s Views (the material editor, the model for p383's view), `src/_engine/ui/CLAUDE.md` (the kit p383 and p387 add components to), `.claude/skills/blender-assets/SKILL.md` (the Blender side of p381), `docs/issues/i140_three-animation-classes-in-builds-without-models.md`, the IK epic prompt in `docs/templates/todo-plan-prompts.txt` (p400: IK, foot placement, look-at, ragdoll)
 
 # Animation — Epic
@@ -248,7 +248,7 @@ raw files redistributed, which a template repo does. A developer can still use M
 | Branch | Plans | Into | PR when |
 |---|---|---|---|
 | `p381-p382_animation-foundation` | p381, p382 | `main` | p382 done (the assets can't be checked without playback) |
-| `p383_animation-editor-view` | p383 | `main` | its Phases 1-6 done; next (2026-12-16), then p387, p388, p389 |
+| `p383_animation-editor-view` | p383 | `main` | done; next p387, then p388, p389 |
 | `p384_animation-graph` | p384 | `main` | done; next after p381-p382 (below) |
 | `p379_engine-events` | p379 | `main` | done; after p384, before p385-p386 (its notifies' `bone` and the footstep notifies go into p385's clip sets) |
 | `p385-p386_locomotion-and-upper-body` | p385, p386 | `main` | p386 done (one toolkit graph) |

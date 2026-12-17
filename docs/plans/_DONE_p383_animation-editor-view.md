@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: implemented (Phases 1-6)
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
 Blocks: p387_animation-graph-editing.md (the view it adds the editing to), p389_animation-showcase-and-handbook.md (its guides use the editor)
@@ -817,7 +817,7 @@ build on:
 - **Left for Phase 6:** the Hub (the Animation page's editor section with the sandbox and the link, the
   debug suite page), the bench's figures before and after (Risks 2), the versions and the changelog.
 
-### Phase 6: Hub and versions
+### Phase 6: Hub and versions — done
 
 The Animation feature page's editor section and the debug suite page; the nested `CLAUDE.md`s (the
 animation notes' debugging section, `debug/editors/`; the timeline's Hub pages and kit notes came with
@@ -857,6 +857,17 @@ any scene.
    frame over three runs. Its largest site on both sides, `findSceneRig` (12-17 KB over the 300
    frames), isn't a cost a frame: a playback's first notify looks its import's rig up, then keeps the
    bones, and playbacks still tell their first one inside the measured window.
+4. **The versions.**
+   *Built:* engine 6.50.0, toolkit 3.12.1 (V9), the app unchanged (none of its files changed); the
+   changelog entry; `spawnImportedAsset`'s `world` on the Hub's Physics page. The production build
+   against `main`'s: the first download 7 B gzip larger, no debug code in it.
+
+As built (Phase 6, 2026-12-17), what p387 builds on:
+
+- The view (`_dbg__AnimationEditor.ts`) is 1,159 lines now, not Phase 4's 850: its header says why it
+  isn't split.
+- No scene runner shot covers the editor: `openAnimationEditor` (the test bridge's, Phase 1) has no
+  caller in `devTools/` yet. Its checks are the unit tests and each section's browser script.
 
 ## Risks
 
@@ -884,3 +895,7 @@ any scene.
 - The dev file server's JSON writes (`devTools/devFiles/format.ts`: `JSON.stringify(value, null, 2)`
   through Prettier) expand the small objects a file had inlined by hand (`exampleEventsWalker.clipSet.json`'s
   markers): every save source's write does. Formatting from the file's own text would keep them.
+- The scene runner's `debugger` configuration opening the animation editor, as it opens the material
+  editor (its selector, each drawer tab; the transport paused): with p387, whose tabs it would cover.
+- The editor's notes (26 of the animation `CLAUDE.md`'s 160 KB) in a `CLAUDE.md` of their own in
+  `features/animation/debug/editor/`, before p387 adds to them.

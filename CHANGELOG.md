@@ -4,6 +4,61 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-17 — p383_animation-editor-view (p383 Phases 1-6)
+
+The animation epic's editor view (p380's child p383): every animated model of the project on a stage of its own, where a clip is played, scrubbed and looked at with its skeleton, its root motion and its feet's curves. A clip set's sync markers, notifies and contacts are edited on the timeline and saved into its JSON, and a whole animation graph runs there with its Facts and a stand-in character set by hand. A scene's animated instance opens in it in the pose of that moment. Its timeline is a new UI kit component. All of it is debug code: a production build carries two small seams.
+
+### Engine 6.50.0 (Sunset)
+
+**Added**
+
+- **The animation editor**, an editor view registered by `animation()`'s debug hook (the film strip button at the top left):
+  - **Models and clips:** every animated import with a mesh, whatever the scene lists. Each has its own clips and those of every clip library that fits its rig (80 % of the library's bones by name), and another model keeps the clip and its time. A library that fits no model shows as a skeleton. The material is the model's character's, or one picked from the project's.
+  - **The transport:** loop, ping-pong and once, reverse, 0.1-2×, a frame step and a loop range, on the timeline or by the keys (Space, the arrows, Home, End, L, T), kept per model and clip.
+  - **What shows:** the skeleton with its roles and sockets, a bone tree and a bone's transforms; the root motion in place or travelling, with its path; the root's speed and turn and each foot's sole height and ground speed as curves, the contacts shaded behind.
+  - **A crossfade** into a second clip on one timeline, scrubbed both ways.
+  - **Editing a clip set:** its markers, notifies and contacts as editable lanes, each clip's own speed, the selected item's fields, and "Find the plants", which fills in the feet's markers, footstep notifies and contacts from the model's motion. Every gesture undoes. The edits are drafts in localStorage until the Æ menu's save writes the set's JSON, checked as the gather would. "Copy to them" keeps the other sets naming the clip in step, and "Add to a clip set" gives a clip a slot.
+  - **The graph sandbox:** a graph of the project's on the model, its clip sets reordered, added or taken off, with the drafts in it. A stand-in body moves by the dynamic controller's rules (a stick, W A S D, run, crouch, a jump, a drop from a height), and the other Facts are fields. It shows the Animation section's state with Force, Hold, the actions and the Transition table, a Bone mask's weights on the skeleton, and a blend space or an additive AnimState alone.
+  - **An item at a rig's socket:** a test box or an import, to check a grip.
+- **"Open in animation editor"** in the windows of an animated instance (and the Character state window): the editor on its model, held in that moment's pose, with its graph, clip sets and Facts when the graph is the project's.
+- **`createTimeline`** on `aekasha/ui` (`Timeline`, `TimelineProps`, `TimelineLane`, `TimelineItem`, `TimelineItemsChange` and the rest of its types): a ruler in seconds or frames, a playhead, a loop range, zoom and scroll, and lanes of points and spans, read-only or editable (add, move, rename, delete, a span's ends, snapped to frames). It's operable by keyboard, and `setTime` runs every frame without making an element.
+- **`spawnImportedAsset`'s `world`:** the ECS world the entities are made in (default the default one).
+- The test bridge (version 12): `openAnimationEditor({ model?, clip? })` and `closeAnimationEditor()`.
+- The docs: the Hub's Animation page (The animation editor), the Debug suite page (Editor views, Saving your edits), the UI kit's data page (Timelines, Editing a lane) and component library; the animation, `debug/editors/`, debug, Views, scene and UI kit `CLAUDE.md` files.
+
+**Changed**
+
+- The editor views share what the material editor had: the selector (`createEditorSelector`, a card's picture and a piece of the editor's own over the cards), the saved selector and drawer state, the studio environment and the debug key list. The material editor looks and works as before.
+- "Save scene" saves global changes too: a clip set's, from any scene.
+- The evaluator gives its events to a sink while one is set, and a graph's attach can bring its own registry of clip metadata, both in debug builds only. `animationBench` finds no difference from before (100 characters: 17 → 16 B a frame and 10.2 µs a character on the clip player, 56 → 57 B and 14.4 → 13.5 µs on a graph, each within the runs' spread).
+
+**Fixed**
+
+- A filtered `createList` without virtual rows hid nothing: the rows' `display` won over `hidden`.
+- The Animation section and the Transition table threw on a graph attached but not evaluated yet (an instance hidden from its start): they show no AnimState until it is.
+- The skeleton overlay drew its empty lines, which WebGPU warned about: a line with nothing in it is hidden.
+
+### Toolkit 3.12.1 (Gibbous)
+
+**Changed**
+
+- The eight `humanoidLocomotion` clip sets are their own source: edit the JSONs, in the animation editor or by hand. Their slots, clips and times are the same. The base sets' `description`s hold the notes on every time corrected by hand, which were in the script that wrote them.
+
+### Project
+
+**Added**
+
+- `devTools/animation/humanoidLocomotionClipSets.test.ts` checks the eight sets: each library's set and its MPFB copy agree within two frames, each foot's notify has its marker, each plant is inside a contact, and every slot of the graph is filled.
+
+**Changed**
+
+- `findSyncMarkers.ts`' heuristic is the animation editor's `_dbg__FootPlants.ts`, which the script imports. It prints the same.
+- The bundle, API and docs baselines are recorded again.
+
+**Removed**
+
+- `devTools/animation/buildHumanoidLocomotion.ts` and its test: the clip sets are no longer generated.
+
 ## 2026-12-16 — p385-p386_locomotion-and-upper-body (p385 Phases 1-7, p386 Phases 1-7)
 
 The animation epic's locomotion set and the upper body over it (p380's children p385 and p386). The toolkit's `humanoidLocomotion` graph animates a physics-driven capsule on any rig with the humanoid roles. Starts begin with the input, stops land on the planted foot, the body turns in place and pivots, and it jumps, lands by impact, slides, tumbles, gets up and crouches inside the capsule. The capsule still moves the character, and the graph times its clips to it: by speed, by the distance left to stop or turn, or by a value. The visual lags, tilts and stands on the floor apart from the body, and pose modifiers warp the stride and the hips and lock the feet to the ground. The gym's player and a second look in the Character example are the animated Ækasha mannequin, and every character path hash is unchanged.

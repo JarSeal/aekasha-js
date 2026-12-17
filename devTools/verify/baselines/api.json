@@ -396,6 +396,7 @@
     "src/_engine/features/animation/AnimationNotifies.ts": {
       "AnimationNotifyEvent": "TypeAlias",
       "ClipNotify": "TypeAlias",
+      "ClipNotifyLists": "TypeAlias",
       "emitAnimationNotify": "Function",
       "getAnimationNotifyId": "Function",
       "getClipNotifyList": "Function",
@@ -404,7 +405,8 @@
       "NOTIFY_SPAN": "Variable",
       "onAnimationNotify": "Function",
       "registerClipNotifies": "Function",
-      "unregisterClipNotifies": "Function"
+      "unregisterClipNotifies": "Function",
+      "writeClipNotifyList": "Function"
     },
     "src/_engine/features/animation/AnimationPlayer.ts": {
       "createAnimationPlayer": "Function",
@@ -594,6 +596,7 @@
       "getAnimTilt": "Function",
       "getAnimYawDrift": "Function",
       "getSceneAnimGraph": "Function",
+      "loadAnimGraphRuntimeAsync": "Function",
       "requestAnimationAction": "Function",
       "RequestAnimationActionOptions": "TypeAlias",
       "setAnimationClipSet": "Function",
@@ -732,6 +735,8 @@
     },
     "src/_engine/features/animation/graph/ClipSets.ts": {
       "clearClipSetMetadata": "Function",
+      "ClipMetadataRegistry": "TypeAlias",
+      "createClipMetadata": "Function",
       "drawVariant": "Function",
       "getClipContacts": "Function",
       "getClipMarkers": "Function",
@@ -740,12 +745,14 @@
       "getSlotPlaybacks": "Function",
       "isSameSlot": "Function",
       "NamedClipSet": "TypeAlias",
+      "pageClipMetadata": "Variable",
       "PlaybackBuild": "TypeAlias",
       "PlaybackCache": "TypeAlias",
       "registerClipSetMetadata": "Function",
       "resolveClipSlots": "Function",
       "ResolvedClip": "TypeAlias",
-      "ResolvedSlot": "TypeAlias"
+      "ResolvedSlot": "TypeAlias",
+      "writePlaybackMetadata": "Function"
     },
     "src/_engine/features/animation/graph/DistanceMatch.ts": {
       "advanceDistanceMatches": "Function",
@@ -756,7 +763,8 @@
     "src/_engine/features/animation/graph/FootModifiers.ts": {
       "applyFootIk": "Function",
       "applyFootLock": "Function",
-      "createFootModifierState": "Function"
+      "createFootModifierState": "Function",
+      "LOCK": "Variable"
     },
     "src/_engine/features/animation/graph/Inertialization.ts": {
       "applyInertialization": "Function",
