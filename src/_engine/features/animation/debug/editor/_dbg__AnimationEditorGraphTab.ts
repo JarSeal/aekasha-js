@@ -2,7 +2,7 @@
 /**
  * The animation editor's Graph tab: the model on an animation graph of the project's in its clip's
  * place (`_dbg__AnimationEditorSandbox.ts`), the graph and its clip sets in priority order, each
- * change starting the graph again.
+ * change starting the graph again, and the body it runs on (`_dbg__AnimationEditorBodyItems.ts`).
  */
 import { getNoteItem } from '../../../../debug/_dbg__DebugWindowGrid';
 import type { AnyDebuggerTabDef, DebuggerPaneItem } from '../../../../debug/DebuggerGUI';
@@ -11,6 +11,7 @@ import { getSvgIcon } from '../../../../ui/core/icons/SvgIcon';
 import { createList } from '../../../../ui/data/List';
 import { createListReorder } from '../../../../ui/data/Reorder';
 import type { AnimationEditorData } from './_dbg__AnimationEditorAssets';
+import { type AnimationEditorBodyCtx, getBodyFolder } from './_dbg__AnimationEditorBodyItems';
 import type { EditorSandbox } from './_dbg__AnimationEditorSandbox';
 import { isSameSetup, type SandboxSetup } from './_dbg__SandboxData';
 import styles from './AnimationEditor.module.scss';
@@ -36,6 +37,8 @@ export type AnimationEditorGraphCtx = {
   /** Changes the model's graph or clip sets (null: its default ones), saved, and starts a running
    * graph again. */
   setSetup: (changes: Partial<SandboxSetup> | null) => void;
+  /** The body it runs on. */
+  body: AnimationEditorBodyCtx;
 };
 
 /** What the sandbox does, or why it can't */
@@ -156,7 +159,7 @@ export const getGraphTab = (ctx: AnimationEditorGraphCtx): AnyDebuggerTabDef => 
       const { root, refresh } = createClipSetList(ctx);
       refreshList = refresh;
       return [
-        { pane: true, content: getSetupItems(ctx) },
+        { pane: true, content: [...getSetupItems(ctx), getBodyFolder(ctx.body)] },
         root,
         {
           pane: true,

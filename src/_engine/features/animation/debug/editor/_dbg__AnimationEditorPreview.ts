@@ -104,6 +104,8 @@ export type PreviewGraph = {
   importIds: readonly string[];
   /** The graph and what it's attached with, read once they're loaded; its entity is the preview's */
   getAttach: () => { graph: AnimGraphDef; opts: Omit<AnimGraphAttachOptions, 'entityId'> };
+  /** The graph is off the model, or the model gone: what stood for its character goes with it */
+  onEnd?: () => void;
 };
 
 export type AnimationPreview = {
@@ -256,6 +258,8 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
   let shown: ShownModel | null = null;
   let shownClip: AnimationClipRef | null = null;
   let secondClip: AnimationClipRef | null = null;
+  /** The running graph's `onEnd` */
+  let onGraphEnd: (() => void) | undefined;
   /** The geometries and materials held for the visit, each by one ref of the preview's */
   const heldGeometries = new Set<string>();
   const heldMaterials = new Set<string>();
@@ -282,7 +286,14 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
     releaseOwnerKeyAssets(owner);
   };
 
+  const endGraph = () => {
+    const onEnd = onGraphEnd;
+    onGraphEnd = undefined;
+    onEnd?.();
+  };
+
   const deleteShown = () => {
+    endGraph();
     if (shown) world.deleteEntity(shown.entityId);
     shown = shownClip = secondClip = null;
   };
@@ -303,11 +314,12 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
     if (typeof clip !== 'string') await loadImportAsync(clip.importId);
   };
 
-  /** Hands the model back to the clip player, at rest until a clip plays: the graph's drift goes
-   * with it */
+  /** Hands the model back to the clip player, at rest until a clip plays: the graph's mount and
+   * drift go with it */
   const clearGraph = () => {
     const data = getInstance();
     if (!data?.graph) return;
+    endGraph();
     data.graph = null;
     data.player.dirty = true;
     if (!data.presentation) return;
@@ -466,6 +478,7 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
         const { graph: def, opts: attachOpts } = graph.getAttach();
         const problem = runtime.attach(data, def, { ...attachOpts, entityId: shown.entityId });
         if (problem) throw new Error(problem);
+        onGraphEnd = graph.onEnd;
         return true;
       });
     },

@@ -10,6 +10,8 @@ import type { ImportAssetParams } from '../../../../kernel/assets/import/ImportT
 import type { AnimationManifest } from '../../../../schemas/AnimationManifestSchema';
 import type { SceneAnimGraphDef, SceneRigDef } from '../../AnimationSchema';
 import type { ClipDef, ClipSetDef } from '../../graph/AnimGraphTypes';
+import type { AnimationMount } from '../../AnimationTypes';
+import type { BodyConfig } from './_dbg__BodyMotion';
 
 /** An imported asset as the development data has it: its params, its animation manifest (an import
  * with skins or clips) and what it draws, in bytes. */
@@ -23,7 +25,9 @@ export type ImportedAssetData = ImportAssetParams & {
 
 type CharacterData = {
   visual?: { mesh?: string; material?: string };
-  animation?: { graph: string; clipSets?: readonly string[] };
+  animation?: { graph: string; clipSets?: readonly string[]; mount?: AnimationMount };
+  controller?: { kind: string; params?: { config?: Partial<BodyConfig> } };
+  brain?: { kind: string; params?: { turnToMoveDirection?: boolean } } | null;
 };
 
 /** The sections of the development data the editor reads (a production-gathered build has none). */

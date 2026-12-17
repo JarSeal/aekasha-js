@@ -19,6 +19,7 @@
  * part's own code is in its module, and splitting the handlers off would pass that state through
  * a deps object of a dozen getters and setters.
  */
+import * as THREE from 'three/webgpu';
 import { addDebugToast } from '../../../../debug/DebuggerGUI';
 import { createEditorViewDebugKeys } from '../../../../debug/DefaultDebugKeyBindings';
 import {
@@ -83,6 +84,7 @@ import {
   getViewCam,
   setTurntable,
   takeModelThumbnailAsync,
+  holdTurntable,
   turnTurntable,
 } from './_dbg__AnimationEditorStage';
 import {
@@ -105,7 +107,18 @@ import {
   readCrossfade,
 } from './_dbg__Crossfade';
 import { createTransport, DEFAULT_TRANSPORT } from './_dbg__Transport';
-import { createTransportBar, TRANSPORT_KEY_HINTS, type TransportBar } from './_dbg__TransportBar';
+import {
+  createTransportBar,
+  isViewKey,
+  TRANSPORT_KEY_HINTS,
+  type TransportBar,
+} from './_dbg__TransportBar';
+import {
+  BODY_KEY_HINTS,
+  type BodyControls,
+  createBodyKeys,
+  writeBodyInput,
+} from './_dbg__BodyControls';
 import styles from './AnimationEditor.module.scss';
 
 export { ANIMATION_EDITOR_VIEW_ID } from './_dbg__AnimationEditorStage';
@@ -178,7 +191,33 @@ const sandbox = createEditorSandbox({
   getState: () => state.sandbox,
   getDrafts: () => state.drafts,
   onStatusChange: () => ui?.drawer.refresh(),
+  writeInput: (input, { config }) =>
+    writeBodyInput(input, state.sandbox.body, config, bodyKeys, getCameraAhead()),
+  placeBody: (place) => {
+    if (place) holdTurntable();
+    ui?.rootMotion.placeBody(place);
+  },
 });
+
+const setBodyControls = (changes: Partial<BodyControls>, last: boolean) => {
+  Object.assign(state.sandbox.body, changes);
+  if (last) persist();
+  ui?.drawer.refresh();
+};
+
+/** The keys that move the graph's body while it runs */
+const bodyKeys = createBodyKeys({
+  jump: () => sandbox.getMotion()?.jump(),
+  crouch: () => setBodyControls({ isCrouching: !state.sandbox.body.isCrouching }, true),
+});
+
+const cameraAhead = new THREE.Vector3();
+/** The way the camera looks along the ground (straight down: the stage's back) */
+const getCameraAhead = () => {
+  getViewCam()?.camera.getWorldDirection(cameraAhead);
+  cameraAhead.y = 0;
+  return cameraAhead.lengthSq() > 1e-6 ? cameraAhead.normalize() : cameraAhead.set(0, 0, -1);
+};
 
 const refreshUI = () => {
   ui?.selector.refresh();
@@ -613,6 +652,13 @@ const getDrawerTabs = () =>
         if (sandbox.isActive()) void startSandbox();
         ui?.drawer.refresh();
       },
+      body: {
+        getControls: () => state.sandbox.body,
+        setControls: setBodyControls,
+        getBody: sandbox.getBody,
+        getMotion: sandbox.getMotion,
+        restart: () => void startSandbox(),
+      },
     },
     getGroups: () => (state.modelId ? getClipGroups(getData(), state.modelId) : []),
     // None while a graph runs: a click on the clip shown before it shows it again
@@ -819,7 +865,11 @@ const startPreview = () => {
   entering = modelId ? showEditorModel(modelId) : null;
 };
 
-const onKeyDown = (e: KeyboardEvent) => ui?.bar.handleKey(e);
+const onKeyDown = (e: KeyboardEvent) => {
+  const isPlain = !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.altKey;
+  if (isPlain && sandbox.isRunning() && isViewKey(e) && bodyKeys.press(e)) e.preventDefault();
+  else ui?.bar.handleKey(e);
+};
 
 const onEnter = () => {
   ensureStageEnvironment();
@@ -831,6 +881,9 @@ const onEnter = () => {
   // Hidden outside the view, it lost its scroll position
   ui.selector.restoreScroll();
   window.addEventListener('keydown', onKeyDown);
+  // Wherever the focus went meanwhile: a key let go is let go
+  window.addEventListener('keyup', bodyKeys.release);
+  window.addEventListener('blur', bodyKeys.clear);
   ui.skeleton.setActive(true);
   startPreview();
 };
@@ -838,6 +891,9 @@ const onEnter = () => {
 const onExit = () => {
   getViewCam()?.onExit();
   window.removeEventListener('keydown', onKeyDown);
+  window.removeEventListener('keyup', bodyKeys.release);
+  window.removeEventListener('blur', bodyKeys.clear);
+  bodyKeys.clear();
   // Where the clip is, for the next visit
   keepClipTime();
   preview?.dispose();
@@ -923,9 +979,9 @@ export const _registerAnimationEditorView = () => {
     },
     toggleDrawer: () => ui?.drawer.toggle(),
     update: (delta) => {
-      turnTurntable(delta);
+      if (!sandbox.isRunning()) turnTurntable(delta);
       ui?.rootMotion.follow();
     },
-    debugKeys: [...createEditorViewDebugKeys(TITLE), ...TRANSPORT_KEY_HINTS],
+    debugKeys: [...createEditorViewDebugKeys(TITLE), ...TRANSPORT_KEY_HINTS, ...BODY_KEY_HINTS],
   });
 };

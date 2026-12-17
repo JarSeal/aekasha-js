@@ -390,6 +390,26 @@ describe('showGraphAsync', () => {
     expect(await overtaken).toBe(false);
     expect(preview.getInstance()!.graph).toBeFalsy();
   });
+
+  test("a graph's end is told once, whatever takes it off; not for one that never ran", async () => {
+    const onEnd = vi.fn();
+    const show = (slots?: Record<string, string>) =>
+      preview.showGraphAsync({ ...graph(slots), onEnd });
+    await preview.showModelAsync(model('chest'));
+    await show();
+    expect(onEnd).not.toHaveBeenCalled();
+    await show();
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    await preview.showClipAsync('rise');
+    await preview.showClipAsync('rise');
+    expect(onEnd).toHaveBeenCalledTimes(2);
+    await expect(show({})).rejects.toThrow();
+    await preview.showClipAsync('rise');
+    expect(onEnd).toHaveBeenCalledTimes(2);
+    await show();
+    await preview.showModelAsync(null);
+    expect(onEnd).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe('dispose', () => {

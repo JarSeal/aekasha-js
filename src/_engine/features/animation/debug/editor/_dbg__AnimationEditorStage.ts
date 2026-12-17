@@ -268,6 +268,12 @@ export const turnTurntable = (delta: number) => {
   stage.turntable.rotation.y += delta * THREE.MathUtils.degToRad(stage.settings.speed);
 };
 
+/** Holds the turntable at the front while a graph runs: the model's turns are its body's, and a
+ * turned stage would be one to the graph. */
+export const holdTurntable = () => {
+  if (stage) stage.turntable.rotation.y = 0;
+};
+
 /** Sets the turntable; switched off, the model faces the front again. */
 export const setTurntable = (settings: TurntableSettings) => {
   const { turntable, settings: current } = ensureStage();

@@ -1,3 +1,4 @@
+import { createBodyControls } from './_dbg__BodyControls';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   ANIMATION_EDITOR_LS_KEY,
@@ -32,7 +33,7 @@ const DEFAULTS = {
   materials: {},
   clips: {},
   drafts: {},
-  sandbox: { isOn: false, speed: 1, models: {} },
+  sandbox: { isOn: false, speed: 1, models: {}, body: createBodyControls() },
   selector: {},
   drawer: { scrollPos: {} },
 };
@@ -84,6 +85,12 @@ test('what is written is read back', () => {
       isOn: true,
       speed: 0.5,
       models: { hero: { graph: 'locomotion', clipSets: ['base', 'pistol'] } },
+      body: {
+        ...createBodyControls(),
+        stick: { x: 0.5, y: -1 },
+        turnsToMove: false,
+        isCrouching: true,
+      },
     },
     selector: { isOpen: false, filterText: 'he', scrollTop: 10, height: 200 },
     drawer: { isOpen: true, currentTabId: 'animEditorStage', scrollPos: { a: 5 }, width: 500 },

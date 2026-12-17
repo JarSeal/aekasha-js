@@ -99,7 +99,7 @@ export const TRANSPORT_KEY_HINTS: readonly DebugKeyListEntry[] = [
 ];
 
 /** Whether a key is the view's: nothing has the focus, or one of the timeline's sliders does */
-const isViewKey = ({ target }: KeyboardEvent) => {
+export const isViewKey = ({ target }: KeyboardEvent) => {
   const elem = target as Partial<HTMLElement> | null;
   if (typeof elem?.closest !== 'function') return true;
   return (

@@ -4,6 +4,7 @@ import { createHudRoot, getHUDRootCMP } from '../../../../ui/core/HUD';
 import { registerBuiltInIcons } from '../../../../ui/core/icons/SvgIcon';
 import { stubKitDomAsync } from '../../../../ui/testing/KitDom';
 import { type AnimationEditorGraphCtx, getGraphTab } from './_dbg__AnimationEditorGraphTab';
+import { createBodyControls } from './_dbg__BodyControls';
 import type { SandboxSetup } from './_dbg__SandboxData';
 
 beforeAll(async () => {
@@ -34,6 +35,13 @@ const build = (setup: SandboxSetup | null) => {
     }),
     setOn: vi.fn(),
     setSetup: vi.fn(),
+    body: {
+      getControls: createBodyControls,
+      setControls: vi.fn(),
+      getBody: () => null,
+      getMotion: () => null,
+      restart: vi.fn(),
+    },
   };
   const tab = getGraphTab(ctx);
   const [top, sets, bottom] = (tab.content as (c: unknown) => unknown[])({}) as [

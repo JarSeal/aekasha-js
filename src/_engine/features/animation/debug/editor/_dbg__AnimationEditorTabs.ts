@@ -268,6 +268,7 @@ const getStageTab = (ctx: AnimationEditorTabsCtx): AnyDebuggerTabDef => ({
           content: [
             {
               label: 'Turn the model',
+              hint: 'Not while a graph runs: its body has the turns',
               default: DEFAULT_TURNTABLE.isOn,
               get: () => ctx.getTurntable().isOn,
               set: () => {},
@@ -294,7 +295,11 @@ const getStageTab = (ctx: AnimationEditorTabsCtx): AnyDebuggerTabDef => ({
           title: 'Root motion',
           content: (
             [
-              ['isFollowing', 'Camera follows', 'A travelling model: the camera goes with it'],
+              [
+                'isFollowing',
+                'Camera follows',
+                'A travelling model, or a graph’s body: the camera goes with it',
+              ],
               ['hasPath', 'Path on the ground', "The root's way over the clip, a tick a loop"],
               [
                 'hasCurves',

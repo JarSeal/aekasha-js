@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../../kernel/ecs/ECS';
 import { onAnimationNotify } from '../../AnimationNotifies';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../../AnimationSystem';
-import type { AnimationData } from '../../AnimationTypes';
+import { type AnimationData, PRESENTATION } from '../../AnimationTypes';
 import {
   getAnimState,
   loadAnimGraphRuntimeAsync,
@@ -12,6 +12,8 @@ import { createGraphTestInstance, graphTestRuntime } from '../../graph/AnimGraph
 import { getClipSpeed } from '../../graph/ClipSets';
 import type { AnimationEditorData } from './_dbg__AnimationEditorAssets';
 import { createEditorSandbox, type EditorSandboxDeps } from './_dbg__AnimationEditorSandbox';
+import { createBodyControls } from './_dbg__BodyControls';
+import type { BodyInput, BodyPlace } from './_dbg__BodyMotion';
 import type { ClipDrafts } from './_dbg__ClipDraft';
 import type { SandboxState } from './_dbg__SandboxData';
 
@@ -47,7 +49,12 @@ const DATA = {
   animGraphs: {
     walker: {
       id: 'walker',
-      facts: { go: { type: 'BOOL' } },
+      facts: {
+        go: { type: 'BOOL' },
+        speed: { type: 'NUMBER' },
+        isGrounded: { type: 'BOOL' },
+        takeOff: { type: 'TRIGGER' },
+      },
       syncGroups: { feet: { markers: ['footL'] } },
       layers: [
         {
@@ -73,18 +80,25 @@ let data: AnimationData;
 let state: SandboxState;
 let drafts: ClipDrafts;
 const onStatusChange = vi.fn();
+/** What moves the body, and where it was put */
+let input: Partial<BodyInput>;
+let place: BodyPlace | null;
 
+let onEnd: (() => void) | undefined;
 /** A preview of the one instance: it attaches as the editor's does */
 const preview: NonNullable<ReturnType<EditorSandboxDeps['getPreview']>> = {
   getInstance: () => data,
   update: (delta) => animationSystem(world, delta),
   showGraphAsync: async (graph) => {
     const runtime = await loadAnimGraphRuntimeAsync();
+    onEnd?.();
+    onEnd = undefined;
     data.graph = null;
     if (!graph) return false;
     const { graph: def, opts } = graph.getAttach();
     const problem = runtime.attach(data, def, { ...opts, entityId });
     if (problem) throw new Error(problem);
+    ({ onEnd } = graph);
     return true;
   },
 };
@@ -97,12 +111,16 @@ const createSandbox = () =>
     getState: () => state,
     getDrafts: () => drafts,
     onStatusChange,
+    writeInput: (target) => Object.assign(target, input),
+    placeBody: (next) => (place = next && { ...next }),
   });
 
 beforeEach(() => {
   setAnimationRuntime(graphTestRuntime);
   ({ id: entityId, instance: data } = createGraphTestInstance(world));
-  state = { isOn: true, speed: 1, models: {} };
+  state = { isOn: true, speed: 1, models: {}, body: createBodyControls() };
+  input = {};
+  place = null;
   drafts = {};
   vi.clearAllMocks();
 });
@@ -218,4 +236,43 @@ test('stepped frames run one by one at the next update', async () => {
   expect(phase() - before).toBeCloseTo(0.1);
   sandbox.update(0);
   expect(phase() - before).toBeCloseTo(0.1);
+});
+
+describe('the body', () => {
+  const getFact = (name: string) => data.graph!.values[data.graph!.graph.valueSlots.get(name)!];
+
+  test("fills the character's Facts and carries the model; a restart puts it back", async () => {
+    const sandbox = createSandbox();
+    expect(sandbox.getBody()?.characterId).toBe('hero');
+    expect(sandbox.getMotion()).toBeNull();
+    await sandbox.startAsync();
+    const { height } = sandbox.getBody()!.config;
+    // Its feet on the ground, its visual mounted down from its middle
+    expect(data.presentation!.values[PRESENTATION.Y]).toBeCloseTo(-height / 2);
+    input = { speed: 2, z: 1, isLocal: true };
+    for (let i = 0; i < 60; i++) sandbox.update(1 / 60);
+    expect(getFact('speed')).toBeCloseTo(2);
+    expect(getFact('isGrounded')).toBe(1);
+    expect(place!.y).toBeCloseTo(height / 2);
+    expect(place!.z).toBeGreaterThan(1.8);
+    // Paused: it stands where it is
+    const { z } = place!;
+    sandbox.update(0);
+    expect(place!.z).toBe(z);
+    await sandbox.startAsync();
+    sandbox.update(0);
+    expect(place!.z).toBe(0);
+  });
+
+  test('goes with its graph, and with one that does not run', async () => {
+    const sandbox = createSandbox();
+    await sandbox.startAsync();
+    sandbox.update(1 / 60);
+    expect(place).not.toBeNull();
+    await preview.showGraphAsync(null);
+    expect([place, sandbox.getMotion()]).toEqual([null, null]);
+    sandbox.setSetup({ clipSets: ['other'] });
+    await sandbox.startAsync();
+    expect([place, sandbox.getMotion()]).toEqual([null, null]);
+  });
 });

@@ -11,6 +11,10 @@
  * - Its variants are drawn from a stream of its own (`anim:animationEditor`), so the scene's streams
  *   don't move.
  * - Another graph, or other clip sets, start it again from its entry AnimStates.
+ * - It runs on a stub character (`_dbg__BodyMotion.ts`), the fields and keys of
+ *   `_dbg__BodyControls.ts` moving its body before each evaluation, so the character's Facts fill as
+ *   in a game. The model goes with the body, since the drift, the distance matches and the foot
+ *   locks read where the root is: a treadmill only by the camera that follows.
  */
 import { lwarn } from '../../../../utils/Logger';
 import type { AnimationData } from '../../AnimationTypes';
@@ -24,6 +28,13 @@ import {
 } from '../../graph/ClipSets';
 import { type AnimationEditorData, getModelRig } from './_dbg__AnimationEditorAssets';
 import type { AnimationPreview } from './_dbg__AnimationEditorPreview';
+import { createBodyInput, getSandboxBody, type SandboxBody } from './_dbg__BodyControls';
+import {
+  type BodyInput,
+  type BodyMotion,
+  type BodyPlace,
+  createBodyMotion,
+} from './_dbg__BodyMotion';
 import type { ClipDrafts } from './_dbg__ClipDraft';
 import {
   getDefaultSetup,
@@ -48,6 +59,10 @@ export type EditorSandboxDeps = {
   getDrafts: () => ClipDrafts;
   /** Its status changed: a load began or ended */
   onStatusChange: () => void;
+  /** Writes what moves the body in this frame */
+  writeInput: (input: BodyInput, body: SandboxBody) => void;
+  /** Puts the model where its body is (every frame); null: no body has it any more */
+  placeBody: (place: BodyPlace | null) => void;
 };
 
 export type EditorSandbox = {
@@ -76,8 +91,12 @@ export type EditorSandbox = {
   refreshDrafts: (setId: string) => void;
   /** Moves the paused graph on by frames at its next update */
   step: (frames: number) => void;
-  /** Poses the model, the graph `delta` seconds on (or the frames stepped) */
+  /** Poses the model, its body and the graph `delta` seconds on (or the frames stepped) */
   update: (delta: number) => void;
+  /** The body the model's graph runs on, or would: its size, speeds and character */
+  getBody: () => SandboxBody | null;
+  /** The running graph's body, null without one */
+  getMotion: () => BodyMotion | null;
 };
 
 /** A place in a graph's playback cache (`AnimGraphRuntime.ts`' `getLayerVariants`: the layer, the
@@ -129,6 +148,8 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
   let conflicts: string[] = [];
   let syncWarnings: string[] = [];
   let pendingFrames = 0;
+  let body: { data: SandboxBody; motion: BodyMotion } | null = null;
+  const input = createBodyInput();
 
   const getInstance = () => deps.getPreview()?.getInstance() ?? null;
   const isRunning = () => Boolean(getInstance()?.graph);
@@ -142,6 +163,29 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
     if (picked) return picked;
     const found = getDefault();
     return found && { graph: found.graph, clipSets: found.clipSets };
+  };
+
+  const getBody = () => {
+    const modelId = deps.getModelId();
+    const setup = getSetup();
+    if (!modelId || !setup) return null;
+    const { characterId } = getDefault() ?? {};
+    const restHeight = getInstance()?.restHeight ?? 0;
+    return getSandboxBody(deps.getData(), modelId, setup.graph, characterId, restHeight);
+  };
+  const endBody = () => {
+    body = null;
+    deps.placeBody(null);
+  };
+
+  /** Moves the body, then evaluates the graph on it */
+  const advance = (delta: number) => {
+    if (body) {
+      deps.writeInput(input, body.data);
+      body.motion.update(delta, input);
+      deps.placeBody(body.motion.place);
+    }
+    deps.getPreview()?.update(delta);
   };
 
   const end = (reason: string | null) => {
@@ -192,6 +236,9 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
           // Again once they're loaded: the drafts may have changed meanwhile
           getAttach: () => {
             const { graph, clipSets } = resolve();
+            const data = getBody()!;
+            const motion = createBodyMotion(INSTANCE_ID, data.config, data.jumpSpeed);
+            body = { data, motion };
             return {
               graph,
               opts: {
@@ -199,14 +246,18 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
                 clipSets: Object.fromEntries(clipSets.map(({ name, set }) => [name, set])),
                 roles: getModelRig(deps.getData(), modelId)?.roles,
                 metadata: createClipMetadata((message) => conflicts.push(message)),
+                character: motion.character,
+                mount: data.mount,
               },
             };
           },
+          onEnd: endBody,
         });
         if (token !== startToken) return false;
         end(null);
         return isShown;
       } catch (error) {
+        if (!isRunning()) endBody();
         if (token !== startToken) return false;
         end(error instanceof Error ? error.message : String(error));
         lwarn(`The graph "${setup.graph}" doesn't run (the animation editor): ${problem}`);
@@ -233,10 +284,11 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
       pendingFrames += Math.max(0, frames);
     },
     update: (delta) => {
-      const preview = deps.getPreview();
       // A frame each, as it would play: one long step would jump the fades
-      for (; pendingFrames > 0; pendingFrames--) preview?.update(1 / DEFAULT_FRAME_RATE);
-      preview?.update(delta);
+      for (; pendingFrames > 0; pendingFrames--) advance(1 / DEFAULT_FRAME_RATE);
+      advance(delta);
     },
+    getBody,
+    getMotion: () => body?.motion ?? null,
   };
 };

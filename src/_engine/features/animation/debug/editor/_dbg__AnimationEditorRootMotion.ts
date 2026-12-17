@@ -7,7 +7,8 @@
  *
  * The preview plays its clip in place (a skinned model's default): the root bone keeps its rest
  * place on the ground, and the mover takes it where the curves say. A prop's nodes play where its
- * clip puts them, so a prop doesn't travel. The view calls `update` once the transport moved (its
+ * clip puts them, so a prop doesn't travel. A graph's body (`placeBody`, the sandbox's) has the mover
+ * in the clip's place. The view calls `update` once the transport moved (its
  * `mainUpdate`, before the model is posed), and `follow` once the turntable turned (its `update`).
  */
 import * as THREE from 'three/webgpu';
@@ -19,6 +20,7 @@ import { createLines, isLinesInstalledFor } from '../../../lines/Lines';
 import type { AnimationData } from '../../AnimationTypes';
 import { type ClipRootMotion, getClipRootMotion } from '../../RootMotion';
 import type { EditorClipRef } from './_dbg__AnimationEditorAssets';
+import type { BodyPlace } from './_dbg__BodyMotion';
 import { setGroundCenter, setStageFocus } from './_dbg__AnimationEditorStage';
 import {
   createRootTravel,
@@ -72,6 +74,9 @@ export type EditorRootMotion = {
   setSettings: (settings: RootMotionSettings) => void;
   /** Back to where it started. */
   reset: () => void;
+  /** Puts the mover where a graph's body is, in the clip's place (the camera goes with it while it
+   * follows); null gives it back, where it started. */
+  placeBody: (place: BodyPlace | null) => void;
   /** Places the model at the transport's time, its loops gone round since the last call added. */
   update: (time: number, loops: number, range: TimelineRange) => void;
   /** The key light and the camera to where the model is (the turntable turned), and the ground to
@@ -86,6 +91,7 @@ export const createEditorRootMotion = (opts: EditorRootMotionOpts): EditorRootMo
   const travel = createRootTravel();
   let isSkinned = false;
   let isTravelling = false;
+  let hasBody = false;
   let path: LineObject | null = null;
   /** What the path was last written for: it's written again when any of it changed */
   const written = { loop: NaN, first: NaN, last: NaN, start: NaN, end: NaN, isShown: false };
@@ -182,6 +188,7 @@ export const createEditorRootMotion = (opts: EditorRootMotionOpts): EditorRootMo
 
   const reset = () => {
     travel.reset();
+    hasBody = false;
     placeMover(0, 0, 0);
     isPathStale = true;
   };
@@ -214,6 +221,15 @@ export const createEditorRootMotion = (opts: EditorRootMotionOpts): EditorRootMo
       isPathStale = true;
     },
     reset,
+    placeBody: (place) => {
+      if (!place) {
+        if (hasBody) reset();
+        return;
+      }
+      hasBody = true;
+      placeMover(place.x, place.z, place.yaw);
+      mover.position.y = place.y;
+    },
     update: (time, loops, range) => {
       const isMoving = isTravelling && canTravel();
       if (isMoving) {
@@ -227,7 +243,7 @@ export const createEditorRootMotion = (opts: EditorRootMotionOpts): EditorRootMo
       mover.updateWorldMatrix(true, false);
       worldPosition.setFromMatrixPosition(mover.matrixWorld);
       setStageFocus(worldPosition.x, worldPosition.z);
-      const isFollowing = settings.isFollowing && isTravelling && canTravel();
+      const isFollowing = settings.isFollowing && (hasBody || (isTravelling && canTravel()));
       const viewCam = opts.getViewCam();
       if (!viewCam) return;
       viewCam.setOffset(isFollowing ? worldPosition.x : 0, 0, isFollowing ? worldPosition.z : 0);

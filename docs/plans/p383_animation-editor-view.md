@@ -690,6 +690,23 @@ build on:
    run, a crouch, a jump and a landing, from the keyboard or from fields; a flat floor for the feet.
    First check what the step clock reads in the editor's world (`readPresentationStep`): the step
    events are read against it.
+   *Built:* **The clock:** `readPresentationStep` returns false in the editor's world (physics' shown
+   clock is kept per world by its interpolation system, which runs in the scene's alone), suspended
+   or not. So an event is told in the evaluation after its push and the time in a state counts on the
+   evaluator's advance: no stamps to fake. **The body:** `_dbg__BodyMotion.ts` (pure) writes the
+   dynamic controller's state by its rules, its config the model's character's
+   (`_dbg__BodyControls.ts`' `getSandboxBody`; a borrowed character's speeds on a body as tall as the
+   model), with its visual's `mount`. It moves the model in the stage with the camera following, not in
+   place: the drift, the distance matches and the foot locks read the root's world matrix. The
+   turntable is held meanwhile. Added to what's listed above: a drop from a height (a jump alone never
+   lands at 6.5 m/s, so no hard landing), whether the body turns to its move (the angled starts and the
+   pivots need it), and "Start again". The direction is a stick (the kit's 2D pad), its length the
+   share of the speed. Not simulated, since they need a world: slopes, the slide and the tumble; section
+   3's Force shows those AnimStates. Keys: W A S D, Q E, Shift, C, J (Space stays the transport's play).
+   Checked in the browser (`.cache/look/p383p5s2.mts`, WebGPU): the three humanoids walk, run, stop,
+   jump, crouch, turn in place, drop 3 m into the hard landing and strafe, by the keys and the stick; a
+   4 m/s jog reversed pivots; switched off, the model is back at the start; no console error. No
+   shipping code changed.
 3. **The state shown** by the Animation section itself, mounted in a Graph tab on the editor's world,
    with Force, Hold, the actions and the Transition table; it takes a world where it assumes the
    default one. Every Fact no character fills gets a field (`stance`, `aimYaw`, `aimPitch`, `exertion`,

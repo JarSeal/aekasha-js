@@ -32,6 +32,7 @@ import { DEFAULT_ROOT_MOTION, type RootMotionSettings } from './_dbg__AnimationE
 import { type CrossfadeTiming, DEFAULT_CROSSFADE_DURATION } from './_dbg__Crossfade';
 import { type ClipDrafts, parseClipDrafts } from './_dbg__ClipDraft';
 import { parseSetups, type SandboxState } from './_dbg__SandboxData';
+import { parseBodyControls } from './_dbg__BodyControls';
 
 export const ANIMATION_EDITOR_LS_KEY = 'AEK_debugAnimEditor';
 
@@ -87,7 +88,8 @@ export type AnimationEditorState = {
   clips: Record<string, Record<string, ClipPreviewSettings>>;
   /** The clips' metadata edits not yet saved, by clip set and clip (whatever model shows it) */
   drafts: ClipDrafts;
-  /** The graph sandbox: whether it runs, its speed and each model's graph and clip sets */
+  /** The graph sandbox: whether it runs, its speed, each model's graph and clip sets, and what
+   * moves its character */
   sandbox: SandboxState;
   selector: Partial<EditorSelectorState>;
   drawer: Partial<EditorDrawerState>;
@@ -246,6 +248,7 @@ export const readAnimationEditorState = (): AnimationEditorState => {
       isOn: pickBoolean(sandbox.isOn) ?? false,
       speed: pickNumber(sandbox.speed) ?? DEFAULT_TRANSPORT.speed,
       models: parseSetups(sandbox.models),
+      body: parseBodyControls(sandbox.body),
     },
     selector: parseEditorSelectorState(saved.selector),
     drawer: parseEditorDrawerState(saved.drawer),

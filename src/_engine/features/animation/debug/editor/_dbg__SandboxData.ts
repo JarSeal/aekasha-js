@@ -9,6 +9,7 @@ import { isPlainObject, pickString } from '../../../../debug/editors/_dbg__Edito
 import type { AnimGraphDef, ClipDef, ClipSetDef } from '../../graph/AnimGraphTypes';
 import type { NamedClipSet } from '../../graph/ClipSets';
 import { type AnimationEditorData, getClipGroups } from './_dbg__AnimationEditorAssets';
+import type { BodyControls } from './_dbg__BodyControls';
 import type { ClipDrafts } from './_dbg__ClipDraft';
 import { applyClipSetDrafts } from './_dbg__ClipSetSave';
 
@@ -23,6 +24,8 @@ export type SandboxState = {
   speed: number;
   /** A model's graph and clip sets by its id, when they aren't its character's */
   models: Record<string, SandboxSetup>;
+  /** What moves the graph's character */
+  body: BodyControls;
 };
 
 const listDefs = (set: ClipSetDef): ClipDef[] =>
