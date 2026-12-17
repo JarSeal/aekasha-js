@@ -20,6 +20,7 @@ const clip = (importId: string, name: string, clipSets: string[] = []): EditorCl
   frameRate: 30,
   speed: name === 'Walk' ? 1.5 : 0,
   clipSets,
+  namingSets: clipSets,
 });
 
 const GROUPS: EditorClipGroup[] = [

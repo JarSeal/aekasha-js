@@ -550,6 +550,45 @@ build on:
    name, the bone or role by a picker, `minWeight`) and the clip's `speed` beside its root's; "Find the
    plants" filling the markers, notifies and contacts by `findSyncMarkers.ts`' heuristic, its pure part
    moved where both the script and the editor import it.
+   *Built:* the heuristic is `debug/editor/_dbg__FootPlants.ts` (pure: `createFootTrack`,
+   `getFootPlantFrames`, `findClipPlants`, `isLoopClipName`, `FOOT_PLANTS_FPS` 60; its tests moved
+   there); `findSyncMarkers.ts` keeps the GLB's sampling and the printing, importing it by path
+   (`devTools/engineImports.test.ts`' list), and prints the same for both libraries' GLBs (every flag,
+   compared before and after). Section 2's `editClipMetadata` now takes `values`, any kinds in one
+   entry (`{ setId, clip, values, label, coalesceKey? }`, the payload's `prev` / `next` the kinds
+   changed), and no `prev`: a lane writes only at its gesture's end. **The lanes** are editable while
+   one clip shows in a set (a crossfade's stay read-only): Markers and Notifies (`named`; a notify's
+   label `name @bone`), a Contacts lane per foot (the contacts' feet, else the rig JSON's
+   `LEFT_FOOT` / `RIGHT_FOOT`; `adds: 'span'`, `wraps` on a `_Loop` clip, the script's rule), each
+   shown empty too. A gesture is written when it ends (`_dbg__AnimationEditorMetadataEdits.ts`,
+   `onLanesChange` on the `last` step: the timeline draws the drag), so each Alt + arrow press is one
+   entry (its keyup ends it); a marker or notify left without a name is taken back with a toast. Items
+   have no ids in the data: `createItemIds` (`_dbg__ClipMetadataEdit.ts`) keeps an item's id while its
+   value is the same and gives an edited one the timeline's, so the selection and the focus stay on
+   it. The bar's select lists every set naming the clip (`EditorClip.namingSets`, with or without
+   metadata), "(edited)" after one with a draft. **The Clip tab** (`_dbg__AnimationEditorClipTab.ts`,
+   `animEditorClip`, after Clips): the status (the clip, its set, edited or as its file has it, or why
+   nothing edits), Speed ("Own speed", the speed, the root's), Selected item (Name, Time, Frame, End,
+   "Bone or role": the roles the model has first, then its bones; "Min weight", Foot, Delete; each
+   field's drag one coalesced entry), Find the plants (a note, why it's off, the button). A field's
+   reset value is the one at its creation, so the tab is built again when the clip, its set or the
+   selected item changes (`onRefresh` compares a key, then `drawer.rebuild()`): a reset puts back the
+   item as it was when picked. **Find the plants** samples the `LEFT_FOOT` / `RIGHT_FOOT` bones (the
+   ankles, as the script) at 60 fps on the model's rig, in place plus the root's ground path
+   (`sampleBonePositions` in `_dbg__SampledCurves.ts`), and replaces the `footL` / `footR` markers,
+   their notifies (at the roles, `minWeight` 0.5) and those feet's contacts, the rest kept
+   (`mergeFoundPlants`), its times to the millisecond (`roundMetadataTime`: the sets' precision, so
+   an unchanged clip makes no draft), one undo entry. Checked in the browser (`.cache/look/p383p4s3.mts`,
+   WebGPU): a marker moved by keys, its draft and "(edited)", undone and redone; the Clip tab's rows;
+   Find the plants on the UAL mannequin's `Walk_Fwd_Loop`, `Jog_Fwd_Loop`, `Walk_Stop_L`,
+   `Crouch_Fwd_Loop` and the MPFB human's walk and jog gives what the files hold (no draft), and on
+   `Jog_Left_Loop` and `Walk_Start_Fwd` exactly the descriptions' corrections by hand undone (the
+   right foot's settle at 0.6 s back, the start's added `footL` gone); no console error. The view is
+   837 lines: not split as section 2's note said, its header says why (every handler is the wiring of
+   the view's one state; each part's code is in its module). Tests: `_dbg__FootPlants.test.ts`,
+   `_dbg__ClipMetadataEdit.test.ts`, `_dbg__AnimationEditorMetadataEdits.test.ts` (over stubs of the
+   draft and the sampling), `_dbg__AnimationEditorClipTab.test.ts`, and the metadata view's for the
+   editable lanes.
 4. **The save source:** a `GLOBAL` change per clip set with the file's whole new JSON, the draft laid
    over every slot of the set that names the clip, checked against `ClipSetAssetSchema` and the gather's
    rules first (a contact inside the clip, a sync group's markers in order). A clip in other sets with

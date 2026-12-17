@@ -11,6 +11,11 @@
  * `animation()` only, and before the saved view is restored.
  *
  * The preview lives while the view is active: made on its enter, disposed on its exit.
+ *
+ * Over 800 lines: it's the wiring of the editor's modules around the view's one state (the model,
+ * the clip and its crossfade, the loads, the UI), which every handler here reads and writes; each
+ * part's own code is in its module, and splitting the handlers off would pass that state through
+ * a deps object of a dozen getters and setters.
  */
 import { addDebugToast } from '../../../../debug/DebuggerGUI';
 import { createEditorViewDebugKeys } from '../../../../debug/DefaultDebugKeyBindings';
@@ -54,7 +59,9 @@ import {
   isSkeletonOnly,
 } from './_dbg__AnimationEditorAssets';
 import type { EditorBone } from './_dbg__AnimationEditorBones';
-import { registerClipDraftEdits } from './_dbg__AnimationEditorDraft';
+import { hasClipDraft, registerClipDraftEdits } from './_dbg__AnimationEditorDraft';
+import { createMetadataEdits, type MetadataEdits } from './_dbg__AnimationEditorMetadataEdits';
+import { getClipTabCtx } from './_dbg__AnimationEditorClipTab';
 import { createEditorMetadata, type EditorMetadata } from './_dbg__AnimationEditorMetadata';
 import {
   type AnimationPreview,
@@ -126,6 +133,7 @@ let ui: {
   skeleton: EditorSkeleton;
   rootMotion: EditorRootMotion;
   metadata: EditorMetadata;
+  edits: MetadataEdits;
 } | null = null;
 /** The clip preview's clock */
 const transport = createTransport();
@@ -325,6 +333,7 @@ const setClipSet = (setId: string) => {
 const onDraftChange = async (setId: string, clip: EditorClipRef, isUndo: boolean) => {
   const key = getClipKey(clip);
   const shown = [playingClip, crossfade?.clip].some((one) => one && getClipKey(one) === key);
+  ui?.bar.refreshClipSets();
   if (shown && ui?.metadata.getSetId() === setId) ui.metadata.refresh();
   // Another model's clip is left as it is: the undo's toast names it
   else if (isUndo && (shown || (findClip(clip) && (await playEditorClip(clip))))) setClipSet(setId);
@@ -507,6 +516,16 @@ const getDrawerTabs = () =>
       },
       selectBone,
     },
+    clip: getClipTabCtx({
+      getUI: () => ui,
+      getClip: () => playingClip && findClip(playingClip),
+      isCrossfading: () => crossfade !== null,
+      getRig: () => preview?.getInstance()?.rig ?? null,
+      getRoles: () => (state.modelId ? getModelRig(getData(), state.modelId)?.roles : undefined),
+      notify: (message, isError) =>
+        addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
+      rebuild: () => ui?.drawer.rebuild(),
+    }),
     getGroups: () => (state.modelId ? getClipGroups(getData(), state.modelId) : []),
     getClipKey: () => state.clip && getClipKey(state.clip),
     playClip: (clip) => void playEditorClip(clip),
@@ -579,8 +598,16 @@ const createUI = () => {
     onTravelChange: setTravelling,
     onTravelReset: rootMotion.reset,
     onClipSetChange: setClipSet,
+    getClipSetLabel: (setId) =>
+      playingClip && hasClipDraft(setId, playingClip) ? `${setId} (edited)` : setId,
+    onLanesChange: (items, change) => {
+      const error = ui?.edits.onLanesChange(items, change);
+      if (error) addDebugToast({ type: 'alert', title: TITLE, message: error });
+    },
+    onSelectionChange: () => ui?.drawer.refresh(),
   });
   const metadata = createEditorMetadata(bar, state.rootMotion.hasCurves);
+  const edits = createMetadataEdits(metadata, bar);
   const selector = createEditorSelector({
     parent: hud,
     top: bar.cmp,
@@ -613,7 +640,7 @@ const createUI = () => {
     getTitle: () => (state.modelId ? getModelName(state.modelId) : 'No model selected'),
     getTabs: getDrawerTabs,
   });
-  return { selector, drawer, bar, skeleton, rootMotion, metadata };
+  return { selector, drawer, bar, skeleton, rootMotion, metadata, edits };
 };
 
 /** The preview of this visit, null outside the view (the checks'). */

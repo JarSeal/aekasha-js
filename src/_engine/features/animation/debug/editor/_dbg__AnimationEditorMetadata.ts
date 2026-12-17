@@ -15,7 +15,10 @@ import type { TimelineLane, TimelineRange } from '../../../../ui/data/timeline/T
 import type { AnimationData } from '../../AnimationTypes';
 import type { BoneRoleMap, ClipSetDef } from '../../graph/AnimGraphTypes';
 import { getClipRootMotion } from '../../RootMotion';
-import type { EditorClip } from './_dbg__AnimationEditorAssets';
+import { type EditorClip, type EditorClipRef, getClipKey } from './_dbg__AnimationEditorAssets';
+import { createItemIds, type ItemIds } from './_dbg__ClipMetadataEdit';
+import type { MetadataValues } from './_dbg__ClipDraft';
+import { isLoopClipName } from './_dbg__FootPlants';
 import type { CurveRow } from './_dbg__ClipCurvesChart';
 import {
   type ClipMetadata,
@@ -60,6 +63,22 @@ export type ClipCurvesSource = {
   crossfade: { clip: EditorClip; timing: CrossfadeTiming } | null;
 };
 
+/** The lanes' key for their items' ids: the set, the clip and the lane */
+export const getLaneKey = (setId: string, clip: EditorClipRef, laneId: string) =>
+  `${setId}|${getClipKey(clip)}|${laneId}`;
+
+/** One clip's metadata in a clip set, as its editable lanes show it. */
+export type MetadataEditing = {
+  setId: string;
+  clip: EditorClip;
+  /** As shown: the file's with the draft over it */
+  values: MetadataValues;
+  source: ClipCurvesSource;
+  /** The feet with a contacts lane */
+  feet: readonly EditorFoot[];
+  lanes: readonly TimelineLane[];
+};
+
 export type EditorMetadata = {
   /** Shows a clip's metadata and curves; null for none. */
   show: (source: ClipCurvesSource | null) => void;
@@ -71,6 +90,10 @@ export type EditorMetadata = {
   /** The clip set picked when it isn't the default one (`getDefaultClipSet`), else null: what's
    * saved. */
   getPickedSetId: () => string | null;
+  /** The clip's metadata in its set as the lanes edit it, null while none or a crossfade shows. */
+  getEditing: () => MetadataEditing | null;
+  /** The lanes' items' ids, kept over the edits. */
+  ids: ItemIds;
   /** Shows the curves, or hides them. */
   setCurvesShown: (isShown: boolean) => void;
   /** Flashes what the playing transport passed in a frame (`isTimePassed`). */
@@ -87,8 +110,9 @@ const MIN_SPEED_SCALE = 0.5;
 const MIN_TURN_SCALE = 45;
 const MIN_HEIGHT_SCALE = 0.1;
 
-/** A clip as the sampler takes it: its buffer, and its root's curves when it moves or turns */
-const getSampledClip = ({ importId, name, duration }: EditorClip): SampledClip | null => {
+/** A clip as the samplers take it: its buffer, and its root's curves when it moves or turns; null
+ * before its import has loaded. */
+export const getSampledClip = ({ importId, name, duration }: EditorClip): SampledClip | null => {
   const animation = getImportedAnimation(importId);
   const found = animation?.clips.find((candidate) => candidate.name === name);
   if (!animation || !found) return null;
@@ -200,6 +224,11 @@ export const createEditorMetadata = (
   /** A crossfade's clip times and weights, for its sampler */
   const blend = new Float64Array(4);
 
+  /** The lanes' items' ids, over the edits */
+  const ids = createItemIds();
+  /** The clip's metadata edited, null while none or a crossfade shows */
+  let editing: MetadataEditing | null = null;
+
   /** What's shown: its source, the feet its curves follow (by their bones) and the curves */
   let shown: { source: ClipCurvesSource; feetKey: string; curves: SampledCurves | null } | null =
     null;
@@ -207,7 +236,7 @@ export const createEditorMetadata = (
   /** `sameAs`: the source shown, for a refresh of it (its curves kept while the feet are) */
   const show = (source: ClipCurvesSource, sameAs?: ClipCurvesSource) => {
     const { modelId, clip, clipSets, drafts, crossfade } = source;
-    const sets = clip.clipSets;
+    const sets = clip.namingSets;
     defaultId = getDefaultClipSet(clipSets, sets, modelId, clip, drafts);
     setId = source.setId && sets.includes(source.setId) ? source.setId : defaultId;
     const first = getClipMetadata(clipSets, setId, modelId, clip, drafts);
@@ -215,14 +244,21 @@ export const createEditorMetadata = (
       crossfade &&
       getClipMetadata(
         clipSets,
-        setId && crossfade.clip.clipSets.includes(setId)
+        setId && crossfade.clip.namingSets.includes(setId)
           ? setId
-          : getDefaultClipSet(clipSets, crossfade.clip.clipSets, modelId, crossfade.clip, drafts),
+          : getDefaultClipSet(clipSets, crossfade.clip.namingSets, modelId, crossfade.clip, drafts),
         modelId,
         crossfade.clip,
         drafts
       );
-    const feet = getEditorFeet(source.data.rig, source.roles, joinContacts(first, second));
+    // One clip's metadata in a set is edited; a crossfade's lanes are two clips' (read-only)
+    const isEditing = !crossfade && first !== null;
+    const feet = getEditorFeet(
+      source.data.rig,
+      source.roles,
+      joinContacts(first, second),
+      isEditing
+    );
     const lengths: CrossfadeLengths = {
       first: clip.duration,
       second: crossfade?.clip.duration ?? 0,
@@ -235,7 +271,33 @@ export const createEditorMetadata = (
           lengths,
           crossfade.clip.name
         )
-      : getMetadataLanes(first, feet);
+      : getMetadataLanes(
+          first,
+          feet,
+          isEditing
+            ? {
+                isLoop: isLoopClipName(clip.name),
+                getIds: (laneId, values) =>
+                  ids.getIds(getLaneKey(first.setId, clip, laneId), values),
+              }
+            : undefined
+        );
+    editing =
+      isEditing && first
+        ? {
+            setId: first.setId,
+            clip,
+            values: {
+              markers: first.markers,
+              notifies: first.notifies,
+              contacts: first.contacts,
+              speed: first.speed ?? null,
+            },
+            source,
+            feet,
+            lanes,
+          }
+        : null;
     passable = getPassableItems(lanes);
     bar.showMetadata(sets, setId, lanes);
 
@@ -273,7 +335,7 @@ export const createEditorMetadata = (
         return;
       }
       setId = defaultId = null;
-      shown = null;
+      shown = editing = null;
       passable = rows = [];
       bar.showMetadata([], null, []);
       bar.showCurves([], isShown);
@@ -284,6 +346,8 @@ export const createEditorMetadata = (
       if (shown) show({ ...shown.source, setId }, shown.source);
     },
     getSetId: () => setId,
+    getEditing: () => editing,
+    ids,
     getPickedSetId: () => (setId === defaultId ? null : setId),
     setCurvesShown: (next) => {
       isShown = next;

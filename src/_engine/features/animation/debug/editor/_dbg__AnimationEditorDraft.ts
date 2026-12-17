@@ -3,7 +3,8 @@
  * The animation editor's metadata edits: a clip's markers, notifies, contacts or speed in a clip
  * set written into the draft (`_dbg__ClipDraft.ts`, `AEK_debugAnimEditor`'s `drafts`), each gesture
  * one undo entry in the view's bucket (`animationEditor.setMetadata`, `'perScene'` recorded in the
- * editor view, as `materialEditor.setValue`), its payload the kind's whole value before and after.
+ * editor view, as `materialEditor.setValue`), its payload the changed kinds' whole values before and
+ * after (several at once: "Find the plants" fills the markers, notifies and contacts).
  * The view gives its state and what it does on a change through the hooks of
  * {@link registerClipDraftEdits}, so this module imports nothing of it.
  */
@@ -19,7 +20,7 @@ import {
   type ClipDrafts,
   getClipDraft,
   isSameMetadataValue,
-  type MetadataKind,
+  METADATA_KINDS,
   type MetadataValue,
   type MetadataValues,
   pruneClipDrafts,
@@ -29,14 +30,16 @@ import { getFileMetadata } from './_dbg__ClipMetadata';
 
 export const UNDO_SET_METADATA = 'animationEditor.setMetadata';
 
+/** Some kinds of a clip's metadata, each whole (a list, or the speed, null for none). */
+export type MetadataChange = Partial<MetadataValues>;
+
 /** What an edit's undo entry holds: plain JSON. */
 export type SetMetadataPayload = {
   setId: string;
   clip: EditorClipRef;
-  kind: MetadataKind;
-  /** The kind's whole value before and after (a list, or the speed, null for none) */
-  prev: MetadataValue;
-  next: MetadataValue;
+  /** The kinds it changed, as they were before it and after */
+  prev: MetadataChange;
+  next: MetadataChange;
 };
 
 /** What the edits need of the view. */
@@ -82,55 +85,59 @@ export const getEditedMetadata = (setId: string, clip: EditorClipRef): MetadataV
 export const hasClipDraft = (setId: string, clip: EditorClipRef) =>
   Boolean(hooks && getClipDraft(hooks.getDrafts(), setId, getClipKey(clip)));
 
-/** Writes a kind's value into the draft (out of it when it's the file's) and saves the state */
-const writeValue = (
-  setId: string,
-  clip: EditorClipRef,
-  kind: MetadataKind,
-  value: MetadataValue
-) => {
+/** The kinds a change holds */
+const listKinds = (change: MetadataChange) => METADATA_KINDS.filter((kind) => kind in change);
+
+/** Writes kinds' values into the draft (out of it where they're the file's) and saves the state */
+const writeValues = (setId: string, clip: EditorClipRef, change: MetadataChange) => {
   const file = getFileValues(setId, clip);
   if (!hooks || !file) return false;
-  setClipDraftValue(hooks.getDrafts(), setId, getClipKey(clip), kind, value, file[kind]);
+  for (const kind of listKinds(change)) {
+    const value = change[kind] as MetadataValue;
+    setClipDraftValue(hooks.getDrafts(), setId, getClipKey(clip), kind, value, file[kind]);
+  }
   hooks.persist();
   return true;
 };
 
 /** An edit of a clip's metadata in a clip set, for {@link editClipMetadata}. */
-export type ClipMetadataEdit<K extends MetadataKind = MetadataKind> = {
+export type ClipMetadataEdit = {
   setId: string;
   clip: EditorClipRef;
-  kind: K;
-  /** The kind's whole new value */
-  value: MetadataValue<K>;
+  /** The kinds it changes, each's whole new value */
+  values: MetadataChange;
   /** The history's text after the clip's name ("move footL") */
   label: string;
-  /** The value before the gesture, when the edit ends one that showed itself meanwhile (the
-   * timeline's `onChange` with `last`); without it the value shown before this call */
-  prev?: MetadataValue<K>;
   /** Merges the ticks of one drag (a field's) into one entry: the edited field */
   coalesceKey?: string;
 };
 
 /**
- * Sets a kind of a clip's metadata in a clip set, in the draft, recorded for undo (one entry, or the
- * ticks with one `coalesceKey` merged), then tells the view.
+ * Sets kinds of a clip's metadata in a clip set, in the draft, recorded for undo as one entry (or
+ * the ticks with one `coalesceKey` merged), then tells the view. Nothing changed records nothing.
  * @returns whether it was written: false for a set that doesn't name the clip, or before the view's
  * registration
  */
-export const editClipMetadata = <K extends MetadataKind>(edit: ClipMetadataEdit<K>) => {
-  const { setId, clip, kind, value, label, coalesceKey } = edit;
+export const editClipMetadata = (edit: ClipMetadataEdit) => {
+  const { setId, clip, values, label, coalesceKey } = edit;
   const shown = getEditedMetadata(setId, clip);
   if (!shown) return false;
-  const prev = edit.prev ?? shown[kind];
-  if (!writeValue(setId, clip, kind, value)) return false;
-  if (!isSameMetadataValue(kind, prev, value)) {
+  const kinds = listKinds(values).filter(
+    (kind) => !isSameMetadataValue(kind, shown[kind], values[kind])
+  );
+  const prev: MetadataChange = {};
+  const next: MetadataChange = {};
+  for (const kind of kinds) {
+    (prev as Record<string, MetadataValue>)[kind] = shown[kind];
+    (next as Record<string, MetadataValue>)[kind] = values[kind] as MetadataValue;
+  }
+  if (!writeValues(setId, clip, next)) return false;
+  if (kinds.length) {
     const payload: SetMetadataPayload = {
       setId,
       clip: { importId: clip.importId, name: clip.name },
-      kind,
       prev,
-      next: value,
+      next,
     };
     const text = `${clip.name}: ${label}`;
     if (coalesceKey === undefined) _recordUndoRedoAction(UNDO_SET_METADATA, text, payload);
@@ -139,7 +146,7 @@ export const editClipMetadata = <K extends MetadataKind>(edit: ClipMetadataEdit<
         UNDO_SET_METADATA,
         text,
         payload,
-        `${setId}/${getClipKey(clip)}/${kind}/${coalesceKey}`
+        `${setId}/${getClipKey(clip)}/${coalesceKey}`
       );
     }
   }
@@ -148,8 +155,8 @@ export const editClipMetadata = <K extends MetadataKind>(edit: ClipMetadataEdit<
 };
 
 /** Applies an undo entry's value: a gone set or clip throws, so the history's pointer stays */
-const applyRecorded = ({ setId, clip, kind }: SetMetadataPayload, value: MetadataValue) => {
-  if (!writeValue(setId, clip, kind, value)) {
+const applyRecorded = ({ setId, clip }: SetMetadataPayload, values: MetadataChange) => {
+  if (!writeValues(setId, clip, values)) {
     throw new Error(`"${clip.name}" isn't in the clip set "${setId}" any more`);
   }
   hooks?.onChange(setId, clip, true);

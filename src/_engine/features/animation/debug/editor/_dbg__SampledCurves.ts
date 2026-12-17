@@ -287,3 +287,44 @@ const samplePoses = (
     });
   }
 };
+
+/**
+ * Bones' positions over a clip as the feet's plants heuristic takes them (`_dbg__FootPlants.ts`):
+ * `frames + 1` samples `1 / fps` apart from its start (x, y, z each, in the rig's space; the last
+ * past a clip's end at its end), the clip in place on the rig with its root's ground offset added, as
+ * `findSyncMarkers.ts` samples a GLB's node with its root's motion.
+ */
+export const sampleBonePositions = (
+  rig: AnimationRig,
+  clip: SampledClip,
+  bones: readonly number[],
+  { frames, fps }: { frames: number; fps: number }
+): Float64Array[] => {
+  const boneCount = rig.parents.length;
+  const matrices = new Float32Array(boneCount * MATRIX_FLOATS);
+  const bound = bindClip(readClipBuffer(clip.buffer), clip.clipRig, rig);
+  const acc = createPoseAccumulator();
+  const pose = new Float32Array(boneCount * TRS_FLOATS);
+  const morphWeights = new Float32Array(rig.restWeights.length);
+  const root = [0, 0, 0];
+  const positions = bones.map(() => new Float64Array((frames + 1) * 3));
+  for (let f = 0; f <= frames; f++) {
+    const time = Math.min(f / fps, clip.duration);
+    resetPoseAccumulator(acc, rig);
+    acc.input[POSE_INPUT.TIME] = bound.start + time;
+    acc.input[POSE_INPUT.WEIGHT] = 1;
+    acc.input[POSE_INPUT.IN_PLACE] = 1;
+    accumulateClip(acc, bound);
+    resolvePose(acc, pose, morphWeights);
+    computeRigWorldMatrices(rig.parents, pose, matrices);
+    readRoot(clip.motion, time, root);
+    bones.forEach((bone, b) => {
+      const at = bone * MATRIX_FLOATS;
+      positions[b].set(
+        [matrices[at + 12] + root[0], matrices[at + 13], matrices[at + 14] + root[1]],
+        f * 3
+      );
+    });
+  }
+  return positions;
+};

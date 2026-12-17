@@ -7,7 +7,11 @@
  * (`_dbg__ClipDraft.ts`). A clip set's items have no ids, so a lane's item is its index in the
  * set's list.
  */
-import type { TimelineLane, TimelineRange } from '../../../../ui/data/timeline/TimelineTypes';
+import type {
+  TimelineItem,
+  TimelineLane,
+  TimelineRange,
+} from '../../../../ui/data/timeline/TimelineTypes';
 import type { AnimationRig } from '../../AnimationTypes';
 import type { ClipNotify } from '../../AnimationNotifies';
 import type {
@@ -54,7 +58,7 @@ export type EditorFoot = {
 /** The lanes' ids */
 export const MARKERS_LANE = 'markers';
 export const NOTIFIES_LANE = 'notifies';
-const CONTACTS_LANE = 'contacts:';
+export const CONTACTS_LANE = 'contacts:';
 
 /** A lane's item that the playhead may pass: a point's time, a span's start */
 export type PassableItem = { lane: string; item: string; time: number };
@@ -176,18 +180,22 @@ const findToes = (rig: AnimationRig, roles: BoneRoleMap | undefined, bone: numbe
 };
 
 /**
- * The feet a clip's curves follow: those its contacts name, in their order, else the rig's
- * `LEFT_FOOT` and `RIGHT_FOOT` roles; each once (by bone), the ones the model lacks too (no bone),
- * with their toes.
+ * The feet a clip's curves follow: those its contacts name, in their order, else (or, editing,
+ * then) the rig's `LEFT_FOOT` and `RIGHT_FOOT` roles; each once (by bone), the ones the model lacks
+ * too (no bone), with their toes.
  */
 export const getEditorFeet = (
   rig: AnimationRig,
   roles: BoneRoleMap | undefined,
-  metadata: ClipMetadata | null
+  metadata: ClipMetadata | null,
+  /** Both feet's roles too, after the contacts' feet (an editor's lanes for new contacts) */
+  isEditing = false
 ): EditorFoot[] => {
-  const names = metadata?.contacts.length
-    ? metadata.contacts.map(({ foot }) => foot)
-    : ['LEFT_FOOT', 'RIGHT_FOOT'].filter((role) => roles?.[role as keyof BoneRoleMap]);
+  const footRoles = ['LEFT_FOOT', 'RIGHT_FOOT'].filter(
+    (role) => roles?.[role as keyof BoneRoleMap]
+  );
+  const contactFeet = metadata?.contacts.map(({ foot }) => foot) ?? [];
+  const names = contactFeet.length && !isEditing ? contactFeet : [...contactFeet, ...footRoles];
   const feet: EditorFoot[] = [];
   for (const foot of names) {
     if (feet.some((known) => known.foot === foot)) continue;
@@ -205,49 +213,92 @@ export const getEditorFeet = (
 /** A foot's contacts' lane id. */
 export const getContactsLaneId = (foot: string) => `${CONTACTS_LANE}${foot}`;
 
+/** A notify as its lane shows it: its name, and its bone after an `@` (`footL @LEFT_FOOT`). */
+export const formatNotifyLabel = ({ name, bone }: Pick<ClipNotify, 'name' | 'bone'>) =>
+  bone ? `${name} @${bone}` : name;
+
+/** A lane's item with the fields of the metadata the timeline keeps beside its own. */
+export type MetadataLaneItem = TimelineItem & {
+  /** A notify's */
+  minWeight?: number;
+};
+
+/** How an editor's lanes are made: editable, each kind's even without items. */
+export type LaneEditing = {
+  /** The clip loops: a contact may run over its end */
+  isLoop: boolean;
+  /** The ids of a lane's items, by the lane's id and the items' values in the lane's order */
+  getIds: (laneId: string, values: readonly object[]) => string[];
+};
+
+/** A lane's ids: the caller's, else each item's index in the set's list */
+const getLaneIds = (editing: LaneEditing | undefined, laneId: string, values: readonly object[]) =>
+  editing ? editing.getIds(laneId, values) : values.map((_, i) => String(i));
+
 /**
  * The timeline's lanes for a clip's metadata: the markers, the notifies (a bone after the name) and
- * a lane of contacts per foot; none for a kind the set doesn't hold.
+ * a lane of contacts per foot; none for a kind the set doesn't hold, unless `editing`: then every
+ * kind's, editable (the markers' and notifies' named, the contacts spans, across a loop's end).
  */
 export const getMetadataLanes = (
   metadata: ClipMetadata | null,
-  feet: readonly EditorFoot[]
+  feet: readonly EditorFoot[],
+  editing?: LaneEditing
 ): TimelineLane[] => {
   if (!metadata) return [];
   const lanes: TimelineLane[] = [];
-  if (metadata.markers.length) {
+  if (metadata.markers.length || editing) {
+    const ids = getLaneIds(editing, MARKERS_LANE, metadata.markers);
     lanes.push({
       id: MARKERS_LANE,
       label: 'Markers',
       shape: 'diamond',
       color: 'var(--aek-chart-1)',
-      items: metadata.markers.map(({ name, time }, i) => ({ id: String(i), time, label: name })),
+      items: metadata.markers.map(({ name, time }, i) => ({ id: ids[i], time, label: name })),
+      ...(editing && { editable: true, named: true }),
     });
   }
-  if (metadata.notifies.length) {
+  if (metadata.notifies.length || editing) {
+    const ids = getLaneIds(editing, NOTIFIES_LANE, metadata.notifies);
     lanes.push({
       id: NOTIFIES_LANE,
       label: 'Notifies',
       shape: 'circle',
       color: 'var(--aek-chart-2)',
-      items: metadata.notifies.map(({ name, time, bone }, i) => ({
-        id: String(i),
-        time,
-        label: bone ? `${name} @${bone}` : name,
-      })),
+      items: metadata.notifies.map(
+        (notify, i): MetadataLaneItem => ({
+          id: ids[i],
+          time: notify.time,
+          label: formatNotifyLabel(notify),
+          ...(notify.minWeight !== undefined && { minWeight: notify.minWeight }),
+        })
+      ),
+      ...(editing && { editable: true, named: true }),
     });
   }
   for (const { foot, name } of feet) {
-    const items = metadata.contacts.flatMap((contact, i) =>
-      contact.foot === foot ? [{ id: String(i), time: contact.start, end: contact.end }] : []
+    const contacts = metadata.contacts.flatMap((contact, i) =>
+      contact.foot === foot ? [{ contact, i }] : []
     );
-    if (!items.length) continue;
+    if (!contacts.length && !editing) continue;
+    const laneId = getContactsLaneId(foot);
+    const ids = editing
+      ? editing.getIds(
+          laneId,
+          contacts.map(({ contact }) => contact)
+        )
+      : contacts.map(({ i }) => String(i));
     lanes.push({
-      id: getContactsLaneId(foot),
+      id: laneId,
       label: `Contacts: ${name}`,
       shape: 'square',
       color: 'var(--aek-chart-3)',
-      items,
+      items: contacts.map(({ contact }, k) => ({
+        id: ids[k],
+        time: contact.start,
+        end: contact.end,
+      })),
+      ...(editing && { editable: true, adds: 'span' as const, wraps: editing.isLoop }),
     });
   }
   return lanes;

@@ -1,13 +1,9 @@
 import { Document, Logger, type Node } from '@gltf-transform/core';
 import { describe, expect, it } from 'vitest';
-import {
-  FOOT_ROLES,
-  findFootContacts,
-  findFootPlants,
-  findSyncMarkers,
-  toFootContacts,
-  toFootNotifies,
-} from './findSyncMarkers';
+import { findSyncMarkers } from './findSyncMarkers';
+
+// The GLB's sampling and the heuristic through it; the heuristic's own cases are
+// src/_engine/features/animation/debug/editor/_dbg__FootPlants.test.ts'
 
 const KEY_RATE = 30;
 
@@ -142,53 +138,6 @@ describe('findSyncMarkers', () => {
       { name: 'footL', start: 0.7, end: 1 },
     ]);
     expect(idle.markers).toEqual([]);
-  });
-
-  it('a contact shorter than 2 frames is none', () => {
-    const heights = Float64Array.of(0.1, 0, 0.1, 0.1, 0, 0, 0.1);
-    const speeds = Float64Array.of(2, 0, 2, 2, 0, 0, 2);
-    const ground = Float64Array.from({ length: 14 }, (_, i) => (i % 2 ? 0 : i * 0.1));
-    expect(findFootPlants({ heights, speeds, ground, travel: [0, 0] }, false)).toEqual([4]);
-  });
-
-  it("a contact near where the foot's last one ended isn't a step (a heel then toe)", () => {
-    const heights = Float64Array.of(0, 0, 0.1, 0, 0, 0.1, 0.1, 0, 0);
-    const speeds = Float64Array.of(0, 0, 0.5, 0, 0, 2, 2, 0, 0);
-    // x: still at 0 through the brief lift, then a metre on
-    const xs = [0, 0, 0.02, 0.02, 0.02, 0.5, 0.8, 1, 1];
-    const ground = Float64Array.from(xs.flatMap((x) => [x, 0]));
-    expect(findFootPlants({ heights, speeds, ground, travel: [0, 0] }, false)).toEqual([0, 7]);
-    // Its contacts: the toe's joined to the heel's, within the gap; past it, one of its own
-    const track = { heights, speeds, ground, travel: [0, 0] as [number, number] };
-    expect(findFootContacts(track, false, 6)).toEqual([
-      [0, 4],
-      [7, 8],
-    ]);
-    expect(findFootContacts(track, false, 1)).toEqual([
-      [0, 1],
-      [3, 4],
-      [7, 8],
-    ]);
-  });
-
-  it("the plants as notifies, each at its foot's bone", () => {
-    const markers = [
-      { name: 'footL', time: 0.1 },
-      { name: 'footR', time: 0.6 },
-    ];
-    expect(toFootNotifies(markers, { footL: 'foot_l', footR: 'foot_r' })).toEqual([
-      { name: 'footL', time: 0.1, bone: 'foot_l' },
-      { name: 'footR', time: 0.6, bone: 'foot_r' },
-    ]);
-    // --roles: any rig with a role map
-    expect(toFootNotifies(markers, FOOT_ROLES).map(({ bone }) => bone)).toEqual([
-      'LEFT_FOOT',
-      'RIGHT_FOOT',
-    ]);
-    // --contacts --roles
-    expect(toFootContacts([{ name: 'footR', start: 0.6, end: 0.1 }], FOOT_ROLES)).toEqual([
-      { foot: 'RIGHT_FOOT', start: 0.6, end: 0.1 },
-    ]);
   });
 
   it('a foot the file lacks is an error', () => {

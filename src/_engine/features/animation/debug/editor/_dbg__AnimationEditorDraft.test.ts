@@ -81,20 +81,20 @@ beforeEach(() => {
 });
 
 describe("the editor's metadata edits", () => {
-  test('an edit goes into the draft, one undo entry with the whole value before and after', () => {
+  test('an edit goes into the draft, one undo entry with the kinds it changed before and after', () => {
     const moved = [{ name: 'footL', time: 0.1 }, FILE_MARKERS[1]];
     expect(
       editClipMetadata({
         setId: 'loco',
         clip: WALK,
-        kind: 'markers',
-        value: moved,
+        values: { markers: moved, speed: 1.2 },
         label: 'move footL',
       })
     ).toBe(true);
     expect(drafts).toEqual({ loco: { 'moves/Walk': { markers: moved } } });
     expect(hasClipDraft('loco', WALK)).toBe(true);
     expect(getEditedMetadata('loco', WALK)!.markers).toBe(moved);
+    // The speed it gave is the file's: not a change
     expect(m.recorded).toEqual([
       {
         type: UNDO_SET_METADATA,
@@ -102,9 +102,8 @@ describe("the editor's metadata edits", () => {
         payload: {
           setId: 'loco',
           clip: WALK,
-          kind: 'markers',
-          prev: FILE_MARKERS,
-          next: moved,
+          prev: { markers: FILE_MARKERS },
+          next: { markers: moved },
         },
       },
     ]);
@@ -118,34 +117,35 @@ describe("the editor's metadata edits", () => {
     expect(drafts).toEqual({ loco: { 'moves/Walk': { markers: moved } } });
   });
 
-  test("a gesture's value before it, a field's drag merged, the same value not recorded", () => {
-    // The timeline shows its drag itself: the last step gives the value from before it
+  test('several kinds in one entry; a drag merged; nothing changed, nothing recorded', () => {
     editClipMetadata({
       setId: 'loco',
       clip: WALK,
-      kind: 'speed',
-      value: 1.5,
-      prev: 1.2,
-      label: 'speed',
+      values: { markers: [], notifies: [{ name: 'step', time: 0 }] },
+      label: 'find the plants',
     });
-    expect((m.recorded[0].payload as { prev: number }).prev).toBe(1.2);
-    for (const value of [1.6, 1.7]) {
+    expect(m.recorded[0].payload).toMatchObject({
+      prev: { markers: FILE_MARKERS, notifies: [] },
+      next: { markers: [], notifies: [{ name: 'step', time: 0 }] },
+    });
+    undo();
+    expect(drafts).toEqual({});
+    for (const speed of [1.5, 1.6, 1.7]) {
       editClipMetadata({
         setId: 'loco',
         clip: WALK,
-        kind: 'speed',
-        value,
+        values: { speed },
         label: 'speed',
         coalesceKey: 'speed',
       });
     }
     expect(m.recorded).toHaveLength(2);
-    expect(m.recorded[1].payload).toMatchObject({ prev: 1.5, next: 1.7 });
-    expect(m.recorded[1].coalesceKey).toBe('loco/moves/Walk/speed/speed');
-    editClipMetadata({ setId: 'loco', clip: WALK, kind: 'speed', value: 1.7, label: 'speed' });
+    expect(m.recorded[1].payload).toMatchObject({ prev: { speed: 1.2 }, next: { speed: 1.7 } });
+    expect(m.recorded[1].coalesceKey).toBe('loco/moves/Walk/speed');
+    editClipMetadata({ setId: 'loco', clip: WALK, values: { speed: 1.7 }, label: 'speed' });
     expect(m.recorded).toHaveLength(2);
     // Taken away: null
-    editClipMetadata({ setId: 'loco', clip: WALK, kind: 'speed', value: null, label: 'no speed' });
+    editClipMetadata({ setId: 'loco', clip: WALK, values: { speed: null }, label: 'no speed' });
     expect(drafts.loco['moves/Walk']).toEqual({ speed: null });
     expect(getEditedMetadata('loco', WALK)!.speed).toBe(null);
   });
@@ -158,20 +158,15 @@ describe("the editor's metadata edits", () => {
       contacts: [],
       speed: null,
     });
-    expect(
-      editClipMetadata({ setId: 'loco', clip: idle, kind: 'speed', value: 0, label: 's' })
-    ).toBe(true);
+    const edit = (setId: string, clip: typeof idle) =>
+      editClipMetadata({ setId, clip, values: { speed: 1 }, label: 's' });
+    expect(edit('loco', idle)).toBe(true);
     // A bare name in a set without an import is the clip's own import's
-    const wave = { importId: 'hero', name: 'Wave' };
-    expect(getEditedMetadata('own', wave)).not.toBe(null);
+    expect(getEditedMetadata('own', { importId: 'hero', name: 'Wave' })).not.toBe(null);
     const run = { importId: 'moves', name: 'Run' };
     expect(getEditedMetadata('loco', run)).toBe(null);
-    expect(
-      editClipMetadata({ setId: 'loco', clip: run, kind: 'speed', value: 1, label: 's' })
-    ).toBe(false);
-    expect(
-      editClipMetadata({ setId: 'gone', clip: WALK, kind: 'speed', value: 1, label: 's' })
-    ).toBe(false);
+    expect(edit('loco', run)).toBe(false);
+    expect(edit('gone', WALK)).toBe(false);
     expect(m.recorded).toHaveLength(1);
   });
 
@@ -180,9 +175,8 @@ describe("the editor's metadata edits", () => {
       m.handlers.get(UNDO_SET_METADATA)!.undo({
         setId: 'loco',
         clip: { importId: 'moves', name: 'Run' },
-        kind: 'speed',
-        prev: 1,
-        next: 2,
+        prev: { speed: 1 },
+        next: { speed: 2 },
       })
     ).toThrow(/isn't in the clip set "loco"/);
   });

@@ -45,8 +45,8 @@ export const EMPTY_METADATA: MetadataValues = {
   speed: null,
 };
 
-/** An item's fields in a fixed order, without the ones left out, for comparing */
-const toCanonical = (item: object) =>
+/** An item's fields in a fixed order, without the ones left out: equal items, equal texts. */
+export const toCanonicalItem = (item: object) =>
   JSON.stringify(
     Object.keys(item)
       .filter((key) => (item as Record<string, unknown>)[key] !== undefined)
@@ -60,7 +60,7 @@ const toCanonicalList = (items: readonly object[]) =>
   items
     .map((item) => {
       const { time, start } = item as { time?: number; start?: number };
-      return { at: time ?? start ?? 0, text: toCanonical(item) };
+      return { at: time ?? start ?? 0, text: toCanonicalItem(item) };
     })
     .sort((a, b) => a.at - b.at || (a.text < b.text ? -1 : a.text > b.text ? 1 : 0))
     .map(({ text }) => text)

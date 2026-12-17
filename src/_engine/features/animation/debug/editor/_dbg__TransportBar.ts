@@ -20,7 +20,12 @@ import { createButtonGroup } from '../../../../ui/components/ButtonGroup';
 import { createTimeline } from '../../../../ui/data/timeline/Timeline';
 import { createSelectField } from '../../../../ui/forms/SelectField';
 import { createSlider } from '../../../../ui/forms/Slider';
-import type { TimelineLane } from '../../../../ui/data/timeline/TimelineTypes';
+import type {
+  TimelineItem,
+  TimelineItemRef,
+  TimelineItemsChange,
+  TimelineLane,
+} from '../../../../ui/data/timeline/TimelineTypes';
 import { getSvgIcon } from '../../../../ui/core/icons/SvgIcon';
 import type { DebugKeyListEntry } from '../../../../debug/DefaultDebugKeyBindings';
 import {
@@ -111,6 +116,12 @@ export type TransportBarOpts = {
   onTravelReset: () => void;
   /** The user picked the clip set whose metadata shows. */
   onClipSetChange: (setId: string) => void;
+  /** A clip set's name in its select (one with edits not yet saved marked), default its id. */
+  getClipSetLabel?: (setId: string) => string;
+  /** The user edited an editable lane's items (the timeline's `onChange`). */
+  onLanesChange?: (items: TimelineItem[], change: TimelineItemsChange) => void;
+  /** The user selected a lane's item, or none. */
+  onSelectionChange?: (selected: TimelineItemRef | null) => void;
 };
 
 /** The shown clip's root motion, as the bar shows it. */
@@ -130,13 +141,19 @@ export type TransportBar = {
   showClip: (name: string | null) => void;
   /** Shows the clip's root motion (after `showClip`). */
   showRootMotion: (rootMotion: TransportRootMotion) => void;
-  /** Shows the clip sets holding the clip's metadata and the one picked (none hides the select),
+  /** Shows the clip sets naming the clip and the one picked (none hides the select),
    * and its lanes. */
   showMetadata: (sets: readonly string[], setId: string | null, lanes: TimelineLane[]) => void;
   /** Shows the clip's curves, or hides them (after `showClip`). */
   showCurves: (rows: readonly CurveRow[], isShown: boolean) => void;
   /** Lights a lane's item up: the playhead passed it. */
   flash: (lane: string, item: string) => void;
+  /** The lanes' item selected, or none. */
+  getSelected: () => TimelineItemRef | null;
+  /** Selects a lane's item, or none (no `onSelectionChange`). */
+  setSelected: (selected: TimelineItemRef | null) => void;
+  /** Writes the clip set select's names again (a set's edits saved or made). */
+  refreshClipSets: () => void;
   /** Shows the transport's time and whether it plays (every frame: it writes what changed). */
   update: () => void;
   /** Takes a keydown when it's one of the transport's. */
@@ -150,6 +167,9 @@ export const createTransportBar = ({
   onTravelChange,
   onTravelReset,
   onClipSetChange,
+  getClipSetLabel = (id) => id,
+  onLanesChange,
+  onSelectionChange,
 }: TransportBarOpts): TransportBar => {
   let hasClip = false;
   let canTravel = false;
@@ -269,7 +289,7 @@ export const createTransportBar = ({
   const chart = createClipCurvesChart();
   const clipSetField = createSelectField<string>({
     label: 'Clip set',
-    options: () => clipSets.map((id) => ({ label: id, value: id })),
+    options: () => clipSets.map((id) => ({ label: getClipSetLabel(id), value: id })),
     get: () => clipSet ?? '',
     set: (id) => (clipSet = id),
     onChange: (id) => onClipSetChange(id),
@@ -305,6 +325,8 @@ export const createTransportBar = ({
       if (last) onSettingsChange();
     },
     onViewChange: chart.setView,
+    ...(onLanesChange && { onChange: onLanesChange }),
+    ...(onSelectionChange && { onSelectionChange }),
     class: styles.timeline,
   });
 
@@ -410,6 +432,9 @@ export const createTransportBar = ({
       chart.setTime(transport.getTime());
     },
     flash: (lane, item) => timeline.flash(lane, item),
+    getSelected: () => timeline.getSelected(),
+    setSelected: (selected) => timeline.setSelected(selected),
+    refreshClipSets: () => clipSetField.refresh(),
     update,
     handleKey: (e) => {
       if (!hasClip || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;

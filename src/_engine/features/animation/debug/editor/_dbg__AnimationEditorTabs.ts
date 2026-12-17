@@ -2,7 +2,8 @@
 /**
  * The animation editor's right drawer tabs, built again for every model: **Clips** (the crossfade
  * from the clip shown to a second one, then the model's clips, a list per import they're in, over
- * one search), **Skeleton** (its bones:
+ * one search), **Clip** (the shown clip's metadata: `_dbg__AnimationEditorClipTab.ts`), **Skeleton**
+ * (its bones:
  * `_dbg__AnimationEditorBonesTab.ts`) and **Stage** (the model's material, the turntable, how the
  * root motion shows, the camera).
  */
@@ -21,6 +22,7 @@ import {
   formatClipFigures,
 } from './_dbg__AnimationEditorAssets';
 import { type AnimationEditorBonesCtx, getBonesTab } from './_dbg__AnimationEditorBonesTab';
+import { type AnimationEditorClipCtx, getClipTab } from './_dbg__AnimationEditorClipTab';
 import { DEFAULT_TURNTABLE, type TurntableSettings } from './_dbg__AnimationEditorStage';
 import { DEFAULT_ROOT_MOTION, type RootMotionSettings } from './_dbg__AnimationEditorRootMotion';
 import type { SavedCrossfade } from './_dbg__AnimationEditorStore';
@@ -35,6 +37,8 @@ const TABS_UI_LS_KEY = 'AEK_debugAnimEditorTabsUI';
 export type AnimationEditorTabsCtx = {
   /** The Skeleton tab's. */
   bones: AnimationEditorBonesCtx;
+  /** The Clip tab's. */
+  clip: AnimationEditorClipCtx;
   /** The model's clips by import, none without a model. */
   getGroups: () => EditorClipGroup[];
   /** The key of the clip shown, null at rest. */
@@ -338,6 +342,7 @@ const getStageTab = (ctx: AnimationEditorTabsCtx): AnyDebuggerTabDef => ({
 /** The drawer's tabs, in menu order. */
 export const createAnimationEditorTabs = (ctx: AnimationEditorTabsCtx): AnyDebuggerTabDef[] => [
   getClipsTab(ctx),
+  getClipTab(ctx.clip),
   getBonesTab(ctx.bones),
   getStageTab(ctx),
 ];

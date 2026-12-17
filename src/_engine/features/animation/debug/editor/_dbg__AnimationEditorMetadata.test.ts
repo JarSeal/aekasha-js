@@ -69,6 +69,7 @@ const CLIP: EditorClip = {
   frameRate: 30,
   speed: 1,
   clipSets: ['base', 'tired'],
+  namingSets: ['base', 'tired'],
 };
 const CLIP_SETS: Record<string, ClipSetDef> = {
   base: {
@@ -99,6 +100,7 @@ const STOP: EditorClip = {
   key: 'moves/Stop',
   duration: 1,
   clipSets: ['tired'],
+  namingSets: ['tired'],
 };
 const DATA = { rig: { names: ['root', 'foot_l', 'foot_r', 'toes_l'] } } as unknown as AnimationData;
 const ROLES = { LEFT_FOOT: 'foot_l', RIGHT_FOOT: 'foot_r', LEFT_TOES: 'toes_l' };
@@ -116,6 +118,10 @@ const source = (setId: string | null, isCrossfade = false) => ({
   crossfade: isCrossfade ? { clip: STOP, timing: TIMING } : null,
 });
 const lastRows = (): CurveRow[] => bar.showCurves.mock.lastCall![0];
+type ShownLane = { id: string; editable?: boolean; items: { id: string; time: number }[] };
+const lastLanes = (): ShownLane[] => bar.showMetadata.mock.lastCall![2];
+const laneOf = (id: string) => lastLanes().find((lane) => lane.id === id)!;
+const EVERY_LANE = ['markers', 'notifies', 'contacts:LEFT_FOOT', 'contacts:RIGHT_FOOT'];
 
 describe("the editor's metadata", () => {
   test('the set holding most of the clip, its lanes, the root and the feet it names', () => {
@@ -124,12 +130,18 @@ describe("the editor's metadata", () => {
     expect(metadata.getSetId()).toBe('base');
     const [sets, setId, lanes] = bar.showMetadata.mock.lastCall!;
     expect([sets, setId]).toEqual([['base', 'tired'], 'base']);
-    expect(lanes.map(({ id }: { id: string }) => id)).toEqual(['markers', 'contacts:LEFT_FOOT']);
-    // Only the foot its contacts name, sampled with the root's curves
-    expect(sampled[0].feet.map(({ bone, toes }) => [bone, toes])).toEqual([[1, 3]]);
+    // One clip's: every kind's lane, editable, a contacts lane per foot role too
+    expect(lanes.map(({ id }: ShownLane) => id)).toEqual(EVERY_LANE);
+    expect(lanes.every(({ editable }: ShownLane) => editable)).toBe(true);
+    expect(metadata.getEditing()).toMatchObject({ setId: 'base', clip: CLIP });
+    // The foot its contacts name, then the other's role, sampled with the root's curves
+    expect(sampled[0].feet.map(({ bone, toes }) => [bone, toes])).toEqual([
+      [1, 3],
+      [2, -1],
+    ]);
     expect(sampled[0].clips.map(({ motion }) => motion)).toEqual([MOTION]);
     expect(sampled[0].duration).toBe(2);
-    expect(lastRows().map(({ id }) => id)).toEqual(['root', 'foot:LEFT_FOOT']);
+    expect(lastRows().map(({ id }) => id)).toEqual(['root', 'foot:LEFT_FOOT', 'foot:RIGHT_FOOT']);
     expect(lastRows()[1].bands).toEqual([{ start: 1.5, end: 0.25 }]);
     expect(lastRows()[1].duration).toBe(2);
     expect(bar.showCurves.mock.lastCall![1]).toBe(true);
@@ -140,9 +152,8 @@ describe("the editor's metadata", () => {
     isWalkStill = true;
     metadata.show(source('tired'));
     expect(metadata.getSetId()).toBe('tired');
-    expect(bar.showMetadata.mock.lastCall![2].map(({ id }: { id: string }) => id)).toEqual([
-      'notifies',
-    ]);
+    expect(lastLanes().map(({ id }) => id)).toEqual(EVERY_LANE);
+    expect(laneOf('notifies').items.map(({ time }) => time)).toEqual([1]);
     // Without contacts the rig's feet by role
     expect(sampled[0].feet.map(({ bone }) => bone)).toEqual([1, 2]);
     expect(lastRows().map(({ id }) => id)).toEqual(['foot:LEFT_FOOT', 'foot:RIGHT_FOOT']);
@@ -157,13 +168,15 @@ describe("the editor's metadata", () => {
     metadata.show(source(null));
     expect(bar.showCurves.mock.lastCall![1]).toBe(false);
     const range = { start: 0, end: 2 };
+    const marker = laneOf('markers').items[0].id;
+    const contact = laneOf('contacts:LEFT_FOOT').items[0].id;
     metadata.flashPassed(0.4, 0.6, 0, range);
-    expect(bar.flash.mock.calls).toEqual([['markers', '0']]);
+    expect(bar.flash.mock.calls).toEqual([['markers', marker]]);
     // Round the loop's end: the contact's start, then the marker
     metadata.flashPassed(1.4, 0.6, 1, range);
     expect(bar.flash.mock.calls.slice(1)).toEqual([
-      ['markers', '0'],
-      ['contacts:LEFT_FOOT', '0'],
+      ['markers', marker],
+      ['contacts:LEFT_FOOT', contact],
     ]);
     metadata.setCurvesShown(true);
     expect(bar.showCurves.mock.lastCall).toEqual([lastRows(), true]);
@@ -213,14 +226,13 @@ describe("the editor's metadata", () => {
     metadata.refresh();
     expect(sampled).toHaveLength(1);
     expect(metadata.getSetId()).toBe('base');
-    const contacts = bar.showMetadata.mock.lastCall![2][1];
-    expect(contacts.items).toEqual([{ id: '0', time: 1.25, end: 0.5 }]);
+    expect(laneOf('contacts:LEFT_FOOT').items).toMatchObject([{ time: 1.25, end: 0.5 }]);
     expect(lastRows()[1].bands).toEqual([{ start: 1.25, end: 0.5 }]);
-    // A contact of another foot: its curves are sampled
-    drafts.base['moves/Walk'].contacts = [{ foot: 'RIGHT_FOOT', start: 0, end: 1 }];
+    // A contact of a foot by its bone: the feet change, so the curves are sampled again
+    drafts.base['moves/Walk'].contacts = [{ foot: 'foot_r', start: 0, end: 1 }];
     metadata.refresh();
     expect(sampled).toHaveLength(2);
-    expect(lastRows().map(({ id }) => id)).toEqual(['root', 'foot:RIGHT_FOOT']);
+    expect(lastRows().map(({ id }) => id)).toEqual(['root', 'foot:foot_r', 'foot:LEFT_FOOT']);
     // Nothing shown: nothing to read
     metadata.show(null);
     metadata.refresh();

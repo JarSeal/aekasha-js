@@ -47,6 +47,8 @@ export type EditorClip = EditorClipRef & {
   speed: number;
   /** The clip sets that hold metadata of it (markers, notifies, a speed, contacts) */
   clipSets: string[];
+  /** The clip sets naming it, with metadata or not: those the editor edits its metadata in */
+  namingSets: string[];
 };
 
 /** The clips of one import: the model's own, or a library's. */
@@ -120,28 +122,30 @@ export const getModelRig = (data: AnimationEditorData, importId: string) =>
 
 export const getClipKey = ({ importId, name }: EditorClipRef) => `${importId}/${name}`;
 
-/** The clip sets with metadata, by the clip's key. A set's bare clip names are its `importId`'s,
- * without one the model's own. */
-const getMetadataSets = (data: AnimationEditorData, modelId: string) => {
-  const byClip = new Map<string, Set<string>>();
+/** The clip sets naming each clip, and those holding metadata of it, by the clip's key. A set's
+ * bare clip names are its `importId`'s, without one the model's own. */
+const getClipSetsByClip = (data: AnimationEditorData, modelId: string) => {
+  const naming = new Map<string, Set<string>>();
+  const holding = new Map<string, Set<string>>();
+  const addTo = (map: Map<string, Set<string>>, key: string, setId: string) =>
+    map.set(key, (map.get(key) ?? new Set()).add(setId));
   for (const [setId, set] of Object.entries(data.clipSets ?? {})) {
     const add = (def: ClipDef) => {
+      const clip = typeof def === 'object' && 'clip' in def ? def.clip : def;
+      const key = getClipKey(
+        typeof clip === 'string' ? { importId: set.importId ?? modelId, name: clip } : clip
+      );
+      addTo(naming, key, setId);
       if (typeof def === 'string' || !('clip' in def)) return;
       if (!def.markers && !def.notifies && def.speed === undefined && !def.contacts) return;
-      const key = getClipKey(
-        typeof def.clip === 'string'
-          ? { importId: set.importId ?? modelId, name: def.clip }
-          : def.clip
-      );
-      const ids = byClip.get(key) ?? new Set();
-      byClip.set(key, ids.add(setId));
+      addTo(holding, key, setId);
     };
     for (const slot of Object.values(set.clips)) {
       if (typeof slot === 'object' && 'variants' in slot) slot.variants.forEach((v) => add(v.clip));
       else add(slot);
     }
   }
-  return byClip;
+  return { naming, holding };
 };
 
 /** A model's clips by import: its own first, then each library's that fits its rig. An import
@@ -149,7 +153,7 @@ const getMetadataSets = (data: AnimationEditorData, modelId: string) => {
 export const getClipGroups = (data: AnimationEditorData, modelId: string): EditorClipGroup[] => {
   const model = data.importedAssets?.[modelId];
   if (!model?.__animation) return [];
-  const metadataSets = getMetadataSets(data, modelId);
+  const { naming, holding } = getClipSetsByClip(data, modelId);
   const libraries = getClipLibraries(data).filter(
     (library) => library !== model && isFitting(library, model)
   );
@@ -167,7 +171,8 @@ export const getClipGroups = (data: AnimationEditorData, modelId: string): Edito
           duration,
           frameRate,
           speed: rootMotion?.speed ?? 0,
-          clipSets: [...(metadataSets.get(key) ?? [])],
+          clipSets: [...(holding.get(key) ?? [])],
+          namingSets: [...(naming.get(key) ?? [])],
         };
       }),
     }));

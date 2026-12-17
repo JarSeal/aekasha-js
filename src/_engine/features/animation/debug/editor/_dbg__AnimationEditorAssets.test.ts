@@ -140,6 +140,15 @@ describe("a model's clips", () => {
     });
     // Without an importId a set's clips are the model's own
     expect(sets('horse')).toEqual({ 'horse/Gallop': ['own'] });
+    // Those naming them, with metadata or not: where the editor edits it
+    const naming = Object.fromEntries(
+      getClipGroups(RIGS, 'hero').flatMap(({ clips }) => clips.map((c) => [c.key, c.namingSets]))
+    );
+    expect(naming).toEqual({
+      'moves/Walk': ['locomotion', 'bare'],
+      'moves/Run': ['locomotion'],
+      'extras/Wave': ['locomotion'],
+    });
   });
 
   test('a clip is kept over a model switch: the same one, else the first of its name', () => {
@@ -163,6 +172,7 @@ describe("a model's clips", () => {
       duration: 1.3333,
       frameRate: 30,
       clipSets: [],
+      namingSets: [],
     };
     expect(formatClipFigures({ ...clip, speed: 1.011 })).toBe('1.33 s · 1.01 m/s');
     expect(formatClipFigures({ ...clip, speed: 0.001 })).toBe('1.33 s');
