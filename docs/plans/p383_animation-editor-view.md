@@ -824,6 +824,40 @@ animation notes' debugging section, `debug/editors/`; the timeline's Hub pages a
 Phase 2); engine minor, toolkit patch (V9); mark done. No example scene: the editor opens on
 any scene.
 
+1. **The Hub pages.**
+   *Built:* the Animation page's "The animation editor" section (after Debugging: opening it, the
+   models and clips, the timeline and its keys, the skeleton and the item at a socket, the crossfade,
+   editing a clip set, running a graph, from a running scene), with links to it from the sync groups,
+   the humanoid clip sets and the debugging; the debug suite page's Editor views, Keys and Saving
+   your edits (the clip sets are the first global changes); one line each on the Viewports, UI kit
+   and Input pages, which named the material editor as the only editor view.
+2. **The notes and the readme.**
+   *Built:* the editor's own notes held (they came with each section; `socketItem` was missing from
+   the saved state's list). What changed is the text that knew one editor view: the debug notes'
+   key lists, `debug/editors/`' header, the Views section, the root file's map, the readme's Features.
+3. **The bench before and after** (Risks 2).
+   *Measured* (2026-12-17, `animationBench.ts --counts 100 --paths engine,graph`, the `full` workload,
+   WebGPU in Chrome 159 on an AMD RDNA 3 GPU, the debug build; `main` at ca999321 in a worktree of its
+   own and this branch, in the order main, branch, branch, main, then with `--notifies` main, branch;
+   each figure the median of 6 runs, of 3 with `--notifies`, its range after it):
+
+   | Path, 100 characters |                   | `main`              | this branch         |
+   | -------------------- | ----------------- | ------------------- | ------------------- |
+   | `engine`             | allocated a frame | 17 B (12-21)        | 16 B (10-24)        |
+   |                      | a character       | 10.2 µs (9.7-10.8)  | 10.2 µs (9.8-10.7)  |
+   | `graph`              | allocated a frame | 56 B (50-68)        | 57 B (45-71)        |
+   |                      | a character       | 14.4 µs (13.2-16.1) | 13.5 µs (13.4-14.0) |
+   | `engine --notifies`  | allocated a frame | 57 B (50-71)        | 70 B (62-76)        |
+   |                      | a character       | 10.3 µs (10.1-10.9) | 10.3 µs (9.7-10.6)  |
+   | `graph --notifies`   | allocated a frame | 48 B (46-56)        | 49 B (44-74)        |
+   |                      | a character       | 14.0 µs (13.4-14.1) | 13.7 µs (13.5-15.2) |
+
+   The seams cost nothing measurable: the ranges overlap in every row, and no function of theirs is
+   among the sites the sampler names. `engine --notifies` is the one row whose median grew, by 13 B a
+   frame over three runs. Its largest site on both sides, `findSceneRig` (12-17 KB over the 300
+   frames), isn't a cost a frame: a playback's first notify looks its import's rig up, then keeps the
+   bones, and playbacks still tell their first one inside the measured window.
+
 ## Risks
 
 1. **The second world.** Code that reaches for the default world inside the spawn or the debug tools
