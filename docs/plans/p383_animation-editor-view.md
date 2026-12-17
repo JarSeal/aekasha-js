@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
 Blocks: p387_animation-graph-editing.md (the view it adds the editing to), p389_animation-showcase-and-handbook.md (its guides use the editor)
@@ -499,7 +499,7 @@ build on:
 - **Left for Phase 6:** the Hub (the Animation page's editor section, the debug suite page), the
   versions and the changelog.
 
-### Phase 4: Clip metadata, saving, undo
+### Phase 4: Clip metadata, saving, undo — done
 
 1. **The JSON as the source (V9):** the script and its table removed, its tests turned into checks of
    the files, and the mentions updated (`.claude/CLAUDE.md`, the animation notes, `CREDITS.md`, the
@@ -595,6 +595,67 @@ build on:
    metadata that differs is listed, with "Copy to them" (the showcase's base set has to agree with the
    toolkit's; the MPFB copies may differ by a frame or two). A clip in no set yet: "Add to a clip set",
    a slot's name asked for.
+   *Built:* `_dbg__ClipSetSave.ts` (pure): `applyClipSetDrafts(set, drafts)` lays each clip's
+   drafted kinds over every slot and variant naming it (a bare name in a set without `importId`
+   matched by name), each item in the schema's key order (`name`, `time`, `minWeight`, `bone`;
+   `foot`, `start`, `end`) and its times and the speed through `roundMetadataTime`, an empty list or
+   a `null` speed removing the key, a clip left with none its plain reference again;
+   `getClipSetSaveErrors` (`ClipSetAssetSchema`, then for the drafted clips the clip in its import's
+   manifest and every time within its duration + 1 ms, the gather's rule); `getSlotNameError`,
+   `addClipSetSlot`; `getSyncWarnings`; `listMetadataDifferences`. `_dbg__AnimationEditorSave.ts`:
+   the save source `animationEditor.clipSets` ("Clip sets", registered by the view's registration
+   with its drafts, `persist` and data): a `GLOBAL` change per set with drafts, its id the set's,
+   its `path` the file (`__sourcePath`), its summary `Clip: kinds`, unsaveable without a file ("no
+   *.clipSet.json has the id", "its file isn't known"), when the set names none of the drafted
+   clips, or with the first three errors ("…; and n more"); `build` lays the drafts (copied at the
+   collect) over the file as read right before the commit, throws on errors there, and is null when
+   nothing changes; `onSaved` takes the set's drafts out. It's the first `GLOBAL` source, so the Æ
+   menu's "Save scene" saves it from any scene. **Deviation: the sync check is a warning, not a save
+   error.** "A sync group's markers in order" isn't a gather rule, and the runtime's own check
+   (`createSyncMap` over the graphs' sync groups) already fails on 30 of the 351 marked clip / group
+   pairs in today's files (`Jump_Land`, `Slide_Exit`, `LayToIdle`, `Crouch_Exit`, `Crouch_Turn90_L` in
+   both libraries' sets): those clips play unsynced, which is fine. So the Clip tab's "Sync groups"
+   row warns only when the edit makes a group fail that the file's markers passed (or had none of).
+   **The Clip tab** (`_dbg__AnimationEditorClipSets.ts`, the actions over the view's state): "Not
+   saveable" (the change's reason) and "Sync groups" (the warnings) rows, each hidden while empty;
+   **Other clip sets** (hidden unless another set names the clip): the differences by kind, a
+   checkbox per kind and "Copy to them" (`copyClipMetadata`: one undo entry,
+   `animationEditor.copyMetadata`, the sets already holding the values left out, its undo checking
+   every set before it writes). **Deviation: the copy takes only the kinds ticked**, by default
+   those the shown set's draft holds (the tab is built again when they change, so a reset puts them
+   back): copying everything laid the toolkit set's role notifies and contacts over the events
+   example's set, whose notifies name bones on purpose. The MPFB copies aren't listed: their clips
+   are another import's (`mpfbHumanClips`), so another clip key; `humanoidLocomotionClipSets.test.ts`
+   keeps them within two frames. **Add to a clip set** (hidden unless the clip is in no set): the
+   sets with a file, those of the clip's import first; the slot (the clip's name in camel case,
+   `walkFwdLoop`); written at once, not a draft (a new slot isn't metadata): the file read, the slot
+   checked, `writeDevFiles` with its hash, then the gather's reload; the set is first kept as the
+   clip's pick, so the reload shows the clip in it. Checked in the browser (`.cache/look/p383p4s4.mts`,
+   WebGPU): `Walk_Fwd_Loop`'s `footR` moved in `animationShowcaseBase`, its change collected
+   saveable, no reset button and no sync warning; "Copy to them" with Markers ticked drafts
+   `humanoidLocomotion` and `exampleEventsWalker`, the example's notifies keeping their bones, one
+   undo and redo; the save writes the three files, the drafts gone, nothing left to save, the
+   gather's reload; "Add to a clip set" on `Idle_FoldArms_Loop` appends `"idleFoldArmsLoop":
+   "Idle_FoldArms_Loop"` and the reload shows it in the set; every file restored after; no console
+   error. Found there: the dev file server writes `JSON.stringify(json, null, 2)` through Prettier,
+   so a file with small objects inlined by hand (`exampleEventsWalker`'s markers) comes back
+   expanded (every save source does so; a follow-up below). Tests: `_dbg__ClipSetSave.test.ts`,
+   `_dbg__AnimationEditorSave.test.ts` (over stubs of the dev files and the save registry),
+   `_dbg__AnimationEditorClipSets.test.ts`, and the draft's copy in `_dbg__AnimationEditorDraft.test.ts`.
+
+**As built** (what Phases 5-6 build on):
+
+- A clip's metadata is drafted per clip set and clip key (`importId/name`), the whole kind,
+  `AEK_debugAnimEditor`'s `drafts`; `getEditedMetadata(setId, clip)` is the file's with the draft over
+  it, which Phase 5's "drafts of Phase 4 applied live" reads (a graph's clip sets resolved through it).
+- `editClipMetadata({ setId, clip, values, label, coalesceKey? })` takes any kinds in one entry (not
+  the planned `kind, value, prev`): a lane writes only at its gesture's end.
+- Saving is the `GLOBAL` save source `animationEditor.clipSets` through the Æ menu; the view writes no
+  file itself but for "Add to a clip set".
+- The sync check is a warning; the copy to the other sets takes the kinds ticked; the MPFB copies are
+  other clip keys and aren't listed (above).
+- The view (`_dbg__AnimationEditor.ts`) is about 850 lines, its header saying why it isn't split; the
+  Clip tab is `animEditorClip`, after Clips.
 
 ### Phase 5: The graph's parts
 
@@ -646,3 +707,6 @@ any scene.
 
 - Two models side by side on one clip (V11).
 - An onion skin (ghost poses before and after the playhead).
+- The dev file server's JSON writes (`devTools/devFiles/format.ts`: `JSON.stringify(value, null, 2)`
+  through Prettier) expand the small objects a file had inlined by hand (`exampleEventsWalker.clipSet.json`'s
+  markers): every save source's write does. Formatting from the file's own text would keep them.

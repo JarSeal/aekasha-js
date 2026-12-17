@@ -27,6 +27,16 @@ const createCtx = () => {
     getBoneOptions: () => [],
     notify: vi.fn(),
     rebuild: vi.fn(),
+    sets: {
+      getSaveProblem: () => null,
+      getSyncWarnings: () => [],
+      getOtherSetIds: () => [],
+      getDifferences: () => [],
+      getDraftedKinds: () => [],
+      copyToOthers: () => [],
+      getAddTargets: () => [],
+      addToSetAsync: () => Promise.resolve(null),
+    },
   };
   return {
     ctx,

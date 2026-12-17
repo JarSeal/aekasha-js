@@ -61,6 +61,7 @@ import {
 import type { EditorBone } from './_dbg__AnimationEditorBones';
 import { hasClipDraft, registerClipDraftEdits } from './_dbg__AnimationEditorDraft';
 import { createMetadataEdits, type MetadataEdits } from './_dbg__AnimationEditorMetadataEdits';
+import { registerClipSetSaveSource } from './_dbg__AnimationEditorSave';
 import { getClipTabCtx } from './_dbg__AnimationEditorClipTab';
 import { createEditorMetadata, type EditorMetadata } from './_dbg__AnimationEditorMetadata';
 import {
@@ -323,6 +324,19 @@ const setCrossfade = (changes: Partial<SavedCrossfade>, last: boolean) => {
   ui?.drawer.refresh();
 };
 
+/** Makes a clip set the playing clip's pick (before a write whose reload shows it there) */
+const keepClipSet = (setId: string) => {
+  if (!playingClip || !state.modelId) return;
+  const saved = getSavedClip(playingClip);
+  keepTransportSettings(state, state.modelId, getClipKey(playingClip), transport, {
+    isTravelling: saved.isTravelling,
+    clipSet: setId,
+    crossfade: saved.crossfade,
+    isCrossfading: crossfade !== null,
+  });
+  persist();
+};
+
 /** Shows the clip's metadata from another clip set */
 const setClipSet = (setId: string) => {
   showClipMetadata(setId);
@@ -525,6 +539,9 @@ const getDrawerTabs = () =>
       notify: (message, isError) =>
         addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
       rebuild: () => ui?.drawer.rebuild(),
+      getData,
+      getDrafts: () => state.drafts,
+      keepClipSet,
     }),
     getGroups: () => (state.modelId ? getClipGroups(getData(), state.modelId) : []),
     getClipKey: () => state.clip && getClipKey(state.clip),
@@ -781,6 +798,7 @@ export const _registerAnimationEditorView = () => {
     getClipSets: () => getData().clipSets,
     onChange: (setId, clip, isUndo) => void onDraftChange(setId, clip, isUndo),
   });
+  registerClipSetSaveSource({ getDrafts: () => state.drafts, persist, getData });
   setTurntable(state.turntable);
   registerIcon(ICON_ID, ICON);
   registerView({

@@ -29,10 +29,12 @@ vi.mock(import('../../../../debug/_dbg__UndoRedo'), async (importOriginal) => ({
 
 import type { ClipSetDef } from '../../graph/AnimGraphTypes';
 import {
+  copyClipMetadata,
   editClipMetadata,
   getEditedMetadata,
   hasClipDraft,
   registerClipDraftEdits,
+  UNDO_COPY_METADATA,
   UNDO_SET_METADATA,
 } from './_dbg__AnimationEditorDraft';
 import type { ClipDrafts } from './_dbg__ClipDraft';
@@ -55,6 +57,8 @@ const CLIP_SETS: Record<string, ClipSetDef> = {
   },
   // Bare names are the instance's own import's
   own: { clips: { wave: 'Wave' } },
+  // Another set naming the walk: its metadata the clip's too
+  stroll: { importId: 'moves', clips: { stroll: 'Walk' } },
 };
 const WALK = { importId: 'moves', name: 'Walk' };
 
@@ -177,6 +181,43 @@ describe("the editor's metadata edits", () => {
         clip: { importId: 'moves', name: 'Run' },
         prev: { speed: 1 },
         next: { speed: 2 },
+      })
+    ).toThrow(/isn't in the clip set "loco"/);
+  });
+
+  test('a copy into other sets is one entry, the sets that have the values left out', () => {
+    const values = getEditedMetadata('loco', WALK)!;
+    expect(copyClipMetadata(WALK, ['stroll', 'loco', 'own'], values)).toEqual(['stroll']);
+    expect(drafts).toEqual({ stroll: { 'moves/Walk': { markers: FILE_MARKERS, speed: 1.2 } } });
+    expect(m.recorded).toEqual([
+      {
+        type: UNDO_COPY_METADATA,
+        label: 'Walk: copy to stroll',
+        payload: {
+          clip: WALK,
+          sets: [
+            {
+              setId: 'stroll',
+              prev: { markers: [], speed: null },
+              next: { markers: FILE_MARKERS, speed: 1.2 },
+            },
+          ],
+        },
+      },
+    ]);
+    expect(onChange).toHaveBeenLastCalledWith('stroll', WALK, false);
+    const handler = m.handlers.get(UNDO_COPY_METADATA)!;
+    handler.undo(m.recorded[0].payload);
+    expect(drafts).toEqual({});
+    handler.redo(m.recorded[0].payload);
+    expect(getEditedMetadata('stroll', WALK)!.speed).toBe(1.2);
+    // Nothing differs: nothing recorded
+    expect(copyClipMetadata(WALK, ['stroll'], values)).toEqual([]);
+    expect(m.recorded).toHaveLength(1);
+    expect(() =>
+      handler.undo({
+        clip: { importId: 'moves', name: 'Run' },
+        sets: [{ setId: 'loco', prev: {}, next: {} }],
       })
     ).toThrow(/isn't in the clip set "loco"/);
   });

@@ -30,6 +30,8 @@ export type AnimationEditorData = {
   characters?: Record<string, CharacterData>;
   clipSets?: Record<string, ClipSetDef>;
   rigs?: Record<string, SceneRigDef>;
+  /** The graphs: their sync groups, which a clip's markers make a map for */
+  animGraphs?: Record<string, { syncGroups?: Record<string, { markers: readonly string[] }> }>;
 };
 
 /** A clip by the import it's in: a model's own or a library's. */
