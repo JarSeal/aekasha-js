@@ -23,7 +23,7 @@ import {
   type ViewCameraStore,
 } from '../_dbg__ViewCamera';
 import type { EditorDrawerState } from '../_dbg__EditorDrawer';
-import type { MaterialSelectorState } from './_dbg__MaterialEditorSelector';
+import type { EditorSelectorState } from '../_dbg__EditorSelector';
 import { SETUP_INPUTS } from './_dbg__MaterialEditorParams';
 import {
   DEFAULT_MATERIAL_EDITOR_SETTINGS,
@@ -41,7 +41,7 @@ export const MATERIAL_EDITOR_TABS_UI_LS_KEY = 'AEK_debugMatEditorTabsUI';
  * the view camera's own, in 'AEK_debugViewCams'). */
 export type MaterialEditorUIState = {
   selectedMaterialId: string | null;
-  selector: Partial<MaterialSelectorState>;
+  selector: Partial<EditorSelectorState>;
   drawer: Partial<EditorDrawerState>;
 };
 

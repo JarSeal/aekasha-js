@@ -30,6 +30,8 @@ export type ImportPhysicsSpawn = {
   appIdPrefix: string | undefined;
   /** The import's id, for warnings. */
   importId: string;
+  /** The world the entities are in. */
+  world: ECSWorld;
 };
 
 /** What `spawnImportedAsset` hands the instancing extension for one node of GPU instances: what
@@ -52,6 +54,8 @@ export type ImportInstancesSpawn = {
   lod?: MeshLodDef;
   /** The cells' entity options, without an `appId` (`id` names them). */
   entityOpts?: CoreEntityOpts;
+  /** The cells' world. */
+  world: ECSWorld;
 };
 
 /** The LOD extension's part of an import (see {@link ImportExtension}). */

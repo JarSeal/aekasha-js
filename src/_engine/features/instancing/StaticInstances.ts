@@ -278,4 +278,5 @@ export const spawnImportedInstances = (spawn: ImportInstancesSpawn): number[] =>
     receiveShadow: spawn.receiveShadow,
     lod: spawn.lod,
     entityOpts: spawn.entityOpts,
+    world: spawn.world,
   }).entityIds.slice();

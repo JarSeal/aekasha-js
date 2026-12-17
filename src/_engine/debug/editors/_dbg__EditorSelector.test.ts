@@ -1,13 +1,13 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { countListeners, dispatchKey, stubKitDomAsync } from '../../../ui/testing/KitDom';
-import { CMP } from '../../../ui/core/CMP';
-import type { CMPHandle } from '../../../ui/core/CMPTypes';
+import { countListeners, dispatchKey, stubKitDomAsync } from '../../ui/testing/KitDom';
+import { CMP } from '../../ui/core/CMP';
+import type { CMPHandle } from '../../ui/core/CMPTypes';
 import {
-  createMaterialSelector,
-  type MaterialSelectorEntry,
-  type MaterialSelectorOpts,
+  createEditorSelector,
+  type EditorSelectorEntry,
+  type EditorSelectorOpts,
   SELECTOR_DEFAULT_HEIGHT,
-} from './_dbg__MaterialEditorSelector';
+} from './_dbg__EditorSelector';
 
 beforeAll(async () => {
   await stubKitDomAsync();
@@ -18,29 +18,30 @@ afterEach(() => {
   for (const parent of parents.splice(0)) parent.remove();
 });
 
-const ENTRIES: MaterialSelectorEntry[] = [
-  { id: 'rock', name: 'Rock', type: 'STANDARDNODEMATERIAL', isTsl: false, swatch: '#777' },
-  { id: 'grid', name: 'Grid', type: 'BASICNODEMATERIAL', isTsl: true, swatch: null },
+const ENTRIES: EditorSelectorEntry[] = [
+  { id: 'rock', name: 'Rock', initials: 'ST', swatch: '#777', badges: [{ label: 'STANDARD' }] },
   {
-    id: 'old',
-    name: 'Old',
-    type: 'STANDARDNODEMATERIAL',
-    isTsl: true,
-    swatch: null,
-    unavailableReason: 'no TSL graph',
+    id: 'grid',
+    name: 'Grid',
+    initials: 'BA',
+    badges: [{ label: 'BASIC' }, { label: 'TSL', tone: 'info' }],
   },
-  { id: 'water', name: 'Water', type: 'PHYSICALNODEMATERIAL', isTsl: false, swatch: null },
+  { id: 'old', name: 'Old', initials: 'ST', unavailableReason: 'no TSL graph' },
+  { id: 'water', name: 'Water', initials: 'PH' },
 ];
 
-const mount = (opts: Partial<MaterialSelectorOpts> = {}) => {
+const TEXTS = { singular: 'material', plural: 'materials', empty: 'No project materials found.' };
+
+const mount = (opts: Partial<EditorSelectorOpts> = {}) => {
   const parent = CMP({});
   document.body.append(parent.elem);
   parents.push(parent);
   const onSelect = vi.fn();
   const onStateChange = vi.fn();
-  const selector = createMaterialSelector({
+  const selector = createEditorSelector({
     parent,
     entries: ENTRIES,
+    texts: TEXTS,
     onSelect,
     getSelectedId: () => null,
     getLoadingId: () => null,
@@ -66,7 +67,7 @@ const press = (target: HTMLElement, key: string) => {
 const getHandle = (elem: HTMLElement) =>
   elem.querySelector<HTMLElement>('[role="separator"]') as HTMLElement;
 
-describe('the material selector on the kit (p806 D10)', () => {
+describe('an editor selector on the kit (p806 D10, p383 V10)', () => {
   it('is a named region of kit-button cards in a toolbar, sorted by name, one tab stop', () => {
     const { selector, cards } = mount();
     const title = selector.elem.querySelector('h3');
@@ -82,6 +83,21 @@ describe('the material selector on the kit (p806 D10)', () => {
     expect(cards()[0].textContent).toContain('grid');
     expect(cards()[0].textContent).toContain('TSL');
     expect(cards()[1].getAttribute('aria-disabled')).toBe('true');
+    // The preview slot: the initials, or the swatch in their place
+    const slots = cards().map((c) => c.firstElementChild as HTMLElement);
+    expect(slots.map((slot) => slot.textContent)).toEqual(['BA', 'ST', '', 'PH']);
+    expect(slots[2].style.background).toBeTruthy();
+  });
+
+  it("takes the editor's words for its subjects", () => {
+    const texts = { singular: 'model', plural: 'models', empty: 'No animated imports found.' };
+    const { selector } = mount({ texts, entries: [], onCreate: vi.fn() });
+    const get = (query: string) => selector.elem.querySelector(query);
+    expect(get('h3')?.textContent).toBe('Models');
+    expect(get('[role="toolbar"]')?.getAttribute('aria-label')).toBe('Models');
+    expect(get('[aria-expanded]')?.getAttribute('aria-label')).toBe('Collapse the models');
+    expect(get('[data-new-card]')?.textContent).toContain('New model');
+    expect(selector.elem.textContent).toContain('No animated imports found.');
   });
 
   it('filters by id and name from its search field, counting the shown cards', () => {
@@ -132,7 +148,7 @@ describe('the material selector on the kit (p806 D10)', () => {
   it('has a “New material” card first with onCreate, shown whatever the filter (p843 D8)', () => {
     const onCreate = vi.fn();
     const { selector, cards } = mount({ onCreate });
-    const newCard = selector.elem.querySelector<HTMLButtonElement>('[data-new-material]')!;
+    const newCard = selector.elem.querySelector<HTMLButtonElement>('[data-new-card]')!;
     const grid = selector.elem.querySelector('[role="toolbar"]')!;
     expect(grid.firstElementChild).toBe(newCard);
     expect(newCard.textContent).toContain('New material');
@@ -156,7 +172,7 @@ describe('the material selector on the kit (p806 D10)', () => {
 
   it('has no “New material” card without onCreate, the tab stop on the shown material', () => {
     const { selector, cards } = mount({ getSelectedId: () => 'rock' });
-    expect(selector.elem.querySelector('[data-new-material]')).toBeNull();
+    expect(selector.elem.querySelector('[data-new-card]')).toBeNull();
     expect(cards()[2].getAttribute('tabindex')).toBe('0');
   });
 

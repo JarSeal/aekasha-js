@@ -653,9 +653,16 @@ const RUNTIME_VIEW_DEBUG_KEY_BINDINGS: DebugKeyListEntry[] = [
   ...RAY_TESTER_HINTS,
 ];
 
-/** The material editor view's keys: no debug camera, prod test button or scene and camera lists
- * there (the view has its own camera, and the switch tools are the Runtime view's). */
-const MATERIAL_EDITOR_VIEW_DEBUG_KEY_BINDINGS: DebugKeyListEntry[] = [
+// p383 V10
+/**
+ * The keys every editor view shares, an engine editor view's list (`ViewDef.debugKeys`) with its
+ * own after them: no debug camera, prod test button or scene and camera lists (the view has its
+ * own camera, and the switch tools are the Runtime view's). Make the list once: a view registered
+ * with another list gets its key map made again.
+ * @internal
+ * @param viewTitle names the view as where the orbit camera's hints work
+ */
+export const createEditorViewDebugKeys = (viewTitle: string): DebugKeyListEntry[] => [
   ...ENGINE_DEBUG_KEY_GROUPS,
   TOGGLE_DRAWER_KEY,
   OPEN_SHORTCUTS_KEY,
@@ -671,14 +678,14 @@ const MATERIAL_EDITOR_VIEW_DEBUG_KEY_BINDINGS: DebugKeyListEntry[] = [
   SAVE_SPECIFIC_KEY,
   SNAPSHOT_KEY,
   PREVENT_RUNTIME_F_KEYS_KEY,
-  ...createOrbitCameraHints('view camera', 'Material editor'),
+  ...createOrbitCameraHints('view camera', viewTitle),
   ...createAxesGizmoHints('view camera', 'Axes gizmo'),
 ];
 
 /** The engine's key list per view id. */
 const VIEW_DEBUG_KEY_BINDINGS: { readonly [viewId: string]: readonly DebugKeyListEntry[] } = {
   [RUNTIME_VIEW_ID]: RUNTIME_VIEW_DEBUG_KEY_BINDINGS,
-  [MATERIAL_EDITOR_VIEW_ID]: MATERIAL_EDITOR_VIEW_DEBUG_KEY_BINDINGS,
+  [MATERIAL_EDITOR_VIEW_ID]: createEditorViewDebugKeys('Material editor'),
 };
 
 const getChordArray = (chord: KeyChord | KeyChord[]) => (Array.isArray(chord) ? chord : [chord]);

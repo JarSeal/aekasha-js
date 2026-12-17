@@ -5,12 +5,13 @@ import type {
   ImportedGeometryInfo,
   ImportSpawnNode,
 } from '../../../kernel/assets/import/ImportTypes';
+import { ECSWorld } from '../../../kernel/ecs/ECS';
 import type { PhysicsEntityProps } from '../PhysicsEntity';
 import { spawnImportedPhysics } from './ImportPhysics';
 
 // The bodies it asks for (each call's entity id is 100 + its order), and the warnings
 const fns = vi.hoisted(() => ({
-  create: vi.fn<(props: PhysicsEntityProps) => Promise<number>>(),
+  create: vi.fn<(props: PhysicsEntityProps, opts?: { world?: ECSWorld }) => Promise<number>>(),
   lwarn: vi.fn(),
 }));
 vi.mock(import('../PhysicsEntity'), () => ({ createPhysicsEntity: fns.create }));
@@ -18,6 +19,9 @@ vi.mock(import('../../../utils/Logger'), async (importOriginal) => ({
   ...(await importOriginal()),
   lwarn: fns.lwarn,
 }));
+
+/** The spawn's world, which every body is asked for in */
+const world = new ECSWorld({ id: 'importPhysicsTest', applyGlobalPlugins: false });
 
 beforeEach(() => {
   fns.create.mockReset();
@@ -70,7 +74,7 @@ const collider = (extra: Record<string, unknown> = {}) => ({
 });
 
 const spawn = (nodes: ImportSpawnNode[]) =>
-  spawnImportedPhysics({ nodes, params: {}, appIdPrefix: 'test', importId: 'test' });
+  spawnImportedPhysics({ nodes, params: {}, appIdPrefix: 'test', importId: 'test', world });
 
 /** Each body asked for: its type, the mesh entity it attaches to and its colliders' x offsets. */
 const getBodies = () =>
@@ -83,6 +87,15 @@ const getBodies = () =>
 const getWarnings = () => fns.lwarn.mock.calls.map(([message]) => String(message));
 
 describe('spawnImportedPhysics groups', () => {
+  // p383 V1
+  test("every body is made in the spawn's world, attached to a mesh or headless", async () => {
+    await spawn([
+      node('crate', body('DYNAMIC'), { entityId: 7 }),
+      node('wall', { ...body('FIXED'), keepMesh: false }),
+    ]);
+    expect(fns.create.mock.calls.map(([, opts]) => opts?.world)).toEqual([world, world]);
+  });
+
   test('a body per node with a rigidType and no index (i030)', async () => {
     const ids = await spawn([
       node('crate', body('DYNAMIC'), { entityId: 1 }),

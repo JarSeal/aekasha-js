@@ -1,6 +1,6 @@
 import { BufferAttribute, Matrix4, Mesh, SkinnedMesh, Vector3 } from 'three/webgpu';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { ECSWorld } from '../../ecs/ECS';
+import { deleteECSWorld, ECSWorld } from '../../ecs/ECS';
 import { ComponentType } from '../../ecs/ECSCoreComponents';
 import { createGeometry } from '../Geometry';
 import { createMaterial } from '../Material';
@@ -19,7 +19,11 @@ vi.mock(import('../../../utils/Logger'), async (importOriginal) => ({
 }));
 
 /** What the recording instancing and physics extensions got */
-const extensionCalls = { spawns: [] as ImportInstancesSpawn[], physicsNodes: [] as string[][] };
+const extensionCalls = {
+  spawns: [] as ImportInstancesSpawn[],
+  physicsNodes: [] as string[][],
+  physicsWorlds: [] as ECSWorld[],
+};
 let areExtensionsRegistered = false;
 
 /** Registers (once: an extension can't be replaced) instancing and physics extensions that record
@@ -35,7 +39,8 @@ const useRecordingExtensions = () => {
     });
     registerImportExtension({
       id: 'physics',
-      spawnPhysics: async ({ nodes }) => {
+      spawnPhysics: async ({ nodes, world: spawnWorld }) => {
+        extensionCalls.physicsWorlds.push(spawnWorld);
         extensionCalls.physicsNodes.push(nodes.map((node) => node.info.nodeName));
         return [];
       },
@@ -44,6 +49,7 @@ const useRecordingExtensions = () => {
   }
   extensionCalls.spawns.length = 0;
   extensionCalls.physicsNodes.length = 0;
+  extensionCalls.physicsWorlds.length = 0;
   return extensionCalls;
 };
 
@@ -293,6 +299,64 @@ describe("spawnImportedAsset's group", () => {
     expect(first).toBeDefined();
     expect(groupEntityId).not.toBe(first);
     expect(fns.lwarn).toHaveBeenCalledWith(expect.stringContaining('generated appIds'));
+  });
+});
+
+// p383 V1: an editor view's preview world
+describe("spawnImportedAsset's world", () => {
+  const PREVIEW = 'spawnTestPreview';
+  afterEach(() => deleteECSWorld(PREVIEW));
+
+  test('every entity is in it, its app ids looked up there, the default world left alone', async () => {
+    const { spawns, physicsNodes, physicsWorlds } = useRecordingExtensions();
+    const manifest = createManifest({
+      body: { merge: 'bodies' },
+      base: { isPhysObj: true, keepMesh: true, rigidType: 'FIXED', colliderType: 'BOX' },
+      rocks: {},
+    });
+    manifest.geometries[2].instances = { matrices: new Float32Array(16) };
+    // The same app ids, taken in the default world
+    await spawnImportedAsset(manifest, { material: 'spawnTestMat' });
+    const entityCount = world.getEntityCount();
+    const preview = new ECSWorld({ id: PREVIEW, applyGlobalPlugins: false });
+    fns.lwarn.mockClear();
+    fns.merge.mockClear();
+
+    const { meshEntityIds } = await spawnImportedAsset(manifest, {
+      material: 'spawnTestMat',
+      world: preview,
+    });
+    expect(world.getEntityCount()).toBe(entityCount);
+    expect(preview.getEntityCount()).toBe(2);
+    expect(meshEntityIds.slice(0, 2)).toEqual(
+      ['body', 'base'].map((node) => preview.getEntityIdByAppId(`spawnTest/${node}`))
+    );
+    expect(fns.lwarn).not.toHaveBeenCalled();
+    expect(fns.merge).toHaveBeenCalledWith(meshEntityIds[0], 'bodies', preview);
+    expect(spawns.map((spawn) => spawn.world)).toEqual([world, preview]);
+    expect(physicsNodes).toHaveLength(2);
+    expect(physicsWorlds).toEqual([world, preview]);
+  });
+
+  test('with group, the group and its pieces are in it', async () => {
+    const preview = new ECSWorld({ id: PREVIEW, applyGlobalPlugins: false });
+    const { meshEntityIds, groupEntityId } = await spawnImportedAsset(
+      createManifest({ body: {}, beak: {} }),
+      {
+        material: 'spawnTestMat',
+        group: true,
+        entityOpts: { doNotAddToScene: true },
+        world: preview,
+      }
+    );
+    expect(world.getEntityCount()).toBe(0);
+    const group = preview.getComponent(groupEntityId!, ComponentType.OBJECT3D)!.value;
+    expect(preview.getEntityIdByAppId('spawnTest')).toBe(groupEntityId);
+    // Out of the root scene: the view puts it in its own
+    expect(group.parent).toBeNull();
+    expect(group.children).toEqual(
+      meshEntityIds.map((id) => preview.getComponent(id, ComponentType.OBJECT3D)!.value)
+    );
   });
 });
 

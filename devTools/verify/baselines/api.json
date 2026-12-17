@@ -90,6 +90,7 @@
     },
     "src/_engine/debug/DefaultDebugKeyBindings.ts": {
       "APP_DEBUG_KEYS_ACTION_MAP_ID": "Variable",
+      "createEditorViewDebugKeys": "Function",
       "DEBUG_KEYS_ACTION_MAP_ID_PREFIX": "Variable",
       "DebugKeyBindingConfig": "TypeAlias",
       "DebugKeyBindingsConfig": "TypeAlias",
@@ -369,6 +370,11 @@
       "writePieces": "Function",
       "writePresentation": "Function",
       "writePresentationTransform": "Function"
+    },
+    "src/_engine/features/animation/AnimationEventSink.ts": {
+      "AnimationEventSink": "TypeAlias",
+      "getAnimationEventSink": "Function",
+      "runWithAnimationEventSink": "Function"
     },
     "src/_engine/features/animation/AnimationFeature.ts": {
       "animation": "Function",
@@ -4033,6 +4039,7 @@
       "getAssetOwners": "Function",
       "getAssetOwnerScope": "Function",
       "getCellOwnerKey": "Function",
+      "getViewOwnerKey": "Function",
       "isSceneOwnerKey": "Function",
       "recordAssetOwner": "Function",
       "releaseAssetOwners": "Function",
@@ -4336,6 +4343,7 @@
       "countReleasedAssets": "Function",
       "releaseCellOwnedAssets": "Function",
       "ReleasedAssets": "TypeAlias",
+      "releaseOwnerKeyAssets": "Function",
       "releaseSceneOwnedAssets": "Function",
       "setSceneImportRelease": "Function"
     },

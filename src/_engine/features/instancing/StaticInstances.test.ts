@@ -251,7 +251,7 @@ describe('createStaticInstances', () => {
 });
 
 describe('spawnImportedInstances', () => {
-  test("an import's instances in 16 m cells named by its id, in the default world", () => {
+  test("an import's instances in 16 m cells named by its id, in the spawn's world", () => {
     saveAssets('siImportGeo', 'siImportMat');
     const matrices = new Float32Array(32);
     new THREE.Matrix4().makeTranslation(1, 0, 1).toArray(matrices, 0);
@@ -263,6 +263,7 @@ describe('spawnImportedInstances', () => {
       matrices,
       colors: new Float32Array([1, 0, 0, 0, 1, 0]),
       castShadow: true,
+      world,
     });
     expect(
       entityIds.map((entityId) => world.getComponent(entityId, ComponentType.APP_ID)?.id)

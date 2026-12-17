@@ -1,6 +1,7 @@
 // Which owners hold each registered asset (geometry, texture, material, import record). An owner
 // key is a scene id (what the scene loaded) or `sceneId#cellKey` (what a streaming cell's content
-// loaded, p353: `getCellOwnerKey`). A registration takes the current owner: the owner scope's
+// loaded, p353: `getCellOwnerKey`), or `view:viewId` (what an editor view loaded for itself, p383:
+// `getViewOwnerKey`). A registration takes the current owner: the owner scope's
 // (`runInAssetOwnerScope`, a streaming cell's content units), else the scene that was loading, or
 // current, when the asset was registered. A cache hit adds the current owner to the asset's
 // (`retagAssetOwner`), so an asset two scenes or cells got is held by both, and SceneAssetRelease.ts
@@ -45,6 +46,15 @@ export const setAssetOwnerScene = (sceneId: string | null) => {
  */
 export const getCellOwnerKey = (sceneId: string, cellKey: number, layer?: string) =>
   layer ? `${sceneId}#${cellKey}/${layer}` : `${sceneId}#${cellKey}`;
+
+// p383 V14
+/**
+ * The owner key of what an editor view loads for itself, `view:<viewId>`: it loads in this scope
+ * (`runInAssetOwnerScope`) and releases it on its exit (`releaseOwnerKeyAssets`), so what the
+ * current scene holds too stays.
+ * @internal
+ */
+export const getViewOwnerKey = (viewId: string) => `view:${viewId}`;
 
 const HASH = 35; // '#'
 

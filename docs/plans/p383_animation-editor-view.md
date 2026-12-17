@@ -137,7 +137,8 @@ spaces, Facts, stances and actions. Editing the graph is p387, and this view is 
   place" are preview settings, kept per model and clip in LocalStorage, never saved into a clip set.
   No new schema fields: a loop mode or a tag nobody reads would be data without a user.
 - **V8. The editor never touches the suspended scene's animation state.** Two small `@internal` seams
-  in shipping code, each a null check when unused (`yarn sbp` measures them):
+  in shipping code, behind `__AEK_DEBUG__`, so they fold out of a production build (`yarn sbp`
+  measures them; Phase 1 section 1 built the first so, not as the null check first planned):
   1. *An event sink:* while set, the evaluation gives clip events, notifies and action events to it
      instead of the channels. The editor sets it around its own evaluation and flashes the timeline
      from it (Phase 1 the seam, with its test).
@@ -182,6 +183,12 @@ scene as it was. No timeline yet: play and pause by the view's own (F7).
    sink (V8.1). A release for an owner key (V14), from `SceneAssetRelease.ts`' existing parts. The
    selector's shell lifted (V10). An `@internal` builder of an editor view's shared debug keys in
    `DefaultDebugKeyBindings.ts`, which the material editor's list then uses.
+   *Built:* `createEditorSelector` (`debug/editors/_dbg__EditorSelector.ts`), `createEditorViewDebugKeys`
+   (make a view's list once: another list makes its key map again), `getViewOwnerKey` and
+   `releaseOwnerKeyAssets`, `runWithAnimationEventSink` (`AnimationEventSink.ts`, debug builds only).
+   For section 2: a spawn still awaiting when its world is deleted makes its entities in the deleted
+   world, so the load token must delete them; call `importAssetAsync` and `spawnImportedAsset` inside
+   `runInAssetOwnerScope(getViewOwnerKey(…), …)`; physics moves the default world's entities only.
 2. **The view and the stage.** `_dbg__AnimationEditor.ts` (the view, its registration, V5),
    `_dbg__AnimationEditorStage.ts` (the private scene, a ground grid in metres, a light rig with a
    shadow, the environment, a turntable, `createViewCamera` with a pose per model, framed from the

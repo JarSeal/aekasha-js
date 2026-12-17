@@ -11,6 +11,7 @@ import {
   onEvent,
 } from '../../kernel/events/EventChannel';
 import type { EventChannel } from '../../kernel/events/EventTypes';
+import { getAnimationEventSink } from './AnimationEventSink';
 import type { ClipNotifyList } from './AnimationTypes';
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the JSDoc's {@link} (TypeDoc resolves a name in scope)
 import type { getBoneWorldMatrix } from './AnimationPlayer';
@@ -149,17 +150,21 @@ export const onAnimationNotify = (listener: (event: Readonly<AnimationNotifyEven
   onEvent(getNotifyChannel(), listener);
 
 /**
- * Whether anything listens to the notifies (the evaluator tests none otherwise).
+ * Whether anything takes the notifies, a sink (`AnimationEventSink.ts`) or a listener (the
+ * evaluator tests none otherwise).
  * @internal
  */
-export const hasAnimationNotifyListeners = () => hasEventListeners(getNotifyChannel());
+export const hasAnimationNotifyListeners = () =>
+  getAnimationEventSink() !== null || hasEventListeners(getNotifyChannel());
 
 /**
- * Tells the listeners of a notify.
+ * Tells the sink, else the listeners, of a notify.
  * @internal
  */
 export const emitAnimationNotify = (event: Readonly<AnimationNotifyEvent>) => {
-  emitEvent(getNotifyChannel(), event);
+  const sink = getAnimationEventSink();
+  if (sink) sink.notify(event);
+  else emitEvent(getNotifyChannel(), event);
 };
 
 /**

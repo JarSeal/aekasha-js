@@ -27,6 +27,7 @@ export const spawnImportedPhysics = async ({
   params,
   appIdPrefix,
   importId,
+  world,
 }: ImportPhysicsSpawn) => {
   const { groups, warnings } = groupImportPhysicsNodes(nodes);
   for (const warning of warnings) lwarn(`spawnImportedAsset: import "${importId}": ${warning}`);
@@ -118,8 +119,9 @@ export const spawnImportedPhysics = async ({
         ? {
             ...params.entityOpts,
             appId: appIdPrefix ? `${appIdPrefix}/${rigid.localName}-phys` : undefined,
+            world,
           }
-        : undefined
+        : { world }
     );
     physicsEntityIds.push(entityId);
   }
