@@ -36,6 +36,7 @@ import {
   getCrossfadeLength,
   readCrossfade,
 } from './_dbg__Crossfade';
+import type { ClipDrafts } from './_dbg__ClipDraft';
 import { hasRootMotion } from './_dbg__RootTravel';
 import { type SampledClip, type SampledCurves, sampleClipCurves } from './_dbg__SampledCurves';
 import { DEFAULT_FRAME_RATE } from './_dbg__Transport';
@@ -49,6 +50,8 @@ export type ClipCurvesSource = {
   /** The clip set picked, null for the default (`getDefaultClipSet`) */
   setId: string | null;
   clipSets: Readonly<Record<string, ClipSetDef>> | undefined;
+  /** The editor's metadata edits not yet saved, over the files' (Phase 4) */
+  drafts: ClipDrafts;
   /** The model's instance in the preview: its rig */
   data: AnimationData;
   /** Its rig JSON's roles */
@@ -60,6 +63,9 @@ export type ClipCurvesSource = {
 export type EditorMetadata = {
   /** Shows a clip's metadata and curves; null for none. */
   show: (source: ClipCurvesSource | null) => void;
+  /** Reads the shown clip's metadata again (an edit, an undo): its lanes and its contacts' bands,
+   * the curves sampled again only when the feet they follow changed. */
+  refresh: () => void;
   /** The clip set whose metadata shows, null for none. */
   getSetId: () => string | null;
   /** The clip set picked when it isn't the default one (`getDefaultClipSet`), else null: what's
@@ -194,21 +200,27 @@ export const createEditorMetadata = (
   /** A crossfade's clip times and weights, for its sampler */
   const blend = new Float64Array(4);
 
-  const show = (source: ClipCurvesSource) => {
-    const { modelId, clip, clipSets, crossfade } = source;
+  /** What's shown: its source, the feet its curves follow (by their bones) and the curves */
+  let shown: { source: ClipCurvesSource; feetKey: string; curves: SampledCurves | null } | null =
+    null;
+
+  /** `sameAs`: the source shown, for a refresh of it (its curves kept while the feet are) */
+  const show = (source: ClipCurvesSource, sameAs?: ClipCurvesSource) => {
+    const { modelId, clip, clipSets, drafts, crossfade } = source;
     const sets = clip.clipSets;
-    defaultId = getDefaultClipSet(clipSets, sets, modelId, clip);
+    defaultId = getDefaultClipSet(clipSets, sets, modelId, clip, drafts);
     setId = source.setId && sets.includes(source.setId) ? source.setId : defaultId;
-    const first = getClipMetadata(clipSets, setId, modelId, clip);
+    const first = getClipMetadata(clipSets, setId, modelId, clip, drafts);
     const second =
       crossfade &&
       getClipMetadata(
         clipSets,
         setId && crossfade.clip.clipSets.includes(setId)
           ? setId
-          : getDefaultClipSet(clipSets, crossfade.clip.clipSets, modelId, crossfade.clip),
+          : getDefaultClipSet(clipSets, crossfade.clip.clipSets, modelId, crossfade.clip, drafts),
         modelId,
-        crossfade.clip
+        crossfade.clip,
+        drafts
       );
     const feet = getEditorFeet(source.data.rig, source.roles, joinContacts(first, second));
     const lengths: CrossfadeLengths = {
@@ -227,23 +239,29 @@ export const createEditorMetadata = (
     passable = getPassableItems(lanes);
     bar.showMetadata(sets, setId, lanes);
 
-    const sampled = [clip, ...(crossfade ? [crossfade.clip] : [])].map(getSampledClip);
     const duration = crossfade ? getCrossfadeLength(crossfade.timing, lengths) : clip.duration;
-    const curves = sampled.every((one) => one)
-      ? sampleClipCurves({
-          rig: source.data.rig,
-          clips: sampled as SampledClip[],
-          duration,
-          frameRate: clip.frameRate || DEFAULT_FRAME_RATE,
-          feet,
-          ...(crossfade && {
-            readClips: (time: number, out: Float64Array) => {
-              readCrossfade(crossfade.timing, lengths, time, blend);
-              out.set(blend);
-            },
-          }),
-        })
-      : null;
+    const feetKey = feet.map(({ bone, toes }) => `${bone}:${toes}`).join(',');
+    let curves =
+      sameAs && shown?.source === sameAs && shown.feetKey === feetKey ? shown.curves : null;
+    if (!curves) {
+      const sampled = [clip, ...(crossfade ? [crossfade.clip] : [])].map(getSampledClip);
+      curves = sampled.every((one) => one)
+        ? sampleClipCurves({
+            rig: source.data.rig,
+            clips: sampled as SampledClip[],
+            duration,
+            frameRate: clip.frameRate || DEFAULT_FRAME_RATE,
+            feet,
+            ...(crossfade && {
+              readClips: (time: number, out: Float64Array) => {
+                readCrossfade(crossfade.timing, lengths, time, blend);
+                out.set(blend);
+              },
+            }),
+          })
+        : null;
+    }
+    shown = { source: sameAs ?? source, feetKey, curves };
     rows = curves ? [...getRootRow(curves), ...getFootRows(curves, feet, lanes, duration)] : [];
     bar.showCurves(rows, isShown);
   };
@@ -255,9 +273,15 @@ export const createEditorMetadata = (
         return;
       }
       setId = defaultId = null;
+      shown = null;
       passable = rows = [];
       bar.showMetadata([], null, []);
       bar.showCurves([], isShown);
+    },
+    refresh: () => {
+      // The same source: its set as shown, so a draft giving another set more kinds doesn't
+      // switch the lanes under the edit
+      if (shown) show({ ...shown.source, setId }, shown.source);
     },
     getSetId: () => setId,
     getPickedSetId: () => (setId === defaultId ? null : setId),

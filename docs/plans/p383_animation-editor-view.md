@@ -525,6 +525,27 @@ build on:
 2. **The draft:** per clip set and clip (`importId` and name, not the slot: Grounding), the whole
    `markers`, `notifies`, `contacts` or `speed` that differ from the file, in `AEK_debugAnimEditor`'s
    record; undo per gesture in the view's bucket, as `materialEditor.setValue`.
+   *Built:* `_dbg__ClipDraft.ts` (pure: `ClipDrafts` by set id and clip key, each kind whole while
+   it differs from the file, `speed: null` the file's taken away; `isSameMetadataValue` compares the
+   items in any order and a field left out as undefined, so a moved item put back is no change;
+   `setClipDraftValue`, `applyClipDraft`, `pruneClipDrafts`, `parseClipDrafts`: a kind with an item
+   that doesn't read is left out whole), `drafts` in the store, and `_dbg__AnimationEditorDraft.ts`:
+   `editClipMetadata({ setId, clip, kind, value, label, prev?, coalesceKey? })` writes the draft and
+   records `animationEditor.setMetadata` (`{ setId, clip, kind, prev, next }`, the whole values),
+   one entry per call, `prev` the gesture's start when given (the timeline's `last` step), a field's
+   ticks merged by `coalesceKey`; `getEditedMetadata`, `hasClipDraft`. Its handler is registered by
+   the view's registration with the view's hooks (`registerClipDraftEdits`: the drafts, `persist`,
+   the clip sets, `onChange`), which also drops what the files now hold (a save, a hand edit);
+   undoing for a set that no longer names the clip throws, so the history's pointer stays. A bare
+   name in a set without `importId` resolves on the clip's own import, so the draft needs no model.
+   `getClipMetadata` takes the drafts and now gives empty metadata for a set naming the clip without
+   any (null only when it doesn't name it: section 3 edits such a clip's first item); `getFileMetadata`
+   is the file's alone. The metadata view's `refresh()` reads the shown clip again in its set (the
+   lanes, the contacts' bands), sampling the curves again only when the feet change. The view's
+   `onDraftChange`: the clip shown in that set refreshes; an undo of another clip of the model plays it
+   and picks that set; another model's is left (the undo's toast names it). The view is 810 lines now:
+   section 3 moves a part out with the Clip tab. Not checked in a browser: nothing edits yet (section
+   3's check covers it).
 3. **The editing:** the lanes made editable; a Clip tab with the selected item's fields (the time, the
    name, the bone or role by a picker, `minWeight`) and the clip's `speed` beside its root's; "Find the
    plants" filling the markers, notifies and contacts by `findSyncMarkers.ts`' heuristic, its pure part

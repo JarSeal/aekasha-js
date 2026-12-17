@@ -54,6 +54,7 @@ import {
   isSkeletonOnly,
 } from './_dbg__AnimationEditorAssets';
 import type { EditorBone } from './_dbg__AnimationEditorBones';
+import { registerClipDraftEdits } from './_dbg__AnimationEditorDraft';
 import { createEditorMetadata, type EditorMetadata } from './_dbg__AnimationEditorMetadata';
 import {
   type AnimationPreview,
@@ -210,6 +211,7 @@ const showClipMetadata = (setId: string | null) => {
     clip,
     setId,
     clipSets: project.clipSets,
+    drafts: state.drafts,
     data,
     roles: getModelRig(project, modelId)?.roles,
     crossfade: crossfade && { clip: crossfade.clip, timing: crossfade.timing },
@@ -317,6 +319,16 @@ const setCrossfade = (changes: Partial<SavedCrossfade>, last: boolean) => {
 const setClipSet = (setId: string) => {
   showClipMetadata(setId);
   persistTransport();
+};
+
+/** A clip's metadata in a set was edited: shown again where it shows, else an undo shows it */
+const onDraftChange = async (setId: string, clip: EditorClipRef, isUndo: boolean) => {
+  const key = getClipKey(clip);
+  const shown = [playingClip, crossfade?.clip].some((one) => one && getClipKey(one) === key);
+  if (shown && ui?.metadata.getSetId() === setId) ui.metadata.refresh();
+  // Another model's clip is left as it is: the undo's toast names it
+  else if (isUndo && (shown || (findClip(clip) && (await playEditorClip(clip))))) setClipSet(setId);
+  ui?.drawer.refresh();
 };
 
 /** Puts the clip in place, or travelling */
@@ -736,6 +748,12 @@ const readState = () => {
 /** Registers the animation editor's view (once). */
 export const _registerAnimationEditorView = () => {
   state = readState();
+  registerClipDraftEdits({
+    getDrafts: () => state.drafts,
+    persist,
+    getClipSets: () => getData().clipSets,
+    onChange: (setId, clip, isUndo) => void onDraftChange(setId, clip, isUndo),
+  });
   setTurntable(state.turntable);
   registerIcon(ICON_ID, ICON);
   registerView({

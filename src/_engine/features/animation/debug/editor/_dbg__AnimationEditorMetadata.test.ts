@@ -4,6 +4,7 @@ import type { ClipSetDef } from '../../graph/AnimGraphTypes';
 import type { ClipRootMotion } from '../../RootMotion';
 import type { EditorClip } from './_dbg__AnimationEditorAssets';
 import { createEditorMetadata } from './_dbg__AnimationEditorMetadata';
+import type { ClipDrafts } from './_dbg__ClipDraft';
 import type { CurveRow } from './_dbg__ClipCurvesChart';
 import { CROSSFADE } from './_dbg__Crossfade';
 import type { SampledCurvesInput } from './_dbg__SampledCurves';
@@ -57,6 +58,7 @@ beforeEach(() => {
   bar.flash.mockClear();
   sampled.length = 0;
   isWalkStill = false;
+  drafts = {};
 });
 
 const CLIP: EditorClip = {
@@ -102,11 +104,13 @@ const DATA = { rig: { names: ['root', 'foot_l', 'foot_r', 'toes_l'] } } as unkno
 const ROLES = { LEFT_FOOT: 'foot_l', RIGHT_FOOT: 'foot_r', LEFT_TOES: 'toes_l' };
 const TIMING = { duration: 0.5, start: 1.5, from: 0, isFirstLooping: true };
 
+let drafts: ClipDrafts = {};
 const source = (setId: string | null, isCrossfade = false) => ({
   modelId: 'hero',
   clip: CLIP,
   setId,
   clipSets: CLIP_SETS,
+  drafts,
   data: DATA,
   roles: ROLES,
   crossfade: isCrossfade ? { clip: STOP, timing: TIMING } : null,
@@ -197,5 +201,29 @@ describe("the editor's metadata", () => {
     expect(out[CROSSFADE.SECOND_WEIGHT]).toBeCloseTo(0.5);
     expect(lastRows().map(({ id }) => id)).toEqual(['root', 'foot:LEFT_FOOT', 'foot:RIGHT_FOOT']);
     expect(lastRows()[2].bands).toEqual([{ start: 2, end: 2.5 }]);
+  });
+
+  test('a draft over the file: an edit read again by a refresh, the curves sampled again only for new feet', () => {
+    const metadata = createEditorMetadata(bar, true);
+    metadata.show(source('base'));
+    expect(sampled).toHaveLength(1);
+    drafts.base = {
+      'moves/Walk': { contacts: [{ foot: 'LEFT_FOOT', start: 1.25, end: 0.5 }] },
+    };
+    metadata.refresh();
+    expect(sampled).toHaveLength(1);
+    expect(metadata.getSetId()).toBe('base');
+    const contacts = bar.showMetadata.mock.lastCall![2][1];
+    expect(contacts.items).toEqual([{ id: '0', time: 1.25, end: 0.5 }]);
+    expect(lastRows()[1].bands).toEqual([{ start: 1.25, end: 0.5 }]);
+    // A contact of another foot: its curves are sampled
+    drafts.base['moves/Walk'].contacts = [{ foot: 'RIGHT_FOOT', start: 0, end: 1 }];
+    metadata.refresh();
+    expect(sampled).toHaveLength(2);
+    expect(lastRows().map(({ id }) => id)).toEqual(['root', 'foot:RIGHT_FOOT']);
+    // Nothing shown: nothing to read
+    metadata.show(null);
+    metadata.refresh();
+    expect(bar.showMetadata.mock.lastCall).toEqual([[], null, []]);
   });
 });

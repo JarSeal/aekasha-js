@@ -31,6 +31,7 @@ const DEFAULTS = {
   bone: null,
   materials: {},
   clips: {},
+  drafts: {},
   selector: {},
   drawer: { scrollPos: {} },
 };
@@ -71,6 +72,11 @@ test('what is written is read back', () => {
             range: { start: 0.2, end: 1 },
           },
         },
+      },
+    },
+    drafts: {
+      heroMoves: {
+        'moves/Walk': { markers: [{ name: 'footL', time: 0.1 }], speed: null },
       },
     },
     selector: { isOpen: false, filterText: 'he', scrollTop: 10, height: 200 },

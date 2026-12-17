@@ -3,8 +3,9 @@
  * The animation editor's view of a clip's metadata, read-only and pure: what a clip set holds for a
  * clip (its sync markers, notifies and feet's contacts, V7), the feet those name or the rig's roles
  * give, the timeline's lanes for them, and which of their times the playhead passed in a frame (the
- * transport's clock: a seek tells no notify, V8). A clip set's items have no ids, so a lane's item
- * is its index in the set's list (read-only, nothing moves them).
+ * transport's clock: a seek tells no notify, V8), with the editor's draft over the file's
+ * (`_dbg__ClipDraft.ts`). A clip set's items have no ids, so a lane's item is its index in the
+ * set's list.
  */
 import type { TimelineLane, TimelineRange } from '../../../../ui/data/timeline/TimelineTypes';
 import type { AnimationRig } from '../../AnimationTypes';
@@ -17,6 +18,13 @@ import type {
   ClipSetDef,
 } from '../../graph/AnimGraphTypes';
 import { type EditorClipRef, getClipKey } from './_dbg__AnimationEditorAssets';
+import {
+  applyClipDraft,
+  type ClipDrafts,
+  EMPTY_METADATA,
+  getClipDraft,
+  type MetadataValues,
+} from './_dbg__ClipDraft';
 
 /** What a clip set holds for a clip. */
 export type ClipMetadata = {
@@ -51,46 +59,69 @@ const CONTACTS_LANE = 'contacts:';
 /** A lane's item that the playhead may pass: a point's time, a span's start */
 export type PassableItem = { lane: string; item: string; time: number };
 
-/** A clip set's clip definition naming a clip, with metadata, or null */
-const findClipDef = (set: ClipSetDef, modelId: string, key: string) => {
+/** A clip set's definitions naming a clip (its slots' and their variants'), in the set's order */
+const listClipDefs = (set: ClipSetDef, modelId: string, key: string) => {
   const defs: ClipDef[] = [];
   for (const slot of Object.values(set.clips)) {
     if (typeof slot === 'object' && 'variants' in slot)
       defs.push(...slot.variants.map((v) => v.clip));
     else defs.push(slot);
   }
-  for (const def of defs) {
-    if (typeof def === 'string' || !('clip' in def)) continue;
-    const ref =
-      typeof def.clip === 'string'
-        ? { importId: set.importId ?? modelId, name: def.clip }
-        : def.clip;
-    if (getClipKey(ref) !== key) continue;
-    if (def.markers || def.notifies || def.contacts || def.speed !== undefined) return def;
-  }
-  return null;
+  return defs.filter((def) => {
+    const clip = typeof def === 'object' && 'clip' in def ? def.clip : def;
+    const ref = typeof clip === 'string' ? { importId: set.importId ?? modelId, name: clip } : clip;
+    return getClipKey(ref) === key;
+  });
+};
+
+const hasMetadata = (def: ClipDef) =>
+  typeof def === 'object' &&
+  'clip' in def &&
+  Boolean(def.markers || def.notifies || def.contacts || def.speed !== undefined);
+
+/**
+ * What a clip set's file holds for a clip on a model (a bare clip name is the set's `importId`'s,
+ * without one the model's): the first of its definitions naming it with metadata (a clip's metadata
+ * is the clip's: another set's or slot's is warned and ignored at runtime), no metadata when none
+ * has any; null when the set doesn't name the clip.
+ */
+export const getFileMetadata = (
+  set: ClipSetDef | undefined,
+  modelId: string,
+  clipKey: string
+): MetadataValues | null => {
+  const defs = set ? listClipDefs(set, modelId, clipKey) : [];
+  if (!defs.length) return null;
+  const def = defs.find(hasMetadata);
+  if (!def || typeof def !== 'object' || !('clip' in def)) return EMPTY_METADATA;
+  return {
+    markers: def.markers ?? [],
+    notifies: def.notifies ?? [],
+    contacts: def.contacts ?? [],
+    speed: def.speed ?? null,
+  };
 };
 
 /**
- * What a clip set holds for a clip on a model (a bare clip name is the set's `importId`'s, without
- * one the model's), null when it names the clip without metadata or not at all.
+ * What a clip set holds for a clip on a model, with the editor's draft over the file's (Phase 4):
+ * no metadata when it names the clip without any, null when it doesn't name it.
  */
 export const getClipMetadata = (
   clipSets: Readonly<Record<string, ClipSetDef>> | undefined,
   setId: string | null,
   modelId: string,
-  clip: EditorClipRef
+  clip: EditorClipRef,
+  drafts?: ClipDrafts
 ): ClipMetadata | null => {
-  const set = setId === null ? undefined : clipSets?.[setId];
-  const def = set && findClipDef(set, modelId, getClipKey(clip));
-  if (!def) return null;
-  return {
-    setId: setId!,
-    markers: def.markers ?? [],
-    notifies: def.notifies ?? [],
-    contacts: def.contacts ?? [],
-    ...(def.speed !== undefined && { speed: def.speed }),
-  };
+  if (setId === null) return null;
+  const key = getClipKey(clip);
+  const file = getFileMetadata(clipSets?.[setId], modelId, key);
+  if (!file) return null;
+  const { markers, notifies, contacts, speed } = applyClipDraft(
+    file,
+    drafts && getClipDraft(drafts, setId, key)
+  );
+  return { setId, markers, notifies, contacts, ...(speed !== null && { speed }) };
 };
 
 /** How many kinds of metadata a clip set holds for a clip: markers, notifies, contacts, a speed */
@@ -111,12 +142,13 @@ export const getDefaultClipSet = (
   clipSets: Readonly<Record<string, ClipSetDef>> | undefined,
   setIds: readonly string[],
   modelId: string,
-  clip: EditorClipRef
+  clip: EditorClipRef,
+  drafts?: ClipDrafts
 ) => {
   let best: string | null = null;
   let bestCount = -1;
   for (const setId of setIds) {
-    const count = countKinds(getClipMetadata(clipSets, setId, modelId, clip));
+    const count = countKinds(getClipMetadata(clipSets, setId, modelId, clip, drafts));
     if (count > bestCount) [best, bestCount] = [setId, count];
   }
   return best;

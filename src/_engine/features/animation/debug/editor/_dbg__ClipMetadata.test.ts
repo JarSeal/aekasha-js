@@ -47,14 +47,29 @@ describe('getClipMetadata', () => {
       contacts: [],
       speed: 0.8,
     });
-    // Named without metadata, a variant's, another set, none
-    expect(getClipMetadata(SETS, 'locomotion', 'hero', { importId: 'moves', name: 'Idle' })).toBe(
-      null
+    // Named without metadata (a slot's, a variant's): none; not named, another set: null
+    const none = { markers: [], notifies: [], contacts: [] };
+    expect(
+      getClipMetadata(SETS, 'locomotion', 'hero', { importId: 'moves', name: 'Idle' })
+    ).toEqual({ setId: 'locomotion', ...none });
+    expect(getClipMetadata(SETS, 'locomotion', 'hero', { importId: 'hero', name: 'Wave' })).toEqual(
+      { setId: 'locomotion', ...none }
     );
-    expect(getClipMetadata(SETS, 'locomotion', 'hero', { importId: 'hero', name: 'Wave' })).toBe(
+    expect(getClipMetadata(SETS, 'locomotion', 'hero', { importId: 'moves', name: 'Run' })).toBe(
       null
     );
     expect(getClipMetadata(SETS, 'gone', 'hero', WALK)).toBe(null);
+    // The editor's draft over the file's: its kinds whole, a speed taken away
+    const drafts = {
+      tired: { 'moves/Walk': { markers: [{ name: 'footL', time: 0.2 }], speed: null } },
+    };
+    expect(getClipMetadata(SETS, 'tired', 'hero', WALK, drafts)).toEqual({
+      setId: 'tired',
+      markers: [{ name: 'footL', time: 0.2 }],
+      notifies: [],
+      contacts: [],
+    });
+    expect(getClipMetadata(SETS, 'locomotion', 'hero', WALK, drafts)!.markers).toHaveLength(2);
     expect(getClipMetadata(SETS, null, 'hero', WALK)).toBe(null);
   });
 
