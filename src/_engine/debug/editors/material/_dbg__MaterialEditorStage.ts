@@ -2,9 +2,8 @@
 // with the preview objects, lights and studio environment, the settings on it, and the view's
 // orbit camera with each material's pose.
 import * as THREE from 'three/webgpu';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { getRenderer } from '../../../kernel/render/Renderer';
 import type { MaterialAsset } from '../../../schemas/MaterialSchema';
+import { getStudioEnvironment } from '../_dbg__StudioEnvironment';
 import { createViewCamera, type ViewCamera, type ViewCameraPose } from '../_dbg__ViewCamera';
 import { createMaterialCameraStore, readMaterialSettings } from './_dbg__MaterialEditorStore';
 import type {
@@ -171,18 +170,9 @@ export const showPreview = (kind: PreviewKind, material: THREE.Material | null) 
   }
 };
 
-/** The studio environment (a PMREM of three's RoomEnvironment). Needs the renderer, so it is
- * baked on the first enter, and kept while the view is registered. */
+/** The studio environment on the stage, from the first enter on (its bake needs the renderer). */
 export const ensureEnvironment = (s: Stage) => {
-  if (s.environmentTexture) return;
-  const renderer = getRenderer();
-  if (!renderer) return;
-  const generator = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  s.environmentTexture = generator.fromScene(room, 0.04).texture;
-  room.dispose();
-  // Its working set would otherwise stay on the GPU (see SkyEnvironment.ts' getPMREMTexture)
-  if (renderer.hasInitialized()) generator.dispose();
+  s.environmentTexture ??= getStudioEnvironment();
 };
 
 /** Puts the stage settings on the stage (the auto-rotation reads them in `update`). */

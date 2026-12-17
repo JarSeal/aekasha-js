@@ -2,7 +2,8 @@
 // Animation row (the figures of `AnimationStats.ts`, held while the Overview shows it), the
 // Animation drawer tab with the skeleton overlay (`_dbg__AnimationTab.ts`), and (p384 G20, G22) the
 // Animation section of the entity windows with the animated instance window and the Transition
-// table window; (p379 Phase 3) the animation channels' descriptions for the Events tab.
+// table window; (p379 Phase 3) the animation channels' descriptions for the Events tab; (p383) the
+// animation editor's view (`editor/`).
 import { registerEntityWindowSection } from '../../../debug/EntityWindowSections';
 import { registerStatsSource } from '../../../debug/Profiler';
 import { getECSWorld } from '../../../kernel/ecs/ECS';
@@ -18,6 +19,7 @@ import { registerAnimGraphTableWindow } from './_dbg__AnimGraphTableWindow';
 import { animationSection } from './_dbg__AnimationSection';
 import { _registerAnimationEventsDebug } from './_dbg__AnimationEventsDebug';
 import { createAnimationTab } from './_dbg__AnimationTab';
+import { _registerAnimationEditorView } from './editor/_dbg__AnimationEditor';
 
 /**
  * The profiler source's id.
@@ -61,4 +63,5 @@ export const _registerAnimationDebug = () => {
   registerAnimationInstanceWindow();
   registerAnimGraphTableWindow();
   _registerAnimationEventsDebug();
+  _registerAnimationEditorView();
 };

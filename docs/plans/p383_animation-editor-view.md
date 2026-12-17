@@ -195,6 +195,14 @@ scene as it was. No timeline yet: play and pause by the view's own (F7).
    model's rest box), `_dbg__AnimationEditorPreview.ts` (the world, the spawn, the evaluation from
    `mainUpdate`, the dispose; a load token, so the last picked model wins). The icon: a new one, by
    `registerIcon` (`personRunning` is the Animation tab's).
+   *Built:* as planned, with two pure data helpers of section 3 already in `_dbg__AnimationEditorAssets.ts`
+   (the models, a model's material) and, until the selector, the first model with clips shown.
+   `createViewCamera`'s `defaultPose` may be a function of the key, and the studio environment is
+   shared with the material editor (`_dbg__StudioEnvironment.ts`). Grounding missed two things: a scene
+   load deletes every world but the default one, so the view makes the preview again when a scene loads
+   while it's open; and deleting a geometry's last mesh entity frees it even when the scene still
+   owns it undrawn, so the preview holds a ref for the visit (`dropGeometryRef`, `dropMaterialRef`).
+   The libraries' manifests have a skin too: a model is told by its vertex bytes (`__vramBytes`).
 3. **The models and the clips.** `_dbg__AnimationEditorAssets.ts` (pure: the models, the libraries'
    fit, a model's clips grouped by import, its material, from the development data), the selector's
    cards (initials or the type's icon, then a thumbnail from `takeSnapshotAsync` once the model has

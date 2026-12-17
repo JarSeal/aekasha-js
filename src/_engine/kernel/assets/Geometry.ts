@@ -222,6 +222,17 @@ export const decGeometryRef = (id: string) => {
   if (entry.count <= 0 && !entry.persistent) removeGeometry(id);
 };
 
+// p383 V14
+/**
+ * Releases a ref without freeing the geometry if it was the last one: for a tool that held what a
+ * scene may own without drawing it yet. Its owners' release frees it (`SceneAssetRelease.ts`).
+ * @internal
+ */
+export const dropGeometryRef = (id: string) => {
+  const entry = geometries[id];
+  if (entry && entry.count > 0) entry.count--;
+};
+
 // What a geometry's pre-warm compiles with, made on the first one and shared by every later one:
 // the compile is there for the geometry's buffers, so any material and camera do
 let preWarmMaterial: THREE.MeshBasicNodeMaterial | null = null;

@@ -39,8 +39,9 @@ export type ViewCameraStore = {
 export type ViewCameraOpts = {
   /** The view the camera belongs to (one view camera per view). */
   viewId: string;
-  /** The pose of a key without a saved one (and of {@link ViewCamera.resetPose}). */
-  defaultPose: ViewCameraPose;
+  /** The pose of a key without a saved one (and of {@link ViewCamera.resetPose}); a function for
+   * one per key (eg. a model's, framed from its size), read whenever it's applied. */
+  defaultPose: ViewCameraPose | ((key: string | null) => ViewCameraPose);
   /** Default 0.1. */
   near?: number;
   /** Default 1000. */
@@ -159,11 +160,14 @@ const _size = new THREE.Vector2();
  */
 export const createViewCamera = (opts: ViewCameraOpts): ViewCamera => {
   const { viewId } = opts;
-  const defaultPose = copyPose(opts.defaultPose);
+  let poseKey: string | null = null;
+  const fixedPose = typeof opts.defaultPose === 'function' ? null : copyPose(opts.defaultPose);
+  const getDefaultPose = () =>
+    typeof opts.defaultPose === 'function' ? opts.defaultPose(poseKey) : fixedPose!;
   const store = opts.store ?? createViewCameraLSStore(viewId);
 
   const camera = new THREE.PerspectiveCamera(
-    defaultPose.fov,
+    getDefaultPose().fov,
     1,
     opts.near ?? 0.1,
     opts.far ?? 1000
@@ -172,7 +176,6 @@ export const createViewCamera = (opts: ViewCameraOpts): ViewCamera => {
   const controls = new OrbitControls(camera, getCanvasElem());
   controls.enabled = false;
 
-  let poseKey: string | null = null;
   let isEntered = false;
   let isControlsSuspended = false;
 
@@ -199,11 +202,11 @@ export const createViewCamera = (opts: ViewCameraOpts): ViewCamera => {
     controls.update();
   };
 
-  const applyDefaultPose = () => applyPose(defaultPose);
+  const applyDefaultPose = () => applyPose(getDefaultPose());
 
   const applyKeyPose = () => {
     const saved = store.load(poseKey);
-    applyPose(isValidPose(saved) ? saved : defaultPose);
+    applyPose(isValidPose(saved) ? saved : getDefaultPose());
   };
 
   const savePose = () => store.save(poseKey, getPose());

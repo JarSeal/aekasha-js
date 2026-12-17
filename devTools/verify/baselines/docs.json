@@ -2,8 +2,8 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 5874,
-      "total": 5874
+      "documented": 5876,
+      "total": 5876
     },
     "members": {
       "documented": 1540,
@@ -13,8 +13,8 @@
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 5318,
-        "total": 5318
+        "documented": 5320,
+        "total": 5320
       },
       "members": {
         "documented": 1364,
@@ -567,8 +567,8 @@
     },
     "engine/kernel/assets": {
       "exports": {
-        "documented": 206,
-        "total": 206
+        "documented": 208,
+        "total": 208
       },
       "members": {
         "documented": 0,

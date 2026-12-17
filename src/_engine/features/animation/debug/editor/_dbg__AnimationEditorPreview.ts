@@ -1,0 +1,329 @@
+// p383 V1, V8, V14
+/**
+ * The animation editor's preview: one model at a time, spawned in an ECS world of its own and posed
+ * by the engine's evaluator from the view's `mainUpdate`, so what shows here shows in a scene. Made
+ * on the view's enter and disposed on its exit.
+ *
+ * - The world has none of the features' systems (`applyGlobalPlugins: false`), but the component
+ *   hooks are every world's, so deleting it disposes of every preview entity.
+ * - Its clip events, notifies and action events go to a sink (`AnimationEventSink.ts`), never to the
+ *   suspended scene's listeners.
+ * - What it loads (the import, its material, a clip library) has the view's owner key
+ *   (`getViewOwnerKey`), released once the preview is disposed: what the scene holds too stays. Its
+ *   geometries and materials are held for the visit, so deleting a preview never frees one the
+ *   scene loaded but hasn't drawn yet, and a model shown again needs no new import.
+ * - Loads run one after another, over every preview of the page: an earlier one that was overtaken
+ *   ends without spawning, or deletes what it spawned, before the next begins, so two never share
+ *   geometries one of them is freeing. The last model picked wins.
+ */
+import * as THREE from 'three/webgpu';
+import { getViewOwnerKey, runInAssetOwnerScope } from '../../../../kernel/assets/AssetOwners';
+import { dropGeometryRef, getGeometry, incGeometryRef } from '../../../../kernel/assets/Geometry';
+import type { ImportAssetParams } from '../../../../kernel/assets/import/ImportTypes';
+import {
+  getImportedAnimation,
+  getImportedAsset,
+} from '../../../../kernel/assets/import/ImportRegistry';
+import { spawnImportedAsset } from '../../../../kernel/assets/import/SpawnImported';
+import {
+  createMaterial,
+  dropMaterialRef,
+  getMaterial,
+  incMaterialRef,
+} from '../../../../kernel/assets/Material';
+import {
+  findTextureDeclaration,
+  getMaterialTextureIds,
+} from '../../../../kernel/assets/MaterialDependencies';
+import { releaseOwnerKeyAssets } from '../../../../kernel/assets/SceneAssetRelease';
+import { deleteECSWorld, ECSWorld } from '../../../../kernel/ecs/ECS';
+import { ComponentType } from '../../../../kernel/ecs/ECSCoreComponents';
+import {
+  loadSceneAssetsAsync,
+  type SceneAssetLists,
+} from '../../../../kernel/scene/SceneDataLoader';
+import type { MaterialAsset } from '../../../../schemas/MaterialSchema';
+import { type AnimationEventSink, runWithAnimationEventSink } from '../../AnimationEventSink';
+import { crossFadeTo, type PlayClipOptions } from '../../AnimationPlayer';
+import { resetAnimationFrameCounts } from '../../AnimationStats';
+import {
+  getAnimationClock,
+  getAnimationInstances,
+  getAnimationRuntime,
+} from '../../AnimationSystem';
+import type { AnimationClipRef } from '../../AnimationTypes';
+import { getSkinnedRestBox } from '../../SkinnedBounds';
+
+/** The preview world's id. */
+export const ANIMATION_EDITOR_WORLD_ID = 'animationEditor';
+
+/** A preview is a handful of meshes and their root */
+const MAX_ENTITIES = 1024;
+
+/** The neutral materials' ids (a model no character gives one), by whether the geometry has vertex
+ * colours */
+const NEUTRAL_MATERIAL_ID = '__animEditor__neutral';
+const NEUTRAL_VERTEX_COLORS_ID = '__animEditor__neutralVertexColors';
+const NEUTRAL_COLOR = 0xb8b8b8;
+
+/** A model to preview: its import as the development data has it, and the material it's drawn with
+ * (null: a neutral one). */
+export type PreviewModel = {
+  importParams: ImportAssetParams & { id: string };
+  material: MaterialAsset | null;
+};
+
+export type AnimationPreviewOpts = {
+  /** The view the preview is of: its assets' owner. */
+  viewId: string;
+  /** Where the model's root goes (the stage's). */
+  parent: THREE.Object3D;
+  /** An import's params, for a clip library (`{ importId }` of a clip). */
+  getImportParams: (importId: string) => ImportAssetParams | undefined;
+  /** What takes the evaluation's events. */
+  sink: AnimationEventSink;
+};
+
+/** A shown model: its root's entity, and its box at rest in the root's space. */
+export type ShownModel = { importId: string; entityId: number; restBox: THREE.Box3 };
+
+export type AnimationPreview = {
+  world: ECSWorld;
+  /** Shows a model in place of the one shown, which stays until this one is ready; null for none.
+   * @returns the model, null when it failed (it throws no error: `onError` of the load), or when a
+   * later call or the dispose overtook it */
+  showModelAsync: (model: PreviewModel | null) => Promise<ShownModel | null>;
+  /** Plays a clip on the shown model in place of the ones playing, its library loaded first. A
+   * later clip or model wins.
+   * @returns whether this call's clip plays */
+  playClipAsync: (clip: AnimationClipRef, opts?: PlayClipOptions) => Promise<boolean>;
+  getShownModel: () => ShownModel | null;
+  /** Whether its world is still there: a scene load deletes every world but the default one, so one
+   * loaded while the view is active (app code, HMR) ends the preview. Make another then. */
+  isAlive: () => boolean;
+  /** Advances the clips by `delta` seconds (0 holds them) and poses the model. */
+  update: (delta: number) => void;
+  /** Deletes the world, and releases what the preview loaded once nothing of it is loading. */
+  dispose: () => void;
+};
+
+/** The loads of every preview, one after another (see the file comment) */
+let loadQueue: Promise<unknown> = Promise.resolve();
+
+const enqueue = <T>(load: () => Promise<T>): Promise<T> => {
+  const run = loadQueue.then(load);
+  loadQueue = run.catch(() => undefined);
+  return run;
+};
+
+/** A neutral material, in the caller's owner scope (a cache hit after the first) */
+const getNeutralMaterial = (hasVertexColors: boolean) =>
+  createMaterial({
+    id: hasVertexColors ? NEUTRAL_VERTEX_COLORS_ID : NEUTRAL_MATERIAL_ID,
+    type: 'STANDARD',
+    params: hasVertexColors
+      ? { vertexColors: true, roughness: 0.75 }
+      : { color: NEUTRAL_COLOR, roughness: 0.75 },
+  });
+
+/** The material a model names, with the textures the data declares for it (an import's own are
+ * registered by the import) */
+const getAssetLists = ({ importParams, material }: PreviewModel): SceneAssetLists =>
+  ({
+    importedAssets: [importParams],
+    ...(material
+      ? {
+          materials: [material],
+          textures: getMaterialTextureIds(material)
+            .map(findTextureDeclaration)
+            .filter((declaration) => declaration !== undefined),
+        }
+      : {}),
+  }) as SceneAssetLists;
+
+/**
+ * A model's box at rest, in its root's space: a skinned mesh's vertices skinned by the rest pose (a
+ * quantized geometry's own box is in another space), a plain piece's box where it stands.
+ */
+const getRestBox = (importId: string, root: THREE.Object3D) => {
+  const box = new THREE.Box3();
+  const manifest = getImportedAsset(importId);
+  const animation = getImportedAnimation(importId);
+  if (!manifest) return box;
+  const skinByGeometry = new Map<THREE.BufferGeometry, THREE.Box3>();
+  if (animation) {
+    for (const skin of animation.skins) {
+      for (const index of skin.primitives) {
+        const geometry = getGeometry(manifest.geometries[index].geometryId);
+        if (geometry)
+          skinByGeometry.set(geometry, getSkinnedRestBox(geometry, animation.rig, skin));
+      }
+    }
+  }
+  for (const child of root.children) {
+    const { geometry } = child as THREE.Mesh;
+    if (!geometry) continue;
+    const skinned = skinByGeometry.get(geometry);
+    if (skinned) {
+      box.union(skinned);
+      continue;
+    }
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    child.updateMatrix();
+    box.union(geometry.boundingBox!.clone().applyMatrix4(child.matrix));
+  }
+  return box;
+};
+
+/**
+ * Creates the editor's preview (see the file comment). One at a time: its world's id is fixed.
+ */
+export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPreview => {
+  const owner = getViewOwnerKey(opts.viewId);
+  const world = new ECSWorld({
+    id: ANIMATION_EDITOR_WORLD_ID,
+    name: 'Animation editor',
+    applyGlobalPlugins: false,
+    maxEntities: MAX_ENTITIES,
+  });
+  const clock = getAnimationClock(world);
+  let isDisposed = false;
+  /** The newest model and clip asked for: a load overtaken by one ends without showing anything */
+  let modelToken = 0;
+  let clipToken = 0;
+  let shown: ShownModel | null = null;
+  /** The geometries and materials held for the visit, each by one ref of the preview's */
+  const heldGeometries = new Set<string>();
+  const heldMaterials = new Set<string>();
+
+  const holdGeometry = (id: string) => {
+    if (heldGeometries.has(id) || !getGeometry(id)) return;
+    heldGeometries.add(id);
+    incGeometryRef(id);
+  };
+
+  const holdMaterial = (id: string) => {
+    if (heldMaterials.has(id) || !getMaterial(id)) return;
+    heldMaterials.add(id);
+    incMaterialRef(id);
+  };
+
+  /** Lets go of what the preview held, none of it freed here: the owner's release frees what
+   * nobody else holds */
+  const releaseAssets = () => {
+    for (const id of heldGeometries) dropGeometryRef(id);
+    for (const id of heldMaterials) dropMaterialRef(id);
+    heldGeometries.clear();
+    heldMaterials.clear();
+    releaseOwnerKeyAssets(owner);
+  };
+
+  const deleteShown = () => {
+    if (shown) world.deleteEntity(shown.entityId);
+    shown = null;
+  };
+
+  const spawnModelAsync = async ({ importParams, material }: PreviewModel, token: number) => {
+    const importId = importParams.id;
+    const geometryIds = (getImportedAsset(importId)?.geometries ?? []).map((g) => g.geometryId);
+    const meshProps: Record<string, { mat: THREE.Material }> = {};
+    // In the owner's scope: the spawn claims the import, and a neutral material is the view's
+    const { groupEntityId } = await runInAssetOwnerScope(owner, () => {
+      for (const id of material ? [] : geometryIds) {
+        meshProps[id] = {
+          mat: getNeutralMaterial(Boolean(getGeometry(id)?.hasAttribute('color'))),
+        };
+      }
+      geometryIds.forEach(holdGeometry);
+      for (const id of [material?.id, NEUTRAL_MATERIAL_ID, NEUTRAL_VERTEX_COLORS_ID]) {
+        if (id) holdMaterial(id);
+      }
+      return spawnImportedAsset(importId, {
+        ...(material ? { material: material.id } : {}),
+        meshProps,
+        castShadow: true,
+        receiveShadow: true,
+        // No bodies, GPU instances or merges: they'd be the scene's
+        group: true,
+        // Unique: the model shown stays until this one is there
+        entityOpts: { appId: `${importId}@${token}`, doNotAddToScene: true },
+        world,
+      });
+    });
+    const root =
+      groupEntityId !== undefined
+        ? world.getComponent(groupEntityId, ComponentType.OBJECT3D)?.value
+        : undefined;
+    if (groupEntityId === undefined || !root) return null;
+    // Overtaken while its code loaded: a disposed preview's world still takes entities, so what was
+    // made has to go either way
+    if (token !== modelToken) {
+      world.deleteEntity(groupEntityId);
+      return null;
+    }
+    deleteShown();
+    shown = { importId, entityId: groupEntityId, restBox: getRestBox(importId, root) };
+    opts.parent.add(root);
+    return shown;
+  };
+
+  return {
+    world,
+    showModelAsync: (model) => {
+      const token = ++modelToken;
+      clipToken++;
+      if (!model) {
+        deleteShown();
+        return Promise.resolve(null);
+      }
+      return enqueue(async () => {
+        if (token !== modelToken) return null;
+        await loadSceneAssetsAsync(getAssetLists(model), owner);
+        if (token !== modelToken) return null;
+        if (!getImportedAsset(model.importParams.id)) {
+          throw new Error(`The import "${model.importParams.id}" didn't load.`);
+        }
+        return spawnModelAsync(model, token);
+      });
+    },
+    playClipAsync: (clip, playOpts) => {
+      const token = ++clipToken;
+      return enqueue(async () => {
+        if (token !== clipToken || !shown) return false;
+        const libraryId = typeof clip === 'string' ? undefined : clip.importId;
+        if (libraryId && !getImportedAsset(libraryId)) {
+          const importParams = opts.getImportParams(libraryId);
+          if (!importParams) throw new Error(`No import "${libraryId}" in the project's data.`);
+          await loadSceneAssetsAsync({ importedAssets: [importParams] } as SceneAssetLists, owner);
+          if (token !== clipToken || !shown) return false;
+        }
+        return crossFadeTo(shown.entityId, clip, { from: 0, ...playOpts, duration: 0, world });
+      });
+    },
+    getShownModel: () => shown,
+    isAlive: () => !isDisposed && ECSWorld.getWorld(ANIMATION_EDITOR_WORLD_ID) === world,
+    update: (delta) => {
+      if (!shown) return;
+      clock.delta = delta;
+      clock.time += delta;
+      runWithAnimationEventSink(opts.sink, evaluate);
+      // The scene's figures (`AnimationStats.ts`) count its own instances only
+      resetAnimationFrameCounts();
+    },
+    dispose: () => {
+      if (isDisposed) return;
+      isDisposed = true;
+      modelToken++;
+      clipToken++;
+      deleteShown();
+      deleteECSWorld(world.id);
+      // After the loads already running, before those of the view's next visit
+      void enqueue(async () => releaseAssets());
+    },
+  };
+
+  // Hoisted: made once, not a closure a frame
+  function evaluate() {
+    getAnimationRuntime()?.evaluate(world, getAnimationInstances(world));
+  }
+};

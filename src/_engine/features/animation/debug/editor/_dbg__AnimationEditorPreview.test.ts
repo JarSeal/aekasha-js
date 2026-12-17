@@ -1,0 +1,324 @@
+import * as THREE from 'three/webgpu';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { AppConfig } from '../../../../kernel/config/Config';
+import {
+  getAssetOwners,
+  getViewOwnerKey,
+  runInAssetOwnerScope,
+  setAssetOwnerScene,
+} from '../../../../kernel/assets/AssetOwners';
+import { getGeometry, saveBufferGeometry } from '../../../../kernel/assets/Geometry';
+import { parseCustomProps } from '../../../../kernel/assets/import/CustomProps';
+import type { ImportedAssetManifest } from '../../../../kernel/assets/import/ImportTypes';
+import { createMaterial, getMaterial } from '../../../../kernel/assets/Material';
+import { deleteECSWorld, ECSWorld } from '../../../../kernel/ecs/ECS';
+import { ComponentType } from '../../../../kernel/ecs/ECSCoreComponents';
+import { getEventChannel, onEvent } from '../../../../kernel/events/EventChannel';
+import { createFeatureHost } from '../../../../kernel/init/Features';
+import { installMeshes } from '../../../../kernel/mesh/Mesh';
+import { installGroups } from '../../../../kernel/scene/Group';
+import { createRootScene } from '../../../../kernel/scene/Scene';
+import type { MaterialAsset } from '../../../../schemas/MaterialSchema';
+import { animation } from '../../AnimationFeature';
+import type { TransferableAnimation } from '../../AnimationGLTF';
+import { getClipTime } from '../../AnimationPlayer';
+import { CLIP_INTERPOLATION, CLIP_TRACK_PATH, writeClipBuffer } from '../../ClipFormat';
+import { createAnimationPreview, type AnimationPreview } from './_dbg__AnimationEditorPreview';
+
+// The imports the fake load registers: one animated node each (`lid`), with a 1 s clip; `library`
+// has the clip alone
+type Imported = { manifest: ImportedAssetManifest; animation: TransferableAnimation };
+const state = vi.hoisted(() => ({
+  imports: {} as Record<string, unknown>,
+  /** A load waits for its gate when it has one */
+  gates: {} as Record<string, Promise<void>>,
+  loads: [] as string[],
+}));
+vi.mock(import('../../../../kernel/assets/import/ImportRegistry'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getImportedAsset: (id: string) => (state.imports[id] as Imported | undefined)?.manifest,
+  getImportedAnimation: (id: string) =>
+    (state.imports[id] as Imported | undefined)?.animation ?? null,
+  retagImportedAsset: () => {},
+}));
+vi.mock(import('../../../../kernel/scene/SceneDataLoader'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  loadSceneAssetsAsync: async ({ importedAssets, materials }, ownerKey) => {
+    const { id } = importedAssets![0] as { id: string };
+    state.loads.push(id);
+    await state.gates[id];
+    if (id === 'broken') return {} as never;
+    runInAssetOwnerScope(ownerKey, () => {
+      for (const material of materials ?? []) createMaterial(material as never);
+      state.imports[id] = createImport(id);
+    });
+    return {} as never;
+  },
+}));
+
+const createImport = (id: string): Imported => {
+  const isLibrary = id === 'library';
+  if (!isLibrary && !getGeometry(`${id}/lid`)) {
+    saveBufferGeometry(new THREE.BoxGeometry(1, 2, 1), { id: `${id}/lid` });
+  }
+  return {
+    manifest: {
+      id,
+      fileName: `${id}.glb`,
+      textureIds: [],
+      geometries: isLibrary
+        ? []
+        : [
+            {
+              geometryId: `${id}/lid`,
+              importId: id,
+              nodeName: 'lid',
+              parentPath: [],
+              transform: {
+                position: { x: 0, y: 1, z: 0 },
+                quaternion: { x: 0, y: 0, z: 0, w: 1 },
+                scale: { x: 1, y: 1, z: 1 },
+              },
+              customProps: parseCustomProps({}),
+              isDracoCompressed: false,
+            },
+          ],
+    },
+    animation: {
+      rig: {
+        names: ['lid'],
+        nodeIndices: Int32Array.of(0),
+        parents: Int16Array.of(-1),
+        restTRS: Float32Array.of(0, 1, 0, 0, 0, 0, 1, 1, 1, 1),
+        morphOffsets: new Uint16Array(2),
+        restWeights: new Float32Array(0),
+      },
+      skins: [],
+      clips: [
+        {
+          name: 'rise',
+          duration: 1,
+          buffer: writeClipBuffer([
+            {
+              target: 0,
+              path: CLIP_TRACK_PATH.TRANSLATION,
+              interpolation: CLIP_INTERPOLATION.LINEAR,
+              times: Float32Array.of(0, 1),
+              values: Float32Array.of(0, 1, 0, 0, 3, 0),
+            },
+          ]),
+        },
+      ],
+      primitiveNodes: Int16Array.of(0),
+      primitiveAnchors: Int16Array.of(0),
+      warnings: [],
+    } as unknown as TransferableAnimation,
+  };
+};
+
+const VIEW = 'testEditor';
+const OWNER = getViewOwnerKey(VIEW);
+const SKIN = { id: 'skin', type: 'BASIC', params: {} } as unknown as MaterialAsset;
+const sink = { clipEvent: vi.fn(), notify: vi.fn(), action: vi.fn() };
+const parent = new THREE.Group();
+let scene: ECSWorld;
+let preview: AnimationPreview;
+
+const create = () =>
+  createAnimationPreview({
+    viewId: VIEW,
+    parent,
+    getImportParams: (id) => (id === 'library' ? { id, fileName: 'library.glb' } : undefined),
+    sink,
+  });
+const model = (id: string, material: MaterialAsset | null = null) => ({
+  importParams: { id, fileName: `${id}.glb` },
+  material,
+});
+/** Waits out the loads queued before it, and a dispose's release after them */
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+/** A gate of a load: call it to let the load go on */
+const gate = (id: string) => {
+  let open = () => {};
+  state.gates[id] = new Promise((resolve) => (open = resolve));
+  return () => open();
+};
+
+beforeAll(() => {
+  scene = new ECSWorld();
+  createRootScene();
+  const { ctx } = createFeatureHost({} as AppConfig);
+  installMeshes(ctx);
+  installGroups(ctx);
+  animation().install(ctx);
+  setAssetOwnerScene('scene');
+});
+
+beforeEach(() => {
+  state.imports = {};
+  state.gates = {};
+  state.loads = [];
+  preview = create();
+});
+
+afterEach(async () => {
+  preview.dispose();
+  await settle();
+  vi.clearAllMocks();
+});
+
+describe('showModelAsync', () => {
+  test("spawns the model in the preview's world alone, in the parent, with its box at rest", async () => {
+    const shown = await preview.showModelAsync(model('chest', SKIN));
+    expect(scene.getEntityCount()).toBe(0);
+    expect(preview.world.getEntityCount()).toBe(2);
+    const root = preview.world.getComponent(shown!.entityId, ComponentType.OBJECT3D)!.value;
+    expect(parent.children).toEqual([root]);
+    const mesh = root.children[0] as THREE.Mesh;
+    expect(mesh.material).toBe(getMaterial('skin'));
+    expect(mesh.castShadow && mesh.receiveShadow).toBe(true);
+    expect(shown!.restBox.min.toArray()).toEqual([-0.5, 0, -0.5]);
+    expect(shown!.restBox.max.toArray()).toEqual([0.5, 2, 0.5]);
+  });
+
+  test('without a material, a neutral one, with vertex colours where the geometry has them', async () => {
+    const getShownMaterial = () =>
+      (parent.children[0].children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    await preview.showModelAsync(model('plain'));
+    expect(getShownMaterial().vertexColors).toBe(false);
+    const coloured = new THREE.BoxGeometry();
+    coloured.setAttribute('color', coloured.getAttribute('position').clone());
+    runInAssetOwnerScope(OWNER, () => saveBufferGeometry(coloured, { id: 'painted/lid' }));
+    await preview.showModelAsync(model('painted'));
+    expect(getShownMaterial().vertexColors).toBe(true);
+  });
+
+  test('keeps the shown model until the next is ready, then deletes it', async () => {
+    await preview.showModelAsync(model('first'));
+    const [root] = parent.children;
+    const open = gate('second');
+    const next = preview.showModelAsync(model('second'));
+    await settle();
+    expect(parent.children).toEqual([root]);
+    open();
+    expect((await next)?.importId).toBe('second');
+    expect(parent.children).toHaveLength(1);
+    expect(parent.children[0]).not.toBe(root);
+    expect(preview.world.getEntityCount()).toBe(2);
+  });
+
+  test('the last model asked for wins, the overtaken ones not loaded', async () => {
+    const results = await Promise.all(
+      ['a', 'b', 'a', 'c'].map((id) => preview.showModelAsync(model(id)))
+    );
+    expect(results.map((shown) => shown?.importId)).toEqual([undefined, undefined, undefined, 'c']);
+    expect(state.loads).toEqual(['c']);
+    expect(preview.getShownModel()?.importId).toBe('c');
+  });
+
+  test('a model whose import fails rejects, and the one shown stays', async () => {
+    await preview.showModelAsync(model('chest'));
+    await expect(preview.showModelAsync(model('broken'))).rejects.toThrow('broken');
+    expect(preview.getShownModel()?.importId).toBe('chest');
+    // And the queue goes on
+    expect((await preview.showModelAsync(model('next')))?.importId).toBe('next');
+  });
+});
+
+describe('playClipAsync and update', () => {
+  test("plays the model's clip by the given delta, held by 0; the scene hears none of it", async () => {
+    const heard = vi.fn();
+    const remove = onEvent(getEventChannel('animation.clipEvent'), heard);
+    const { entityId } = (await preview.showModelAsync(model('chest')))!;
+    expect(await preview.playClipAsync('rise')).toBe(true);
+    const mesh = parent.children[0].children[0];
+    preview.update(0.5);
+    expect(mesh.position.y).toBeCloseTo(2);
+    preview.update(0);
+    expect(getClipTime(entityId, 'rise', preview.world)).toBeCloseTo(0.5);
+    preview.update(0.75);
+    expect(getClipTime(entityId, 'rise', preview.world)).toBeCloseTo(0.25);
+    expect(sink.clipEvent).toHaveBeenCalledTimes(1);
+    expect(heard).not.toHaveBeenCalled();
+    remove();
+  });
+
+  test("loads a library with its first clip, which replaces the model's", async () => {
+    const { entityId } = (await preview.showModelAsync(model('chest')))!;
+    await preview.playClipAsync('rise');
+    const clip = { importId: 'library', name: 'rise' };
+    expect(await preview.playClipAsync(clip)).toBe(true);
+    expect(state.loads).toEqual(['chest', 'library']);
+    expect(getClipTime(entityId, 'rise', preview.world)).toBeUndefined();
+    expect(getClipTime(entityId, clip, preview.world)).toBe(0);
+    await preview.playClipAsync(clip);
+    expect(state.loads).toHaveLength(2);
+    await expect(preview.playClipAsync({ importId: 'nowhere', name: 'x' })).rejects.toThrow(
+      'nowhere'
+    );
+  });
+
+  test('a clip of a model that was replaced meanwhile is dropped', async () => {
+    await preview.showModelAsync(model('chest'));
+    const clip = preview.playClipAsync('rise');
+    const next = preview.showModelAsync(model('other'));
+    expect(await clip).toBe(false);
+    expect((await next)?.importId).toBe('other');
+  });
+});
+
+describe('dispose', () => {
+  test('frees what the preview loaded', async () => {
+    await preview.showModelAsync(model('chest', SKIN));
+    await preview.showModelAsync(model('plain'));
+    // Held for the visit: shown again without a new import
+    expect(getGeometry('chest/lid')).toBeDefined();
+    expect(getAssetOwners(getGeometry('chest/lid')!)).toEqual([OWNER]);
+    preview.dispose();
+    await settle();
+    expect(getGeometry('chest/lid')).toBeUndefined();
+    expect(getGeometry('plain/lid')).toBeUndefined();
+    expect(getMaterial('skin')).toBeUndefined();
+    expect(parent.children).toEqual([]);
+    expect(ECSWorld.getWorld(preview.world.id)).toBeUndefined();
+  });
+
+  test('leaves what the scene loaded, drawn there or not', async () => {
+    const geometry = new THREE.BoxGeometry();
+    saveBufferGeometry(geometry, { id: 'shared/lid' });
+    const material = createMaterial({ id: 'skin', type: 'BASIC', params: {} });
+    await preview.showModelAsync(model('shared', SKIN));
+    expect((parent.children[0].children[0] as THREE.Mesh).geometry).toBe(geometry);
+    await preview.showModelAsync(model('other'));
+    preview.dispose();
+    await settle();
+    expect(getGeometry('shared/lid')).toBe(geometry);
+    expect(getMaterial('skin')).toBe(material);
+    expect(getAssetOwners(geometry)).toEqual(['scene']);
+  });
+
+  test('during a load: nothing is left of it, and the next visit waits for the release', async () => {
+    const open = gate('late');
+    const load = preview.showModelAsync(model('late'));
+    await settle();
+    preview.dispose();
+    const visited = preview;
+    preview = create();
+    const next = preview.showModelAsync(model('late'));
+    open();
+    expect(await load).toBeNull();
+    expect((await next)?.importId).toBe('late');
+    expect(getGeometry('late/lid')).toBeDefined();
+    expect(visited.world.getEntityCount()).toBe(0);
+    expect(parent.children).toHaveLength(1);
+  });
+});
+
+test("isAlive is false once a scene load deleted the preview's world", async () => {
+  await preview.showModelAsync(model('chest'));
+  expect(preview.isAlive()).toBe(true);
+  deleteECSWorld(preview.world.id);
+  expect(preview.isAlive()).toBe(false);
+  expect(parent.children).toEqual([]);
+  expect(() => preview.update(0.1)).not.toThrow();
+});
