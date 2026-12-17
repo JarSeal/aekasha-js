@@ -1,8 +1,9 @@
-// p383 Phase 5 (section 1)
+// p383 Phase 5 (sections 1-3)
 /**
  * The animation editor's Graph tab: the model on an animation graph of the project's in its clip's
  * place (`_dbg__AnimationEditorSandbox.ts`), the graph and its clip sets in priority order, each
- * change starting the graph again, and the body it runs on (`_dbg__AnimationEditorBodyItems.ts`).
+ * change starting the graph again, the body it runs on (`_dbg__AnimationEditorBodyItems.ts`), and
+ * the Facts the game sets with the graph's state (`_dbg__AnimationEditorGraphState.ts`).
  */
 import { getNoteItem } from '../../../../debug/_dbg__DebugWindowGrid';
 import type { AnyDebuggerTabDef, DebuggerPaneItem } from '../../../../debug/DebuggerGUI';
@@ -12,6 +13,10 @@ import { createList } from '../../../../ui/data/List';
 import { createListReorder } from '../../../../ui/data/Reorder';
 import type { AnimationEditorData } from './_dbg__AnimationEditorAssets';
 import { type AnimationEditorBodyCtx, getBodyFolder } from './_dbg__AnimationEditorBodyItems';
+import {
+  type AnimationEditorGraphStateCtx,
+  createGraphStatePanel,
+} from './_dbg__AnimationEditorGraphState';
 import type { EditorSandbox } from './_dbg__AnimationEditorSandbox';
 import { isSameSetup, type SandboxSetup } from './_dbg__SandboxData';
 import styles from './AnimationEditor.module.scss';
@@ -39,6 +44,8 @@ export type AnimationEditorGraphCtx = {
   setSetup: (changes: Partial<SandboxSetup> | null) => void;
   /** The body it runs on. */
   body: AnimationEditorBodyCtx;
+  /** The Facts the game sets, and the graph's state. */
+  state: AnimationEditorGraphStateCtx;
 };
 
 /** What the sandbox does, or why it can't */
@@ -149,17 +156,26 @@ const createClipSetList = (ctx: AnimationEditorGraphCtx) => {
 /** The Graph tab's definition, its rows read from the context at each refresh. */
 export const getGraphTab = (ctx: AnimationEditorGraphCtx): AnyDebuggerTabDef => {
   let refreshList = () => {};
+  let refreshState = () => {};
   return {
     id: ANIMATION_EDITOR_GRAPH_TAB_ID,
     title: 'Graph',
     icon: 'personRunning',
     uiLsKey: UI_LS_KEY,
-    onRefresh: () => refreshList(),
+    onRefresh: () => {
+      refreshList();
+      refreshState();
+    },
     content: () => {
       const { root, refresh } = createClipSetList(ctx);
       refreshList = refresh;
+      const state = createGraphStatePanel(ctx.state, {
+        id: ANIMATION_EDITOR_GRAPH_TAB_ID,
+        uiLsKey: UI_LS_KEY,
+      });
+      refreshState = state.refresh;
       return [
-        { pane: true, content: [...getSetupItems(ctx), getBodyFolder(ctx.body)] },
+        { pane: true, content: getSetupItems(ctx) },
         root,
         {
           pane: true,
@@ -184,9 +200,13 @@ export const getGraphTab = (ctx: AnimationEditorGraphCtx): AnyDebuggerTabDef => 
             ),
           ],
         },
+        { pane: true, content: [getBodyFolder(ctx.body)] },
+        state.root,
       ];
     },
-    // The list of a tab that's gone
-    onOpen: () => () => (refreshList = () => {}),
+    // The list and the state of a tab that's gone
+    onOpen: () => () => {
+      refreshList = refreshState = () => {};
+    },
   };
 };

@@ -42,13 +42,29 @@ const build = (setup: SandboxSetup | null) => {
       getMotion: () => null,
       restart: vi.fn(),
     },
+    state: {
+      getGraphDef: () => null,
+      getInstance: () => null,
+      createRecorder: () => ({ getRecords: () => [], dispose: () => {} }),
+      facts: {
+        getValues: () => undefined,
+        setValues: vi.fn(),
+        setTrigger: vi.fn(),
+        reset: vi.fn(),
+        isRunning: () => false,
+      },
+    },
   };
   const tab = getGraphTab(ctx);
-  const [top, sets, bottom] = (tab.content as (c: unknown) => unknown[])({}) as [
+  const [top, sets, bottom, , state] = (tab.content as (c: unknown) => unknown[])({}) as [
     { content: Item[] },
     CMPHandle,
     { content: Item[] },
+    unknown,
+    CMPHandle,
   ];
+  // Its tick goes with it
+  state.remove();
   list = getHUDRootCMP().add(sets);
   const item = (name: string) =>
     [...top.content, ...bottom.content].find(({ label, title }) => (label ?? title) === name)!;

@@ -33,7 +33,7 @@ const DEFAULTS = {
   materials: {},
   clips: {},
   drafts: {},
-  sandbox: { isOn: false, speed: 1, models: {}, body: createBodyControls() },
+  sandbox: { isOn: false, speed: 1, models: {}, body: createBodyControls(), facts: {} },
   selector: {},
   drawer: { scrollPos: {} },
 };
@@ -91,6 +91,7 @@ test('what is written is read back', () => {
         turnsToMove: false,
         isCrouching: true,
       },
+      facts: { locomotion: { stance: 'PISTOL', aimYaw: 0.5 } },
     },
     selector: { isOpen: false, filterText: 'he', scrollTop: 10, height: 200 },
     drawer: { isOpen: true, currentTabId: 'animEditorStage', scrollPos: { a: 5 }, width: 500 },

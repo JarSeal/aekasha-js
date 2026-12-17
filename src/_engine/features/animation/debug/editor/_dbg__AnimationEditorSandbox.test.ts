@@ -1,3 +1,4 @@
+import * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../../kernel/ecs/ECS';
 import { onAnimationNotify } from '../../AnimationNotifies';
@@ -87,6 +88,8 @@ let place: BodyPlace | null;
 let onEnd: (() => void) | undefined;
 /** A preview of the one instance: it attaches as the editor's does */
 const preview: NonNullable<ReturnType<EditorSandboxDeps['getPreview']>> = {
+  world,
+  getShownModel: () => ({ importId: 'character', entityId, restBox: new THREE.Box3() }),
   getInstance: () => data,
   update: (delta) => animationSystem(world, delta),
   showGraphAsync: async (graph) => {
@@ -118,7 +121,7 @@ const createSandbox = () =>
 beforeEach(() => {
   setAnimationRuntime(graphTestRuntime);
   ({ id: entityId, instance: data } = createGraphTestInstance(world));
-  state = { isOn: true, speed: 1, models: {}, body: createBodyControls() };
+  state = { isOn: true, speed: 1, models: {}, body: createBodyControls(), facts: {} };
   input = {};
   place = null;
   drafts = {};
@@ -184,6 +187,36 @@ describe('startAsync', () => {
     expect(await sandbox.startAsync()).toBe(true);
     expect(sandbox.getWarnings()).toHaveLength(1);
     expect(sandbox.getWarnings()[0]).toContain('"walk"');
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('the Facts no character fills', () => {
+  const read = (name: string) => data.graph!.values[data.graph!.graph.valueSlots.get(name)!];
+
+  test('are set as the graph starts and at each change, the character keeping its own', async () => {
+    // isGrounded is the character's: a saved value of it isn't written
+    state.facts = { walker: { go: true, isGrounded: false } };
+    const sandbox = createSandbox();
+    expect(sandbox.getGraphDef()).toBe(DATA.animGraphs!.walker);
+    await sandbox.startAsync();
+    expect(read('go')).toBe(1);
+    sandbox.update(0.1);
+    expect([getAnimState(entityId, 'base'), read('isGrounded')]).toEqual(['walk', 1]);
+    sandbox.setFacts({ go: false });
+    expect([read('go'), state.facts]).toEqual([0, {}]);
+    sandbox.setFacts({ go: true });
+    expect([read('go'), sandbox.getFacts()]).toEqual([1, { go: true }]);
+    sandbox.setFacts(null);
+    expect([read('go'), sandbox.getFacts()]).toEqual([0, undefined]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test('are kept without a running graph; a trigger then does nothing', () => {
+    const sandbox = createSandbox();
+    sandbox.setFacts({ go: true });
+    sandbox.setTrigger('takeOff');
+    expect(state.facts).toEqual({ walker: { go: true } });
     expect(warn).not.toHaveBeenCalled();
   });
 });

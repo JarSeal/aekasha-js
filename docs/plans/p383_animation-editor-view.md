@@ -711,6 +711,25 @@ build on:
    with Force, Hold, the actions and the Transition table; it takes a world where it assumes the
    default one. Every Fact no character fills gets a field (`stance`, `aimYaw`, `aimPitch`, `exertion`,
    the hit's), the aim a 2D pad.
+   *Built:* **The state:** `buildAnimationSection` takes options (`AnimationSectionOptions`): its
+   playback controls left out (the transport and the Skeleton tab are the editor's), a recorder of its
+   own per channel, what opens the table. The tab mounts it in a panel of its own
+   (`_dbg__AnimationEditorGraphState.ts`), read every 100 ms and built again when the running graph is
+   another; the base layer's and the actions' folders start open, the others shut. Its last notifies
+   and actions are the sink's (`_dbg__SandboxEvents.ts`), so the page's channels still hear nothing.
+   **The Transition table:** its content takes a `getGraph` and follows it (another graph's layers,
+   the layer shown kept by its name); the editor has one window of its own (`keepInViews`, closed with
+   the view), since a window per entity id would meet the scene's entities. **The Facts:** a Game's
+   Facts folder after Body (`_dbg__SandboxFacts.ts` pure, `_dbg__AnimationEditorFactItems.ts`): a field
+   per Fact whose name and type aren't `CHARACTER_FACTS`', so it works for an app's graph too; a
+   `…Yaw` and a `…Pitch` of one name as a pad, angles in degrees; a `TRIGGER` a button, but an action's,
+   which the state's Actions request; saved by graph (`sandbox.facts`, deviation-only), set before the
+   graph's first evaluation. The tab's order is now the graph, its sets, Body, Game's Facts, State.
+   **Found:** the section and the table threw on a graph attached and not evaluated yet (an instance
+   hidden from its start, in the scene's windows too): both show no AnimState then. Checked in the
+   browser (`.cache/look/p383p5s3.mts`, WebGPU): `aekashaMannequin` and `mpfbHuman` draw the pistol by
+   `stance`, aim by the pad, fire, take a hit, hold a forced tumble and go on after the release; the
+   table follows a walk and another graph; no console error. No shipping code changed.
 4. **The masks and the blend spaces:** the skeleton coloured by a mask's weights; a blend space's
    points on the 2D pad with its triangles and the weights, dragged (1D: a slider); an additive
    AnimState shown alone over its reference.

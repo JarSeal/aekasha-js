@@ -15,10 +15,13 @@
  *   `_dbg__BodyControls.ts` moving its body before each evaluation, so the character's Facts fill as
  *   in a game. The model goes with the body, since the drift, the distance matches and the foot
  *   locks read where the root is: a treadmill only by the camera that follows.
+ * - The Facts no character fills are the Graph tab's (`_dbg__SandboxFacts.ts`): set as the graph
+ *   starts, and at each change.
  */
 import { lwarn } from '../../../../utils/Logger';
 import type { AnimationData } from '../../AnimationTypes';
 import { writeClipNotifyList } from '../../AnimationNotifies';
+import { setAnimationFact } from '../../graph/AnimGraphApi';
 import { ANIM_MODIFIER } from '../../graph/AnimGraphSeam';
 import {
   createClipMetadata,
@@ -35,6 +38,7 @@ import {
   type BodyPlace,
   createBodyMotion,
 } from './_dbg__BodyMotion';
+import type { AnimGraphDef } from '../../graph/AnimGraphTypes';
 import type { ClipDrafts } from './_dbg__ClipDraft';
 import {
   getDefaultSetup,
@@ -45,13 +49,17 @@ import {
   type SandboxSetup,
   type SandboxState,
 } from './_dbg__SandboxData';
+import { type FactValues, getFactValue, listGameFacts, withFactValues } from './_dbg__SandboxFacts';
 import { DEFAULT_FRAME_RATE } from './_dbg__Transport';
 
 /** The sandbox's instance, as its variants' stream names it */
 const INSTANCE_ID = 'animationEditor';
 
 export type EditorSandboxDeps = {
-  getPreview: () => Pick<AnimationPreview, 'showGraphAsync' | 'getInstance' | 'update'> | null;
+  getPreview: () => Pick<
+    AnimationPreview,
+    'showGraphAsync' | 'getInstance' | 'update' | 'getShownModel' | 'world'
+  > | null;
   getData: () => AnimationEditorData;
   getModelId: () => string | null;
   /** The saved state, edited in place */
@@ -97,6 +105,15 @@ export type EditorSandbox = {
   getBody: () => SandboxBody | null;
   /** The running graph's body, null without one */
   getMotion: () => BodyMotion | null;
+  /** The model's graph's definition, running or not, null without one */
+  getGraphDef: () => AnimGraphDef | null;
+  /** The Facts set of the model's graph, undefined with each at its default */
+  getFacts: () => FactValues | undefined;
+  /** Sets Facts of the model's graph in the state (null: each at its default again), and the
+   * running graph's */
+  setFacts: (changes: FactValues | null) => void;
+  /** Sets a `TRIGGER` Fact of the running graph for its next evaluation */
+  setTrigger: (name: string) => void;
 };
 
 /** A place in a graph's playback cache (`AnimGraphRuntime.ts`' `getLayerVariants`: the layer, the
@@ -173,6 +190,22 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
     const restHeight = getInstance()?.restHeight ?? 0;
     return getSandboxBody(deps.getData(), modelId, setup.graph, characterId, restHeight);
   };
+  const getGraphDef = () => deps.getData().animGraphs?.[getSetup()?.graph ?? ''] ?? null;
+  const getFacts = (): FactValues | undefined => deps.getState().facts[getSetup()?.graph ?? ''];
+
+  const writeFact = (name: string, value: FactValues[string]) => {
+    const preview = deps.getPreview();
+    const entityId = preview?.getShownModel()?.entityId;
+    if (preview && entityId !== undefined && isRunning())
+      setAnimationFact(entityId, name, value, preview.world);
+  };
+  /** Gives the running graph every Fact its character doesn't fill */
+  const writeFacts = () => {
+    const graph = getGraphDef();
+    for (const fact of graph ? listGameFacts(graph) : [])
+      if (fact.def.type !== 'TRIGGER') writeFact(fact.name, getFactValue(fact, getFacts()));
+  };
+
   const endBody = () => {
     body = null;
     deps.placeBody(null);
@@ -254,6 +287,8 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
           onEnd: endBody,
         });
         if (token !== startToken) return false;
+        // Before its first evaluation, which settles it
+        writeFacts();
         end(null);
         return isShown;
       } catch (error) {
@@ -290,5 +325,18 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
     },
     getBody,
     getMotion: () => body?.motion ?? null,
+    getGraphDef,
+    getFacts,
+    setFacts: (changes) => {
+      const graph = getGraphDef();
+      const id = getSetup()?.graph;
+      if (!graph || !id) return;
+      const { facts } = deps.getState();
+      const next = changes && withFactValues(graph, facts[id], changes);
+      if (next) facts[id] = next;
+      else delete facts[id];
+      writeFacts();
+    },
+    setTrigger: (name) => writeFact(name, true),
   };
 };

@@ -154,6 +154,15 @@ describe('the Animation section', () => {
     expect(getText(root, 'walked')).toBe('true');
   });
 
+  test('a graph attached and not evaluated yet has no AnimState to show', async () => {
+    expect(await setAnimationGraphAsync(entityId, GRAPH, { clips: GRAPH_TEST_CLIPS })).toBe(true);
+    const { root, update } = openSections();
+    expect([getText(root, 'AnimState'), getText(root, 'Sync')]).toEqual(['–', 'none']);
+    run(1);
+    update();
+    expect(getText(root, 'AnimState')).toBe('idle');
+  });
+
   test("frozen, the rows keep the update's moment", async () => {
     await attach();
     const { host, root, update } = openSections();

@@ -11,6 +11,7 @@ import type { NamedClipSet } from '../../graph/ClipSets';
 import { type AnimationEditorData, getClipGroups } from './_dbg__AnimationEditorAssets';
 import type { BodyControls } from './_dbg__BodyControls';
 import type { ClipDrafts } from './_dbg__ClipDraft';
+import type { FactValues } from './_dbg__SandboxFacts';
 import { applyClipSetDrafts } from './_dbg__ClipSetSave';
 
 /** A model's graph and its clip sets' ids, in priority order: the last over the others. */
@@ -26,6 +27,8 @@ export type SandboxState = {
   models: Record<string, SandboxSetup>;
   /** What moves the graph's character */
   body: BodyControls;
+  /** The Facts the game would set, by graph, those not at their default */
+  facts: Record<string, FactValues>;
 };
 
 const listDefs = (set: ClipSetDef): ClipDef[] =>

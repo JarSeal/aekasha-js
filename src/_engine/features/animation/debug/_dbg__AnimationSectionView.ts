@@ -171,7 +171,8 @@ const readLayer = (
   view.turn = layer.turns?.[layer.activeStates[layer.activeCount - 1]] ?? 0;
   view.isHeld = values[LAYER_VALUE.HELD] > 0;
   view.lastRow = layer.lastRow;
-  view.syncMarker = getSyncMarker(layer, graph.graph.syncGroups);
+  // No AnimState yet: attached, not evaluated (hidden, or before its first frame)
+  view.syncMarker = layer.activeCount ? getSyncMarker(layer, graph.graph.syncGroups) : -1;
   let c = 0;
   for (let k = 0; k < layer.activeCount && c < view.clipShares.length; k++) {
     const state = layer.activeStates[k];

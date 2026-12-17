@@ -17,6 +17,11 @@
   padding-top: var(--aek-space-2);
 }
 
+// No gap for a graph of one layer, which has no switch
+.tableLayers:empty {
+  display: none;
+}
+
 // The table window's table, filling the window below the switch
 .tableBody {
   display: flex;

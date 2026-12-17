@@ -42,7 +42,6 @@ import { getHUDRootCMP, KEEP_IN_VIEWS_CLASS } from '../../../../ui/core/HUD';
 import { registerIcon } from '../../../../ui/core/icons/SvgIcon';
 import { getDebuggerRootProps } from '../../../../ui/overlays/DebuggerRoot';
 import { lerror, lwarn } from '../../../../utils/Logger';
-import type { AnimationEventSink } from '../../AnimationEventSink';
 import {
   type AnimationEditorData,
   CHARACTER_MATERIAL,
@@ -73,7 +72,13 @@ import {
   type ShownModel,
 } from './_dbg__AnimationEditorPreview';
 import { createEditorRootMotion, type EditorRootMotion } from './_dbg__AnimationEditorRootMotion';
+import {
+  closeEditorGraphTable,
+  registerEditorGraphTable,
+  type SandboxInstance,
+} from './_dbg__AnimationEditorGraphState';
 import { createEditorSandbox } from './_dbg__AnimationEditorSandbox';
+import { createSandboxEvents } from './_dbg__SandboxEvents';
 import { createEditorSkeleton, type EditorSkeleton } from './_dbg__AnimationEditorSkeleton';
 import {
   ANIMATION_EDITOR_VIEW_ID,
@@ -131,13 +136,9 @@ const ICON_ID = 'animationEditor';
 const ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z"/></svg>';
 
-/** Keeps the preview's events from the suspended scene's listeners. A clip the transport holds tells
- * none itself: it's moved by seeks. */
-const eventSink: AnimationEventSink = {
-  clipEvent: () => {},
-  notify: () => {},
-  action: () => {},
-};
+/** Keeps the preview's events from the suspended scene's listeners, the graph's last ones for its
+ * state. A clip the transport holds tells none itself: it's moved by seeks. */
+const events = createSandboxEvents();
 
 let preview: AnimationPreview | null = null;
 /** What's saved: the model and clip shown, the UI's and the stage's settings; read at the
@@ -203,6 +204,15 @@ const setBodyControls = (changes: Partial<BodyControls>, last: boolean) => {
   Object.assign(state.sandbox.body, changes);
   if (last) persist();
   ui?.drawer.refresh();
+};
+
+/** The running graph's instance, in the preview's world */
+const getGraphInstance = (): SandboxInstance | null => {
+  const data = preview?.getInstance();
+  const entityId = preview?.getShownModel()?.entityId;
+  return preview && data?.graph && entityId !== undefined
+    ? { world: preview.world, entityId, data }
+    : null;
 };
 
 /** The keys that move the graph's body while it runs */
@@ -434,6 +444,7 @@ const startSandbox = () => {
   const { speed } = state.sandbox;
   transport.setClip({ duration: 0, frameRate: null }, { ...DEFAULT_TRANSPORT, speed });
   ui?.bar.showGraph(sandbox.getSetup()?.graph ?? '');
+  events.clear();
   return sandbox.startAsync();
 };
 
@@ -659,6 +670,25 @@ const getDrawerTabs = () =>
         getMotion: sandbox.getMotion,
         restart: () => void startSandbox(),
       },
+      state: {
+        getGraphDef: sandbox.getGraphDef,
+        getInstance: getGraphInstance,
+        createRecorder: events.createRecorder,
+        facts: {
+          getValues: sandbox.getFacts,
+          setValues: (changes, last) => {
+            sandbox.setFacts(changes);
+            if (last) persist();
+          },
+          setTrigger: sandbox.setTrigger,
+          reset: () => {
+            sandbox.setFacts(null);
+            persist();
+            ui?.drawer.refresh();
+          },
+          isRunning: sandbox.isRunning,
+        },
+      },
     },
     getGroups: () => (state.modelId ? getClipGroups(getData(), state.modelId) : []),
     // None while a graph runs: a click on the clip shown before it shows it again
@@ -857,7 +887,7 @@ const startPreview = () => {
     viewId: ANIMATION_EDITOR_VIEW_ID,
     parent: ensureStage().mover,
     getImportParams: (importId) => getData().importedAssets?.[importId],
-    sink: eventSink,
+    sink: events.sink,
   });
   playingClip = crossfade = null;
   const modelId = state.modelId ?? getDefaultModel(getAnimationModels(getData()))?.id;
@@ -894,6 +924,7 @@ const onExit = () => {
   window.removeEventListener('keyup', bodyKeys.release);
   window.removeEventListener('blur', bodyKeys.clear);
   bodyKeys.clear();
+  closeEditorGraphTable();
   // Where the clip is, for the next visit
   keepClipTime();
   preview?.dispose();
@@ -930,6 +961,7 @@ export const _registerAnimationEditorView = () => {
   });
   registerClipSetSaveSource({ getDrafts: () => state.drafts, persist, getData });
   setTurntable(state.turntable);
+  registerEditorGraphTable(getGraphInstance);
   registerIcon(ICON_ID, ICON);
   registerView({
     id: ANIMATION_EDITOR_VIEW_ID,

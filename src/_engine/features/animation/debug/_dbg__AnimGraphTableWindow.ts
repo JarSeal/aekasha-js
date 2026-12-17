@@ -4,8 +4,9 @@
 // Duration, Priority, Min time and Exit phase; the rows the current AnimState tries (its own and
 // the any-state ones) plain with whether each would fire now (Holds), the others muted; the row
 // that fired last highlighted, flashing when another fires. One per instance, opened from its
-// Animation section, closed on a scene change; refreshed every REFRESH_MS. Editing is p387's.
-import { getECSWorld, type ECSWorld } from '../../../kernel/ecs/ECS';
+// Animation section, closed on a scene change; refreshed every REFRESH_MS. The animation editor has
+// one of its own, of the graph its sandbox runs (p383). Editing is p387's.
+import { getECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { createEmptyState } from '../../../ui/components/EmptyState';
 import { CMP } from '../../../ui/core/CMP';
@@ -123,15 +124,17 @@ export const readTransitionTableState = (
   const layer = graph.layers[layerIndex];
   const compiled = graph.graph;
   const top = layer.activeCount - 1;
+  state.tried.clear();
+  state.holds.clear();
+  state.lastRow = layer.lastRow;
+  // Attached, not evaluated yet: no AnimState
+  if (top < 0) return;
   const timeInState = layer.values[LAYER_VALUE.TIME_IN_STATE];
   const phase = layer.activePhases[top];
   values.set(graph.values);
   values[compiled.timeInStateSlot] = timeInState;
   values[compiled.phaseSlot] = phase;
   values[compiled.syncMarkerSlot] = getSyncMarker(layer, compiled.syncGroups);
-  state.tried.clear();
-  state.holds.clear();
-  state.lastRow = layer.lastRow;
   const isHeld = layer.values[LAYER_VALUE.HELD] > 0;
   for (const row of layer.layer.rows[layer.activeStates[top]]) {
     state.tried.add(row.index);
@@ -146,11 +149,12 @@ export const readTransitionTableState = (
 
 /** The layer the window shows, its table and its live state */
 type TableWindow = {
-  entityId: number;
-  world: ECSWorld;
+  getGraph: () => AnimGraphInstance | null;
   graph: AnimGraphInstance | null;
   layerIndex: number;
   root: CMPHandle;
+  /** Holds the layers' switch, made again with another graph */
+  layers: CMPHandle;
   body: CMPHandle;
   table: Table<TransitionTableRow> | null;
   state: TransitionTableState;
@@ -159,9 +163,6 @@ type TableWindow = {
   /** The row last flashed as fired */
   shownLastRow: number;
 };
-
-const getGraph = (win: TableWindow) =>
-  win.world.getComponent(win.entityId, ComponentType.ANIMATION)?.graph ?? null;
 
 /** A row's cells: `muted` for one its current AnimState doesn't try */
 const toneOf = (win: TableWindow, row: TransitionTableRow): TableTone | null =>
@@ -241,13 +242,39 @@ const buildTable = (win: TableWindow) => {
   win.body.add(win.table.cmp);
 };
 
+/** Takes a graph: its layers' switch (two or more) and its table. The layer shown is kept when the
+ * new graph has one of its name (the same graph started again) */
+const showGraph = (win: TableWindow, graph: AnimGraphInstance | null) => {
+  const shownLayer = win.graph?.layers[win.layerIndex].layer.name;
+  win.graph = graph;
+  const layers = graph?.layers ?? [];
+  win.layerIndex = Math.max(
+    0,
+    layers.findIndex(({ layer }) => layer.name === shownLayer)
+  );
+  win.values = new Float64Array(graph?.values.length ?? 0);
+  win.stack = new Float64Array(Math.max(1, graph?.graph.stackSize ?? 0));
+  win.layers.removeChildren();
+  if (layers.length > 1) {
+    const layerSwitch = createSegmentedControl({
+      label: 'Layer',
+      value: String(win.layerIndex),
+      options: layers.map(({ layer }, l) => ({ label: layer.name, value: String(l) })),
+      onChange: (value) => {
+        win.layerIndex = Number(value);
+        buildTable(win);
+      },
+    });
+    win.layers.add(layerSwitch.cmp);
+  }
+  buildTable(win);
+};
+
 /** Reads the layer's state and writes what changed; a new fired row flashes */
 const refresh = (win: TableWindow) => {
-  const graph = getGraph(win);
+  const graph = win.getGraph();
   if (graph !== win.graph) {
-    win.graph = graph;
-    win.layerIndex = 0;
-    buildTable(win);
+    showGraph(win, graph);
     return;
   }
   if (!graph || !win.table) return;
@@ -263,20 +290,18 @@ const refresh = (win: TableWindow) => {
 };
 
 /**
- * The window's content for `winData.entityId`'s instance (the default world's): the layers'
- * switch, then the table.
+ * A Transition table window's content: the layers' switch, then the table, of the graph `getGraph`
+ * answers, followed when it's another one.
  * @internal
  */
-export const _createAnimGraphTableWindowContent = (winData?: { [key: string]: unknown }) => {
-  const entityId = Number(winData?.entityId);
-  const world = getECSWorld();
+export const createAnimGraphTableContent = (getGraph: () => AnimGraphInstance | null) => {
   let interval = 0;
   const win: TableWindow = {
-    entityId,
-    world,
+    getGraph,
     graph: null,
     layerIndex: 0,
     root: CMP({ class: styles.tableRoot, onRemoveCmp: () => window.clearInterval(interval) }),
+    layers: CMP({ class: styles.tableLayers }),
     body: CMP({ class: styles.tableBody }),
     table: null,
     state: { tried: new Set(), lastRow: -1, holds: new Map() },
@@ -284,28 +309,23 @@ export const _createAnimGraphTableWindowContent = (winData?: { [key: string]: un
     stack: new Float64Array(0),
     shownLastRow: -1,
   };
-  win.graph = getGraph(win);
-  if (win.graph) {
-    win.values = new Float64Array(win.graph.values.length);
-    win.stack = new Float64Array(Math.max(1, win.graph.graph.stackSize));
-    const layers = win.graph.layers;
-    if (layers.length > 1) {
-      const layerSwitch = createSegmentedControl({
-        label: 'Layer',
-        value: '0',
-        options: layers.map((layer, l) => ({ label: layer.layer.name, value: String(l) })),
-        onChange: (value) => {
-          win.layerIndex = Number(value);
-          buildTable(win);
-        },
-      });
-      win.root.add(layerSwitch.cmp);
-    }
-  }
+  win.root.add(win.layers);
   win.root.add(win.body);
-  buildTable(win);
+  showGraph(win, getGraph());
   interval = window.setInterval(() => refresh(win), REFRESH_MS);
   return win.root;
+};
+
+/**
+ * The window's content for `winData.entityId`'s instance (the default world's).
+ * @internal
+ */
+export const _createAnimGraphTableWindowContent = (winData?: { [key: string]: unknown }) => {
+  const entityId = Number(winData?.entityId);
+  const world = getECSWorld();
+  return createAnimGraphTableContent(
+    () => world.getComponent(entityId, ComponentType.ANIMATION)?.graph ?? null
+  );
 };
 
 /**
