@@ -12,6 +12,47 @@ export type TimelineRange = {
 /** What a timeline's ruler counts in. */
 export type TimelineUnits = 'seconds' | 'frames';
 
+/** Something on a lane: a point in time, or with an `end` a span. */
+export type TimelineItem = {
+  /** Its key in its lane: an item with the same id keeps its element, its focus and the
+   * selection. */
+  id: string;
+  /** When it is, or when a span starts, in seconds. */
+  time: number;
+  /** When a span ends, in seconds. Before `time`, the span runs over the range's end and goes on
+   * from its start (a loop's): it's drawn as its two parts. */
+  end?: number;
+  /** Its text, shown beside a point or in a span as far as there's room (default the lane's
+   * label, said but not shown). */
+  label?: string;
+};
+
+/** The mark a lane's points are drawn with, shown beside its label. */
+export type TimelineLaneShape = 'diamond' | 'circle' | 'square' | 'triangle';
+
+/** A row of a timeline: points and spans of one kind. */
+export type TimelineLane = {
+  /** Its key: a lane with the same id keeps its row. */
+  id: string;
+  /** Its name, in the column beside the time. */
+  label: string;
+  /** Its points and spans, in any order. */
+  items: readonly TimelineItem[];
+  /** Its colour, any CSS one (default the chart series' by its place, `--aek-chart-1` to
+   * `-6`). */
+  color?: string;
+  /** Its mark, so the colour isn't all that tells lanes apart (default by its place). */
+  shape?: TimelineLaneShape;
+};
+
+/** An item on a timeline: its lane's id and its own. */
+export type TimelineItemRef = {
+  /** Its lane's id. */
+  lane: string;
+  /** Its id in the lane. */
+  item: string;
+};
+
 /** How a user's change on a timeline came, as a field's. */
 export type TimelineChange = {
   /** Whether it ends the gesture: false for a drag's moves and a held key's repeats, true once at
@@ -40,6 +81,13 @@ export type TimelineProps = {
   loop?: TimelineRange | true;
   /** The user moved the loop range's start, its end or both. `setLoop` isn't reported. */
   onLoopChange?: (loop: TimelineRange, change: TimelineChange) => void;
+  /** The rows under the ruler. */
+  lanes?: readonly TimelineLane[];
+  /** The item selected at the start. */
+  selected?: TimelineItemRef | null;
+  /** The user selected an item (a click, the arrows, Space) or none (a click beside them), or
+   * `setLanes` took the selected one away. `setSelected` isn't reported. */
+  onSelectionChange?: (selected: TimelineItemRef | null) => void;
   /** The part in view changed: a zoom, a scroll, a resize or `setView`. What's drawn on the same
    * time axis beside the timeline follows it. */
   onViewChange?: (view: TimelineRange) => void;
@@ -68,6 +116,14 @@ export type Timeline = {
   setLoop: (loop: TimelineRange | true) => void;
   /** The loop range, or null on a timeline without a loop bar */
   getLoop: () => TimelineRange | null;
+  /** Sets the rows: lanes and items are kept by id, and only what changed is written. */
+  setLanes: (lanes: readonly TimelineLane[]) => void;
+  /** Selects an item, or none; no `onSelectionChange` */
+  setSelected: (selected: TimelineItemRef | null) => void;
+  /** The selected item, or null */
+  getSelected: () => TimelineItemRef | null;
+  /** Lights an item up for a moment: the playhead passed it, an event fired. */
+  flash: (lane: string, item: string) => void;
   /** What the ruler counts in */
   setUnits: (units: TimelineUnits) => void;
   /** Shows a part of the range, as near as the zoom's limits allow; `true` for all of it. */

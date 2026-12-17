@@ -462,6 +462,10 @@ export { createTimeline } from './data/timeline/Timeline';
 export type {
   Timeline,
   TimelineChange,
+  TimelineItem,
+  TimelineItemRef,
+  TimelineLane,
+  TimelineLaneShape,
   TimelineProps,
   TimelineRange,
   TimelineUnits,

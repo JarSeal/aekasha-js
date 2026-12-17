@@ -1,7 +1,7 @@
 // The timeline's arithmetic (p383 V2): frames, the ruler's nice steps, a time's text and the zoom.
 // Pure: no DOM, nothing at load.
 import { formatTick, getNiceStep, getStepDecimals } from '../graphs/ChartScale';
-import type { TimelineRange, TimelineUnits } from './TimelineTypes';
+import type { TimelineItem, TimelineRange, TimelineUnits } from './TimelineTypes';
 
 /** A time this close to a frame (in frames) is on it: 0.1 + 0.2 at 10 fps is frame 3 */
 const FRAME_EPSILON = 1e-6;
@@ -106,3 +106,33 @@ export const formatRulerTick = (value: number, step: RulerStep) => formatTick(va
  */
 export const getMaxZoom = (range: TimelineRange, frameRate: number, width: number) =>
   Math.max(1, ((range.end - range.start) * frameRate * MAX_FRAME_WIDTH) / Math.max(1, width));
+
+/**
+ * Where an item is drawn, in seconds: from `start` to `end` (the same for a point), and for a span
+ * across the range's end the rest of it, from the range's start to `restEnd` (else NaN)
+ * @internal
+ */
+export type TimelineItemPlace = { start: number; end: number; restEnd: number };
+
+/**
+ * An item's place in a range; null when it's outside it
+ * @internal
+ */
+export const getItemPlace = (
+  item: Pick<TimelineItem, 'time' | 'end'>,
+  range: TimelineRange
+): TimelineItemPlace | null => {
+  const { time, end } = item;
+  const isInside = time >= range.start && time <= range.end;
+  if (end === undefined) return isInside ? { start: time, end: time, restEnd: NaN } : null;
+  if (end < time) {
+    // Across the end: the part up to it, then the rest
+    return {
+      start: clamp(time, range.start, range.end),
+      end: range.end,
+      restEnd: clamp(end, range.start, range.end),
+    };
+  }
+  if (time > range.end || end < range.start) return null;
+  return { start: Math.max(time, range.start), end: Math.min(end, range.end), restEnd: NaN };
+};

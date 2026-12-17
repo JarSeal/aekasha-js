@@ -4,11 +4,39 @@
  * the box, off at the start.
  */
 import { createTimeline } from 'aekasha/ui';
+import type { TimelineLane } from 'aekasha/ui';
 import { addLiveSwitch, createFrameLoop } from './graphs';
 import { ID_PREFIX, addButton, addGroup, addKitRoot } from './page';
 import type { Demo } from './page';
 
 const TIMELINE_ID = (name: string) => `${ID_PREFIX}Timeline${name}`;
+
+/** A walk's metadata, as a clip set holds it: each foot down once, the left one across the end */
+const WALK_LANES: TimelineLane[] = [
+  {
+    id: 'markers',
+    label: 'Sync markers',
+    items: [
+      { id: 'left', time: 0.1, label: 'footL' },
+      { id: 'right', time: 0.9, label: 'footR' },
+    ],
+  },
+  {
+    id: 'notifies',
+    label: 'Notifies',
+    items: [
+      { id: 'left', time: 0.1, label: 'footstep' },
+      { id: 'cloth', time: 0.55, label: 'cloth' },
+      { id: 'right', time: 0.9, label: 'footstep' },
+    ],
+  },
+  { id: 'leftFoot', label: 'Left foot', items: [{ id: 'down', time: 1.5, end: 0.8 }] },
+  {
+    id: 'rightFoot',
+    label: 'Right foot',
+    items: [{ id: 'down', time: 0.7, end: 1.55, label: 'planted' }],
+  },
+];
 
 /** A labelled row on the surface the timeline sits on */
 const addPanel = (root: HTMLElement, label: string) => {
@@ -28,19 +56,36 @@ const initTimelineDemo: Demo = (box) => {
     range: { start: 0, end: 1.6 },
     time,
     loop: { start: 0.3, end: 1.2 },
+    lanes: WALK_LANES,
     onTimeChange: (next, { last }) => {
       isHeld = !last;
       time = next;
     },
   });
   clipPanel.append(clip.cmp.elem);
+
+  /** Flashes what the playhead passed */
+  const flashPassed = (from: number, to: number) => {
+    for (const lane of WALK_LANES) {
+      for (const item of lane.items) {
+        if (item.time > from && item.time <= to) clip.flash(lane.id, item.id);
+      }
+    }
+  };
   let last = 0;
   const run = createFrameLoop(() => {
     const now = performance.now();
-    const loop = clip.getLoop()!;
-    if (!isHeld) time += Math.min(0.1, (now - last) / 1000);
+    const step = Math.min(0.1, (now - last) / 1000);
     last = now;
-    if (time > loop.end) time = loop.start + ((time - loop.end) % (loop.end - loop.start));
+    if (isHeld) return;
+    const loop = clip.getLoop()!;
+    const from = time;
+    time += step;
+    flashPassed(from, Math.min(time, loop.end));
+    if (time > loop.end) {
+      time = loop.start + ((time - loop.end) % (loop.end - loop.start));
+      flashPassed(loop.start, time);
+    }
     clip.setTime(time);
   });
   addLiveSwitch(clipPanel, 'Play', (on) => {

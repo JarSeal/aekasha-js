@@ -269,6 +269,14 @@ model), no engine import.
    pages came with this section, to try it; its checks and texts are section 4's.
 2. The lanes: points and spans, labels, a colour per lane with a shape beside it (never colour alone),
    selection, a flash; a span across a loop's end drawn as its two parts.
+   *Built:* `TimelineLanes.ts`; a lane is `{ id, label, items, color?, shape? }`, an item `{ id, time,
+   end?, label? }`, a span whose `end` is before its `time` across the range's end (as a clip set's
+   contacts). `setLanes` keeps rows and items by id, so an edited item keeps its focus and its place in
+   the selection: the notifies, which have no ids, need stable ones given at the load, not their index.
+   Each lane is a listbox with one tab stop, one item selected across all of them; Left and Right are
+   taken by moving between items, so section 3's moves need a modifier. The component doesn't find what
+   the playhead passed: Phase 3 calls `flash(lane, item)`, from the event sink for the notifies and from
+   its own clock for the markers and contacts. The loop range shows behind the lanes while narrowed.
 3. Editable lanes: add (a double click or Enter), drag with snapping to frames, rename, delete, a
    span's ends; `onChange` with `last`, as the kit's fields, so an undo is one gesture.
 4. Demos on the component library page (a clip, a loop range, three lanes, read-only and editable),

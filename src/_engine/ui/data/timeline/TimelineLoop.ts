@@ -18,6 +18,8 @@ export const createTimelineLoop = (props: {
   bar: HTMLElement;
   /** What the range is drawn across, in the bar */
   track: HTMLElement;
+  /** The narrowed part's ground behind the lanes */
+  area: HTMLElement;
   getRange: () => TimelineRange;
   getFrameRate: () => number;
   toPercent: (time: number) => number;
@@ -68,6 +70,9 @@ export const createTimelineLoop = (props: {
     band.style.width = `${to - from}%`;
     start.elem.style.left = `${from}%`;
     end.elem.style.left = `${to}%`;
+    props.area.style.left = band.style.left;
+    props.area.style.width = band.style.width;
+    props.area.toggleAttribute('hidden', isWhole());
     bar.toggleAttribute('data-whole', isWhole());
     start.writeAria();
     end.writeAria();

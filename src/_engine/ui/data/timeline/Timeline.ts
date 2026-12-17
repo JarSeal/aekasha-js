@@ -1,9 +1,11 @@
-// The timeline (p383 V2): a ruler in seconds or frames with a playhead to drag and a loop bar,
-// zoomed about the pointer and scrolled. The zoom and the scroll are TimelineView.ts', the ticks
-// TimelineRuler.ts', the loop bar TimelineLoop.ts', the sliders' keys and ARIA TimelineSlider.ts'.
+// The timeline (p383 V2): a ruler in seconds or frames with a playhead to drag, a loop bar and
+// lanes of points and spans, zoomed about the pointer and scrolled. The zoom and the scroll are
+// TimelineView.ts', the ticks TimelineRuler.ts', the loop bar TimelineLoop.ts', the lanes
+// TimelineLanes.ts', the sliders' keys and ARIA TimelineSlider.ts'.
 import { createPointerDrag } from '../../forms/PointerDrag';
 import { CMP, classes } from '../../core/CMP';
 import { createElem, useCollectionKey } from '../CollectionParts';
+import { createTimelineLanes } from './TimelineLanes';
 import { createTimelineLoop, type TimelineLoop } from './TimelineLoop';
 import { clamp, getFrame, getMaxZoom, snapToFrame } from './TimelineMath';
 import { createTimelineRuler } from './TimelineRuler';
@@ -30,27 +32,35 @@ const readRange = (range: TimelineRange): TimelineRange => ({
 
 // p383 V2
 /**
- * Creates a timeline: a ruler over a time range with a playhead the user drags, a loop bar, and
- * zoom and scroll. It shows a time and reports the user's moves; its owner plays. Every time is in
- * seconds, and the frames (`frameRate`) are what a drag snaps to and a key steps by.
+ * Creates a timeline: a ruler over a time range with a playhead the user drags, a loop bar, lanes
+ * of points and spans, and zoom and scroll. It shows a time and reports the user's moves; its owner
+ * plays. Every time is in seconds, and the frames (`frameRate`) are what a drag snaps to and a key
+ * steps by.
  * - Pointer: a press on the ruler moves the playhead there and drags it, frame by frame (Alt
  *   between them). On the loop bar, a press on an end drags it, one on the band moves both, one
  *   beside the band brings the nearer end there; a double click on the band loops the whole range
  *   again. Ctrl or ⌘ + the wheel (a trackpad's pinch) zooms about the pointer, Shift + the wheel
- *   scrolls along the time. A drag past an edge scrolls.
+ *   scrolls along the time. A drag past an edge scrolls. A click on an item selects it, one beside
+ *   them on a lane selects none.
  * - Keys: on the playhead and on each end of the loop range, the arrows move a frame, with Shift
  *   10, PageUp and PageDown 10, Home and End to its own ends; each keyup ends the gesture. On the
- *   playhead, `+` and `-` zoom about it and `0` shows the whole range. The keys it uses reach no
- *   key binding.
+ *   playhead, `+` and `-` zoom about it and `0` shows the whole range. Each lane is one tab stop:
+ *   Left and Right go to the item before and after, Up and Down to the nearest one in the lane above
+ *   and below, Home and End to the lane's first and last, each selecting it; Space selects the one
+ *   with the focus. The keys it uses reach no key binding.
  * - While `setTime` moves a playhead that's in view, zoomed in, the view turns a page with it; a
  *   user who scrolled away from it is left there.
  * - Parts: `.aekTimeline` with `.aekTimeline__scroll` (the box that scrolls) holding
  *   `.aekTimeline__corner` (the time's readout, `__seconds` and `__frames`), `.aekTimeline__loop`
  *   (`data-whole`, `data-moving`; `__loopBand` and two `__loopHandle`s, `data-end`),
- *   `.aekTimeline__ruler` with its `__tick`s and `__tickLabel`s, and `.aekTimeline__playhead` with
- *   its `__playheadLine` and `__playheadHead`.
+ *   `.aekTimeline__ruler` with its `__tick`s and `__tickLabel`s, `.aekTimeline__playhead` with its
+ *   `__playheadLine` and `__playheadHead`, `.aekTimeline__loopArea` (the loop range behind the
+ *   lanes), and per lane a `.aekTimeline__laneLabel` (its `__mark` and `__laneName`) and a
+ *   `.aekTimeline__lane` (both `data-shape`) with its `__item`s (`data-span`, `data-across`,
+ *   `aria-selected`, `data-flash`; `__mark`, `__itemLabel`) and the `__itemRest` of a span across
+ *   the range's end.
  * - Custom properties (read on any ancestor, the token as the fallback):
- *   `--aek-timeline-label-width` (the column beside the time, default 96 px at the default size),
+ *   `--aek-timeline-label-width` (the column beside the time, default 112 px at the default size),
  *   `--aek-timeline-max-height` (the box scrolls past it, default none), `--aek-timeline-bg`
  *   (default the surface: what the fixed parts cover the scrolled ones with),
  *   `--aek-timeline-playhead-color` (default the accent), `--aek-timeline-loop-color` (default the
@@ -58,8 +68,11 @@ const readRange = (range: TimelineRange): TimelineRange => ({
  * - ARIA: a `group` named by `label` with the playhead and the loop range's ends as `slider`s
  *   ("Playhead", "Loop start", "Loop end"), their values in seconds and their text the time and
  *   the frame. While code moves the playhead its value is written at most once a second, so a
- *   screen reader on it isn't flooded. The ruler, the band and the readout are `aria-hidden`.
- * - Motion: none of its own.
+ *   screen reader on it isn't flooded. The ruler, the band and the readout are `aria-hidden`. A lane
+ *   with items is a `listbox` named by its label, its items `option`s in time order, each named by
+ *   its label, its time and its frame.
+ * - Motion: an item's flash fades out over `--aek-motion-slow` (under reduced motion it's shown and
+ *   gone, without the fade).
  * @example
  * ```ts
  * const timeline = createTimeline({
@@ -74,6 +87,10 @@ const readRange = (range: TimelineRange): TimelineRange => ({
  *   onLoopChange: (loop) => {
  *     player.loop = loop;
  *   },
+ *   lanes: [
+ *     { id: 'steps', label: 'Footsteps', items: [{ id: 'left', time: 0.2, label: 'footL' }] },
+ *     { id: 'contacts', label: 'Left foot', items: [{ id: 'plant', time: 0.9, end: 0.4 }] },
+ *   ],
  * });
  * panel.add(timeline.cmp);
  * // Every frame
@@ -105,6 +122,7 @@ export const createTimeline = (props: TimelineProps): Timeline => {
       playhead.dispose();
       playhead.elem.removeEventListener('keydown', onZoomKey);
       loop?.dispose();
+      lanes.dispose();
       view.dispose();
     },
   });
@@ -135,7 +153,10 @@ export const createTimeline = (props: TimelineProps): Timeline => {
   ruler.setAttribute('aria-hidden', 'true');
   const rulerTrack = addTrack(ruler);
   const loopBar = props.loop ? createElem('div', 'aekTimeline__loop') : null;
-  content.append(overlay, corner);
+  const ground = createElem('div', 'aekTimeline__ground');
+  const loopArea = createElem('div', 'aekTimeline__loopArea');
+  addTrack(ground).append(loopArea);
+  content.append(ground, overlay, corner);
   if (loopBar) content.append(loopBar);
   content.append(ruler);
   content.toggleAttribute('data-loop', loopBar !== null);
@@ -267,6 +288,7 @@ export const createTimeline = (props: TimelineProps): Timeline => {
     ? createTimelineLoop({
         bar: loopBar,
         track: addTrack(loopBar),
+        area: loopArea,
         getRange,
         getFrameRate,
         toPercent,
@@ -276,7 +298,22 @@ export const createTimeline = (props: TimelineProps): Timeline => {
       })
     : null;
   if (loop && props.loop && props.loop !== true) loop.set(props.loop);
-  loop?.draw();
+  if (loop) loop.draw();
+  else ground.remove();
+
+  // --- The lanes ---
+
+  const lanes = createTimelineLanes({
+    content,
+    id: cmp.id,
+    getRange,
+    getFrameRate,
+    toPercent,
+    onSelect: (selected) => props.onSelectionChange?.(selected),
+    onFocusLost: () => playhead.elem.focus({ preventScroll: true }),
+  });
+  if (props.lanes) lanes.set(props.lanes);
+  if (props.selected) lanes.setSelected(props.selected);
 
   drawTime();
   writeAria();
@@ -302,12 +339,17 @@ export const createTimeline = (props: TimelineProps): Timeline => {
       shownFrame = NaN;
       const isLoopInside = keptLoop && keptLoop.start < range.end && keptLoop.end > range.start;
       loop?.set(isLoopInside ? keptLoop : range);
+      lanes.draw();
       drawTime();
       writeAria();
       view.show(null);
     },
     setLoop: (next) => loop?.set(next === true ? range : next),
     getLoop: () => loop?.get() ?? null,
+    setLanes: lanes.set,
+    setSelected: lanes.setSelected,
+    getSelected: lanes.getSelected,
+    flash: lanes.flash,
     setUnits: (next) => {
       units = next;
       drawRuler();
