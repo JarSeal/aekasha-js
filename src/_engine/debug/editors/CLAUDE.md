@@ -1,4 +1,4 @@
-Notes for the editor views' own code (`src/_engine/debug/editors/`: the view camera, the editor drawer, the material editor); the views themselves are `src/_engine/kernel/render/CLAUDE.md`'s Views section, and the root `.claude/CLAUDE.md` keeps the project-wide rules, commands and workflow.
+Notes for the editor views' own code (`src/_engine/debug/editors/`: what the editors share (the view camera, the selector, the drawer, the saved UI state, the studio environment) and the material editor; the animation editor's own code is the animation feature's); the views themselves are `src/_engine/kernel/render/CLAUDE.md`'s Views section, and the root `.claude/CLAUDE.md` keeps the project-wide rules, commands and workflow.
 
 ## Views
 
