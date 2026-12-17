@@ -37,7 +37,7 @@ test('says what the body does and whose it is', () => {
 
 test('without a graph its buttons are off', () => {
   const { item, read } = build(false);
-  expect(read('Now')).toBe('No graph runs.');
+  expect(read('Now')).toContain('no graph runs');
   for (const name of ['Jump (J)', 'Drop', 'Start again']) {
     expect((item(name).disabled as () => boolean)()).toBe(true);
   }

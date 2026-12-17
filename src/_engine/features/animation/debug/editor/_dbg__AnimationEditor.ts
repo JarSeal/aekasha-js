@@ -42,6 +42,7 @@ import { getHUDRootCMP, KEEP_IN_VIEWS_CLASS } from '../../../../ui/core/HUD';
 import { registerIcon } from '../../../../ui/core/icons/SvgIcon';
 import { getDebuggerRootProps } from '../../../../ui/overlays/DebuggerRoot';
 import { lerror, lwarn } from '../../../../utils/Logger';
+import { getBoneMaskWeights } from '../../graph/BoneMask';
 import {
   type AnimationEditorData,
   CHARACTER_MATERIAL,
@@ -79,7 +80,11 @@ import {
 } from './_dbg__AnimationEditorGraphState';
 import { createEditorSandbox } from './_dbg__AnimationEditorSandbox';
 import { createSandboxEvents } from './_dbg__SandboxEvents';
-import { createEditorSkeleton, type EditorSkeleton } from './_dbg__AnimationEditorSkeleton';
+import {
+  canDrawSkeleton,
+  createEditorSkeleton,
+  type EditorSkeleton,
+} from './_dbg__AnimationEditorSkeleton';
 import {
   ANIMATION_EDITOR_VIEW_ID,
   applyModelStage,
@@ -171,6 +176,8 @@ let crossfade: { clip: EditorClip; lengths: CrossfadeLengths; timing: CrossfadeT
   null;
 /** A frame's clip times and weights in a crossfade (`readCrossfade`) */
 const blend = new Float64Array(4);
+/** The Bone mask the skeleton is coloured by, for the visit */
+let maskName: string | null = null;
 /** Where the last model's clip was, for the next one's of that name */
 let keptTime: { name: string; time: number } | null = null;
 /** The enter's model load (`startPreview`'s), which a link waits on */
@@ -443,7 +450,8 @@ const startSandbox = () => {
   ui?.metadata.show(null);
   const { speed } = state.sandbox;
   transport.setClip({ duration: 0, frameRate: null }, { ...DEFAULT_TRANSPORT, speed });
-  ui?.bar.showGraph(sandbox.getSetup()?.graph ?? '');
+  const alone = sandbox.solo.isAlone() && sandbox.solo.getPicked();
+  ui?.bar.showGraph(alone ? alone.label : sandbox.getSetup()?.graph ?? '');
   events.clear();
   return sandbox.startAsync();
 };
@@ -522,6 +530,22 @@ const takeThumbnailAsync = async (current: AnimationPreview, { importId, restBox
   }
 };
 
+// p383 Phase 5 (section 4)
+/** The mask's weights on the shown model's bones, null without one shown or a graph that has it */
+const getMaskWeights = () => {
+  const data = preview?.getInstance();
+  const mask = maskName === null ? undefined : sandbox.getGraphDef()?.masks?.[maskName];
+  if (!data || !mask || maskName === null) return null;
+  const roles = getModelRig(getData(), data.importId)?.roles;
+  return getBoneMaskWeights(mask, data.rig, roles, maskName);
+};
+
+const setMask = (name: string | null) => {
+  maskName = name;
+  ui?.skeleton.setMaskWeights(getMaskWeights());
+  ui?.drawer.refresh();
+};
+
 /** Gives the stage's skeleton the shown model, the bone kept when it has one of that name */
 const showSkeleton = () => {
   const data = preview?.getInstance();
@@ -534,6 +558,7 @@ const showSkeleton = () => {
       : null
   );
   skeleton.setSelected(skeleton.getBones().findIndex(({ name }) => name === state.bone));
+  skeleton.setMaskWeights(getMaskWeights());
 };
 
 /** Selects a bone, picked in the stage or in the tree */
@@ -660,6 +685,8 @@ const getDrawerTabs = () =>
       setSetup: (changes) => {
         sandbox.setSetup(changes);
         persist();
+        // Another graph may have no mask of that name
+        ui?.skeleton.setMaskWeights(getMaskWeights());
         if (sandbox.isActive()) void startSandbox();
         ui?.drawer.refresh();
       },
@@ -687,6 +714,28 @@ const getDrawerTabs = () =>
             ui?.drawer.refresh();
           },
           isRunning: sandbox.isRunning,
+        },
+        masks: {
+          getMask: () => (sandbox.getGraphDef()?.masks?.[maskName ?? ''] ? maskName : null),
+          setMask,
+          getWeights: getMaskWeights,
+          canDraw: canDrawSkeleton,
+        },
+        solo: {
+          solo: sandbox.solo,
+          pick: (key) => {
+            sandbox.solo.pick(key);
+            if (sandbox.solo.isAlone() && sandbox.isActive()) void startSandbox();
+            ui?.drawer.refresh();
+          },
+          setAlone: (isAlone) => {
+            sandbox.solo.setAlone(isAlone);
+            // Alone it's the graph's part: the sandbox goes on with it
+            if (sandbox.isActive()) void startSandbox();
+            else if (isAlone) setSandboxOn(true);
+            ui?.drawer.refresh();
+          },
+          getClipName: sandbox.getClipName,
         },
       },
     },
@@ -897,7 +946,7 @@ const startPreview = () => {
 
 const onKeyDown = (e: KeyboardEvent) => {
   const isPlain = !e.defaultPrevented && !e.ctrlKey && !e.metaKey && !e.altKey;
-  if (isPlain && sandbox.isRunning() && isViewKey(e) && bodyKeys.press(e)) e.preventDefault();
+  if (isPlain && sandbox.getMotion() && isViewKey(e) && bodyKeys.press(e)) e.preventDefault();
   else ui?.bar.handleKey(e);
 };
 
@@ -1011,7 +1060,8 @@ export const _registerAnimationEditorView = () => {
     },
     toggleDrawer: () => ui?.drawer.toggle(),
     update: (delta) => {
-      if (!sandbox.isRunning()) turnTurntable(delta);
+      // A body's way is the stage's: it turns under a clip and an AnimState alone only
+      if (!sandbox.getMotion()) turnTurntable(delta);
       ui?.rootMotion.follow();
     },
     debugKeys: [...createEditorViewDebugKeys(TITLE), ...TRANSPORT_KEY_HINTS, ...BODY_KEY_HINTS],

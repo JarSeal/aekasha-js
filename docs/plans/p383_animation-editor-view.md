@@ -733,6 +733,26 @@ build on:
 4. **The masks and the blend spaces:** the skeleton coloured by a mask's weights; a blend space's
    points on the 2D pad with its triangles and the weights, dragged (1D: a slider); an additive
    AnimState shown alone over its reference.
+   *Built:* **Alone is a small graph of its own** (`_dbg__SandboxSolo.ts`, pure; its state and the
+   running instance `_dbg__AnimationEditorSolo.ts`), not a drag in the running graph: the character
+   source writes `velocityLeft` and the like at every evaluation, so a pad there would be overwritten.
+   It keeps the graph's Facts, Vars, masks and sync groups and one AnimState (a Phrase's loop) with its
+   parameters as Facts of its own (`soloX`, `soloY`, `soloWeight`), looping, without transitions,
+   matches, drift, modifiers or a body; an additive one's base layer is its reference pose held. An
+   additive `turn` is read at an entry, so a changed Fact enters it again. Not saved. **The One
+   AnimState folder** (`_dbg__AnimationEditorSoloItems.ts`): the graph's blend spaces and additive
+   AnimStates, Play it alone, the pad with the triangles and the points as large as their weights under
+   it (`_dbg__BlendSpaceFigure.ts`) or the slider, the weights with their clips' names, and an additive
+   one's reference and weight; while the whole graph runs the pad follows its values, off. The pad's
+   axes are the data's: `velocityLeft` grows to the right. **The Bone masks folder**
+   (`_dbg__AnimationEditorMaskItems.ts`): a mask of the graph's on the skeleton (`_dbg__MaskLines.ts`),
+   each bone in its weight's colour in the place of the skeleton's own lines, a legend with the bones
+   counted, the weight beside a named joint; without a running graph too. The panel keeps the focus
+   over its own rebuild. The turntable turns and the body's keys are free while no body moves. Checked
+   in the browser (`.cache/look/p383p5s4.mts`, WebGPU): `aekashaMannequin` and `mpfbHuman` coloured by
+   two masks, the locomotion ring live and dragged, the pistol's aim, a hit turned by `hitYaw`, its
+   weight at 0, the landing's dip, and the graph again; no console error, nothing told to the page. No
+   shipping code changed.
 5. **A socket's item:** a test box or an import at a rig's socket (`attachToBone` in the editor's
    world).
 6. The link (V4) brings the instance's graph, clip sets, Facts and AnimStates over.

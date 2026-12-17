@@ -1,9 +1,10 @@
-// p383 Phase 3
+// p383 Phases 3 and 5
 /**
  * The skeleton on the animation editor's stage: the model's bones, axis ticks and sockets as the
  * scenes' skeleton overlay draws them (`_dbg__SkeletonLines.ts`), the joint under the pointer named,
  * and the selected bone marked with its children's segments. A click on a joint selects it, a click
- * beside every joint none; a drag is the camera's.
+ * beside every joint none; a drag is the camera's. A Bone mask's weights can colour it
+ * (`_dbg__MaskLines.ts`), in the place of its own lines.
  *
  * The lines are in the stage's overlay group, which turns with the model, and are made on the first
  * show and kept, as the stage is; without the lines feature there are none. The preview's world has
@@ -31,6 +32,7 @@ import {
   pickBone,
   projectBone,
 } from './_dbg__AnimationEditorBones';
+import { createMaskLines, type MaskLines } from './_dbg__MaskLines';
 import styles from './AnimationEditor.module.scss';
 
 /** How the skeleton is drawn. */
@@ -90,6 +92,9 @@ export type EditorSkeleton = {
   /** Marks a bone by its index, -1 for none. */
   setSelected: (bone: number) => void;
   getSelected: () => EditorBone | null;
+  /** Colours the model's bones by a mask's weight each, drawn whatever the settings say, the
+   * weight beside a named joint; null: the skeleton as it was. Another model has none. */
+  setMaskWeights: (weights: ArrayLike<number> | null) => void;
   /** Draws the pose as it is now. */
   update: () => void;
   /** Listens to the pointer while the view is entered. */
@@ -108,13 +113,20 @@ const createMarker = (hud: CMPHandle, kind: 'hovered' | 'selected') => {
   const label = CMP({ tag: 'span', class: styles.boneName, text: '' });
   cmp.add(label);
   const at = new THREE.Vector2();
-  let shown: EditorBone | null = null;
-  return (bone: EditorBone | null, model: SkeletonModel | null, view: BoneView) => {
+  let shown = '';
+  return (
+    bone: EditorBone | null,
+    model: SkeletonModel | null,
+    view: BoneView,
+    weights: ArrayLike<number> | null
+  ) => {
     const isShown = bone && model && projectBone(model.data.worldMatrices, bone.index, view, at);
     if (cmp.elem.hidden === Boolean(isShown)) cmp.elem.toggleAttribute('hidden', !isShown);
     if (!isShown) return;
     cmp.elem.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
-    if (shown !== bone) label.updateText(getBoneLabel((shown = bone)));
+    const weight = weights ? ` · ${Number(weights[bone.index].toFixed(3))}` : '';
+    const text = getBoneLabel(bone) + weight;
+    if (shown !== text) label.updateText((shown = text));
   };
 };
 
@@ -167,13 +179,15 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
   let selected: EditorBone | null = null;
   let lines: SkeletonLines | null = null;
   let selectedLine: LineObject | null = null;
+  let maskLines: MaskLines | null = null;
+  let maskWeights: ArrayLike<number> | null = null;
   /** The model's bones in the lines' group, and in the camera's view */
   const toGroup = new THREE.Matrix4();
   const view: BoneView = { toClip: new THREE.Matrix4(), width: 1, height: 1 };
   const drawHovered = createMarker(opts.hud, 'hovered');
   const drawSelected = createMarker(opts.hud, 'selected');
 
-  const isDrawn = () => Boolean(model && (settings.isShown || model.isSkeletonOnly));
+  const isDrawn = () => Boolean(model && (settings.isShown || model.isSkeletonOnly || maskWeights));
 
   const readView = (camera: THREE.PerspectiveCamera, frame: THREE.Object3D) => {
     camera.updateMatrixWorld();
@@ -208,6 +222,7 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
       persistent: true,
       attach,
     });
+    maskLines = createMaskLines(opts.group, settings.isOnTop, OPACITY);
   };
 
   const writeSelected = (line: LineObject, worldMatrices: Float32Array) => {
@@ -230,13 +245,14 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
       makeLines();
     }
     const writers = lines!.beginWrite();
-    if (isDrawn()) {
+    if (isDrawn() && !maskWeights) {
       writeSkeletonSegments(data, toGroup.elements, settings.tickLength, writers);
       if (settings.hasSockets) {
         writeSocketSegments(data, sockets, toGroup.elements, settings.tickLength, writers);
       }
     }
     lines!.endWrite();
+    maskLines!.write(data, maskWeights, toGroup);
     writeSelected(selectedLine!, data.worldMatrices);
   };
 
@@ -250,13 +266,17 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
       selected = null;
       lines?.setVisible(Boolean(next));
       selectedLine?.setVisible(false);
+      maskWeights = null;
+      maskLines?.hide();
     },
     setSettings: (next) => {
       settings = next;
       lines?.setOnTop(next.isOnTop);
+      maskLines?.setOnTop(next.isOnTop);
     },
     setSelected: (bone) => (selected = bones[bone] ?? null),
     getSelected: () => selected,
+    setMaskWeights: (weights) => (maskWeights = weights),
     update: () => {
       const camera = opts.getCamera();
       if (model && camera) {
@@ -268,8 +288,8 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
         writeLines(model);
       }
       const hovered = pointer.hover.isOver ? pickAt(pointer.hover) : null;
-      drawHovered(hovered === selected ? null : hovered, model, view);
-      drawSelected(selected, model, view);
+      drawHovered(hovered === selected ? null : hovered, model, view, maskWeights);
+      drawSelected(selected, model, view, maskWeights);
     },
     setActive: pointer.setActive,
   };

@@ -9,7 +9,13 @@ import {
   loadAnimGraphRuntimeAsync,
   setAnimationFact,
 } from '../../graph/AnimGraphApi';
-import { createGraphTestInstance, graphTestRuntime } from '../../graph/AnimGraphTestRig';
+import {
+  ARM,
+  createGraphTestInstance,
+  graphTestRuntime,
+  LEG,
+  SPINE,
+} from '../../graph/AnimGraphTestRig';
 import { getClipSpeed } from '../../graph/ClipSets';
 import type { AnimationEditorData } from './_dbg__AnimationEditorAssets';
 import { createEditorSandbox, type EditorSandboxDeps } from './_dbg__AnimationEditorSandbox';
@@ -30,7 +36,11 @@ const DATA = {
     character: {
       id: 'character',
       __vramBytes: { in: 1, out: 1 },
-      __animation: { nodes: [], skins: [], clips: [{ name: 'walk' }, { name: 'idle' }] },
+      __animation: {
+        nodes: [],
+        skins: [],
+        clips: ['walk', 'idle', 'wave', 'jump'].map((name) => ({ name, duration: 1 })),
+      },
     },
   },
   clipSets: {
@@ -46,8 +56,50 @@ const DATA = {
       },
     },
     other: { clips: { walk: { clip: 'walk', speed: 4 } } },
+    moves: { clips: { idle: 'idle', wave: 'wave', jump: 'jump' } },
   },
   animGraphs: {
+    // Entered in its blend space; one layer added over the rest pose, one over a clip's middle
+    mixer: {
+      id: 'mixer',
+      facts: { x: { type: 'NUMBER', default: 0.25 }, side: { type: 'NUMBER' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'move',
+          states: [
+            {
+              name: 'move',
+              motion: {
+                blend1D: {
+                  x: 'x',
+                  points: [
+                    { slot: 'idle', at: 0 },
+                    { slot: 'wave', at: 1 },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+        {
+          name: 'add',
+          blend: 'ADDITIVE',
+          space: 'MESH',
+          weight: 0,
+          entry: 'wave',
+          states: [
+            { name: 'wave', motion: { slot: 'wave' } },
+            {
+              name: 'bend',
+              motion: { slot: 'jump' },
+              reference: { slot: 'jump', time: 0.5 },
+              turn: 'side',
+            },
+          ],
+        },
+      ],
+    },
     walker: {
       id: 'walker',
       facts: {
@@ -140,10 +192,10 @@ describe('the setup', () => {
     const sandbox = createSandbox();
     expect(sandbox.getSetup()).toEqual({ graph: 'walker', clipSets: ['base'] });
     expect(sandbox.isActive()).toBe(true);
-    expect(sandbox.getAddableClipSets()).toEqual(['other']);
+    expect(sandbox.getAddableClipSets()).toEqual(['other', 'moves']);
     sandbox.setSetup({ clipSets: ['base', 'other'] });
     expect(state.models).toEqual({ character: { graph: 'walker', clipSets: ['base', 'other'] } });
-    expect(sandbox.getAddableClipSets()).toEqual([]);
+    expect(sandbox.getAddableClipSets()).toEqual(['moves']);
     sandbox.setSetup({ clipSets: ['base'] });
     expect(state.models).toEqual({});
   });
@@ -307,5 +359,78 @@ describe('the body', () => {
     sandbox.setSetup({ clipSets: ['other'] });
     await sandbox.startAsync();
     expect([place, sandbox.getMotion()]).toEqual([null, null]);
+  });
+});
+
+describe('one AnimState alone', () => {
+  /** How far a bone is turned about z from its parent, degrees */
+  const getTurn = (bone: number) =>
+    THREE.MathUtils.radToDeg(2 * Math.atan2(data.pose[bone * 10 + 5], data.pose[bone * 10 + 6]));
+  const startAlone = async (key: string) => {
+    const sandbox = createSandbox();
+    state.models = { character: { graph: 'mixer', clipSets: ['moves'] } };
+    sandbox.solo.pick(key);
+    sandbox.solo.setAlone(true);
+    expect(await sandbox.startAsync()).toBe(true);
+    return sandbox;
+  };
+
+  test("takes a blend space from the graph's values, without a body, and moves it", async () => {
+    const sandbox = createSandbox();
+    state.models = { character: { graph: 'mixer', clipSets: ['moves'] } };
+    const { solo } = sandbox;
+    await sandbox.startAsync();
+    sandbox.update(0.1);
+    expect(solo.getPicked()?.key).toBe('base/move');
+    expect(solo.readPoint()).toEqual({ x: 0.25, y: 0 });
+    // The whole graph's isn't the pad's to move
+    solo.setPoint({ x: 1, y: 0 });
+    expect(solo.readPoint().x).toBe(0.25);
+    solo.setAlone(true);
+    expect(solo.readPoint().x).toBe(0.25);
+    await sandbox.startAsync();
+    expect([sandbox.getMotion(), place]).toEqual([null, null]);
+    sandbox.update(0.1);
+    expect(sandbox.getClipName('wave')).toBe('wave');
+    expect(getTurn(LEG)).toBeCloseTo(-7.5, 1);
+    solo.setPoint({ x: 1, y: 0 });
+    sandbox.update(0.1);
+    expect([getTurn(LEG), getTurn(ARM)].map(Math.round)).toEqual([0, 45]);
+    // The graph again, on its body
+    solo.setAlone(false);
+    await sandbox.startAsync();
+    expect(sandbox.getMotion()).not.toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test('shows an additive one over the rest pose, at a weight', async () => {
+    const sandbox = await startAlone('add/wave');
+    sandbox.update(0);
+    sandbox.update(0.1);
+    expect([getTurn(ARM), getTurn(LEG)].map(Math.round)).toEqual([45, 0]);
+    sandbox.solo.setWeight(0);
+    sandbox.update(0.1);
+    expect(getTurn(ARM)).toBeCloseTo(0);
+  });
+
+  test("enters it again as a Fact changes its turn, over a clip's pose", async () => {
+    const sandbox = await startAlone('add/bend');
+    sandbox.update(0);
+    // Its start, 30 degrees before its reference
+    expect(getTurn(SPINE)).toBeCloseTo(0, 1);
+    sandbox.update(0.5);
+    expect(getTurn(SPINE)).toBeCloseTo(30, 1);
+    sandbox.setFacts({ side: Math.PI });
+    sandbox.update(0);
+    sandbox.update(0);
+    // At its start again, the difference the other way round
+    expect(getTurn(SPINE)).toBeCloseTo(60, 1);
+  });
+
+  test("ends with the model's graph", async () => {
+    const sandbox = await startAlone('add/bend');
+    state.models = {};
+    expect(sandbox.solo.isAlone()).toBe(false);
+    expect([sandbox.solo.getStates(), sandbox.solo.getPicked()]).toEqual([[], null]);
   });
 });

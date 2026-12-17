@@ -1,4 +1,4 @@
-// p383 Phase 5 (section 1)
+// p383 Phase 5 (sections 1-4)
 /**
  * The animation editor's graph sandbox: the shown model on an animation graph of the project's, with
  * its clip sets in order (`_dbg__SandboxData.ts`), run on the evaluator's own advance at the
@@ -17,6 +17,8 @@
  *   locks read where the root is: a treadmill only by the camera that follows.
  * - The Facts no character fills are the Graph tab's (`_dbg__SandboxFacts.ts`): set as the graph
  *   starts, and at each change.
+ * - One AnimState can play alone in the graph's place (`_dbg__AnimationEditorSolo.ts`): a small graph
+ *   of its own, without a body.
  */
 import { lwarn } from '../../../../utils/Logger';
 import type { AnimationData } from '../../AnimationTypes';
@@ -27,10 +29,12 @@ import {
   createClipMetadata,
   type PlaybackBuild,
   registerClipSetMetadata,
+  resolveClipSlots,
   writePlaybackMetadata,
 } from '../../graph/ClipSets';
 import { type AnimationEditorData, getModelRig } from './_dbg__AnimationEditorAssets';
 import type { AnimationPreview } from './_dbg__AnimationEditorPreview';
+import { createSandboxSolo, type SandboxSolo } from './_dbg__AnimationEditorSolo';
 import { createBodyInput, getSandboxBody, type SandboxBody } from './_dbg__BodyControls';
 import {
   type BodyInput,
@@ -45,6 +49,7 @@ import {
   getDraftedClipSet,
   getFittingClipSets,
   isSameSetup,
+  type ResolvedSetup,
   resolveSetup,
   type SandboxSetup,
   type SandboxState,
@@ -114,6 +119,23 @@ export type EditorSandbox = {
   setFacts: (changes: FactValues | null) => void;
   /** Sets a `TRIGGER` Fact of the running graph for its next evaluation */
   setTrigger: (name: string) => void;
+  /** One AnimState in the graph's place; a pick or a switch of it starts the graph again */
+  solo: SandboxSolo;
+  /** The clip the running graph plays a slot with (its first variant), null without it */
+  getClipName: (slot: string) => string | null;
+};
+
+/** A slot's clip's length in seconds as the clip sets fill it, 0 for one they don't */
+const getSlotDuration = (
+  { importedAssets }: AnimationEditorData,
+  modelId: string,
+  clipSets: ResolvedSetup['clipSets'],
+  slot: string
+) => {
+  const slots = resolveClipSlots([slot], undefined, clipSets, modelId);
+  const clip = typeof slots === 'string' ? undefined : slots[0][0];
+  const clips = clip && importedAssets?.[clip.importId]?.__animation?.clips;
+  return clips?.find(({ name }) => name === clip?.name)?.duration ?? 0;
 };
 
 /** A place in a graph's playback cache (`AnimGraphRuntime.ts`' `getLayerVariants`: the layer, the
@@ -206,6 +228,8 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
       if (fact.def.type !== 'TRIGGER') writeFact(fact.name, getFactValue(fact, getFacts()));
   };
 
+  const solo = createSandboxSolo({ getGraphDef, getInstance, writeFact });
+
   const endBody = () => {
     body = null;
     deps.placeBody(null);
@@ -218,7 +242,9 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
       body.motion.update(delta, input);
       deps.placeBody(body.motion.place);
     }
+    solo.beforeUpdate();
     deps.getPreview()?.update(delta);
+    solo.afterUpdate();
   };
 
   const end = (reason: string | null) => {
@@ -269,20 +295,22 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
           // Again once they're loaded: the drafts may have changed meanwhile
           getAttach: () => {
             const { graph, clipSets } = resolve();
+            const project = deps.getData();
+            const opts = {
+              id: INSTANCE_ID,
+              clipSets: Object.fromEntries(clipSets.map(({ name, set }) => [name, set])),
+              roles: getModelRig(project, modelId)?.roles,
+              metadata: createClipMetadata((message) => conflicts.push(message)),
+            };
+            if (solo.isAlone()) {
+              const getDuration = (slot: string) =>
+                getSlotDuration(project, modelId, clipSets, slot);
+              return { graph: solo.createGraph(graph, getDuration), opts };
+            }
             const data = getBody()!;
             const motion = createBodyMotion(INSTANCE_ID, data.config, data.jumpSpeed);
             body = { data, motion };
-            return {
-              graph,
-              opts: {
-                id: INSTANCE_ID,
-                clipSets: Object.fromEntries(clipSets.map(({ name, set }) => [name, set])),
-                roles: getModelRig(deps.getData(), modelId)?.roles,
-                metadata: createClipMetadata((message) => conflicts.push(message)),
-                character: motion.character,
-                mount: data.mount,
-              },
-            };
+            return { graph, opts: { ...opts, character: motion.character, mount: data.mount } };
           },
           onEnd: endBody,
         });
@@ -336,7 +364,13 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
       if (next) facts[id] = next;
       else delete facts[id];
       writeFacts();
+      solo.onFactsChange();
     },
     setTrigger: (name) => writeFact(name, true),
+    solo,
+    getClipName: (slot) => {
+      const instance = getInstance()?.graph;
+      return instance?.slots[instance.graph.slots.indexOf(slot)]?.[0]?.name ?? null;
+    },
   };
 };

@@ -20,6 +20,7 @@ import {
   graphTestRuntime,
 } from '../../graph/AnimGraphTestRig';
 import { createGraphStatePanel } from './_dbg__AnimationEditorGraphState';
+import { createSandboxSolo } from './_dbg__AnimationEditorSolo';
 import { createSandboxEvents } from './_dbg__SandboxEvents';
 
 const GRAPH = defineAnimGraph({
@@ -86,6 +87,22 @@ test("shows the running graph's state in its own world, its events the sink's", 
         setTrigger: vi.fn(),
         reset: vi.fn(),
         isRunning: () => true,
+      },
+      masks: {
+        getMask: () => null,
+        setMask: vi.fn(),
+        getWeights: () => null,
+        canDraw: () => true,
+      },
+      solo: {
+        solo: createSandboxSolo({
+          getGraphDef: () => GRAPH,
+          getInstance: () => data,
+          writeFact: vi.fn(),
+        }),
+        pick: vi.fn(),
+        setAlone: vi.fn(),
+        getClipName: () => null,
       },
     },
     { id: 'test', uiLsKey: 'testUI' }

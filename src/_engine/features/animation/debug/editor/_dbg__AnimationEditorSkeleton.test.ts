@@ -95,6 +95,28 @@ const getLabel = (kind: string) => {
   return marker.hasAttribute('hidden') ? null : marker.textContent;
 };
 
+test("a mask's weights colour the bones in their place, hidden ones too", () => {
+  skeleton.setSettings({ ...DEFAULT_SKELETON, isShown: false });
+  skeleton.setModel(createModel());
+  skeleton.update();
+  expect(getDrawn()).toEqual({});
+  skeleton.setMaskWeights(Float32Array.of(0.3, 1));
+  skeleton.update();
+  // The hip's segment to the tip, in the hip's weight's line
+  expect(getDrawn()).toEqual({ 6: 1 });
+  expect(group.children.find(({ visible }) => visible)?.name).toBe('animationEditorMask_6');
+  fire('pointermove', 400, 200);
+  skeleton.update();
+  expect(getLabel('hovered')).toBe('hip · HIPS · 0.3');
+  skeleton.setMaskWeights(Float32Array.of(0, 1));
+  skeleton.update();
+  expect(getDrawn()).toEqual({ 0: 1 });
+  // Another model has none
+  skeleton.setModel(createModel());
+  skeleton.update();
+  expect(getDrawn()).toEqual({});
+});
+
 test('draws the bones, their ticks and the sockets in the group that turns with the model', () => {
   const model = createModel();
   group.position.set(3, 0, 0);

@@ -4,6 +4,7 @@ import { createHudRoot, getHUDRootCMP } from '../../../../ui/core/HUD';
 import { registerBuiltInIcons } from '../../../../ui/core/icons/SvgIcon';
 import { stubKitDomAsync } from '../../../../ui/testing/KitDom';
 import { type AnimationEditorGraphCtx, getGraphTab } from './_dbg__AnimationEditorGraphTab';
+import { createSandboxSolo } from './_dbg__AnimationEditorSolo';
 import { createBodyControls } from './_dbg__BodyControls';
 import type { SandboxSetup } from './_dbg__SandboxData';
 
@@ -52,6 +53,22 @@ const build = (setup: SandboxSetup | null) => {
         setTrigger: vi.fn(),
         reset: vi.fn(),
         isRunning: () => false,
+      },
+      masks: {
+        getMask: () => null,
+        setMask: vi.fn(),
+        getWeights: () => null,
+        canDraw: () => true,
+      },
+      solo: {
+        solo: createSandboxSolo({
+          getGraphDef: () => null,
+          getInstance: () => null,
+          writeFact: vi.fn(),
+        }),
+        pick: vi.fn(),
+        setAlone: vi.fn(),
+        getClipName: () => null,
       },
     },
   };

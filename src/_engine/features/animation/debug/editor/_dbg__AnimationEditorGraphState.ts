@@ -1,10 +1,13 @@
-// p383 Phase 5 (section 3)
+// p383 Phase 5 (sections 3 and 4)
 /**
  * The animation editor's Graph tab, the graph's state: the Facts the game sets
- * (`_dbg__AnimationEditorFactItems.ts`), then the Animation section itself on the sandbox's
+ * (`_dbg__AnimationEditorFactItems.ts`), the graph's Bone masks on the skeleton
+ * (`_dbg__AnimationEditorMaskItems.ts`) and one of its AnimStates on a blend pad or alone
+ * (`_dbg__AnimationEditorSoloItems.ts`), then the Animation section itself on the sandbox's
  * instance, without its playback controls (the transport and the Skeleton tab have them), its last
  * events the sink's. A panel of its own in the tab: it reads the instance every REFRESH_MS, and
- * builds its rows again when the model's graph, or the running one, is another. Beside it the
+ * builds its rows again when the model's graph, the running one or the picked AnimState is another.
+ * Beside it the
  * editor's Transition table, a window kept over the view that follows the running graph.
  */
 import { getNoteItem } from '../../../../debug/_dbg__DebugWindowGrid';
@@ -32,6 +35,12 @@ import {
   buildAnimationSection,
 } from '../_dbg__AnimationSection';
 import { type AnimationEditorFactsCtx, getFactsFolder } from './_dbg__AnimationEditorFactItems';
+import { type AnimationEditorMaskCtx, getMaskFolder } from './_dbg__AnimationEditorMaskItems';
+import {
+  type AnimationEditorSoloCtx,
+  getSoloFolder,
+  type SoloFolder,
+} from './_dbg__AnimationEditorSoloItems';
 
 const REFRESH_MS = 100;
 
@@ -40,11 +49,26 @@ export type SandboxInstance = { world: ECSWorld; entityId: number; data: Animati
 
 export type AnimationEditorGraphStateCtx = {
   /** The model's graph, running or not */
-  getGraphDef: () => Pick<AnimGraphDef, 'facts' | 'layers'> | null;
+  getGraphDef: () => Pick<AnimGraphDef, 'facts' | 'layers' | 'masks'> | null;
   /** Null while no graph runs */
   getInstance: () => SandboxInstance | null;
   createRecorder: AnimationSectionOptions['createRecorder'];
   facts: AnimationEditorFactsCtx;
+  masks: AnimationEditorMaskCtx;
+  solo: AnimationEditorSoloCtx;
+};
+
+const FOCUSABLE = 'button, input, select, textarea, [tabindex]';
+
+/** Keeps the focus over a rebuild (a switch that starts the graph again rebuilds its own panel): on
+ * the control at the same place, if it's still the same kind */
+const keepFocus = (root: HTMLElement, rebuild: () => void) => {
+  const active = document.activeElement;
+  const list = () => [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  const at = active && root.contains(active) ? list().indexOf(active as HTMLElement) : -1;
+  rebuild();
+  const next = at >= 0 ? list()[at] : undefined;
+  if (next?.tagName === active?.tagName) next?.focus({ preventScroll: true });
 };
 
 /** The folders open at first: a graph has a dozen layers and Facts by the fifties */
@@ -82,6 +106,9 @@ export const createGraphStatePanel = (
   /** What the rows are made for */
   let shownDef: ReturnType<AnimationEditorGraphStateCtx['getGraphDef']> = null;
   let shownGraph: AnimationData['graph'] = null;
+  let shownKey: string | null = null;
+  let solo: SoloFolder | null = null;
+  const getPickedKey = () => ctx.solo.solo.getPicked()?.key ?? null;
 
   const clear = () => {
     section?.dispose?.();
@@ -93,12 +120,14 @@ export const createGraphStatePanel = (
   const build = () => {
     clear();
     shownDef = ctx.getGraphDef();
+    shownKey = getPickedKey();
+    solo = getSoloFolder(ctx.solo);
     const instance = ctx.getInstance();
     shownGraph = instance?.data.graph ?? null;
     if (instance) {
       const { world, entityId } = instance;
       section = buildAnimationSection(
-        { world, entityId, windowId: owner.id, isFrozen: () => false, requestRebuild: build },
+        { world, entityId, windowId: owner.id, isFrozen: () => false, requestRebuild: rebuild },
         {
           isPlaybackHidden: true,
           createRecorder: ctx.createRecorder,
@@ -113,19 +142,27 @@ export const createGraphStatePanel = (
       title: 'State',
       items: section?.items ?? [getNoteItem('No graph runs.')],
     };
-    const items = [getFactsFolder(ctx.facts, shownDef), state];
+    const items: PropertyGridItem[] = [getFactsFolder(ctx.facts, shownDef)];
+    const masks = getMaskFolder(ctx.masks, shownDef);
+    if (masks) items.push(masks);
+    if (solo) items.push(solo.folder);
+    items.push(state);
     const content = toPaneItems(items, shownGraph?.layers[0].layer.name);
     pane = _buildDebuggerPane(owner, { pane: true, content });
     root.add(pane.cmp);
   };
 
+  const rebuild = () => keepFocus(root.elem, build);
+
   const refresh = () => {
     const graph = ctx.getInstance()?.data.graph ?? null;
-    if (graph !== shownGraph || ctx.getGraphDef() !== shownDef) {
-      build();
+    const isSame = graph === shownGraph && ctx.getGraphDef() === shownDef;
+    if (!isSame || getPickedKey() !== shownKey) {
+      rebuild();
       return;
     }
     section?.update?.();
+    solo?.refresh();
     pane?.refresh();
   };
 

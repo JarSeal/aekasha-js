@@ -27,7 +27,7 @@ export type AnimationEditorBodyCtx = {
 /** "WALK · 1.40 m/s": what the body does now */
 const getBodyText = ({ getMotion }: AnimationEditorBodyCtx) => {
   const state = getMotion()?.state;
-  if (!state) return 'No graph runs.';
+  if (!state) return 'No body: no graph runs, or one AnimState alone.';
   const { velocity, locomotionState } = state;
   return `${locomotionState} · ${Math.hypot(velocity.x, velocity.z).toFixed(2)} m/s`;
 };
