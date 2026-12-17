@@ -225,42 +225,51 @@ describe('showModelAsync', () => {
   });
 });
 
-describe('playClipAsync and update', () => {
-  test("plays the model's clip by the given delta, held by 0; the scene hears none of it", async () => {
+describe('showClipAsync and setTime', () => {
+  test('holds the clip where it is put, its end too; nothing hears an event', async () => {
     const heard = vi.fn();
     const remove = onEvent(getEventChannel('animation.clipEvent'), heard);
     const { entityId } = (await preview.showModelAsync(model('chest')))!;
-    expect(await preview.playClipAsync('rise')).toBe(true);
+    preview.setTime(0.5);
+    expect(await preview.showClipAsync('rise', 0.25)).toBe(true);
     const mesh = parent.children[0].children[0];
+    // The frames' delta moves it nowhere
     preview.update(0.5);
-    expect(mesh.position.y).toBeCloseTo(2);
+    expect(mesh.position.y).toBeCloseTo(1.5);
+    preview.setTime(1);
+    preview.update(0.5);
+    expect(getClipTime(entityId, 'rise', preview.world)).toBe(1);
+    expect(mesh.position.y).toBeCloseTo(3);
+    // Backwards, with the view paused
+    preview.setTime(0.5);
     preview.update(0);
-    expect(getClipTime(entityId, 'rise', preview.world)).toBeCloseTo(0.5);
-    preview.update(0.75);
-    expect(getClipTime(entityId, 'rise', preview.world)).toBeCloseTo(0.25);
-    expect(sink.clipEvent).toHaveBeenCalledTimes(1);
+    expect(mesh.position.y).toBeCloseTo(2);
+    expect(sink.clipEvent).not.toHaveBeenCalled();
     expect(heard).not.toHaveBeenCalled();
     remove();
   });
 
   test("loads a library with its first clip, which replaces the model's", async () => {
     const { entityId } = (await preview.showModelAsync(model('chest')))!;
-    await preview.playClipAsync('rise');
+    await preview.showClipAsync('rise');
     const clip = { importId: 'library', name: 'rise' };
-    expect(await preview.playClipAsync(clip)).toBe(true);
+    expect(await preview.showClipAsync(clip)).toBe(true);
     expect(state.loads).toEqual(['chest', 'library']);
     expect(getClipTime(entityId, 'rise', preview.world)).toBeUndefined();
     expect(getClipTime(entityId, clip, preview.world)).toBe(0);
-    await preview.playClipAsync(clip);
+    await preview.showClipAsync(clip);
     expect(state.loads).toHaveLength(2);
-    await expect(preview.playClipAsync({ importId: 'nowhere', name: 'x' })).rejects.toThrow(
+    await expect(preview.showClipAsync({ importId: 'nowhere', name: 'x' })).rejects.toThrow(
       'nowhere'
     );
+    // The clip before it is still the one shown
+    preview.setTime(0.5);
+    expect(getClipTime(entityId, clip, preview.world)).toBe(0.5);
   });
 
   test('a clip of a model that was replaced meanwhile is dropped', async () => {
     await preview.showModelAsync(model('chest'));
-    const clip = preview.playClipAsync('rise');
+    const clip = preview.showClipAsync('rise');
     const next = preview.showModelAsync(model('other'));
     expect(await clip).toBe(false);
     expect((await next)?.importId).toBe('other');

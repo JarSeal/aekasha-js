@@ -1,4 +1,4 @@
-// p383 V1, V8, V14
+// p383 V1, V6, V8, V14
 /**
  * The animation editor's preview: one model at a time, spawned in an ECS world of its own and posed
  * by the engine's evaluator from the view's `mainUpdate`, so what shows here shows in a scene. Made
@@ -6,6 +6,7 @@
  *
  * - The world has none of the features' systems (`applyGlobalPlugins: false`), but the component
  *   hooks are every world's, so deleting it disposes of every preview entity.
+ * - A clip is held where `setTime` puts it: the transport has the clock.
  * - Its clip events, notifies and action events go to a sink (`AnimationEventSink.ts`), never to the
  *   suspended scene's listeners.
  * - What it loads (the import, its material, a clip library) has the view's owner key
@@ -44,7 +45,7 @@ import {
 } from '../../../../kernel/scene/SceneDataLoader';
 import type { MaterialAsset } from '../../../../schemas/MaterialSchema';
 import { type AnimationEventSink, runWithAnimationEventSink } from '../../AnimationEventSink';
-import { crossFadeTo, type PlayClipOptions } from '../../AnimationPlayer';
+import { crossFadeTo, setClipTime } from '../../AnimationPlayer';
 import { resetAnimationFrameCounts } from '../../AnimationStats';
 import {
   getAnimationClock,
@@ -93,15 +94,17 @@ export type AnimationPreview = {
    * @returns the model, null when it failed (it throws no error: `onError` of the load), or when a
    * later call or the dispose overtook it */
   showModelAsync: (model: PreviewModel | null) => Promise<ShownModel | null>;
-  /** Plays a clip on the shown model in place of the ones playing, its library loaded first. A
-   * later clip or model wins.
-   * @returns whether this call's clip plays */
-  playClipAsync: (clip: AnimationClipRef, opts?: PlayClipOptions) => Promise<boolean>;
+  /** Puts a clip on the shown model in place of the one there, its library loaded first, held at
+   * `time` (in seconds; default its start). A later clip or model wins.
+   * @returns whether this call's clip shows */
+  showClipAsync: (clip: AnimationClipRef, time?: number) => Promise<boolean>;
+  /** Moves the shown clip to a time, in seconds from its start. Nothing without one. */
+  setTime: (time: number) => void;
   getShownModel: () => ShownModel | null;
   /** Whether its world is still there: a scene load deletes every world but the default one, so one
    * loaded while the view is active (app code, HMR) ends the preview. Make another then. */
   isAlive: () => boolean;
-  /** Advances the clips by `delta` seconds (0 holds them) and poses the model. */
+  /** Poses the model, the world's animation clock `delta` seconds on. */
   update: (delta: number) => void;
   /** Deletes the world, and releases what the preview loaded once nothing of it is loading. */
   dispose: () => void;
@@ -192,6 +195,7 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
   let modelToken = 0;
   let clipToken = 0;
   let shown: ShownModel | null = null;
+  let shownClip: AnimationClipRef | null = null;
   /** The geometries and materials held for the visit, each by one ref of the preview's */
   const heldGeometries = new Set<string>();
   const heldMaterials = new Set<string>();
@@ -220,7 +224,7 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
 
   const deleteShown = () => {
     if (shown) world.deleteEntity(shown.entityId);
-    shown = null;
+    shown = shownClip = null;
   };
 
   const spawnModelAsync = async ({ importParams, material }: PreviewModel, token: number) => {
@@ -286,7 +290,7 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
         return spawnModelAsync(model, token);
       });
     },
-    playClipAsync: (clip, playOpts) => {
+    showClipAsync: (clip, time = 0) => {
       const token = ++clipToken;
       return enqueue(async () => {
         if (token !== clipToken || !shown) return false;
@@ -297,8 +301,20 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
           await loadSceneAssetsAsync({ importedAssets: [importParams] } as SceneAssetLists, owner);
           if (token !== clipToken || !shown) return false;
         }
-        return crossFadeTo(shown.entityId, clip, { from: 0, ...playOpts, duration: 0, world });
+        // `ONCE`, so its last frame shows (a loop's end is its start), at speed 0: it's held
+        const isShown = crossFadeTo(shown.entityId, clip, {
+          from: time,
+          loop: 'ONCE',
+          speed: 0,
+          duration: 0,
+          world,
+        });
+        if (isShown) shownClip = clip;
+        return isShown;
       });
+    },
+    setTime: (time) => {
+      if (shown && shownClip) setClipTime(shown.entityId, shownClip, time, world);
     },
     getShownModel: () => shown,
     isAlive: () => !isDisposed && ECSWorld.getWorld(ANIMATION_EDITOR_WORLD_ID) === world,

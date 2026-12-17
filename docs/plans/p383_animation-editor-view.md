@@ -140,8 +140,10 @@ spaces, Facts, stances and actions. Editing the graph is p387, and this view is 
   in shipping code, behind `__AEK_DEBUG__`, so they fold out of a production build (`yarn sbp`
   measures them; Phase 1 section 1 built the first so, not as the null check first planned):
   1. *An event sink:* while set, the evaluation gives clip events, notifies and action events to it
-     instead of the channels. The editor sets it around its own evaluation and flashes the timeline
-     from it (Phase 1 the seam, with its test).
+     instead of the channels. The editor sets it around its own evaluation (Phase 1 the seam, with
+     its test). The timeline's flashes don't come from it for a clip: one the transport holds is
+     moved by seeks, which tell no notify (Phase 3's section 1 found it), so they come from the
+     transport's clock; the graph sandbox's (Phase 5) do.
   2. *A clip metadata scope:* the registry of markers, notifies, speed and contacts becomes an object,
      the page's by default, and an attach may bring its own. The sandbox's is the editor's draft
      (Phase 5).
@@ -238,8 +240,8 @@ build on:
   three's count. Everything a model or a clip loaded is released at the exit.
 - **A scene load while the view is open** deletes the preview's world; the view makes it again
   (`isAlive()`). What Phases 3-5 put in that world has to come back the same way.
-- **The event sink is there and empty** (`eventSink` in `_dbg__AnimationEditor.ts`): Phase 3's flashes
-  are its first reader.
+- **The event sink is there and empty** (`eventSink` in `_dbg__AnimationEditor.ts`): its first reader
+  is Phase 5's sandbox (a clip the transport holds tells nothing, see V8).
 - **The skeleton of a library no model fits** needs an instance without meshes, which a spawn doesn't
   make: Phase 3's section 2 decides whether it does, or the card stays unavailable.
 - **The state** (`_dbg__AnimationEditorStore.ts`) validates each field on the read; Phase 4's draft
@@ -275,8 +277,8 @@ model), no engine import.
    the selection: the notifies, which have no ids, need stable ones given at the load, not their index.
    Each lane is a listbox with one tab stop, one item selected across all of them; Left and Right are
    taken by moving between items, so section 3's moves need a modifier. The component doesn't find what
-   the playhead passed: Phase 3 calls `flash(lane, item)`, from the event sink for the notifies and from
-   its own clock for the markers and contacts. The loop range shows behind the lanes while narrowed.
+   the playhead passed: Phase 3 calls `flash(lane, item)`, from its own clock. The loop range shows
+   behind the lanes while narrowed.
 3. Editable lanes: add (a double click or Enter), drag with snapping to frames, rename, delete, a
    span's ends; `onChange` with `last`, as the kit's fields, so an undo is one gesture.
    *Built:* `TimelineLaneEdit.ts`. Per lane `editable`, and how: `adds` (`'point'`, `'span'`), `named`
@@ -324,6 +326,19 @@ build on:
    and the end. Keys: Space, Left and Right, Home, End, `l` for the loop mode; none while a field or a
    kit control has the focus. The frame is the clip's `frameRate`, 30 when it has none. Space isn't
    F7: F7 pauses the view (the turntable too).
+   *Built:* `_dbg__Transport.ts` (the clock) and `_dbg__TransportBar.ts` (the toolbar and the
+   timeline, one for the view), put over the selector's cards by its new `top` option, so they share
+   the bottom drawer and its height handle. The preview holds the clip as `ONCE` at speed 0
+   (`showClipAsync`, `setTime`): a `LOOP` playback would show its first frame at its end. The keys
+   are the view's own `keydown` listener and hints in its key list, not debug key bindings: those
+   prevent their key's default wherever the focus is, so a focused button would lose Space and a
+   radio its arrows; they can't be rebound in CONFIG.ts. They work on the timeline's playhead and
+   loop ends too, and a press on a transport button leaves the focus where it was. A step, Home and
+   End pause; Home and End are the clip's, not the loop range's. From outside the loop range, playing
+   goes into it. Picking a clip plays it; another model keeps the time and whether it plays (V11).
+   The mode, speed, direction and loop range are kept per model and clip (`clips` in
+   `AEK_debugAnimEditor`, what differs from the defaults). The default camera pose frames the model
+   higher and smaller: the drawer covers a third of the view now.
 2. **The skeleton:** the overlay's line writing taken apart from its scene, so the view draws its own
    into the private scene (bones, ticks, sockets); joint labels on hover; the bone tree (the kit's
    tree, each bone's roles beside its name); picking a bone in the stage or the tree highlights it and

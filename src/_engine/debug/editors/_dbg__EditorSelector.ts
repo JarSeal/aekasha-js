@@ -72,6 +72,9 @@ export type EditorSelectorOpts = {
   parent: CMPHandle;
   entries: EditorSelectorEntry[];
   texts: EditorSelectorTexts;
+  /** The editor's own piece over the cards, in the same bottom drawer (the animation editor's
+   * transport): it stays when the cards are collapsed. */
+  top?: CMPHandle;
   initialState?: Partial<EditorSelectorState>;
   /** A card's pick (not an unavailable one's). */
   onSelect: (id: string) => void;
@@ -263,7 +266,8 @@ export const createEditorSelector = (opts: EditorSelectorOpts): EditorSelector =
   /** The grid's buttons in order: the "New …" card, then the subjects' cards */
   const items: GridItem[] = [];
   const root = opts.parent.add({
-    tag: 'section',
+    // With a piece of the editor's over them, the cards are a section of their own
+    tag: opts.top ? 'div' : 'section',
     class: styles.selector,
     onRemoveCmp: () => {
       disposeHandle?.();
@@ -283,15 +287,18 @@ export const createEditorSelector = (opts: EditorSelectorOpts): EditorSelector =
     },
   });
 
+  if (opts.top) root.add(opts.top);
+  const section = opts.top ? root.add({ tag: 'section' }) : root;
+
   // Header row (always visible): title, count, search, collapse
-  const header = root.add({ class: styles.selectorHeader });
+  const header = section.add({ class: styles.selectorHeader });
   const heading = header.add({
     tag: 'h3',
     idAttr: true,
     class: styles.selectorTitle,
     text: title,
   });
-  root.updateAttr({ 'aria-labelledby': heading.id });
+  section.updateAttr({ 'aria-labelledby': heading.id });
   const count = header.add({ tag: 'span', class: styles.selectorCount, text: '' });
   const search = createTextField({
     type: 'search',
@@ -318,7 +325,7 @@ export const createEditorSelector = (opts: EditorSelectorOpts): EditorSelector =
   header.add(collapse.cmp);
   handle.updateAttr({ 'aria-controls': body.id });
 
-  root.add(body);
+  section.add(body);
   const grid = body.add({
     class: styles.grid,
     attr: { role: 'toolbar', 'aria-label': title },

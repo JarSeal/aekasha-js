@@ -1,10 +1,11 @@
 // p383 V1, V5, V11-V14
 /**
  * The animation editor, an editor view of the animation feature: an animated model on a stage of
- * its own (`_dbg__AnimationEditorStage.ts`), playing a clip through the engine's evaluator
- * (`_dbg__AnimationEditorPreview.ts`). The model is picked in the selector (the bottom drawer), its
- * clip and the stage's settings in the right drawer (`_dbg__AnimationEditorTabs.ts`), from the
- * project's imports (`_dbg__AnimationEditorAssets.ts`); what's picked is saved
+ * its own (`_dbg__AnimationEditorStage.ts`), showing a clip through the engine's evaluator
+ * (`_dbg__AnimationEditorPreview.ts`) at the transport's time (`_dbg__Transport.ts`, its bar
+ * `_dbg__TransportBar.ts`). The model is picked in the selector (the bottom drawer, the transport
+ * over its cards), its clip and the stage's settings in the right drawer
+ * (`_dbg__AnimationEditorTabs.ts`), from the project's imports (`_dbg__AnimationEditorAssets.ts`); what's picked is saved
  * (`_dbg__AnimationEditorStore.ts`). The feature's debug hook registers it, so it's there with
  * `animation()` only, and before the saved view is restored.
  *
@@ -27,7 +28,6 @@ import { registerIcon } from '../../../../ui/core/icons/SvgIcon';
 import { getDebuggerRootProps } from '../../../../ui/overlays/DebuggerRoot';
 import { lerror, lwarn } from '../../../../utils/Logger';
 import type { AnimationEventSink } from '../../AnimationEventSink';
-import { getClipTime } from '../../AnimationPlayer';
 import {
   type AnimationEditorData,
   CHARACTER_MATERIAL,
@@ -60,10 +60,13 @@ import {
 } from './_dbg__AnimationEditorStage';
 import {
   type AnimationEditorState,
+  keepTransportSettings,
   readAnimationEditorState,
   writeAnimationEditorState,
 } from './_dbg__AnimationEditorStore';
 import { createAnimationEditorTabs } from './_dbg__AnimationEditorTabs';
+import { createTransport, DEFAULT_TRANSPORT } from './_dbg__Transport';
+import { createTransportBar, TRANSPORT_KEY_HINTS, type TransportBar } from './_dbg__TransportBar';
 import styles from './AnimationEditor.module.scss';
 
 export { ANIMATION_EDITOR_VIEW_ID } from './_dbg__AnimationEditorStage';
@@ -76,8 +79,8 @@ const ICON_ID = 'animationEditor';
 const ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M0 1a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1zm4 0v6h8V1zm8 8H4v6h8zM1 1v2h2V1zm2 3H1v2h2zM1 7v2h2V7zm2 3H1v2h2zm-2 3v2h2v-2zM15 1h-2v2h2zm-2 3v2h2V4zm2 3h-2v2h2zm-2 3v2h2v-2zm2 3h-2v2h2z"/></svg>';
 
-// Nothing shows the events yet (p383 Phase 3 flashes them on the timeline)
-/** Keeps the preview's events from the suspended scene's listeners */
+/** Keeps the preview's events from the suspended scene's listeners. A clip the transport holds tells
+ * none itself: it's moved by seeks. */
 const eventSink: AnimationEventSink = {
   clipEvent: () => {},
   notify: () => {},
@@ -88,7 +91,9 @@ let preview: AnimationPreview | null = null;
 /** What's saved: the model and clip shown, the UI's and the stage's settings; read at the
  * registration */
 let state: AnimationEditorState;
-let ui: { selector: EditorSelector; drawer: EditorDrawer } | null = null;
+let ui: { selector: EditorSelector; drawer: EditorDrawer; bar: TransportBar } | null = null;
+/** The clip preview's clock */
+const transport = createTransport();
 
 /** The newest model asked for: what an earlier one's load ends with is dropped */
 let modelToken = 0;
@@ -97,7 +102,7 @@ let loadingModelId: string | null = null;
 let loadingClip: EditorClipRef | null = null;
 /** Why a model isn't shown, by its id, until it's picked again */
 const failures = new Map<string, string>();
-/** The clip playing on the shown model */
+/** The clip on the shown model, which the transport plays */
 let playingClip: EditorClipRef | null = null;
 /** Where the last model's clip was, for the next one's of that name */
 let keptTime: { name: string; time: number } | null = null;
@@ -123,21 +128,37 @@ const showError = (message: string, err: unknown) => {
   addDebugToast({ type: 'alert', title: TITLE, message: `${message}: ${getReason(err)}` });
 };
 
-/** Keeps where the shown model's clip is, before another model takes its place */
+/** Keeps where the shown model's clip is, as another model takes its place */
 const keepClipTime = () => {
-  const shown = preview?.getShownModel();
-  if (!shown || !playingClip) return;
-  const time = getClipTime(shown.entityId, playingClip, preview!.world);
-  if (time !== undefined) keptTime = { name: playingClip.name, time };
+  if (playingClip) keptTime = { name: playingClip.name, time: transport.getTime() };
+};
+
+/** The clip's data on the shown model */
+const findClip = (clip: EditorClipRef) =>
+  findMatchingClip(getClipGroups(getData(), state.modelId ?? ''), clip);
+
+/** Gives the transport the clip just put on the model, as it was last previewed there */
+const startTransport = (clip: EditorClipRef, time: number | undefined) => {
+  const { duration, frameRate } = findClip(clip) ?? { duration: 0, frameRate: null };
+  const { range, ...settings } = state.clips[state.modelId ?? '']?.[getClipKey(clip)] ?? {};
+  transport.setClip({ duration, frameRate }, { ...DEFAULT_TRANSPORT, ...settings }, range, time);
+  ui?.bar.showClip(clip.name);
+};
+
+/** Saves how the clip plays */
+const persistTransport = () => {
+  if (!playingClip || !state.modelId) return;
+  keepTransportSettings(state, state.modelId, getClipKey(playingClip), transport);
+  persist();
 };
 
 /**
- * Plays a clip on the shown model, over and over: one of its own or a library's, which is loaded
- * first.
- * @param from where it starts, in seconds
- * @returns whether this call's clip plays (a later one wins)
+ * Shows a clip on the shown model: one of its own or a library's, which is loaded first.
+ * @param time where, in seconds, whether it plays left as it was (a model's switch); without it
+ * the clip plays from its start
+ * @returns whether this call's clip shows (a later one wins)
  */
-export const playEditorClip = async (next: EditorClipRef, from = 0): Promise<boolean> => {
+export const playEditorClip = async (next: EditorClipRef, time?: number): Promise<boolean> => {
   const clip = { importId: next.importId, name: next.name };
   state.clip = clip;
   persist();
@@ -145,10 +166,14 @@ export const playEditorClip = async (next: EditorClipRef, from = 0): Promise<boo
   if (!current) return false;
   loadingClip = clip;
   refreshUI();
-  let isPlaying = false;
+  let isShown = false;
   try {
-    isPlaying = await current.playClipAsync(clip, { from });
-    if (isPlaying) playingClip = clip;
+    isShown = await current.showClipAsync(clip, time);
+    if (isShown) {
+      playingClip = clip;
+      startTransport(clip, time);
+      if (time === undefined) transport.play();
+    }
   } catch (err) {
     // Not the clip shown any more, so picking it again tries it again
     if (state.clip === clip) state.clip = null;
@@ -156,7 +181,7 @@ export const playEditorClip = async (next: EditorClipRef, from = 0): Promise<boo
   }
   if (loadingClip === clip) loadingClip = null;
   refreshUI();
-  return isPlaying;
+  return isShown;
 };
 
 /** Takes the picture of a model just shown, for its card */
@@ -184,7 +209,6 @@ export const showEditorModel = async (id: string): Promise<boolean> => {
   const data = getData();
   const model = getModelData(id);
   if (!model) return false;
-  keepClipTime();
   if (state.modelId !== id) {
     const groups = getClipGroups(data, id);
     const clip =
@@ -225,13 +249,16 @@ export const showEditorModel = async (id: string): Promise<boolean> => {
   }
   if (token !== modelToken) return false;
   loadingModelId = null;
+  // The model before this one played on until now
+  keepClipTime();
   playingClip = null;
   refreshUI();
   if (!shown) return false;
   applyModelStage(id, shown.restBox);
   void takeThumbnailAsync(current, shown);
   const { clip } = state;
-  if (clip) await playEditorClip(clip, keptTime?.name === clip.name ? keptTime.time : 0);
+  if (clip) await playEditorClip(clip, keptTime?.name === clip.name ? keptTime.time : undefined);
+  else ui?.bar.showClip(null);
   return true;
 };
 
@@ -286,8 +313,10 @@ const createUI = () => {
     ...getDebuggerRootProps(),
     class: [styles.hud, KEEP_IN_VIEWS_CLASS],
   });
+  const bar = createTransportBar({ transport, onSettingsChange: persistTransport });
   const selector = createEditorSelector({
     parent: hud,
+    top: bar.cmp,
     entries: getModelEntries(getData()),
     texts: {
       singular: 'model',
@@ -317,7 +346,7 @@ const createUI = () => {
     getTitle: () => (state.modelId ? getModelName(state.modelId) : 'No model selected'),
     getTabs: getDrawerTabs,
   });
-  return { selector, drawer };
+  return { selector, drawer, bar };
 };
 
 /** The preview of this visit, null outside the view (the checks'). */
@@ -366,6 +395,8 @@ const startPreview = () => {
   if (modelId) void showEditorModel(modelId);
 };
 
+const onKeyDown = (e: KeyboardEvent) => ui?.bar.handleKey(e);
+
 const onEnter = () => {
   ensureStageEnvironment();
   ensureViewCamera().onEnter();
@@ -375,11 +406,13 @@ const onEnter = () => {
   ui.drawer.setActive(true);
   // Hidden outside the view, it lost its scroll position
   ui.selector.restoreScroll();
+  window.addEventListener('keydown', onKeyDown);
   startPreview();
 };
 
 const onExit = () => {
   getViewCam()?.onExit();
+  window.removeEventListener('keydown', onKeyDown);
   // Where the clip is, for the next visit
   keepClipTime();
   preview?.dispose();
@@ -419,14 +452,21 @@ export const _registerAnimationEditorView = () => {
       getViewCam()?.mainUpdate();
       // A scene loaded meanwhile took its world
       if (preview && !preview.isAlive()) {
+        keepClipTime();
         preview.dispose();
         startPreview();
       }
-      // Posed while the view is paused too (F7), its clips held
-      preview?.update(isViewPlaying(ANIMATION_EDITOR_VIEW_ID) ? delta : 0);
+      // Posed while the view is paused too (F7): the clip stands still, and a scrub still shows
+      const step = isViewPlaying(ANIMATION_EDITOR_VIEW_ID) ? delta : 0;
+      if (playingClip) {
+        transport.advance(step);
+        preview?.setTime(transport.getTime());
+      }
+      preview?.update(step);
+      ui?.bar.update();
     },
     toggleDrawer: () => ui?.drawer.toggle(),
     update: turnTurntable,
-    debugKeys: createEditorViewDebugKeys(TITLE),
+    debugKeys: [...createEditorViewDebugKeys(TITLE), ...TRANSPORT_KEY_HINTS],
   });
 };

@@ -39,6 +39,8 @@ export type EditorClip = EditorClipRef & {
   key: string;
   /** In seconds */
   duration: number;
+  /** Its keys a second, null for one of single keys */
+  frameRate: number | null;
   /** Its root's speed on the ground in metres a second, 0 for a clip in place */
   speed: number;
   /** The clip sets that hold metadata of it (markers, notifies, a speed, contacts) */
@@ -134,13 +136,14 @@ export const getClipGroups = (data: AnimationEditorData, modelId: string): Edito
     .map((asset) => ({
       importId: asset.id,
       title: asset === model ? 'Own clips' : getName(asset),
-      clips: asset.__animation!.clips.map(({ name, duration, rootMotion }) => {
+      clips: asset.__animation!.clips.map(({ name, duration, frameRate, rootMotion }) => {
         const key = getClipKey({ importId: asset.id, name });
         return {
           importId: asset.id,
           name,
           key,
           duration,
+          frameRate,
           speed: rootMotion?.speed ?? 0,
           clipSets: [...(metadataSets.get(key) ?? [])],
         };

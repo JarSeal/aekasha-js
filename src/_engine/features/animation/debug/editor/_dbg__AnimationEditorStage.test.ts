@@ -28,9 +28,9 @@ describe('getFramedPose', () => {
     const corners = projectCorners(model);
     const reach = Math.max(...corners.flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)]));
     expect(reach).toBeLessThan(1);
-    expect(reach).toBeGreaterThan(0.5);
-    // Above the selector, which covers the bottom 22 % of an 860 px high page
-    expect(Math.min(...corners.map(({ y }) => y))).toBeGreaterThan(-1 + 2 * 0.22);
+    expect(reach).toBeGreaterThan(0.45);
+    // Above the bottom drawer (the transport, the selector), a third of an 860 px high page
+    expect(Math.min(...corners.map(({ y }) => y))).toBeGreaterThan(-1 + 2 * 0.33);
     // A thumbnail's: the whole model, larger
     const thumbnail = projectCorners(model, 1, 0).flatMap(({ x, y }) => [Math.abs(x), Math.abs(y)]);
     expect(Math.max(...thumbnail)).toBeLessThan(1.02);

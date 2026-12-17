@@ -153,7 +153,14 @@ describe("a model's clips", () => {
   });
 
   test('read their length, and their speed when the root travels', () => {
-    const clip = { importId: 'a', name: 'b', key: 'a/b', duration: 1.3333, clipSets: [] };
+    const clip = {
+      importId: 'a',
+      name: 'b',
+      key: 'a/b',
+      duration: 1.3333,
+      frameRate: 30,
+      clipSets: [],
+    };
     expect(formatClipFigures({ ...clip, speed: 1.011 })).toBe('1.33 s · 1.01 m/s');
     expect(formatClipFigures({ ...clip, speed: 0.001 })).toBe('1.33 s');
   });

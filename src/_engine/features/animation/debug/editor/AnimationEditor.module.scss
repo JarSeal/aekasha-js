@@ -1,5 +1,5 @@
 // The animation editor's HUD (p383; on the tokens, unlayered, as the debugger's other stylesheets)
-// and its Clips tab. The selector's styles are debug/editors/EditorSelector.module.scss'.
+// its transport and its Clips tab. The selector's styles are debug/editors/EditorSelector.module.scss'.
 
 // A direct child of the HUD root (with KEEP_IN_VIEWS_CLASS), shown only while the animation editor
 // view is active (Views.ts' `aekView_<id>` body class)
@@ -15,6 +15,70 @@
 // editor
 :global(body.aekView_animationEditor .aekToaster) {
   z-index: 10150;
+}
+
+// p383 Phase 3: the transport, over the selector's cards in the bottom drawer
+.transport {
+  --aek-timeline-max-height: 30vh;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--aek-space-3);
+  padding: var(--aek-space-3) var(--aek-space-4);
+  border-bottom: 1px solid var(--aek-border);
+
+  &[data-empty] > :not(.transportEmpty) {
+    display: none;
+  }
+}
+
+.transportEmpty {
+  display: none;
+  margin: 0;
+  color: var(--aek-text-muted);
+
+  .transport[data-empty] > & {
+    display: block;
+  }
+}
+
+.transportBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--aek-space-2) var(--aek-space-4);
+}
+
+// Its icon is the action's: play, and pause while the clip plays
+.pauseIcon,
+.play[data-playing='true'] .playIcon {
+  display: none;
+}
+
+.play[data-playing='true'] .pauseIcon {
+  display: contents;
+}
+
+// Its label beside its control, as the buttons are: one line
+.speed {
+  flex: 0 1 calc(var(--aek-space-7) * 9);
+  flex-direction: row;
+  align-items: center;
+  gap: var(--aek-space-3);
+
+  :global(.aekField__control) {
+    flex: 1;
+  }
+}
+
+.transportClip {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--aek-text-muted);
+  font-family: var(--aek-font-mono);
+  font-size: var(--aek-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .clips {

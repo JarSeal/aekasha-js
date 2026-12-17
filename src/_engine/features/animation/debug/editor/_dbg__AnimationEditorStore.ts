@@ -1,8 +1,9 @@
 // p383 Phase 1
 /**
  * The animation editor's LocalStorage, `AEK_debugAnimEditor`: the model and clip shown, the
- * selector's and the drawer's state, and the preview's settings. The camera's pose per model is the
- * view camera's own (`AEK_debugViewCams`). Every value is checked as it's read.
+ * selector's and the drawer's state, and the preview's settings, a clip's own per model. The
+ * camera's pose per model is the view camera's own (`AEK_debugViewCams`). Every value is checked as
+ * it's read.
  */
 import type { EditorDrawerState } from '../../../../debug/editors/_dbg__EditorDrawer';
 import type { EditorSelectorState } from '../../../../debug/editors/_dbg__EditorSelector';
@@ -17,9 +18,24 @@ import {
 } from '../../../../debug/editors/_dbg__EditorUIState';
 import { lsSetItem } from '../../../../utils/LocalAndSessionStorage';
 import type { EditorClipRef } from './_dbg__AnimationEditorAssets';
+import type { TimelineRange } from '../../../../ui/data/timeline/TimelineTypes';
+import {
+  DEFAULT_TRANSPORT,
+  type Transport,
+  TRANSPORT_MODES,
+  type TransportSettings,
+} from './_dbg__Transport';
 import { DEFAULT_TURNTABLE, type TurntableSettings } from './_dbg__AnimationEditorStage';
 
 export const ANIMATION_EDITOR_LS_KEY = 'AEK_debugAnimEditor';
+
+// p383 V7
+/** How a clip is previewed on a model, what differs from the defaults: never saved into a clip
+ * set. */
+export type ClipPreviewSettings = Partial<TransportSettings> & {
+  /** The part of it that plays, when it isn't the whole clip */
+  range?: TimelineRange;
+};
 
 /** The structure of 'AEK_debugAnimEditor' in LocalStorage. */
 export type AnimationEditorState = {
@@ -30,6 +46,8 @@ export type AnimationEditorState = {
   turntable: TurntableSettings;
   /** A model's material by its id, when it isn't its default one */
   materials: Record<string, string>;
+  /** The clips' preview settings by model, then by the clip's key */
+  clips: Record<string, Record<string, ClipPreviewSettings>>;
   selector: Partial<EditorSelectorState>;
   drawer: Partial<EditorDrawerState>;
 };
@@ -39,6 +57,69 @@ const parseClip = (value: unknown): EditorClipRef | null => {
   const importId = pickString(value.importId);
   const name = pickString(value.name);
   return importId && name ? { importId, name } : null;
+};
+
+const parseRange = (value: unknown): TimelineRange | undefined => {
+  if (!isPlainObject(value)) return undefined;
+  const start = pickNumber(value.start);
+  const end = pickNumber(value.end);
+  return start !== undefined && end !== undefined && start < end ? { start, end } : undefined;
+};
+
+const parseClipSettings = (value: unknown): ClipPreviewSettings => {
+  const saved = isPlainObject(value) ? value : {};
+  const mode = TRANSPORT_MODES.find((known) => known === saved.mode);
+  const speed = pickNumber(saved.speed);
+  const isReversed = pickBoolean(saved.isReversed);
+  const range = parseRange(saved.range);
+  return {
+    ...(mode && { mode }),
+    ...(speed !== undefined && { speed }),
+    ...(isReversed !== undefined && { isReversed }),
+    ...(range && { range }),
+  };
+};
+
+const parseClips = (value: unknown) => {
+  const clips: AnimationEditorState['clips'] = {};
+  for (const [modelId, byClip] of Object.entries(isPlainObject(value) ? value : {})) {
+    for (const [key, saved] of Object.entries(isPlainObject(byClip) ? byClip : {})) {
+      writeClipSettings(clips, modelId, key, parseClipSettings(saved));
+    }
+  }
+  return clips;
+};
+
+/** Keeps a clip's preview settings on a model, or none. */
+const writeClipSettings = (
+  clips: AnimationEditorState['clips'],
+  modelId: string,
+  key: string,
+  settings: ClipPreviewSettings
+) => {
+  if (Object.keys(settings).length) {
+    (clips[modelId] ??= {})[key] = settings;
+    return;
+  }
+  delete clips[modelId]?.[key];
+  if (clips[modelId] && !Object.keys(clips[modelId]).length) delete clips[modelId];
+};
+
+/** Keeps how the transport plays a clip on a model, what differs from the defaults. */
+export const keepTransportSettings = (
+  { clips }: AnimationEditorState,
+  modelId: string,
+  key: string,
+  transport: Transport
+) => {
+  const { mode, speed, isReversed } = transport.getSettings();
+  const range = transport.getRange();
+  writeClipSettings(clips, modelId, key, {
+    ...(mode !== DEFAULT_TRANSPORT.mode && { mode }),
+    ...(speed !== DEFAULT_TRANSPORT.speed && { speed }),
+    ...(isReversed !== DEFAULT_TRANSPORT.isReversed && { isReversed }),
+    ...(range && { range }),
+  });
 };
 
 export const readAnimationEditorState = (): AnimationEditorState => {
@@ -58,6 +139,7 @@ export const readAnimationEditorState = (): AnimationEditorState => {
         Boolean(pickString(entry[1]))
       )
     ),
+    clips: parseClips(saved.clips),
     selector: parseEditorSelectorState(saved.selector),
     drawer: parseEditorDrawerState(saved.drawer),
   };

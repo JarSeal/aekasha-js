@@ -41,10 +41,10 @@ const FADE_END = 19;
 
 const FOV = 40;
 /** How much wider than the model's sphere the default pose frames, and how far below its centre the
- * pose looks, in the sphere's radii: the selector covers the view's bottom, so the model stands in
- * the part above it */
-const FRAME_MARGIN = 1.5;
-const FRAME_DROP = 0.35;
+ * pose looks, in the sphere's radii: the bottom drawer (the transport and the selector) covers a
+ * third of the view, so the model stands in the part above it */
+const FRAME_MARGIN = 1.75;
+const FRAME_DROP = 0.52;
 /** A thumbnail's margin: the model fills it */
 const THUMBNAIL_MARGIN = 1;
 /** Where the default pose looks from, against the model's front (+z): a little left and above */
@@ -66,7 +66,7 @@ const getBoxSphere = (box: THREE.Box3) => {
 
 /**
  * A camera pose for a model: its box at rest fitted in the view's height, seen from its front, a
- * little to the side and from above. By default the view's own, over the selector.
+ * little to the side and from above. By default the view's own, over the bottom drawer.
  * @param margin how much wider than the model's sphere the pose frames
  * @param drop how far below its centre it looks, in the sphere's radii
  */

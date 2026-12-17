@@ -17,6 +17,7 @@ const clip = (importId: string, name: string, clipSets: string[] = []): EditorCl
   name,
   key: `${importId}/${name}`,
   duration: 1,
+  frameRate: 30,
   speed: name === 'Walk' ? 1.5 : 0,
   clipSets,
 });

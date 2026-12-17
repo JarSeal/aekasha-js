@@ -268,4 +268,16 @@ describe('an editor selector on the kit (p806 D10, p383 V10)', () => {
     expect(countListeners(handle)).toBe(0);
     expect(selector.elem.isConnected).toBe(false);
   });
+
+  it('holds a piece of the editor’s over the cards, which stays when they collapse', () => {
+    const top = CMP({ tag: 'section', text: 'transport' });
+    const { selector } = mount({ top });
+    const [first, second] = [...selector.elem.querySelectorAll('section')];
+    expect(first).toBe(top.elem);
+    expect(second.getAttribute('aria-labelledby')).toBe(second.querySelector('h3')!.id);
+    expect(selector.elem.tagName).toBe('DIV');
+    selector.setOpen(false);
+    expect(selector.elem.contains(top.elem)).toBe(true);
+    expect(top.elem.closest('[hidden]')).toBeNull();
+  });
 });
