@@ -1,6 +1,7 @@
-// p383 Phase 3
+// p383 Phases 3 and 5
 /**
- * The animation editor's Skeleton tab: how the skeleton is drawn, the model's bones as a tree with
+ * The animation editor's Skeleton tab: how the skeleton is drawn, what the model holds at a socket
+ * (`_dbg__AnimationEditorSocketItem.ts`), the model's bones as a tree with
  * their roles, and the selected bone's transforms as the clip moves it.
  */
 import { getNoteItem } from '../../../../debug/_dbg__DebugWindowGrid';
@@ -19,6 +20,7 @@ import {
   type EditorSkeleton,
   type SkeletonSettings,
 } from './_dbg__AnimationEditorSkeleton';
+import { getSocketItemFolder, type SocketItemCtx } from './_dbg__AnimationEditorSocketItem';
 import styles from './AnimationEditor.module.scss';
 
 export const ANIMATION_EDITOR_BONES_TAB_ID = 'animEditorSkeleton';
@@ -35,6 +37,8 @@ export type AnimationEditorBonesCtx = {
   /** `last`: the gesture's end, which saves it. */
   setSettings: (settings: SkeletonSettings, last: boolean) => void;
   selectBone: (bone: EditorBone | null) => void;
+  /** The item at a socket. */
+  item: SocketItemCtx;
 };
 
 const getSettingItems = (ctx: AnimationEditorBonesCtx): DebuggerPaneItem[] => {
@@ -186,7 +190,10 @@ export const getBonesTab = (ctx: AnimationEditorBonesCtx): AnyDebuggerTabDef => 
       return [
         {
           pane: true,
-          content: [{ type: 'folder', title: 'Drawing', content: getSettingItems(ctx) }],
+          content: [
+            { type: 'folder', title: 'Drawing', content: getSettingItems(ctx) },
+            getSocketItemFolder(ctx.item),
+          ],
         },
         tree.root,
         { pane: true, content: getBoneItems(ctx) },

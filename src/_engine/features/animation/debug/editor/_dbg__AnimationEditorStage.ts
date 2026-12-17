@@ -137,6 +137,8 @@ export type AnimationEditorStage = {
   turntable: THREE.Group;
   /** What the preview's root goes in, moved by its clip's root motion. */
   mover: THREE.Group;
+  /** What the model holds at a socket, in the mover (not in a thumbnail). */
+  items: THREE.Group;
   /** What's drawn over the model and turns with it, in the turntable's space: its skeleton. */
   overlay: THREE.Group;
   /** What's drawn on the ground in the turntable's space: the root's path (not in a thumbnail). */
@@ -172,6 +174,9 @@ const createStage = (): AnimationEditorStage => {
   turntable.name = 'animationEditorTurntable';
   const mover = new THREE.Group();
   mover.name = 'animationEditorMover';
+  const items = new THREE.Group();
+  items.name = 'animationEditorItems';
+  mover.add(items);
   const overlay = new THREE.Group();
   overlay.name = 'animationEditorOverlay';
   const guides = new THREE.Group();
@@ -183,6 +188,7 @@ const createStage = (): AnimationEditorStage => {
     scene,
     turntable,
     mover,
+    items,
     overlay,
     guides,
     ground,
@@ -288,7 +294,7 @@ export const setTurntable = (settings: TurntableSettings) => {
  * @returns its blob URL, the caller's to revoke
  */
 export const takeModelThumbnailAsync = async (restBox: THREE.Box3, hasOverlay = false) => {
-  const { scene, turntable, mover, overlay, guides, ground } = ensureStage();
+  const { scene, turntable, mover, items, overlay, guides, ground } = ensureStage();
   const { position, target, fov } = getFramedPose(restBox, THUMBNAIL_MARGIN, 0);
   const camera = new THREE.PerspectiveCamera(fov, 1, 0.01, 200);
   camera.position.copy(position);
@@ -300,7 +306,7 @@ export const takeModelThumbnailAsync = async (restBox: THREE.Box3, hasOverlay = 
   const moved = { x: mover.position.x, z: mover.position.z, yaw: mover.rotation.y };
   mover.position.set(0, 0, 0);
   mover.rotation.set(0, 0, 0);
-  ground.visible = guides.visible = false;
+  ground.visible = guides.visible = items.visible = false;
   overlay.visible = hasOverlay;
   let snapshot;
   try {
@@ -316,7 +322,7 @@ export const takeModelThumbnailAsync = async (restBox: THREE.Box3, hasOverlay = 
     turntable.rotation.y = y;
     mover.position.set(moved.x, 0, moved.z);
     mover.rotation.set(0, moved.yaw, 0);
-    guides.visible = true;
+    guides.visible = items.visible = true;
     ground.visible = overlay.visible = true;
   }
   return URL.createObjectURL(await snapshotToBlobAsync(await snapshot));

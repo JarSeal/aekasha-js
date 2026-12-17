@@ -11,6 +11,8 @@
  *   (`setClipTime`, `setClipWeight`).
  * - An animation graph runs in the clips' place (`showGraphAsync`) on the evaluator's own advance,
  *   its clip sets' metadata in a registry of its own (`createClipMetadata`), not the page's.
+ * - An item can be held at one of the model's bones (`showItemAsync`): a test box or another import,
+ *   deleted with the model.
  * - Its clip events, notifies and action events go to a sink (`AnimationEventSink.ts`), never to the
  *   suspended scene's listeners.
  * - What it loads (the import, its material, a clip library) has the view's owner key
@@ -44,6 +46,7 @@ import {
 import { releaseOwnerKeyAssets } from '../../../../kernel/assets/SceneAssetRelease';
 import { deleteECSWorld, ECSWorld } from '../../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../../kernel/ecs/ECSCoreComponents';
+import { createGroupEntity } from '../../../../kernel/scene/Group';
 import {
   loadSceneAssetsAsync,
   type SceneAssetLists,
@@ -53,11 +56,18 @@ import { type AnimationEventSink, runWithAnimationEventSink } from '../../Animat
 import { crossFadeTo, playClip, setClipTime, setClipWeight, stopClip } from '../../AnimationPlayer';
 import { resetAnimationFrameCounts } from '../../AnimationStats';
 import {
+  boneSocketSystem,
   getAnimationClock,
   getAnimationInstances,
   getAnimationRuntime,
 } from '../../AnimationSystem';
-import { type AnimationClipRef, type AnimationData, PRESENTATION } from '../../AnimationTypes';
+import {
+  type AnimationClipRef,
+  type AnimationData,
+  type BoneSocketOffset,
+  PRESENTATION,
+} from '../../AnimationTypes';
+import { attachToBone } from '../../BoneSockets';
 import { loadAnimGraphRuntimeAsync } from '../../graph/AnimGraphApi';
 import type { AnimGraphAttachOptions } from '../../graph/AnimGraphSeam';
 import type { AnimGraphDef } from '../../graph/AnimGraphTypes';
@@ -75,6 +85,8 @@ const MAX_ENTITIES = 1024;
 const NEUTRAL_MATERIAL_ID = '__animEditor__neutral';
 const NEUTRAL_VERTEX_COLORS_ID = '__animEditor__neutralVertexColors';
 const NEUTRAL_COLOR = 0xb8b8b8;
+/** The test box's: told from a neutral model */
+const BOX_COLOR = 0xe08a3c;
 
 /** A model to preview: its import as the development data has it, and the material it's drawn with
  * (null: a neutral one). */
@@ -88,11 +100,23 @@ export type AnimationPreviewOpts = {
   viewId: string;
   /** Where the model's root goes (the stage's). */
   parent: THREE.Object3D;
+  /** Where an item at a bone goes: it moves with `parent`. */
+  itemParent: THREE.Object3D;
   /** An import's params, for a clip library (`{ importId }` of a clip). */
   getImportParams: (importId: string) => ImportAssetParams | undefined;
   /** What takes the evaluation's events. */
   sink: AnimationEventSink;
 };
+
+/** An item at a bone of the shown model: an import's, or a test box's side in metres. */
+export type PreviewItem = {
+  /** What the Animation section lists it as */
+  name: string;
+  /** The bone by name */
+  bone: string;
+  /** Where on it: a socket's */
+  offset: BoneSocketOffset;
+} & ({ model: PreviewModel } | { boxSize: number });
 
 /** A shown model: its root's entity, and its box at rest in the root's space. */
 export type ShownModel = { importId: string; entityId: number; restBox: THREE.Box3 };
@@ -133,6 +157,11 @@ export type AnimationPreview = {
    * model wins. Throws why the graph can't run (the model at rest then).
    * @returns whether this call's graph runs */
   showGraphAsync: (graph: PreviewGraph | null) => Promise<boolean>;
+  /** Holds an item at a bone of the shown model in the place of the one there, its import loaded
+   * first; null for none. The item held already goes to its new bone as it is. A later item or
+   * model wins; it goes with its model.
+   * @returns whether this call's item shows */
+  showItemAsync: (item: PreviewItem | null) => Promise<boolean>;
   getShownModel: () => ShownModel | null;
   /** The shown model's instance: its rig and its pose, null without one. */
   getInstance: () => AnimationData | null;
@@ -255,9 +284,13 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
   let modelToken = 0;
   let clipToken = 0;
   let secondToken = 0;
+  let itemToken = 0;
   let shown: ShownModel | null = null;
   let shownClip: AnimationClipRef | null = null;
   let secondClip: AnimationClipRef | null = null;
+  /** The item at a bone: what it is (an import's id, null for the test box) and its root */
+  let shownItem: { importId: string | null; entityId: number } | null = null;
+  let boxMesh: THREE.Mesh | null = null;
   /** The running graph's `onEnd` */
   let onGraphEnd: (() => void) | undefined;
   /** The geometries and materials held for the visit, each by one ref of the preview's */
@@ -292,8 +325,14 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
     onEnd?.();
   };
 
+  const deleteItem = () => {
+    if (shownItem) world.deleteEntity(shownItem.entityId);
+    shownItem = null;
+  };
+
   const deleteShown = () => {
     endGraph();
+    deleteItem();
     if (shown) world.deleteEntity(shown.entityId);
     shown = shownClip = secondClip = null;
   };
@@ -334,7 +373,13 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
       ? a === b
       : a.importId === b.importId && a.name === b.name;
 
-  const spawnModelAsync = async ({ importParams, material }: PreviewModel, token: number) => {
+  /** Spawns a loaded import, outside every scene
+   * @returns its root's entity */
+  const spawnImportAsync = async (
+    { importParams, material }: PreviewModel,
+    appId: string,
+    name?: string
+  ) => {
     const importId = importParams.id;
     const geometryIds = (getImportedAsset(importId)?.geometries ?? []).map((g) => g.geometryId);
     const meshProps: Record<string, { mat: THREE.Material }> = {};
@@ -356,12 +401,18 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
         receiveShadow: true,
         // No bodies, GPU instances or merges: they'd be the scene's
         group: true,
-        // Unique: the model shown stays until this one is there
-        entityOpts: { appId: `${importId}@${token}`, doNotAddToScene: true },
+        entityOpts: { appId, doNotAddToScene: true, ...(name && { debugData: { name } }) },
         world,
       });
     });
-    if (groupEntityId !== undefined && !geometryIds.length) {
+    return { groupEntityId, hasMeshes: geometryIds.length > 0 };
+  };
+
+  const spawnModelAsync = async (model: PreviewModel, token: number) => {
+    const importId = model.importParams.id;
+    // Unique: the model shown stays until this one is there
+    const { groupEntityId, hasMeshes } = await spawnImportAsync(model, `${importId}@${token}`);
+    if (groupEntityId !== undefined && !hasMeshes) {
       await addSkeletonInstanceAsync(importId, groupEntityId, world);
     }
     const root =
@@ -381,12 +432,53 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
     return shown;
   };
 
+  /** Makes the test box: a side of 1, scaled to its size */
+  const createBox = (name: string) => {
+    boxMesh ??= new THREE.Mesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshStandardNodeMaterial({ color: BOX_COLOR, roughness: 0.6 })
+    );
+    boxMesh.castShadow = boxMesh.receiveShadow = true;
+    return createGroupEntity(
+      { objects: [boxMesh] },
+      { world, doNotAddToScene: true, debugData: { name } }
+    );
+  };
+
+  /** Makes an item's root, in the place of the item there
+   * @returns whether it did: not once the call was overtaken */
+  const makeItemAsync = async (item: PreviewItem, isCurrent: () => boolean) => {
+    const importId = 'model' in item ? item.model.importParams.id : null;
+    if (shownItem?.importId === importId) return true;
+    let entityId: number | undefined;
+    if ('model' in item) {
+      await loadSceneAssetsAsync(getAssetLists(item.model), owner);
+      if (!isCurrent()) return false;
+      if (!getImportedAsset(importId!)) throw new Error(`The import "${importId}" didn't load.`);
+      entityId = (await spawnImportAsync(item.model, `item:${importId}@${itemToken}`, item.name))
+        .groupEntityId;
+    }
+    if (!isCurrent()) {
+      if (entityId !== undefined) world.deleteEntity(entityId);
+      return false;
+    }
+    deleteItem();
+    entityId ??= 'model' in item ? undefined : createBox(item.name);
+    const root =
+      entityId === undefined ? null : world.getComponent(entityId, ComponentType.OBJECT3D);
+    if (entityId === undefined || !root) return false;
+    opts.itemParent.add(root.value);
+    shownItem = { importId, entityId };
+    return true;
+  };
+
   return {
     world,
     showModelAsync: (model) => {
       const token = ++modelToken;
       clipToken++;
       secondToken++;
+      itemToken++;
       if (!model) {
         deleteShown();
         return Promise.resolve(null);
@@ -482,6 +574,23 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
         return true;
       });
     },
+    showItemAsync: (item) => {
+      const token = ++itemToken;
+      const isCurrent = () => token === itemToken && shown !== null;
+      if (!item) {
+        deleteItem();
+        return Promise.resolve(false);
+      }
+      return enqueue(async () => {
+        if (!isCurrent() || !(await makeItemAsync(item, isCurrent))) return false;
+        if ('boxSize' in item) boxMesh?.scale.setScalar(item.boxSize);
+        const { bone, offset } = item;
+        const { entityId } = shownItem!;
+        if (attachToBone(entityId, { instance: shown!.entityId, bone, offset, world })) return true;
+        deleteItem();
+        throw new Error(`The model has no bone "${bone}".`);
+      });
+    },
     getShownModel: () => shown,
     getInstance,
     isAlive: () => !isDisposed && ECSWorld.getWorld(ANIMATION_EDITOR_WORLD_ID) === world,
@@ -490,6 +599,8 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
       clock.delta = delta;
       clock.time += delta;
       runWithAnimationEventSink(opts.sink, evaluate);
+      // The world runs no systems
+      boneSocketSystem(world);
       // The scene's figures (`AnimationStats.ts`) count its own instances only
       resetAnimationFrameCounts();
     },
@@ -499,7 +610,10 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
       modelToken++;
       clipToken++;
       secondToken++;
+      itemToken++;
       deleteShown();
+      boxMesh?.geometry.dispose();
+      (boxMesh?.material as THREE.Material | undefined)?.dispose();
       deleteECSWorld(world.id);
       // After the loads already running, before those of the view's next visit
       void enqueue(async () => releaseAssets());

@@ -29,6 +29,7 @@ import {
 import { DEFAULT_SKELETON, type SkeletonSettings } from './_dbg__AnimationEditorSkeleton';
 import { DEFAULT_TURNTABLE, type TurntableSettings } from './_dbg__AnimationEditorStage';
 import { DEFAULT_ROOT_MOTION, type RootMotionSettings } from './_dbg__AnimationEditorRootMotion';
+import { parseSocketItem, type SocketItemSettings } from './_dbg__AnimationEditorSocketItem';
 import { type CrossfadeTiming, DEFAULT_CROSSFADE_DURATION } from './_dbg__Crossfade';
 import { type ClipDrafts, parseClipDrafts } from './_dbg__ClipDraft';
 import { parseFactValues } from './_dbg__SandboxFacts';
@@ -81,6 +82,8 @@ export type AnimationEditorState = {
   turntable: TurntableSettings;
   skeleton: SkeletonSettings;
   rootMotion: RootMotionSettings;
+  /** What the model holds at a socket */
+  socketItem: SocketItemSettings;
   /** The selected bone's name, kept over the models that have one of it */
   bone: string | null;
   /** A model's material by its id, when it isn't its default one */
@@ -237,6 +240,7 @@ export const readAnimationEditorState = (): AnimationEditorState => {
       hasPath: pickBoolean(rootMotion.hasPath) ?? DEFAULT_ROOT_MOTION.hasPath,
       hasCurves: pickBoolean(rootMotion.hasCurves) ?? DEFAULT_ROOT_MOTION.hasCurves,
     },
+    socketItem: parseSocketItem(saved.socketItem),
     bone: pickString(saved.bone) ?? null,
     materials: Object.fromEntries(
       Object.entries(materials).filter((entry): entry is [string, string] =>

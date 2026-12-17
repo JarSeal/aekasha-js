@@ -16,6 +16,7 @@ import {
   DEFAULT_SKELETON,
   type EditorSkeleton,
 } from './_dbg__AnimationEditorSkeleton';
+import { DEFAULT_SOCKET_ITEM } from './_dbg__AnimationEditorSocketItem';
 
 beforeAll(async () => {
   await stubKitDomAsync();
@@ -193,6 +194,13 @@ test('the Skeleton tab: the tree with the roles, its pick, and the one made in t
     getSettings: () => DEFAULT_SKELETON,
     setSettings: () => {},
     selectBone,
+    item: {
+      getData: () => ({}),
+      getModelId: () => null,
+      getSettings: () => DEFAULT_SOCKET_ITEM,
+      setSettings: () => {},
+      isLoading: () => false,
+    },
   });
   const root = (tab.content({ scheduler: createBindingScheduler() })[1] as CMPHandle).elem;
   document.body.append(root);

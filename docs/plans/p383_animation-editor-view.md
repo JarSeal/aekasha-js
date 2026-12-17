@@ -755,6 +755,22 @@ build on:
    shipping code changed.
 5. **A socket's item:** a test box or an import at a rig's socket (`attachToBone` in the editor's
    world).
+   *Built:* the Skeleton tab's **Item at a socket** folder (`_dbg__AnimationEditorSocketItem.ts`), there
+   and not in the Graph tab, since a grip is checked against a clip as much as against a graph: the
+   item (a test box with its size, or any import of the project that draws something and isn't a
+   model), and the socket, kept by name over the models that have it (else the model's first); saved
+   (`socketItem`). The preview holds it (`AnimationPreview.showItemAsync`, in the same load queue, the
+   view the owner of what it loads), in a group of the mover's that no thumbnail shows, and calls
+   `boneSocketSystem` after the evaluation, since its world runs no systems. **`attachToBone`'s own
+   `socket` couldn't be used:** it finds a socket in the current scene's data, which lists only that
+   scene's rigs, so the editor gives it the socket's bone and offset from the project's rig JSON, as
+   the skeleton's drawing does. An item is drawn with its default material (a neutral one, with the
+   vertex colours). Off for a model whose rig JSON names no sockets (every model but the three
+   humanoids today). The Animation section's Attached row lists it. Checked in the browser
+   (`.cache/look/p383p5s5.mts`, WebGPU): the pistol at `weaponR` and the box at `carryFront` on
+   `aekashaMannequin` and `mpfbHuman`, within 0.001 mm of the socket over a clip, a walk with the
+   pistol stance and a travelling clip; the socket kept on `ualMannequin` and on the next visit; no
+   console error. No shipping code changed.
 6. The link (V4) brings the instance's graph, clip sets, Facts and AnimStates over.
 
 ### Phase 6: Hub and versions

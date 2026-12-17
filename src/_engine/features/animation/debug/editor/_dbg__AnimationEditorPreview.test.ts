@@ -122,6 +122,7 @@ const OWNER = getViewOwnerKey(VIEW);
 const SKIN = { id: 'skin', type: 'BASIC', params: {} } as unknown as MaterialAsset;
 const sink = { clipEvent: vi.fn(), notify: vi.fn(), action: vi.fn() };
 const parent = new THREE.Group();
+const itemParent = new THREE.Group();
 let scene: ECSWorld;
 let preview: AnimationPreview;
 
@@ -129,6 +130,7 @@ const create = () =>
   createAnimationPreview({
     viewId: VIEW,
     parent,
+    itemParent,
     getImportParams: (id) => (id === 'library' ? { id, fileName: 'library.glb' } : undefined),
     sink,
   });
@@ -409,6 +411,83 @@ describe('showGraphAsync', () => {
     await show();
     await preview.showModelAsync(null);
     expect(onEnd).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('showItemAsync', () => {
+  const offset = { position: { x: 0.5, y: 0, z: 0 } };
+  const getAt = () => itemParent.children[0].position.toArray().map((v) => Number(v.toFixed(3)));
+
+  test("holds a test box at the bone, its offset on it, as the model's clip moves it", async () => {
+    await preview.showModelAsync(model('chest'));
+    await preview.showClipAsync('rise');
+    expect(await preview.showItemAsync({ name: 'item', bone: 'lid', offset, boxSize: 0.2 })).toBe(
+      true
+    );
+    preview.update(0);
+    expect(getAt()).toEqual([0.5, 1, 0]);
+    const box = itemParent.children[0].children[0];
+    expect(box.scale.x).toBe(0.2);
+    preview.setTime(1);
+    preview.update(0);
+    expect(getAt()).toEqual([0.5, 3, 0]);
+    // Its size and place changed: the same box
+    expect(
+      await preview.showItemAsync({ name: 'item', bone: 'lid', offset: {}, boxSize: 0.4 })
+    ).toBe(true);
+    preview.update(0);
+    expect(itemParent.children).toHaveLength(1);
+    expect(itemParent.children[0].children[0]).toBe(box);
+    expect([getAt(), box.scale.x]).toEqual([[0, 3, 0], 0.4]);
+  });
+
+  test('an import in its place, loaded once; none takes it off', async () => {
+    await preview.showModelAsync(model('chest'));
+    await preview.showItemAsync({ name: 'item', bone: 'lid', offset, boxSize: 0.2 });
+    const item = { name: 'item', bone: 'lid', offset, model: model('sword') };
+    expect(await preview.showItemAsync(item)).toBe(true);
+    expect(itemParent.children).toHaveLength(1);
+    expect(itemParent.children[0].children).toHaveLength(1);
+    const [root] = itemParent.children;
+    await preview.showItemAsync({ ...item, offset: {} });
+    expect(itemParent.children[0]).toBe(root);
+    expect(state.loads).toEqual(['chest', 'sword']);
+    expect(await preview.showItemAsync(null)).toBe(false);
+    expect(itemParent.children).toEqual([]);
+    expect(preview.world.getEntityCount()).toBe(2);
+  });
+
+  test('a later one wins, and it goes with its model', async () => {
+    await preview.showModelAsync(model('chest'));
+    const open = gate('sword');
+    const first = preview.showItemAsync({
+      name: 'item',
+      bone: 'lid',
+      offset,
+      model: model('sword'),
+    });
+    await settle();
+    const last = preview.showItemAsync({ name: 'item', bone: 'lid', offset, boxSize: 0.2 });
+    open();
+    expect([await first, await last]).toEqual([false, true]);
+    expect(itemParent.children).toHaveLength(1);
+    await preview.showModelAsync(model('other'));
+    expect(itemParent.children).toEqual([]);
+    const overtaken = preview.showItemAsync({ name: 'item', bone: 'lid', offset, boxSize: 0.2 });
+    await preview.showModelAsync(null);
+    expect(await overtaken).toBe(false);
+    expect(preview.world.getEntityCount()).toBe(0);
+  });
+
+  test('one that does not load, and a bone the model lacks, throw and leave nothing', async () => {
+    await preview.showModelAsync(model('chest'));
+    await expect(
+      preview.showItemAsync({ name: 'item', bone: 'lid', offset, model: model('broken') })
+    ).rejects.toThrow('broken');
+    await expect(
+      preview.showItemAsync({ name: 'item', bone: 'hand', offset, boxSize: 0.2 })
+    ).rejects.toThrow('hand');
+    expect(itemParent.children).toEqual([]);
   });
 });
 

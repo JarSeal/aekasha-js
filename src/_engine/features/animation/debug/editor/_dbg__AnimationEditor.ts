@@ -78,6 +78,7 @@ import {
   registerEditorGraphTable,
   type SandboxInstance,
 } from './_dbg__AnimationEditorGraphState';
+import { getPreviewItem } from './_dbg__AnimationEditorSocketItem';
 import { createEditorSandbox } from './_dbg__AnimationEditorSandbox';
 import { createSandboxEvents } from './_dbg__SandboxEvents';
 import {
@@ -561,6 +562,33 @@ const showSkeleton = () => {
   skeleton.setMaskWeights(getMaskWeights());
 };
 
+// p383 Phase 5 (section 5)
+let isItemLoading = false;
+/** The newest item asked for: what an earlier one's load ends with is dropped */
+let itemCall = 0;
+
+/** Puts the item picked at the shown model's socket, or takes it off; one that doesn't load isn't
+ * kept */
+const showSocketItemAsync = async () => {
+  const current = preview;
+  const item = getPreviewItem(getData(), state.modelId, state.socketItem);
+  if (!current?.getShownModel()) return;
+  const call = ++itemCall;
+  isItemLoading = item !== null && 'model' in item;
+  ui?.drawer.refresh();
+  try {
+    await current.showItemAsync(item);
+  } catch (err) {
+    if (call !== itemCall || current !== preview) return;
+    showError(`Could not put "${state.socketItem.item}" at the socket`, err);
+    state.socketItem.item = null;
+    persist();
+  }
+  if (call !== itemCall) return;
+  isItemLoading = false;
+  ui?.drawer.refresh();
+};
+
 /** Selects a bone, picked in the stage or in the tree */
 const selectBone = (bone: EditorBone | null) => {
   state.bone = bone?.name ?? null;
@@ -630,6 +658,7 @@ export const showEditorModel = async (id: string): Promise<boolean> => {
   applyModelStage(id, shown.restBox);
   void takeThumbnailAsync(current, shown);
   await showPoseAsync();
+  void showSocketItemAsync();
   return true;
 };
 
@@ -664,6 +693,17 @@ const getDrawerTabs = () =>
         if (last) persist();
       },
       selectBone,
+      item: {
+        getData,
+        getModelId: () => state.modelId,
+        getSettings: () => state.socketItem,
+        setSettings: (changes, last) => {
+          Object.assign(state.socketItem, changes);
+          if (last) persist();
+          void showSocketItemAsync();
+        },
+        isLoading: () => isItemLoading,
+      },
     },
     clip: getClipTabCtx({
       getUI: () => ui,
@@ -935,6 +975,7 @@ const startPreview = () => {
   preview = createAnimationPreview({
     viewId: ANIMATION_EDITOR_VIEW_ID,
     parent: ensureStage().mover,
+    itemParent: ensureStage().items,
     getImportParams: (importId) => getData().importedAssets?.[importId],
     sink: events.sink,
   });
