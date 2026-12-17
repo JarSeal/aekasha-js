@@ -1,0 +1,242 @@
+// p383 Phase 5 (section 1)
+/**
+ * The animation editor's graph sandbox: the shown model on an animation graph of the project's, with
+ * its clip sets in order (`_dbg__SandboxData.ts`), run on the evaluator's own advance at the
+ * transport's speed (V6: a graph can't be scrubbed).
+ *
+ * - Its clip sets' metadata is in a registry of its own (V8), the metadata editor's drafts laid over
+ *   it, so what's edited is what runs, and the suspended scene's registry stays as it was. A draft
+ *   changed while it runs (an undo, a redo) reaches the playing clips in place (`refreshDrafts`): no
+ *   AnimState restarts.
+ * - Its variants are drawn from a stream of its own (`anim:animationEditor`), so the scene's streams
+ *   don't move.
+ * - Another graph, or other clip sets, start it again from its entry AnimStates.
+ */
+import { lwarn } from '../../../../utils/Logger';
+import type { AnimationData } from '../../AnimationTypes';
+import { writeClipNotifyList } from '../../AnimationNotifies';
+import { ANIM_MODIFIER } from '../../graph/AnimGraphSeam';
+import {
+  createClipMetadata,
+  type PlaybackBuild,
+  registerClipSetMetadata,
+  writePlaybackMetadata,
+} from '../../graph/ClipSets';
+import { type AnimationEditorData, getModelRig } from './_dbg__AnimationEditorAssets';
+import type { AnimationPreview } from './_dbg__AnimationEditorPreview';
+import type { ClipDrafts } from './_dbg__ClipDraft';
+import {
+  getDefaultSetup,
+  getDraftedClipSet,
+  getFittingClipSets,
+  isSameSetup,
+  resolveSetup,
+  type SandboxSetup,
+  type SandboxState,
+} from './_dbg__SandboxData';
+import { DEFAULT_FRAME_RATE } from './_dbg__Transport';
+
+/** The sandbox's instance, as its variants' stream names it */
+const INSTANCE_ID = 'animationEditor';
+
+export type EditorSandboxDeps = {
+  getPreview: () => Pick<AnimationPreview, 'showGraphAsync' | 'getInstance' | 'update'> | null;
+  getData: () => AnimationEditorData;
+  getModelId: () => string | null;
+  /** The saved state, edited in place */
+  getState: () => SandboxState;
+  getDrafts: () => ClipDrafts;
+  /** Its status changed: a load began or ended */
+  onStatusChange: () => void;
+};
+
+export type EditorSandbox = {
+  /** Whether the shown model runs a graph rather than its clip: the sandbox is on and the model has
+   * a graph */
+  isActive: () => boolean;
+  /** Whether a graph drives the model now */
+  isRunning: () => boolean;
+  /** The shown model's graph and clip sets: as picked, else its default ones; null without any */
+  getSetup: () => SandboxSetup | null;
+  /** What the model starts with, and the character it's from */
+  getDefault: () => ReturnType<typeof getDefaultSetup>;
+  /** Changes the model's graph or clip sets (null: its default ones again) in the state */
+  setSetup: (changes: Partial<SandboxSetup> | null) => void;
+  /** The clip sets that fit the model and aren't in its setup */
+  getAddableClipSets: () => string[];
+  /** Runs the model's graph from its entry AnimStates (its clips' imports loaded first)
+   * @returns whether it runs; false with the problem in `getProblem`, or overtaken */
+  startAsync: () => Promise<boolean>;
+  isLoading: () => boolean;
+  /** Why the graph doesn't run, null when it does or wasn't started */
+  getProblem: () => string | null;
+  /** What the clip sets disagree on and the sync groups can't map */
+  getWarnings: () => readonly string[];
+  /** Gives the running graph a clip set's metadata again, its drafts changed. */
+  refreshDrafts: (setId: string) => void;
+  /** Moves the paused graph on by frames at its next update */
+  step: (frames: number) => void;
+  /** Poses the model, the graph `delta` seconds on (or the frames stepped) */
+  update: (delta: number) => void;
+};
+
+/** A place in a graph's playback cache (`AnimGraphRuntime.ts`' `getLayerVariants`: the layer, the
+ * AnimState, the clip's position): its AnimState's sync group, null for a reference's or none */
+const getPlaceGroup = ({ graph }: NonNullable<AnimationData['graph']>, place: string) => {
+  const [layer, state, position] = place.split('/').map(Number);
+  if (Number.isNaN(position ?? NaN)) return null;
+  const group = graph.layers[layer].states[state].syncGroup;
+  return group >= 0 ? graph.syncGroups[group] : null;
+};
+
+/**
+ * Registers a running graph's clip sets in its own registry again, as they're now, and gives each
+ * of its playbacks its clip's metadata where it plays.
+ * @returns what the sync groups can't map
+ */
+export const refreshGraphMetadata = (data: AnimationData): string[] => {
+  const instance = data.graph;
+  if (!instance) return [];
+  const { metadata, modifiers, clipSets, inPlace, roles, playbackCache } = instance;
+  // In place: the playbacks hold the lists
+  for (const list of metadata.notifies?.values() ?? []) writeClipNotifyList(list, []);
+  metadata.clips.clear();
+  metadata.sets.clear();
+  registerClipSetMetadata(clipSets, data.importId, metadata);
+  const usesContacts = modifiers.some(
+    ({ modifier: { type } }) => type === ANIM_MODIFIER.FOOT_LOCK || type === ANIM_MODIFIER.FOOT_IK
+  );
+  const build: PlaybackBuild = {
+    cache: playbackCache,
+    inPlace,
+    contactRig: usesContacts ? { rig: data.rig, roles } : null,
+    metadata,
+    problems: new Set(),
+    warnings: new Set(),
+  };
+  for (const [key, playback] of playbackCache) {
+    const group = getPlaceGroup(instance, key.slice(0, key.indexOf('\n')));
+    writePlaybackMetadata(playback, build, group);
+  }
+  return [...build.warnings];
+};
+
+/** Creates the graph sandbox (see the file comment). */
+export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
+  let startToken = 0;
+  let isLoading = false;
+  let problem: string | null = null;
+  let conflicts: string[] = [];
+  let syncWarnings: string[] = [];
+  let pendingFrames = 0;
+
+  const getInstance = () => deps.getPreview()?.getInstance() ?? null;
+  const isRunning = () => Boolean(getInstance()?.graph);
+
+  const getDefault = () => {
+    const modelId = deps.getModelId();
+    return modelId ? getDefaultSetup(deps.getData(), modelId) : null;
+  };
+  const getSetup = (): SandboxSetup | null => {
+    const picked = deps.getState().models[deps.getModelId() ?? ''];
+    if (picked) return picked;
+    const found = getDefault();
+    return found && { graph: found.graph, clipSets: found.clipSets };
+  };
+
+  const end = (reason: string | null) => {
+    problem = reason;
+    isLoading = false;
+    deps.onStatusChange();
+  };
+
+  return {
+    isActive: () => deps.getState().isOn && Boolean(getSetup()?.graph),
+    isRunning,
+    getSetup,
+    getDefault,
+    setSetup: (changes) => {
+      const modelId = deps.getModelId();
+      if (!modelId) return;
+      const { models } = deps.getState();
+      const next = changes && { graph: '', clipSets: [], ...getSetup(), ...changes };
+      if (!next || isSameSetup(next, getDefault())) delete models[modelId];
+      else models[modelId] = next;
+    },
+    getAddableClipSets: () => {
+      const modelId = deps.getModelId();
+      const used = getSetup()?.clipSets ?? [];
+      const fitting = modelId ? getFittingClipSets(deps.getData(), modelId) : [];
+      return fitting.filter((id) => !used.includes(id));
+    },
+    startAsync: async () => {
+      const token = ++startToken;
+      const preview = deps.getPreview();
+      const modelId = deps.getModelId();
+      const setup = getSetup();
+      pendingFrames = 0;
+      conflicts = [];
+      syncWarnings = [];
+      if (!preview || !modelId || !setup) return false;
+      isLoading = true;
+      problem = null;
+      deps.onStatusChange();
+      const resolve = () => {
+        const resolved = resolveSetup(deps.getData(), modelId, setup, deps.getDrafts());
+        if (typeof resolved === 'string') throw new Error(resolved);
+        return resolved;
+      };
+      try {
+        const isShown = await preview.showGraphAsync({
+          importIds: resolve().importIds,
+          // Again once they're loaded: the drafts may have changed meanwhile
+          getAttach: () => {
+            const { graph, clipSets } = resolve();
+            return {
+              graph,
+              opts: {
+                id: INSTANCE_ID,
+                clipSets: Object.fromEntries(clipSets.map(({ name, set }) => [name, set])),
+                roles: getModelRig(deps.getData(), modelId)?.roles,
+                metadata: createClipMetadata((message) => conflicts.push(message)),
+              },
+            };
+          },
+        });
+        if (token !== startToken) return false;
+        end(null);
+        return isShown;
+      } catch (error) {
+        if (token !== startToken) return false;
+        end(error instanceof Error ? error.message : String(error));
+        lwarn(`The graph "${setup.graph}" doesn't run (the animation editor): ${problem}`);
+        // At rest, whatever the failed load left
+        void preview.showGraphAsync(null);
+        return false;
+      }
+    },
+    isLoading: () => isLoading,
+    getProblem: () => problem,
+    getWarnings: () => [...conflicts, ...syncWarnings],
+    refreshDrafts: (setId) => {
+      const data = getInstance();
+      const clipSets = data?.graph?.clipSets;
+      const at = clipSets?.findIndex(({ name }) => name === setId) ?? -1;
+      const set = deps.getData().clipSets?.[setId];
+      if (!data || !clipSets || at < 0 || !set) return;
+      conflicts = [];
+      clipSets[at] = { name: setId, set: getDraftedClipSet(set, deps.getDrafts()[setId]) };
+      syncWarnings = refreshGraphMetadata(data);
+      deps.onStatusChange();
+    },
+    step: (frames) => {
+      pendingFrames += Math.max(0, frames);
+    },
+    update: (delta) => {
+      const preview = deps.getPreview();
+      // A frame each, as it would play: one long step would jump the fades
+      for (; pendingFrames > 0; pendingFrames--) preview?.update(1 / DEFAULT_FRAME_RATE);
+      preview?.update(delta);
+    },
+  };
+};

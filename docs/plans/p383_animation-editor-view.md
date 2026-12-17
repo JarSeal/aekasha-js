@@ -661,6 +661,30 @@ build on:
 
 1. **The scope (V8.2)** and the sandbox's instance: a graph from the data on the model (a character
    asset's `animation` preselected), its clip sets in order, the drafts of Phase 4 applied live.
+   *Built:* **The scope:** `ClipSets.ts`' registry is an object, `ClipMetadataRegistry` (the clips'
+   metadata, the sets registered, notify lists of its own, what it tells a conflict), the page's
+   `pageClipMetadata` by default; an attach's `metadata` (`createClipMetadata`) is kept on the
+   instance, so a set put on later registers in it too, and a scene's exit forgets the page's alone.
+   Only the attach's read of the option is behind `__AEK_DEBUG__`. `loadAnimGraphRuntimeAsync` is
+   `@internal` now: the editor attaches with the runtime itself, whose refusal is a text it can show.
+   **The sandbox:** `_dbg__SandboxData.ts` (pure), `_dbg__AnimationEditorSandbox.ts` and the Graph
+   tab (`_dbg__AnimationEditorGraphTab.ts`; section 3 adds the state to it): a switch, the graph,
+   the clip sets to reorder, take off and add (those whose clips are all in an import that fits the
+   model), the warnings (two sets giving a clip other metadata, a sync group without a map) as a row,
+   not in the console. The default is the first character asset whose visual the model is, else the
+   first whose clip sets fit its rig: no character has `ualMannequin`, which would start without one.
+   The switch is the view's, the graph and sets per model (`sandbox` in `AEK_debugAnimEditor`,
+   deviation-only). Picking a clip, or the link (until section 6), turns it off. The preview's
+   `showGraphAsync` loads the sets' imports, then attaches; a model at rest with the reason when it
+   can't. The bar keeps play, a frame on and the speed (`showGraph`, `onGraphStep`). **The drafts:**
+   laid over the sets at the attach (`applyClipSetDrafts`, as the save writes them), and a change
+   while it runs written into its playbacks in place, no AnimState restarted. While a graph runs the
+   timeline's lanes aren't shown, so what changes then is an undo or a redo; an edit of a lane is
+   seen by switching the graph on again. Checked in the browser (`.cache/look/p383p5s1.mts`, WebGPU
+   and WebGL2): the three humanoids run `humanoidLocomotion` standing, its Facts written by hand walk
+   it, an edit and its undo reach the running clip, the page's registry in `animationShowcase` is the
+   same before, during and after, the horse plays its clip; no console error. The seam
+   costs a production build 105 B gzip, all in the graph runtime's lazy chunk (`yarn sbp`).
 2. **The treadmill:** a stub character whose `state` the editor writes (no physics, no controller
    code), so `CharacterFacts.ts` fills every Fact as in a game: a speed, a direction, a turn rate, a
    run, a crouch, a jump and a landing, from the keyboard or from fields; a flat floor for the feet.

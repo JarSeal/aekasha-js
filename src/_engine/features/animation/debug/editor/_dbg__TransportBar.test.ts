@@ -122,6 +122,47 @@ describe('the bar', () => {
   });
 });
 
+// p383 Phase 5
+describe('a running graph', () => {
+  test('has play, the speed and a frame on alone; a clip brings the rest back', () => {
+    const onGraphStep = vi.fn();
+    bar.cmp.remove();
+    bar = createTransportBar({
+      transport,
+      onSettingsChange,
+      onTravelChange,
+      onTravelReset,
+      onClipSetChange,
+      onGraphStep,
+    });
+    getHUDRootCMP().add(bar.cmp);
+    transport.setClip({ duration: 0, frameRate: null }, { ...DEFAULT_TRANSPORT, speed: 0.5 });
+    bar.showGraph('locomotion');
+    expect(bar.cmp.elem.hasAttribute('data-empty')).toBe(false);
+    expect(bar.cmp.elem.hasAttribute('data-graph')).toBe(true);
+    expect(bar.cmp.elem.textContent).toContain('locomotion');
+    expect(bar.cmp.elem.querySelector('input')!.value).toBe('0.50');
+    expect(button('A frame back').disabled).toBe(true);
+    press('ArrowRight', { shiftKey: true });
+    button('A frame on').click();
+    expect(onGraphStep.mock.calls).toEqual([[10], [1]]);
+    expect(transport.isPlaying()).toBe(false);
+    // A clip's keys are nobody's
+    expect(press('l').defaultPrevented).toBe(false);
+    expect(press('ArrowLeft').defaultPrevented).toBe(false);
+    press(' ');
+    bar.update();
+    expect(transport.isPlaying()).toBe(true);
+    expect(button('Pause')).not.toBeNull();
+    show();
+    expect(bar.cmp.elem.hasAttribute('data-graph')).toBe(false);
+    expect(button('A frame back').disabled).toBe(false);
+    button('A frame on').click();
+    expect(transport.getTime()).toBeCloseTo(0.1);
+    expect(onGraphStep).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('the timeline', () => {
   test('follows the transport, and holds it while the user moves the playhead', () => {
     show();

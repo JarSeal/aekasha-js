@@ -8,7 +8,7 @@ import type { EditorSelectorEntry } from '../../../../debug/editors/_dbg__Editor
 import type { MaterialAsset } from '../../../../schemas/MaterialSchema';
 import type { ImportAssetParams } from '../../../../kernel/assets/import/ImportTypes';
 import type { AnimationManifest } from '../../../../schemas/AnimationManifestSchema';
-import type { SceneRigDef } from '../../AnimationSchema';
+import type { SceneAnimGraphDef, SceneRigDef } from '../../AnimationSchema';
 import type { ClipDef, ClipSetDef } from '../../graph/AnimGraphTypes';
 
 /** An imported asset as the development data has it: its params, its animation manifest (an import
@@ -21,7 +21,10 @@ export type ImportedAssetData = ImportAssetParams & {
   __vramBytes?: { in: number; out: number };
 };
 
-type CharacterData = { visual?: { mesh?: string; material?: string } };
+type CharacterData = {
+  visual?: { mesh?: string; material?: string };
+  animation?: { graph: string; clipSets?: readonly string[] };
+};
 
 /** The sections of the development data the editor reads (a production-gathered build has none). */
 export type AnimationEditorData = {
@@ -30,8 +33,8 @@ export type AnimationEditorData = {
   characters?: Record<string, CharacterData>;
   clipSets?: Record<string, ClipSetDef>;
   rigs?: Record<string, SceneRigDef>;
-  /** The graphs: their sync groups, which a clip's markers make a map for */
-  animGraphs?: Record<string, { syncGroups?: Record<string, { markers: readonly string[] }> }>;
+  /** The graphs: the sandbox's, and their sync groups, which a clip's markers make a map for */
+  animGraphs?: Record<string, SceneAnimGraphDef>;
 };
 
 /** A clip by the import it's in: a model's own or a library's. */

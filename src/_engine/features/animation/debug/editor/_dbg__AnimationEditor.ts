@@ -7,8 +7,10 @@
  * travelling by its root motion (`_dbg__AnimationEditorRootMotion.ts`). The model is picked in the
  * selector (the bottom drawer, the transport over its cards), its clip and the stage's settings in
  * the right drawer (`_dbg__AnimationEditorTabs.ts`), from the project's imports
- * (`_dbg__AnimationEditorAssets.ts`); what's picked is saved (`_dbg__AnimationEditorStore.ts`). The feature's debug hook registers it, so it's there with
- * `animation()` only, and before the saved view is restored.
+ * (`_dbg__AnimationEditorAssets.ts`); what's picked is saved (`_dbg__AnimationEditorStore.ts`). In
+ * the clip's place the model can run an animation graph (`_dbg__AnimationEditorSandbox.ts`). The
+ * feature's debug hook registers the view, so it's there with `animation()` only, and before the
+ * saved view is restored.
  *
  * The preview lives while the view is active: made on its enter, disposed on its exit.
  *
@@ -70,6 +72,7 @@ import {
   type ShownModel,
 } from './_dbg__AnimationEditorPreview';
 import { createEditorRootMotion, type EditorRootMotion } from './_dbg__AnimationEditorRootMotion';
+import { createEditorSandbox } from './_dbg__AnimationEditorSandbox';
 import { createEditorSkeleton, type EditorSkeleton } from './_dbg__AnimationEditorSkeleton';
 import {
   ANIMATION_EDITOR_VIEW_ID,
@@ -167,6 +170,16 @@ const getModelName = (id: string) => getModelData(id)?.debugData?.name || id;
 
 const persist = () => writeAnimationEditorState(state);
 
+/** The model on an animation graph in its clip's place */
+const sandbox = createEditorSandbox({
+  getPreview: () => preview,
+  getData,
+  getModelId: () => state.modelId,
+  getState: () => state.sandbox,
+  getDrafts: () => state.drafts,
+  onStatusChange: () => ui?.drawer.refresh(),
+});
+
 const refreshUI = () => {
   ui?.selector.refresh();
   ui?.drawer.refresh();
@@ -259,8 +272,13 @@ const startTransport = (clip: EditorClipRef, time: number | undefined) => {
   showClipMetadata(clipSet);
 };
 
-/** Saves how the clip plays */
+/** Saves how the clip plays, or how fast the graph does */
 const persistTransport = () => {
+  if (sandbox.isActive()) {
+    state.sandbox.speed = transport.getSettings().speed;
+    persist();
+    return;
+  }
   if (!playingClip || !state.modelId) return;
   const saved = getSavedClip(playingClip);
   const clipSet = ui?.metadata.getPickedSetId();
@@ -345,6 +363,11 @@ const setClipSet = (setId: string) => {
 
 /** A clip's metadata in a set was edited: shown again where it shows, else an undo shows it */
 const onDraftChange = async (setId: string, clip: EditorClipRef, isUndo: boolean) => {
+  // A graph plays on with the change: an undo shows no clip in its place
+  if (sandbox.isActive()) {
+    sandbox.refreshDrafts(setId);
+    return;
+  }
   const key = getClipKey(clip);
   const shown = [playingClip, crossfade?.clip].some((one) => one && getClipKey(one) === key);
   ui?.bar.refreshClipSets();
@@ -360,13 +383,52 @@ const setTravelling = (isTravelling: boolean) => {
   persistTransport();
 };
 
+// p383 Phase 5
+/** Runs the model's graph in its clip's place: the clip's parts of the UI go, the transport keeps
+ * play and the speed */
+const startSandbox = () => {
+  keepClipTime();
+  playingClip = crossfade = null;
+  loadingClip = null;
+  ui?.rootMotion.setClip(null, null);
+  ui?.metadata.show(null);
+  const { speed } = state.sandbox;
+  transport.setClip({ duration: 0, frameRate: null }, { ...DEFAULT_TRANSPORT, speed });
+  ui?.bar.showGraph(sandbox.getSetup()?.graph ?? '');
+  return sandbox.startAsync();
+};
+
+/** What the model shows besides its pose at rest: its graph while the sandbox is on, else the clip
+ * kept, where it was */
+const showPoseAsync = async () => {
+  if (sandbox.isActive()) return startSandbox();
+  const { clip } = state;
+  if (clip) return playClipAsync(clip, keptTime?.name === clip.name ? keptTime.time : undefined);
+  ui?.bar.showClip(null);
+  return (await preview?.showGraphAsync(null)) ?? false;
+};
+
+/** Turns the sandbox on, or back to the clip */
+const setSandboxOn = (isOn: boolean) => {
+  state.sandbox.isOn = isOn;
+  persist();
+  void showPoseAsync().then(refreshUI);
+};
+
 /**
- * Shows a clip on the shown model: one of its own or a library's, which is loaded first.
+ * Shows a clip on the shown model: one of its own or a library's, which is loaded first. The graph
+ * sandbox is turned off.
  * @param time where, in seconds, whether it plays left as it was (a model's switch); without it
  * the clip plays from its start
  * @returns whether this call's clip shows (a later one wins)
  */
-export const playEditorClip = async (next: EditorClipRef, time?: number): Promise<boolean> => {
+export const playEditorClip = (next: EditorClipRef, time?: number): Promise<boolean> => {
+  state.sandbox.isOn = false;
+  return playClipAsync(next, time);
+};
+
+/** `playEditorClip`, the sandbox's switch left as it is (a model without a graph) */
+const playClipAsync = async (next: EditorClipRef, time?: number): Promise<boolean> => {
   const clip = { importId: next.importId, name: next.name };
   state.clip = clip;
   persist();
@@ -492,9 +554,7 @@ export const showEditorModel = async (id: string): Promise<boolean> => {
   if (!shown) return false;
   applyModelStage(id, shown.restBox);
   void takeThumbnailAsync(current, shown);
-  const { clip } = state;
-  if (clip) await playEditorClip(clip, keptTime?.name === clip.name ? keptTime.time : undefined);
-  else ui?.bar.showClip(null);
+  await showPoseAsync();
   return true;
 };
 
@@ -543,8 +603,20 @@ const getDrawerTabs = () =>
       getDrafts: () => state.drafts,
       keepClipSet,
     }),
+    graph: {
+      sandbox,
+      getData,
+      setOn: setSandboxOn,
+      setSetup: (changes) => {
+        sandbox.setSetup(changes);
+        persist();
+        if (sandbox.isActive()) void startSandbox();
+        ui?.drawer.refresh();
+      },
+    },
     getGroups: () => (state.modelId ? getClipGroups(getData(), state.modelId) : []),
-    getClipKey: () => state.clip && getClipKey(state.clip),
+    // None while a graph runs: a click on the clip shown before it shows it again
+    getClipKey: () => (state.clip && !sandbox.isActive() ? getClipKey(state.clip) : null),
     playClip: (clip) => void playEditorClip(clip),
     getCrossfade: getCrossfadeDraft,
     setCrossfade,
@@ -622,6 +694,7 @@ const createUI = () => {
       if (error) addDebugToast({ type: 'alert', title: TITLE, message: error });
     },
     onSelectionChange: () => ui?.drawer.refresh(),
+    onGraphStep: sandbox.step,
   });
   const metadata = createEditorMetadata(bar, state.rootMotion.hasCurves);
   const edits = createMetadataEdits(metadata, bar);
@@ -713,6 +786,7 @@ export const _openInstanceInAnimationEditorAsync = async (opts: {
     if (isShown && clip) isShown = await playEditorClip(clip, time);
   } else {
     if (state.modelId !== id) ui?.drawer.rebuild();
+    state.sandbox.isOn = false;
     state.modelId = id;
     if (clip) {
       state.clip = clip;
@@ -841,7 +915,9 @@ export const _registerAnimationEditorView = () => {
           );
         } else preview?.setTime(time);
       }
-      preview?.update(step);
+      if (sandbox.isRunning()) {
+        sandbox.update(transport.isPlaying() ? step * transport.getSettings().speed : 0);
+      } else preview?.update(step);
       ui?.skeleton.update();
       ui?.bar.update();
     },

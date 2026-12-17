@@ -6,7 +6,8 @@
  * playhead, the part that plays and the metadata's lanes (flashed as the playhead passes them), and
  * under it the clip's curves (`_dbg__ClipCurvesChart.ts`) on its time axis. It shows the transport
  * (`_dbg__Transport.ts`), which the view moves on: `update` every frame, the rest when the clip
- * changed.
+ * changed. While an animation graph runs in the clip's place (`showGraph`) it has play, a frame on
+ * and the speed: a graph has no time to scrub.
  *
  * Its keys (`handleKey`, from the view's listener) aren't debug key bindings: those prevent their
  * key's default wherever the focus is, so a focused button wouldn't take Space, nor a radio the
@@ -65,6 +66,9 @@ const MODE_LABELS: Record<TransportMode, string> = {
 /** A clip's frames a key with Shift moves by */
 const LONG_STEP = 10;
 
+/** The keys a running graph takes */
+const GRAPH_KEYS = new Set([' ', 'arrowright']);
+
 const GROUP_ID = 'aek:transport';
 const CONTEXT = 'No field or control focused';
 /** The transport's keys as the key shortcuts dialog lists them (see the file comment). */
@@ -122,6 +126,8 @@ export type TransportBarOpts = {
   onLanesChange?: (items: TimelineItem[], change: TimelineItemsChange) => void;
   /** The user selected a lane's item, or none. */
   onSelectionChange?: (selected: TimelineItemRef | null) => void;
+  /** The user stepped a running graph on by frames (paused by it). */
+  onGraphStep?: (frames: number) => void;
 };
 
 /** The shown clip's root motion, as the bar shows it. */
@@ -139,6 +145,8 @@ export type TransportBar = {
   cmp: CMPHandle;
   /** Shows the transport's clip under its name; null for none. */
   showClip: (name: string | null) => void;
+  /** Shows a running animation graph by its name in the clip's place, at the transport's speed. */
+  showGraph: (name: string) => void;
   /** Shows the clip's root motion (after `showClip`). */
   showRootMotion: (rootMotion: TransportRootMotion) => void;
   /** Shows the clip sets naming the clip and the one picked (none hides the select),
@@ -170,8 +178,10 @@ export const createTransportBar = ({
   getClipSetLabel = (id) => id,
   onLanesChange,
   onSelectionChange,
+  onGraphStep,
 }: TransportBarOpts): TransportBar => {
   let hasClip = false;
+  let isGraph = false;
   let canTravel = false;
   let clipSets: readonly string[] = [];
   let clipSet: string | null = null;
@@ -179,6 +189,14 @@ export const createTransportBar = ({
   const toggle = () => {
     if (transport.isPlaying()) transport.pause();
     else transport.play();
+  };
+  const stepOn = (frames: number) => {
+    if (!isGraph) {
+      transport.step(frames);
+      return;
+    }
+    transport.pause();
+    onGraphStep?.(frames);
   };
   /** To a time of the clip, to look at it there */
   const goTo = (time: number) => {
@@ -225,16 +243,21 @@ export const createTransportBar = ({
       onSettingsChange();
     },
   });
+  /** A clip's alone: a graph has no way back and no end */
+  const clipButtons = [
+    makeButton("To the clip's start", 'Home', ICONS.toStart, () => goTo(0)),
+    makeButton('A frame back', '←', ICONS.back, () => stepOn(-1), 'ArrowLeft'),
+    makeButton("To the clip's end", 'End', ICONS.toEnd, () => goTo(transport.getDuration())),
+    reverse,
+  ];
   const controls = createButtonGroup({
     label: 'Transport',
     toolbar: true,
     buttons: [
-      makeButton("To the clip's start", 'Home', ICONS.toStart, () => goTo(0)),
-      makeButton('A frame back', '←', ICONS.back, () => transport.step(-1), 'ArrowLeft'),
+      ...clipButtons.slice(0, 2),
       play,
-      makeButton('A frame on', '→', ICONS.on, () => transport.step(1), 'ArrowRight'),
-      makeButton("To the clip's end", 'End', ICONS.toEnd, () => goTo(transport.getDuration())),
-      reverse,
+      makeButton('A frame on', '→', ICONS.on, () => stepOn(1), 'ArrowRight'),
+      ...clipButtons.slice(2),
     ],
   });
 
@@ -348,8 +371,10 @@ export const createTransportBar = ({
     ],
   });
   bar.add(controls.cmp);
-  bar.add(modes.cmp);
-  bar.add(rootMotion.cmp);
+  for (const group of [modes, rootMotion]) {
+    group.cmp.elem.classList.add(styles.clipOnly);
+    bar.add(group.cmp);
+  }
   bar.add(speed.cmp);
   bar.add(clipSetField.cmp);
   const clipName = bar.add({ tag: 'span', class: styles.transportClip, text: '' });
@@ -364,8 +389,10 @@ export const createTransportBar = ({
   let isShownPlaying = false;
   const update = () => {
     if (!hasClip) return;
-    timeline.setTime(transport.getTime());
-    chart.setTime(transport.getTime());
+    if (!isGraph) {
+      timeline.setTime(transport.getTime());
+      chart.setTime(transport.getTime());
+    }
     const isPlaying = transport.isPlaying();
     if (isPlaying === isShownPlaying) return;
     isShownPlaying = isPlaying;
@@ -375,8 +402,8 @@ export const createTransportBar = ({
 
   const keys: Record<string, (e: KeyboardEvent) => void> = {
     ' ': (e) => !e.repeat && toggle(),
-    arrowleft: (e) => transport.step(e.shiftKey ? -LONG_STEP : -1),
-    arrowright: (e) => transport.step(e.shiftKey ? LONG_STEP : 1),
+    arrowleft: (e) => stepOn(e.shiftKey ? -LONG_STEP : -1),
+    arrowright: (e) => stepOn(e.shiftKey ? LONG_STEP : 1),
     home: () => goTo(0),
     end: () => goTo(transport.getDuration()),
     l: (e) => {
@@ -393,11 +420,25 @@ export const createTransportBar = ({
     },
   };
 
+  /** What shows: a clip, a graph, or nothing */
+  const setShown = (name: string | null, isNextGraph: boolean) => {
+    hasClip = name !== null;
+    isGraph = isNextGraph;
+    cmp.elem.toggleAttribute('data-empty', !hasClip);
+    cmp.elem.toggleAttribute('data-graph', isGraph);
+    for (const button of clipButtons) button.setDisabled(isGraph, 'A graph only plays on');
+  };
+
   return {
     cmp,
+    showGraph: (name) => {
+      setShown(name, true);
+      clipName.updateText(name);
+      speed.setValue(transport.getSettings().speed, { silent: true });
+      update();
+    },
     showClip: (name) => {
-      hasClip = name !== null;
-      cmp.elem.toggleAttribute('data-empty', !hasClip);
+      setShown(name, false);
       if (name === null) return;
       clipName.updateText(name);
       const settings = transport.getSettings();
@@ -438,7 +479,9 @@ export const createTransportBar = ({
     update,
     handleKey: (e) => {
       if (!hasClip || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      const act = keys[e.key.toLowerCase()];
+      const key = e.key.toLowerCase();
+      const act = keys[key];
+      if (isGraph && !GRAPH_KEYS.has(key)) return;
       if (!act || !isViewKey(e)) return;
       e.preventDefault();
       act(e);

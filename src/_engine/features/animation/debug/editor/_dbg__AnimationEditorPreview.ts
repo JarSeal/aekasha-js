@@ -9,6 +9,8 @@
  * - A clip is held where `setTime` puts it: the transport has the clock. A crossfade's second clip
  *   (`showSecondClipAsync`) plays beside it, each clip's time and weight `setBlend`'s
  *   (`setClipTime`, `setClipWeight`).
+ * - An animation graph runs in the clips' place (`showGraphAsync`) on the evaluator's own advance,
+ *   its clip sets' metadata in a registry of its own (`createClipMetadata`), not the page's.
  * - Its clip events, notifies and action events go to a sink (`AnimationEventSink.ts`), never to the
  *   suspended scene's listeners.
  * - What it loads (the import, its material, a clip library) has the view's owner key
@@ -55,7 +57,10 @@ import {
   getAnimationInstances,
   getAnimationRuntime,
 } from '../../AnimationSystem';
-import type { AnimationClipRef, AnimationData } from '../../AnimationTypes';
+import { type AnimationClipRef, type AnimationData, PRESENTATION } from '../../AnimationTypes';
+import { loadAnimGraphRuntimeAsync } from '../../graph/AnimGraphApi';
+import type { AnimGraphAttachOptions } from '../../graph/AnimGraphSeam';
+import type { AnimGraphDef } from '../../graph/AnimGraphTypes';
 import { computeRigWorldMatrices } from '../../RigMatrices';
 import { getSkinnedRestBox } from '../../SkinnedBounds';
 
@@ -92,6 +97,15 @@ export type AnimationPreviewOpts = {
 /** A shown model: its root's entity, and its box at rest in the root's space. */
 export type ShownModel = { importId: string; entityId: number; restBox: THREE.Box3 };
 
+// p383 Phase 5
+/** An animation graph to run on the shown model. */
+export type PreviewGraph = {
+  /** The imports its clips are in, loaded first */
+  importIds: readonly string[];
+  /** The graph and what it's attached with, read once they're loaded; its entity is the preview's */
+  getAttach: () => { graph: AnimGraphDef; opts: Omit<AnimGraphAttachOptions, 'entityId'> };
+};
+
 export type AnimationPreview = {
   world: ECSWorld;
   /** Shows a model in place of the one shown, which stays until this one is ready; null for none.
@@ -112,6 +126,11 @@ export type AnimationPreview = {
   /** Moves both clips of a crossfade, each to its time (seconds) and weight, the second's
    * `secondWeight` and the first's the rest. Nothing without both. */
   setBlend: (firstTime: number, secondTime: number, secondWeight: number) => void;
+  /** Runs an animation graph on the shown model in its clips' place, from its entry AnimStates, its
+   * clips' imports loaded first; null stands the model at rest without one. A later graph, clip or
+   * model wins. Throws why the graph can't run (the model at rest then).
+   * @returns whether this call's graph runs */
+  showGraphAsync: (graph: PreviewGraph | null) => Promise<boolean>;
   getShownModel: () => ShownModel | null;
   /** The shown model's instance: its rig and its pose, null without one. */
   getInstance: () => AnimationData | null;
@@ -268,13 +287,34 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
     shown = shownClip = secondClip = null;
   };
 
+  const getInstance = () =>
+    (shown && world.getComponent(shown.entityId, ComponentType.ANIMATION)) ?? null;
+
+  /** Loads an import when it isn't loaded */
+  const loadImportAsync = async (importId: string) => {
+    if (getImportedAsset(importId)) return;
+    const importParams = opts.getImportParams(importId);
+    if (!importParams) throw new Error(`No import "${importId}" in the project's data.`);
+    await loadSceneAssetsAsync({ importedAssets: [importParams] } as SceneAssetLists, owner);
+  };
+
   /** Loads a clip's library when it isn't loaded */
   const loadLibraryAsync = async (clip: AnimationClipRef) => {
-    const libraryId = typeof clip === 'string' ? undefined : clip.importId;
-    if (!libraryId || getImportedAsset(libraryId)) return;
-    const importParams = opts.getImportParams(libraryId);
-    if (!importParams) throw new Error(`No import "${libraryId}" in the project's data.`);
-    await loadSceneAssetsAsync({ importedAssets: [importParams] } as SceneAssetLists, owner);
+    if (typeof clip !== 'string') await loadImportAsync(clip.importId);
+  };
+
+  /** Hands the model back to the clip player, at rest until a clip plays: the graph's drift goes
+   * with it */
+  const clearGraph = () => {
+    const data = getInstance();
+    if (!data?.graph) return;
+    data.graph = null;
+    data.player.dirty = true;
+    if (!data.presentation) return;
+    const { values } = data.presentation;
+    values.fill(0);
+    values[PRESENTATION.SCALE] = values[PRESENTATION.TILT_W] = 1;
+    data.presentation.dirty = true;
   };
 
   const isSameClip = (a: AnimationClipRef, b: AnimationClipRef) =>
@@ -358,6 +398,7 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
         await loadLibraryAsync(clip);
         if (token !== clipToken || !shown) return false;
         secondClip = null;
+        clearGraph();
         // `ONCE`, so its last frame shows (a loop's end is its start), at speed 0: it's held
         const isShown = crossFadeTo(shown.entityId, clip, {
           from: time,
@@ -406,9 +447,30 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
       setClipWeight(entityId, shownClip, 1 - secondWeight, world);
       setClipWeight(entityId, secondClip, secondWeight, world);
     },
+    showGraphAsync: (graph) => {
+      const token = ++clipToken;
+      secondToken++;
+      return enqueue(async () => {
+        if (token !== clipToken || !shown) return false;
+        for (const importId of graph?.importIds ?? []) await loadImportAsync(importId);
+        const runtime = graph && (await loadAnimGraphRuntimeAsync());
+        if (token !== clipToken || !shown) return false;
+        const data = getInstance();
+        if (!data) throw new Error('The model has no skeleton or node animation.');
+        // At rest first: a graph that can't run leaves neither the last one nor a clip behind
+        clearGraph();
+        data.player.playbacks.length = 0;
+        data.player.dirty = true;
+        shownClip = secondClip = null;
+        if (!runtime) return false;
+        const { graph: def, opts: attachOpts } = graph.getAttach();
+        const problem = runtime.attach(data, def, { ...attachOpts, entityId: shown.entityId });
+        if (problem) throw new Error(problem);
+        return true;
+      });
+    },
     getShownModel: () => shown,
-    getInstance: () =>
-      (shown && world.getComponent(shown.entityId, ComponentType.ANIMATION)) ?? null,
+    getInstance,
     isAlive: () => !isDisposed && ECSWorld.getWorld(ANIMATION_EDITOR_WORLD_ID) === world,
     update: (delta) => {
       if (!shown) return;

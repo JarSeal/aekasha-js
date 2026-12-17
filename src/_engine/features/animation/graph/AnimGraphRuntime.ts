@@ -108,6 +108,7 @@ import {
   drawVariant,
   getLayerVariants,
   isSameSlot,
+  pageClipMetadata,
   registerClipSetMetadata,
   resolveClipSlots,
   type PlaybackBuild,
@@ -206,7 +207,8 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
   const clipSets = Object.entries(opts.clipSets ?? {}).map(([name, set]) => ({ name, set }));
   const slots = resolveClipSlots(graph.slots, clips, clipSets, data.importId);
   if (typeof slots === 'string') return slots;
-  registerClipSetMetadata(clipSets, data.importId);
+  const metadata = (__AEK_DEBUG__ && opts.metadata) || pageClipMetadata;
+  registerClipSetMetadata(clipSets, data.importId, metadata);
 
   const inPlace = data.skeletons.length > 0;
   const playbackCache: PlaybackCache = new Map();
@@ -214,6 +216,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     cache: playbackCache,
     inPlace,
     contactRig: usesContacts(graph) ? { rig: data.rig, roles } : null,
+    metadata,
     problems: new Set(),
     warnings: new Set(),
   };
@@ -297,6 +300,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     clips,
     slots,
     playbackCache,
+    metadata,
     streamName: `anim:${character?.id ?? opts.id ?? data.importId}`,
     roles,
     visualScale: data.presentation ? data.presentation.values[PRESENTATION.SCALE] : 1,
@@ -1003,11 +1007,12 @@ const setClipSet: AnimGraphRuntime['setClipSet'] = (data, name, set, blend) => {
   } else clipSets.splice(k, 1);
   const slots = resolveClipSlots(graph.slots, instance.clips, clipSets, data.importId);
   if (typeof slots === 'string') return slots;
-  registerClipSetMetadata(clipSets, data.importId);
+  registerClipSetMetadata(clipSets, data.importId, instance.metadata);
   const build: PlaybackBuild = {
     cache: instance.playbackCache,
     inPlace: instance.inPlace,
     contactRig: usesContacts(graph) ? { rig: data.rig, roles: instance.roles } : null,
+    metadata: instance.metadata,
     problems: new Set(),
     warnings: new Set(),
   };

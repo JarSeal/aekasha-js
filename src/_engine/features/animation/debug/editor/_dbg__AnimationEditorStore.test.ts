@@ -32,6 +32,7 @@ const DEFAULTS = {
   materials: {},
   clips: {},
   drafts: {},
+  sandbox: { isOn: false, speed: 1, models: {} },
   selector: {},
   drawer: { scrollPos: {} },
 };
@@ -78,6 +79,11 @@ test('what is written is read back', () => {
       heroMoves: {
         'moves/Walk': { markers: [{ name: 'footL', time: 0.1 }], speed: null },
       },
+    },
+    sandbox: {
+      isOn: true,
+      speed: 0.5,
+      models: { hero: { graph: 'locomotion', clipSets: ['base', 'pistol'] } },
     },
     selector: { isOpen: false, filterText: 'he', scrollTop: 10, height: 200 },
     drawer: { isOpen: true, currentTabId: 'animEditorStage', scrollPos: { a: 5 }, width: 500 },

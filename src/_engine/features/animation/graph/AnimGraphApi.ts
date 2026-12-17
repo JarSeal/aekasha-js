@@ -190,7 +190,12 @@ const latestCalls = new WeakMap<AnimationData, object>();
  * microtask), so a later call for an instance wins whether the chunk had loaded or not */
 let runtimeLoad: Promise<AnimGraphRuntime> | null = null;
 
-const loadAnimGraphRuntimeAsync = () =>
+/**
+ * The graph runtime, its chunk loaded at the first call: for the engine's debug tools that attach
+ * with it and read why it refused.
+ * @internal
+ */
+export const loadAnimGraphRuntimeAsync = () =>
   (runtimeLoad ??= import('./AnimGraphRuntime').then(({ animGraphRuntime }) => {
     setAnimGraphRuntime(animGraphRuntime);
     return animGraphRuntime;

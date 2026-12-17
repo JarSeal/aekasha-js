@@ -23,6 +23,7 @@ import { animation } from '../../AnimationFeature';
 import type { TransferableAnimation } from '../../AnimationGLTF';
 import { getClipTime } from '../../AnimationPlayer';
 import { CLIP_INTERPOLATION, CLIP_TRACK_PATH, writeClipBuffer } from '../../ClipFormat';
+import type { AnimGraphDef } from '../../graph/AnimGraphTypes';
 import { createAnimationPreview, type AnimationPreview } from './_dbg__AnimationEditorPreview';
 
 // The imports the fake load registers: one animated node each (`lid`), with a 1 s clip; `library`
@@ -331,6 +332,63 @@ describe('showSecondClipAsync and setBlend', () => {
     expect(await first).toBe(false);
     expect(await last).toBe(false);
     expect(getClipTime(entityId, 'rise', preview.world)).toBeUndefined();
+  });
+});
+
+// p383 Phase 5
+describe('showGraphAsync', () => {
+  /** A graph holding the library's clip */
+  const graph = (slots: Record<string, string> = { up: 'rise' }) => ({
+    importIds: ['library'],
+    getAttach: () => ({
+      graph: {
+        facts: {},
+        layers: [{ name: 'base', entry: 'up', states: [{ name: 'up', motion: { slot: 'up' } }] }],
+      } as unknown as AnimGraphDef,
+      opts: { clipSets: { base: { importId: 'library', clips: slots } } },
+    }),
+  });
+
+  test("runs a graph on the frames' delta in the clip's place, until a clip plays", async () => {
+    await preview.showModelAsync(model('chest'));
+    await preview.showClipAsync('rise', 1);
+    expect(await preview.showGraphAsync(graph())).toBe(true);
+    expect(state.loads).toEqual(['chest', 'library']);
+    const mesh = parent.children[0].children[0];
+    preview.update(0);
+    expect(mesh.position.y).toBeCloseTo(1);
+    preview.update(0.25);
+    expect(mesh.position.y).toBeCloseTo(1.5);
+    preview.update(0);
+    expect(mesh.position.y).toBeCloseTo(1.5);
+    expect(await preview.showClipAsync('rise', 1)).toBe(true);
+    expect(preview.getInstance()!.graph).toBeNull();
+    preview.update(0);
+    expect(mesh.position.y).toBeCloseTo(3);
+  });
+
+  test('one that fails, and none, stand the model at rest; a later clip wins', async () => {
+    await preview.showModelAsync(model('chest'));
+    const mesh = parent.children[0].children[0];
+    await preview.showGraphAsync(graph());
+    // A new graph's first frame settles it, at its start
+    preview.update(0);
+    preview.update(0.5);
+    expect(mesh.position.y).toBeCloseTo(2);
+    await expect(preview.showGraphAsync(graph({}))).rejects.toThrow('no clip for the slot(s) up');
+    preview.update(0);
+    expect(mesh.position.y).toBeCloseTo(1);
+    await preview.showGraphAsync(graph());
+    // A new graph's first frame settles it, at its start
+    preview.update(0);
+    preview.update(0.5);
+    expect(await preview.showGraphAsync(null)).toBe(false);
+    preview.update(0);
+    expect(mesh.position.y).toBeCloseTo(1);
+    const overtaken = preview.showGraphAsync(graph());
+    expect(await preview.showClipAsync('rise')).toBe(true);
+    expect(await overtaken).toBe(false);
+    expect(preview.getInstance()!.graph).toBeFalsy();
   });
 });
 

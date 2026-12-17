@@ -10,10 +10,14 @@
 // Per scene (p379 Phase 4): what a scene's sets registered is forgotten at its exit (the
 // notifies they gave unregistered), so the next scene's sets register theirs, whichever scene
 // came first.
+// That registry is the page's; an attach may bring its own (`createClipMetadata`, p383 V8: the
+// animation editor's sandbox, debug builds only), so its sets' metadata, edited or not, neither
+// meets the current scene's nor leaks into it.
 import {
   getClipNotifyList,
-  registerClipNotifies,
   unregisterClipNotifies,
+  writeClipNotifyList,
+  type ClipNotifyLists,
 } from '../AnimationNotifies';
 import { PLAYBACK } from '../AnimationPlayer';
 import { getAnimationRuntime, setAnimationSceneExit } from '../AnimationSystem';
@@ -73,8 +77,8 @@ export type PlaybackCache = Map<string, ClipPlayback>;
 /**
  * What an instance's playbacks are made with: its cache, whether its clips play in place, the rig
  * and role map their contacts resolve on (null: a graph without a `FOOT_LOCK` or `FOOT_IK`, no
- * contacts), and
- * the problems (refusing the change) and warnings the clips give.
+ * contacts), the registry of their metadata, and the problems (refusing the change) and warnings
+ * the clips give.
  * @internal
  */
 export type PlaybackBuild = {
@@ -84,45 +88,80 @@ export type PlaybackBuild = {
     readonly rig: AnimationRig;
     readonly roles: BoneRoleMap | undefined;
   } | null;
+  readonly metadata: ClipMetadataRegistry;
   readonly problems: Set<string>;
   readonly warnings: Set<string>;
 };
 
-/** A clip's markers, notifies, speed and contacts as the first set gave them, by
- * `importId\nname`: the scene they were registered in (null before any) and whether that set gave
- * notifies */
-const clipMetadata = new Map<
-  string,
-  {
-    readonly signature: string;
-    readonly markers: readonly ClipMarker[] | null;
-    readonly speed: number | null;
-    readonly contacts: readonly ClipContact[] | null;
-    readonly sceneId: string | null;
-    readonly hasNotifies: boolean;
-  }
->();
-/** The sets whose metadata is registered, with the imports their bare clip names were read in */
-let registeredSets = new WeakMap<ClipSetDef, Set<string>>();
-/** The sets registered, with the scene each was registered in, to forget at its exit */
-const sceneSets: { readonly set: ClipSetDef; readonly sceneId: string | null }[] = [];
+/**
+ * The clips' metadata the clip sets gave.
+ * @internal
+ */
+export type ClipMetadataRegistry = {
+  /** A clip's markers, notifies, speed and contacts as the first set gave them, by
+   * `importId\nname`: the scene they were registered in (null before any) and whether that set
+   * gave notifies. */
+  readonly clips: Map<
+    string,
+    {
+      readonly signature: string;
+      readonly markers: readonly ClipMarker[] | null;
+      readonly speed: number | null;
+      readonly contacts: readonly ClipContact[] | null;
+      readonly sceneId: string | null;
+      readonly hasNotifies: boolean;
+    }
+  >;
+  /** The sets registered, with the imports their bare clip names were read in and the scene each
+   * was registered in, to forget at its exit. */
+  readonly sets: Map<
+    ClipSetDef,
+    { readonly imports: Set<string>; readonly sceneId: string | null }
+  >;
+  /** The clips' notify lists; undefined for the page's. */
+  readonly notifies: ClipNotifyLists | undefined;
+  /** Told when a set gives a clip other metadata than the first one did. */
+  readonly onConflict: (message: string) => void;
+};
+
+/**
+ * A registry of its own for an attach's clip sets: nothing is forgotten at a scene's exit, and its
+ * clips tell the notifies its sets gave, not the page's.
+ * @internal
+ */
+export const createClipMetadata = (
+  onConflict: ClipMetadataRegistry['onConflict']
+): ClipMetadataRegistry => ({
+  clips: new Map(),
+  sets: new Map(),
+  notifies: new Map(),
+  onConflict,
+});
+
+/**
+ * The page's registry: every attach's, but one that brings its own.
+ * @internal
+ */
+export const pageClipMetadata: ClipMetadataRegistry = {
+  clips: new Map(),
+  sets: new Map(),
+  notifies: undefined,
+  onConflict: (message) => lwarn(message),
+};
 
 /** Forgets what the exiting scene's sets registered (a failed load's too): its clips' markers and
  * metadata, the notifies its sets gave unregistered */
 const forgetSceneClipSetMetadata = (prevSceneId: string | undefined) => {
   const sceneId = prevSceneId ?? null;
-  for (const [key, known] of clipMetadata) {
+  const { clips, sets } = pageClipMetadata;
+  for (const [key, known] of clips) {
     if (known.sceneId !== sceneId) continue;
-    clipMetadata.delete(key);
+    clips.delete(key);
     if (!known.hasNotifies) continue;
     const at = key.indexOf('\n');
     unregisterClipNotifies({ importId: key.slice(0, at), name: key.slice(at + 1) });
   }
-  for (let k = sceneSets.length - 1; k >= 0; k--) {
-    if (sceneSets[k].sceneId !== sceneId) continue;
-    registeredSets.delete(sceneSets[k].set);
-    sceneSets.splice(k, 1);
-  }
+  for (const [set, known] of sets) if (known.sceneId === sceneId) sets.delete(set);
 };
 
 const clipKey = (importId: string, name: string) => `${importId}\n${name}`;
@@ -197,21 +236,22 @@ export const isSameSlot = (a: ResolvedSlot, b: ResolvedSlot) =>
  * Registers the markers and notifies of the sets' clips, each set once: a clip's first, a
  * different later one warned and ignored. Kept until the exit of the scene they were registered
  * in (the loading scene's while one loads, else the current one's), which unregisters the
- * notifies they gave.
+ * notifies they gave; in a registry of an attach's own, until that registry is dropped.
  * @internal
  */
-export const registerClipSetMetadata = (sets: readonly NamedClipSet[], ownImportId: string) => {
+export const registerClipSetMetadata = (
+  sets: readonly NamedClipSet[],
+  ownImportId: string,
+  registry: ClipMetadataRegistry = pageClipMetadata
+) => {
   setAnimationSceneExit(forgetSceneClipSetMetadata);
   const sceneId = getLoadingSceneId() ?? getCurrentSceneId();
   for (const { name: setName, set } of sets) {
     const setImportId = getSetImportId(set, ownImportId);
-    let imports = registeredSets.get(set);
-    if (imports?.has(setImportId)) continue;
-    if (!imports) {
-      registeredSets.set(set, (imports = new Set()));
-      sceneSets.push({ set, sceneId });
-    }
-    imports.add(setImportId);
+    let registered = registry.sets.get(set);
+    if (registered?.imports.has(setImportId)) continue;
+    if (!registered) registry.sets.set(set, (registered = { imports: new Set(), sceneId }));
+    registered.imports.add(setImportId);
     for (const slotDef of Object.values(set.clips)) {
       for (const { clip } of listClips(slotDef)) {
         if (
@@ -228,17 +268,17 @@ export const registerClipSetMetadata = (sets: readonly NamedClipSet[], ownImport
           clip.speed ?? null,
           clip.contacts ?? null,
         ]);
-        const known = clipMetadata.get(key);
+        const known = registry.clips.get(key);
         if (known) {
           if (known.signature !== signature) {
-            lwarn(
+            registry.onConflict(
               `clip set "${setName}": the clip "${name}" of "${importId}" has other markers, notifies, speed or contacts in another set of this scene; the first set's are kept (a clip's are the clip's).`
             );
           }
           continue;
         }
         const markers = clip.markers ? [...clip.markers].sort((a, b) => a.time - b.time) : null;
-        clipMetadata.set(key, {
+        registry.clips.set(key, {
           signature,
           markers,
           speed: clip.speed ?? null,
@@ -246,7 +286,9 @@ export const registerClipSetMetadata = (sets: readonly NamedClipSet[], ownImport
           sceneId,
           hasNotifies: !!clip.notifies,
         });
-        if (clip.notifies) registerClipNotifies({ importId, name }, clip.notifies);
+        if (clip.notifies) {
+          writeClipNotifyList(getClipNotifyList(importId, name, registry.notifies), clip.notifies);
+        }
       }
     }
   }
@@ -256,22 +298,22 @@ export const registerClipSetMetadata = (sets: readonly NamedClipSet[], ownImport
  * A clip's sync markers by time, from the first clip set that named them; null for none.
  * @internal
  */
-export const getClipMarkers = (importId: string, name: string) =>
-  clipMetadata.get(clipKey(importId, name))?.markers ?? null;
+export const getClipMarkers = (importId: string, name: string, registry = pageClipMetadata) =>
+  registry.clips.get(clipKey(importId, name))?.markers ?? null;
 
 /**
  * A clip's speed (metres a second) from the first clip set that gave one; null for none.
  * @internal
  */
-export const getClipSpeed = (importId: string, name: string) =>
-  clipMetadata.get(clipKey(importId, name))?.speed ?? null;
+export const getClipSpeed = (importId: string, name: string, registry = pageClipMetadata) =>
+  registry.clips.get(clipKey(importId, name))?.speed ?? null;
 
 /**
  * A clip's feet's contacts from the first clip set that gave them; null for none.
  * @internal
  */
-export const getClipContacts = (importId: string, name: string) =>
-  clipMetadata.get(clipKey(importId, name))?.contacts ?? null;
+export const getClipContacts = (importId: string, name: string, registry = pageClipMetadata) =>
+  registry.clips.get(clipKey(importId, name))?.contacts ?? null;
 
 /** A clip's contacts on the instance's rig: each foot a bone name, else a role of its role map
  * (as a notify's `bone`); a foot found in neither warned and left at -1 */
@@ -305,9 +347,27 @@ const resolveContacts = (
  * @internal
  */
 export const clearClipSetMetadata = () => {
-  clipMetadata.clear();
-  registeredSets = new WeakMap();
-  sceneSets.length = 0;
+  pageClipMetadata.clips.clear();
+  pageClipMetadata.sets.clear();
+};
+
+/**
+ * Gives a playback its clip's metadata: its speed and contacts, and its map for its sync group.
+ * @internal
+ */
+export const writePlaybackMetadata = (
+  playback: ClipPlayback,
+  build: PlaybackBuild,
+  group: CompiledSyncGroup | null
+) => {
+  const { importId, rootMotion } = playback;
+  const { name } = playback.clip;
+  const contacts = build.contactRig && getClipContacts(importId, name, build.metadata);
+  playback.rootSpeed = getClipSpeed(importId, name, build.metadata) ?? rootMotion!.speed;
+  playback.contacts = contacts
+    ? resolveContacts(contacts, build.contactRig!, name, build.warnings)
+    : null;
+  if (group) playback.syncMap = getSyncMap(playback, group, name, build);
 };
 
 /** A playback of a clip for an AnimState (not on the player), or why there's none */
@@ -324,12 +384,11 @@ const createGraphPlayback = (
   values[PLAYBACK.DIRECTION] = 1;
   values[PLAYBACK.SPEED] = 1;
   const rootMotion = getClipRootMotion(found.clip.buffer, found.animation.rig);
-  const contacts = build.contactRig && getClipContacts(importId, name);
   return {
     importId,
     animation: found.animation,
     clip: found.clip,
-    notifies: getClipNotifyList(importId, name),
+    notifies: getClipNotifyList(importId, name, build.metadata.notifies),
     bound: null,
     loop,
     inPlace: build.inPlace,
@@ -339,8 +398,8 @@ const createGraphPlayback = (
     notifyBones: null,
     notifyBonesOf: null,
     rootMotion,
-    rootSpeed: getClipSpeed(importId, name) ?? rootMotion.speed,
-    contacts: contacts ? resolveContacts(contacts, build.contactRig!, name, build.warnings) : null,
+    rootSpeed: rootMotion.speed,
+    contacts: null,
   };
 };
 
@@ -367,7 +426,7 @@ export const getSlotPlaybacks = (
         build.problems.add(made);
         continue;
       }
-      if (group) made.syncMap = getSyncMap(made, group, name, build.warnings);
+      writePlaybackMetadata(made, build, group);
       build.cache.set(key, (playback = made));
     }
     playbacks.push(playback);
@@ -380,9 +439,9 @@ const getSyncMap = (
   playback: ClipPlayback,
   group: CompiledSyncGroup,
   name: string,
-  warnings: Set<string>
+  { metadata, warnings }: PlaybackBuild
 ) => {
-  const markers = getClipMarkers(playback.importId, name);
+  const markers = getClipMarkers(playback.importId, name, metadata);
   const map = markers
     ? createSyncMap(
         markers,
