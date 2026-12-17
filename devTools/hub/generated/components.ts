@@ -97,6 +97,7 @@ export const COMPONENT_USES = [
   { slot: 'generated-components-stat-tile', calls: ['createStatTile'] },
   { slot: 'generated-components-chart', calls: ['createChart'] },
   { slot: 'generated-components-time-series', calls: ['createTimeSeries'] },
+  { slot: 'generated-components-timeline', calls: ['createTimeline'] },
   { slot: 'generated-components-badge', calls: ['createBadge'] },
   { slot: 'generated-components-tag', calls: ['createTag'] },
   { slot: 'generated-components-spinner', calls: ['createSpinner'] },

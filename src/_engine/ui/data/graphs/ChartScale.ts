@@ -17,8 +17,11 @@ export type ChartTicks = {
 /** The nice factors a step is made of, times a power of ten */
 const NICE_FACTORS = [1, 2, 2.5, 5, 10];
 
-/** The decimals a value at this step needs (2.5 → 1, 0.25 → 2, 20 → 0) */
-const getStepDecimals = (step: number) => {
+/**
+ * The decimals a value at this step needs (2.5 → 1, 0.25 → 2, 20 → 0)
+ * @internal
+ */
+export const getStepDecimals = (step: number) => {
   for (let decimals = 0; decimals < 15; decimals++) {
     const scaled = step * 10 ** decimals;
     if (Math.abs(scaled - Math.round(scaled)) < 1e-9 * Math.max(1, scaled)) return decimals;

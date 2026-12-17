@@ -380,7 +380,7 @@ export const addLiveSwitch = (
 };
 
 /** Runs `step` once per animation frame while `on` */
-const createFrameLoop = (step: () => void) => {
+export const createFrameLoop = (step: () => void) => {
   let frame: number | null = null;
   const loop = () => {
     frame = requestAnimationFrame(loop);

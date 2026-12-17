@@ -257,6 +257,16 @@ model), no engine import.
 1. The ruler (nice steps in seconds or frames), the playhead (`role="slider"`, its value text the time
    and frame; arrows a frame, Shift 10, Home and End), the loop range, zoom about the pointer and
    scroll. `setTime` writes in place: it runs every frame, so no rebuild and no allocation.
+   *Built:* `createTimeline` (`Timeline.ts`; the zoom and scroll in `TimelineView.ts`, the ticks in
+   `TimelineRuler.ts`, the loop bar in `TimelineLoop.ts`). The keys are `listenStepKeys`' (the kit's
+   sliders'), not `SeparatorInput.ts`': a separator isn't a slider. The loop range is never absent on a
+   timeline that has a loop bar: it's the whole range until narrowed (a double click on the band, or
+   `setLoop(true)`, makes it whole again), so it can be made from the keyboard too. `setRange` is how
+   the same timeline shows another clip. Code's `setTime` writes the text each frame it changes but
+   the playhead's ARIA at most once a second (a screen reader says each write of a focused slider), and
+   turns the page under a zoomed-in playhead unless the user scrolled away from it. What's drawn on
+   the same axis beside it (Phase 3's curves) follows `onViewChange`. Its box on the component library
+   pages came with this section, to try it; its checks and texts are section 4's.
 2. The lanes: points and spans, labels, a colour per lane with a shape beside it (never colour alone),
    selection, a flash; a span across a loop's end drawn as its two parts.
 3. Editable lanes: add (a double click or Enter), drag with snapping to frames, rename, delete, a
