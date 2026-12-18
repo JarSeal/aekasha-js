@@ -3,13 +3,13 @@
  * The Clip tab's clip set actions on the shown clip: why its set's edits can't be saved, the sync
  * groups its markers no longer make a map for, the other sets naming it with metadata that differs
  * and "Copy to them" (`copyClipMetadata`: one undo entry), and "Add to a clip set" for a clip in
- * none (`addClipToSetAsync`, the set kept as the clip's pick so the reload shows it there).
+ * none: the sets it can go into, one of which the Clip set tab opens on (its "Add the shown clip"
+ * adds it as a draft edit).
  */
 import type { AnimationEditorData, EditorClip } from './_dbg__AnimationEditorAssets';
 import { copyClipMetadata, getEditedMetadata } from './_dbg__AnimationEditorDraft';
 import type { MetadataEditing } from './_dbg__AnimationEditorMetadata';
 import {
-  addClipToSetAsync,
   type ClipSetTarget,
   getAssetSaveProblem,
   listClipSetTargets,
@@ -44,8 +44,8 @@ export type ClipSetActions = {
   copyToOthers: (kinds: readonly MetadataKind[]) => string[];
   /** The sets the shown clip can be added to; none unless it's in no set */
   getAddTargets: () => ClipSetTarget[];
-  /** Adds the shown clip to a set as a slot: why it wasn't, null when it was */
-  addToSetAsync: (setId: string, slot: string) => Promise<string | null>;
+  /** Opens the Clip set tab on a set, whose "Add the shown clip" adds it */
+  openInClipSetTab: (setId: string) => void;
 };
 
 /** What the actions read of the view. */
@@ -56,8 +56,8 @@ export type ClipSetActionDeps = {
   getEditing: () => MetadataEditing | null;
   /** The clip shown, null for none or a crossfade */
   getClip: () => EditorClip | null;
-  /** Makes a set the clip's pick, so the reload after a write shows it there */
-  keepClipSet: (setId: string) => void;
+  /** Opens the Clip set tab on a set */
+  openInClipSetTab: (setId: string) => void;
 };
 
 /** The graphs' sync groups, one per marker list: the graphs sharing it in its name */
@@ -127,11 +127,6 @@ export const createClipSetActions = (deps: ClipSetActionDeps): ClipSetActions =>
       const clip = deps.getClip();
       return clip && !clip.namingSets.length ? listClipSetTargets(deps.getData(), clip) : [];
     },
-    addToSetAsync: async (setId, slot) => {
-      const clip = deps.getClip();
-      if (!clip) return 'No clip shown';
-      deps.keepClipSet(setId);
-      return addClipToSetAsync(deps.getData(), setId, slot, clip);
-    },
+    openInClipSetTab: deps.openInClipSetTab,
   };
 };

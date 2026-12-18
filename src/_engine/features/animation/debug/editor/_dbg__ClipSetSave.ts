@@ -4,8 +4,8 @@
  * drafts laid over every slot (and variant) naming each drafted clip (`applyClipSetDrafts`), the
  * times to the millisecond and each item's fields in the schema's order, so the file changes only
  * where the metadata did; the checks the gather makes of it first (`getClipSetSaveErrors`: the
- * schema, the clip in its import, each time within the clip); a slot added for a clip in no set
- * (`addClipSetSlot`); and what the editor tells beside the save: an edit that breaks a clip's map
+ * schema, the clip in its import, each time within the clip); a slot's name checked
+ * (`getSlotNameError`); and what the editor tells beside the save: an edit that breaks a clip's map
  * for a graph's sync group (`getSyncWarnings`, the runtime's own `createSyncMap`: a warning, since a
  * clip a graph plays unsynced needs none, and 30 of the sets' clips make none today) and the other
  * sets naming the clip with metadata that differs (`listMetadataDifferences`).
@@ -14,7 +14,6 @@ import type { ClipNotify } from '../../AnimationNotifies';
 import { ClipSetAssetSchema } from '../../AnimationSchema';
 import type { ClipContact, ClipMarker } from '../../graph/AnimGraphTypes';
 import { createSyncMap } from '../../graph/SyncMarkers';
-import type { EditorClipRef } from './_dbg__AnimationEditorAssets';
 import {
   type ClipDraft,
   isSameMetadataValue,
@@ -212,17 +211,6 @@ export const getSlotNameError = (set: Json, slot: string) => {
   if (!SLOT_NAME.test(slot)) return 'A slot’s name is a letter, then letters, digits, - or _';
   if (isObject(set.clips) && slot in set.clips) return `The set has a slot “${slot}”`;
   return null;
-};
-
-/**
- * A clip set's JSON with a slot for a clip (a copy): its bare name when the set's `importId` is the
- * clip's, else `{ importId, name }`.
- */
-export const addClipSetSlot = (set: Json, slot: string, clip: EditorClipRef): Json => {
-  const ref =
-    set.importId === clip.importId ? clip.name : { importId: clip.importId, name: clip.name };
-  const clips = isObject(set.clips) ? set.clips : {};
-  return { ...structuredClone(set), clips: { ...structuredClone(clips), [slot]: ref } };
 };
 
 /** A graph's sync group, by `<graph>.<group>`. */

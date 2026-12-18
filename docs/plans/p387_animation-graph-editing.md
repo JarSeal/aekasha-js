@@ -350,7 +350,7 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    sets read what's edited with no change of their own, and the p383 metadata drafts are pruned and
    laid over the drafted sets (`registerAssetEdits` before `registerClipDraftEdits`). What reaches a
    *running* graph is still only metadata (`refreshDrafts`): a set's slot change in place is section
-   3's, a graph's re-attach Phase 3 section 5's (N4). **The gather's checks moved into the engine**,
+   3's (done there), a graph's re-attach Phase 3 section 5's (N4). **The gather's checks moved into the engine**,
    `features/animation/AnimationAssetChecks.ts` (`getRigErrors`, `getClipSetErrors`,
    `getAnimGraphErrors`; `engineImports.test.ts` lists it; the gather and its test import it), so the
    saves refuse exactly what the gather would (`getDocumentErrors`: the schema first; a rig's import
@@ -409,6 +409,47 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    same (the metadata is the clip's, p384 G16). The Clip tab's "Add to a clip set" points here.
    "New clip set…" here too (Phase 1 section 3's opener, `createEditorNewDialogs`), its `onCreated`
    also making the new set this tab's pick (the state the tab saves its set in).
+   *Done, and where it differs:* the tab `_dbg__AnimationEditorClipSetTab.ts` (after Clip), pure in
+   `_dbg__ClipSetEdit.ts`; its state `AEK_debugAnimEditor`'s `clipSetTab` (`setId`, `slot`, the
+   list's `filter`). **The set:** a select of every set with a first choice "Follow: <id>" (no pick:
+   the clip shown's set, `metadata.getSetId()`, else the sandbox setup's first; `getClipSetTabSetId`).
+   **"Clips of"** (`importId`) keeps every slot's clip: each reference written again for the new
+   import (`setClipSetImport`, the whole document at the path `[]`, one entry; a set without one
+   has its bare names taken as the model's). **The slots' list:** the slot, its clip (`importId/name`
+   outside the set's import) or "n variants: …", a badge per kind its clips hold with the Clip tab's
+   metadata drafts laid over (`getDraftedClipSet`). **The selected slot's fields** don't rebuild the
+   tab: a Variants list (a slot with variants; its selection the variant the Clip and Weight fields
+   edit), Clip (`getClipOptions`: the model's clips and its fitting libraries', then the slot's
+   others), Weight (1 left out, a drag one entry), "Its metadata", "Add a variant" (the clip shown
+   when the slot hasn't it, else the selected one's again), "Remove the variant" (one left is a plain
+   clip again), "Remove the slot". A changed clip loses the old clip's metadata (`setDefClip`); an
+   add, rename or removal writes the whole `clips` object. **The Clip tab's "Add to a clip set"**
+   now picks a set (`listClipSetTargets`) and "Open it in the Clip set tab", whose "Add the shown
+   clip" adds the slot as a draft edit; p383's immediate write (`addClipToSetAsync`,
+   `addClipSetSlot`, the `keepClipSet` dep) is gone with its tests. **"New clip set…"**: one opener
+   for both tabs, whose `onCreated` adds the set to the sandbox's setup (Phase 1) and makes it this
+   tab's pick. **Live** (the part of N4 for sets, which section 1 left here): `sandbox.refreshDrafts`
+   puts the drafted set (document, then its metadata drafts) on the running graph through the
+   runtime's `setClipSet` under its name (a changed slot's clips swapped, each AnimState at its
+   phase), then `refreshGraphMetadata`; a library its new clips are in is loaded first
+   (`AnimationPreview.loadImportsAsync`, a newer edit winning); an edit the graph refuses (a slot it
+   needs gone) leaves it running as it was, "`<set>`'s edit doesn't reach the running graph: …" first
+   in the Graph tab's warnings. Without a graph, a set's edit reads the clip shown's metadata again
+   (`refreshClipMetadata`: `EditorMetadata.refresh` takes the clip, the sets and the crossfade as
+   now, the curves kept; it had kept the source's old sets object). The view grew 27 lines of wiring
+   (1,274). Tests: `_dbg__ClipSetEdit.test.ts`, `_dbg__AnimationEditorClipSetTab.test.ts` (the items
+   over a real draft on the kit's test DOM, their undo entries), the sandbox's (a slot's clip swapped
+   in place with its phase and the unchanged slot's playback kept; a refused edit), the store's, the
+   openers'. Checked in the browser (`.cache/look/p387p2s3.mts`, WebGPU, the Windows Chrome): on
+   `aekashaMannequin` running `humanoidLocomotion`, the tab follows its set (105 slots); `idle`'s
+   clip changed to `Idle_Tired_Loop` swaps in the running graph, the phase going on (0.660 → 0.762);
+   a variant added reaches it; undone, the file's two variants run again and no draft is left; a
+   clip in no set (`Hit_Knockback`) opened from the Clip tab into `animationShowcaseBase` and added
+   as `hitKnockback`, the Clip tab then editing its metadata there; no console error. Seen: the Slot
+   and Clip fields show the kit's reset button, whose value is the one at the tab's build (as the
+   socket fields'). Notes: the editor's (The Clip set tab, Add to a clip set), the animation notes'
+   create forms line, the Hub's Animation page's one sentence on "Add to a clip set" (the editing's
+   section is Phase 5's).
 4. Check in the browser: a rig's role and socket edited, undone and redone, saved, the files back;
    a set's slot added, its clip changed and a variant added while `humanoidLocomotion` runs (the
    phases kept), saved; a file changed by hand under a draft refused with the reason; no console error.

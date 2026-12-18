@@ -6,8 +6,9 @@
  *
  * - Its clip sets' metadata is in a registry of its own (V8), the metadata editor's drafts laid over
  *   it, so what's edited is what runs, and the suspended scene's registry stays as it was. A draft
- *   changed while it runs (an undo, a redo) reaches the playing clips in place (`refreshDrafts`): no
- *   AnimState restarts.
+ *   changed while it runs (an edit, an undo, a redo; a set's slots and clips too) reaches the
+ *   playing clips in place (`refreshDrafts`: the runtime's `setClipSet`, each AnimState at its
+ *   phase): no AnimState restarts.
  * - Its variants are drawn from a stream of its own (`anim:animationEditor`), so the scene's streams
  *   don't move.
  * - Another graph, or other clip sets, start it again from its entry AnimStates.
@@ -22,11 +23,12 @@
  * - The link's instance is opened at its moment (`_dbg__InstanceMoment.ts`): the graph starts there,
  *   held until it plays on, its body going as the instance's went.
  */
+import { getImportedAsset } from '../../../../kernel/assets/import/ImportRegistry';
 import { lwarn } from '../../../../utils/Logger';
 import type { AnimationData } from '../../AnimationTypes';
 import { writeClipNotifyList } from '../../AnimationNotifies';
 import { setAnimationFact } from '../../graph/AnimGraphApi';
-import { ANIM_MODIFIER } from '../../graph/AnimGraphSeam';
+import { ANIM_MODIFIER, getAnimGraphRuntime } from '../../graph/AnimGraphSeam';
 import {
   createClipMetadata,
   type PlaybackBuild,
@@ -44,10 +46,11 @@ import {
   type BodyPlace,
   createBodyMotion,
 } from './_dbg__BodyMotion';
-import type { AnimGraphDef } from '../../graph/AnimGraphTypes';
+import type { AnimGraphDef, ClipSetDef } from '../../graph/AnimGraphTypes';
 import type { ClipDrafts } from './_dbg__ClipDraft';
 import {
   getDefaultSetup,
+  getClipSetImports,
   getDraftedClipSet,
   getFittingClipSets,
   isSameSetup,
@@ -66,7 +69,7 @@ const INSTANCE_ID = 'animationEditor';
 export type EditorSandboxDeps = {
   getPreview: () => Pick<
     AnimationPreview,
-    'showGraphAsync' | 'getInstance' | 'update' | 'getShownModel' | 'world'
+    'showGraphAsync' | 'loadImportsAsync' | 'getInstance' | 'update' | 'getShownModel' | 'world'
   > | null;
   getData: () => AnimationEditorData;
   getModelId: () => string | null;
@@ -103,7 +106,9 @@ export type EditorSandbox = {
   getProblem: () => string | null;
   /** What the clip sets disagree on and the sync groups can't map */
   getWarnings: () => readonly string[];
-  /** Gives the running graph a clip set's metadata again, its drafts changed. */
+  /** Gives the running graph a clip set as edited (its slots, their clips and its clips'
+   * metadata), its drafts changed: its clips swapped in place, no AnimState restarted, a library
+   * its new clips are in loaded first. */
   refreshDrafts: (setId: string) => void;
   /** Moves the paused graph on by frames at its next update */
   step: (frames: number) => void;
@@ -194,6 +199,10 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
   let conflicts: string[] = [];
   let syncWarnings: string[] = [];
   let pendingFrames = 0;
+  /** Why a clip set's last edit didn't reach the running graph, null when it did */
+  let swapProblem: string | null = null;
+  /** The newest clip set edit's swap: one whose library load another overtook is dropped */
+  let swapToken = 0;
   let body: { data: SandboxBody; motion: BodyMotion } | null = null;
   let startMoment: InstanceMoment | null = null;
   /** Lets the held graph play on */
@@ -272,6 +281,23 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
     release = holdInstanceMoment(data, moment);
   };
 
+  // p387 Phase 2 (section 3)
+  /** Puts a clip set as edited (its document draft, its clips' metadata drafts over it) on the
+   * running graph under its name: the slots changed swap their clips in place, each AnimState at
+   * its phase (the runtime's `setClipSet`), then every playback gets its clip's metadata again. A
+   * change the graph refuses (a slot it needs gone, a clip not found) leaves it as it was, said in
+   * the warnings. */
+  const swapClipSet = (data: AnimationData, setId: string, set: ClipSetDef) => {
+    const runtime = getAnimGraphRuntime();
+    const problem = runtime ? runtime.setClipSet(data, setId, set, 0) : 'no graph runtime';
+    swapProblem = problem && `${setId}'s edit doesn't reach the running graph: ${problem}`;
+    if (!problem) {
+      conflicts = [];
+      syncWarnings = refreshGraphMetadata(data);
+    }
+    deps.onStatusChange();
+  };
+
   const end = (reason: string | null) => {
     problem = reason;
     isLoading = false;
@@ -306,6 +332,7 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
       pendingFrames = 0;
       conflicts = [];
       syncWarnings = [];
+      swapProblem = null;
       if (!preview || !modelId || !setup) return false;
       isLoading = true;
       problem = null;
@@ -358,17 +385,34 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
     },
     isLoading: () => isLoading,
     getProblem: () => problem,
-    getWarnings: () => [...conflicts, ...syncWarnings],
+    getWarnings: () => [...(swapProblem ? [swapProblem] : []), ...conflicts, ...syncWarnings],
     refreshDrafts: (setId) => {
       const data = getInstance();
-      const clipSets = data?.graph?.clipSets;
-      const at = clipSets?.findIndex(({ name }) => name === setId) ?? -1;
       const set = deps.getData().clipSets?.[setId];
-      if (!data || !clipSets || at < 0 || !set) return;
-      conflicts = [];
-      clipSets[at] = { name: setId, set: getDraftedClipSet(set, deps.getDrafts()[setId]) };
-      syncWarnings = refreshGraphMetadata(data);
-      deps.onStatusChange();
+      if (!data?.graph?.clipSets.some(({ name }) => name === setId) || !set) return;
+      const drafted = getDraftedClipSet(set, deps.getDrafts()[setId]);
+      const token = ++swapToken;
+      const missing = getClipSetImports(drafted, data.importId).filter(
+        (importId) => importId !== data.importId && !getImportedAsset(importId)
+      );
+      if (!missing.length) {
+        swapClipSet(data, setId, drafted);
+        return;
+      }
+      // Its new clips' library first: the graph plays the set as it was meanwhile
+      void deps
+        .getPreview()
+        ?.loadImportsAsync(missing)
+        .then((isSame) => {
+          if (isSame && token === swapToken && getInstance() === data && data.graph) {
+            swapClipSet(data, setId, getDraftedClipSet(set, deps.getDrafts()[setId]));
+          }
+        })
+        .catch((error: unknown) => {
+          if (token !== swapToken) return;
+          swapProblem = `${setId}: ${error instanceof Error ? error.message : String(error)}`;
+          deps.onStatusChange();
+        });
     },
     step: (frames) => {
       pendingFrames += Math.max(0, frames);

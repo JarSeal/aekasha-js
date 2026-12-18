@@ -1608,7 +1608,8 @@ markers no longer fit a graph's [sync group](#sync-groups).
 
 A clip's metadata is the clip's, whichever set names it, so sets a scene uses together should agree:
 **Other clip sets** lists those that differ, and **Copy to them** copies the kinds you tick. A clip
-in no set yet has **Add to a clip set**, which adds a slot to a set's file.
+in no set yet has **Add to a clip set**, which opens a set in the **Clip set** tab: its **Add the
+shown clip** adds the clip as a slot, saved with the set.
 
 ### Running a graph
 

@@ -35,7 +35,7 @@ const createCtx = () => {
       getDraftedKinds: () => [],
       copyToOthers: () => [],
       getAddTargets: () => [],
-      addToSetAsync: () => Promise.resolve(null),
+      openInClipSetTab: () => undefined,
     },
   };
   return {

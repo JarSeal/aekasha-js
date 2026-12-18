@@ -60,7 +60,7 @@ const actions = createClipSetActions({
   getEditing: () =>
     ({ setId: 'loco', clip: WALK, values: getEditedMetadata('loco', WALK)! }) as MetadataEditing,
   getClip: () => WALK,
-  keepClipSet: () => undefined,
+  openInClipSetTab: () => undefined,
 });
 
 beforeEach(() => {

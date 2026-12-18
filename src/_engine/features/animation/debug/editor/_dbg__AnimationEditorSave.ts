@@ -7,11 +7,10 @@
  * metadata drafts laid over it (`_dbg__ClipSetSave.ts`'s `applyClipSetDrafts`). Not saveable while
  * the gather would refuse it (its schema, `AnimationAssetChecks.ts`' checks, a graph's compile; the
  * first problems named) or while the file isn't the draft's base any more (N2: a hand edit since the
- * draft began; refused, never merged). A save takes the asset's drafts out. And "Add to a clip set":
- * a slot for a clip in no set, written at once, the gather's reload then showing the clip in its set.
+ * draft began; refused, never merged). A save takes the asset's drafts out. And the sets a clip in
+ * none can be added to (the Clip tab's "Add to a clip set", which the Clip set tab adds as a draft).
  */
 import { isPlainObject } from '../../../../debug/editors/_dbg__EditorUIState';
-import { DevFilesError, readDevFile, writeDevFiles } from '../../../../debug/DevFiles';
 import { registerSaveSource, type SaveChange } from '../../../../debug/SaveData';
 import {
   type AnimationCheckImports,
@@ -21,11 +20,7 @@ import {
 } from '../../AnimationAssetChecks';
 import { AnimGraphAssetSchema, ClipSetAssetSchema, RigAssetSchema } from '../../AnimationSchema';
 import type { ClipSetDef } from '../../graph/AnimGraphTypes';
-import {
-  type AnimationEditorData,
-  type EditorClipRef,
-  getClipKey,
-} from './_dbg__AnimationEditorAssets';
+import type { AnimationEditorData, EditorClipRef } from './_dbg__AnimationEditorAssets';
 import {
   ASSET_DRAFT_LABELS,
   type AssetDraft,
@@ -41,11 +36,9 @@ import {
 } from './_dbg__AssetDraft';
 import type { ClipDraft, ClipDrafts } from './_dbg__ClipDraft';
 import {
-  addClipSetSlot,
   applyClipSetDrafts,
   type ClipDurationLookup,
   getClipSetSaveErrors,
-  getSlotNameError,
 } from './_dbg__ClipSetSave';
 
 export const CLIP_SET_SAVE_SOURCE_ID = 'animationEditor.clipSets';
@@ -361,34 +354,3 @@ export const listClipSetTargets = (
       value: id,
       label: set.importId === clip.importId ? id : `${id} (of ${set.importId ?? 'any import'})`,
     }));
-
-/**
- * Adds a slot for a clip to a clip set's file: read, checked as the gather would, then written (the
- * dev files' "Confirm writes" applies). The gather's reload follows.
- * @returns why it wasn't written, null when it was
- */
-export const addClipToSetAsync = async (
-  data: AnimationEditorData,
-  setId: string,
-  slot: string,
-  clip: EditorClipRef
-): Promise<string | null> => {
-  const path = (data.clipSets?.[setId] as ClipSetData | undefined)?.__sourcePath;
-  if (!path) return `The clip set "${setId}" has no file`;
-  try {
-    const file = await readDevFile(path);
-    if (!file || typeof file.json !== 'object' || file.json === null) return `${path} isn't there`;
-    const json = file.json as Json;
-    const slotError = getSlotNameError(json, slot);
-    if (slotError) return slotError;
-    const next = addClipSetSlot(json, slot, clip);
-    const errors = getClipSetSaveErrors(next, [getClipKey(clip)], getDurationLookup(data));
-    if (errors.length) return describeErrors(errors);
-    await writeDevFiles([{ path, expectedHash: file.sha256, json: next }]);
-    return null;
-  } catch (err) {
-    if (err instanceof DevFilesError && err.code === 'CANCELLED')
-      return 'Cancelled: nothing written';
-    return err instanceof Error ? err.message : String(err);
-  }
-};

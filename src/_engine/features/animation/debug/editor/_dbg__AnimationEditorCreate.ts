@@ -13,6 +13,7 @@ import {
   getClipGroups,
   getModelRig,
 } from './_dbg__AnimationEditorAssets';
+import type { ClipSetTabState } from './_dbg__AnimationEditorStore';
 import { getDefaultSetup, type SandboxSetup, type SandboxState } from './_dbg__SandboxData';
 
 /** A file's folder, `/`-terminated, `''` without one */
@@ -83,6 +84,8 @@ export type EditorNewDialogsDeps = {
   getModelId: () => string | null;
   /** The sandbox's saved state, changed in place by a create */
   getSandboxState: () => SandboxState;
+  /** The Clip set tab's saved picks, changed in place by a clip set's create */
+  getClipSetTabState: () => ClipSetTabState;
   /** Saves the editor's state */
   persist: () => void;
 };
@@ -90,7 +93,7 @@ export type EditorNewDialogsDeps = {
 /**
  * The "New…" buttons' openers: each opens its form's Create dialog with the model's preset. A
  * created graph or clip set goes into the setup of the model shown at the click (saved before the
- * gather's reload, which then runs it); a new rig needs nothing kept: it's the model's rig once the
+ * gather's reload, which then runs it), a clip set also the Clip set tab's pick; a new rig needs nothing kept: it's the model's rig once the
  * reload reads it.
  */
 export const createEditorNewDialogs = (deps: EditorNewDialogsDeps) => {
@@ -106,6 +109,8 @@ export const createEditorNewDialogs = (deps: EditorNewDialogsDeps) => {
           modelId,
           type === 'animGraph' ? { graph: id } : { clipSet: id }
         );
+        // p387 Phase 2 (section 3): the Clip set tab edits it
+        if (type === 'clipSet') Object.assign(deps.getClipSetTabState(), { setId: id, slot: null });
         deps.persist();
       },
     });

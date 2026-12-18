@@ -133,6 +133,8 @@ let entityId: number;
 let data: AnimationData;
 let state: SandboxState;
 let drafts: ClipDrafts;
+/** The project's data as the editor has it: a set's document draft over it */
+let project: AnimationEditorData;
 const onStatusChange = vi.fn();
 /** What moves the body, and where it was put */
 let input: Partial<BodyInput>;
@@ -145,6 +147,7 @@ const preview: NonNullable<ReturnType<EditorSandboxDeps['getPreview']>> = {
   getShownModel: () => ({ importId: 'character', entityId, restBox: new THREE.Box3() }),
   getInstance: () => data,
   update: (delta) => animationSystem(world, delta),
+  loadImportsAsync: async () => true,
   showGraphAsync: async (graph) => {
     const runtime = await loadAnimGraphRuntimeAsync();
     onEnd?.();
@@ -162,7 +165,7 @@ const preview: NonNullable<ReturnType<EditorSandboxDeps['getPreview']>> = {
 const createSandbox = () =>
   createEditorSandbox({
     getPreview: () => preview,
-    getData: () => DATA,
+    getData: () => project,
     getModelId: () => 'character',
     getState: () => state,
     getDrafts: () => drafts,
@@ -178,6 +181,7 @@ beforeEach(() => {
   input = {};
   place = null;
   drafts = {};
+  project = DATA;
   vi.clearAllMocks();
 });
 afterEach(() => {
@@ -307,6 +311,39 @@ describe('refreshDrafts', () => {
     onStatusChange.mockClear();
     sandbox.refreshDrafts('other');
     expect(onStatusChange).not.toHaveBeenCalled();
+  });
+
+  test("a set's slots edited: the clips changed swap in place, a refused edit leaves it", async () => {
+    const sandbox = createSandbox();
+    await sandbox.startAsync();
+    setAnimationFact(entityId, 'go', true);
+    sandbox.update(0.25);
+    sandbox.update(0.25);
+    const phase = data.graph!.layers[0].activePhases[0];
+    const idle = data.graph!.layers[0].playbacks[0][0];
+    const withClips = (clips: object) =>
+      ({
+        ...DATA,
+        clipSets: { ...DATA.clipSets, base: { clips } },
+      }) as unknown as AnimationEditorData;
+    // The walk's slot on another clip, its metadata gone with the clip
+    project = withClips({ idle: 'idle', walk: 'jump' });
+    sandbox.refreshDrafts('base');
+    expect(getAnimState(entityId, 'base')).toBe('walk');
+    expect(getWalk().clip.name).toBe('jump');
+    expect(data.graph!.layers[0].activePhases[0]).toBe(phase);
+    // The slot not changed keeps its playback
+    expect(data.graph!.layers[0].playbacks[0][0]).toBe(idle);
+    // Its markers were Walk's: the jump plays unsynced, warned
+    expect(sandbox.getWarnings()).toContainEqual(
+      expect.stringMatching(/^the clip "jump" .* "feet": it has no markers/)
+    );
+    // A slot the graph needs taken out: refused, the graph as it was, said in the warnings
+    project = withClips({ idle: 'idle' });
+    sandbox.refreshDrafts('base');
+    expect(getWalk().clip.name).toBe('jump');
+    expect(sandbox.getWarnings()[0]).toMatch(/^base's edit doesn't reach the running graph: /);
+    expect(sandbox.getWarnings()[0]).toContain('walk');
   });
 });
 

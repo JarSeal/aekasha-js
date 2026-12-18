@@ -80,10 +80,12 @@ describe('the openers', () => {
     const sandbox = createSandbox();
     let modelId: string | null = 'aekashaMannequin';
     const persist = vi.fn();
+    const tab = { setId: 'humanoidPistol', slot: 'pistolIdle', filter: '' };
     const dialogs = createEditorNewDialogs({
       getData: () => withoutRig('aekashaMannequin'),
       getModelId: () => modelId,
       getSandboxState: () => sandbox,
+      getClipSetTabState: () => tab,
       persist,
     });
     dialogs.rig();
@@ -102,6 +104,8 @@ describe('the openers', () => {
     modelId = 'treasureChest';
     open.mock.lastCall![1].onCreated!({ id: 'newSet' } as never);
     expect(sandbox.models.aekashaMannequin.clipSets.at(-1)).toBe('newSet');
+    // The Clip set tab's pick too
+    expect(tab).toEqual({ setId: 'newSet', slot: null, filter: '' });
     expect(persist).toHaveBeenCalledOnce();
     dialogs.graph();
     expect(open.mock.lastCall![1]).not.toHaveProperty('preset');

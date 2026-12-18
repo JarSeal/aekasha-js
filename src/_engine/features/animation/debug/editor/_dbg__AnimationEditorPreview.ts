@@ -157,6 +157,11 @@ export type AnimationPreview = {
    * model wins. Throws why the graph can't run (the model at rest then).
    * @returns whether this call's graph runs */
   showGraphAsync: (graph: PreviewGraph | null) => Promise<boolean>;
+  // p387 Phase 2 (section 3)
+  /** Loads imports not loaded yet (a clip set's edit naming another library's clips), after the
+   * loads running. Throws why one doesn't load.
+   * @returns whether the model shown before is still the one shown */
+  loadImportsAsync: (importIds: readonly string[]) => Promise<boolean>;
   /** Holds an item at a bone of the shown model in the place of the one there, its import loaded
    * first; null for none. The item held already goes to its new bone as it is. A later item or
    * model wins; it goes with its model.
@@ -572,6 +577,13 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
         if (problem) throw new Error(problem);
         onGraphEnd = graph.onEnd;
         return true;
+      });
+    },
+    loadImportsAsync: (importIds) => {
+      const before = shown;
+      return enqueue(async () => {
+        for (const importId of importIds) await loadImportAsync(importId);
+        return shown !== null && shown === before;
       });
     },
     showItemAsync: (item) => {

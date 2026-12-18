@@ -28,7 +28,6 @@ import { METADATA_KINDS, type MetadataKind } from './_dbg__ClipDraft';
 import { formatNotifyLabel } from './_dbg__ClipMetadata';
 import { parseNotifyLabel } from './_dbg__ClipMetadataEdit';
 import { DEFAULT_FRAME_RATE } from './_dbg__Transport';
-import { toSlotName } from '../_dbg__ClipSetCreateForm';
 
 export const ANIMATION_EDITOR_CLIP_TAB_ID = 'animEditorClip';
 const UI_LS_KEY = 'AEK_debugAnimEditorTabsUI';
@@ -327,14 +326,13 @@ const getOtherSetItems = (ctx: AnimationEditorClipCtx): DebuggerPaneItem[] => {
   ];
 };
 
-/** "Add to a clip set" for a clip in none: a slot in a set's file, written at once */
+/** "Add to a clip set" for a clip in none: the Clip set tab adds it (a draft edit), on the set
+ * picked here */
 const getAddItems = (ctx: AnimationEditorClipCtx): DebuggerPaneItem[] => {
-  const clip = ctx.getClip();
-  const add = { setId: ctx.sets.getAddTargets()[0]?.value ?? '', slot: toSlotName(clip?.name) };
-  let isAdding = false;
+  const add = { setId: ctx.sets.getAddTargets()[0]?.value ?? '' };
   return [
     getNoteItem(
-      'A slot naming the clip, written into the set’s file now (no draft): the page reloads with the clip in the set, its metadata then edited as any.'
+      'The clip’s metadata is in a clip set: the Clip set tab’s “Add the shown clip” adds it to one as a slot, saved with the set.'
     ),
     {
       label: 'Clip set',
@@ -344,21 +342,11 @@ const getAddItems = (ctx: AnimationEditorClipCtx): DebuggerPaneItem[] => {
       target: add,
       key: 'setId',
     },
-    { label: 'Slot', kind: 'text', target: add, key: 'slot' },
     {
       type: 'button',
-      title: 'Add to the clip set',
-      disabled: () => isAdding || !add.setId,
-      onClick: () => {
-        isAdding = true;
-        void ctx.sets.addToSetAsync(add.setId, add.slot.trim()).then((error) => {
-          isAdding = false;
-          ctx.notify(
-            error ?? `Added to ${add.setId} as “${add.slot.trim()}”: the page reloads`,
-            Boolean(error)
-          );
-        });
-      },
+      title: 'Open it in the Clip set tab',
+      disabled: () => !add.setId,
+      onClick: () => ctx.sets.openInClipSetTab(add.setId),
     },
   ];
 };

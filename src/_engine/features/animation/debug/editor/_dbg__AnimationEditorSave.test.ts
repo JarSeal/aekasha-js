@@ -6,9 +6,6 @@ import { type AssetDrafts, createAssetDrafts, setDraftValue } from './_dbg__Asse
 
 const stubs = vi.hoisted(() => ({
   sources: [] as unknown[],
-  files: {} as Record<string, { sha256: string; json: unknown }>,
-  writes: [] as { path: string; expectedHash?: string | null; json?: unknown }[],
-  cancel: false,
 }));
 
 vi.mock('../../../../debug/SaveData', () => ({
@@ -18,33 +15,7 @@ vi.mock('../../../../debug/SaveData', () => ({
   },
 }));
 
-vi.mock('../../../../debug/DevFiles', () => {
-  class DevFilesError extends Error {
-    constructor(
-      readonly code: string,
-      message: string
-    ) {
-      super(message);
-    }
-  }
-  return {
-    DevFilesError,
-    readDevFile: async (path: string) => {
-      const file = stubs.files[path];
-      return file
-        ? { path, sha256: file.sha256, bytes: 1, json: structuredClone(file.json) }
-        : null;
-    },
-    writeDevFiles: async (writes: { path: string; expectedHash?: string | null }[]) => {
-      if (stubs.cancel) throw new DevFilesError('CANCELLED', 'cancelled');
-      stubs.writes.push(...writes);
-      return {};
-    },
-  };
-});
-
 const {
-  addClipToSetAsync,
   ANIM_GRAPH_SAVE_SOURCE_ID,
   CLIP_SET_SAVE_SOURCE_ID,
   getAssetSaveProblem,
@@ -114,11 +85,7 @@ const createSource = (drafts: ClipDrafts, assetDrafts?: AssetDrafts) => {
   return { source, persist };
 };
 
-beforeEach(() => {
-  stubs.files = { [PATH]: { sha256: 'abc', json: structuredClone(FILE) } };
-  stubs.writes.length = 0;
-  stubs.cancel = false;
-});
+beforeEach(() => {});
 
 describe("the clip sets' save source", () => {
   test('a global change per set with drafts, its file the drafts laid over it', () => {
@@ -321,32 +288,11 @@ describe("the documents' save sources", () => {
   });
 });
 
-describe('a clip added to a set', () => {
+describe('the sets a clip in none can be added to', () => {
   test("the sets with a file, the clip's import's first", () => {
     expect(listClipSetTargets(DATA, { importId: 'hero', name: 'Wave' })).toEqual([
       { value: 'other', label: 'other' },
       { value: 'moves', label: 'moves (of moves)' },
     ]);
-  });
-
-  test("written over the file's hash, or why not", async () => {
-    const jog = { importId: 'moves', name: 'Jog' };
-    expect(await addClipToSetAsync(DATA, 'moves', 'jog', jog)).toBe(null);
-    expect(stubs.writes).toEqual([
-      { path: PATH, expectedHash: 'abc', json: { ...FILE, clips: { ...FILE.clips, jog: 'Jog' } } },
-    ]);
-    expect(await addClipToSetAsync(DATA, 'moves', 'walk', jog)).toMatch(/has a slot/);
-    expect(
-      await addClipToSetAsync(DATA, 'moves', 'gone', { importId: 'moves', name: 'Gone' })
-    ).toBe('clips.gone: the import has no clip "Gone"');
-    expect(await addClipToSetAsync(DATA, 'loose', 'jog', jog)).toBe(
-      'The clip set "loose" has no file'
-    );
-    expect(await addClipToSetAsync(DATA, 'other', 'jog', jog)).toBe(
-      "src/app/other.clipSet.json isn't there"
-    );
-    stubs.cancel = true;
-    expect(await addClipToSetAsync(DATA, 'moves', 'jog', jog)).toBe('Cancelled: nothing written');
-    expect(stubs.writes).toHaveLength(1);
   });
 });

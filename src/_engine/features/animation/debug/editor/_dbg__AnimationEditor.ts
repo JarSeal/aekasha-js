@@ -113,6 +113,7 @@ import {
 } from './_dbg__AnimationEditorStore';
 import { createEditorNewDialogs, getNewRigOffReason } from './_dbg__AnimationEditorCreate';
 import { createAnimationEditorTabs } from './_dbg__AnimationEditorTabs';
+import { ANIMATION_EDITOR_CLIP_SET_TAB_ID } from './_dbg__AnimationEditorClipSetTab';
 import {
   CROSSFADE,
   type CrossfadeLengths,
@@ -204,6 +205,7 @@ const newDialogs = createEditorNewDialogs({
   getData,
   getModelId: () => state.modelId,
   getSandboxState: () => state.sandbox,
+  getClipSetTabState: () => state.clipSetTab,
   persist,
 });
 
@@ -414,17 +416,27 @@ const setCrossfade = (changes: Partial<SavedCrossfade>, last: boolean) => {
   ui?.drawer.refresh();
 };
 
-/** Makes a clip set the playing clip's pick (before a write whose reload shows it there) */
-const keepClipSet = (setId: string) => {
-  if (!playingClip || !state.modelId) return;
-  const saved = getSavedClip(playingClip);
-  keepTransportSettings(state, state.modelId, getClipKey(playingClip), transport, {
-    isTravelling: saved.isTravelling,
-    clipSet: setId,
-    crossfade: saved.crossfade,
-    isCrossfading: crossfade !== null,
-  });
+// p387 Phase 2 (section 3)
+/** Opens the Clip set tab on a set (the Clip tab's "Add to a clip set") */
+const openInClipSetTab = (setId: string) => {
+  state.clipSetTab.setId = setId;
+  state.clipSetTab.slot = null;
   persist();
+  ui?.drawer.openTab(ANIMATION_EDITOR_CLIP_SET_TAB_ID);
+  ui?.drawer.refresh();
+};
+
+/** Reads the shown clip's metadata again, from the clip sets as edited now (a set's document
+ * edited: the clip's sets naming it, their slots) */
+const refreshClipMetadata = () => {
+  const clip = playingClip && findClip(playingClip);
+  if (!ui || !clip) return;
+  const second = crossfade && findClip(crossfade.clip);
+  ui.metadata.refresh({
+    clip,
+    clipSets: getData().clipSets,
+    ...(crossfade && second && { crossfade: { clip: second, timing: crossfade.timing } }),
+  });
 };
 
 /** Shows the clip's metadata from another clip set */
@@ -443,7 +455,7 @@ const onDraftChange = async (setId: string, clip: EditorClipRef, isUndo: boolean
   const key = getClipKey(clip);
   const shown = [playingClip, crossfade?.clip].some((one) => one && getClipKey(one) === key);
   ui?.bar.refreshClipSets();
-  if (shown && ui?.metadata.getSetId() === setId) ui.metadata.refresh();
+  if (shown && ui?.metadata.getSetId() === setId) refreshClipMetadata();
   // Another model's clip is left as it is: the undo's toast names it
   else if (isUndo && (shown || (findClip(clip) && (await playEditorClip(clip))))) setClipSet(setId);
   ui?.drawer.refresh();
@@ -766,8 +778,22 @@ const getDrawerTabs = () =>
       rebuild: () => ui?.drawer.rebuild(),
       getData,
       getDrafts: () => state.drafts,
-      keepClipSet,
+      openInClipSetTab,
     }),
+    clipSet: {
+      getData,
+      getDrafts: () => state.drafts,
+      getModelId: () => state.modelId,
+      getState: () => state.clipSetTab,
+      persist,
+      getFollowedSetId: () => ui?.metadata.getSetId() ?? sandbox.getSetup()?.clipSets[0] ?? null,
+      getClipGroups: () => (state.modelId ? getClipGroups(getData(), state.modelId) : []),
+      getShownClip: () => (playingClip && findClip(playingClip)) ?? null,
+      create: newDialogs.clipSet,
+      notify: (message, isError) =>
+        addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
+      refresh: () => ui?.drawer.refresh(),
+    },
     graph: {
       sandbox,
       getData,
@@ -1168,7 +1194,9 @@ export const _registerAnimationEditorView = () => {
     persist,
     getFileData,
     onChange: (type, id) => {
+      // A set's slots and clips too: in place on a running graph, else on the clip shown
       if (type === 'clipSets' && sandbox.isActive()) sandbox.refreshDrafts(id);
+      else if (type === 'clipSets') refreshClipMetadata();
       if (type === 'rigs') onRigChange();
       ui?.bar.refreshClipSets();
       ui?.drawer.refresh();

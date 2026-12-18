@@ -30,6 +30,7 @@ const DEFAULTS = {
   skeleton: { isShown: true, isOnTop: true, hasSockets: true, tickLength: 0.02 },
   rootMotion: { isFollowing: true, hasPath: true, hasCurves: true },
   socketItem: { item: null, socket: null, boxSize: 0.1 },
+  clipSetTab: { setId: null, slot: null, filter: '' },
   bone: null,
   materials: {},
   clips: {},
@@ -57,6 +58,7 @@ test('what is written is read back', () => {
     skeleton: { isShown: false, isOnTop: false, hasSockets: true, tickLength: 0.1 },
     rootMotion: { isFollowing: false, hasPath: true, hasCurves: false },
     socketItem: { item: 'pistol', socket: 'weaponR', boxSize: 0.3 },
+    clipSetTab: { setId: 'heroMoves', slot: 'walk', filter: 'run' },
     bone: 'hand_r',
     materials: { hero: 'gold' },
     clips: {
@@ -121,6 +123,7 @@ test('values of another type are left out, the others kept', () => {
     skeleton: { isShown: false, tickLength: 'long' },
     rootMotion: { hasPath: false, hasCurves: 'no' },
     socketItem: { item: 4, boxSize: 50 },
+    clipSetTab: { setId: '', slot: 3 },
     bone: 7,
     materials: { hero: 'gold', horse: 3 },
     clips: {

@@ -75,6 +75,17 @@ export const createSavedCrossfade = (): SavedCrossfade => ({
   isFirstLooping: true,
 });
 
+// p387 Phase 2 (section 3)
+/** The Clip set tab's picks. */
+export type ClipSetTabState = {
+  /** The set it edits; null follows the clip shown's (the bar's), else the graph's first */
+  setId: string | null;
+  /** The slot selected in it */
+  slot: string | null;
+  /** Its slots' search */
+  filter: string;
+};
+
 /** The structure of 'AEK_debugAnimEditor' in LocalStorage. */
 export type AnimationEditorState = {
   modelId: string | null;
@@ -86,6 +97,9 @@ export type AnimationEditorState = {
   rootMotion: RootMotionSettings;
   /** What the model holds at a socket */
   socketItem: SocketItemSettings;
+  /** The Clip set tab's set (null: the clip's, else the graph's first) and its selected slot, and
+   * its slots' search */
+  clipSetTab: ClipSetTabState;
   /** The selected bone's name, kept over the models that have one of it */
   bone: string | null;
   /** A model's material by its id, when it isn't its default one */
@@ -225,6 +239,7 @@ export const readAnimationEditorState = (): AnimationEditorState => {
   const rootMotion = isPlainObject(saved.rootMotion) ? saved.rootMotion : {};
   const materials = isPlainObject(saved.materials) ? saved.materials : {};
   const sandbox = isPlainObject(saved.sandbox) ? saved.sandbox : {};
+  const clipSetTab = isPlainObject(saved.clipSetTab) ? saved.clipSetTab : {};
   return {
     modelId: pickString(saved.modelId) ?? null,
     clip: parseClip(saved.clip),
@@ -245,6 +260,11 @@ export const readAnimationEditorState = (): AnimationEditorState => {
       hasCurves: pickBoolean(rootMotion.hasCurves) ?? DEFAULT_ROOT_MOTION.hasCurves,
     },
     socketItem: parseSocketItem(saved.socketItem),
+    clipSetTab: {
+      setId: pickString(clipSetTab.setId) || null,
+      slot: pickString(clipSetTab.slot) || null,
+      filter: pickString(clipSetTab.filter) ?? '',
+    },
     bone: pickString(saved.bone) ?? null,
     materials: Object.fromEntries(
       Object.entries(materials).filter((entry): entry is [string, string] =>
