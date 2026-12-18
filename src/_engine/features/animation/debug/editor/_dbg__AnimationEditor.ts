@@ -794,6 +794,16 @@ const getDrawerTabs = () =>
         addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
       refresh: () => ui?.drawer.refresh(),
     },
+    graphData: {
+      getData,
+      getState: () => state.graphDataTab,
+      persist,
+      getFollowedGraphId: () => sandbox.getSetup()?.graph ?? null,
+      notify: (message, isError) =>
+        addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
+      refresh: () => ui?.drawer.refresh(),
+      rebuild: () => ui?.drawer.rebuild(),
+    },
     graph: {
       sandbox,
       getData,

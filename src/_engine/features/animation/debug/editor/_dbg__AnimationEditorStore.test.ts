@@ -31,6 +31,7 @@ const DEFAULTS = {
   rootMotion: { isFollowing: true, hasPath: true, hasCurves: true },
   socketItem: { item: null, socket: null, boxSize: 0.1 },
   clipSetTab: { setId: null, slot: null, filter: '' },
+  graphDataTab: { graphId: null, selected: {} },
   bone: null,
   materials: {},
   clips: {},
@@ -59,6 +60,10 @@ test('what is written is read back', () => {
     rootMotion: { isFollowing: false, hasPath: true, hasCurves: false },
     socketItem: { item: 'pistol', socket: 'weaponR', boxSize: 0.3 },
     clipSetTab: { setId: 'heroMoves', slot: 'walk', filter: 'run' },
+    graphDataTab: {
+      graphId: 'heroGraph',
+      selected: { layers: 'upper', states: 'aim', points: '2' },
+    },
     bone: 'hand_r',
     materials: { hero: 'gold' },
     clips: {
@@ -124,6 +129,7 @@ test('values of another type are left out, the others kept', () => {
     rootMotion: { hasPath: false, hasCurves: 'no' },
     socketItem: { item: 4, boxSize: 50 },
     clipSetTab: { setId: '', slot: 3 },
+    graphDataTab: { graphId: 4, selected: { layers: 'upper', states: 2 } },
     bone: 7,
     materials: { hero: 'gold', horse: 3 },
     clips: {
@@ -149,6 +155,7 @@ test('values of another type are left out, the others kept', () => {
     skeleton: { ...DEFAULTS.skeleton, isShown: false },
     rootMotion: { ...DEFAULTS.rootMotion, hasPath: false },
     socketItem: { ...DEFAULTS.socketItem, boxSize: 1 },
+    graphDataTab: { graphId: null, selected: { layers: 'upper' } },
     materials: { hero: 'gold' },
     clips: {
       hero: {

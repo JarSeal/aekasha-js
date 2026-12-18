@@ -345,7 +345,12 @@ const DEFAULT_MATCH_CLAMP = [0.8, 1.25] as const;
 // p385 L19
 /** A distance match's default time rate range, and its default distance left */
 const DEFAULT_DISTANCE_CLAMP = [0.5, 3] as const;
-const DEFAULT_REMAINING = 'stopDistance';
+/**
+ * The value a `STOP` or `PIVOT` distance match without `remaining` reads: the character's.
+ * @internal
+ */
+export const ANIM_DEFAULT_REMAINING = 'stopDistance';
+const DEFAULT_REMAINING = ANIM_DEFAULT_REMAINING;
 const DISTANCE_KINDS: Readonly<Record<AnimDistanceMatchKind, number>> = ANIM_DISTANCE;
 // p385 L18
 /** The drift's defaults, degrees: a `BODY` AnimState's ease a second, a `HOLD` one's most */

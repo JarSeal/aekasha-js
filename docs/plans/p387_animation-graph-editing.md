@@ -526,6 +526,32 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    the schema allows it (an additive layer's `turn`, a base layer's `yaw`); renames by N5; the
    problems listed, each a link to its field. The tab's own modules by part (Facts and Vars, layers,
    AnimStates, modifiers), each under 800 lines.
+   *Done, and where it differs:* **Seven modules, not four:** the tab (`_dbg__AnimationEditorGraphDataTab.ts`,
+   342 lines: the graph, the draft's rows, the problems, the host) and its parts on one field
+   layer, `_dbg__GraphDataFields.ts` (a `FieldSpec` per key: a field reading its object at a path
+   and writing through `editAsset`, its default or an empty value leaving the key out; the lists),
+   `…ValueItems.ts` (Facts, Vars, sync groups, masks, the drift), `…LayerItems.ts`,
+   `…StateItems.ts`, `…MotionItems.ts` (a motion's, a Phrase's and a match's fields: the AnimStates'
+   part would have passed 800 lines) and `…ModifierItems.ts`, the largest 669 lines; the renames
+   and conversions pure in `_dbg__GraphEdit.ts` (473). The view gained only its context (N8).
+   **Renames through the graph** (N5) are text renames of the conditions' and values' tokens (a
+   name, not a function's), not a parse and print: a condition keeps its spacing. **Renaming
+   `stopDistance`** (the distance match's implicit `remaining`) writes `remaining: <new name>` into
+   the matches that read it by default, else they'd read a Fact that's gone (Risk 3's test found it;
+   `ANIM_DEFAULT_REMAINING` is exported from the compile for it, `@internal`). **A selection** is
+   saved per list (`graphDataTab.selected`), a list's row a name or an index; picking one builds the
+   tab again, since the fields shown depend on it (an AnimState's motion kind), and the tab's
+   refresh builds it again when an undo changes that shape. **A problem's link** selects what holds
+   its path (layer, AnimState, Phrase part, point, modifier, record) and goes to the field whose
+   path is the longest prefix of the problem's (a row's problem goes to the layer's "Transition
+   table" count until section 3). **The weights** of a mask (its entries) stay section 4's, the rows
+   section 3's; a layer shows how many it has. Fields only where the schema allows them, each
+   type's keys listed as `*_LABELS` (`satisfies Record<keyof …>`), and Risk 2's test finds every
+   label in the tab built over a graph using every part. Not live: an edit doesn't re-attach the
+   sandbox's graph (section 5); the Problems folder is the compile's and the sandbox's status says
+   its first. Tests: `_dbg__GraphEdit.test.ts` (15, Risk 3: every Fact and Var rename of the
+   toolkit graph and its AnimStates', layers', masks', sync groups' and enum names' compile to the
+   same programs), `_dbg__AnimationEditorGraphDataTab.test.ts` (10), the store's.
 3. **The editable Transition table** (N8): the editor's window over the draft's rows (the
    definition's, in order; a Phrase's generated rows shown read-only after them), its live columns
    (Holds, the last fired) mapped by the compiled rows' definition index while the graph runs that

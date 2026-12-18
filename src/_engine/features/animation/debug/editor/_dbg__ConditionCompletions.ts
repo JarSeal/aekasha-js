@@ -190,7 +190,7 @@ export const checkConditionText = (
 };
 
 /** A token of a text being typed: a string may be open (no closing quote yet) */
-type ScanToken = {
+export type ConditionToken = {
   readonly kind: 'NAME' | 'NUMBER' | 'STRING' | 'OP';
   readonly start: number;
   readonly end: number;
@@ -217,9 +217,9 @@ const SYMBOLS = [
   ',',
 ];
 
-/** The text's tokens as the condition's tokenizer cuts them, any other character an `OP` of one */
-const scan = (source: string) => {
-  const tokens: ScanToken[] = [];
+/** A text's tokens as the condition's tokenizer cuts them, any other character an `OP` of one. */
+export const scanConditionTokens = (source: string) => {
+  const tokens: ConditionToken[] = [];
   let i = 0;
   while (i < source.length) {
     const c = source[i];
@@ -311,7 +311,7 @@ const getOperandItems = (prefix: string, context: ConditionContext, hasCall: boo
 
 /** The name compared with by the `==` / `!=` before `index`, when it's one with quoted names */
 const getComparedName = (
-  tokens: readonly ScanToken[],
+  tokens: readonly ConditionToken[],
   index: number,
   context: ConditionContext
 ) => {
@@ -335,7 +335,7 @@ export const getConditionCompletions = (
   caret: number,
   context: ConditionContext
 ): ConditionCompletions | null => {
-  const tokens = scan(source);
+  const tokens = scanConditionTokens(source);
   // In a quote
   const stringIndex = tokens.findIndex(
     (t) => t.kind === 'STRING' && t.start < caret && (t.isClosed ? caret < t.end : true)

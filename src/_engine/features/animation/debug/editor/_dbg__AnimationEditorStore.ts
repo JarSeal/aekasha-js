@@ -86,6 +86,15 @@ export type ClipSetTabState = {
   filter: string;
 };
 
+// p387 Phase 3 (section 2)
+/** The Graph data tab's picks. */
+export type GraphDataTabState = {
+  /** The graph it edits; null follows the sandbox's */
+  graphId: string | null;
+  /** Each list's selected row by the list's id (a name, or an index as text) */
+  selected: Record<string, string>;
+};
+
 /** The structure of 'AEK_debugAnimEditor' in LocalStorage. */
 export type AnimationEditorState = {
   modelId: string | null;
@@ -100,6 +109,8 @@ export type AnimationEditorState = {
   /** The Clip set tab's set (null: the clip's, else the graph's first) and its selected slot, and
    * its slots' search */
   clipSetTab: ClipSetTabState;
+  /** The Graph data tab's graph (null: the sandbox's) and its lists' selections */
+  graphDataTab: GraphDataTabState;
   /** The selected bone's name, kept over the models that have one of it */
   bone: string | null;
   /** A model's material by its id, when it isn't its default one */
@@ -240,6 +251,8 @@ export const readAnimationEditorState = (): AnimationEditorState => {
   const materials = isPlainObject(saved.materials) ? saved.materials : {};
   const sandbox = isPlainObject(saved.sandbox) ? saved.sandbox : {};
   const clipSetTab = isPlainObject(saved.clipSetTab) ? saved.clipSetTab : {};
+  const graphDataTab = isPlainObject(saved.graphDataTab) ? saved.graphDataTab : {};
+  const graphSelected = isPlainObject(graphDataTab.selected) ? graphDataTab.selected : {};
   return {
     modelId: pickString(saved.modelId) ?? null,
     clip: parseClip(saved.clip),
@@ -264,6 +277,14 @@ export const readAnimationEditorState = (): AnimationEditorState => {
       setId: pickString(clipSetTab.setId) || null,
       slot: pickString(clipSetTab.slot) || null,
       filter: pickString(clipSetTab.filter) ?? '',
+    },
+    graphDataTab: {
+      graphId: pickString(graphDataTab.graphId) || null,
+      selected: Object.fromEntries(
+        Object.entries(graphSelected).filter((entry): entry is [string, string] =>
+          Boolean(pickString(entry[1]))
+        )
+      ),
     },
     bone: pickString(saved.bone) ?? null,
     materials: Object.fromEntries(

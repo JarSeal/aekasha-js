@@ -4,7 +4,8 @@
  * from the clip shown to a second one, then the model's clips, a list per import they're in, over
  * one search), **Clip** (the shown clip's metadata: `_dbg__AnimationEditorClipTab.ts`), **Clip set**
  * (a clip set's slots and their editing: `_dbg__AnimationEditorClipSetTab.ts`), **Graph**
- * (an animation graph in the clip's place: `_dbg__AnimationEditorGraphTab.ts`), **Skeleton**
+ * (an animation graph in the clip's place: `_dbg__AnimationEditorGraphTab.ts`), **Graph data**
+ * (a graph's document edited: `_dbg__AnimationEditorGraphDataTab.ts`), **Skeleton**
  * (its bones: `_dbg__AnimationEditorBonesTab.ts`) and **Stage** (the model's material, the turntable, how the
  * root motion shows, the camera).
  */
@@ -25,6 +26,10 @@ import {
 import { type AnimationEditorBonesCtx, getBonesTab } from './_dbg__AnimationEditorBonesTab';
 import { type AnimationEditorClipCtx, getClipTab } from './_dbg__AnimationEditorClipTab';
 import { type AnimationEditorClipSetCtx, getClipSetTab } from './_dbg__AnimationEditorClipSetTab';
+import {
+  type AnimationEditorGraphDataCtx,
+  getGraphDataTab,
+} from './_dbg__AnimationEditorGraphDataTab';
 import { type AnimationEditorGraphCtx, getGraphTab } from './_dbg__AnimationEditorGraphTab';
 import { DEFAULT_TURNTABLE, type TurntableSettings } from './_dbg__AnimationEditorStage';
 import { DEFAULT_ROOT_MOTION, type RootMotionSettings } from './_dbg__AnimationEditorRootMotion';
@@ -46,6 +51,8 @@ export type AnimationEditorTabsCtx = {
   clipSet: AnimationEditorClipSetCtx;
   /** The Graph tab's. */
   graph: AnimationEditorGraphCtx;
+  /** The Graph data tab's. */
+  graphData: AnimationEditorGraphDataCtx;
   /** The model's clips by import, none without a model. */
   getGroups: () => EditorClipGroup[];
   /** The key of the clip shown, null at rest. */
@@ -357,6 +364,7 @@ export const createAnimationEditorTabs = (ctx: AnimationEditorTabsCtx): AnyDebug
   getClipTab(ctx.clip),
   getClipSetTab(ctx.clipSet),
   getGraphTab(ctx.graph),
+  getGraphDataTab(ctx.graphData),
   getBonesTab(ctx.bones),
   getStageTab(ctx),
 ];
