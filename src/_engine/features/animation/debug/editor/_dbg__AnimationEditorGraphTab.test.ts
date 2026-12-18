@@ -37,6 +37,7 @@ const build = (setup: SandboxSetup | null) => {
     }),
     setOn: vi.fn(),
     setSetup: vi.fn(),
+    create: { graph: vi.fn(), clipSet: vi.fn() },
     body: {
       getControls: createBodyControls,
       setControls: vi.fn(),
@@ -121,5 +122,13 @@ describe('the Graph tab', () => {
           .disabled as () => boolean
       )()
     ).toBe(true);
+  });
+
+  test('its New… buttons open the Create dialogs', () => {
+    const { ctx, item } = build({ graph: 'locomotion', clipSets: ['base'] });
+    (item('New graph…').onClick as () => void)();
+    expect(ctx.create.graph).toHaveBeenCalledOnce();
+    (item('New clip set…').onClick as () => void)();
+    expect(ctx.create.clipSet).toHaveBeenCalledOnce();
   });
 });

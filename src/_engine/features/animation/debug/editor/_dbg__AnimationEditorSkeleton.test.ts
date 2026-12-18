@@ -194,6 +194,7 @@ test('the Skeleton tab: the tree with the roles, its pick, and the one made in t
     getSettings: () => DEFAULT_SKELETON,
     setSettings: () => {},
     selectBone,
+    rig: { getId: () => null, getNewOffReason: () => 'No model on the stage', create: vi.fn() },
     item: {
       getData: () => ({}),
       getModelId: () => null,
@@ -221,4 +222,46 @@ test('the Skeleton tab: the tree with the roles, its pick, and the one made in t
   skeleton.setSelected(-1);
   tab.onRefresh?.();
   expect(getSelected()).toEqual(['false', 'false']);
+});
+
+test("the Skeleton tab: the model's rig, and New rig… off with why", () => {
+  let rigId: string | null = 'heroRig';
+  const create = vi.fn();
+  const tab = getBonesTab({
+    getSkeleton: () => skeleton,
+    getSettings: () => DEFAULT_SKELETON,
+    setSettings: () => {},
+    selectBone: vi.fn(),
+    rig: {
+      getId: () => rigId,
+      getNewOffReason: () => (rigId ? `It has a rig: ${rigId}` : null),
+      create,
+    },
+    item: {
+      getData: () => ({}),
+      getModelId: () => null,
+      getSettings: () => DEFAULT_SOCKET_ITEM,
+      setSettings: () => {},
+      isLoading: () => false,
+    },
+  });
+  type Item = { label?: string; title?: string } & Record<string, unknown>;
+  const pane = tab.content({ scheduler: createBindingScheduler() })[0] as { content: Item[] };
+  const item = (name: string) =>
+    pane.content.find(({ label, title }) => (label ?? title) === name)!;
+  const read = (name: string, key: 'get' | 'disabled' | 'hidden') =>
+    (item(name)[key] as () => unknown)();
+  expect([read('Rig', 'get'), read('New rig…', 'disabled'), read('Off', 'get')]).toEqual([
+    'heroRig',
+    true,
+    'It has a rig: heroRig',
+  ]);
+  rigId = null;
+  expect([read('Rig', 'get'), read('New rig…', 'disabled'), read('Off', 'hidden')]).toEqual([
+    'None: no roles, no sockets',
+    false,
+    true,
+  ]);
+  (item('New rig…').onClick as () => void)();
+  expect(create).toHaveBeenCalledOnce();
 });

@@ -108,6 +108,7 @@ import {
   type SavedCrossfade,
   writeAnimationEditorState,
 } from './_dbg__AnimationEditorStore';
+import { createEditorNewDialogs, getNewRigOffReason } from './_dbg__AnimationEditorCreate';
 import { createAnimationEditorTabs } from './_dbg__AnimationEditorTabs';
 import {
   CROSSFADE,
@@ -192,6 +193,12 @@ const getModelData = (id: string | null) => findEditorModel(getData(), id);
 const getModelName = (id: string) => getModelData(id)?.debugData?.name || id;
 
 const persist = () => writeAnimationEditorState(state);
+const newDialogs = createEditorNewDialogs({
+  getData,
+  getModelId: () => state.modelId,
+  getSandboxState: () => state.sandbox,
+  persist,
+});
 
 /** The model on an animation graph in its clip's place */
 const sandbox = createEditorSandbox({
@@ -694,6 +701,11 @@ const getDrawerTabs = () =>
         if (last) persist();
       },
       selectBone,
+      rig: {
+        getId: () => (state.modelId ? getModelRig(getData(), state.modelId)?.id ?? null : null),
+        getNewOffReason: () => getNewRigOffReason(getData(), state.modelId),
+        create: newDialogs.rig,
+      },
       item: {
         getData,
         getModelId: () => state.modelId,
@@ -722,6 +734,7 @@ const getDrawerTabs = () =>
     graph: {
       sandbox,
       getData,
+      create: { graph: newDialogs.graph, clipSet: newDialogs.clipSet },
       setOn: setSandboxOn,
       setSetup: (changes) => {
         sandbox.setSetup(changes);

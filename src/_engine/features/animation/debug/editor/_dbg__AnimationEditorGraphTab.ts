@@ -1,9 +1,10 @@
-// p383 Phase 5 (sections 1-3)
+// p383 Phase 5 (sections 1-3); p387 Phase 1 section 3 (the New… buttons)
 /**
  * The animation editor's Graph tab: the model on an animation graph of the project's in its clip's
  * place (`_dbg__AnimationEditorSandbox.ts`), the graph and its clip sets in priority order, each
  * change starting the graph again, the body it runs on (`_dbg__AnimationEditorBodyItems.ts`), and
- * the Facts the game sets with the graph's state (`_dbg__AnimationEditorGraphState.ts`).
+ * the Facts the game sets with the graph's state (`_dbg__AnimationEditorGraphState.ts`); and
+ * "New graph…" and "New clip set…", whose new file the model's setup takes.
  */
 import { getNoteItem } from '../../../../debug/_dbg__DebugWindowGrid';
 import type { AnyDebuggerTabDef, DebuggerPaneItem } from '../../../../debug/DebuggerGUI';
@@ -47,6 +48,8 @@ export type AnimationEditorGraphCtx = {
   body: AnimationEditorBodyCtx;
   /** The Facts the game sets, and the graph's state. */
   state: AnimationEditorGraphStateCtx;
+  /** Opens the graph's or the clip set's Create dialog; the model's setup takes the new file. */
+  create: { graph: () => void; clipSet: () => void };
 };
 
 /** What the sandbox does, or why it can't */
@@ -115,6 +118,7 @@ const getSetupItems = (ctx: AnimationEditorGraphCtx): DebuggerPaneItem[] => {
       },
       onClick: () => ctx.setSetup(null),
     },
+    { type: 'button', title: 'New graph…', onClick: ctx.create.graph },
   ];
 };
 
@@ -197,6 +201,7 @@ export const getGraphTab = (ctx: AnimationEditorGraphCtx): AnyDebuggerTabDef => 
                 if (value) ctx.setSetup({ clipSets: [...clipSets, String(value)] });
               },
             },
+            { type: 'button', title: 'New clip set…', onClick: ctx.create.clipSet },
             getNoteItem(
               'A slot’s clip is the last set’s that fills it. Those offered are the ones whose clips are all in the model’s own or a library that fits its rig.'
             ),

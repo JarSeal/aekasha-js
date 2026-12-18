@@ -1,8 +1,9 @@
-// p383 Phases 3 and 5
+// p383 Phases 3 and 5; p387 Phase 1 section 3 (the rig)
 /**
  * The animation editor's Skeleton tab: how the skeleton is drawn, what the model holds at a socket
  * (`_dbg__AnimationEditorSocketItem.ts`), the model's bones as a tree with
- * their roles, and the selected bone's transforms as the clip moves it.
+ * their roles, and the selected bone's transforms as the clip moves it; the model's rig and "New
+ * rig…".
  */
 import { getNoteItem } from '../../../../debug/_dbg__DebugWindowGrid';
 import type { AnyDebuggerTabDef, DebuggerPaneItem } from '../../../../debug/DebuggerGUI';
@@ -39,7 +40,40 @@ export type AnimationEditorBonesCtx = {
   selectBone: (bone: EditorBone | null) => void;
   /** The item at a socket. */
   item: SocketItemCtx;
+  /** The model's rig JSON. */
+  rig: {
+    /** Its id, null without one */
+    getId: () => string | null;
+    /** Why the model can't have a new rig, null when it can */
+    getNewOffReason: () => string | null;
+    /** Opens the rig's Create dialog for the model */
+    create: () => void;
+  };
 };
+
+/** The model's rig and "New rig…" */
+const getRigItems = ({ rig }: AnimationEditorBonesCtx): DebuggerPaneItem[] => [
+  {
+    label: 'Rig',
+    hint: 'Its bone per humanoid role and its sockets (a *.rig.json)',
+    readonly: true,
+    interval: 'refresh',
+    get: () => rig.getId() ?? 'None: no roles, no sockets',
+  },
+  {
+    type: 'button',
+    title: 'New rig…',
+    disabled: () => rig.getNewOffReason() !== null,
+    onClick: rig.create,
+  },
+  {
+    label: 'Off',
+    readonly: true,
+    interval: 'refresh',
+    hidden: () => rig.getNewOffReason() === null,
+    get: () => rig.getNewOffReason() ?? '',
+  },
+];
 
 const getSettingItems = (ctx: AnimationEditorBonesCtx): DebuggerPaneItem[] => {
   const disabled = !canDrawSkeleton();
@@ -191,6 +225,7 @@ export const getBonesTab = (ctx: AnimationEditorBonesCtx): AnyDebuggerTabDef => 
         {
           pane: true,
           content: [
+            ...getRigItems(ctx),
             { type: 'folder', title: 'Drawing', content: getSettingItems(ctx) },
             getSocketItemFolder(ctx.item),
           ],

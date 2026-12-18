@@ -288,6 +288,21 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
 3. **The editor's "New…" buttons** (N9): each opens its form with a preset; `onCreated` puts the new
    id in the editor's state (the sandbox's setup, the Clip set tab's set, the model's rig is the new
    file) before the reload is let go, so the reload shows it.
+   *Done, and where it differs:* `editor/_dbg__AnimationEditorCreate.ts` (pure, with its test over
+   the committed development data; its openers `createEditorNewDialogs`, tested with the dialog
+   opener mocked), wired in the view by one `newDialogs` and three ctx fields. The **Skeleton tab**
+   starts with a Rig row (the model's rig id, or "None: no roles, no sockets") and "New rig…",
+   disabled with an Off row saying why (no model, "It has a rig: <id>", no skin); its preset is
+   `{ id: <model>, importedAsset: <model>, folder: <its JSON's folder> }`, which also settles
+   section 2's folder gap for the editor's path. The **Graph tab** has "New graph…" after "Back to
+   the default" and "New clip set…" after "Add a clip set" (preset `importId`: the model's first
+   clip group, its own import or else the first fitting library: `ualHumanoid` for
+   `aekashaMannequin`). Their `onCreated` writes into the sandbox's saved setup of the model shown
+   **at the click** (a later model change doesn't redirect it), from its saved setup or else its
+   default: a graph replaces the graph and switches the sandbox on, a set goes last (on top). **The
+   Clip set tab's set** isn't done: the tab is Phase 2 section 3's, which adds its own "New clip
+   set…" with the new set as its pick (below). Tests: the two tabs' (the buttons, the Rig row's off
+   reason), the module's. Notes: `editor/CLAUDE.md`'s The "New…" buttons.
 4. Check in the browser: each form from the Plus menu, the Animation tab and the editor; a rig for
    `ualMannequin`'s import copy made in a scratch folder matches the committed roles; a new graph and
    set run in the sandbox on `aekashaMannequin`; the files removed after. Debugger shots updated (the
@@ -315,6 +330,8 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    fitting libraries; variants added, removed, weighted; remove the slot), "Add the shown clip" (p383's
    "Add to a clip set" as a draft edit: N3). A slot's clip keeps its metadata when its clip stays the
    same (the metadata is the clip's, p384 G16). The Clip tab's "Add to a clip set" points here.
+   "New clip set…" here too (Phase 1 section 3's opener, `createEditorNewDialogs`), its `onCreated`
+   also making the new set this tab's pick (the state the tab saves its set in).
 4. Check in the browser: a rig's role and socket edited, undone and redone, saved, the files back;
    a set's slot added, its clip changed and a variant added while `humanoidLocomotion` runs (the
    phases kept), saved; a file changed by hand under a draft refused with the reason; no console error.
