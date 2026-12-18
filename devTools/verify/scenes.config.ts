@@ -199,6 +199,13 @@ export type SceneDebuggerConfig = {
    * asset's id) loaded, its selector and each tab of its drawer shot and checked
    * (`materialEditor.selector`, `materialEditor.<tabId>`), then the Runtime view again */
   materialEditor?: { material: string };
+  // p387 (Before Phase 1)
+  /** The animation editor, after the material editor: its view entered on `model` (an import's
+   * id) with `clip` (a clip's name) held at `time` seconds, the transport paused and the graph
+   * sandbox off, its selector (the transport bar and the cards) and each tab of its drawer shot
+   * and checked (`animationEditor.selector`, `animationEditor.<tabId>`), then the Runtime view
+   * again. Only with the `animation()` feature */
+  animationEditor?: { model: string; clip: string; time: number };
   /** Shots (`drawer.<id>`, `window.<name>`) whose difference only warns, with the reason (eg. rows
    * in the order their loads finished) */
   unstableShots?: { shots: string[]; reason: string };
@@ -309,6 +316,9 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
       ],
       // A TSL material without textures: its Params tab has numbers and colours
       materialEditor: { material: 'triplanarCheckerboard' },
+      // The low-poly mannequin standing: its Clip tab's figures, its Graph tab's default setup
+      // (the sandbox off) and its Skeleton tab's bone tree and sockets
+      animationEditor: { model: 'aekashaMannequin', clip: 'Idle_Loop', time: 0.5 },
       undoScripts: [
         {
           name: 'camera window position',

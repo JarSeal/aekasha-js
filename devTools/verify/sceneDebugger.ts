@@ -175,6 +175,7 @@ const HOST_SHOT_PREFIX: Record<TestBridgeTabHost, string> = {
   DRAWER: 'drawer',
   PROFILER: 'profiler',
   MATERIAL_EDITOR: 'materialEditor',
+  ANIMATION_EDITOR: 'animationEditor',
 };
 
 const shootTabAsync = async (run: DebuggerRun, host: TestBridgeTabHost, id: string) => {
@@ -226,6 +227,36 @@ const runMaterialEditorAsync = async (
     await callBridge(
       'closeMaterialEditor',
       page.evaluate(() => window.__AEK_TEST__!.closeMaterialEditor())
+    );
+  }
+};
+
+// p387 (Before Phase 1)
+/** Enters the animation editor on its model with its clip held still, shoots its selector and
+ * each tab of its drawer, and goes back to the Runtime view */
+const runAnimationEditorAsync = async (
+  run: DebuggerRun,
+  settings: NonNullable<SceneDebuggerConfig['animationEditor']>,
+  tabIds: string[]
+) => {
+  const { page } = run;
+  await closeWindowsAsync(page);
+  await markNewWindowsAsync(page);
+  const opened = await callBridge(
+    'openAnimationEditor',
+    page.evaluate((opts) => window.__AEK_TEST__!.openAnimationEditor(opts), settings)
+  );
+  try {
+    if (opened.status === 'MISSING') {
+      run.result.failures.push(`animation editor: ${opened.reason}`);
+      return;
+    }
+    await shootAsync(run, opened.root, 'animationEditor.selector');
+    for (const id of tabIds) await shootTabAsync(run, 'ANIMATION_EDITOR', id);
+  } finally {
+    await callBridge(
+      'closeAnimationEditor',
+      page.evaluate(() => window.__AEK_TEST__!.closeAnimationEditor())
     );
   }
 };
@@ -409,6 +440,11 @@ export const runDebuggerChecksAsync = async (opts: {
   for (const opener of settings.windows ?? []) await runOpenerAsync(run, opener);
   if (settings.materialEditor) {
     await runMaterialEditorAsync(run, settings.materialEditor, tabOrder.MATERIAL_EDITOR ?? []);
+  }
+  if (settings.animationEditor) {
+    const tabIds = tabOrder.ANIMATION_EDITOR;
+    if (tabIds) await runAnimationEditorAsync(run, settings.animationEditor, tabIds);
+    else result.failures.push('animation editor: no such view (the animation() feature)');
   }
   // Last: they change what the shots show
   for (const script of settings.undoScripts ?? []) await runUndoScriptAsync(run, script);

@@ -188,7 +188,8 @@ raw files redistributed, which a template repo does. A developer can still use M
 - **D5. The data.** Three asset types, gathered and validated like the others:
   - `*.rig.json`: an import's skeleton, its bones' **roles** (hips, spine 1-3, neck, head, the
     limbs, fingers), and named Bone masks by role, so graphs and masks work on any rig with the
-    roles.
+    roles. (As built: roles and named sockets, p386 U11; the masks are the graph's, by role or bone,
+    `AnimGraphDef.masks`, p384.)
   - `*.clipSet.json`: clips by slot name from imports, each with its metadata (loop, speed, root
     motion mode, sync markers, notifies, tags) and variants; checked against its rig. (As built: sync
     markers, notifies, contacts and the feet's speed; the loop and the root's yaw are an AnimState's,

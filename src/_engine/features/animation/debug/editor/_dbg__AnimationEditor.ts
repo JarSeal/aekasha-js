@@ -902,20 +902,30 @@ const createUI = () => {
 /** The preview of this visit, null outside the view (the checks'). */
 export const _getAnimationEditorPreview = () => preview;
 
-/** What the test bridge marks. */
+/** What the test bridge marks and opens. */
 export const _getAnimationEditorTestInfo = () => ({
+  isActive: getActiveViewId() === ANIMATION_EDITOR_VIEW_ID,
   selectorElement: ui?.selector.elem ?? null,
+  drawerElement: ui?.drawer.cmp.elem ?? null,
+  mountedId: ui?.drawer.getMountedId() ?? null,
+  tabIds: getDrawerTabs().map((def) => def.id),
   modelId: state.modelId,
 });
 
+// p387 (Before Phase 1)
+/** Opens the editor drawer on a tab (the view entered): the test bridge's. False without it. */
+export const _openAnimationEditorTab = (id: string) => ui?.drawer.openTab(id) ?? false;
+
+// p387: `time`
 /**
  * Shows a model (the one kept without `model`) and plays a clip by its name, the view entered: the
- * test bridge's.
+ * test bridge's. With `time` the clip is held there, the transport paused.
  * @returns null once they're on the stage, else why not
  */
 export const _openInAnimationEditorAsync = async (opts: {
   model?: string;
   clip?: string;
+  time?: number;
 }): Promise<string | null> => {
   const id = opts.model ?? state.modelId;
   if (!id || !getModelData(id)) return `no model "${id}" in the animation editor`;
@@ -927,7 +937,15 @@ export const _openInAnimationEditorAsync = async (opts: {
   if (!(await showEditorModel(id))) {
     return `the model "${id}" wasn't shown: ${failures.get(id) ?? 'another one was picked'}`;
   }
-  if (clip && !(await playEditorClip(clip))) return `the clip "${clip.name}" doesn't play`;
+  if (clip && !(await playEditorClip(clip, opts.time))) {
+    return `the clip "${clip.name}" doesn't play`;
+  }
+  if (opts.time !== undefined) {
+    // Again after the pause: a frame may have played since the clip showed
+    transport.pause();
+    transport.seek(opts.time);
+    refreshUI();
+  }
   return null;
 };
 

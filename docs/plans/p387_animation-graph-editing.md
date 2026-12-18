@@ -1,46 +1,386 @@
-Status: draft | not-implemented (to refine: p383 and p384 are in)
+Status: in progress | refined 2026-12-18, approved
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
-Related: _DONE_p383_animation-editor-view.md (the view; its Phase 5 and 6 As built lists), _DONE_p384_animation-graph.md (the data it edits), `src/_engine/debug/CLAUDE.md` (create forms, save sources, undo), `src/_engine/ui/CLAUDE.md` (writing a component: the node graph), `src/_engine/debug/editors/CLAUDE.md` (the material editor's edit and undo model)
+Related: _DONE_p383_animation-editor-view.md (the view it adds the editing to: Decisions V1-V14, its Phase 4 and 5 As built, its follow-ups), _DONE_p384_animation-graph.md (the data it edits: G9's conditions, G18's data assets), `src/_engine/features/animation/CLAUDE.md` (the graph, the data assets, Animation debugging, the animation editor), `src/_engine/debug/CLAUDE.md` (create forms, save sources, undo, the test bridge), `src/_engine/debug/editors/CLAUDE.md` (the material editor's edit, undo and save model), `src/_engine/ui/CLAUDE.md` (Writing a component: the node graph), `devTools/verify/CLAUDE.md` (the scene runner's `debugger` configuration)
 
 # Animation Graph Editing
 
-Creating, deleting and editing the animation data in the animation editor (p383): rigs and their
-masks, clip sets, and graphs: Facts, Vars, Body layers, AnimStates, Transition tables. The data is
-JSON from p384, so editing is the material editor's model: edits through the dev file server, undo,
-a save source.
+Creating and editing the animation data in the animation editor (p383): rigs (their roles and
+sockets), clip sets (their slots, clips and variants) and graphs (Facts, Vars, Bone masks, sync
+groups, Body layers, AnimStates, Transition tables, pose modifiers). The data is p384's JSON, which
+has no `__saveData` (G18), so editing is p383's clip set model, not the material editor's per-scene
+overrides: drafts in the editor's localStorage, an undo entry per edit, the edit live in the
+sandbox, and a `GLOBAL` save source writing each file whole.
 
 ## Goal
 
 - Create forms for `*.rig.json`, `*.clipSet.json` and `*.animGraph.json` (`registerCreateForm`), so
-  the Create dialog and the editor's "New" cards make them.
-- **Tables first:** a graph's Facts, Vars and layers in property grids, each machine's Transition
-  table as an editable table (rows added, removed, reordered by priority, their conditions checked
-  as typed), AnimStates in a list, masks as per-bone weights on the bone tree. This edits everything
-  without a new component.
-- **Then a node graph** (a new UI kit component, `createNodeGraph`): AnimStates as nodes, transitions
-  as edges, the any-state rows apart; editing through it writes the same table rows. The live
-  highlight of the current state and the firing row.
-- Edits apply live in the editor's sandbox (p383 Phase 5); undo per edit; the save source writes the
-  JSON.
+  the Plus menu, the Animation tab's Create button and the editor's "New…" buttons make them.
+- **Tables first:** a graph's Facts, Vars, sync groups, layers, AnimStates and modifiers in property
+  grids, each layer's Transition table as an editable table (rows added, removed, reordered, their
+  conditions checked as typed, with completions), Bone masks as per-bone weights on the bone tree; a
+  rig's roles and sockets on the bone tree; a clip set's slots, clips and variants. This edits
+  everything without a new kit component.
+- **Then a node graph** (a new UI kit component, `createNodeGraph`): a layer's AnimStates as nodes,
+  its rows as edges, the any-state rows apart; editing through it writes the same rows. The current
+  AnimState and the firing row highlighted live.
+- Every edit live in the editor's sandbox (p383 Phase 5), undone per edit, saved by the Æ menu.
 
-## Phases (an outline)
+## Grounding (2026-12-18, `main` at f8f1960f, p383 merged)
 
-Before Phase 1, p383's two follow-ups that pay off here: the editor's notes moved into
-`features/animation/debug/editor/CLAUDE.md` (a nested file of its own), and the editor in the scene
-runner's `debugger` configuration (`openAnimationEditor`, each drawer tab shot), so this plan's
-changes to it are checked.
+**The data and its schemas** (`AnimationSchema.ts`)
 
-1. The create forms and their `createForms.test.ts` examples; `SCENE_ID_LISTS` only if a scene lists
-   one of the types.
-2. Rig and mask editing on the bone tree; clip set editing (slots, clips, variants).
-3. Graph editing in tables and grids; the conditions' validation and autocompletion of Fact names.
-4. The node graph component (demos, keyboard operation, `verify:ui`) and the machine view on it.
-5. Hub (the editor section, the component library) and versions.
+- `RigAssetSchema`: `importedAsset`, `roles` (a partial record over `BONE_ROLES`), `sockets`. **No
+  masks:** p380 D5's "named Bone masks by role" in the rig wasn't built; masks are the graph's
+  (`AnimGraphDef.masks`, by role or bone). So the draft's "rig and mask editing" splits: roles and
+  sockets are the rig's (Phase 2), masks the graph's (Phase 3).
+- `ClipSetAssetSchema`: `importId?`, `clips` (a slot: a clip, `{ clip, markers?, notifies?, speed?,
+  contacts? }`, or `{ variants }`). `AnimGraphAssetSchema`: `GRAPH_SHAPE` plus `id`, `name`,
+  `description`. Every object strict; the shapes `satisfies` the types' keys.
+- The files: 3 rigs (3.0-3.4 KB), 11 clip sets (0.4-57 KB), 3 graphs. The toolkit graph
+  (`humanoidLocomotion.animGraph.json`, 97 KB) has 47 Facts, 10 Vars, 4 masks, 5 modifiers and 8
+  layers; its base layer 35 AnimStates (2 Phrases) and 172 rows (4 any-state), conditions up to 189
+  characters. The showcase's and the events example's graphs have one layer of 3 AnimStates.
+- A scene lists `animGraphs` and `clipSets` by id; the gather adds a scene's `rigs`. `SCENE_ID_LISTS`
+  (`_dbg__AddToScene.ts`) already has both lists (group `ASSETS`), so the graph and set forms take a
+  `sceneList`; a rig has none. The dev index has the types `rig`, `clipSet`, `animGraph`.
+- Where the files may be: a rig beside its import (the toolkit's model folders, a scene's folder,
+  `src/app/importedAssets/`); a graph or set in a scene's folder or the toolkit's `animations/<setId>/`.
+  The app has no type folder for animation data (`APP_ASSET_FOLDERS`), so a graph two scenes share has
+  nowhere to go in the app.
+- The gather compiles every graph (`compileAnimGraph`, every problem in one `Error`, each line
+  `path: message`) and checks rigs and sets against their imports' manifests; a file failing either
+  fails the gather. `getProductionAnimationTables` strips `name`, `description` and `__sourcePath`.
+
+**The editor** (`features/animation/debug/editor/`, 19,000 lines with tests)
+
+- The view `_dbg__AnimationEditor.ts` is 1,159 lines (its header says why it isn't split). Tabs:
+  Clips, Clip, Graph, Skeleton, Stage (`_dbg__AnimationEditorTabs.ts`).
+- The state `AEK_debugAnimEditor` (`_dbg__AnimationEditorStore.ts`): `drafts` (clip metadata per set
+  and clip key, `_dbg__ClipDraft.ts`), `sandbox` (`isOn`, `speed`, `models`, `facts`, `body`),
+  `socketItem` and the preview settings.
+- The save source `animationEditor.clipSets` (`_dbg__AnimationEditorSave.ts`): a `GLOBAL` change per
+  set with drafts, the file's JSON read before the commit with `applyClipSetDrafts` laid over it,
+  `getClipSetSaveErrors` refusing; "Add to a clip set" (`addClipToSetAsync`) writes a slot at once,
+  not a draft.
+- The sandbox (`_dbg__AnimationEditorSandbox.ts`) reads its graph from the development data by id
+  (`getGraphDef`: `getData().animGraphs[setup.graph]`; `resolveSetup` in `_dbg__SandboxData.ts`), its
+  sets through `getDraftedClipSet`. The compile is cached per definition object, so an edited graph
+  must be a new object; `holdInstanceMoment` keeps its place only over the same compiled graph
+  (p383 Phase 5 As built). A changed clip set reaches a running graph in place
+  (`refreshGraphMetadata`); the runtime's `setAnimationClipSet` swaps a set keeping the AnimStates'
+  phases.
+- The Skeleton tab (`_dbg__AnimationEditorBonesTab.ts`) shows the bone tree with roles, the selected
+  bone's roles, sockets and transforms, from the project's rig JSON (`getModelRig`); the Item at a
+  socket folder places an item by the rig JSON's socket. The Graph tab's Bone masks folder colours the
+  skeleton by a mask (`_dbg__AnimationEditorMaskItems.ts`, `EditorSkeleton.setMaskWeights`).
+- The Transition table window (`createAnimGraphTableContent(getGraph)`, the editor's own window
+  `animationEditorGraphTable`): the kit's table over the **compiled** instance's rows (the
+  definition's rows by index, then the Phrases' generated ones), read-only, live (Holds, the last row
+  fired). p383 As built: "p387's editing goes into those two" (it and the Animation section).
+- The selector's cards are models; a "New" card there would make an import, which isn't this plan's.
+
+**The engine and the kit**
+
+- `CreateFormGroup`: `SCENE`, `RENDERING`, `TEXTURES_AND_MATERIALS`, `GEOMETRY_AND_MESHES`, `TEXT`,
+  `WORLD`, `PHYSICS`, `APP`; no animation group. Feature forms register from the feature's debug hook
+  (`_dbg__AnimationDebug.ts` for animation) with a `sources` object for what the form lists (the
+  character form's model).
+- The dev file server writes and reads; it has **no delete route**, and no create form deletes.
+- `parseAnimCondition` (kept for this plan, G9) gives a tree whose nodes carry `at` (1-based column);
+  `AnimConditionError`'s column is only in its message.
+- The kit: the table (`data/Table.ts`) has sort, selection and `onRowActivate`, no cell editing and
+  no reorder; the list has reorder (`createListReorder`: Alt + arrows, a drag); the combobox and the
+  overlay layer (`showAnchored`, the overlay stack) exist. No node graph.
+- The test bridge's tab hosts are `DRAWER`, `PROFILER`, `MATERIAL_EDITOR`; `openAnimationEditor`
+  exists (p383) with no caller in `devTools/`. The scene runner's `debugger` configuration opens the
+  material editor in `testDebugScene` (`materialEditor: { material }`, `runMaterialEditorAsync`).
+
+## Decisions
+
+- **N1. One draft model for the three types: a document draft.** Per type and id, `{ base, json }`:
+  the file's JSON when the first edit was made, and the edited JSON (`AEK_debugAnimEditor`'s
+  `assetDrafts`: `animGraphs`, `rigs`, `clipSets`; pure in `_dbg__AssetDraft.ts`). An edit replaces
+  one value at a JSON path (`editAsset({ type, id, path, value, label, coalesceKey? })`), one undo
+  entry `animationEditor.editAsset` (`{ type, id, path, prev, next }`, the smallest subtree that
+  changed: a row, an AnimState's field, a socket), `perScene` (the view's bucket), a field's drag
+  coalesced by `coalesceKey`. A draft equal to its base is dropped. Why whole documents and not
+  p383's kinds: a graph's edits (a renamed Fact through every condition, a row moved) don't split into
+  independent kinds, and 97 KB a graph is little for localStorage. p383's clip metadata drafts stay as
+  they are, laid over a set's document draft (N3).
+- **N2. A file changed since its draft began isn't overwritten.** The save compares the file as read
+  right before the commit with the draft's `base`: equal, the draft is written; else the change is
+  unsaveable ("`<path>` changed since the edit began: discard the draft or copy what you need"), and
+  the tab offers "Discard the draft". No three-way merge: the draft's paths are indices, which a hand
+  edit moves.
+- **N3. The save sources:** `animationEditor.clipSets` (p383's) writes a set's document draft and its
+  metadata drafts over it (`applyClipSetDrafts` after the document); two new `GLOBAL` sources,
+  `animationEditor.animGraphs` and `animationEditor.rigs`. Each refuses what the gather would: the
+  schema, a graph's compile problems (the first three, the rest counted), a rig's import and bones in
+  its manifest and its sockets' roles, a set's p383 checks. "Add to a clip set" becomes a document
+  draft edit (live and undoable), not an immediate write.
+- **N4. Live, and kept where it was.** The sandbox runs a graph's draft (`getGraphDef` and
+  `resolveSetup` read drafts first). A draft that compiles is attached again with each layer's
+  AnimStates carried over **by name** (a moment read before the attach and written after it, by
+  layer, AnimState and part names: `carryMomentByNames`, beside `holdInstanceMoment`), so tuning a
+  duration doesn't send the graph back to its entry; a name that's gone starts its layer at its
+  entry. A draft that doesn't compile leaves the last one running, its problems listed. A set's
+  draft swaps in place through `setAnimationClipSet` (the phases kept); a rig's draft attaches the
+  graph again (roles move the masks and modifiers' bones), and the skeleton's labels and the socket
+  item read it.
+- **N5. Renames go through the graph.** Renaming a Fact, Var, AnimState, layer, mask or sync group
+  rewrites every reference in the graph in the same undo entry: conditions and value expressions
+  through `parseAnimCondition`'s tokens (their columns), `entry`, `from`, `to`, `then`, `mask`,
+  `sync`, `action`, `onEnter` keys, blend axes, modifiers' fields. A renamed slot rewrites the graph's
+  `slot`s only; the sets lacking it show as the sandbox's problem, as a missing slot does now. A name
+  given twice is refused at the field.
+- **N6. Conditions are text** (the draft's open question 2; p384 G9 chose strings so this editor could
+  write them back). A condition field (`_dbg__ConditionField.ts`, the editor's, on the kit's text
+  field): checked as typed against the graph (`compileAnimCondition` with the graph's names), the
+  error under it with its column marked; completions at the caret in a listbox anchored to it (the
+  combobox pattern, `aria-autocomplete="list"`, on the overlay layer): Facts, Vars, built-ins and
+  functions by prefix, an enum Fact's quoted names after `==` / `!=`, a sync group's markers after
+  `syncMarker ==`. The same field takes value expressions (a weight, a speed, a `turn`, a blend axis,
+  `AIM_YAW`'s `yaw`). Structured pickers were weighed against the toolkit's 189-character conditions
+  and lost. `AnimConditionError` gets a `column` (number, `@internal`), so the field needn't read the
+  message.
+- **N7. Problems by path.** `getAnimGraphProblems(def): AnimGraphProblem[]` (`{ path: (string |
+  number)[], message, column? }`, `@internal`, `AnimGraphCompile.ts`); `compileAnimGraph` throws
+  from it as now. The editor marks each problem's field, row and node, and lists them all in the
+  Graph data tab. In the runtime's lazy chunk; `yarn sbp` measures it.
+- **N8. Where the editing shows:** a **Graph data** tab (`animEditorGraphData`, after Graph) for the
+  graph's grids; the editor's **Transition table** window made editable (its content gets an edit
+  mode only the editor passes; the entity windows' stay read-only), the selected row's fields in a
+  pane of the window, and in Phase 4 a Machine view (the node graph) beside the table in the same
+  window; a **Clip set** tab (`animEditorClipSet`, after Clip) for a set's slots; the **Skeleton** tab
+  for the rig's roles and sockets and for a mask's weights on the bone tree. The view's file doesn't
+  grow: each part is its own module, the view only wiring them (as p383 Phase 4's).
+- **N9. The create forms** (`_dbg__RigCreateForm.ts`, `_dbg__ClipSetCreateForm.ts`,
+  `_dbg__AnimGraphCreateForm.ts` in `features/animation/debug/`, pure, registered by
+  `_dbg__AnimationDebug.ts` with sources from the development data), in a new **`ANIMATION`**
+  create group (after `PHYSICS`; a member added to a public union: an engine minor), with the
+  Animation tab's id (its Create button: the three forms, then "Add existing to scene…"). Rig: the
+  import (an animated one without a rig), its roles found by its bones' names (on by default;
+  `guessBoneRoles`, pure, tested against the three committed rigs), no `sceneList`, its folder the
+  import's. Clip set: `importId` (optional), a starter (Empty; Every clip of the import, the slots in
+  camel case as p383's; Copy of a set), `sceneList: 'clipSets'`. Graph: a starter (Minimal: a
+  `speed` Fact and a base layer of one `idle` AnimState on the slot `idle`; Idle and move: `idle` and
+  a 1D blend `move` over `speed` on `walk` and `run`, two rows; Copy of a graph), `sceneList:
+  'animGraphs'`. The editor's "New…" buttons open them with a preset and pick the new one after the
+  reload (`_openCreateDialogWith`'s `onCreated`, as the material editor's "New material"): Graph tab
+  "New graph…" and "New clip set…" (the model's import or its fitting library), Clip set tab "New
+  clip set…", Skeleton tab "New rig…" (for a model without one).
+- **N10. A type folder for the app's shared animation data:** `src/app/animations/` in
+  `APP_ASSET_FOLDERS` (graphs, sets a second scene uses; the forms suggest it), as p842 added `fogs`.
+- **N11. No file deletion.** The dev file server has no delete route and no other asset type's form
+  deletes; a file is deleted in the IDE, and the gather names what still references it. Deleting
+  inside the data (a slot, a socket, an AnimState, a layer, a row, a Fact) is the editing's. A delete
+  route for every asset type is a follow-up.
+- **N12. The node graph is a general kit component** (`ui/data/nodeGraph/`, `createNodeGraph`; p380
+  Risk 8): nodes (an id, a label, a position, a state: current, active with a weight, problem,
+  disabled), edges (from, to, a label, a count, a state: firing, muted), an any-source node, pan and
+  zoom, fit, selection, node moves, edge creation and deletion, through `on*` props; it knows nothing
+  of animation. ARIA: `role="application"` with `aria-roledescription="node graph"` and
+  `aria-activedescendant`, a node a labelled group naming its exits and entries, a polite live region
+  for moves and connections. Keys: the arrows move the focus to the nearest node that way, Alt +
+  arrows move it a grid step, Enter activates it, `[` / `]` walk its edges, `c` starts an edge (the
+  arrows pick its end, Enter makes it, Escape cancels), Delete removes the selection, `+` / `-` / `0`
+  zoom and fit. The same data is always the table beside it (the accessible way to edit). Nodes are
+  HTML, edges an SVG under them; one transform for pan and zoom.
+- **N13. The machine view's layout** (open question 1, decided 2026-12-18): laid out by default
+  (layered from the layer's entry by its rows, crossings reduced), and a node moved by hand saved in
+  the graph's JSON under an editor-only key, `__layout: { [layer]: { [AnimState]: [x, y] } }`
+  (optional in `AnimGraphAssetSchema`), which `getProductionAnimationTables` strips with `name` and
+  `description`, so a toolkit graph ships its readable layout to every app. A move is an
+  `editAsset` like any other (undone, saved by the graphs' source).
+- **N14. No example scene** (open question 4, decided 2026-12-18): the editor opens on any scene
+  and works on the project's data; p389's showcase and handbook have the walkthrough.
+
+## Phases
+
+Each section ends with a stop for review. `yarn test` and lint at each; `yarn verify:scenes --only
+testDebugScene --config debugger` after a change the editor's tabs show (from Before Phase 1 on);
+`yarn verify:scenes --only animationShowcase` after a change to shipping animation code; each
+section's browser check a script in `.cache/look/` (WebGPU), as p383's.
+
+### Before Phase 1 — done
+
+1. **The editor's notes in a file of their own** (p383's follow-up): the animation `CLAUDE.md`'s
+   editor bullets (its Animation debugging section's "The animation editor" and its sub-bullets, 26 of
+   its 160 KB) moved into `src/_engine/features/animation/debug/editor/CLAUDE.md`: a first line
+   naming what it covers, one `## The animation editor` section (its current sub-bullets as
+   bullets), a line in the root's Architecture map, the animation notes keeping one line pointing
+   there; the Animation page's `aek:covers` gets "The animation editor" (`yarn hub:build` checks it).
+   No text changed but the pointers.
+   *Done:* `features/animation/debug/editor/CLAUDE.md` (its `## The animation editor`: p383's head
+   bullet as its first paragraph, its 18 sub-bullets as bullets, moved by script, unchanged but the
+   head's "this folder" and the debug hook's file); the animation notes' bullet one line pointing
+   there; the pointers moved: the root's map (a line of its own after `debug/editors/`, the
+   animation line's editor list taken out), `debug/CLAUDE.md`'s save sources, `debug/editors/` and
+   `kernel/render/`'s Views; the Animation page's `aek:covers`. `yarn test` and `yarn hub:build`
+   pass.
+2. **The editor in the scene runner's `debugger` configuration** (p383's follow-up): the test
+   bridge gets the tab host `ANIMATION_EDITOR` (`getDebuggerTabOrder`'s list, `openDebuggerTab`'s
+   host, marked `[data-aek-test-root="animationEditor"]`), `openAnimationEditor` takes `{ model?,
+   clip?, time?, isPaused? }` (the transport held at a time: the Clip tab's figures and the
+   timeline still); `SceneDebuggerConfig.animationEditor?: { model, clip, time }`, run after the
+   material editor (`runAnimationEditorAsync`: `animationEditor.selector`, then each drawer tab,
+   then the Runtime view); `testDebugScene`'s config gets `{ model: 'aekashaMannequin', clip:
+   'Idle_Loop', time: 0.5 }`, the sandbox off. The selector's card thumbnails are GPU renders: if
+   they differ run to run, the shot masks them (as the stats panels' figures). Baselines recorded
+   with `--update` (the tab order's new host too). Check: two runs in a row pass; axe has no new
+   violation.
+   *Done:* `TestBridgeTabHost` has `ANIMATION_EDITOR`; `getDebuggerTabOrder` gives it only when
+   the view is registered (`getViews()`: an app without `animation()` has none);
+   `openAnimationEditorTab` marks the editor drawer `animationEditor`; `openAnimationEditor`'s
+   `time` holds the clip there (`_openInAnimationEditorAsync`: `playEditorClip(clip, time)`, then
+   the transport paused and seeked again, a frame having maybe played between); the view's
+   `_getAnimationEditorTestInfo` gives `isActive`, `drawerElement`, `mountedId`, `tabIds` and
+   `_openAnimationEditorTab` opens a tab. `runAnimationEditorAsync` after the material editor's; a
+   config naming the editor without the host fails ("no such view"). The thumbnail needed no mask:
+   recorded, then a run against the baselines passed (WebGPU, the Windows Chrome); axe found no
+   violation in the six new shots (`animationEditor.selector`, `.animEditorClips`, `.animEditorClip`,
+   `.animEditorGraph`, `.animEditorSkeleton`, `.animEditorStage`). The notes: `devTools/verify/`,
+   `debug/`'s Test bridge, the editor's own. `yarn test` passes.
+
+### Phase 1: The create forms
+
+1. **The group and the folder:** `ANIMATION` in `CreateFormGroup` (the Plus menu's order, its label
+   "Animation"); `animations` in `APP_ASSET_FOLDERS` with its note (N10; `layoutRules.test.ts`).
+2. **The forms** (N9) with their sources (`AnimationCreateFormSources`: the animated imports with
+   their folders, bone names and whether they have a rig; the clip sets; the graphs; read from the
+   development data when the dialog opens), `guessBoneRoles(boneNames)` (pure: the UAL library's
+   names, MPFB's, and the common `mixamorig:` / Blender `.L` / `_l` forms; its test: the three
+   committed rigs' roles found from their imports' bones, every role or the list of those it misses
+   written in the test), each form's examples in `devTools/gather/createForms.test.ts`' table
+   (defaults and every starter through the schema and, for a graph, through `compileAnimGraph`).
+   Registered from `_dbg__AnimationDebug.ts` with `tabIds: ['animationControls']`.
+3. **The editor's "New…" buttons** (N9): each opens its form with a preset; `onCreated` puts the new
+   id in the editor's state (the sandbox's setup, the Clip set tab's set, the model's rig is the new
+   file) before the reload is let go, so the reload shows it.
+4. Check in the browser: each form from the Plus menu, the Animation tab and the editor; a rig for
+   `ualMannequin`'s import copy made in a scratch folder matches the committed roles; a new graph and
+   set run in the sandbox on `aekashaMannequin`; the files removed after. Debugger shots updated (the
+   Animation tab's Create button).
+
+### Phase 2: The draft, rigs and clip sets
+
+1. **The document draft** (N1, N2, N3): `_dbg__AssetDraft.ts` (pure: `setDraftValue` at a path,
+   `readDraft`, `pruneAssetDrafts` against the files, `parseAssetDrafts` checking what's read back),
+   `_dbg__AnimationEditorAssetEdits.ts` (`editAsset`, the undo handler: it checks the value at the
+   path is still `next` before writing `prev`, else throws so the pointer stays; an edit of a saved
+   file starts a draft again), the store's `assetDrafts`, the three save sources (the rigs' and
+   graphs' new, the sets' extended: document then metadata), each with its unsaveable reasons and its
+   test over stubs of the dev files (p383's `_dbg__AnimationEditorSave.test.ts` pattern). Every tab
+   that edits shows "(edited)", "Not saveable" with the reason, and "Discard the draft" (one undo
+   entry, the whole draft back).
+2. **The rig on the Skeleton tab:** the selected bone's role (a select of `BONE_ROLES` with the bone
+   holding each; picking one another bone has moves it, said in the field's hint), "Find roles by
+   name" (`guessBoneRoles` over the bones, only the roles without a bone, one entry); Sockets (a
+   list: add at the selected bone, rename, remove; the selected one's bone or role, position, rotation
+   in degrees, scale; the Item at a socket folder following the drafted socket live).
+3. **The clip set tab** (`animEditorClipSet`, N8): the set (the bar's pick, else the sandbox's first),
+   its `importId`, its slots (a kit list with its filter: the slot, its clip or "n variants", badges for
+   the metadata it holds), the selected slot's fields (name; its clip from the model's clips and its
+   fitting libraries; variants added, removed, weighted; remove the slot), "Add the shown clip" (p383's
+   "Add to a clip set" as a draft edit: N3). A slot's clip keeps its metadata when its clip stays the
+   same (the metadata is the clip's, p384 G16). The Clip tab's "Add to a clip set" points here.
+4. Check in the browser: a rig's role and socket edited, undone and redone, saved, the files back;
+   a set's slot added, its clip changed and a variant added while `humanoidLocomotion` runs (the
+   phases kept), saved; a file changed by hand under a draft refused with the reason; no console error.
+
+### Phase 3: The graph in tables and grids
+
+1. **Problems by path and the condition field** (N6, N7): `getAnimGraphProblems`,
+   `AnimConditionError.column` (shipping, the graph's lazy chunk; tests); `_dbg__ConditionField.ts`
+   with its completions (pure part `_dbg__ConditionCompletions.ts`: the token at the caret, the
+   candidates; tests), keyboard (Down opens, Enter or Tab takes, Escape closes) and ARIA checked with
+   the kit's test DOM.
+2. **The Graph data tab** (N8): the graph's name and description; Facts (name, type, default, an
+   enum's names), Vars, sync groups (their markers in order), masks (their names; the weights are
+   section 4's), the drift, the modifiers (a type's own fields; added, removed, reordered), the layers
+   (added, removed, reordered but the base; name, mask, blend, space, weight, weight blend time,
+   reference, entry) and the selected layer's AnimStates (a list: added, duplicated, removed,
+   reordered; the selected one's fields: motion (a slot, a 1D or 2D blend space's axes and points, a
+   Phrase's starts, loop, stops, `stopWhen`, `then`, its switches), speed, start phase, loop,
+   `onEnter`, sync, match, yaw, tilt, height, action, reference, turn), each field shown only where
+   the schema allows it (an additive layer's `turn`, a base layer's `yaw`); renames by N5; the
+   problems listed, each a link to its field. The tab's own modules by part (Facts and Vars, layers,
+   AnimStates, modifiers), each under 800 lines.
+3. **The editable Transition table** (N8): the editor's window over the draft's rows (the
+   definition's, in order; a Phrase's generated rows shown read-only after them), its live columns
+   (Holds, the last fired) mapped by the compiled rows' definition index while the graph runs that
+   draft; a toolbar (Add, Duplicate, Delete, Move up, Move down) and Alt + ArrowUp / ArrowDown on a
+   row; the selected row's fields in the window's pane (from, to, `when` in the condition field,
+   duration, kind, priority, min time, exit phase); a row's problem marked on its `#` cell.
+4. **Bone masks on the bone tree:** the Skeleton tab's Bone mask folder (the sandbox's graph, one of
+   its masks): the selected bone's weight in it (its own entry, or "0.6 from `spine_02`"), "Its
+   children too", by role or by name (its role when it has one), "Remove its entry"; the entries in
+   order (a later one overrides an earlier's subtree: reorder); the skeleton in the mask's colours
+   while the folder is open (p383's `setMaskWeights`), a joint picked on the stage selecting its row.
+5. **Live** (N4): `carryMomentByNames` and its test; the sandbox attaching a compiling draft at the
+   carried moment, the Graph tab saying when the running graph is an older one and why.
+6. Check in the browser: on `humanoidLocomotion` (a copy in a scratch folder, so the toolkit's isn't
+   at risk): a Fact renamed through every condition, a row added with a completed condition, a
+   duration tuned while walking (the walk goes on), a mask's weight painted, an AnimState added and
+   reached; undo and redo of each; the save writes a graph the gather takes; a broken condition keeps
+   the last graph running with its problem marked; no console error.
+
+### Phase 4: The node graph and the machine view
+
+1. **The component** (N12) by the kit's rules (`src/_engine/ui/CLAUDE.md`'s Writing a component):
+   `ui/data/nodeGraph/` (its modules under 800 lines each), on `aekasha/ui`, its tests on the kit's
+   test DOM (each key, the ARIA after each action, no listener left after `cmp.remove()` mid-drag),
+   its box in both component library pages with demos (read-only, editable, live states), its
+   checks (`hub/_assets/ts/_componentChecks.ts`), `COMPONENT_USES`, its section on the UI kit's data
+   page, `yarn verify:ui --only nodeGraph`.
+2. **The machine view:** the Transition table window's Table / Machine switch; a node per AnimState
+   (a Phrase one node, its part named in it), an "Any" node for the any-state rows, an edge per
+   (from, to) pair with its rows' count (selecting it selects its rows in the table); the current
+   AnimState and the active ones' weights, the row firing flashed on its edge, from the running
+   graph; a new edge a new row (duration 0.2, `CROSSFADE`), Delete its rows; positions laid out,
+   a moved node's in `__layout` (N13: the schema key, the production strip and its test).
+3. Check in the browser on the toolkit graph's base layer (35 AnimStates, 172 rows): readable,
+   operable by keyboard alone, live while walking; `yarn verify:ui`.
+
+### Phase 5: Hub and versions
+
+The Animation page's editor section (creating, editing a rig, a clip set and a graph, the condition
+field, the machine view, saving), the debug suite page's Creating assets (the Animation group), the
+UI kit's node graph (Phase 4 brings its section), the nested `CLAUDE.md`s (the editor's file, the
+animation notes' data assets line, `debug/CLAUDE.md`'s create forms, `ui/CLAUDE.md`'s data display),
+the readme's Features (editing the animation data), the root's Commands only if a command changes.
+Versions: engine minor (the `ANIMATION` group, the node graph, the seams); toolkit patch if the
+toolkit graph's file changed (its `__layout`, N13); the project's devTools changes in the
+Project section. Mark done.
+
+## Risks
+
+1. **High: the node graph's size** (Phase 4). A general component with keyboard operation, demos and
+   checks is about the timeline's size (p383 Phase 2). If it grows past a phase, it becomes a plan of
+   its own and this plan's PR opens after Phase 3, which edits everything already (N8: tables first).
+2. **Medium-high: the Graph data tab's breadth.** Every field of `AnimStateDef` and the modifiers,
+   with what the schema allows where. The schema's `satisfies` shapes are the list; a test checks
+   every key of each shape has a field (so a field the schema gains fails until the tab has it).
+3. **Medium: renames** (N5) through conditions and expressions: the tokens' columns make it exact;
+   its test runs every rename on the toolkit graph and compiles the result with the same programs.
+4. **Medium: the moment by names** (N4) across a changed graph: a layer's stack with an AnimState
+   gone, a Phrase's part gone. Falls back to the layer's entry; tested.
+5. **Medium: the scene runner's shots of the editor** (Before Phase 1): GPU thumbnails, the live
+   Graph tab. Held still (the transport paused, the sandbox off) and masked where needed.
+6. **Low: localStorage.** A graph draft is ~100 KB with its base, twice that; the undo entries hold
+   subtrees. Measured in Phase 2's check.
 
 ## Open questions
 
-1. Whether the node graph lays itself out (a layered layout from the table) or keeps hand-placed
-   positions in the JSON's `__saveData`.
-2. Whether conditions are edited as text with validation or as structured pickers (p384's open
-   question 1).
+1. ~~The machine view's node positions.~~ Laid out, hand moves in the JSON's `__layout` (N13).
+2. ~~Conditions as text or as pickers.~~ Text with validation and completions (N6).
+3. ~~Whether `SCENE_ID_LISTS` needs the types.~~ It has `animGraphs` and `clipSets` already; a rig has
+   no scene list (Grounding).
+4. ~~An example scene.~~ None (N14).
+
+## Follow-ups (not here)
+
+- A dev files delete route, for every asset type's file (N11).
+- A transform gizmo for a socket on the stage (Phase 2 edits it by fields).
+- p383's: two models side by side, an onion skin, the dev files' JSON formatting.
