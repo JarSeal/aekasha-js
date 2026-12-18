@@ -50,6 +50,10 @@ describe('JSON values and paths', () => {
     expect(() => writeJsonPath(json, ['list', 3], 4)).toThrow(/edited whole/);
     expect(() => writeJsonPath(json, ['list', 0], undefined)).toThrow(/edited whole/);
     expect(writeJsonPath(json, ['list'], [1, 3])).toEqual({ list: [1, 3] });
+    // A key taken out of an item is no removal of the item (a field back at its default)
+    const rows = { rows: [{ a: 1, b: 2 }] };
+    expect(writeJsonPath(rows, ['rows', 0, 'b'], undefined)).toEqual({ rows: [{ a: 1 }] });
+    expect(rows.rows[0]).toEqual({ a: 1, b: 2 });
     expect(() => writeJsonPath(json, ['gone', 'a'], 1)).toThrow(/no object/);
   });
 });

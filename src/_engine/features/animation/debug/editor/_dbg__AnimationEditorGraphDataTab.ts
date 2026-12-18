@@ -3,7 +3,8 @@
  * The animation editor's Graph data tab (`animEditorGraphData`, after Graph): an animation graph's
  * document edited in its draft (`editAsset`, one undo entry an edit, a drag one). The graph is the
  * tab's pick, else the sandbox's ("Follow"); its draft's rows; its problems (the compile's, by
- * path), each a link to its field; then its parts: the name, description, Facts, Vars, sync
+ * path), each a link to its field (a row's: the Transition table window's,
+ * `_dbg__AnimationEditorTableWindow.ts`); then its parts: the name, description, Facts, Vars, sync
  * groups, masks and drift (`_dbg__GraphDataValueItems.ts`), the layers
  * (`_dbg__GraphDataLayerItems.ts`), the selected layer's AnimStates
  * (`_dbg__GraphDataStateItems.ts`, its motions `_dbg__GraphDataMotionItems.ts`) and the pose
@@ -17,6 +18,7 @@ import { getNoteItem } from '../../../../debug/_dbg__DebugWindowGrid';
 import { CMP } from '../../../../ui/core/CMP';
 import { createList } from '../../../../ui/data/List';
 import { revealFormChild } from '../../../../ui/forms/Field';
+import { getFirstFocusable } from '../../../../ui/overlays/FocusTrap';
 import {
   formatAnimGraphPath,
   getAnimGraphProblems,
@@ -40,6 +42,7 @@ import { getGraphModifierItems, getModifierShape } from './_dbg__GraphDataModifi
 import { getGraphStateItems, getStateShape } from './_dbg__GraphDataStateItems';
 import { getGraphValueItems } from './_dbg__GraphDataValueItems';
 import { getEditRoot, type GraphDoc } from './_dbg__GraphEdit';
+import { formatRowSelection, getRowAtPath, TRANSITION_SELECTION } from './_dbg__TransitionRows';
 import styles from './AnimationEditor.module.scss';
 
 export const ANIMATION_EDITOR_GRAPH_DATA_TAB_ID = 'animEditorGraphData';
@@ -60,6 +63,9 @@ export type AnimationEditorGraphDataCtx = {
   refresh: () => void;
   /** Builds the drawer's tabs again */
   rebuild: () => void;
+  /** Opens the Transition table window at a path's layer and row, its field focused (its
+   * selections made first); without it a row's problem goes to its layer's row count */
+  showTableRow?: (path: AnimGraphPath) => void;
 };
 
 /** The graph the tab edits: its pick when the data has it, else the one it follows. */
@@ -88,7 +94,7 @@ export const getGraphDataProblems = (
 
 /**
  * What a problem's link selects for its path to be shown: the Fact, Var, sync group or mask, the
- * layer, AnimState, Phrase part, blend space point or modifier it's in.
+ * layer, AnimState, Phrase part, blend space point, modifier or Transition table row it's in.
  */
 export const getPathSelections = (doc: GraphDoc, path: AnimGraphPath) => {
   const selected: Record<string, string> = {};
@@ -106,6 +112,8 @@ export const getPathSelections = (doc: GraphDoc, path: AnimGraphPath) => {
     const stateIndex = path[2] === 'states' ? path[3] : undefined;
     const state = typeof stateIndex === 'number' ? layer?.states[stateIndex] : undefined;
     if (state) selected.states = state.name;
+    const row = getRowAtPath(path);
+    if (row && layer) selected[TRANSITION_SELECTION] = formatRowSelection(layer.name, row.row);
     for (let i = 4; i < path.length - 1; i++) {
       const index = path[i + 1];
       if (typeof index !== 'number') continue;
@@ -138,6 +146,17 @@ export const findPathElement = (root: ParentNode, path: AnimGraphPath): HTMLElem
     }
   }
   return best;
+};
+
+/**
+ * Focuses a field or list found by `findPathElement`: its folder opened, then its first rendered
+ * focusable element (a field's hidden reset button, before its control, is no stop), else itself.
+ */
+export const focusPathField = (elem: HTMLElement) => {
+  revealFormChild(elem);
+  const target = getFirstFocusable(elem) ?? elem;
+  target.focus();
+  target.scrollIntoView?.({ block: 'nearest' });
 };
 
 /** What decides which fields the tab builds: the graph, its selections' shapes */
@@ -206,6 +225,7 @@ export const createGraphDataHost = (ctx: AnimationEditorGraphDataCtx): GraphData
       });
     },
     notify: (message, isError) => ctx.notify(message, isError),
+    showTableRow: ctx.showTableRow,
   };
 };
 
@@ -253,13 +273,13 @@ const goToProblem = (
   Object.assign(ctx.getState().selected, getPathSelections(doc, problem.path));
   ctx.persist();
   ctx.rebuild();
+  // A row's: the Transition table window's
+  if (getRowAtPath(problem.path) && ctx.showTableRow) {
+    ctx.showTableRow(problem.path);
+    return;
+  }
   const elem = findPathElement(root.ownerDocument, problem.path);
-  if (!elem) return;
-  revealFormChild(elem);
-  const target =
-    elem.querySelector<HTMLElement>('input, textarea, select, button, [tabindex]') ?? elem;
-  target.focus();
-  target.scrollIntoView?.({ block: 'nearest' });
+  if (elem) focusPathField(elem);
 };
 
 /** The problems folder: a list, each row a link to its field */

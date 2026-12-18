@@ -558,6 +558,52 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    draft; a toolbar (Add, Duplicate, Delete, Move up, Move down) and Alt + ArrowUp / ArrowDown on a
    row; the selected row's fields in the window's pane (from, to, `when` in the condition field,
    duration, kind, priority, min time, exit phase); a row's problem marked on its `#` cell.
+   *Done, and where it differs:* **A module of its own, not an edit mode of the entity windows'
+   content:** `editor/_dbg__AnimationEditorTableWindow.ts` (the window moved out of
+   `_dbg__AnimationEditorGraphState.ts`, which only opens it; pure in `_dbg__TransitionRows.ts`), on
+   the entity windows' **row type and columns**, which `../_dbg__AnimGraphTableWindow.ts` now shares
+   (`TransitionTableRow` with plain figures in place of the compiled row,
+   `getTransitionTableColumns({ getState, getProblemCount? })`; the entity windows unchanged). **The
+   graph shown is the Graph data tab's** (its pick, else the sandbox's), not the running one, and
+   **its layer is the Graph data tab's selected layer** (the window's switch writes it, the tab
+   follows), so the window, the tab and a problem's link agree. **Live** by the definition's
+   identity: the sandbox attaches the draft overlay's entry, so `graph.graph.def ===
+   getData().animGraphs[id]` is "runs this draft" and its compiled indices are the definition's;
+   otherwise a line says why not (any edit, until section 5). The generated rows are the draft's
+   compiled layer's while it compiles (none while it doesn't). **Add** puts the new row after the
+   selected one, from its AnimState (else the entry) to another, 0.2 s, **`when: 'false'`** so it
+   doesn't fire before it's given its condition. **Exit phase 0 is none** (its field's default: the
+   compile reads 0 and absent alike). A row's problems: `danger` on its `#` cell with "n problems"
+   in visually hidden text after the index, and listed under its fields. **The selection** is the
+   Graph data tab's `selected.transitions` (`base:3`: a layer's name and an index), which
+   `getPathSelections` sets for a row's path; **the link** opens the window at the row with the
+   problem's field focused (`showEditorGraphTableRow`), and a layer's fields got "Edit its rows…"
+   beside the row count. The window's host is the tab's, wrapped to read the table again right
+   after each edit (else a field's edit showed in the table at the next 100 ms read). Its default
+   size is 920 × 360 (the table and a pane of 24 base units). **Fixed, from Phase 2:**
+   `writeJsonPath` refused `undefined` anywhere under an array item, not only for the item itself,
+   so every key taken out inside a layer, AnimState, modifier or row (a field set back to its
+   default, the last row deleted) was refused with "0 isn't an item to replace" since section 2
+   (its test only took a Fact's default out); and the Graph data tab's link focused a field's first
+   `input, …, button` in document order, the hidden reset button before the control, so the focus
+   fell to the page (`focusPathField`, on the kit's `getFirstFocusable`, for both). Tests:
+   `_dbg__TransitionRows.test.ts`, `_dbg__AnimationEditorTableWindow.test.ts` (13: the rows and the
+   generated ones, the switch, each tool and its undo entry, Alt + arrows with the focus, every
+   field and a default left out, a problem's cell and pane, live on the test character and not
+   after an edit, an undo at the next read, no timer or listener left, the Graph data tab's link
+   and the window opened at the row), `_dbg__AssetDraft.test.ts`' key under an item. Checked in the
+   browser (`.cache/look/p387p3s3.mts`, WebGPU in the Windows Chrome, 32 checks): on
+   `aekashaMannequin` running `humanoidLocomotion`, the window from the Graph tab shows the base
+   layer's 172 rows and the Phrases' 32 (204), live (Holds on the 19 rows `idle` tries); idle's
+   first row picked, its duration typed (0.2 → 0.3, its cell at once, "Not live"); Add, Alt +
+   ArrowDown (the focus with it) and Delete, each undone; `&& sped > 1` typed into its When: its
+   `#` cell `danger`, the pane's problem, the Graph data tab's Problems link back to the row with
+   When focused; the switch to `upper` (the tab's layer too); all undone, no draft, no console
+   error. The `debugger` run's `animationEditor.animEditorGraphData` shot changed as expected (the
+   row count's hint, "Edit its rows…"), recorded with `--update`; its `stats.panels` (the live
+   line) and `drawer.deviceCapabilitiesControls` (the CPU benchmark's measured level) differed by
+   0.56 % and 0.11 %, this machine's noise. Notes: the editor's (The Transition table window, The Graph data tab's link and its
+   layers' button), the animation notes' Transition table window (the shared rows and columns).
 4. **Bone masks on the bone tree:** the Skeleton tab's Bone mask folder (the sandbox's graph, one of
    its masks): the selected bone's weight in it (its own entry, or "0.6 from `spine_02`"), "Its
    children too", by role or by name (its role when it has one), "Remove its entry"; the entries in

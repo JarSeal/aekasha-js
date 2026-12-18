@@ -80,7 +80,8 @@ export const writeJsonPath = (json: unknown, path: JsonPath, value: unknown): un
   if (!path.length) return value;
   const [key, ...rest] = path;
   if (Array.isArray(json) && typeof key === 'number') {
-    if (key < 0 || key >= json.length || value === undefined) {
+    // An item is only replaced: undefined is a key taken out of it, never the item
+    if (key < 0 || key >= json.length || (!rest.length && value === undefined)) {
       throw new Error(
         `${key} isn't an item to replace (an array is edited whole to add or remove)`
       );

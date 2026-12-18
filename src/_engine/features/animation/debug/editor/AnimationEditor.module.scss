@@ -469,3 +469,57 @@
     color: var(--aek-surface);
   }
 }
+
+// p387 Phase 3: the editor's Transition table window (`_dbg__AnimationEditorTableWindow.ts`): the
+// layer's switch, the rows' toolbar and the live line over the table, the selected row's fields
+// beside it, each scrolling on its own
+.graphTable {
+  height: 100%;
+  min-height: 0;
+}
+
+.graphTableHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--aek-space-2) var(--aek-space-3);
+  padding-inline: var(--aek-space-2);
+}
+
+.graphTableLayers:empty {
+  display: none;
+}
+
+.graphTableStatus {
+  margin: 0;
+  color: var(--aek-text-muted);
+  font-size: var(--aek-font-size-sm);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.graphTableBody {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--aek-space-2);
+  min-height: 0;
+}
+
+.graphTableRows {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+}
+
+// Wide enough for a condition's field (it scrolls in it past that)
+.graphTablePane {
+  flex: 0 0 calc(var(--aek-base) * 24);
+  min-width: 0;
+  overflow: auto;
+}
+
+.graphTableTools {
+  display: flex;
+}

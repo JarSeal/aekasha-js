@@ -12,7 +12,7 @@ import type { DebuggerPaneItem } from '../../../../debug/DebuggerGUI';
 import { CMP } from '../../../../ui/core/CMP';
 import { createList } from '../../../../ui/data/List';
 import { createListReorder } from '../../../../ui/data/Reorder';
-import { formatAnimGraphPath } from '../../graph/AnimGraphCompile';
+import { formatAnimGraphPath, type AnimGraphPath } from '../../graph/AnimGraphCompile';
 import { isSameJson, readJsonPath, type Json, type JsonPath } from './_dbg__AssetDraft';
 import type { ConditionContext, ConditionMode } from './_dbg__ConditionCompletions';
 import { createConditionField } from './_dbg__ConditionField';
@@ -35,6 +35,8 @@ export type GraphDataHost = {
   select: (list: string, key: string | null) => void;
   /** Tells the user: an edit refused */
   notify: (message: string, isError: boolean) => void;
+  /** Opens the Transition table window at a path's layer (and row), when the editor has it */
+  showTableRow?: (path: AnimGraphPath) => void;
 };
 
 /** The attribute a field or list's element carries: the path a problem names */

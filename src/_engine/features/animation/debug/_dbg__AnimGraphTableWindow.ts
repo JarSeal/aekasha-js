@@ -4,8 +4,10 @@
 // Duration, Priority, Min time and Exit phase; the rows the current AnimState tries (its own and
 // the any-state ones) plain with whether each would fire now (Holds), the others muted; the row
 // that fired last highlighted, flashing when another fires. One per instance, opened from its
-// Animation section, closed on a scene change; refreshed every REFRESH_MS. The animation editor has
-// one of its own, of the graph its sandbox runs (p383). Editing is p387's.
+// Animation section, closed on a scene change; refreshed every REFRESH_MS. Its rows and columns are
+// the animation editor's editable table's too (`editor/_dbg__AnimationEditorTableWindow.ts`, p387
+// Phase 3 section 3), whose rows are a graph's draft and whose live state shows while the sandbox
+// runs that draft.
 import { getECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { createEmptyState } from '../../../ui/components/EmptyState';
@@ -41,18 +43,24 @@ const REFRESH_MS = 100;
 const KIND_NAMES = Object.keys(ANIM_TRANSITION_KIND) as (keyof typeof ANIM_TRANSITION_KIND)[];
 
 /**
- * A row of the table: a compiled row with its texts (made once per layer).
+ * A row of the table, its figures as the compile has them (made once per layer, or per document).
  * @internal
  */
 export type TransitionTableRow = {
   readonly key: string;
-  readonly row: CompiledAnimTransition;
+  /** Its index: the table's order, then a Phrase's rows after the table's */
+  readonly index: number;
   /** A Phrase's own row (numbered after the table's) */
   readonly isGenerated: boolean;
   readonly from: string;
   readonly to: string;
   readonly when: string;
   readonly kind: string;
+  readonly duration: number;
+  readonly priority: number;
+  readonly minTimeInState: number;
+  /** -1 for none */
+  readonly exitPhase: number;
 };
 
 /** Where a row goes: an AnimState, or a Phrase's choice (named by the Phrase) */
@@ -85,12 +93,16 @@ export const getTransitionTableRows = (
             : layer.states[row.from].name;
       return {
         key: String(row.index),
-        row,
+        index: row.index,
         isGenerated,
         from,
         to: formatTarget(layer, row),
         when: row.condition?.source ?? '—',
         kind: KIND_NAMES[row.kind],
+        duration: row.duration,
+        priority: row.priority,
+        minTimeInState: row.minTimeInState,
+        exitPhase: row.exitPhase,
       };
     });
 };
@@ -164,18 +176,60 @@ type TableWindow = {
   shownLastRow: number;
 };
 
-/** A row's cells: `muted` for one its current AnimState doesn't try */
-const toneOf = (win: TableWindow, row: TransitionTableRow): TableTone | null =>
-  win.state.tried.has(row.row.index) ? null : 'muted';
+/**
+ * What the columns read besides a row: the layer's live state (null: not live, no row muted or
+ * tried), and the problems of a row (the editor's: its `#` cell marked `danger`, the count said
+ * after its number).
+ * @internal
+ */
+export type TransitionTableView = {
+  getState: () => TransitionTableState | null;
+  getProblemCount?: (row: TransitionTableRow) => number;
+};
 
-const getColumns = (win: TableWindow): TableColumn<TransitionTableRow>[] => {
-  const tone = (row: TransitionTableRow) => toneOf(win, row);
-  // The last fired row: `info` on its index alone (a tone marks each cell it's on)
-  const indexTone = (row: TransitionTableRow) =>
-    row.row.index === win.state.lastRow ? 'info' : toneOf(win, row);
+/**
+ * The table's columns: `#`, From, To, When, Kind, Duration, Priority, Min time, Exit phase and
+ * Holds; a row the current AnimState doesn't try `muted`, the last fired `info` on its `#` cell.
+ * @internal
+ */
+export const getTransitionTableColumns = (
+  view: TransitionTableView
+): TableColumn<TransitionTableRow>[] => {
+  // A row the current AnimState doesn't try: muted
+  const tone = (row: TransitionTableRow): TableTone | null => {
+    const state = view.getState();
+    return !state || state.tried.has(row.index) ? null : 'muted';
+  };
+  // A problem, else the last fired row: on its index alone (a tone marks each cell it's on)
+  const indexTone = (row: TransitionTableRow): TableTone | null => {
+    if (view.getProblemCount?.(row)) return 'danger';
+    return row.index === view.getState()?.lastRow ? 'info' : tone(row);
+  };
   const seconds = (value: number) => (value > 0 ? `${value} s` : '—');
+  const { getProblemCount } = view;
   return [
-    { key: 'index', label: '#', value: (r) => r.row.index, align: 'end', tone: indexTone },
+    {
+      key: 'index',
+      label: '#',
+      value: (r) => r.index,
+      align: 'end',
+      tone: indexTone,
+      // The mark's meaning in words (never the colour alone)
+      ...(getProblemCount && {
+        cell: (r: TransitionTableRow) => {
+          const count = getProblemCount(r);
+          const cell = CMP({ tag: 'span', text: String(r.index) });
+          if (count) {
+            const text = `, ${count} problem${count === 1 ? '' : 's'}`;
+            cell.add(CMP({ tag: 'span', class: 'aekVisuallyHidden', text }));
+          }
+          return cell;
+        },
+      }),
+      headerTooltip: getProblemCount
+        ? 'The row’s index; marked × when it has a problem, i when it fired last'
+        : 'The row’s index; marked i when it fired last',
+    },
     {
       key: 'from',
       label: 'From',
@@ -186,26 +240,26 @@ const getColumns = (win: TableWindow): TableColumn<TransitionTableRow>[] => {
     { key: 'to', label: 'To', value: (r) => r.to, tone },
     { key: 'when', label: 'When', value: (r) => r.when, tone },
     { key: 'kind', label: 'Kind', value: (r) => r.kind, tone },
-    { key: 'duration', label: 'Duration', value: (r) => `${r.row.duration} s`, align: 'end', tone },
-    { key: 'priority', label: 'Priority', value: (r) => r.row.priority, align: 'end', tone },
+    { key: 'duration', label: 'Duration', value: (r) => `${r.duration} s`, align: 'end', tone },
+    { key: 'priority', label: 'Priority', value: (r) => r.priority, align: 'end', tone },
     {
       key: 'minTime',
       label: 'Min time',
-      value: (r) => seconds(r.row.minTimeInState),
+      value: (r) => seconds(r.minTimeInState),
       align: 'end',
       tone,
     },
     {
       key: 'exitPhase',
       label: 'Exit phase',
-      value: (r) => (r.row.exitPhase >= 0 ? r.row.exitPhase : '—'),
+      value: (r) => (r.exitPhase >= 0 ? r.exitPhase : '—'),
       align: 'end',
       tone,
     },
     {
       key: 'holds',
       label: 'Holds',
-      value: (r) => win.state.holds.get(r.row.index) ?? '—',
+      value: (r) => view.getState()?.holds.get(r.index) ?? '—',
       headerTooltip:
         'Whether a row the current AnimState tries would fire now (the first that does)',
       tone,
@@ -230,13 +284,18 @@ const buildTable = (win: TableWindow) => {
   win.shownLastRow = win.state.lastRow;
   win.table = createTable({
     caption: `Transition table: ${layer.name}`,
-    columns: getColumns(win),
+    columns: getTransitionTableColumns({ getState: () => win.state }),
     rows,
     getKey: (row) => row.key,
     sticky: { header: true },
     empty: 'The layer has no rows.',
-    // p387 edits a row: meanwhile its compiled form in the console
-    onRowActivate: (row) => llog(`[Animation] Transition row ${row.key}:`, row.row),
+    // Read-only here (the animation editor's table edits a project graph's rows): its compiled
+    // form in the console
+    onRowActivate: (row) =>
+      llog(
+        `[Animation] Transition row ${row.key}:`,
+        layer.rows.flat().find(({ index }) => index === row.index)
+      ),
     class: styles.table,
   });
   win.body.add(win.table.cmp);

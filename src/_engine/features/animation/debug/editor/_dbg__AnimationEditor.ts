@@ -75,11 +75,13 @@ import {
   type ShownModel,
 } from './_dbg__AnimationEditorPreview';
 import { createEditorRootMotion, type EditorRootMotion } from './_dbg__AnimationEditorRootMotion';
+import type { AnimationEditorGraphDataCtx } from './_dbg__AnimationEditorGraphDataTab';
+import type { SandboxInstance } from './_dbg__AnimationEditorGraphState';
 import {
   closeEditorGraphTable,
   registerEditorGraphTable,
-  type SandboxInstance,
-} from './_dbg__AnimationEditorGraphState';
+  showEditorGraphTableRow,
+} from './_dbg__AnimationEditorTableWindow';
 import { findItemSocket, getPreviewItem } from './_dbg__AnimationEditorSocketItem';
 import { getManifestBones } from '../_dbg__GuessBoneRoles';
 import { getMomentControls, getMomentFacts, type InstanceGraph } from './_dbg__InstanceMoment';
@@ -794,16 +796,7 @@ const getDrawerTabs = () =>
         addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
       refresh: () => ui?.drawer.refresh(),
     },
-    graphData: {
-      getData,
-      getState: () => state.graphDataTab,
-      persist,
-      getFollowedGraphId: () => sandbox.getSetup()?.graph ?? null,
-      notify: (message, isError) =>
-        addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
-      refresh: () => ui?.drawer.refresh(),
-      rebuild: () => ui?.drawer.rebuild(),
-    },
+    graphData: graphDataCtx,
     graph: {
       sandbox,
       getData,
@@ -1195,6 +1188,19 @@ const readState = () => {
   return saved;
 };
 
+/** The Graph data tab's context, its Transition table window's too */
+const graphDataCtx: AnimationEditorGraphDataCtx = {
+  getData,
+  getState: () => state.graphDataTab,
+  persist,
+  getFollowedGraphId: () => sandbox.getSetup()?.graph ?? null,
+  notify: (message, isError) =>
+    addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
+  refresh: () => ui?.drawer.refresh(),
+  rebuild: () => ui?.drawer.rebuild(),
+  showTableRow: showEditorGraphTableRow,
+};
+
 /** Registers the animation editor's view (once). */
 export const _registerAnimationEditorView = () => {
   state = readState();
@@ -1225,7 +1231,7 @@ export const _registerAnimationEditorView = () => {
     getFileData,
   });
   setTurntable(state.turntable);
-  registerEditorGraphTable(getGraphInstance);
+  registerEditorGraphTable({ graphData: graphDataCtx, getInstance: getGraphInstance });
   registerIcon(ICON_ID, ICON);
   registerView({
     id: ANIMATION_EDITOR_VIEW_ID,

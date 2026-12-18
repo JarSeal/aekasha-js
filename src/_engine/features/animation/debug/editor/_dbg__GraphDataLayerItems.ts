@@ -4,7 +4,8 @@
  * reordered but the base, which stays first) and the selected layer's fields, each only where the
  * schema allows it (no mask nor blend on the base; a reference on an additive one): its name (a
  * rename through the modifiers naming it), mask, blend, space, weight (a value), its weight's blend
- * time, reference, entry; its AnimStates are the next folder's, its rows the Transition table's.
+ * time, reference, entry; its AnimStates are the next folder's, its rows the Transition table
+ * window's ("Edit its rows…").
  * The selected layer (`getSelectedLayer`) is the base without a pick.
  */
 import type { DebuggerPaneItem } from '../../../../debug/DebuggerGUI';
@@ -225,7 +226,7 @@ const getLayerItems = (host: GraphDataHost): DebuggerPaneItem[] => {
     },
     {
       label: LAYER_LABELS.transitions,
-      hint: 'Its rows: the Graph tab’s Transition table…',
+      hint: 'Its rows, edited in the Transition table window',
       readonly: true,
       interval: 'refresh',
       attr: { [GRAPH_PATH_ATTR]: `layers[${found.index}].transitions` },
@@ -234,6 +235,15 @@ const getLayerItems = (host: GraphDataHost): DebuggerPaneItem[] => {
         return `${count} row${count === 1 ? '' : 's'}`;
       },
     },
+    ...(host.showTableRow
+      ? [
+          {
+            type: 'button' as const,
+            title: 'Edit its rows…',
+            onClick: () => host.showTableRow?.(['layers', found.index, 'transitions']),
+          },
+        ]
+      : []),
   ];
 };
 
