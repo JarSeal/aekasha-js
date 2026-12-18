@@ -49,6 +49,12 @@ import { createScatterCreateForm } from '../../src/_engine/features/instancing/d
 import { createTerrainBlockCreateForm } from '../../src/_engine/features/terrain/debug/_dbg__TerrainBlockCreateForm';
 import { createCharacterCreateForm } from '../../src/_engine/features/character/debug/_dbg__CharacterCreateForm';
 import { sceneCreateForm } from '../../src/_engine/kernel/scene/debug/_dbg__SceneCreateForm';
+import type { AnimationCreateFormSources } from '../../src/_engine/features/animation/debug/_dbg__AnimationCreateSources';
+import { createRigCreateForm } from '../../src/_engine/features/animation/debug/_dbg__RigCreateForm';
+import { createClipSetCreateForm } from '../../src/_engine/features/animation/debug/_dbg__ClipSetCreateForm';
+import { createAnimGraphCreateForm } from '../../src/_engine/features/animation/debug/_dbg__AnimGraphCreateForm';
+import { compileAnimGraph } from '../../src/_engine/features/animation/graph/AnimGraphCompile';
+import type { AnimGraphDef } from '../../src/_engine/features/animation/graph/AnimGraphTypes';
 import { SCENE_ID_LISTS } from '../../src/_engine/debug/create/_dbg__AddToScene';
 import { checkTemplateWrite } from '../devFiles/templates';
 import { getCreatedFileLayoutError } from '../layout/layoutRules';
@@ -66,6 +72,59 @@ type CreateExample = { name: string; id?: string; folder?: string; values: Creat
 
 /** A descriptor module and its examples */
 type CreateFormCase = { file: string; def: CreateFormDef; examples: CreateExample[] };
+
+// p387 N9
+/** A toolkit JSON as the development data has it: its id and source path beside its keys */
+const readAnimationJson = (sourcePath: string) => ({
+  ...(JSON.parse(fs.readFileSync(path.join(ROOT, sourcePath), 'utf8')) as Record<string, unknown>),
+  __sourcePath: sourcePath,
+});
+
+/** The animation forms' sources: a model without a rig, one with one, a clip library, and the
+ * toolkit's locomotion graph and clip set to copy */
+const ANIMATION_SOURCES: AnimationCreateFormSources = {
+  getImports: () => [
+    {
+      id: 'indexHero',
+      name: 'Index hero',
+      folder: 'src/toolkit/models/characters/indexHero/',
+      bones: [
+        { name: 'root', depth: 0 },
+        { name: 'pelvis', depth: 1 },
+        { name: 'spine_01', depth: 2 },
+        { name: 'thigh_l', depth: 2 },
+      ],
+      clips: ['Idle_Loop', 'Walk_Loop', 'Walk-Loop', '1H_Idle'],
+      rigId: null,
+    },
+    {
+      id: 'indexRigged',
+      name: 'indexRigged',
+      folder: 'src/app/importedAssets/',
+      bones: [{ name: 'root', depth: 0 }],
+      clips: [],
+      rigId: 'indexRigged',
+    },
+    {
+      id: 'indexLibrary',
+      name: 'indexLibrary',
+      folder: 'src/toolkit/animations/indexLibrary/',
+      bones: [{ name: 'pelvis', depth: 0 }],
+      clips: ['Idle_Loop', 'Jog_Fwd_Loop'],
+      rigId: null,
+    },
+  ],
+  getClipSets: () => ({
+    humanoidPistol: readAnimationJson(
+      'src/toolkit/animations/humanoidLocomotion/humanoidPistol.clipSet.json'
+    ),
+  }),
+  getGraphs: () => ({
+    humanoidLocomotion: readAnimationJson(
+      'src/toolkit/animations/humanoidLocomotion/humanoidLocomotion.animGraph.json'
+    ),
+  }),
+};
 
 /**
  * Every create form's descriptor module (`_dbg__<Type>CreateForm.ts`, anywhere under `src/`),
@@ -783,6 +842,55 @@ const CREATE_FORMS: CreateFormCase[] = [
       },
     ],
   },
+  // p387 N9
+  {
+    file: 'src/_engine/features/animation/debug/_dbg__RigCreateForm.ts',
+    def: createRigCreateForm(ANIMATION_SOURCES) as CreateFormDef,
+    examples: [
+      { name: 'a model’s roles by its bones’ names, beside it', id: 'indexHero', values: {} },
+      {
+        name: 'a library’s, no roles found, in the app’s imports folder',
+        id: 'indexLibraryRig',
+        folder: 'src/app/importedAssets/',
+        values: { importedAsset: 'indexLibrary', findRoles: false },
+      },
+    ],
+  },
+  {
+    file: 'src/_engine/features/animation/debug/_dbg__ClipSetCreateForm.ts',
+    def: createClipSetCreateForm(ANIMATION_SOURCES) as CreateFormDef,
+    examples: [
+      {
+        name: 'every clip of a model, named, in the app’s animations folder',
+        id: 'heroClips',
+        folder: 'src/app/animations/',
+        values: { name: 'Hero', importId: 'indexHero', starter: 'EVERY_CLIP' },
+      },
+      {
+        name: 'empty, of a library, in the toolkit',
+        id: 'libraryClips',
+        folder: 'src/toolkit/animations/libraryClips/',
+        values: { importId: 'indexLibrary' },
+      },
+      { name: 'a copy of a set', values: { starter: 'COPY', copyOf: 'humanoidPistol' } },
+    ],
+  },
+  {
+    file: 'src/_engine/features/animation/debug/_dbg__AnimGraphCreateForm.ts',
+    def: createAnimGraphCreateForm(ANIMATION_SOURCES) as CreateFormDef,
+    examples: [
+      {
+        name: 'idle and move, named and described',
+        id: 'heroGraph',
+        folder: 'src/app/animations/',
+        values: { name: 'Hero', description: 'Stands and walks.', starter: 'IDLE_AND_MOVE' },
+      },
+      {
+        name: 'a copy of the toolkit’s locomotion graph',
+        values: { starter: 'COPY', copyOf: 'humanoidLocomotion' },
+      },
+    ],
+  },
 ];
 
 /** The scene the forms are created in, as its JSON is before "Add to scene" */
@@ -1415,5 +1523,85 @@ describe('“Add to scene”’s lists', () => {
         list
       ).toEqual([]);
     }
+  });
+});
+
+// p387 N9
+describe('the animation forms’ writes', () => {
+  const ctx = (id: string, folder = 'src/app/animations/') => ({
+    sceneId: SCENE_ID,
+    sceneFolder: SCENE_FOLDER,
+    index: INDEX,
+    folder,
+    id,
+  });
+  const rigForm = createRigCreateForm(ANIMATION_SOURCES);
+  const setForm = createClipSetCreateForm(ANIMATION_SOURCES);
+  const graphForm = createAnimGraphCreateForm(ANIMATION_SOURCES);
+  /** The JSON the dialog writes, without the `$schema` it adds */
+  const writeJson = (def: CreateFileFormDef, values: CreateValues, id = 'made') => {
+    const [write] = buildCreateWrites(def, getCreateInitialValues(def, values), ctx(id));
+    const { $schema: _schema, ...json } = (write as { json: Record<string, unknown> }).json;
+    return json;
+  };
+
+  it('compiles every graph starter, a copy of the toolkit graph too', () => {
+    for (const values of [
+      { starter: 'MINIMAL' },
+      { starter: 'IDLE_AND_MOVE' },
+      { starter: 'COPY', copyOf: 'humanoidLocomotion' },
+    ]) {
+      const json = writeJson(graphForm as CreateFileFormDef, values);
+      expect(() => compileAnimGraph(json as unknown as AnimGraphDef)).not.toThrow();
+    }
+  });
+
+  it('copies a graph or a set without its id, name, description and source path', () => {
+    const graph = writeJson(graphForm as CreateFileFormDef, {
+      starter: 'COPY',
+      copyOf: 'humanoidLocomotion',
+      name: 'Mine',
+    });
+    expect(graph).toMatchObject({ id: 'made', name: 'Mine' });
+    expect(graph).not.toHaveProperty('description');
+    expect(graph).not.toHaveProperty('__sourcePath');
+    expect((graph.layers as unknown[]).length).toBe(8);
+    const set = writeJson(setForm as CreateFileFormDef, {
+      starter: 'COPY',
+      copyOf: 'humanoidPistol',
+    });
+    expect(Object.keys(set)).toEqual(['id', 'importId', 'clips']);
+  });
+
+  it('names a slot per clip in camel case, a letter first, a number after a name given twice', () => {
+    const set = writeJson(setForm as CreateFileFormDef, {
+      importId: 'indexHero',
+      starter: 'EVERY_CLIP',
+    });
+    expect(set).toEqual({
+      id: 'made',
+      importId: 'indexHero',
+      clips: {
+        idleLoop: 'Idle_Loop',
+        walkLoop: 'Walk_Loop',
+        walkLoop2: 'Walk-Loop',
+        clip1HIdle: '1H_Idle',
+      },
+    });
+    const starter = setForm.fields.find((field) => field.key === 'starter')!;
+    expect(starter.validate?.('EVERY_CLIP', { importId: '' })).toMatch(/pick the import/);
+  });
+
+  it('offers a rig for the imports with a skin and no rig, beside the first, its roles found', () => {
+    const imports = rigForm.fields[0];
+    const options = typeof imports.options === 'function' ? imports.options() : imports.options;
+    expect(options?.map(({ value }) => value)).toEqual(['indexHero', 'indexLibrary']);
+    expect(rigForm.defaultFolder(ctx(''))).toBe('src/toolkit/models/characters/indexHero/');
+    expect(imports.validate?.('indexRigged', {})).toBe('“indexRigged” has a rig: indexRigged');
+    expect(writeJson(rigForm as CreateFileFormDef, {}, 'indexHero')).toEqual({
+      id: 'indexHero',
+      importedAsset: 'indexHero',
+      roles: { ROOT: 'root', HIPS: 'pelvis', SPINE_1: 'spine_01', LEFT_UPPER_LEG: 'thigh_l' },
+    });
   });
 });

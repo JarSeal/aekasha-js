@@ -28,6 +28,7 @@ import { METADATA_KINDS, type MetadataKind } from './_dbg__ClipDraft';
 import { formatNotifyLabel } from './_dbg__ClipMetadata';
 import { parseNotifyLabel } from './_dbg__ClipMetadataEdit';
 import { DEFAULT_FRAME_RATE } from './_dbg__Transport';
+import { toSlotName } from '../_dbg__ClipSetCreateForm';
 
 export const ANIMATION_EDITOR_CLIP_TAB_ID = 'animEditorClip';
 const UI_LS_KEY = 'AEK_debugAnimEditorTabsUI';
@@ -360,16 +361,6 @@ const getAddItems = (ctx: AnimationEditorClipCtx): DebuggerPaneItem[] => {
       },
     },
   ];
-};
-
-/** A clip's name as a slot's (`Walk_Fwd_Loop` → `walkFwdLoop`) */
-const toSlotName = (name: string | undefined) => {
-  const words = (name ?? '').split(/[^A-Za-z0-9]+/).filter(Boolean);
-  return words
-    .map((word, i) =>
-      i ? word[0].toUpperCase() + word.slice(1) : word[0].toLowerCase() + word.slice(1)
-    )
-    .join('');
 };
 
 /** Why "Find the plants" can't run, null when it can */

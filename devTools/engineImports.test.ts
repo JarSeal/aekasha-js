@@ -124,6 +124,23 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'the character’s create form, which the create forms’ test runs against the character schema (p846 D4); it imports types and the dialog’s JSON params helpers (`_dbg__CreateFiles.ts`)',
   },
+  'src/_engine/features/animation/debug/_dbg__AnimationCreateSources.ts': {
+    isTypeOnly: true,
+    reason:
+      'the animation create forms’ sources’ type (p387 N9), which the create forms’ test fills with imports of its own and the toolkit’s graph and set',
+  },
+  'src/_engine/features/animation/debug/_dbg__RigCreateForm.ts': {
+    reason:
+      'the rig’s create form, which the create forms’ test runs against the rig schema (p387 N9); it imports types and the role guess (`_dbg__GuessBoneRoles.ts`: the bone roles’ list, import-free)',
+  },
+  'src/_engine/features/animation/debug/_dbg__ClipSetCreateForm.ts': {
+    reason:
+      'the clip set’s create form, which the create forms’ test runs against the clip set schema (p387 N9); it imports types and the sources’ copy helper (`_dbg__AnimationCreateSources.ts`, import-free but the role guess)',
+  },
+  'src/_engine/features/animation/debug/_dbg__AnimGraphCreateForm.ts': {
+    reason:
+      'the animation graph’s create form, which the create forms’ test runs against the graph schema and its compile (p387 N9); it imports types, the sources’ copy helper and the clip set form’s folder',
+  },
   'src/_engine/features/terrain/debug/_dbg__TerrainBlockCreateForm.ts': {
     reason:
       'the terrain block’s create form, which the create forms’ test runs against the terrain block schema (p843 D5); it imports the defaults and collider types (`TerrainBlockSchema.ts`, zod), types and the dialog’s JSON params helpers (`_dbg__CreateFiles.ts`)',

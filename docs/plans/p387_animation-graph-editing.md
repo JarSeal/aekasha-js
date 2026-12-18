@@ -261,6 +261,30 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    written in the test), each form's examples in `devTools/gather/createForms.test.ts`' table
    (defaults and every starter through the schema and, for a graph, through `compileAnimGraph`).
    Registered from `_dbg__AnimationDebug.ts` with `tabIds: ['animationControls']`.
+   *Done, and where it differs:* `guessBoneRoles(bones)` takes each bone's **name and depth**
+   (`GuessBone`; `getManifestBones(manifest)` gives the skins' joints with their depths), not names
+   alone: MPFB numbers its spine from the top (`spine05` the lowest, its rig `spine04`, `spine02`,
+   `spine01`), so only the depth orders a spine (more than three: the top two and the middle of
+   those under them) and picks the neck (the shallowest). Its test finds all three committed rigs'
+   roles **exactly** from the committed development data's manifests (none missing), plus Mixamo's
+   and Blender's names. The sources are `_dbg__AnimationCreateSources.ts` (getters over the
+   development data, `createAnimationCreateSources(getData)`; each import's id, name, folder, bones,
+   clips and `rigId`; the sets and graphs as the data has them; `copyAnimationJson` drops `$schema`,
+   `id`, `name`, `description`, `__sourcePath`), with its test. **The rig's folder doesn't follow
+   the import picked:** `defaultFolder` is read once at the dialog's open without the values, and
+   the dialog (805 lines) wasn't grown for it; the default is the first rigless import's folder
+   (that import the field's default too), each rigless import's folder suggested, and section 3's
+   "New rig…" presets both. The rig form offers imports with a skin and no rig (a library with a
+   skin too). The clip set's "Every clip" needs "Clips of" (`importId`), refused on the starter
+   field without it; slots by `toSlotName` (moved from the Clip tab into the set form, now `clip`
+   before a name that wouldn't start with a letter: `1H_Idle` → `clip1HIdle`; a number after a
+   name given twice). Graph starters: Idle and move's points `walk` at 1.4 and `run` at 4 m/s, rows
+   `speed > 0.1` (0.2 s) and `speed <= 0.1` (0.25 s). Icons `bone`, `cameraReels`,
+   `personRunning`. The forms' test: the cases (stub imports, the toolkit's `humanoidPistol` set and
+   `humanoidLocomotion` graph to copy) and a describe of what the schema can't see (every graph
+   starter and the copy compile, the copy's keys, the slot names, the rig's options, folder,
+   refusal and roles). `engineImports.test.ts` lists the three forms and the sources (type only).
+   Notes: `debug/CLAUDE.md`'s feature forms, the animation notes' Animation debugging.
 3. **The editor's "New…" buttons** (N9): each opens its form with a preset; `onCreated` puts the new
    id in the editor's state (the sandbox's setup, the Clip set tab's set, the model's rig is the new
    file) before the reload is let go, so the reload shows it.
