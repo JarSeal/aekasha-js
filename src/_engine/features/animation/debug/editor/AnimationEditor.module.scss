@@ -288,6 +288,11 @@
   --aek-tree-max-height: 40vh;
 }
 
+/* The rig's sockets: a short list, the selected one's fields under it */
+.sockets {
+  --aek-list-max-height: 12em;
+}
+
 .clips {
   display: flex;
   flex-direction: column;

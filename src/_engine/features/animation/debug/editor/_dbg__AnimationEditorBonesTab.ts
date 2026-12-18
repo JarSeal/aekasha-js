@@ -1,9 +1,10 @@
-// p383 Phases 3 and 5; p387 Phase 1 section 3 (the rig)
+// p383 Phases 3 and 5; p387 Phase 1 section 3 (the rig), Phase 2 section 2 (its editing)
 /**
- * The animation editor's Skeleton tab: how the skeleton is drawn, what the model holds at a socket
- * (`_dbg__AnimationEditorSocketItem.ts`), the model's bones as a tree with
- * their roles, and the selected bone's transforms as the clip moves it; the model's rig and "New
- * rig…".
+ * The animation editor's Skeleton tab: the model's rig ("New rig…", its draft's rows, "Find roles
+ * by name"), how the skeleton is drawn, the rig's sockets and their editing
+ * (`_dbg__AnimationEditorRigItems.ts`), what the model holds at a socket
+ * (`_dbg__AnimationEditorSocketItem.ts`), the model's bones as a tree with their roles, and the
+ * selected bone's role and its transforms as the clip moves it.
  */
 import { getNoteItem } from '../../../../debug/_dbg__DebugWindowGrid';
 import type { AnyDebuggerTabDef, DebuggerPaneItem } from '../../../../debug/DebuggerGUI';
@@ -22,6 +23,12 @@ import {
   type SkeletonSettings,
 } from './_dbg__AnimationEditorSkeleton';
 import { getSocketItemFolder, type SocketItemCtx } from './_dbg__AnimationEditorSocketItem';
+import {
+  getBoneRoleItems,
+  getRigDraftItems,
+  getSocketsFolder,
+  type RigItemsCtx,
+} from './_dbg__AnimationEditorRigItems';
 import styles from './AnimationEditor.module.scss';
 
 export const ANIMATION_EDITOR_BONES_TAB_ID = 'animEditorSkeleton';
@@ -48,6 +55,8 @@ export type AnimationEditorBonesCtx = {
     getNewOffReason: () => string | null;
     /** Opens the rig's Create dialog for the model */
     create: () => void;
+    /** Its editing: its roles and sockets */
+    edits: RigItemsCtx;
   };
 };
 
@@ -143,7 +152,7 @@ const getBoneItems = (ctx: AnimationEditorBonesCtx): DebuggerPaneItem[] => {
   });
   return [
     getRow('Bone', ({ name }) => name),
-    getRow('Roles', ({ roles }) => roles.join(', ')),
+    ...getBoneRoleItems(ctx.rig.edits),
     getRow('Sockets', ({ sockets }) => sockets.join(', ')),
     getTransformRows('LOCAL', 'Local (to its parent)'),
     getTransformRows('MODEL', "Model (the rig's root)"),
@@ -226,7 +235,9 @@ export const getBonesTab = (ctx: AnimationEditorBonesCtx): AnyDebuggerTabDef => 
           pane: true,
           content: [
             ...getRigItems(ctx),
+            ...getRigDraftItems(ctx.rig.edits),
             { type: 'folder', title: 'Drawing', content: getSettingItems(ctx) },
+            getSocketsFolder(ctx.rig.edits),
             getSocketItemFolder(ctx.item),
           ],
         },

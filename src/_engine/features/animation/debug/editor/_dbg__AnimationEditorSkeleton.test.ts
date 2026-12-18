@@ -16,7 +16,19 @@ import {
   DEFAULT_SKELETON,
   type EditorSkeleton,
 } from './_dbg__AnimationEditorSkeleton';
+import type { RigItemsCtx } from './_dbg__AnimationEditorRigItems';
 import { DEFAULT_SOCKET_ITEM } from './_dbg__AnimationEditorSocketItem';
+
+/** A model without a rig: the rig's rows hidden */
+const createRigEdits = (): RigItemsCtx => ({
+  getRig: () => undefined,
+  getManifestBones: () => [],
+  getBoneNames: () => [],
+  getSelectedBone: () => null,
+  getSocket: () => null,
+  selectSocket: () => {},
+  notify: () => {},
+});
 
 beforeAll(async () => {
   await stubKitDomAsync();
@@ -194,7 +206,12 @@ test('the Skeleton tab: the tree with the roles, its pick, and the one made in t
     getSettings: () => DEFAULT_SKELETON,
     setSettings: () => {},
     selectBone,
-    rig: { getId: () => null, getNewOffReason: () => 'No model on the stage', create: vi.fn() },
+    rig: {
+      getId: () => null,
+      getNewOffReason: () => 'No model on the stage',
+      create: vi.fn(),
+      edits: createRigEdits(),
+    },
     item: {
       getData: () => ({}),
       getModelId: () => null,
@@ -236,6 +253,7 @@ test("the Skeleton tab: the model's rig, and New rig… off with why", () => {
       getId: () => rigId,
       getNewOffReason: () => (rigId ? `It has a rig: ${rigId}` : null),
       create,
+      edits: createRigEdits(),
     },
     item: {
       getData: () => ({}),

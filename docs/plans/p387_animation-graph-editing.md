@@ -374,6 +374,33 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    name" (`guessBoneRoles` over the bones, only the roles without a bone, one entry); Sockets (a
    list: add at the selected bone, rename, remove; the selected one's bone or role, position, rotation
    in degrees, scale; the Item at a socket folder following the drafted socket live).
+   *Done, and where it differs:* pure in `_dbg__RigEdit.ts`, the tab's items in
+   `_dbg__AnimationEditorRigItems.ts` (`getRigDraftItems` after the Rig row: the draft rows and "Find
+   roles by name"; `getBoneRoleItems` in the bone's pane; `getSocketsFolder`, hidden without a rig).
+   **Role:** a searchable select (None, then each role with the bone holding it, `HIPS · pelvis`);
+   the bone keeps one role (its others taken off, `setBoneRole`); a "Roles" row shows only for a bone
+   the file gives two (no committed rig has one). Every role edit writes the whole `roles` object (one
+   path, so the map's order is kept and an undo finds it). "Find roles by name" adds a role only when
+   neither it nor its bone has one (`findMissingRoles`), toasting what it found or that there's none.
+   **Sockets:** the list's selection is the item at a socket's socket (`state.socketItem.socket`), so
+   the item shows at the socket edited; a new socket is by role when its bone has one, named after it
+   (`rightHand`, `rightHand2`, else `socket`); Name renames through the whole `sockets` object (its
+   order kept), refused with a toast when taken or malformed; "On" a select of the rig's roles, then
+   its bones by name (`role:` / `bone:`, the other key taken off, the offset kept); Position (m) and
+   Rotation (°) vectors and Scale (1 takes the key out), each drag one entry (coalesced per field);
+   the last socket removed takes `sockets` out. **A roles edit attaches the running sandbox graph
+   again from its entry** (`onRigChange`: the masks and modifiers are resolved at the attach), until
+   Phase 3 section 5's re-attach carries the moment; a socket edit draws the skeleton's sockets again
+   and attaches the item at its socket again (the same item, not spawned anew). The fields aren't
+   live-validated against the rig's bones: the save's `getRigErrors` refuses a socket on a role the
+   rig lacks or a bone its import lacks, shown in Not saveable. Tests: `_dbg__RigEdit.test.ts`,
+   `_dbg__AnimationEditorRigItems.test.ts` (the items over a real draft, their undo entries), the
+   Skeleton test's fixtures. `yarn test`, `tsc`, lint and the docs ratchet pass. The `debugger`
+   run's `animationEditor.animEditorSkeleton` shot changed as expected (the new rows and folder); the
+   vectors carry no unit after each axis (the drawer's control column fits three numbers only: the
+   units are in the labels, as the camera window's position has none), and a 400 px drawer still
+   cuts a three-decimal position's last digit. Its `stats.panels` shot differed by 0.57 % (the TFPS
+   graph's live line), unrelated.
 3. **The clip set tab** (`animEditorClipSet`, N8): the set (the bar's pick, else the sandbox's first),
    its `importId`, its slots (a kit list with its filter: the slot, its clip or "n variants", badges for
    the metadata it holds), the selected slot's fields (name; its clip from the model's clips and its

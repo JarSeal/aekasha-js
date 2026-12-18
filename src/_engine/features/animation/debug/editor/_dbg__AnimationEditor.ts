@@ -80,7 +80,8 @@ import {
   registerEditorGraphTable,
   type SandboxInstance,
 } from './_dbg__AnimationEditorGraphState';
-import { getPreviewItem } from './_dbg__AnimationEditorSocketItem';
+import { findItemSocket, getPreviewItem } from './_dbg__AnimationEditorSocketItem';
+import { getManifestBones } from '../_dbg__GuessBoneRoles';
 import { getMomentControls, getMomentFacts, type InstanceGraph } from './_dbg__InstanceMoment';
 import { createEditorSandbox } from './_dbg__AnimationEditorSandbox';
 import { createSandboxEvents } from './_dbg__SandboxEvents';
@@ -561,19 +562,31 @@ const setMask = (name: string | null) => {
   ui?.drawer.refresh();
 };
 
+/** The roles the skeleton was last given, as JSON: an edit of them attaches a graph again */
+let shownRoles = '';
+
 /** Gives the stage's skeleton the shown model, the bone kept when it has one of that name */
 const showSkeleton = () => {
   const data = preview?.getInstance();
   const model = getModelData(data?.importId ?? null);
   if (!ui) return;
   const { skeleton } = ui;
-  skeleton.setModel(
-    data && model
-      ? { data, rig: getModelRig(getData(), model.id), isSkeletonOnly: isSkeletonOnly(model) }
-      : null
-  );
+  const rig = model && getModelRig(getData(), model.id);
+  shownRoles = JSON.stringify(rig?.roles ?? {});
+  skeleton.setModel(data && model ? { data, rig, isSkeletonOnly: isSkeletonOnly(model) } : null);
   skeleton.setSelected(skeleton.getBones().findIndex(({ name }) => name === state.bone));
   skeleton.setMaskWeights(getMaskWeights());
+};
+
+// p387 Phase 2 (section 2), N4
+/** The model's rig was edited: its roles and sockets drawn again, the item at its socket as it is
+ * now, and a running graph attached again when the roles changed (they place its masks and
+ * modifiers), from its entry AnimStates */
+const onRigChange = () => {
+  const before = shownRoles;
+  showSkeleton();
+  void showSocketItemAsync();
+  if (shownRoles !== before && sandbox.isActive()) void sandbox.startAsync();
 };
 
 // p383 Phase 5 (section 5)
@@ -711,6 +724,24 @@ const getDrawerTabs = () =>
         getId: () => (state.modelId ? getModelRig(getData(), state.modelId)?.id ?? null : null),
         getNewOffReason: () => getNewRigOffReason(getData(), state.modelId),
         create: newDialogs.rig,
+        edits: {
+          getRig: () => (state.modelId ? getModelRig(getData(), state.modelId) : undefined),
+          getManifestBones: () => {
+            const manifest = getModelData(state.modelId)?.__animation;
+            return manifest ? getManifestBones(manifest) : [];
+          },
+          getBoneNames: () => preview?.getInstance()?.rig.names ?? [],
+          getSelectedBone: () => ui?.skeleton.getSelected() ?? null,
+          getSocket: () => findItemSocket(getData(), state.modelId, state.socketItem)?.name ?? null,
+          selectSocket: (socket) => {
+            state.socketItem.socket = socket;
+            persist();
+            void showSocketItemAsync();
+            ui?.drawer.refresh();
+          },
+          notify: (message, isError) =>
+            addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
+        },
       },
       item: {
         getData,
@@ -1138,6 +1169,7 @@ export const _registerAnimationEditorView = () => {
     getFileData,
     onChange: (type, id) => {
       if (type === 'clipSets' && sandbox.isActive()) sandbox.refreshDrafts(id);
+      if (type === 'rigs') onRigChange();
       ui?.bar.refreshClipSets();
       ui?.drawer.refresh();
     },
