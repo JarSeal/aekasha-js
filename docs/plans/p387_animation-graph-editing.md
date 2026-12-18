@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented (refined 2026-12-18, approved)
+Status: in progress | Phases 1-2 implemented (refined 2026-12-18, approved)
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
 Related: _DONE_p383_animation-editor-view.md (the view it adds the editing to: Decisions V1-V14, its Phase 4 and 5 As built, its follow-ups), _DONE_p384_animation-graph.md (the data it edits: G9's conditions, G18's data assets), `src/_engine/features/animation/CLAUDE.md` (the graph, the data assets, Animation debugging, the animation editor), `src/_engine/debug/CLAUDE.md` (create forms, save sources, undo, the test bridge), `src/_engine/debug/editors/CLAUDE.md` (the material editor's edit, undo and save model), `src/_engine/ui/CLAUDE.md` (Writing a component: the node graph), `devTools/verify/CLAUDE.md` (the scene runner's `debugger` configuration)
@@ -325,7 +325,7 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    sockets, now "its rig JSON names none" (no rig: "this model has no rig JSON"). Debugger shots
    recorded (`yarn verify:scenes --only testDebugScene --config debugger --update`).
 
-### Phase 2: The draft, rigs and clip sets
+### Phase 2: The draft, rigs and clip sets — done
 
 1. **The document draft** (N1, N2, N3): `_dbg__AssetDraft.ts` (pure: `setDraftValue` at a path,
    `readDraft`, `pruneAssetDrafts` against the files, `parseAssetDrafts` checking what's read back),
@@ -420,7 +420,8 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    metadata drafts laid over (`getDraftedClipSet`). **The selected slot's fields** don't rebuild the
    tab: a Variants list (a slot with variants; its selection the variant the Clip and Weight fields
    edit), Clip (`getClipOptions`: the model's clips and its fitting libraries', then the slot's
-   others), Weight (1 left out, a drag one entry), "Its metadata", "Add a variant" (the clip shown
+   others; a clip in the set's import named alone, another with its import's title: section 4
+   found the first group named alone whatever it was, a library for a model without clips), Weight (1 left out, a drag one entry), "Its metadata", "Add a variant" (the clip shown
    when the slot hasn't it, else the selected one's again), "Remove the variant" (one left is a plain
    clip again), "Remove the slot". A changed clip loses the old clip's metadata (`setDefClip`); an
    add, rename or removal writes the whole `clips` object. **The Clip tab's "Add to a clip set"**
@@ -453,6 +454,28 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
 4. Check in the browser: a rig's role and socket edited, undone and redone, saved, the files back;
    a set's slot added, its clip changed and a variant added while `humanoidLocomotion` runs (the
    phases kept), saved; a file changed by hand under a draft refused with the reason; no console error.
+   *Done* (2026-12-18, `.cache/look/p387p2s4.mts`, WebGPU in the Windows Chrome, its own dev server;
+   it restores every rig and set file it writes with git and refuses to start while one is
+   modified). **The rig** (`aekashaMannequin`): `Head`'s role taken off through the Role select, a
+   socket added at `hand_l` (`leftHand` on `LEFT_HAND`) and moved 5 cm by the Position field; three
+   undos the file's rig again and no draft, three redos the edits; one saveable change (`roles.HEAD`,
+   `sockets.leftHand`), saved: the file in its key order (`$schema`, `id`, `importedAsset`, `roles`,
+   `sockets`), the draft gone after the gather's reload. **The set** (the toolkit's
+   `humanoidLocomotion`): `Hit_Knockback` added with a clip shown ("Add the shown clip" needs one, and
+   a running graph shows none, so the slot was added before the graph started: the plan's "while it
+   runs" holds for the clip change and the variant), then with the graph playing `idle`'s first
+   variant set to `Idle_Tired_Loop` (`idle` going on, its phase 0.627 → 0.749) and, walking (W held,
+   `move`), `walkFwd`'s clip set to `Walk_Carry_Loop` with the transport paused around the pick: the
+   phase exactly the same (1.2994), still `move` and on (1.667) once played; a variant added reaches
+   the running graph; saved (`clips.idle.variants.0`, `clips.walkFwd.*`, `clips.hitKnockback`), the
+   draft gone after the reload. **A hand edit** of the rig file under a draft (a role added, a socket
+   removed): after the reload the save refuses it, "`…aekashaMannequin.rig.json` changed since the
+   edit began: discard the draft or copy what you need", the Skeleton tab's Not saveable row the
+   same; "Discard the draft" drops it. No console error but the runtime's three expected warnings
+   for the edit (`Walk_Carry_Loop` has none of the `feet` group's markers; the Graph tab's Warnings
+   list it too). **localStorage** (Risk 6): `AEK_debugAnimEditor` 57.3 KiB with the 57 KB set's draft
+   (its base and its document, compact JSON). Found and fixed: the clip options' labels (section 3's
+   As built).
 
 ### Phase 3: The graph in tables and grids
 
@@ -534,7 +557,8 @@ Project section. Mark done.
 5. **Medium: the scene runner's shots of the editor** (Before Phase 1): GPU thumbnails, the live
    Graph tab. Held still (the transport paused, the sandbox off) and masked where needed.
 6. **Low: localStorage.** A graph draft is ~100 KB with its base, twice that; the undo entries hold
-   subtrees. Measured in Phase 2's check.
+   subtrees. Measured in Phase 2's check: the 57 KB `humanoidLocomotion` set's draft made the state
+   57.3 KiB (compact JSON), so the 97 KB graph's will be about 100 KiB.
 
 ## Open questions
 
@@ -548,4 +572,6 @@ Project section. Mark done.
 
 - A dev files delete route, for every asset type's file (N11).
 - A transform gizmo for a socket on the stage (Phase 2 edits it by fields).
+- The Clip set tab's "Add the shown clip" while a graph runs (none is shown then): a clip picked
+  in the tab instead (Phase 2 section 4).
 - p383's: two models side by side, an onion skin, the dev files' JSON formatting.

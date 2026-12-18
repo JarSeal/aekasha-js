@@ -250,11 +250,16 @@ test("the set's import changed with every clip kept, in one entry", () => {
 });
 
 test("the clips offered: the model's and its libraries', then the slot's others", () => {
-  expect(getClipOptions(GROUPS, ['moves/Walk', 'elf/Dance'])).toEqual([
+  expect(getClipOptions(GROUPS, ['moves/Walk', 'elf/Dance'], 'hero')).toEqual([
     { label: 'Wave', value: 'hero/Wave' },
     { label: 'Idle (Moves)', value: 'moves/Idle' },
     { label: 'Walk (Moves)', value: 'moves/Walk' },
     { label: 'Jog (Moves)', value: 'moves/Jog' },
     { label: 'elf/Dance (not this model’s)', value: 'elf/Dance' },
+  ]);
+  // A set of the library's: its clips bare, the model's own with their title
+  expect(getClipOptions(GROUPS, [], 'moves').slice(0, 2)).toEqual([
+    { label: 'Wave (Own clips)', value: 'hero/Wave' },
+    { label: 'Idle', value: 'moves/Idle' },
   ]);
 });

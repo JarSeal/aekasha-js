@@ -132,14 +132,16 @@ const fromKey = (key: string): EditorClipRef => ({
 });
 
 /** The clips a slot can take: the model's and its fitting libraries', then those the slot names
- * that aren't (another model's) */
+ * that aren't (another model's). A clip in `bareImportId` (the set's import, its bare names) is
+ * named alone, another with its import's title. */
 export const getClipOptions = (
   groups: readonly EditorClipGroup[],
-  current: readonly string[]
+  current: readonly string[],
+  bareImportId: string
 ): { label: string; value: string }[] => {
-  const options = groups.flatMap(({ importId, title, clips }, i) =>
+  const options = groups.flatMap(({ importId, title, clips }) =>
     clips.map(({ key, name }) => ({
-      label: i === 0 && importId === groups[0].importId ? name : `${name} (${title})`,
+      label: importId === bareImportId ? name : `${name} (${title})`,
       value: key,
     }))
   );
@@ -386,7 +388,7 @@ const getSlotItems = (ctx: AnimationEditorClipSetCtx): DebuggerPaneItem[] => {
       options: () => {
         const found = getSlot(ctx);
         const keys = found ? getSlotClipKeys(found.def, found.set, getModelId(ctx)) : [];
-        return getClipOptions(ctx.getClipGroups(), keys);
+        return getClipOptions(ctx.getClipGroups(), keys, found?.set.importId ?? getModelId(ctx));
       },
       get: () => {
         const found = getSlot(ctx);
