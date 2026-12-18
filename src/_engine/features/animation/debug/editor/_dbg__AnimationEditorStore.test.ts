@@ -34,6 +34,7 @@ const DEFAULTS = {
   materials: {},
   clips: {},
   drafts: {},
+  assetDrafts: { rigs: {}, clipSets: {}, animGraphs: {} },
   sandbox: { isOn: false, speed: 1, models: {}, body: createBodyControls(), facts: {} },
   selector: {},
   drawer: { scrollPos: {} },
@@ -82,6 +83,16 @@ test('what is written is read back', () => {
       heroMoves: {
         'moves/Walk': { markers: [{ name: 'footL', time: 0.1 }], speed: null },
       },
+    },
+    assetDrafts: {
+      rigs: {
+        heroRig: {
+          base: { importedAsset: 'hero', roles: {} },
+          json: { importedAsset: 'hero', roles: { HIPS: 'pelvis' } },
+        },
+      },
+      clipSets: {},
+      animGraphs: {},
     },
     sandbox: {
       isOn: true,

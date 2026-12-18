@@ -6,11 +6,10 @@ import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManif
 import { gatherSceneData } from '../gatherAppData';
 import {
   getAnimGraphErrors,
-  getAnimGraphRoles,
-  getCharacterAnimationProblems,
   getClipSetErrors,
   getRigErrors,
-} from './animation';
+} from '../../src/_engine/features/animation/AnimationAssetChecks';
+import { getAnimGraphRoles, getCharacterAnimationProblems } from './animation';
 import type { Registries } from './context';
 import { GENERATED_APP_DATA_FILENAME } from './output';
 

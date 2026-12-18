@@ -199,6 +199,10 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'a GLB’s animation manifest (its skeletons and clips), which the asset pipeline writes into its lock entry and the development data; internal, so off `aekasha/schemas` (p382 Phase 6)',
   },
+  'src/_engine/features/animation/AnimationAssetChecks.ts': {
+    reason:
+      'what the gather refuses in a rig, a clip set or a graph beyond its schema, which the animation editor’s saves refuse too (p384 G18, moved there by p387 Phase 2); it imports only the graph’s compile and types',
+  },
   'src/_engine/features/animation/graph/AnimGraphCompile.ts': {
     reason:
       'an animation graph’s compile, which the gather runs on each `*.animGraph.json` so its problems fail the gather with their paths (p384 G18); it imports only the graph folder’s condition, blend space, Phrase and pose modifier compile modules and the seam’s constants',

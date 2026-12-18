@@ -11,7 +11,7 @@ import type { MetadataEditing } from './_dbg__AnimationEditorMetadata';
 import {
   addClipToSetAsync,
   type ClipSetTarget,
-  getClipSetSaveProblem,
+  getAssetSaveProblem,
   listClipSetTargets,
 } from './_dbg__AnimationEditorSave';
 import {
@@ -93,9 +93,7 @@ export const createClipSetActions = (deps: ClipSetActionDeps): ClipSetActions =>
   return {
     getSaveProblem: () => {
       const editing = deps.getEditing();
-      return editing
-        ? getClipSetSaveProblem(deps.getData(), editing.setId, deps.getDrafts())
-        : null;
+      return editing ? getAssetSaveProblem('clipSets', editing.setId) : null;
     },
     getSyncWarnings: () => {
       const editing = deps.getEditing();

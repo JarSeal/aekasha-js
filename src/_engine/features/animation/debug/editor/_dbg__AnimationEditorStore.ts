@@ -3,7 +3,8 @@
  * The animation editor's LocalStorage, `AEK_debugAnimEditor`: the model and clip shown, the
  * selector's and the drawer's state, and the preview's settings, a clip's own per model. The
  * camera's pose per model is the view camera's own (`AEK_debugViewCams`); the clips' metadata edits
- * not yet saved are its `drafts` (`_dbg__ClipDraft.ts`), the graph sandbox's picks its `sandbox`
+ * not yet saved are its `drafts` (`_dbg__ClipDraft.ts`), the rigs', clip sets' and graphs' its
+ * `assetDrafts` (`_dbg__AssetDraft.ts`), the graph sandbox's picks its `sandbox`
  * (`_dbg__SandboxData.ts`). Every value is checked as it's read.
  */
 import type { EditorDrawerState } from '../../../../debug/editors/_dbg__EditorDrawer';
@@ -32,6 +33,7 @@ import { DEFAULT_ROOT_MOTION, type RootMotionSettings } from './_dbg__AnimationE
 import { parseSocketItem, type SocketItemSettings } from './_dbg__AnimationEditorSocketItem';
 import { type CrossfadeTiming, DEFAULT_CROSSFADE_DURATION } from './_dbg__Crossfade';
 import { type ClipDrafts, parseClipDrafts } from './_dbg__ClipDraft';
+import { type AssetDrafts, parseAssetDrafts } from './_dbg__AssetDraft';
 import { parseFactValues } from './_dbg__SandboxFacts';
 import { parseSetups, type SandboxState } from './_dbg__SandboxData';
 import { parseBodyControls } from './_dbg__BodyControls';
@@ -92,6 +94,8 @@ export type AnimationEditorState = {
   clips: Record<string, Record<string, ClipPreviewSettings>>;
   /** The clips' metadata edits not yet saved, by clip set and clip (whatever model shows it) */
   drafts: ClipDrafts;
+  /** The rigs', clip sets' and graphs' edits not yet saved: each a document draft, by type and id */
+  assetDrafts: AssetDrafts;
   /** The graph sandbox: whether it runs, its speed, each model's graph and clip sets, what moves
    * its character, and the Facts set by graph */
   sandbox: SandboxState;
@@ -249,6 +253,7 @@ export const readAnimationEditorState = (): AnimationEditorState => {
     ),
     clips: parseClips(saved.clips),
     drafts: parseClipDrafts(saved.drafts),
+    assetDrafts: parseAssetDrafts(saved.assetDrafts),
     sandbox: {
       isOn: pickBoolean(sandbox.isOn) ?? false,
       speed: pickNumber(sandbox.speed) ?? DEFAULT_TRANSPORT.speed,

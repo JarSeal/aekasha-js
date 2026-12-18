@@ -64,7 +64,9 @@ import {
 import type { EditorBone } from './_dbg__AnimationEditorBones';
 import { hasClipDraft, registerClipDraftEdits } from './_dbg__AnimationEditorDraft';
 import { createMetadataEdits, type MetadataEdits } from './_dbg__AnimationEditorMetadataEdits';
-import { registerClipSetSaveSource } from './_dbg__AnimationEditorSave';
+import { registerAnimationSaveSources } from './_dbg__AnimationEditorSave';
+import { hasAssetDraft, registerAssetEdits } from './_dbg__AnimationEditorAssetEdits';
+import { createDraftOverlay } from './_dbg__AssetDraft';
 import { getClipTabCtx } from './_dbg__AnimationEditorClipTab';
 import { createEditorMetadata, type EditorMetadata } from './_dbg__AnimationEditorMetadata';
 import {
@@ -188,7 +190,11 @@ let entering: Promise<boolean> | null = null;
 /** Each shown model's picture, a blob URL, for the page's life */
 const thumbnails = new Map<string, string>();
 
-const getData = () => getGeneratedAppData() as unknown as AnimationEditorData;
+/** The project's data as the files hold it */
+const getFileData = () => getGeneratedAppData() as unknown as AnimationEditorData;
+const draftOverlay = createDraftOverlay();
+/** The project's data as the editor has it: the rigs', clip sets' and graphs' drafts over it */
+const getData = () => (state ? draftOverlay(getFileData(), state.assetDrafts) : getFileData());
 const getModelData = (id: string | null) => findEditorModel(getData(), id);
 const getModelName = (id: string) => getModelData(id)?.debugData?.name || id;
 
@@ -867,7 +873,9 @@ const createUI = () => {
     onTravelReset: rootMotion.reset,
     onClipSetChange: setClipSet,
     getClipSetLabel: (setId) =>
-      playingClip && hasClipDraft(setId, playingClip) ? `${setId} (edited)` : setId,
+      (playingClip && hasClipDraft(setId, playingClip)) || hasAssetDraft('clipSets', setId)
+        ? `${setId} (edited)`
+        : setId,
     onLanesChange: (items, change) => {
       const error = ui?.edits.onLanesChange(items, change);
       if (error) addDebugToast({ type: 'alert', title: TITLE, message: error });
@@ -1123,13 +1131,29 @@ const readState = () => {
 /** Registers the animation editor's view (once). */
 export const _registerAnimationEditorView = () => {
   state = readState();
+  // First: the metadata drafts are pruned against the sets as drafted
+  registerAssetEdits({
+    getDrafts: () => state.assetDrafts,
+    persist,
+    getFileData,
+    onChange: (type, id) => {
+      if (type === 'clipSets' && sandbox.isActive()) sandbox.refreshDrafts(id);
+      ui?.bar.refreshClipSets();
+      ui?.drawer.refresh();
+    },
+  });
   registerClipDraftEdits({
     getDrafts: () => state.drafts,
     persist,
     getClipSets: () => getData().clipSets,
     onChange: (setId, clip, isUndo) => void onDraftChange(setId, clip, isUndo),
   });
-  registerClipSetSaveSource({ getDrafts: () => state.drafts, persist, getData });
+  registerAnimationSaveSources({
+    getDrafts: () => state.drafts,
+    getAssetDrafts: () => state.assetDrafts,
+    persist,
+    getFileData,
+  });
   setTurntable(state.turntable);
   registerEditorGraphTable(getGraphInstance);
   registerIcon(ICON_ID, ICON);

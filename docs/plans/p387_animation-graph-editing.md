@@ -336,6 +336,39 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    test over stubs of the dev files (p383's `_dbg__AnimationEditorSave.test.ts` pattern). Every tab
    that edits shows "(edited)", "Not saveable" with the reason, and "Discard the draft" (one undo
    entry, the whole draft back).
+   *Done, and where it differs:* the **base is the development data's entry** (its path dropped), not
+   the file read: an edit stays synchronous. That's the file without its `$schema` and with its `id`
+   always written (the gather's), so the save compares by `isFileUnchanged` (the `$schema` aside, a
+   missing `id` as the asset's) and writes by `toWrittenJson` (the file's key order, its `$schema`
+   first, an `id` the file hadn't left out: zod's parse orders keys by the schema). **Arrays:** a path
+   replaces an existing item only; an item added, removed or moved is an edit of the whole array
+   (an index path's undo couldn't find a moved item): Phase 3's row and AnimState edits follow it.
+   The undo payload's values are `[]` / `[value]` (the history keeps JSON, which has no undefined).
+   **The editor reads the drafts through its `getData()`** (`createDraftOverlay`: the development
+   data with each drafted entry its document, memoized per document object, so a graph's compile
+   cache holds; `getFileData()` the files'): the sandbox, the rig's roles and sockets and the clip
+   sets read what's edited with no change of their own, and the p383 metadata drafts are pruned and
+   laid over the drafted sets (`registerAssetEdits` before `registerClipDraftEdits`). What reaches a
+   *running* graph is still only metadata (`refreshDrafts`): a set's slot change in place is section
+   3's, a graph's re-attach Phase 3 section 5's (N4). **The gather's checks moved into the engine**,
+   `features/animation/AnimationAssetChecks.ts` (`getRigErrors`, `getClipSetErrors`,
+   `getAnimGraphErrors`; `engineImports.test.ts` lists it; the gather and its test import it), so the
+   saves refuse exactly what the gather would (`getDocumentErrors`: the schema first; a rig's import
+   one rig's only). A clip set with a document draft is checked whole by them; metadata drafts alone
+   keep p383's check of the edited clips. The save module's API: `registerAnimationSaveSources(hooks)`
+   (the three sources: `animationEditor.rigs`, `.clipSets`, `.animGraphs`) and
+   `getAssetSaveProblem(type, id)`, which replaced `getClipSetSaveProblem(data, setId, drafts)`; a
+   draft without a file is "no file has the id". The registration also drops the drafts whose file is
+   gone (warned) with those the files hold. The tab rows are `_dbg__AssetDraftItems.ts`'
+   `getAssetDraftItems(getAsset)` (Edits, Not saveable, Discard the draft), which sections 2 and 3's
+   tabs mount: no tab edits a document yet (the Clip tab keeps its own status rows for the metadata),
+   so no debugger shot changed. "Add to a clip set" still writes at once until section 3 (on a set
+   with a document draft it makes the draft stale: refused, discardable). Tests:
+   `_dbg__AssetDraft.test.ts`, `_dbg__AnimationEditorAssetEdits.test.ts`, the save's (the documents'
+   sources: the write in the file's order, a file changed since refused at the build, what the gather
+   refuses, a set's document with its metadata). Notes: the editor's (The document drafts, Saving),
+   the animation notes' files, `debug/CLAUDE.md`'s save sources, the gather's. `yarn test`, `tsc`,
+   lint and the docs ratchet pass.
 2. **The rig on the Skeleton tab:** the selected bone's role (a select of `BONE_ROLES` with the bone
    holding each; picking one another bone has moves it, said in the field's hint), "Find roles by
    name" (`guessBoneRoles` over the bones, only the roles without a bone, one entry); Sockets (a
