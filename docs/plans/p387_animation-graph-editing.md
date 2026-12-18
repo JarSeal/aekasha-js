@@ -484,6 +484,37 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    with its completions (pure part `_dbg__ConditionCompletions.ts`: the token at the caret, the
    candidates; tests), keyboard (Down opens, Enter or Tab takes, Escape closes) and ARIA checked with
    the kit's test DOM.
+   *Done, and where it differs:* **`AnimConditionError`** has `column` and also **`reason`** (the
+   message without the source and the column: the field shows "At 16: no Fact, Var or built-in
+   'sped'", not the 189-character source again); its message is unchanged. **The compile's paths
+   are segment arrays** (`AnimGraphPath`, `['layers', 0, 'transitions', 3, 'when']`) throughout
+   `AnimGraphCompile.ts`, `Phrases.ts`' `motionPath` and `PoseModifierCompile.ts`, not parsed from
+   the strings (a Fact, mask or sync group named with `.` or `[` would split wrong);
+   `formatAnimGraphPath` writes them as before, so `compileAnimGraph`'s error text is the same (the
+   727 animation tests unchanged). One result per definition object is cached (the graph, or null
+   and its problems): `getAnimGraphProblems(def)` reads it, `compileAnimGraph` throws from it.
+   `ANIM_LAYER_BUILTINS` is exported for the field. The lazy `AnimGraphRuntime.js` grew 719 B
+   minified, 276 B gzip (36,080 → 36,356); the first download and every budget unchanged (`yarn
+   sbp`). **The field's check is the compile's own** parse and compile over the graph's names
+   (`createConditionContext(def, { mode, allowBool })`: Facts, Vars, then the built-ins, a value's
+   without the layer's), plus a value's bare-name rule (`NUMBER` / `TIMER`, `BOOL` with
+   `allowBool`, as `numericSlot`); its test runs every condition and value of the toolkit graph
+   through it (none refused). **The column is marked** in a line under the message (32 characters
+   either side, the column's character in a `<mark>`, `aria-hidden`: the message says it). **Single
+   line** (the kit's text field without `multiline`: Enter writes there); a 189-character condition
+   scrolls in it, and section 3's pane is wider than the drawer. **The list opens** as a word is
+   typed where an operand goes, but not once the word is a whole name (`speed` then Enter writes,
+   rather than taking `speed` again), after `==` / `!=` of an enum Fact or `syncMarker` (quoted
+   names, also by an unquoted word typed there) and in its quote; Down opens it wherever a
+   completion goes; Left, Right, Home, End, a click and a blur close it. On the kit's combobox list
+   (`ComboboxList.ts`, internal), the keys taken in the box's capture phase. A broken text is
+   written all the same (N4's draft holds it). Not placed in any tab yet: sections 2 and 3 do.
+   Tests: `AnimCondition.test.ts` (column and reason), `AnimGraphCompile.test.ts` (the problems by
+   path with a column, a Fact named `a.b`, cached, the throw's lines), `_dbg__ConditionCompletions.test.ts`,
+   `_dbg__ConditionField.test.ts` (13 cases: ARIA after each key, Escape through the overlay stack
+   then the text field's revert, a click, removal while open). Notes: the animation notes'
+   Conditions and The compile, the editor's (The condition field). `yarn test`, `tsc`, lint and
+   the docs ratchet pass.
 2. **The Graph data tab** (N8): the graph's name and description; Facts (name, type, default, an
    enum's names), Vars, sync groups (their markers in order), masks (their names; the weights are
    section 4's), the drift, the modifiers (a type's own fields; added, removed, reordered), the layers

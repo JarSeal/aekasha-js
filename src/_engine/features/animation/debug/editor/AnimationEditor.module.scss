@@ -449,3 +449,23 @@
     background-color: var(--_mask);
   }
 }
+
+// The condition field's text with its error's column marked (`_dbg__ConditionField.ts`)
+.conditionWhere {
+  overflow: hidden;
+  color: var(--aek-text-muted);
+  font-family: var(--aek-font-mono);
+  font-size: var(--aek-font-size-xs);
+  white-space: pre;
+  text-overflow: clip;
+
+  &[hidden] {
+    display: none;
+  }
+
+  mark {
+    border-radius: var(--aek-radius-sm);
+    background-color: var(--aek-danger);
+    color: var(--aek-surface);
+  }
+}

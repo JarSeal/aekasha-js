@@ -101,6 +101,25 @@ describe('the condition language', () => {
     );
   });
 
+  // p387 N6
+  test('an error gives its column and its reason apart', () => {
+    const errorAt = (source: string) => {
+      try {
+        compileAnimCondition(source, parseAnimCondition(source), resolve);
+      } catch (error) {
+        const { column, reason } = error as AnimConditionError;
+        return { column, reason };
+      }
+      throw new Error(`no error for '${source}'`);
+    };
+    expect(errorAt('speed >> 2')).toEqual({ column: 8, reason: "unexpected '>'" });
+    expect(errorAt('speed > ')).toEqual({ column: 9, reason: 'unexpected the end' });
+    expect(errorAt('speed > 1 && sped')).toEqual({
+      column: 14,
+      reason: "no Fact, Var or built-in 'sped'",
+    });
+  });
+
   test('the program keeps its constants once and sizes its stack', () => {
     const source = 'speed > 1 && speed < 1 || (speed + 1) * (speed - 1) > 0';
     const program = compileAnimCondition(source, parseAnimCondition(source), resolve);

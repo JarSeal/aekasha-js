@@ -77,10 +77,28 @@ export type AnimConditionProgram = {
 };
 
 /**
- * A condition's error: its message names the column.
+ * A condition's error: its message names the source and the column, `column` and `reason` give
+ * them apart (an editor marks the column and shows the reason).
  * @internal
  */
-export class AnimConditionError extends Error {}
+export class AnimConditionError extends Error {
+  /** The column (1-based) the error is at: past the source's end for an unfinished one. */
+  readonly column: number;
+  /** What's wrong there, without the source and the column. */
+  readonly reason: string;
+
+  /**
+   * An error of `source` at `column`, its message `'<source>' at <column>: <reason>`.
+   * @param source the condition's text
+   * @param column where in it (1-based)
+   * @param reason what's wrong there
+   */
+  constructor(source: string, column: number, reason: string) {
+    super(`'${source}' at ${column}: ${reason}`);
+    this.column = column;
+    this.reason = reason;
+  }
+}
 
 /**
  * What a name in a condition is: its value slot, and an enum Fact's names.
@@ -179,7 +197,7 @@ const SYMBOLS = [
 ];
 
 const fail = (source: string, at: number, message: string): never => {
-  throw new AnimConditionError(`'${source}' at ${at}: ${message}`);
+  throw new AnimConditionError(source, at, message);
 };
 
 const tokenize = (source: string): Token[] => {
