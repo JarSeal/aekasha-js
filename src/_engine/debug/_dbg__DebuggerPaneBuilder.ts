@@ -134,6 +134,8 @@ export const _buildDebuggerPane = (
   const savedFolders = uiState.folders ?? {};
   /** The folders whose open state isn't saved (`persistExpanded: false`, or no UI key) */
   const unsavedFolders = new Set<string>();
+  /** The folders that hear their open state, by id */
+  const folderListeners = new Map<string, (expanded: boolean) => void>();
 
   const toFieldItem = (item: DebuggerPaneBinding<AnyState>): PropertyGridFieldItem | null => {
     checkBindingFields(def, item);
@@ -195,6 +197,11 @@ export const _buildDebuggerPane = (
         const folderPath = path ? `${path}/${item.title}` : item.title;
         const id = item.id ?? folderPath;
         if (!uiKey || item.persistExpanded === false) unsavedFolders.add(id);
+        if (item.onExpandedChange) {
+          const isSaved = !unsavedFolders.has(id) && typeof savedFolders[id] === 'boolean';
+          folderListeners.set(id, item.onExpandedChange);
+          item.onExpandedChange(isSaved ? savedFolders[id] : item.expanded !== false);
+        }
         gridItems.push({
           type: 'folder',
           id,
@@ -240,6 +247,7 @@ export const _buildDebuggerPane = (
   addPropertyGridItems(grid, items, {
     folderExpanded,
     onFolderExpandedChange: (id, expanded) => {
+      folderListeners.get(id)?.(expanded);
       if (!uiKey || unsavedFolders.has(id)) return;
       saveUIState(uiKey, (state) => ({ ...state, folders: { ...state.folders, [id]: expanded } }));
     },

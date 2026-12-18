@@ -42,7 +42,6 @@ import { getHUDRootCMP, KEEP_IN_VIEWS_CLASS } from '../../../../ui/core/HUD';
 import { registerIcon } from '../../../../ui/core/icons/SvgIcon';
 import { getDebuggerRootProps } from '../../../../ui/overlays/DebuggerRoot';
 import { lerror, lwarn } from '../../../../utils/Logger';
-import { getBoneMaskWeights } from '../../graph/BoneMask';
 import {
   type AnimationEditorData,
   CHARACTER_MATERIAL,
@@ -75,7 +74,11 @@ import {
   type ShownModel,
 } from './_dbg__AnimationEditorPreview';
 import { createEditorRootMotion, type EditorRootMotion } from './_dbg__AnimationEditorRootMotion';
-import type { AnimationEditorGraphDataCtx } from './_dbg__AnimationEditorGraphDataTab';
+import {
+  type AnimationEditorGraphDataCtx,
+  getGraphDataTabGraphId,
+} from './_dbg__AnimationEditorGraphDataTab';
+import { createEditorMasks } from './_dbg__EditorMasks';
 import type { SandboxInstance } from './_dbg__AnimationEditorGraphState';
 import {
   closeEditorGraphTable,
@@ -185,8 +188,6 @@ let crossfade: { clip: EditorClip; lengths: CrossfadeLengths; timing: CrossfadeT
   null;
 /** A frame's clip times and weights in a crossfade (`readCrossfade`) */
 const blend = new Float64Array(4);
-/** The Bone mask the skeleton is coloured by, for the visit */
-let maskName: string | null = null;
 /** Where the last model's clip was, for the next one's of that name */
 let keptTime: { name: string; time: number } | null = null;
 /** The enter's model load (`startPreview`'s), which a link waits on */
@@ -225,6 +226,21 @@ const sandbox = createEditorSandbox({
     if (place) holdTurntable();
     ui?.rootMotion.placeBody(place);
   },
+});
+
+// p383 Phase 5 (section 4), p387 Phase 3 (section 4)
+/** The Bone mask the skeleton is coloured by: the Graph tab's pick, or the Skeleton tab's */
+const masks = createEditorMasks({
+  getData,
+  getGraphDataGraphId: () => getGraphDataTabGraphId(graphDataCtx),
+  getGraphDataSelected: () => state.graphDataTab.selected,
+  persist,
+  getSandboxGraph: sandbox.getGraphDef,
+  getInstance: () => preview?.getInstance() ?? null,
+  getRoles: (importId) => getModelRig(getData(), importId)?.roles,
+  setSkeletonWeights: (weights) => ui?.skeleton.setMaskWeights(weights),
+  refresh: () => ui?.drawer.refresh(),
+  notify: (message) => addDebugToast({ type: 'alert', title: TITLE, message }),
 });
 
 const setBodyControls = (changes: Partial<BodyControls>, last: boolean) => {
@@ -560,22 +576,6 @@ const takeThumbnailAsync = async (current: AnimationPreview, { importId, restBox
   }
 };
 
-// p383 Phase 5 (section 4)
-/** The mask's weights on the shown model's bones, null without one shown or a graph that has it */
-const getMaskWeights = () => {
-  const data = preview?.getInstance();
-  const mask = maskName === null ? undefined : sandbox.getGraphDef()?.masks?.[maskName];
-  if (!data || !mask || maskName === null) return null;
-  const roles = getModelRig(getData(), data.importId)?.roles;
-  return getBoneMaskWeights(mask, data.rig, roles, maskName);
-};
-
-const setMask = (name: string | null) => {
-  maskName = name;
-  ui?.skeleton.setMaskWeights(getMaskWeights());
-  ui?.drawer.refresh();
-};
-
 /** The roles the skeleton was last given, as JSON: an edit of them attaches a graph again */
 let shownRoles = '';
 
@@ -589,7 +589,7 @@ const showSkeleton = () => {
   shownRoles = JSON.stringify(rig?.roles ?? {});
   skeleton.setModel(data && model ? { data, rig, isSkeletonOnly: isSkeletonOnly(model) } : null);
   skeleton.setSelected(skeleton.getBones().findIndex(({ name }) => name === state.bone));
-  skeleton.setMaskWeights(getMaskWeights());
+  skeleton.setMaskWeights(masks.getWeights());
 };
 
 // p387 Phase 2 (section 2), N4
@@ -757,6 +757,15 @@ const getDrawerTabs = () =>
             addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
         },
       },
+      boneMask: {
+        ...masks.boneMask,
+        getRig: () => preview?.getInstance()?.rig ?? null,
+        getRoles: () => (state.modelId ? getModelRig(getData(), state.modelId)?.roles : undefined),
+        getSelectedBone: () => ui?.skeleton.getSelected() ?? null,
+        selectBone: (index) => selectBone(ui?.skeleton.getBones()[index] ?? null),
+        notify: (message, isError) =>
+          addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
+      },
       item: {
         getData,
         getModelId: () => state.modelId,
@@ -806,7 +815,7 @@ const getDrawerTabs = () =>
         sandbox.setSetup(changes);
         persist();
         // Another graph may have no mask of that name
-        ui?.skeleton.setMaskWeights(getMaskWeights());
+        masks.refresh();
         if (sandbox.isActive()) void startSandbox();
         ui?.drawer.refresh();
       },
@@ -835,12 +844,7 @@ const getDrawerTabs = () =>
           },
           isRunning: sandbox.isRunning,
         },
-        masks: {
-          getMask: () => (sandbox.getGraphDef()?.masks?.[maskName ?? ''] ? maskName : null),
-          setMask,
-          getWeights: getMaskWeights,
-          canDraw: canDrawSkeleton,
-        },
+        masks: { ...masks.graphTab, canDraw: canDrawSkeleton },
         solo: {
           solo: sandbox.solo,
           pick: (key) => {
@@ -1196,8 +1200,15 @@ const graphDataCtx: AnimationEditorGraphDataCtx = {
   getFollowedGraphId: () => sandbox.getSetup()?.graph ?? null,
   notify: (message, isError) =>
     addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
-  refresh: () => ui?.drawer.refresh(),
-  rebuild: () => ui?.drawer.rebuild(),
+  // Its graph or mask picked: the Skeleton tab's mask may be another
+  refresh: () => {
+    masks.refresh();
+    ui?.drawer.refresh();
+  },
+  rebuild: () => {
+    masks.refresh();
+    ui?.drawer.rebuild();
+  },
   showTableRow: showEditorGraphTableRow,
 };
 
@@ -1214,6 +1225,7 @@ export const _registerAnimationEditorView = () => {
       if (type === 'clipSets' && sandbox.isActive()) sandbox.refreshDrafts(id);
       else if (type === 'clipSets') refreshClipMetadata();
       if (type === 'rigs') onRigChange();
+      else if (type === 'animGraphs') masks.refresh();
       ui?.bar.refreshClipSets();
       ui?.drawer.refresh();
     },

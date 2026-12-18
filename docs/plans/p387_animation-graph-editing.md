@@ -609,6 +609,47 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    children too", by role or by name (its role when it has one), "Remove its entry"; the entries in
    order (a later one overrides an earlier's subtree: reorder); the skeleton in the mask's colours
    while the folder is open (p383's `setMaskWeights`), a joint picked on the stage selecting its row.
+   *Done, and where it differs:* **The graph is the Graph data tab's** (its pick, else the
+   sandbox's), not the sandbox's alone, and **the mask its selected one**
+   (`graphDataTab.selected.masks`, its Bone masks list's selection; else the graph's first): as
+   section 3's window, so the Skeleton tab, the Graph data tab and a problem's link agree. Three
+   modules: the folder `_dbg__AnimationEditorBoneMaskItems.ts` (336 lines), pure
+   `_dbg__MaskEdit.ts` (`resolveMask`: the runtime's weights with each bone's entry and each
+   entry's bone, warning of nothing, its test comparing it with `getBoneMaskWeights`; the edits)
+   and `_dbg__EditorMasks.ts` (which mask colours the skeleton, its weights kept while the mask,
+   rig and roles are the same objects), moved out of the view, which grew 12 lines. **A weight set
+   on a bone without its own entry** (the last naming it) adds one for it, by role when it has
+   one, right after the entry it took its weight from (or first): only it and the bones below it
+   sharing that weight change, an entry already on one of them still winning; a drag one undo
+   entry. The rows: Graph, Mask, Bone, From ("1 from spine_03", "0.9: its own entry", "0: no entry
+   reaches it"), Weight, "Its children too", By (role or name), "Remove its entry", the entries (a
+   kit list, Alt + the arrows or a drag; its selection the selected bone's own entry, so a stage
+   pick selects its row; a row picks its bone, one the rig lacks is told), the legend
+   (`getMaskLegendItem`, now shared with the Graph tab's folder). **"While the folder is open"**
+   needed the folder's state: the debugger's `DebuggerPaneFolder` got `onExpandedChange`
+   (optional, on `aekasha/debug`: told at the build, the saved state else `expanded`, then at each
+   toggle; the pane builder's test), and the tab's `onOpen` and its cleanup say whether it's
+   mounted; shown, its mask colours the skeleton in the Graph tab's pick's place and **the bone
+   tree's rows show each bone's weight** after its roles ("SPINE_2, mask 0.6"); closed, the pick
+   again. The skeleton's colours are `resolveMask`'s now, not `getBoneMaskWeights`' (which warns
+   once per mask object of a missing bone: every edit is a new object). Found in the browser and
+   fixed: opening the folder didn't refresh the drawer, so the tree and the legend waited for the
+   next refresh. Tests: `_dbg__MaskEdit.test.ts` (8), `_dbg__AnimationEditorBoneMaskItems.test.ts`
+   (5, over a real draft on the kit's test DOM: the masks' options, the weight from above then on
+   a new entry and its own, a drag one entry and its undo, alone, by name, removed, the list's
+   selection, a row's pick, Alt + ArrowDown, a missing bone told, the legend),
+   `_dbg__EditorMasks.test.ts`, the Skeleton tab's (the tree's weights, shown only open and
+   mounted), the pane builder's. Checked in the browser (`.cache/look/p387p3s4.mts`, WebGPU in the
+   Windows Chrome, 16 checks): on `aekashaMannequin` running `humanoidLocomotion`, the folder
+   closed shows no weight; opened, `upperBody`'s weights in the tree's rows, the legend (1 · 51
+   bones, 0.6, 0.3, 0 · 12) and the skeleton in its colours; `neck_01` "1 from spine_03", two
+   ArrowDowns on Weight a `NECK` entry at 0.9 after `SPINE_3`, its row, From and the list's
+   selection following; alone (the head back at 1); a row picking `spine_01`; Alt + ArrowDown
+   moving `SPINE_1` below `SPINE_2`; closed again, no weight in the tree; all undone, no draft; no
+   console error. The `debugger` run's `animationEditor.animEditorSkeleton` shot changed as
+   expected (the closed Bone mask folder above the tree, nothing else), recorded with `--update`.
+   Notes: the editor's (the Skeleton tab's Bone mask folder, Bone masks, the Graph data tab's
+   masks), `debug/CLAUDE.md`'s pane folders. `yarn test`, `tsc`, lint and the docs ratchet pass.
 5. **Live** (N4): `carryMomentByNames` and its test; the sandbox attaching a compiling draft at the
    carried moment, the Graph tab saying when the running graph is an older one and why.
 6. Check in the browser: on `humanoidLocomotion` (a copy in a scratch folder, so the toolkit's isn't

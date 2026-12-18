@@ -20,6 +20,24 @@ import type { RigItemsCtx } from './_dbg__AnimationEditorRigItems';
 import { DEFAULT_SOCKET_ITEM } from './_dbg__AnimationEditorSocketItem';
 
 /** A model without a rig: the rig's rows hidden */
+/** The Bone mask folder's context: no graph; `maskWeights` what the tree shows */
+let maskWeights: ArrayLike<number> | null = null;
+const maskShown = vi.fn();
+const createBoneMask = () => ({
+  getGraphId: () => null,
+  getGraph: () => null,
+  getMaskName: () => null,
+  selectMask: vi.fn(),
+  editMask: vi.fn(() => true),
+  getRig: () => null,
+  getRoles: () => undefined,
+  getSelectedBone: () => null,
+  selectBone: vi.fn(),
+  getWeights: () => maskWeights,
+  notify: vi.fn(),
+  setShown: maskShown,
+});
+
 const createRigEdits = (): RigItemsCtx => ({
   getRig: () => undefined,
   getManifestBones: () => [],
@@ -212,6 +230,7 @@ test('the Skeleton tab: the tree with the roles, its pick, and the one made in t
       create: vi.fn(),
       edits: createRigEdits(),
     },
+    boneMask: createBoneMask(),
     item: {
       getData: () => ({}),
       getModelId: () => null,
@@ -239,6 +258,50 @@ test('the Skeleton tab: the tree with the roles, its pick, and the one made in t
   skeleton.setSelected(-1);
   tab.onRefresh?.();
   expect(getSelected()).toEqual(['false', 'false']);
+  // A Bone mask shown: each bone's weight after its roles
+  maskWeights = Float32Array.of(0.25, 1);
+  tab.onRefresh?.();
+  expect(rows().map((row) => row.textContent)).toEqual(['hipHIPS, mask 0.25', 'tipmask 1']);
+  maskWeights = null;
+  tab.onRefresh?.();
+  expect(rows().map((row) => row.textContent)).toEqual(['hipHIPS', 'tip']);
+});
+
+test('the Skeleton tab: its Bone mask shows only while its folder is open and the tab mounted', () => {
+  maskShown.mockClear();
+  const tab = getBonesTab({
+    getSkeleton: () => skeleton,
+    getSettings: () => DEFAULT_SKELETON,
+    setSettings: () => {},
+    selectBone: vi.fn(),
+    rig: {
+      getId: () => null,
+      getNewOffReason: () => null,
+      create: vi.fn(),
+      edits: createRigEdits(),
+    },
+    boneMask: createBoneMask(),
+    item: {
+      getData: () => ({}),
+      getModelId: () => null,
+      getSettings: () => DEFAULT_SOCKET_ITEM,
+      setSettings: () => {},
+      isLoading: () => false,
+    },
+  });
+  const [pane] = tab.content({ scheduler: createBindingScheduler() }) as unknown as [
+    { content: { id?: string; onExpandedChange?: (open: boolean) => void }[] },
+  ];
+  const folder = pane.content.find(({ id }) => id === 'boneMask')!;
+  folder.onExpandedChange!(true);
+  expect(maskShown).toHaveBeenLastCalledWith(false);
+  const unmount = tab.onOpen?.() as () => void;
+  expect(maskShown).toHaveBeenLastCalledWith(true);
+  folder.onExpandedChange!(false);
+  expect(maskShown).toHaveBeenLastCalledWith(false);
+  folder.onExpandedChange!(true);
+  unmount();
+  expect(maskShown).toHaveBeenLastCalledWith(false);
 });
 
 test("the Skeleton tab: the model's rig, and New rig… off with why", () => {
@@ -255,6 +318,7 @@ test("the Skeleton tab: the model's rig, and New rig… off with why", () => {
       create,
       edits: createRigEdits(),
     },
+    boneMask: createBoneMask(),
     item: {
       getData: () => ({}),
       getModelId: () => null,

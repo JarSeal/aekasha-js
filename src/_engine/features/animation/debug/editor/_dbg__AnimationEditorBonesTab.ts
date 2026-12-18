@@ -1,10 +1,12 @@
-// p383 Phases 3 and 5; p387 Phase 1 section 3 (the rig), Phase 2 section 2 (its editing)
+// p383 Phases 3 and 5; p387 Phase 1 section 3 (the rig), Phase 2 section 2 (its editing), Phase 3
+// section 4 (the Bone mask)
 /**
  * The animation editor's Skeleton tab: the model's rig ("New rig…", its draft's rows, "Find roles
  * by name"), how the skeleton is drawn, the rig's sockets and their editing
  * (`_dbg__AnimationEditorRigItems.ts`), what the model holds at a socket
- * (`_dbg__AnimationEditorSocketItem.ts`), the model's bones as a tree with their roles, and the
- * selected bone's role and its transforms as the clip moves it.
+ * (`_dbg__AnimationEditorSocketItem.ts`), a Bone mask of the graph painted on the bones
+ * (`_dbg__AnimationEditorBoneMaskItems.ts`), the model's bones as a tree with their roles, and
+ * the selected bone's role and its transforms as the clip moves it.
  */
 import { getNoteItem } from '../../../../debug/_dbg__DebugWindowGrid';
 import type { AnyDebuggerTabDef, DebuggerPaneItem } from '../../../../debug/DebuggerGUI';
@@ -22,6 +24,7 @@ import {
   type EditorSkeleton,
   type SkeletonSettings,
 } from './_dbg__AnimationEditorSkeleton';
+import { getBoneMaskFolder, type BoneMaskItemsCtx } from './_dbg__AnimationEditorBoneMaskItems';
 import { getSocketItemFolder, type SocketItemCtx } from './_dbg__AnimationEditorSocketItem';
 import {
   getBoneRoleItems,
@@ -38,6 +41,9 @@ const UI_LS_KEY = 'AEK_debugAnimEditorTabsUI';
 const TRANSFORM_INTERVAL_MS = 100;
 const NONE = '–';
 const NO_BONES: readonly EditorBone[] = [];
+
+/** A mask weight in a bone's row: to the hundredth */
+const formatMaskWeight = (weight: number) => String(Math.round(weight * 100) / 100);
 
 export type AnimationEditorBonesCtx = {
   getSkeleton: () => EditorSkeleton | null;
@@ -58,6 +64,9 @@ export type AnimationEditorBonesCtx = {
     /** Its editing: its roles and sockets */
     edits: RigItemsCtx;
   };
+  /** A Bone mask painted on the bones; `setShown` hears whether its folder shows (open, the tab
+   * mounted): the skeleton is in its colours meanwhile */
+  boneMask: BoneMaskItemsCtx & { setShown: (isShown: boolean) => void };
 };
 
 /** The model's rig and "New rig…" */
@@ -164,6 +173,7 @@ const createBoneTree = (ctx: AnimationEditorBonesCtx) => {
   const root = CMP({ class: styles.bones });
   let shownBones: readonly EditorBone[] | null = null;
   let shownSelected: string | undefined;
+  let shownWeights: ArrayLike<number> | null = null;
   let tree: Tree<EditorBone> | null = null;
 
   const makeTree = (bones: readonly EditorBone[]) => {
@@ -174,7 +184,13 @@ const createBoneTree = (ctx: AnimationEditorBonesCtx) => {
       roots: bones.filter((bone) => !children.has(bone)),
       getChildren: (bone) => bone.children,
       title: ({ name }) => name,
-      suffix: ({ roles }) => roles.join(', ') || null,
+      // While the Bone mask folder shows, its weight after the roles
+      suffix: ({ roles, index }) => {
+        const weights = ctx.boneMask.getWeights();
+        const weight = weights && index < weights.length ? weights[index] : null;
+        const parts = weight === null ? roles : [...roles, `mask ${formatMaskWeight(weight)}`];
+        return parts.join(', ') || null;
+      },
       expanded: bones.map(({ id }) => id),
       selection: 'single',
       onSelectionChange: ([id]) => {
@@ -201,6 +217,12 @@ const createBoneTree = (ctx: AnimationEditorBonesCtx) => {
       tree = makeTree((shownBones = bones));
       root.add(tree.cmp);
       shownSelected = undefined;
+      shownWeights = ctx.boneMask.getWeights();
+    }
+    const weights = ctx.boneMask.getWeights();
+    if (weights !== shownWeights) {
+      shownWeights = weights;
+      tree!.refresh();
     }
     const id = skeleton?.getSelected()?.id;
     if (id === shownSelected) return;
@@ -220,6 +242,9 @@ const createBoneTree = (ctx: AnimationEditorBonesCtx) => {
 export const getBonesTab = (ctx: AnimationEditorBonesCtx): AnyDebuggerTabDef => {
   let refreshTree = () => {};
   let revealSelected = () => {};
+  let isMounted = false;
+  let isMaskOpen = false;
+  const showMask = () => ctx.boneMask.setShown(isMounted && isMaskOpen);
   return {
     id: ANIMATION_EDITOR_BONES_TAB_ID,
     title: 'Skeleton',
@@ -239,6 +264,10 @@ export const getBonesTab = (ctx: AnimationEditorBonesCtx): AnyDebuggerTabDef => 
             { type: 'folder', title: 'Drawing', content: getSettingItems(ctx) },
             getSocketsFolder(ctx.rig.edits),
             getSocketItemFolder(ctx.item),
+            getBoneMaskFolder(ctx.boneMask, (isOpen) => {
+              isMaskOpen = isOpen;
+              showMask();
+            }),
           ],
         },
         tree.root,
@@ -247,7 +276,13 @@ export const getBonesTab = (ctx: AnimationEditorBonesCtx): AnyDebuggerTabDef => 
     },
     onOpen: () => {
       revealSelected();
-      return () => (refreshTree = () => {});
+      isMounted = true;
+      showMask();
+      return () => {
+        refreshTree = () => {};
+        isMounted = false;
+        showMask();
+      };
     },
   };
 };
