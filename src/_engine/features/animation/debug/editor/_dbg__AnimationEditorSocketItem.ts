@@ -139,7 +139,12 @@ export const getSocketItemFolder = (ctx: SocketItemCtx): DebuggerPaneItem => {
   const getSocket = () => findItemSocket(ctx.getData(), ctx.getModelId(), ctx.getSettings());
   const hasNone = () => !getSockets().length;
   const getStatus = () => {
-    if (hasNone()) return 'No sockets: this model has no rig JSON naming any.';
+    if (hasNone()) {
+      const modelId = ctx.getModelId();
+      return modelId !== null && getModelRig(ctx.getData(), modelId)
+        ? 'No sockets: its rig JSON names none.'
+        : 'No sockets: this model has no rig JSON.';
+    }
     if (!ctx.getSettings().item) return 'Nothing held.';
     if (ctx.isLoading()) return 'Loading…';
     const { name, bone } = getSocket()!;

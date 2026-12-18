@@ -1,4 +1,4 @@
-Status: in progress | refined 2026-12-18, approved
+Status: in progress | Phase 1 implemented (refined 2026-12-18, approved)
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
 Related: _DONE_p383_animation-editor-view.md (the view it adds the editing to: Decisions V1-V14, its Phase 4 and 5 As built, its follow-ups), _DONE_p384_animation-graph.md (the data it edits: G9's conditions, G18's data assets), `src/_engine/features/animation/CLAUDE.md` (the graph, the data assets, Animation debugging, the animation editor), `src/_engine/debug/CLAUDE.md` (create forms, save sources, undo, the test bridge), `src/_engine/debug/editors/CLAUDE.md` (the material editor's edit, undo and save model), `src/_engine/ui/CLAUDE.md` (Writing a component: the node graph), `devTools/verify/CLAUDE.md` (the scene runner's `debugger` configuration)
@@ -243,7 +243,7 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    `.animEditorGraph`, `.animEditorSkeleton`, `.animEditorStage`). The notes: `devTools/verify/`,
    `debug/`'s Test bridge, the editor's own. `yarn test` passes.
 
-### Phase 1: The create forms
+### Phase 1: The create forms — done
 
 1. **The group and the folder:** `ANIMATION` in `CreateFormGroup` (the Plus menu's order, its label
    "Animation"); `animations` in `APP_ASSET_FOLDERS` with its note (N10; `layoutRules.test.ts`).
@@ -307,6 +307,23 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    `ualMannequin`'s import copy made in a scratch folder matches the committed roles; a new graph and
    set run in the sandbox on `aekashaMannequin`; the files removed after. Debugger shots updated (the
    Animation tab's Create button).
+   *Done* (2026-12-18, WebGPU in the Windows Chrome, a script over the test bridge on its own dev
+   server): the Plus menu's Animation group (Animation graph…, Clip set…, Rig…, by label) and the
+   Animation tab's Create menu (the three and "Add existing to scene…") open each dialog. The copy
+   (`src/app/importedAssets/p387Check/ualMannequinCopy`, its manifest from `yarn assets --only`):
+   "New rig…" on, its dialog preset with the id and the import JSON's folder, the rig written with
+   the committed `ualMannequin.rig.json`'s 53 roles exactly; after the gather's reload the tab
+   shows the rig and "New rig…" off with "It has a rig". On `aekashaMannequin`: "New graph…"
+   (Minimal, into `src/app/animations/`) became the model's setup with its default's
+   `humanoidLocomotion` set and ran (the set has `idle`; Idle and move needs `walk` and `run`, which
+   no committed set has); "New clip set…" (Every clip, "Clips of" preset to `ualHumanoid`, 73
+   slots) went last and the graph ran with it. No error but a 404 of the dev files' `GET list` for
+   `src/app/animations/` (not there before the first create): the dialog takes it as a new folder,
+   only Chrome's network line shows, as for any new folder typed in a Create dialog (p842's, not
+   this plan's). Removed after: the copy, its outputs and lock entry, the three files. Found: the
+   Skeleton tab's Item at a socket said "this model has no rig JSON naming any" for a rig without
+   sockets, now "its rig JSON names none" (no rig: "this model has no rig JSON"). Debugger shots
+   recorded (`yarn verify:scenes --only testDebugScene --config debugger --update`).
 
 ### Phase 2: The draft, rigs and clip sets
 
