@@ -154,6 +154,9 @@ const getToolkitRules = (files: string[]): LayoutRule[] => [
  * its type's folder, one only a scene uses in that scene's folder.
  */
 const APP_ASSET_FOLDERS = [
+  // p387 N10: the animation data several scenes name (`*.animGraph.json`, `*.clipSet.json`), where
+  // the Create dialog suggests a new one; a rig stays beside its import
+  'animations',
   'cameras',
   // p846 D4: the characters (`*.character.json`) no one scene owns, where the Create dialog puts
   // a new one

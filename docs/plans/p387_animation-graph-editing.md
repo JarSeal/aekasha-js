@@ -247,6 +247,12 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
 
 1. **The group and the folder:** `ANIMATION` in `CreateFormGroup` (the Plus menu's order, its label
    "Animation"); `animations` in `APP_ASSET_FOLDERS` with its note (N10; `layoutRules.test.ts`).
+   *Done:* `CreateFormGroup`'s `'ANIMATION'` (documented member, after `PHYSICS`) and
+   `_dbg__CreateMenu.ts`' `CREATE_FORM_GROUPS` entry; `_dbg__CreateMenu.test.ts`' order case has
+   Physics and Animation forms. `animations` first in `APP_ASSET_FOLDERS` (alphabetical), so the
+   layout refusal's folder list starts "animations/, cameras/, …" (its test, and a graph under
+   `src/app/animations/` taken). The API baseline lists the type alias only, unchanged. Notes:
+   `debug/CLAUDE.md`'s group list, the root's app type folders. `yarn test` passes.
 2. **The forms** (N9) with their sources (`AnimationCreateFormSources`: the animated imports with
    their folders, bone names and whether they have a rig; the clip sets; the graphs; read from the
    development data when the dialog opens), `guessBoneRoles(boneNames)` (pure: the UAL library's

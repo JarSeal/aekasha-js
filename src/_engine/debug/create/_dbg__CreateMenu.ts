@@ -31,6 +31,7 @@ const CREATE_FORM_GROUPS: readonly { group: CreateFormGroup; label: string }[] =
   { group: 'TEXT', label: 'Text' },
   { group: 'WORLD', label: 'World' },
   { group: 'PHYSICS', label: 'Physics' },
+  { group: 'ANIMATION', label: 'Animation' },
   { group: 'APP', label: 'App' },
 ];
 

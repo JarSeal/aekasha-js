@@ -6,6 +6,7 @@ import { getCreatedFileLayoutError } from './layoutRules';
 describe('getCreatedFileLayoutError', () => {
   it.each([
     'src/app/fogs/valley.fog.json',
+    'src/app/animations/runner.animGraph.json',
     'src/app/cameras/a.camera.json',
     'src/app/characters/runner.character.json',
     'src/app/scenes/fresh/fresh.scene.json',
@@ -21,7 +22,7 @@ describe('getCreatedFileLayoutError', () => {
 
   it.each([
     ['src/app/a.json', 'files under src/app/ go in scenes/<sceneId>/'],
-    ['src/app/scenes/a.json', 'cameras/, characters/, fogs/'],
+    ['src/app/scenes/a.json', 'animations/, cameras/, characters/, fogs/'],
     ['src/app/nowhere/a.json', 'no layout rule covers its folder'],
     ['src/toolkit/skyboxes/sky.skybox.json', 'skyboxes/<id>/'],
     ['src/toolkit/models/rock/rock.importedAsset.json', 'models/<category>/<id>/'],

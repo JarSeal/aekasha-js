@@ -71,10 +71,14 @@ describe('the Plus menu’s items (p842 D9)', () => {
       createForm('door', 'Door', 'APP'),
       createForm('camera', 'Camera', 'RENDERING'),
       createForm('font', 'Font', 'TEXT'),
+      createForm('rig', 'Rig', 'ANIMATION'),
+      createForm('character', 'Character', 'PHYSICS'),
     ]);
     expect(groups.map((g) => [g.label, g.items.map((item) => item.label)])).toEqual([
       ['Rendering', ['Camera…', 'Light…']],
       ['Text', ['Font…']],
+      ['Physics', ['Character…']],
+      ['Animation', ['Rig…']],
       ['App', ['Door…']],
     ]);
   });

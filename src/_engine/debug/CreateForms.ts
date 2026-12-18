@@ -22,6 +22,8 @@ export type CreateFormGroup =
   | 'TEXT'
   | 'WORLD'
   | 'PHYSICS'
+  /** Rigs, clip sets and animation graphs */
+  | 'ANIMATION'
   /** An app's own types */
   | 'APP';
 
