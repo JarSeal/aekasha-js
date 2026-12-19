@@ -472,6 +472,21 @@ export type {
   TimelineRange,
   TimelineUnits,
 } from './data/timeline/TimelineTypes';
+export { createNodeGraph } from './data/nodeGraph/NodeGraph';
+export type {
+  NodeGraph,
+  NodeGraphConnection,
+  NodeGraphData,
+  NodeGraphEdge,
+  NodeGraphEdgeState,
+  NodeGraphItemRef,
+  NodeGraphMoveChange,
+  NodeGraphNode,
+  NodeGraphNodeState,
+  NodeGraphPoint,
+  NodeGraphProps,
+  NodeGraphView,
+} from './data/nodeGraph/NodeGraphTypes';
 export { createStatTile } from './data/StatTile';
 export type { StatTile, StatTileProps } from './data/StatTile';
 export { createTable } from './data/Table';

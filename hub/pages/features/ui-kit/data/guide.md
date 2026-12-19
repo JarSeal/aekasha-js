@@ -750,6 +750,106 @@ const timeline = createTimeline({
 | Keys              | The playhead and the loop range's ends: the arrows a frame, Shift or PageUp / PageDown 10, Home, End; the playhead's `+` and `-` zoom, `0` shows everything. A lane: Left / Right its items, Up / Down the next lane, Home, End, Space. Editable: Alt + Left / Right move, Alt + Up / Down a span's end (Shift 10), Enter adds at the playhead, Delete, F2                                                    |
 | Assistive tech    | A `group` named by `label`; the playhead and the loop range's ends `slider`s saying the time and the frame (while your code plays, at most once a second); each lane a `listbox` of `option`s, each with its name and time; a key's move and a delete announced                                                                                                                                               |
 
+## Node graphs
+
+[`createNodeGraph`](api:createNodeGraph) draws boxes joined by arrows: a state machine, a flow, a
+graph of what depends on what. It shows the graph and reports what the user does; your code
+changes it.
+
+```ts
+const graph = createNodeGraph({
+  label: 'Movement states',
+  nodes: [
+    { id: 'idle', label: 'idle', state: 'current' },
+    { id: 'walk', label: 'walk', detail: 'blend' },
+    { id: 'jump', label: 'jump', x: 320, y: 120 }, // placed by you; the others laid out
+    { id: 'any', label: 'Any', kind: 'any' }, // stands for every node
+  ],
+  edges: [
+    { id: 'idle>walk', from: 'idle', to: 'walk', count: 2 },
+    { id: 'walk>idle', from: 'walk', to: 'idle' },
+    { id: 'any>jump', from: 'any', to: 'jump', label: 'jump pressed' },
+  ],
+  roots: ['idle'], // the layout's first column
+  onSelectionChange: (selected) => showDetails(selected),
+});
+panel.add(graph.cmp);
+
+// Every frame: written only when it changed
+graph.setNodeState('walk', 'active', machine.weightOf('walk'));
+```
+
+::: demo nodeGraph
+:::
+
+- **The layout.** A node without `x` and `y` is laid out: in columns by its distance from `roots`
+  along the edges (a way back points left), each column ordered so fewer edges cross. A node with
+  a position stays where you put it. An `'any'` node gets a column of its own before the first, above
+  the others, so its edges come down onto their ends.
+- **Live states.** A node is `'current'`, `'active'` with a `weight` (a bar along its bottom) or
+  `'disabled'`; an edge is `'firing'` or `'muted'`. `setNodeState` and `setEdgeState` write only
+  what changed, so call them every frame; `flash` lights an item up for a moment (an edge just
+  taken). A `problem` marks a node or an edge with a `!` and says what's wrong.
+- **The view.** It starts showing everything, and keeps fitting while it's resized until the user
+  pans or zooms. Ctrl or ⌘ + the wheel (a trackpad's pinch) zooms about the pointer, the wheel
+  and a drag beside the nodes pan, and the buttons in its corner zoom and show all. `setView`,
+  `getView` and `onViewChange` read and move it.
+- **The keyboard.** The graph is one tab stop. The arrows go to the nearest node that way, `[`
+  and `]` through the node's edges, Enter opens (`onActivate`) and Space selects. A screen reader
+  hears each node's name, state, problem, exits and entries.
+- **Keep a table beside it.** The graph is a picture of your data; a list or a table of the same
+  items is how it's read in order, and the selection can be the same in both
+  (`onSelectionChange` here, `setSelected` there).
+
+### Editing a graph
+
+Each edit is on when its handler is given. A move is shown at once; an edge drawn or an item
+deleted shows when your `setGraph` says so, so you can refuse it:
+
+```ts
+const graph = createNodeGraph({
+  label: 'Movement states',
+  ...data,
+  onNodeMove: (id, at, { last, from }) => {
+    if (!last) return; // a drag's steps
+    undos.push({ id, at: from }); // where it was before the gesture
+    data = moveNode(data, id, at);
+    graph.setGraph(data);
+  },
+  onConnect: ({ from, to }) => {
+    data = addEdge(data, from, to); // or not: then nothing is drawn
+    graph.setGraph(data);
+  },
+  onDelete: (item) => {
+    data = remove(data, item);
+    graph.setGraph(data);
+  },
+});
+```
+
+::: demo nodeGraphEdit
+:::
+
+- **Moves** snap to `grid` (16 px; Alt held: free), by a drag or by Alt + the arrows, and report
+  `last` and `from` as a field's change does. The node stays where the user put it until
+  `setGraph` gives it another position.
+- **Edges** are drawn from a node's port (the dot on its right) to another node, or with `c`, the
+  arrows to pick its end and Enter (Escape cancels). An edge back to its own node is a loop.
+- **Deletes** come from Delete or Backspace on the selection, a node or an edge: remove what you
+  can, and the rest stays.
+- **Keep every position once the user moves one** (`getNodePosition` reads where each node is
+  drawn): the layout places the nodes without one again on every `setGraph`, so a new edge could
+  move them.
+
+| Node graph        |                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Props             | [`NodeGraphProps`](api:NodeGraphProps), a node's [`NodeGraphNode`](api:NodeGraphNode), an edge's [`NodeGraphEdge`](api:NodeGraphEdge), a move's [`NodeGraphMoveChange`](api:NodeGraphMoveChange), the view's [`NodeGraphView`](api:NodeGraphView)                                                                                                      |
+| Parts             | `.aekNodeGraph` holding `__canvas` with `__world`: `svg.__edges` (each `g.__edge` with `__edgeHit`, `__edgeLine`, `__edgeHead`; `__pending`), `__labels` (each `__edgeLabel` with its `__edgeText`) and `__nodes` (each `__node` with `__nodeLabel`, `__nodeDetail`, `__nodeMark`, `__nodeWeight`, `__port`); then `__tools` with its `__tool` buttons |
+| States            | The canvas's `data-connecting`; a node's `data-state`, `data-kind`, `data-problem`, `data-selected`, `data-active`, `data-flash`, `data-connect`; an edge's `data-state`, `data-problem`, `data-selected`, `data-active`, `data-flash`, its label's `data-empty`                                                                                       |
+| Custom properties | `--aek-node-graph-height` (the canvas's), `--aek-node-graph-bg`, `--aek-node-graph-node-bg`, `--aek-node-graph-edge-color`, `--aek-node-graph-accent` (the current node, a firing edge, the selection)                                                                                                                                                 |
+| Keys              | The arrows to the nearest node that way, `[` / `]` along its edges, Enter, Space, `+` / `-` / `0`. Editing: Alt + the arrows move a node a grid step; `c`, the arrows and Enter draw an edge, Escape cancels; Delete or Backspace                                                                                                                      |
+| Assistive tech    | An `application` (`aria-roledescription="node graph"`) described by its keys, its active item its `aria-activedescendant`; each node a `group` named by its label, detail, state and selection and described by its problem, exits, entries and weight; each edge's label a `group` naming its ends; a move, an edge drawn or cancelled announced      |
+
 ## Showing live data
 
 Every piece here can show figures that change while the app runs: a profiler's, a HUD's, an
@@ -818,6 +918,7 @@ requestAnimationFrame(tick);
 | [Chart](#charts)               | A few series that change now and then, their values as a table | `setSeries`, which draws it whole                                                                  |
 | [Time series](#time-series)    | Figures that change every frame                                | `push` / `pushAll` every frame: drawn at most once a frame, only while it shows                    |
 | [Timeline](#timelines)         | A time in a range, and what happens in it                      | `setTime` every frame; `setLanes` when its items change                                            |
+| [Node graph](#node-graphs)     | Things and the ways between them: a state machine, a flow      | `setNodeState` / `setEdgeState` every frame; `setGraph` when they change                           |
 | [Table](#tables)               | Figures in columns                                             | `setCell` for the figures that changed; `rows` a function on a scheduler for rows that come and go |
 | [List](#lists), [tree](#trees) | An app's objects                                               | `setItem` / `setNode` for one; `items` / `roots` a function on a scheduler                         |
 
@@ -886,6 +987,10 @@ What a piece doesn't always need, it takes as a value instead of importing it:
   [`TimeSeriesThreshold`](api:TimeSeriesThreshold)), the parts'
   [`GraphPart`](api:GraphPart) and [`GraphPartFormat`](api:GraphPartFormat), and
   [`createStatTile`](api:createStatTile) ([`StatTile`](api:StatTile)).
+- [`createTimeline`](api:createTimeline) ([`Timeline`](api:Timeline),
+  [`TimelineProps`](api:TimelineProps)) and [`createNodeGraph`](api:createNodeGraph)
+  ([`NodeGraph`](api:NodeGraph), [`NodeGraphProps`](api:NodeGraphProps),
+  [`NodeGraphNode`](api:NodeGraphNode), [`NodeGraphEdge`](api:NodeGraphEdge)).
 - [`createContextMenu`](api:createContextMenu) for a menu over the rows, and
   [`createBindingScheduler`](api:createBindingScheduler) for a panel's live lists, trees and
   tables ([showing live data](#showing-live-data)).

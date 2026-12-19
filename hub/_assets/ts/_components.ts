@@ -18,7 +18,7 @@
  *
  * The demos are in `_library/`, a module per group of the UI kit section's pages (p805 D15):
  * the core page's `core.ts` and `layout.ts`, `overlays.ts`, the forms pages' `fields.ts`,
- * `combobox.ts` (out of `fields.ts` for its size), `editors.ts` and `containers.ts`, the data page's `data.ts` and `graphs.ts`, the game page's
+ * `combobox.ts` (out of `fields.ts` for its size), `editors.ts` and `containers.ts`, the data page's `data.ts`, `graphs.ts`, `timeline.ts` and `nodeGraph.ts`, the game page's
  * `game.ts`, `gameText.ts`, `gameMenus.ts`, `gameItems.ts` and `gameWorld.ts`, the dev page's
  * `stress.ts`, and `page.ts`, the parts they share. Each exports its demos by box key, and this
  * merges them; their checks are `_componentChecks.ts`' (`_library/*Checks.ts`).
@@ -36,6 +36,7 @@ import { GAME_MENUS_DEMOS } from './_library/gameMenus';
 import { GAME_TEXT_DEMOS } from './_library/gameText';
 import { GAME_WORLD_DEMOS } from './_library/gameWorld';
 import { GRAPHS_DEMOS } from './_library/graphs';
+import { NODE_GRAPH_DEMOS } from './_library/nodeGraph';
 import { OVERLAYS_DEMOS } from './_library/overlays';
 import { PALETTE_DEMOS } from './_library/palette';
 import { LAYOUT_DEMOS } from './_library/layout';
@@ -56,6 +57,7 @@ const DEMOS: Record<string, Demo> = {
   ...DATA_DEMOS,
   ...GRAPHS_DEMOS,
   ...TIMELINE_DEMOS,
+  ...NODE_GRAPH_DEMOS,
   ...GAME_DEMOS,
   ...GAME_TEXT_DEMOS,
   ...GAME_MENUS_DEMOS,

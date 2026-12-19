@@ -27,6 +27,7 @@ import { GAME_TEXT_CHECKS } from './_library/gameTextChecks';
 import { GAME_WORLD_CHECKS } from './_library/gameWorldChecks';
 import { GRAPHS_CHECKS } from './_library/graphsChecks';
 import { LAYOUT_CHECKS } from './_library/layoutChecks';
+import { NODE_GRAPH_CHECKS } from './_library/nodeGraphChecks';
 import { OVERLAYS_CHECKS } from './_library/overlaysChecks';
 import { PALETTE_CHECKS } from './_library/paletteChecks';
 import { TIMELINE_CHECKS } from './_library/timelineChecks';
@@ -124,6 +125,7 @@ export const UI_DEMO_CHECKS: Record<string, UiDemoChecks> = {
   ...DATA_CHECKS,
   ...GRAPHS_CHECKS,
   ...TIMELINE_CHECKS,
+  ...NODE_GRAPH_CHECKS,
   ...GAME_CHECKS,
   ...GAME_TEXT_CHECKS,
   ...GAME_MENUS_CHECKS,

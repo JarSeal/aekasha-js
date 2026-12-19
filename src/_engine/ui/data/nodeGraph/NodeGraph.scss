@@ -1,0 +1,383 @@
+// The node graph's default styles (NodeGraph.ts, p387 N12), on the design tokens and layered (p803
+// D5). The canvas clips a world the script moves by one transform (its origin the top left); in
+// it the edges' SVG (no size, drawing outside its box), the edges' labels, and the nodes over them,
+// placed by their centres (a selected label, or the keys', over the nodes). A state is a word in
+// the name and a mark or a line style here, never the colour alone.
+@layer aek.components {
+  :where(.aekNodeGraph) {
+    --_accent: var(--aek-node-graph-accent, var(--aek-accent));
+    --_edge: var(--aek-node-graph-edge-color, var(--aek-text-muted));
+
+    position: relative;
+    display: block;
+    // Its content is all placed absolutely: it has no width to give a flex row, so the box's
+    width: 100%;
+    min-width: 0;
+    color: var(--aek-text);
+    font-size: var(--aek-font-size-sm);
+    line-height: var(--aek-line-height-tight);
+    user-select: none;
+  }
+
+  :where(.aekNodeGraph__canvas) {
+    position: relative;
+    box-sizing: border-box;
+    height: var(--aek-node-graph-height, calc(var(--aek-base) * 320 / 14));
+    overflow: clip;
+    border: 1px solid var(--aek-border);
+    border-radius: var(--aek-radius-sm);
+    background-color: var(--aek-node-graph-bg, var(--aek-surface));
+    cursor: grab;
+    // The drags are the graph's, not the page's scroll or a touch's zoom
+    touch-action: none;
+  }
+
+  :where(.aekNodeGraph__canvas:focus-visible) {
+    outline: var(--aek-focus-ring-width) solid var(--aek-focus-ring-color);
+    outline-offset: calc(-1 * var(--aek-focus-ring-width));
+  }
+
+  :where(.aekNodeGraph__canvas[data-dragging]) {
+    cursor: grabbing;
+  }
+
+  :where(.aekNodeGraph__canvas[data-connecting]) {
+    cursor: crosshair;
+  }
+
+  :where(.aekNodeGraph__world) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
+  }
+
+  // --- The edges ---
+
+  :where(.aekNodeGraph__edges) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  :where(.aekNodeGraph__edgeHit) {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 14px;
+    pointer-events: stroke;
+    cursor: pointer;
+  }
+
+  :where(.aekNodeGraph__edgeLine) {
+    fill: none;
+    stroke: var(--_edge);
+    stroke-width: 1.5px;
+    transition: stroke var(--aek-motion-slow) var(--aek-ease-standard);
+  }
+
+  :where(.aekNodeGraph__edgeHead) {
+    fill: var(--_edge);
+    transition: fill var(--aek-motion-slow) var(--aek-ease-standard);
+  }
+
+  :where(.aekNodeGraph__edge[data-problem]) {
+    --_edge: var(--aek-danger);
+  }
+
+  :where(.aekNodeGraph__edge[data-state='muted']) {
+    opacity: 0.45;
+  }
+
+  :where(.aekNodeGraph__edge[data-state='muted'] .aekNodeGraph__edgeLine) {
+    stroke-dasharray: 4 4;
+  }
+
+  :where(.aekNodeGraph__edge:is([data-state='firing'], [data-selected], [data-flash])) {
+    --_edge: var(--_accent);
+  }
+
+  :where(.aekNodeGraph__edge:is([data-state='firing'], [data-selected]) .aekNodeGraph__edgeLine) {
+    stroke-width: 2.5px;
+  }
+
+  // Lit at once, then fading out when the attribute goes
+  :where(.aekNodeGraph__edge[data-flash] :is(.aekNodeGraph__edgeLine, .aekNodeGraph__edgeHead)) {
+    transition-duration: 0s;
+  }
+
+  :where(.aekNodeGraph__pending) {
+    fill: none;
+    stroke: var(--_accent);
+    stroke-width: 2px;
+    stroke-dasharray: 6 4;
+  }
+
+  // --- The nodes ---
+
+  :where(.aekNodeGraph__nodes, .aekNodeGraph__labels) {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  :where(.aekNodeGraph__node) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: calc(var(--aek-base) * 88 / 14);
+    max-width: calc(var(--aek-base) * 200 / 14);
+    // A target in both densities
+    min-height: 32px;
+    padding: var(--aek-space-2) var(--aek-space-4);
+    border: 1px solid var(--aek-border-strong);
+    border-radius: var(--aek-radius-md);
+    background-color: var(--aek-node-graph-node-bg, var(--aek-surface-raised));
+    box-shadow: var(--aek-shadow-sm);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--aek-motion-slow) var(--aek-ease-standard);
+  }
+
+  :where(.aekNodeGraph__nodeLabel) {
+    max-width: 100%;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+  }
+
+  :where(.aekNodeGraph__nodeDetail) {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--aek-text-muted);
+    font-size: var(--aek-font-size-xs);
+    text-overflow: ellipsis;
+  }
+
+  :where(.aekNodeGraph__nodeDetail:empty) {
+    display: none;
+  }
+
+  :where(.aekNodeGraph__nodeMark) {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    display: none;
+    width: 14px;
+    height: 14px;
+    border-radius: var(--aek-radius-full);
+    background-color: var(--aek-danger);
+    color: var(--aek-on-accent);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 14px;
+    text-align: center;
+  }
+
+  :where(.aekNodeGraph__node[data-problem]) {
+    border-color: var(--aek-danger);
+  }
+
+  :where(.aekNodeGraph__node[data-problem] .aekNodeGraph__nodeMark) {
+    display: block;
+  }
+
+  :where(.aekNodeGraph__nodeWeight) {
+    position: absolute;
+    right: 3px;
+    bottom: 2px;
+    left: 3px;
+    height: 3px;
+    border-radius: var(--aek-radius-full);
+    background-color: var(--_accent);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+
+  :where(.aekNodeGraph__node[data-state='current']) {
+    border-color: var(--_accent);
+    background-color: var(--aek-accent-soft);
+    box-shadow: inset 0 0 0 1px var(--_accent);
+  }
+
+  :where(.aekNodeGraph__node[data-state='active']) {
+    border-style: dashed;
+    border-color: var(--_accent);
+  }
+
+  // Not a disabled control (the contrast's exemption): the muted text, and the dashed border
+  :where(.aekNodeGraph__node[data-state='disabled']) {
+    border-style: dashed;
+    color: var(--aek-text-muted);
+    box-shadow: none;
+  }
+
+  // Stands for every node: a pill
+  :where(.aekNodeGraph__node[data-kind='any']) {
+    border-style: dashed;
+    border-radius: var(--aek-radius-full);
+    background-color: var(--aek-surface);
+    box-shadow: none;
+  }
+
+  :where(.aekNodeGraph__node[data-selected]) {
+    outline: 2px solid var(--_accent);
+    outline-offset: 2px;
+  }
+
+  :where(.aekNodeGraph__node[data-connect]) {
+    box-shadow: 0 0 0 3px var(--aek-accent-soft);
+    border-color: var(--_accent);
+  }
+
+  :where(.aekNodeGraph__node[data-flash]) {
+    background-color: var(--aek-accent-soft);
+    transition-duration: 0s;
+  }
+
+  // The keys' place: the focus ring on the active item while the canvas has a keyboard focus
+  :where(
+      .aekNodeGraph__canvas:focus-visible
+        :is(.aekNodeGraph__node, .aekNodeGraph__edgeLabel)[data-active]
+    ) {
+    outline: var(--aek-focus-ring-width) solid var(--aek-focus-ring-color);
+    outline-offset: var(--aek-focus-ring-offset);
+  }
+
+  // An edge starts here: 12 px drawn, 24 px to press
+  :where(.aekNodeGraph__port) {
+    position: absolute;
+    top: 50%;
+    right: -7px;
+    box-sizing: border-box;
+    width: 12px;
+    height: 12px;
+    margin-top: -6px;
+    border: 2px solid var(--_accent);
+    border-radius: var(--aek-radius-full);
+    background-color: var(--aek-surface);
+    cursor: crosshair;
+    opacity: 0.6;
+  }
+
+  :where(.aekNodeGraph__port)::before {
+    position: absolute;
+    inset: -7px;
+    content: '';
+  }
+
+  :where(.aekNodeGraph__node:is(:hover, [data-selected]) .aekNodeGraph__port) {
+    opacity: 1;
+  }
+
+  // --- The edges' labels ---
+
+  :where(.aekNodeGraph__edgeLabel) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0 var(--aek-space-3);
+    border: 1px solid var(--aek-border);
+    border-radius: var(--aek-radius-full);
+    background-color: var(--aek-surface);
+    color: var(--aek-text-muted);
+    font-size: var(--aek-font-size-xs);
+    line-height: 22px;
+    text-align: center;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--aek-motion-slow) var(--aek-ease-standard);
+  }
+
+  // Nothing to say: only shown while it's the selection or the keys' place
+  :where(.aekNodeGraph__edgeLabel[data-empty]:not([data-selected], [data-active])) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :where(.aekNodeGraph__edgeLabel[data-empty]) {
+    min-width: 12px;
+    min-height: 12px;
+    padding: 0;
+  }
+
+  :where(.aekNodeGraph__edgeLabel[data-problem]) {
+    border-color: var(--aek-danger);
+    color: var(--aek-danger);
+  }
+
+  :where(.aekNodeGraph__edgeLabel[data-state='firing']) {
+    border-color: var(--_accent);
+    color: var(--aek-text);
+  }
+
+  :where(.aekNodeGraph__edgeLabel[data-state='muted']) {
+    opacity: 0.6;
+  }
+
+  // The labels are under the nodes; the selected one and the keys' place come over them
+  :where(.aekNodeGraph__edgeLabel:is([data-selected], [data-active])) {
+    z-index: 1;
+  }
+
+  :where(.aekNodeGraph__edgeLabel[data-selected]) {
+    border-color: var(--_accent);
+    background-color: var(--aek-accent-soft);
+    color: var(--aek-text);
+  }
+
+  :where(.aekNodeGraph__edgeLabel[data-flash]) {
+    background-color: var(--aek-accent-soft);
+    transition-duration: 0s;
+  }
+
+  // --- The tools, in the corner ---
+
+  :where(.aekNodeGraph__tools) {
+    position: absolute;
+    right: var(--aek-space-3);
+    bottom: var(--aek-space-3);
+    display: flex;
+    gap: var(--aek-space-1);
+  }
+
+  :where(.aekNodeGraph__tool) {
+    box-sizing: border-box;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0 var(--aek-space-2);
+    border: 1px solid var(--aek-border-control);
+    border-radius: var(--aek-radius-sm);
+    background-color: var(--aek-surface-raised);
+    color: var(--aek-text);
+    font: inherit;
+    font-size: var(--aek-font-size-sm);
+    cursor: pointer;
+  }
+
+  :where(.aekNodeGraph__tool:hover) {
+    background-color: var(--aek-surface-hover);
+  }
+
+  :where(.aekNodeGraph__tool:focus-visible) {
+    outline: var(--aek-focus-ring-width) solid var(--aek-focus-ring-color);
+    outline-offset: var(--aek-focus-ring-offset);
+  }
+
+  :where(.aekNodeGraph [hidden]) {
+    display: none;
+  }
+}

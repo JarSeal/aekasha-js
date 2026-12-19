@@ -743,6 +743,50 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    its box in both component library pages with demos (read-only, editable, live states), its
    checks (`hub/_assets/ts/_componentChecks.ts`), `COMPONENT_USES`, its section on the UI kit's data
    page, `yarn verify:ui --only nodeGraph`.
+   *Done, and where it differs:* **Seven modules** in `ui/data/nodeGraph/` (2,531 lines with its
+   stylesheet, without the tests; the largest `NodeGraphItems.ts` at 620): `NodeGraph.ts` (the wiring: the selection,
+   the active item, the move gesture, the edge being drawn), `NodeGraphTypes.ts`,
+   `NodeGraphView.ts` (pan and zoom), `NodeGraphItems.ts` (the elements kept by id, names,
+   positions, sizes, live states), `NodeGraphLayout.ts`, `NodeGraphKeys.ts`, `NodeGraphPointer.ts`,
+   `NodeGraphMath.ts`, and `NodeGraph.scss`. **The layout is the kit's** (N13 put it in the machine
+   view): a node without `x` and `y` is laid out (breadth-first columns from `roots`, four
+   barycentre sweeps each way, an `'any'` node in a column of its own first, above the others' tops, its edges left out),
+   so section 2 passes the `__layout` positions it has and leaves the others out. **The layout
+   runs again on every `setGraph`**, so a new row can move the nodes nobody moved; the data page
+   tells an app to keep every position once one is moved (`getNodePosition`). Section 2 decides
+   whether a move in the machine view writes the whole layer's positions into `__layout` (stable,
+   a larger diff) or only the moved node's (as N13 says). **Edits are reported, not applied,** but
+   a move: `onNodeMove(id, at, { last, from })` shows at once and keeps the node there until
+   `setGraph` gives it another position than before; `onConnect` and `onDelete` draw and remove
+   nothing (the owner's `setGraph` does), and each edit is on only when its handler is given.
+   **An edge's label is an HTML chip** under the nodes (not SVG; a long edge's middle fell on a
+   node and hid its name, so only the selected label and the keys' place come over them): the keys' and the screen reader's
+   element for the edge, hidden while it has no text unless it's selected or the keys' place; the
+   line has a 14 px transparent hit path for the pointer. Arrowheads are paths per edge, not SVG
+   `marker`s, so their colour follows the edge's state. Two edges between the same nodes bow apart,
+   a `from` = `to` edge is a loop over the node. **Nodes and edges have a `problem`** (a `!` mark,
+   said in the name and the description) beside N12's states; a node has a `detail` line (section
+   2: a motion's kind, a Phrase's part). **The arrows select as they go** (the timeline's lanes'
+   rule), a focus alone doesn't; Space selects; Escape from an edge isn't a key (the arrows go back
+   to a node). **Alt + the arrows go to the next grid line** that way (an off-grid node first
+   snaps to it); a drag snaps to the grid, Alt held free. **`c` pushes an overlay stack entry**, so
+   Escape cancels the edge before a window around the graph closes; a blur cancels too; no edge
+   from the `'any'` node. **Three tool buttons** in the canvas's corner (zoom out, zoom in, show
+   all) for a pointer without a wheel: plain `<button>`s, not the kit's button (no icon for them).
+   **The view fits** at the start and keeps fitting on resizes and the nodes' first measurement
+   until the user pans or zooms. Live writes allocate only on a change (a weight bar's transform;
+   the description's weight in tens of percent). Tests: `NodeGraph.test.ts` (23: the ARIA after
+   each action, each key, the pointer's gestures, the data kept by id, the measurement and the
+   fit, no listener, timer, observer or overlay entry left mid-drag and mid-edge),
+   `NodeGraphMath.test.ts` (13), `NodeGraphLayout.test.ts` (5). The library's `nodeGraph` (a
+   movement machine laid out, live states held for the screenshots, **Select an edge**, **Show a
+   problem**, a Run switch off at the start) and `nodeGraphEdit` (moves, edges, deletes, Undo)
+   boxes on both pages with their texts (`hub/_assets/ts/_library/nodeGraph.ts`,
+   `nodeGraphChecks.ts`: a node selected, a keyboard script each), `COMPONENT_USES`, the data
+   page's Node graphs section (with Editing a graph, its reference table, the piece table and Key
+   APIs), the kit's notes. `yarn verify:baselines --update` recorded the 13 names on `aekasha/ui`
+   (and Phase 3's `AnimGraphRuntime.js` growth, 36,080 → 36,353 gzip, which no earlier run had
+   recorded); no node graph code in any build's bundle yet.
 2. **The machine view:** the Transition table window's Table / Machine switch; a node per AnimState
    (a Phrase one node, its part named in it), an "Any" node for the any-state rows, an edge per
    (from, to) pair with its rows' count (selecting it selects its rows in the table); the current
