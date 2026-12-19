@@ -2,14 +2,16 @@
 /**
  * The animation editor's edits of a graph's definition, pure: the renames through the graph (N5:
  * a Fact or Var through every condition, value and name field, `onEnter` and `action`; an enum
- * name through the conditions comparing it; an AnimState through its layer's `entry`, rows and
- * Phrases' `then`; a layer through the modifiers' `layer`; a mask through the layers; a sync
+ * name through the conditions comparing it; an AnimState through its layer's `entry`, rows,
+ * Phrases' `then` and the machine view's `__layout`; a layer through the modifiers' `layer` and
+ * `__layout`; a mask through the layers; a sync
  * group through the AnimStates), each name's checks, the new items (a Fact of a type, an
  * AnimState, a layer, a modifier, a motion of another kind), an AnimState's removal with its
  * rows, a list's move, and `getEditRoot`: the smallest place two documents differ, so a whole
  * document's edit is recorded as the subtree it changed. Each returns a new document (or value);
  * the Graph data tab writes it through `editAsset`.
  */
+import type { AnimGraphAsset } from '../../AnimationSchema';
 import { ANIM_BUILTINS, ANIM_DEFAULT_REMAINING } from '../../graph/AnimGraphCompile';
 import type {
   AnimClipMotionDef,
@@ -25,8 +27,19 @@ import type {
 import { isSameJson, type Json, type JsonPath } from './_dbg__AssetDraft';
 import { scanConditionTokens } from './_dbg__ConditionCompletions';
 
-/** A graph's document: its definition with the asset's keys (`id`, `name`, `description`) */
-export type GraphDoc = AnimGraphDef & { id?: string; name?: string; description?: string };
+// p387 N13
+/** The machine view's places: by layer name, then AnimState name ('*' the any-state node),
+ * `[x, y]` */
+export type GraphLayout = NonNullable<AnimGraphAsset['__layout']>;
+
+/** A graph's document: its definition with the asset's keys (`id`, `name`, `description`,
+ * `__layout`) */
+export type GraphDoc = AnimGraphDef & {
+  id?: string;
+  name?: string;
+  description?: string;
+  __layout?: GraphLayout;
+};
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] extends object ? Mutable<T[K]> : T[K] };
 /** A copy of a document to change in place */
@@ -278,6 +291,8 @@ export const renameState = (doc: GraphDoc, layer: number, from: string, to: stri
     if (row.from === from) row.from = to;
     if (row.to === from) row.to = to;
   }
+  const places = next.__layout?.[def.name];
+  if (places && from in places) next.__layout![def.name] = renameKey(places, from, to);
   return next;
 };
 
@@ -288,6 +303,7 @@ export const renameLayer = (doc: GraphDoc, layer: number, to: string): GraphDoc 
   if (from === undefined) return next;
   next.layers[layer].name = to;
   for (const modifier of next.modifiers ?? []) if (modifier.layer === from) modifier.layer = to;
+  if (next.__layout && from in next.__layout) next.__layout = renameKey(next.__layout, from, to);
   return next;
 };
 

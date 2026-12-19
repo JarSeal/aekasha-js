@@ -511,6 +511,11 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow: auto;
+
+  // The Machine view in its place (the section's table body sets a display)
+  &[hidden] {
+    display: none;
+  }
 }
 
 // Wide enough for a condition's field (it scrolls in it past that)
@@ -522,4 +527,21 @@
 
 .graphTableTools {
   display: flex;
+}
+
+// p387 Phase 4 section 2: the Transition table window's Machine view, in the table's place; the
+// node graph fills it (`--aek-node-graph-height` on its canvas)
+.graphMachine {
+  --aek-node-graph-height: 100%;
+
+  flex: 1 1 auto;
+  min-width: 0;
+
+  &[hidden] {
+    display: none;
+  }
+
+  > :global(.aekNodeGraph) {
+    height: 100%;
+  }
 }

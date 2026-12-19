@@ -23,7 +23,7 @@ export const TRANSITION_LABELS = {
   exitPhase: 'Exit phase',
 } satisfies Record<keyof AnimTransitionDef, string>;
 
-/** A new row's switch: Phase 4's new edge's too */
+/** A new row's switch: the machine view's new edge's too */
 export const NEW_ROW_DURATION = 0.2;
 
 /** The selection's id in the Graph data tab's `selected` */
@@ -76,6 +76,30 @@ export const insertTransitionRow = (
 /** `rows` without the row at `index` */
 export const removeTransitionRow = (rows: readonly AnimTransitionDef[], index: number) =>
   rows.filter((_, i) => i !== index);
+
+/** `rows` without the rows at `indices` (an edge's, the machine view's Delete) */
+export const removeTransitionRows = (
+  rows: readonly AnimTransitionDef[],
+  indices: readonly number[]
+) => rows.filter((_, i) => !indices.includes(i));
+
+/**
+ * Where the machine view puts a new edge's row: after the last row from the same AnimState (its
+ * rows kept together), else last.
+ */
+export const getEdgeRowIndex = (rows: readonly AnimTransitionDef[], from: string) => {
+  for (let i = rows.length - 1; i >= 0; i--) if (rows[i].from === from) return i + 1;
+  return rows.length;
+};
+
+/** A new edge's row: `when: 'false'` (it never fires until given one), `NEW_ROW_DURATION` long,
+ * a `CROSSFADE` (the default, left out). */
+export const createEdgeRow = (from: string, to: string): AnimTransitionDef => ({
+  from,
+  to,
+  when: 'false',
+  duration: NEW_ROW_DURATION,
+});
 
 /** A row's layer and index in a path (`['layers', 0, 'transitions', 3, 'when']`), else null. */
 export const getRowAtPath = (path: AnimGraphPath): { layer: number; row: number } | null => {

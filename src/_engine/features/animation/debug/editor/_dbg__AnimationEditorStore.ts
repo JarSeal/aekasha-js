@@ -93,6 +93,8 @@ export type GraphDataTabState = {
   graphId: string | null;
   /** Each list's selected row by the list's id (a name, or an index as text) */
   selected: Record<string, string>;
+  /** The Transition table window shows the Machine view (the node graph), not the table */
+  isMachineView?: boolean;
 };
 
 /** The structure of 'AEK_debugAnimEditor' in LocalStorage. */
@@ -285,6 +287,7 @@ export const readAnimationEditorState = (): AnimationEditorState => {
           Boolean(pickString(entry[1]))
         )
       ),
+      ...(pickBoolean(graphDataTab.isMachineView) && { isMachineView: true }),
     },
     bone: pickString(saved.bone) ?? null,
     materials: Object.fromEntries(

@@ -202,12 +202,15 @@ export const readAnimationAssets = (ctx: GatherContext, reg: Registries, taken: 
 
 /** An asset as the data holds it: production drops its file, name and description (the debug
  * views' and the dev index's) */
-const toSceneData = <T extends { __sourcePath?: string; name?: string; description?: string }>(
+const toSceneData = <
+  T extends { __sourcePath?: string; name?: string; description?: string; __layout?: unknown },
+>(
   ctx: GatherContext,
   asset: T
 ): T => {
   if (!ctx.isProduction) return asset;
-  const { __sourcePath, name, description, ...rest } = asset;
+  // p387 N13: a graph's `__layout` is the animation editor's machine view's
+  const { __sourcePath, name, description, __layout, ...rest } = asset;
   return rest as T;
 };
 

@@ -144,6 +144,17 @@ describe('AnimGraphAssetSchema', () => {
     expect(getIssues(AnimGraphAssetSchema, GRAPH)).toEqual([]);
   });
 
+  it("takes the machine view's layout: [x, y] per AnimState by layer (p387 N13)", () => {
+    const layout = { base: { idle: [0, 0], '*': [-120.5, -80] } };
+    expect(getIssues(AnimGraphAssetSchema, { ...GRAPH, __layout: layout })).toEqual([]);
+    expect(
+      getIssues(AnimGraphAssetSchema, { ...GRAPH, __layout: { base: { idle: [0] } } })
+    ).toHaveLength(1);
+    expect(
+      getIssues(AnimGraphAssetSchema, { ...GRAPH, __layout: { base: { idle: { x: 0, y: 0 } } } })
+    ).toHaveLength(1);
+  });
+
   it('has the types’ shapes (a schema’s output is the code’s definition)', () => {
     expectTypeOf<z.output<typeof AnimGraphAssetSchema>>().toExtend<AnimGraphDef>();
     expectTypeOf<z.output<typeof ClipSetAssetSchema>>().toExtend<ClipSetDef>();

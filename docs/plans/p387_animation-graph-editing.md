@@ -192,7 +192,10 @@ sandbox, and a `GLOBAL` save source writing each file whole.
   the graph's JSON under an editor-only key, `__layout: { [layer]: { [AnimState]: [x, y] } }`
   (optional in `AnimGraphAssetSchema`), which `getProductionAnimationTables` strips with `name` and
   `description`, so a toolkit graph ships its readable layout to every app. A move is an
-  `editAsset` like any other (undone, saved by the graphs' source).
+  `editAsset` like any other (undone, saved by the graphs' source). *As built (Phase 4 section
+  2):* a move writes **every** node's place of the layer, not the moved one's alone (the kit lays
+  out every node without a place, ignoring the placed ones, so a row added would move the others
+  onto it); "Lay out again" takes the layer's out.
 - **N14. No example scene** (open question 4, decided 2026-12-18): the editor opens on any scene
   and works on the project's data; p389's showcase and handbook have the walkthrough.
 
@@ -753,9 +756,9 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    barycentre sweeps each way, an `'any'` node in a column of its own first, above the others' tops, its edges left out),
    so section 2 passes the `__layout` positions it has and leaves the others out. **The layout
    runs again on every `setGraph`**, so a new row can move the nodes nobody moved; the data page
-   tells an app to keep every position once one is moved (`getNodePosition`). Section 2 decides
-   whether a move in the machine view writes the whole layer's positions into `__layout` (stable,
-   a larger diff) or only the moved node's (as N13 says). **Edits are reported, not applied,** but
+   tells an app to keep every position once one is moved (`getNodePosition`). Section 2 decided
+   for the whole layer's positions in `__layout` at each move (stable, a larger diff; its Done
+   note). **Edits are reported, not applied,** but
    a move: `onNodeMove(id, at, { last, from })` shows at once and keeps the node there until
    `setGraph` gives it another position than before; `onConnect` and `onDelete` draw and remove
    nothing (the owner's `setGraph` does), and each edit is on only when its handler is given.
@@ -793,6 +796,50 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    AnimState and the active ones' weights, the row firing flashed on its edge, from the running
    graph; a new edge a new row (duration 0.2, `CROSSFADE`), Delete its rows; positions laid out,
    a moved node's in `__layout` (N13: the schema key, the production strip and its test).
+   *Done, and where it differs:* **A module each:** the view `_dbg__AnimationEditorMachineView.ts`
+   (the node graph, its live states, its selection and gestures), its data pure in
+   `_dbg__MachineGraph.ts`, and the window's edits moved out of it into
+   `_dbg__AnimationEditorTableEdits.ts` (the window had grown to 895 lines; now 691, the edits
+   242); the window only wires them (the switch, the boxes, the pane). **The switch** is the
+   head's Table / Machine segmented control (saved as `graphDataTab.isMachineView`), the machine in
+   the table's place with the pane beside it (N8's "beside the table" read as section 2's switch:
+   at 920 px there's no room for three panes); the node graph is made again for another graph or
+   layer, so it fits. **The nodes:** an AnimState each (its detail `entry · clip idle`, `1D blend ·
+   speed`, `2D blend`, `Phrase`, the running part after it: `Phrase · loop`), the Any node only
+   while the layer has any-state rows. **The edges:** the table's rows by from and to, and, while
+   the draft compiles, the generated rows that leave a Phrase (its stop into Then); the ones
+   inside it (start to loop) have no edge. No label (a 189-character condition on 162 edges is
+   unreadable): the count past one, the condition in the pane. **"Selecting it selects its rows
+   in the table" isn't so:** the table's selection is single (and the row tools act on one), so an
+   edge selects one of its rows (the one selected when it's on it, else its first) and the pane
+   gets a **Row** select over the edge's rows before the fields. A node selected is the window's
+   `selectedNode` (no row then; the pane a note and "Pick it in the Graph data tab"). **Live:**
+   `current` and `active` with their weights (a Phrase's parts summed), the edges the current
+   AnimState doesn't try `muted`, the last fired row's edge `firing`, flashed when another fires;
+   a fired row inside a Phrase lights nothing. **Edits beyond the plan's:** Delete on a node
+   removes the AnimState with its rows (the Graph data tab's Remove; a layer keeps one), Enter on
+   an edge focuses its row's When, on a node picks it in the Graph data tab. A new edge's row goes
+   after the last row from its AnimState (`getEdgeRowIndex`), `CROSSFADE` left out as the default.
+   **The layout (section 1's open choice): the whole layer's places** at each move's end (N13's
+   As built); renaming an AnimState or a layer renames its key (`renameState`, `renameLayer`); a
+   removed AnimState's or layer's place stays until the layer's next move (harmless: the view
+   ignores a name the layer lacks). **Found and fixed:** the section's table body sets a `display`
+   that beat `[hidden]`, so the table stayed and squeezed the machine to 2 px (the browser check
+   found it; linkedom can't). The schema's JSON (`.schemas/animGraph.schema.json`) has the key.
+   Tests: `_dbg__MachineGraph.test.ts` (6), the table window's Machine view (6: the switch, the
+   selections, the edits each undone, the move's places and Lay out again, live on the test
+   character, the removal), `AnimationSchema.test.ts` (the key), `devTools/gather/animation.test.ts`
+   (kept in development, stripped in production), `_dbg__GraphEdit.test.ts` (the renames), the
+   store's. `yarn test`, `tsc` (both), lint and the docs ratchet pass. Checked in the browser
+   (`.cache/look/p387p4s2.mjs`, WebGPU in the Mac's system Chrome, headless, its own dev server
+   on 8096; 15 checks, nothing saved): on `aekashaMannequin` running `humanoidLocomotion`, the
+   machine fills the window (573 × 245 px), 36 nodes, none over another, idle current, 143 of 162
+   edges muted; walking, `move · Phrase · loop` current; back in idle, the stop's way out lit;
+   the arrows select a node, `]` its edge, the pane its row's fields; Alt + ArrowDown writes the
+   layer's 36 places, undone; `c`, an arrow and Enter a new row (172 → 173), undone, no draft
+   left; no console error. **For section 3:** at Fit, 36 nodes in the default 920 × 360 window
+   are too small to read (the layout's columns are tall); the window's size, or a larger one when
+   the Machine view is switched on, is section 3's to settle with its readability check.
 3. Check in the browser on the toolkit graph's base layer (35 AnimStates, 172 rows): readable,
    operable by keyboard alone, live while walking; `yarn verify:ui`.
 

@@ -35,8 +35,11 @@
     "drift": {
       "$ref": "#/definitions/__schema139"
     },
-    "__sourcePath": {
+    "__layout": {
       "$ref": "#/definitions/__schema145"
+    },
+    "__sourcePath": {
+      "$ref": "#/definitions/__schema149"
     }
   },
   "required": [
@@ -1937,6 +1940,47 @@
       "minimum": 0
     },
     "__schema145": {
+      "description": "The animation editor's machine view: each layer's AnimStates' places by layer name (editor-only, left out of a production build).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema146"
+        }
+      ]
+    },
+    "__schema146": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "$ref": "#/definitions/__schema147"
+        },
+        "additionalProperties": {
+          "$ref": "#/definitions/__schema148"
+        },
+        "description": "An AnimState's place by its name ('*' the any-state node): [x, y], px."
+      }
+    },
+    "__schema147": {
+      "type": "string"
+    },
+    "__schema148": {
+      "type": "array",
+      "items": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema149": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

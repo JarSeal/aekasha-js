@@ -1,4 +1,4 @@
-// p387 Phase 3 (section 3), N1, N7, N8
+// p387 Phase 3 (section 3), Phase 4 (section 2), N1, N7, N8, N13
 /**
  * The animation editor's Transition table window (`animationEditorGraphTable`, kept over the
  * view, closed with it): the Graph data tab's graph (its pick, else the sandbox's) edited in its
@@ -14,7 +14,11 @@
  * time, exit phase) are a pane beside the table, on the Graph data tab's fields
  * (`_dbg__GraphDataFields.ts`), each edit one entry. The selection is the Graph data tab's state
  * (`selected.transitions`, `_dbg__TransitionRows.ts`), so a problem's link there opens the window
- * at its row (`showEditorGraphTableRow`).
+ * at its row (`showEditorGraphTableRow`). A Table / Machine switch (saved, `isMachineView`) shows
+ * the layer as a node graph in the table's place (`_dbg__AnimationEditorMachineView.ts`): an edge
+ * selects one of its rows (the pane then has a Row select over the edge's), a node its AnimState
+ * (a note in the pane); its edits (an edge drawn, an edge's or an AnimState's Delete, a node moved,
+ * "Lay out again") are this window's, one entry each.
  */
 import { getNoteItem } from '../../../../debug/_dbg__DebugWindowGrid';
 import {
@@ -47,7 +51,7 @@ import {
   type AnimGraphPath,
   type AnimGraphProblem,
 } from '../../graph/AnimGraphCompile';
-import type { AnimGraphDef, AnimLayerDef, AnimTransitionDef } from '../../graph/AnimGraphTypes';
+import type { AnimGraphDef } from '../../graph/AnimGraphTypes';
 import {
   getTransitionTableColumns,
   getTransitionTableRows,
@@ -64,21 +68,32 @@ import {
   getGraphDataTabGraphId,
   type AnimationEditorGraphDataCtx,
 } from './_dbg__AnimationEditorGraphDataTab';
-import { getSpecItems, type FieldSpec, type GraphDataHost } from './_dbg__GraphDataFields';
+import { getSpecItems, type GraphDataHost } from './_dbg__GraphDataFields';
 import { getSelectedLayer } from './_dbg__GraphDataLayerItems';
-import { TRANSITION_KIND_OPTIONS } from './_dbg__GraphDataMotionItems';
-import { moveItem } from './_dbg__GraphEdit';
 import {
-  createTransitionRow,
-  formatRowSelection,
-  getRowProblems,
-  insertTransitionRow,
-  readRowSelection,
-  removeTransitionRow,
-  toTransitionTableRow,
-  TRANSITION_LABELS,
-  TRANSITION_SELECTION,
-} from './_dbg__TransitionRows';
+  createMachineView,
+  type MachineSelection,
+  type MachineView,
+} from './_dbg__AnimationEditorMachineView';
+import {
+  addEdgeRow,
+  addRow,
+  deleteEdgeRows,
+  deleteRow,
+  deleteState,
+  duplicateRow,
+  getOwnRows,
+  getRowSpecs,
+  getSelectedIndex,
+  isMachine,
+  moveRow,
+  setSelectedIndex,
+  writePlaces,
+  type Shown,
+  type TableEditWin,
+} from './_dbg__AnimationEditorTableEdits';
+import type { GraphDoc } from './_dbg__GraphEdit';
+import { getRowProblems, toTransitionTableRow } from './_dbg__TransitionRows';
 import styles from './AnimationEditor.module.scss';
 
 const TABLE_WINDOW_ID = 'animationEditorGraphTable';
@@ -95,9 +110,6 @@ export type AnimationEditorTableCtx = {
    * was before the last edits: …"); without it, another graph or an older one */
   describeNotLive?: (graphId: string) => string;
 };
-
-/** The graph shown: its id, its definition (the draft overlay's entry), the layer */
-type Shown = { id: string; def: AnimGraphDef; layerIndex: number; layer: AnimLayerDef };
 
 /** The mounted content, for a problem's link */
 let mounted: { showRow: (path: AnimGraphPath) => void } | null = null;
@@ -116,98 +128,29 @@ const getRows = (def: AnimGraphDef, layerIndex: number): TransitionTableRow[] =>
   return [...own, ...generated];
 };
 
-/** The selected row's fields */
-const getRowSpecs = (getLayer: () => AnimLayerDef | null): FieldSpec[] => {
-  const states = () => (getLayer()?.states ?? []).map(({ name }) => ({ label: name, value: name }));
-  return [
-    {
-      key: 'from',
-      label: TRANSITION_LABELS.from,
-      hint: 'The AnimState it leaves; Any: every one but its target (a Phrase: each of its parts)',
-      kind: 'select',
-      isRequired: true,
-      options: () => [{ label: 'Any (*)', value: '*' }, ...states()],
-    },
-    {
-      key: 'to',
-      label: TRANSITION_LABELS.to,
-      hint: 'The AnimState it enters',
-      kind: 'select',
-      isRequired: true,
-      options: states,
-    },
-    {
-      key: 'when',
-      label: TRANSITION_LABELS.when,
-      hint: 'Without one it holds: a row timed by its exit phase alone',
-      kind: 'condition',
-    },
-    {
-      key: 'duration',
-      label: TRANSITION_LABELS.duration,
-      hint: 'Seconds the switch takes',
-      kind: 'number',
-      min: 0,
-      step: 0.05,
-      unit: 's',
-    },
-    {
-      key: 'kind',
-      label: TRANSITION_LABELS.kind,
-      hint: 'CROSSFADE blends the two; INERTIALIZE and FROZEN switch at once and ease the pose shown before away',
-      kind: 'select',
-      default: 'CROSSFADE',
-      options: () => TRANSITION_KIND_OPTIONS,
-    },
-    {
-      key: 'priority',
-      label: TRANSITION_LABELS.priority,
-      hint: 'Higher rows are tried first; equal ones in the table’s order',
-      kind: 'number',
-      step: 1,
-      default: 0,
-    },
-    {
-      key: 'minTimeInState',
-      label: TRANSITION_LABELS.minTimeInState,
-      hint: 'Seconds in its AnimState before it can fire',
-      kind: 'number',
-      min: 0,
-      step: 0.05,
-      unit: 's',
-      default: 0,
-    },
-    {
-      key: 'exitPhase',
-      label: TRANSITION_LABELS.exitPhase,
-      hint: 'The phase its AnimState must have reached, 0-1 (1: a ONCE clip’s end; 0: none)',
-      kind: 'number',
-      min: 0,
-      max: 1,
-      default: 0,
-    },
-  ];
-};
-
 /** The toolbar's buttons, each with the reason it's off that it shows (to write only a change) */
 type Tools = { buttons: Record<'add' | 'duplicate' | 'remove' | 'up' | 'down', Button> };
 
 /** A window's content and what it shows */
-type TableWin = {
+type TableWin = TableEditWin & {
   ctx: AnimationEditorTableCtx;
-  host: GraphDataHost;
   root: CMPHandle;
   layersBox: CMPHandle;
   status: CMPHandle;
   tableBox: CMPHandle;
   paneBox: CMPHandle;
+  /** The Machine view, in the table's place while it's on */
+  machine: MachineView;
+  /** Its "Lay out again" button, shown with it */
+  layOut: Button;
   tools: Tools | null;
   reasons: Map<Button, string | null>;
-  shown: Shown | null;
   shownDef: AnimGraphDef | null;
   /** The graph and layer the table is built for (null: built at the first sync) */
   shownLayerKey: string | null;
   rows: TransitionTableRow[];
+  /** The draft's problems, and by row of the layer shown */
+  allProblems: readonly AnimGraphProblem[];
   problems: Map<number, AnimGraphProblem[]>;
   table: Table<TransitionTableRow> | null;
   pane: BuiltDebuggerPane | null;
@@ -231,84 +174,42 @@ const getShown = (win: TableWin): Shown | null => {
     : null;
 };
 
-/** The selected row's index among the rows shown, else -1 */
-const getSelectedIndex = (win: TableWin) => {
-  if (!win.shown) return -1;
-  const selection = win.ctx.graphData.getState().selected[TRANSITION_SELECTION];
-  const index = readRowSelection(selection, win.shown.layer.name);
-  return index < win.rows.length ? index : -1;
+/** The selection the graph reports: a row, an AnimState or none */
+const onMachineSelect = (win: TableWin, selection: MachineSelection) => {
+  if (selection && 'node' in selection) {
+    setSelectedIndex(win, -1);
+    win.selectedNode = selection.node;
+  } else {
+    win.selectedNode = null;
+    setSelectedIndex(win, selection ? selection.row : -1);
+  }
+  refreshTable(win);
+  syncPane(win);
+  syncTools(win);
 };
 
-/** The layer's own rows (the generated ones after them aren't the definition's) */
-const getOwnRows = (win: TableWin) => win.shown?.layer.transitions ?? [];
-
-const setSelectedIndex = (win: TableWin, index: number) => {
-  const { selected } = win.ctx.graphData.getState();
-  if (win.shown && index >= 0)
-    selected[TRANSITION_SELECTION] = formatRowSelection(win.shown.layer.name, index);
-  else delete selected[TRANSITION_SELECTION];
-  win.ctx.graphData.persist();
-};
-
-/** Puts a selection back (an edit refused) */
-const restoreSelection = (win: TableWin, selection: string | undefined) => {
-  const { selected } = win.ctx.graphData.getState();
-  if (selection === undefined) delete selected[TRANSITION_SELECTION];
-  else selected[TRANSITION_SELECTION] = selection;
-  win.ctx.graphData.persist();
-};
-
-// --- Edits: a layer's whole `transitions` array each (N1) ---
-
-const writeRows = (win: TableWin, next: AnimTransitionDef[], label: string, select: number) => {
-  const { shown } = win;
-  if (!shown) return;
-  const path = ['layers', shown.layerIndex, 'transitions'];
-  // The last row removed takes the key out
-  const value = next.length ? next : undefined;
-  // The selection first: the host reads the table again after the edit
-  const before = win.ctx.graphData.getState().selected[TRANSITION_SELECTION];
-  setSelectedIndex(win, select);
-  if (win.host.edit(path, value, `${shown.layer.name}: ${label}`)) return;
-  restoreSelection(win, before);
-};
-
-/** A row after the selected one (from its AnimState), else last */
-const addRow = (win: TableWin) => {
+/** Enter on an edge: its row selected and its When focused */
+const activateRow = (win: TableWin, row: number) => {
   if (!win.shown) return;
-  const at = getSelectedIndex(win);
-  const own = getOwnRows(win);
-  const near = at >= 0 && at < own.length ? own[at] : undefined;
-  const index = near ? at + 1 : own.length;
-  const row = createTransitionRow(win.shown.layer, near);
-  writeRows(win, insertTransitionRow(own, index, row), `add row ${index}`, index);
+  setSelectedIndex(win, row);
+  syncPane(win);
+  syncTools(win);
+  const path = ['layers', win.shown.layerIndex, 'transitions', row, 'when'];
+  const elem = findPathElement(win.paneBox.elem, path);
+  if (elem) focusPathField(elem);
 };
 
-const duplicateRow = (win: TableWin) => {
-  const at = getSelectedIndex(win);
-  const own = getOwnRows(win);
-  if (at < 0 || at >= own.length) return;
-  writeRows(win, insertTransitionRow(own, at + 1, own[at]), `duplicate row ${at}`, at + 1);
-};
-
-/** The selected row out, the next (else the one before) selected */
-const deleteRow = (win: TableWin) => {
-  const at = getSelectedIndex(win);
-  const own = getOwnRows(win);
-  if (at < 0 || at >= own.length) return;
-  const select = own.length > 1 ? Math.min(at, own.length - 2) : -1;
-  writeRows(win, removeTransitionRow(own, at), `delete row ${at}`, select);
-};
-
-/** Moves the selected row a place up (-1) or down (1); false when it can't */
-const moveRow = (win: TableWin, by: -1 | 1) => {
-  const at = getSelectedIndex(win);
-  const own = getOwnRows(win);
-  const to = at + by;
-  if (at < 0 || at >= own.length || to < 0 || to >= own.length) return false;
-  writeRows(win, moveItem(own, at, to), `move row ${at} ${by < 0 ? 'up' : 'down'}`, to);
-  return true;
-};
+const createMachine = (win: TableWin) =>
+  createMachineView({
+    onSelect: (selection) => onMachineSelect(win, selection),
+    addRow: (from, to) => addEdgeRow(win, from, to),
+    deleteRows: (rows, what) => deleteEdgeRows(win, rows, what),
+    deleteState: (name) => deleteState(win, name),
+    writePlaces: (places, label) => writePlaces(win, places, label),
+    activateRow: (row) => activateRow(win, row),
+    activateNode: (name) => win.host.select('states', name),
+    notify: (message, isError) => win.host.notify(message, isError),
+  });
 
 // --- The toolbar, the layer's switch, the table and the pane ---
 
@@ -373,6 +274,28 @@ const syncLayers = (win: TableWin) => {
   win.layersBox.add(layerSwitch.cmp);
 };
 
+/** The Table / Machine switch, saved with the Graph data tab's state */
+const createViewSwitch = (win: TableWin) =>
+  createSegmentedControl({
+    label: 'View',
+    get: () => (isMachine(win) ? 'MACHINE' : 'TABLE'),
+    set: () => {},
+    options: [
+      { label: 'Table', value: 'TABLE' },
+      { label: 'Machine', value: 'MACHINE' },
+    ],
+    onChange: (value) => {
+      const state = win.ctx.graphData.getState();
+      if (value === 'MACHINE') state.isMachineView = true;
+      else delete state.isMachineView;
+      // A node's selection is the Machine view's alone
+      win.selectedNode = null;
+      win.ctx.graphData.persist();
+      sync(win);
+      syncPane(win);
+    },
+  }).cmp;
+
 const buildTable = (win: TableWin) => {
   win.table?.cmp.remove();
   win.table = null;
@@ -410,9 +333,15 @@ const buildTable = (win: TableWin) => {
 const getPaneItems = (win: TableWin): DebuggerPaneItem[] => {
   const at = getSelectedIndex(win);
   const { shown, host } = win;
-  if (!shown || at < 0) return [getNoteItem('Select a row: its fields show here.')];
+  if (shown && win.selectedNode !== null && isMachine(win)) return getNodePaneItems(win);
+  if (!shown || at < 0) {
+    const what = isMachine(win) ? 'an edge or an AnimState' : 'a row';
+    return [getNoteItem(`Select ${what}: its fields show here.`)];
+  }
+  const edgeItems = isMachine(win) ? getEdgeRowItems(win) : [];
   if (at >= getOwnRows(win).length) {
     return [
+      ...edgeItems,
       getNoteItem(
         `Row ${at} is made from a Phrase (${win.rows[at].from}): its stops, loop and Then are ` +
           'the Graph data tab’s AnimStates folder’s.'
@@ -427,6 +356,7 @@ const getPaneItems = (win: TableWin): DebuggerPaneItem[] => {
   const what = () => `${win.shown?.layer.name ?? ''} row ${at}`;
   const specs = getRowSpecs(() => win.shown?.layer ?? null);
   return [
+    ...edgeItems,
     ...getSpecItems(host, getPath, specs, what),
     getNoteItem(() =>
       (win.problems.get(getSelectedIndex(win)) ?? [])
@@ -436,12 +366,68 @@ const getPaneItems = (win: TableWin): DebuggerPaneItem[] => {
   ];
 };
 
+/** A row's text in the edge's Row select: its index, its condition cut to fit */
+const formatEdgeRow = (row: TransitionTableRow | undefined, index: number) => {
+  const when = row?.when ?? '';
+  const cut = when.length > 48 ? `${when.slice(0, 47)}…` : when;
+  return `${index}${row?.isGenerated ? ' (generated)' : ''}: ${cut}`;
+};
+
+/** An edge's rows (the selected row's, in the Machine view): which one the fields edit */
+const getEdgeRowItems = (win: TableWin): DebuggerPaneItem[] => {
+  const rows = win.machine.getEdgeRows(getSelectedIndex(win));
+  if (rows.length < 2) return [];
+  return [
+    {
+      label: 'Row',
+      hint: `The edge's ${rows.length} rows, tried in the table's order: the fields below are this one's`,
+      kind: 'select',
+      options: () =>
+        rows.map((index) => ({
+          label: formatEdgeRow(win.rows[index], index),
+          value: String(index),
+        })),
+      get: () => String(getSelectedIndex(win)),
+      set: () => {},
+      onChange: (value) => {
+        setSelectedIndex(win, Number(value));
+        refreshTable(win);
+        syncPane(win);
+        syncTools(win);
+      },
+    },
+  ];
+};
+
+/** A node selected in the Machine view: what it has and what the keys do */
+const getNodePaneItems = (win: TableWin): DebuggerPaneItem[] => {
+  const name = win.selectedNode ?? '';
+  const links = win.machine.getLinks(name);
+  const count = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`;
+  const has = links ? `${count(links.exits, 'row')} out, ${links.entries} in` : 'not in the layer';
+  return [
+    getNoteItem(
+      `${name}: ${has}. Its fields are the Graph data tab’s AnimStates’ (Enter, or the button). ` +
+        'C, the arrow keys and Enter (or a drag from its port): a new row from it. Alt and the ' +
+        'arrow keys (or a drag): move it. Delete: remove it with its rows.'
+    ),
+    {
+      type: 'button',
+      title: 'Pick it in the Graph data tab',
+      onClick: () => win.host.select('states', name),
+    },
+  ];
+};
+
 /** Builds the pane again when the row it's for changed, else refreshes it on a new document */
 const syncPane = (win: TableWin, isNewDoc = false) => {
   const at = getSelectedIndex(win);
   const { shown } = win;
   const isOwn = at < getOwnRows(win).length;
-  const key = shown ? `${shown.id}|${shown.layerIndex}|${at}|${isOwn}` : 'none';
+  const edge = isMachine(win) ? win.machine.getEdgeRows(at).join() : '';
+  const key = shown
+    ? `${shown.id}|${shown.layerIndex}|${at}|${isOwn}|${win.selectedNode ?? ''}|${edge}`
+    : 'none';
   if (key !== win.paneKey) {
     win.paneKey = key;
     win.pane?.cmp.remove();
@@ -469,10 +455,45 @@ const readLive = (win: TableWin) => {
     win.statusText = text;
     win.status.updateText(text);
   }
-  if (!win.isLive || !graph || !shown) return;
+  if (!win.isLive || !graph || !shown) {
+    if (isMachine(win)) win.machine.syncLive(null, null);
+    return;
+  }
   if (win.values.length !== graph.values.length) win.values = new Float64Array(graph.values.length);
   if (win.stack.length < graph.graph.stackSize) win.stack = new Float64Array(graph.graph.stackSize);
   readTransitionTableState(graph, shown.layerIndex, win.live, win.values, win.stack);
+  if (isMachine(win)) win.machine.syncLive(graph.layers[shown.layerIndex] ?? null, win.live);
+};
+
+/** The Table / Machine switch's boxes, the Machine view's graph and its button */
+const syncMachine = (win: TableWin) => {
+  const isOn = isMachine(win);
+  win.tableBox.elem.toggleAttribute('hidden', isOn);
+  win.machine.cmp.elem.toggleAttribute('hidden', !isOn);
+  win.layOut.cmp.elem.toggleAttribute('hidden', !isOn);
+  const { shown } = win;
+  if (!isOn || !shown) {
+    // Made again when it's shown: it fits the layer then
+    win.machine.sync(null);
+    return;
+  }
+  const compiled = getCompiled(shown.def)?.layers[shown.layerIndex] ?? null;
+  win.machine.sync({
+    id: shown.id,
+    doc: shown.def as GraphDoc,
+    layerIndex: shown.layerIndex,
+    compiled,
+    problems: win.allProblems,
+  });
+  const at = getSelectedIndex(win);
+  win.machine.showSelection(
+    win.selectedNode !== null ? { node: win.selectedNode } : at >= 0 ? { row: at } : null
+  );
+  const reason = win.machine.hasPlaces() ? null : 'Its places are the layout’s already';
+  if (!win.reasons.has(win.layOut) || win.reasons.get(win.layOut) !== reason) {
+    win.reasons.set(win.layOut, reason);
+    win.layOut.setDisabled(reason !== null, reason ?? undefined);
+  }
 };
 
 /** The table's live part: its selection, its cells, a newly fired row flashed */
@@ -498,14 +519,19 @@ const sync = (win: TableWin) => {
   if (isNewDoc || layerKey !== win.shownLayerKey) {
     win.shownDef = shown?.def ?? null;
     win.rows = shown ? getRows(shown.def, shown.layerIndex) : [];
-    const problems = shown ? getAnimGraphProblems(shown.def) : [];
-    win.problems = shown ? getRowProblems(problems, shown.layerIndex) : new Map();
+    win.allProblems = shown ? getAnimGraphProblems(shown.def) : [];
+    win.problems = shown ? getRowProblems(win.allProblems, shown.layerIndex) : new Map();
   }
   syncLayers(win);
   if (layerKey !== win.shownLayerKey) {
     win.shownLayerKey = layerKey;
+    win.selectedNode = null;
     buildTable(win);
   }
+  if (win.selectedNode !== null && !shown?.layer.states.some((s) => s.name === win.selectedNode)) {
+    win.selectedNode = null;
+  }
+  syncMachine(win);
   readLive(win);
   refreshTable(win);
   syncTools(win);
@@ -571,6 +597,8 @@ export const createEditorTableContent = (ctx: AnimationEditorTableCtx): CMPHandl
       win.tableBox.elem.removeEventListener('keydown', onKeyDown, true);
       win.table?.cmp.remove();
       win.pane?.cmp.remove();
+      win.machine.cmp.remove();
+      win.layOut.cmp.remove();
       if (mounted === api) mounted = null;
     },
   });
@@ -583,13 +611,24 @@ export const createEditorTableContent = (ctx: AnimationEditorTableCtx): CMPHandl
     layersBox: head.add(CMP({ class: styles.graphTableLayers })),
     status: CMP({ tag: 'p', class: styles.graphTableStatus, text: '' }),
     tableBox: body.add(CMP({ class: [sectionStyles.tableBody, styles.graphTableRows] })),
-    paneBox: body.add(CMP({ class: styles.graphTablePane })),
+    // The Machine view and the pane after it: made right below, once `win` exists
+    machine: null as unknown as MachineView,
+    paneBox: null as unknown as CMPHandle,
+    layOut: createButton({
+      label: 'Lay out again',
+      size: 'sm',
+      variant: 'ghost',
+      focusableWhenDisabled: true,
+      onClick: () => writePlaces(win, null, 'lay out again'),
+    }),
+    selectedNode: null,
     tools: null,
     reasons: new Map(),
     shown: null,
     shownDef: null,
     shownLayerKey: null,
     rows: [],
+    allProblems: [],
     problems: new Map(),
     table: null,
     pane: null,
@@ -602,7 +641,12 @@ export const createEditorTableContent = (ctx: AnimationEditorTableCtx): CMPHandl
     stack: new Float64Array(1),
     shownLastRow: -1,
   };
+  win.machine = createMachine(win);
+  body.add(win.machine.cmp);
+  win.paneBox = body.add(CMP({ class: styles.graphTablePane }));
+  head.add(createViewSwitch(win));
   win.tools = createTools(win, head.add(CMP({ class: styles.graphTableTools })));
+  head.add(win.layOut.cmp);
   head.add(win.status);
   win.tableBox.elem.addEventListener('keydown', onKeyDown, true);
   mounted = api;

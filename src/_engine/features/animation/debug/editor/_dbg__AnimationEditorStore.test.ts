@@ -63,6 +63,7 @@ test('what is written is read back', () => {
     graphDataTab: {
       graphId: 'heroGraph',
       selected: { layers: 'upper', states: 'aim', points: '2' },
+      isMachineView: true,
     },
     bone: 'hand_r',
     materials: { hero: 'gold' },
@@ -129,7 +130,7 @@ test('values of another type are left out, the others kept', () => {
     rootMotion: { hasPath: false, hasCurves: 'no' },
     socketItem: { item: 4, boxSize: 50 },
     clipSetTab: { setId: '', slot: 3 },
-    graphDataTab: { graphId: 4, selected: { layers: 'upper', states: 2 } },
+    graphDataTab: { graphId: 4, selected: { layers: 'upper', states: 2 }, isMachineView: 'yes' },
     bone: 7,
     materials: { hero: 'gold', horse: 3 },
     clips: {

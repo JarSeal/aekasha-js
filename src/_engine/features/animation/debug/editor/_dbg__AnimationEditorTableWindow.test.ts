@@ -22,7 +22,12 @@ import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../../kernel/ecs/ECS';
 import type { CMPHandle } from '../../../../ui/core/CMPTypes';
 import { createHudRoot, getHUDRootCMP } from '../../../../ui/core/HUD';
 import { registerBuiltInIcons } from '../../../../ui/core/icons/SvgIcon';
-import { countListeners, dispatchKey, stubKitDomAsync } from '../../../../ui/testing/KitDom';
+import {
+  countListeners,
+  dispatchKey,
+  dispatchPointer,
+  stubKitDomAsync,
+} from '../../../../ui/testing/KitDom';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../../AnimationSystem';
 import { setAnimationGraphAsync } from '../../graph/AnimGraphApi';
 import type { AnimGraphDef, AnimTransitionDef } from '../../graph/AnimGraphTypes';
@@ -204,7 +209,9 @@ describe('the rows', () => {
 
   test("the layer's switch is the Graph data tab's layer", () => {
     const elem = mount();
-    const radios = [...elem.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    const radios = [
+      ...elem.querySelectorAll<HTMLInputElement>('[class*="graphTableLayers"] input[type="radio"]'),
+    ];
     expect(radios).toHaveLength(2);
     radios[1].click();
     expect(tab.selected.layers).toBe('upper');
@@ -373,6 +380,194 @@ describe('live', () => {
     expect(countListeners(box, 'keydown')).toBe(1);
     built.splice(0)[0].remove();
     expect(countListeners(box, 'keydown')).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('the Machine view', () => {
+  /** Switches the window to its Machine view by the switch */
+  const toMachine = (elem: HTMLElement) => {
+    const radio = [...elem.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
+      (input) => input.closest('label')?.textContent?.trim() === 'Machine'
+    )!;
+    radio.click();
+    return elem.querySelector<HTMLElement>('.aekNodeGraph')!;
+  };
+  const canvasOf = (graph: HTMLElement) =>
+    graph.querySelector<HTMLElement>('.aekNodeGraph__canvas')!;
+  const nodeOf = (graph: HTMLElement, label: string) =>
+    [...graph.querySelectorAll<HTMLElement>('.aekNodeGraph__node')].find(
+      (node) => node.querySelector('.aekNodeGraph__nodeLabel')?.textContent === label
+    )!;
+  const chipOf = (graph: HTMLElement, name: string) =>
+    [...graph.querySelectorAll<HTMLElement>('.aekNodeGraph__edgeLabel')].find((chip) =>
+      chip.getAttribute('aria-label')!.startsWith(name)
+    )!;
+  /** A press on an item and its release: selected, the canvas focused */
+  const press = (graph: HTMLElement, item: HTMLElement) => {
+    dispatchPointer(item, 'pointerdown', { clientX: 0, clientY: 0 });
+    dispatchPointer(canvasOf(graph), 'pointerup', { clientX: 0, clientY: 0 });
+  };
+  const key = (graph: HTMLElement, name: string, init: { altKey?: boolean } = {}) => {
+    dispatchKey(canvasOf(graph), 'keydown', name, init);
+    dispatchKey(canvasOf(graph), 'keyup', name, init);
+  };
+  const machineBox = (elem: HTMLElement) => elem.querySelector('[class*="graphMachine"]')!;
+
+  test("the switch, saved: a node per AnimState, the Any node, an edge per pair, a Phrase's way out", () => {
+    const elem = mount();
+    expect(machineBox(elem).hasAttribute('hidden')).toBe(true);
+    const graph = toMachine(elem);
+    expect(tab.isMachineView).toBe(true);
+    expect(machineBox(elem).hasAttribute('hidden')).toBe(false);
+    expect(elem.querySelector('[class*="graphTableRows"]')!.hasAttribute('hidden')).toBe(true);
+    expect(canvasOf(graph).getAttribute('aria-label')).toBe('Machine: g · base');
+    const labels = [...graph.querySelectorAll('.aekNodeGraph__nodeLabel')].map(
+      (l) => l.textContent
+    );
+    expect(labels).toEqual(['Any', 'idle', 'walk', 'go']);
+    expect(nodeOf(graph, 'idle').textContent).toContain('entry · clip idle');
+    const chips = [...graph.querySelectorAll('.aekNodeGraph__edgeLabel')].map((chip) =>
+      chip.getAttribute('aria-label')
+    );
+    expect(chips).toEqual(['idle to walk', 'walk to idle', 'Any to go', 'go to idle']);
+    // Lay out again is shown with it, off without places of its own
+    expect(button(elem, 'Lay out again').getAttribute('aria-disabled')).toBe('true');
+    // Back to the table
+    const table = [...elem.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
+      (input) => input.closest('label')?.textContent?.trim() === 'Table'
+    )!;
+    table.click();
+    expect(tab.isMachineView).toBeUndefined();
+    expect(elem.querySelector('.aekNodeGraph')).toBeNull();
+    expect(button(elem, 'Lay out again').closest('[hidden]')).toBeTruthy();
+  });
+
+  test("an edge selects its row (the pane's fields), a node its AnimState (the pane's note)", () => {
+    const elem = mount();
+    const graph = toMachine(elem);
+    press(graph, chipOf(graph, 'walk to idle'));
+    expect(tab.selected.transitions).toBe('base:1');
+    expect(field(elem, TRANSITION_LABELS.when)).toBeTruthy();
+    press(graph, nodeOf(graph, 'walk'));
+    expect(tab.selected.transitions).toBeUndefined();
+    expect(elem.textContent).toContain('walk: 1 row out, 1 in.');
+    button(elem, 'Pick it in the Graph data tab').click();
+    expect(tab.selected.states).toBe('walk');
+    // A row picked by the table's tools selects its edge
+    press(graph, chipOf(graph, 'idle to walk'));
+    button(elem, 'Duplicate').click();
+    expect(tab.selected.transitions).toBe('base:1');
+    expect(chipOf(graph, 'idle to walk').getAttribute('aria-label')).toBe(
+      'idle to walk, 2, selected'
+    );
+    expect(chipOf(graph, 'idle to walk').hasAttribute('data-selected')).toBe(true);
+    // An edge of two rows: a Row select over them before the fields
+    expect(field(elem, 'Row')).toBeTruthy();
+  });
+
+  test('an edge drawn is a new row; Delete takes out an edge’s rows or an AnimState; each undone', () => {
+    vi.useFakeTimers();
+    const elem = mount();
+    const graph = toMachine(elem);
+    press(graph, nodeOf(graph, 'walk'));
+    // walk is the layout's last column: its end to the left (idle or go)
+    key(graph, 'c');
+    key(graph, 'ArrowLeft');
+    key(graph, 'Enter');
+    expect(rowsOf()).toHaveLength(4);
+    const added = rowsOf()[2];
+    expect(added).toMatchObject({ from: 'walk', when: 'false', duration: 0.2 });
+    expect(added.kind).toBeUndefined();
+    expect(tab.selected.transitions).toBe('base:2');
+    expect(['idle', 'go']).toContain(added.to);
+    expect(m.recorded.at(-1)!.label).toBe(`g: base: add row 2 (walk to ${added.to})`);
+    undo();
+    expect(rowsOf()).toHaveLength(3);
+    // An edge's rows
+    press(graph, chipOf(graph, 'walk to idle'));
+    key(graph, 'Delete');
+    expect(rowsOf().map(({ from, to }) => `${from}>${to}`)).toEqual(['idle>walk', '*>go']);
+    expect(m.recorded).toHaveLength(1);
+    undo();
+    // A Phrase's rows are its fields': told, nothing deleted (an undo shows at the next read)
+    vi.advanceTimersByTime(100);
+    press(graph, chipOf(graph, 'go to idle'));
+    key(graph, 'Delete');
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining('a Phrase’s'), false);
+    notify.mockClear();
+    expect(rowsOf()).toHaveLength(3);
+    // An AnimState with its rows
+    press(graph, nodeOf(graph, 'walk'));
+    key(graph, 'Delete');
+    expect(doc().layers[0].states.map(({ name }) => name)).toEqual(['idle', 'go']);
+    expect(rowsOf().map(({ from }) => from)).toEqual(['*']);
+    expect(m.recorded.at(-1)!.label).toBe('g: base: remove walk and its rows');
+    undo();
+    vi.advanceTimersByTime(100);
+    expect(nodeOf(graph, 'walk')).toBeTruthy();
+  });
+
+  test("a node moved writes the layer's every place; Lay out again takes them out", () => {
+    vi.useFakeTimers();
+    const elem = mount();
+    const graph = toMachine(elem);
+    press(graph, nodeOf(graph, 'walk'));
+    dispatchKey(canvasOf(graph), 'keydown', 'ArrowDown', { altKey: true });
+    // Its keydown moves it, its keyup ends the gesture: one entry
+    expect(m.recorded).toHaveLength(0);
+    dispatchKey(canvasOf(graph), 'keyup', 'ArrowDown', { altKey: true });
+    expect(m.recorded).toHaveLength(1);
+    expect(m.recorded[0].label).toBe('g: base: move walk');
+    const layout = (doc() as { __layout?: Record<string, Record<string, number[]>> }).__layout!;
+    expect(Object.keys(layout.base)).toEqual(['*', 'idle', 'walk', 'go']);
+    expect(
+      Object.values(layout.base).every(([x, y]) => Number.isInteger(x) && Number.isInteger(y))
+    ).toBe(true);
+    vi.advanceTimersByTime(100);
+    expect(button(elem, 'Lay out again').getAttribute('aria-disabled')).toBeNull();
+    button(elem, 'Lay out again').click();
+    expect(doc()).not.toHaveProperty('__layout');
+    expect(m.recorded.at(-1)!.label).toBe('g: base: lay out again');
+    undo();
+    expect(Object.keys((doc() as { __layout?: object }).__layout!)).toEqual(['base']);
+  });
+
+  test('live on the test character: the current AnimState, the edges it doesn’t try muted', async () => {
+    setAnimationRuntime(graphTestRuntime);
+    const { id, instance: data } = createGraphTestInstance(world);
+    try {
+      const def = graphData.getData().animGraphs!.g as unknown as AnimGraphDef;
+      expect(await setAnimationGraphAsync(id, def, { clips: GRAPH_TEST_CLIPS })).toBe(true);
+      animationSystem(world, 0.1);
+      instance = { world, entityId: id, data };
+      const elem = mount();
+      const graph = toMachine(elem);
+      expect(nodeOf(graph, 'idle').getAttribute('data-state')).toBe('current');
+      expect(nodeOf(graph, 'walk').hasAttribute('data-state')).toBe(false);
+      const edge = (name: string) =>
+        [...graph.querySelectorAll<SVGElement>('.aekNodeGraph__edge')][
+          [...graph.querySelectorAll('.aekNodeGraph__edgeLabel')].findIndex((chip) =>
+            chip.getAttribute('aria-label')!.startsWith(name)
+          )
+        ];
+      expect(edge('idle to walk').hasAttribute('data-state')).toBe(false);
+      expect(edge('Any to go').hasAttribute('data-state')).toBe(false);
+      expect(edge('walk to idle').getAttribute('data-state')).toBe('muted');
+    } finally {
+      world.deleteEntity(id);
+      getAnimationInstances(world).entityIds.length = 0;
+      getAnimationInstances(world).data.length = 0;
+    }
+  });
+
+  test('its removal leaves no listener', () => {
+    vi.useFakeTimers();
+    const elem = mount();
+    const canvas = canvasOf(toMachine(elem));
+    expect(countListeners(canvas, 'keydown')).toBeGreaterThan(0);
+    built.splice(0)[0].remove();
+    expect(countListeners(canvas, 'keydown')).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
   });
 });

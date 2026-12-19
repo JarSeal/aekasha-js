@@ -168,6 +168,21 @@ describe('the renames', () => {
       ['move', 'rest'],
     ]);
     expect(renameLayer(GRAPH, 0, 'body').modifiers![0].layer).toBe('body');
+    // The machine view's places follow both, in their order (p387 N13)
+    const placed = {
+      ...GRAPH,
+      __layout: { base: { idle: [0, 0], move: [160, 0] }, upper: {} },
+    } as GraphDoc;
+    expect(renameState(placed, 0, 'idle', 'rest').__layout).toEqual({
+      base: { rest: [0, 0], move: [160, 0] },
+      upper: {},
+    });
+    expect(Object.keys(renameState(placed, 0, 'idle', 'rest').__layout!.base)).toEqual([
+      'rest',
+      'move',
+    ]);
+    expect(Object.keys(renameLayer(placed, 0, 'body').__layout!)).toEqual(['body', 'upper']);
+    expect(renameLayer(GRAPH, 0, 'body')).not.toHaveProperty('__layout');
     const mask = renameMask(GRAPH, 'upper', 'chest');
     expect(Object.keys(mask.masks!)).toEqual(['chest']);
     expect(mask.layers[1].mask).toBe('chest');
