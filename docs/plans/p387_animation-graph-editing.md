@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented (refined 2026-12-18, approved)
+Status: in progress | Phases 1-3 implemented (refined 2026-12-18, approved)
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
 Related: _DONE_p383_animation-editor-view.md (the view it adds the editing to: Decisions V1-V14, its Phase 4 and 5 As built, its follow-ups), _DONE_p384_animation-graph.md (the data it edits: G9's conditions, G18's data assets), `src/_engine/features/animation/CLAUDE.md` (the graph, the data assets, Animation debugging, the animation editor), `src/_engine/debug/CLAUDE.md` (create forms, save sources, undo, the test bridge), `src/_engine/debug/editors/CLAUDE.md` (the material editor's edit, undo and save model), `src/_engine/ui/CLAUDE.md` (Writing a component: the node graph), `devTools/verify/CLAUDE.md` (the scene runner's `debugger` configuration)
@@ -477,7 +477,7 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    (its base and its document, compact JSON). Found and fixed: the clip options' labels (section 3's
    As built).
 
-### Phase 3: The graph in tables and grids
+### Phase 3: The graph in tables and grids — done
 
 1. **Problems by path and the condition field** (N6, N7): `getAnimGraphProblems`,
    `AnimConditionError.column` (shipping, the graph's lazy chunk; tests); `_dbg__ConditionField.ts`
@@ -702,6 +702,38 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    duration tuned while walking (the walk goes on), a mask's weight painted, an AnimState added and
    reached; undo and redo of each; the save writes a graph the gather takes; a broken condition keeps
    the last graph running with its problem marked; no console error.
+   *Done* (2026-12-19, `.cache/look/p387p3s6.mjs` with its page helpers `p387p3s6.page.js`, WebGPU
+   in the Mac's system Chrome, headless, its own dev server on 8096; 70 checks): a copy of the
+   toolkit graph as `src/app/animations/p387CheckLocomotion.animGraph.json` (removed after, the
+   gather run again), the sandbox on `aekashaMannequin` with the toolkit set, seeded through
+   `AEK_debugAnimEditor`; the edits through `editAsset` as the fields make them (a rename through
+   `renameValue` and `getEditRoot`, as the tab's `editDoc`), the row through the Transition table
+   window's own controls. **Walking** (W held, `move · loop`): `move → crouchMove`'s duration 0.25 →
+   0.4 attached a new instance at the same phase (0.0740) with the model where it was, and the walk
+   went on (0.89 m in the next 0.6 s); undone and redone, each running at once. **`stance` renamed
+   `posture`** in its key and every condition (32 outside the description's prose, which a rename
+   leaves), the running graph's slots `posture` and not `stance`, still walking; undone and redone.
+   **A row**: row 0 picked by a click, Add, When cleared and `exer` typed: the combobox open with
+   `exertion`, Tab taking it, ` > 2` and Enter: the draft's and the running graph's row 1
+   `exertion > 2`, 173 rows, still walking; its two entries undone (172 rows) and redone. **The
+   mask**: `upperBody`'s `SPINE_2` 0.6 → 0.8 in the running `upper` layer's weights; undone and
+   redone. **An AnimState**: let go to `idle`, `checkHold` (on `idle`'s slot) and a row from `idle`
+   on `exertion > 0.9` added, `exertion` set to 1: `checkHold` reached; its row undone (still in
+   `checkHold`, carried), the AnimState undone (base at its entry, the status "The last edit started
+   base at its entry (checkHold is gone)."), both redone and reached again. **A broken condition**
+   (row 0's `when` `speed >`): the same instance ran on (its phase moving), the status "Runs
+   p387CheckLocomotion as it was before the last edits. Its draft doesn't run:
+   layers[0].transitions[0].when: 'speed >' at 8: unexpected the end.", row 0's `#` cell `danger`
+   ("0, 1 problem"), the window's "Not live: … as it was before the last edits: …"; undone, live
+   again. **Saved** (`_saveChangesAsync` with the graphs' source, the confirm skipped): `SAVED`, the
+   gather's reload, the file in its key order (`$schema`, `name`, `description`; no `id` written,
+   the file had none) with every edit (the duration on its row one on, `posture`, row 1, the mask,
+   `checkHold`), the generated data with them, no draft left. No console error, no warning, nothing
+   in the dev server's log. Found, not changed: the condition parser's "unexpected the end" (p384's
+   wording, in shipping code and its tests: "unexpected end" reads better); and
+   `showEditorGraphTableRow` opens the window without selecting the row (its caller, the Problems
+   link, sets the selection: the script first pressed Add with none picked, which adds at the end
+   from the entry, as designed).
 
 ### Phase 4: The node graph and the machine view
 
