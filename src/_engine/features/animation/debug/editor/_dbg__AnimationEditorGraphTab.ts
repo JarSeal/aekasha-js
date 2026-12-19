@@ -1,8 +1,10 @@
-// p383 Phase 5 (sections 1-3); p387 Phase 1 section 3 (the New… buttons)
+// p383 Phase 5 (sections 1-3); p387 Phase 1 section 3 (the New… buttons), Phase 3 section 5 (an
+// older graph running)
 /**
  * The animation editor's Graph tab: the model on an animation graph of the project's in its clip's
- * place (`_dbg__AnimationEditorSandbox.ts`), the graph and its clip sets in priority order, each
- * change starting the graph again, the body it runs on (`_dbg__AnimationEditorBodyItems.ts`), and
+ * place (`_dbg__AnimationEditorSandbox.ts`; its status says when the graph running is an older one
+ * than its draft, and why), the graph and its clip sets in priority order, each change starting
+ * the graph again, the body it runs on (`_dbg__AnimationEditorBodyItems.ts`), and
  * the Facts the game sets with the graph's state (`_dbg__AnimationEditorGraphState.ts`); and
  * "New graph…" and "New clip set…", whose new file the model's setup takes.
  */
@@ -37,6 +39,8 @@ export type AnimationEditorGraphCtx = {
     | 'getAddableClipSets'
     | 'getProblem'
     | 'getWarnings'
+    | 'getStaleReason'
+    | 'getCarryNote'
   >;
   getData: () => Pick<AnimationEditorData, 'animGraphs' | 'clipSets'>;
   /** Runs the model's graph, or shows its clip again (saved). */
@@ -62,8 +66,14 @@ const getStatus = ({ sandbox }: AnimationEditorGraphCtx) => {
   if (!sandbox.isActive()) return `Off: the model shows its clip. Ready to run ${setup.graph}.`;
   if (sandbox.isLoading()) return `Loading ${setup.graph}’s clips…`;
   if (problem) return `${setup.graph} doesn’t run: ${problem}`;
-  if (sandbox.isHeld()) return `${setup.graph}, held where the instance was until it plays.`;
-  return sandbox.isRunning() ? `Runs ${setup.graph}.` : 'Starting…';
+  // p387 Phase 3 (section 5)
+  const stale = sandbox.getStaleReason();
+  const graph = stale ? `${setup.graph} as it was before the last edits` : setup.graph;
+  const why = stale ? ` Its draft doesn’t run: ${stale.replace(/\.$/, '')}.` : '';
+  const note = sandbox.getCarryNote();
+  const carried = note && !stale ? ` The last edit started ${note}.` : '';
+  if (sandbox.isHeld()) return `${graph}, held where the instance was until it plays.${why}`;
+  return sandbox.isRunning() ? `Runs ${graph}.${why}${carried}` : 'Starting…';
 };
 
 const getSetupItems = (ctx: AnimationEditorGraphCtx): DebuggerPaneItem[] => {

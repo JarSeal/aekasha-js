@@ -592,15 +592,23 @@ const showSkeleton = () => {
   skeleton.setMaskWeights(masks.getWeights());
 };
 
-// p387 Phase 2 (section 2), N4
+// p387 Phase 2 (section 2), Phase 3 (section 5), N4
 /** The model's rig was edited: its roles and sockets drawn again, the item at its socket as it is
  * now, and a running graph attached again when the roles changed (they place its masks and
- * modifiers), from its entry AnimStates */
+ * modifiers), at the moment it was at */
 const onRigChange = () => {
   const before = shownRoles;
   showSkeleton();
   void showSocketItemAsync();
-  if (shownRoles !== before && sandbox.isActive()) void sandbox.startAsync();
+  if (shownRoles !== before && sandbox.isActive()) sandbox.refreshGraph();
+};
+
+/** Why the Transition table window's graph isn't the one the sandbox runs (one runs) */
+const describeNotLive = (graphId: string) => {
+  if (sandbox.getSetup()?.graph !== graphId) return 'the Graph tab runs another graph';
+  if (sandbox.solo.isAlone()) return 'one AnimState of it plays alone in the Graph tab';
+  const reason = sandbox.getStaleReason();
+  return `the Graph tab runs it as it was before the last edits${reason ? `: ${reason}` : ''}`;
 };
 
 // p383 Phase 5 (section 5)
@@ -1225,7 +1233,11 @@ export const _registerAnimationEditorView = () => {
       if (type === 'clipSets' && sandbox.isActive()) sandbox.refreshDrafts(id);
       else if (type === 'clipSets') refreshClipMetadata();
       if (type === 'rigs') onRigChange();
-      else if (type === 'animGraphs') masks.refresh();
+      else if (type === 'animGraphs') {
+        masks.refresh();
+        // At the moment it's at
+        if (sandbox.isActive()) sandbox.refreshGraph();
+      }
       ui?.bar.refreshClipSets();
       ui?.drawer.refresh();
     },
@@ -1243,7 +1255,11 @@ export const _registerAnimationEditorView = () => {
     getFileData,
   });
   setTurntable(state.turntable);
-  registerEditorGraphTable({ graphData: graphDataCtx, getInstance: getGraphInstance });
+  registerEditorGraphTable({
+    graphData: graphDataCtx,
+    getInstance: getGraphInstance,
+    describeNotLive,
+  });
   registerIcon(ICON_ID, ICON);
   registerView({
     id: ANIMATION_EDITOR_VIEW_ID,

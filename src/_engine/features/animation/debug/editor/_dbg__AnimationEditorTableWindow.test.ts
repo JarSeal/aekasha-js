@@ -139,8 +139,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const mount = () => {
-  const root = createEditorTableContent({ graphData, getInstance: () => instance });
+const mount = (describeNotLive?: (graphId: string) => string) => {
+  const root = createEditorTableContent({
+    graphData,
+    getInstance: () => instance,
+    describeNotLive,
+  });
   // Shown: linkedom lays nothing out
   Object.defineProperty(root.elem, 'offsetParent', { get: () => document.body });
   built.push(root);
@@ -340,6 +344,9 @@ describe('live', () => {
       button(elem, 'Delete').click();
       expect(elem.textContent).toContain('Not live: the Graph tab runs another graph');
       expect(cell(elem, '0', 9).textContent).toBe('—');
+      // The editor says why
+      const said = mount((graphId) => `the Graph tab runs ${graphId} as it was: its draft`);
+      expect(said.textContent).toContain('Not live: the Graph tab runs g as it was: its draft.');
     } finally {
       world.deleteEntity(id);
       getAnimationInstances(world).entityIds.length = 0;

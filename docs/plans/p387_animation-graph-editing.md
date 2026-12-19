@@ -652,6 +652,51 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    masks), `debug/CLAUDE.md`'s pane folders. `yarn test`, `tsc`, lint and the docs ratchet pass.
 5. **Live** (N4): `carryMomentByNames` and its test; the sandbox attaching a compiling draft at the
    carried moment, the Graph tab saying when the running graph is an older one and why.
+   *Done, and where it differs:* **The moment read before the attach is the old instance
+   itself**, not a copy: the runtime's `attach` makes every array of the new one and the old one is
+   never evaluated again. The new one is **settled first** (one evaluation of 0 s: its playbacks,
+   drift and modifiers' scratch its own, as `startAtMoment` does for the link), then written over.
+   **Its own module, `_dbg__CarryMoment.ts`** (`carryMomentByNames(from, to)` → the layers it
+   started at their entries, `formatCarriedMoment`), not in `_dbg__InstanceMoment.ts`, which gained
+   only `holdGraph` (the end of `holdInstanceMoment`, so a re-attach while the link's moment is held
+   holds the new graph). What it carries: the Facts and Vars by name and kind (an enum's by name),
+   each layer by name with its active AnimStates' weights and phases, the variants drawn (where a
+   clip position plays the same slot), the turns and distance matches, the layer's values whole (the
+   time in its AnimState, the fade, the applied weight, the hold, a switch in progress with its
+   curves and poses: the same rig), the action playing and the requests' waits by name, the last row
+   fired by its from, to and condition (the nearest index of those alike: a row added before it);
+   the drift, the odometer and the modifiers' states by index where the type is the same. **N4's "a
+   name that's gone starts its layer at its entry" holds for the current AnimState only:** an older
+   one gone (fading out) is dropped and the others' weights scaled to 1, and a layer renamed starts
+   afresh unsaid. **A Phrase's start or stop is matched by its slot** (`go · start:jump`, as
+   `getAnimStatePart` names it), not its number: a start added before the playing one would have
+   moved it onto another clip. **The preview got `replaceGraph`** (the runtime's `attach` on the
+   instance, nothing else): `showGraphAsync` clears the graph first, which ends the body (`onEnd`)
+   and zeroes the presentation, so a re-attach through it sent the model back to the start; the
+   sandbox keeps the body (`createAttach`: the setup's attach, shared with `startAsync`, the body
+   made only when there's none) and the presentation over the settle. **The sandbox's
+   `refreshGraph`** (the view's asset edits' `onChange` for a graph, `onRigChange` for roles, which
+   started the graph from its entry until now): compares what runs (`running`: the definition object
+   and the roles' JSON) with the draft; a draft with problems (`getAnimGraphProblems`: the first with
+   its path, the count of the rest), one the attach refuses or a setup the data lacks leaves the last
+   graph running with the reason (`getStaleReason`); a library a set's draft names is loaded first,
+   the newest edit winning; nothing while a start loads (it reads the drafts once the clips are in);
+   one AnimState alone is attached again the same way (its derived graph keeps the names). **The
+   Graph tab's status:** "Runs `<graph>` as it was before the last edits. Its draft doesn't run: …",
+   and after a carry that restarted a layer "The last edit started base at its entry (walk is
+   gone)." **The Transition table window's "Not live" line** is the view's `describeNotLive`
+   (another graph; one AnimState of it alone; "runs it as it was before the last edits: <why>"), an
+   edit that compiles live again at once. Tests: `_dbg__CarryMoment.test.ts` (6, on the test
+   character: a duration tuned mid-fade with both layers, the Facts, a Var and the action kept and the
+   fade going on at its rate; an AnimState and a row added before, an enum reordered; the current
+   AnimState gone, an older one gone, a layer renamed and a Fact retyped; a Phrase's start with
+   another added before it), the sandbox's `refreshGraph` (4: the walk going on at its new speed on
+   the same body, nothing attached when nothing changed; a broken condition kept out and its reason,
+   undone; an AnimState renamed, the note, a start clearing it; the link's moment held through it),
+   the Graph tab's status and the table window's line. `yarn test`, `tsc`, lint and the docs ratchet
+   pass. No browser check here: section 6's covers it (the user's battery); no debugger shot
+   changes (the shots run with the sandbox off). Notes: the editor's (The graph sandbox, the
+   Skeleton tab's roles edit, The Transition table window's Live).
 6. Check in the browser: on `humanoidLocomotion` (a copy in a scratch folder, so the toolkit's isn't
    at risk): a Fact renamed through every condition, a row added with a completed condition, a
    duration tuned while walking (the walk goes on), a mask's weight painted, an AnimState added and

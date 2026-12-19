@@ -10,7 +10,8 @@
  *   (`showSecondClipAsync`) plays beside it, each clip's time and weight `setBlend`'s
  *   (`setClipTime`, `setClipWeight`).
  * - An animation graph runs in the clips' place (`showGraphAsync`) on the evaluator's own advance,
- *   its clip sets' metadata in a registry of its own (`createClipMetadata`), not the page's.
+ *   its clip sets' metadata in a registry of its own (`createClipMetadata`), not the page's; one
+ *   edited is attached again in its own place (`replaceGraph`), its character and mount kept.
  * - An item can be held at one of the model's bones (`showItemAsync`): a test box or another import,
  *   deleted with the model.
  * - Its clip events, notifies and action events go to a sink (`AnimationEventSink.ts`), never to the
@@ -69,7 +70,7 @@ import {
 } from '../../AnimationTypes';
 import { attachToBone } from '../../BoneSockets';
 import { loadAnimGraphRuntimeAsync } from '../../graph/AnimGraphApi';
-import type { AnimGraphAttachOptions } from '../../graph/AnimGraphSeam';
+import { type AnimGraphAttachOptions, getAnimGraphRuntime } from '../../graph/AnimGraphSeam';
 import type { AnimGraphDef } from '../../graph/AnimGraphTypes';
 import { computeRigWorldMatrices } from '../../RigMatrices';
 import { getSkinnedRestBox } from '../../SkinnedBounds';
@@ -157,6 +158,13 @@ export type AnimationPreview = {
    * model wins. Throws why the graph can't run (the model at rest then).
    * @returns whether this call's graph runs */
   showGraphAsync: (graph: PreviewGraph | null) => Promise<boolean>;
+  // p387 Phase 3 (section 5)
+  /** Attaches the running graph again in its own place, as `getAttach` would now give it (a draft
+   * edited): the model, its clips' imports (loaded already) and what stands for its character are
+   * kept (no `onEnd`), and the presentation is left to the caller. Synchronous: the runtime is
+   * loaded while a graph runs.
+   * @returns null once attached, else why not (the graph running as it was) */
+  replaceGraph: (attach: ReturnType<PreviewGraph['getAttach']>) => string | null;
   // p387 Phase 2 (section 3)
   /** Loads imports not loaded yet (a clip set's edit naming another library's clips), after the
    * loads running. Throws why one doesn't load.
@@ -578,6 +586,12 @@ export const createAnimationPreview = (opts: AnimationPreviewOpts): AnimationPre
         onGraphEnd = graph.onEnd;
         return true;
       });
+    },
+    replaceGraph: ({ graph: def, opts }) => {
+      const data = getInstance();
+      const runtime = getAnimGraphRuntime();
+      if (!shown || !data?.graph || !runtime) return 'no graph runs';
+      return runtime.attach(data, def, { ...opts, entityId: shown.entityId });
     },
     loadImportsAsync: (importIds) => {
       const before = shown;

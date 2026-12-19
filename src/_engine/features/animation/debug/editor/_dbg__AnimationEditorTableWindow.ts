@@ -91,6 +91,9 @@ export type AnimationEditorTableCtx = {
   graphData: AnimationEditorGraphDataCtx;
   /** The sandbox's running graph, null while none runs */
   getInstance: () => SandboxInstance | null;
+  /** Why the running graph isn't the graph shown, its draft as edited ("the Graph tab runs it as it
+   * was before the last edits: …"); without it, another graph or an older one */
+  describeNotLive?: (graphId: string) => string;
 };
 
 /** The graph shown: its id, its definition (the draft overlay's entry), the layer */
@@ -461,7 +464,7 @@ const readLive = (win: TableWin) => {
       ? 'Not live: no graph runs in the Graph tab.'
       : win.isLive
         ? 'Live: the Graph tab runs this draft.'
-        : 'Not live: the Graph tab runs another graph, or this one before its last edits.';
+        : `Not live: ${win.ctx.describeNotLive?.(shown.id) ?? 'the Graph tab runs another graph, or this one before its last edits'}.`;
   if (text !== win.statusText) {
     win.statusText = text;
     win.status.updateText(text);
