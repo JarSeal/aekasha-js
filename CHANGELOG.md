@@ -4,6 +4,57 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-21 — p387_animation-graph-editing (p387 Phases 1-5)
+
+The animation epic's editing (p380's child p387): the animation editor makes and edits the data an animation graph runs on. A model's rig (its bone roles and sockets), a clip set's slots and variants, and a graph's Facts, Vars, layers, AnimStates, pose modifiers, Bone masks and Transition tables, the rows as a table or as a state machine drawn with the UI kit's new node graph. Every edit is undoable, runs at once in the graph playing in the sandbox, which goes on where it was, and is saved into the asset's JSON by the Æ menu.
+
+### Engine 6.51.0 (Sunset)
+
+**Added**
+
+- **Create forms for the animation data**, in a new `ANIMATION` group of `CreateFormGroup` (the Plus menu's Animation group, after Physics) and on the Animation tab's Create button:
+  - **Rig:** for an import with a skin and no rig, its bone roles found by its bones' names and depths (the UAL library's, MPFB's, Mixamo's and Blender's names; the three committed rigs' roles found exactly).
+  - **Clip set:** empty, a slot for every clip of an import (named in camel case), or a copy of a set.
+  - **Animation graph:** a minimal one, an idle and a move (a 1D blend over `speed`), or a copy of a graph.
+  - The animation editor's "New rig…", "New graph…" and "New clip set…" open them for the model shown, and the new file is in use after the reload.
+- **Editing in the animation editor**, each asset's edits a draft in localStorage, every edit an undo entry, saved by "Save scene" into the file whole, in its key order:
+  - **The Skeleton tab:** the selected bone's role, "Find roles by name", the rig's sockets (added at a bone, renamed, moved, turned, scaled, removed) with the item at a socket following them, and a Bone mask folder painting a graph's mask on the bones (each bone's weight and where it comes from, its entries in order).
+  - **The Clip set tab:** a set's import and its slots (added from the clip shown, renamed, their clips and variants changed, removed). "Add to a clip set" opens a set there.
+  - **The Graph data tab:** a graph's name and description, Facts, Vars, sync groups, masks, drift, pose modifiers, layers and their AnimStates with every field the schema allows where it allows it, and its problems by path, each a link to its field. A rename (a Fact, a Var, an AnimState, a layer, a mask, a sync group, an enum's name) goes through every condition and reference in the graph.
+  - **The condition field:** a row's `when`, a Phrase's `stopWhen` and the value expressions, checked as they're typed against the graph's names, the error's column marked, with completions (Facts, Vars, built-ins, functions, an enum Fact's names after `==`).
+  - **The Transition table window**, editable: rows added, duplicated, deleted and moved (Alt + the arrows), the selected row's fields in a pane, a row's problems on its number; live while the sandbox runs the draft.
+  - **Its Machine view:** the layer as a state machine (a node per AnimState, an Any node, an edge per pair of AnimStates with rows), the current AnimState, the active ones' weights and the row firing live and followed; edges drawn into new rows, rows and AnimStates deleted, nodes moved and their places saved in the graph's JSON.
+  - **Live:** an edit of the running graph, or of the rig's roles, attaches it again with each layer's AnimStates, phases, Facts and Vars carried over by name, so it goes on where it was; a draft with problems leaves the last graph running and says why. A clip set's edit swaps its changed slots in place.
+  - **Saving:** three global save sources (`animationEditor.rigs`, `.clipSets`, `.animGraphs`), each refusing what the gather would and a file changed by hand since the draft began ("Discard the draft" in the tab).
+- **`createNodeGraph`** on `aekasha/ui` (`NodeGraph`, `NodeGraphProps`, `NodeGraphNode`, `NodeGraphEdge`, `NodeGraphNodeState`, `NodeGraphEdgeState`, `NodeGraphMoveChange`, `NodeGraphView`, `NodeGraphData`, `NodeGraphConnection`, `NodeGraphItemRef`, `NodeGraphPoint`): boxes joined by arrows, laid out by themselves (layered from `roots`, crossings reduced, a tall column wrapped), with live states (current, active with a weight, firing, muted, a problem), pan, zoom, fit, `minStartZoom` and `reveal` for a large graph, and moves, edges drawn and deletes reported to the owner. It's operable by keyboard (the arrows to the nearest node, `[` / `]` along its edges, `c` to draw an edge) and announced to screen readers.
+- **`AnimGraphAssetSchema`'s `__layout`:** the machine view's node places, kept in development data and left out of production builds.
+- **`DebuggerPaneFolder.onExpandedChange`** on `aekasha/debug`: a pane folder's open state, told at the build and at each toggle.
+- The test bridge (version 13): `openAnimationEditor`'s `time` (the clip held there, the transport paused) and the tab host `ANIMATION_EDITOR`.
+- The docs: the Hub's Animation page (the animation editor's Making animation data, Edits, drafts and saving, Editing a rig, The Clip set tab, Editing a graph, Typing a condition, The Transition table, The machine view), the Debug suite page (Creating assets' Animation data), the UI kit's data page (Node graphs, Editing a graph) and component library; the animation editor's own `CLAUDE.md`, the animation, debug and UI kit ones.
+
+**Changed**
+
+- "Add to a clip set" adds the slot as an edit of the set's draft (undoable, live), not a write into its file.
+- The gather's checks of rigs, clip sets and graphs are the engine's (`AnimationAssetChecks.ts`, which no shipping code imports), so the editor's saves refuse exactly what the gather would.
+- The graph's compile keeps each problem's path and a condition's column (`AnimConditionError`'s `column` and `reason`); its error text is the same. The lazy `AnimGraphRuntime.js` grew 273 B gzipped (36,080 → 36,353); the first download and every budget are unchanged.
+- The Graph tab's "Transition table…" opens the editor's editable window (920 × 480 by default); the instances' windows stay read-only, sharing its rows and columns.
+
+**Fixed**
+
+- The Skeleton tab's "Item at a socket" said the model had no rig JSON for a rig without sockets.
+
+### Project
+
+**Added**
+
+- The scene runner's `debugger` configuration opens the animation editor (`SceneDebuggerConfig.animationEditor`: a model, a clip and a time) and shoots its selector and every tab; `testDebugScene` holds `aekashaMannequin` at `Idle_Loop`'s 0.5 s.
+- `src/app/animations/`, the app's type folder for animation graphs and clip sets several scenes share (`layoutRules.ts`).
+- The create forms' cases in `devTools/gather/createForms.test.ts` (every graph starter compiled) and the node graph's "Used by" on the component library page (`COMPONENT_USES`).
+
+**Changed**
+
+- `devTools/gather/animation.ts` takes its rig, clip set and graph checks from the engine's `AnimationAssetChecks.ts` (on `engineImports.test.ts`' list with the three create forms), and strips a graph's `__layout` from production data.
+
 ## 2026-12-17 — p383_animation-editor-view (p383 Phases 1-6)
 
 The animation epic's editor view (p380's child p383): every animated model of the project on a stage of its own, where a clip is played, scrubbed and looked at with its skeleton, its root motion and its feet's curves. A clip set's sync markers, notifies and contacts are edited on the timeline and saved into its JSON, and a whole animation graph runs there with its Facts and a stand-in character set by hand. A scene's animated instance opens in it in the pose of that moment. Its timeline is a new UI kit component. All of it is debug code: a production build carries two small seams.

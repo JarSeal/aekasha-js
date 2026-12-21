@@ -10,7 +10,7 @@ const TEST_BRIDGE_QUERY_PARAM = 'aekTest';
  * bridge's and the scene runner's.
  * @internal
  */
-export const TEST_BRIDGE_VERSION = 12;
+export const TEST_BRIDGE_VERSION = 13;
 
 /**
  * Key events the bridge dispatches right before fixed physics steps of the first scene's world

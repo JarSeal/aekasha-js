@@ -1,7 +1,7 @@
 Status: implemented (Phases 1-6)
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
-Blocks: p387_animation-graph-editing.md (the view it adds the editing to), p389_animation-showcase-and-handbook.md (its guides use the editor)
+Blocks: _DONE_p387_animation-graph-editing.md (the view it adds the editing to), p389_animation-showcase-and-handbook.md (its guides use the editor)
 Related: `src/_engine/features/animation/CLAUDE.md` (the evaluator, the player, the graph, the data assets, the debug tools), `src/_engine/debug/editors/CLAUDE.md` (the material editor: `createViewCamera`, `createEditorDrawer`, the selector, undo), `src/_engine/kernel/render/CLAUDE.md`'s Views (`registerView`, the suspended scene), `src/_engine/ui/CLAUDE.md` (the kit; writing a component), `src/_engine/debug/CLAUDE.md` (save sources, debug keys, the test bridge, entity window sections), `devTools/devFiles/CLAUDE.md` (the writes), `hub/CLAUDE.md` (the component library page), _DONE_p384_animation-graph.md, _DONE_p385_humanoid-locomotion-set.md, _DONE_p386_upper-body-overlays.md
 
 # The Animation Editor View

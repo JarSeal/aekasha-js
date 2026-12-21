@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented (refined 2026-12-18, approved)
+Status: implemented (Phases 1-5)
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
 Related: _DONE_p383_animation-editor-view.md (the view it adds the editing to: Decisions V1-V14, its Phase 4 and 5 As built, its follow-ups), _DONE_p384_animation-graph.md (the data it edits: G9's conditions, G18's data assets), `src/_engine/features/animation/CLAUDE.md` (the graph, the data assets, Animation debugging, the animation editor), `src/_engine/debug/CLAUDE.md` (create forms, save sources, undo, the test bridge), `src/_engine/debug/editors/CLAUDE.md` (the material editor's edit, undo and save model), `src/_engine/ui/CLAUDE.md` (Writing a component: the node graph), `devTools/verify/CLAUDE.md` (the scene runner's `debugger` configuration)
@@ -885,7 +885,7 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    column's text) failed in 2 of 3 runs of the committed tree: flaky on this Mac. Their local
    screenshots weren't updated.
 
-### Phase 5: Hub and versions
+### Phase 5: Hub and versions — done
 
 The Animation page's editor section (creating, editing a rig, a clip set and a graph, the condition
 field, the machine view, saving), the debug suite page's Creating assets (the Animation group), the
@@ -941,6 +941,19 @@ Project section. Mark done.
 3. **Versions, the changelog and the plan done:** the bumps, `CHANGELOG.md`'s entry,
    `yarn checkVersions --against main`, the plan marked done (`docs/plans/CLAUDE.md`), the
    references to its file name, the PR's note (the epic's Branches and PRs).
+   *Done:* engine 6.50.0 → 6.51.0 (the project's with it; Sunset kept); the toolkit and the app
+   unchanged (no file of theirs changed on the branch: the toolkit graph has no `__layout`, so no
+   toolkit patch). **Found and fixed: `TEST_BRIDGE_VERSION` 12 → 13**: Before Phase 1 changed
+   `openAnimationEditor`'s arguments (`time`) and `openDebuggerTab`'s host (`ANIMATION_EDITOR`)
+   without the bump its rule asks for (nothing compares the version today). `CHANGELOG.md`'s entry
+   (Engine: the forms, the editing tab by tab, `createNodeGraph` and its 12 types, `__layout`,
+   `onExpandedChange`, the bridge; Changed: "Add to a clip set", the checks moved, the compile's
+   paths and the chunk's 273 B; Fixed: the socket item's line. Project: the scene runner's editor,
+   `src/app/animations/`, the forms' cases, the gather's checks). `yarn checkVersions --against
+   main` passes. The plan marked done and renamed; the `Blocks` lines of p380, p383 and p384 name
+   the new file; p389's `Related` names it (its guides walk through the editing). The epic's
+   branch row already said "done". **Time for the PR:** `p387_animation-graph-editing` into
+   `main` (p380's Branches and PRs; p388 and p389 each get their own branch after it).
 
 ## Risks
 
