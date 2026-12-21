@@ -12,7 +12,8 @@ import { POSE_CHECK_LIMITS } from './animationBenchCharacters';
 // bracket the CPU frame (the first MAIN system to the first LATE_MAIN one: the update and the
 // render submit, the skeletons' updates in it) and the render submit (the last APP_RENDER_SYNC
 // system to the first LATE_MAIN one); the scene's own systems time the animation, the matrices
-// and ENGINE's weight writes or GRAPH's Facts (`animationBenchState.frame`). `window.__aekAnimationBench.measure(frames)` gives each
+// and ENGINE's weight writes or GRAPH's and TOOLKIT's Facts (`animationBenchState.frame`), and
+// TOOLKIT's skeleton updates in the render (`skeletonMs`, p388). `window.__aekAnimationBench.measure(frames)` gives each
 // figure's mean, median and 90th percentile over the next `frames` frames, with the load's facts
 // (the path, the count, the pose check). The profiler's App rows show the animation's figures live.
 
@@ -31,6 +32,10 @@ type Frame = {
   drawCalls: number;
   /** Notifies told this frame (`?animBenchNotifies=true`) */
   notifies: number;
+  /** TOOLKIT: three's `skeleton.update` calls in this frame's render (ms) */
+  skeletonMs: number;
+  /** ...and how many */
+  skeletonCalls: number;
 };
 const KEYS: (keyof Frame)[] = [
   'animMs',
@@ -41,6 +46,8 @@ const KEYS: (keyof Frame)[] = [
   'intervalMs',
   'drawCalls',
   'notifies',
+  'skeletonMs',
+  'skeletonCalls',
 ];
 
 /** A figure over the frames measured */
@@ -52,6 +59,10 @@ export type AnimationBenchSummary = {
   figures: Record<keyof Frame, AnimationBenchFigure>;
   path: string;
   workload: string;
+  /** TOOLKIT's model, shadow and spread (the settings' on the other paths) */
+  model: string;
+  shadow: boolean;
+  spread: string;
   count: number;
   backend: 'WebGPU' | 'WebGL2';
   poseCheck: typeof animationBenchState.poseCheck;
@@ -84,6 +95,8 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
     intervalMs: 0,
     drawCalls: 0,
     notifies: 0,
+    skeletonMs: 0,
+    skeletonCalls: 0,
   };
   const marks = { frameStart: 0, renderStart: 0 };
   /** The measurement under way: a column of values per figure, filled up to `frames` */
@@ -108,6 +121,9 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
       figures,
       path: animationBenchSettings.path,
       workload: animationBenchSettings.workload,
+      model: animationBenchSettings.model,
+      shadow: animationBenchSettings.shadow,
+      spread: animationBenchSettings.spread,
       count: animationBenchState.characters.length || animationBenchState.engineCharacters.length,
       backend: backend(),
       poseCheck: animationBenchState.poseCheck,
@@ -144,6 +160,10 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
         frame.driveMs = animationBenchState.frame.driveMs;
         frame.notifies = animationBenchState.frame.notifies;
         animationBenchState.frame.notifies = 0;
+        frame.skeletonMs = animationBenchState.skeletonMs[0];
+        frame.skeletonCalls = animationBenchState.skeletonMs[1];
+        animationBenchState.skeletonMs[0] = 0;
+        animationBenchState.skeletonMs[1] = 0;
         frame.drawCalls = getRenderer()?.info.render.drawCalls ?? 0;
         if (!pending) return;
         for (const key of KEYS) pending.columns[key][pending.at] = frame[key];
@@ -172,6 +192,7 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
       ['animMs', 'Animation (ms)'],
       ['matricesMs', 'Matrices (ms)'],
       ['driveMs', 'Drive (ms)'],
+      ['skeletonMs', 'Skeleton updates (ms)'],
     ] as const
   ).map(([key, label]) =>
     registerStatsSource({

@@ -1,13 +1,38 @@
 /**
  * The animation bench's pure parts (`animationBench.ts`, p382 Phase 0): its arguments, a case's URL,
  * the GC figures from a trace's events, the runs combined, the tables, the verdict on p380 D1,
- * (Phase 5) the engine's against the spike and (p384 Phase 3) the graph's against the engine.
+ * (Phase 5) the engine's against the spike and (p384 Phase 3) the graph's against the engine; p388
+ * Phase 1's `toolkit` path's models and flags (its tables and the profile's split are
+ * `animationBenchToolkit.ts`').
  * No browser, no file system: `animationBenchTables.test.ts` covers them.
  */
+import type { CostSplit } from './animationBenchToolkit';
 
 /** The scene's paths (`?animBenchPath=`) */
-export type AnimationBenchPath = 'static' | 'mixer' | 'eval' | 'eval-direct' | 'engine' | 'graph';
-const PATHS: readonly string[] = ['static', 'mixer', 'eval', 'eval-direct', 'engine', 'graph'];
+export type AnimationBenchPath =
+  | 'static'
+  | 'mixer'
+  | 'eval'
+  | 'eval-direct'
+  | 'engine'
+  | 'graph'
+  | 'toolkit';
+const PATHS: readonly string[] = [
+  'static',
+  'mixer',
+  'eval',
+  'eval-direct',
+  'engine',
+  'graph',
+  'toolkit',
+];
+
+/** The `toolkit` path's test characters (`?animBenchModel=`) */
+export type AnimationBenchModel = 'aekasha' | 'ual' | 'mpfb';
+const MODELS: readonly string[] = ['aekasha', 'ual', 'mpfb'];
+
+/** Where the `toolkit` path's characters stand (`?animBenchSpread=`) */
+export type AnimationBenchSpread = 'grid' | 'crowd';
 
 /** The scene's workloads (`?animBenchWorkload=`) */
 export type AnimationBenchWorkload = 'full' | 'blend' | 'single';
@@ -44,6 +69,17 @@ export type AnimationBenchArgs = {
   json: string | null;
   /** ENGINE and GRAPH: footstep notifies on the walk and jog clips, and a listener (p379) */
   notifies: boolean;
+  /** `toolkit`: the test characters, each a case */
+  models: AnimationBenchModel[];
+  /** `toolkit`: the sun casts, and the characters */
+  shadow: boolean;
+  spread: AnimationBenchSpread;
+  /** A sampling CPU profile over a third window, its time split by category (the dev server) */
+  profile: boolean;
+  /** Runs a minified test build of the dev data (`.cache/bench/build`), built first */
+  build: boolean;
+  /** With `build`: the last build, not built again */
+  reuseBuild: boolean;
 };
 
 /** The arguments, or the first problem with them */
@@ -62,6 +98,12 @@ export const parseAnimationBenchArgs = (
     webgl: false,
     json: null,
     notifies: false,
+    models: ['ual'],
+    shadow: false,
+    spread: 'grid',
+    profile: false,
+    build: false,
+    reuseBuild: false,
   };
   const withValue = [
     '--counts',
@@ -72,6 +114,8 @@ export const parseAnimationBenchArgs = (
     '--frames',
     '--url',
     '--json',
+    '--models',
+    '--spread',
   ];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -110,7 +154,29 @@ export const parseAnimationBenchArgs = (
     else if (arg === '--headed') args.headed = true;
     else if (arg === '--webgl') args.webgl = true;
     else if (arg === '--notifies') args.notifies = true;
+    else if (arg === '--models') {
+      const models = value!.split(',');
+      if (!models.every((m) => MODELS.includes(m))) {
+        return { error: `--models: ${MODELS.join(', ')}, comma separated (${value})` };
+      }
+      args.models = models as AnimationBenchModel[];
+    } else if (arg === '--spread') {
+      if (value !== 'grid' && value !== 'crowd')
+        return { error: `--spread: grid or crowd (${value})` };
+      args.spread = value;
+    } else if (arg === '--shadow') args.shadow = true;
+    else if (arg === '--profile') args.profile = true;
+    else if (arg === '--build') args.build = true;
+    else if (arg === '--reuse-build') args.reuseBuild = true;
     else return { error: `Unknown argument: ${arg}` };
+  }
+  if (args.reuseBuild && !args.build) return { error: '--reuse-build needs --build' };
+  if (args.build && args.url) return { error: '--build and --url: one server' };
+  if (args.profile && args.build) {
+    return {
+      error:
+        "--profile reads the dev server's module URLs (a build's chunks would need source maps): run it without --build",
+    };
   }
   return { args };
 };
@@ -122,15 +188,37 @@ export type AnimationBenchCase = {
   workload: AnimationBenchWorkload;
   /** With the footstep notifies and their listener */
   notifies?: boolean;
+  /** `toolkit`'s */
+  model?: AnimationBenchModel;
+  shadow?: boolean;
+  spread?: AnimationBenchSpread;
 };
 
-/** Every case, by workload, then count, then path */
-export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenchCase[] =>
-  args.workloads.flatMap((workload) =>
+/** Every case: the workloads' paths by workload, then count, then path; then the `toolkit` path's
+ * (no workload: it plays the toolkit graph) by count, then model */
+export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenchCase[] => [
+  ...args.workloads.flatMap((workload) =>
     args.counts.flatMap((count) =>
-      args.paths.map((path) => ({ count, path, workload, notifies: args.notifies }))
+      args.paths
+        .filter((path) => path !== 'toolkit')
+        .map((path) => ({ count, path, workload, notifies: args.notifies }))
     )
-  );
+  ),
+  ...(args.paths.includes('toolkit')
+    ? args.counts.flatMap((count) =>
+        args.models.map(
+          (model): AnimationBenchCase => ({
+            count,
+            path: 'toolkit',
+            workload: 'full',
+            model,
+            shadow: args.shadow,
+            spread: args.spread,
+          })
+        )
+      )
+    : []),
+];
 
 /** A case's page: the debug env, the test bridge (its fixed frame delta: the same poses on every
  * run), the scene and its flags */
@@ -143,6 +231,11 @@ export const buildAnimationBenchUrl = (baseUrl: string, c: AnimationBenchCase) =
   params.set('animBenchCount', String(c.count));
   params.set('animBenchWorkload', c.workload);
   if (c.notifies) params.set('animBenchNotifies', 'true');
+  if (c.path === 'toolkit') {
+    params.set('animBenchModel', c.model ?? 'ual');
+    if (c.shadow) params.set('animBenchShadow', 'true');
+    if (c.spread === 'crowd') params.set('animBenchSpread', 'crowd');
+  }
   return `${baseUrl.replace(/\/$/, '')}/?${params}`;
 };
 
@@ -294,7 +387,9 @@ type FrameKey =
   | 'cpuMs'
   | 'intervalMs'
   | 'drawCalls'
-  | 'notifies';
+  | 'notifies'
+  | 'skeletonMs'
+  | 'skeletonCalls';
 
 /** A path's largest gap from the mixer's bones (metres; the engine's workload part from eval's,
  * null where it isn't measured: another path, or the full workload) */
@@ -306,6 +401,9 @@ export type AnimationBenchSummary = {
   figures: Record<FrameKey, BenchFigure>;
   path: string;
   workload: string;
+  model?: string;
+  shadow?: boolean;
+  spread?: string;
   count: number;
   backend: string;
   poseCheck: { exact: PoseGap; workload: PoseGap; poses: number } | null;
@@ -329,6 +427,8 @@ export type AnimationBenchRun = {
   /** The stats panels' CPU and GPU figures (ms), sampled while measuring */
   panelCpuMs: number;
   panelGpuMs: number;
+  /** `--profile`: the third window's split (ms a frame by category), else null */
+  profile: CostSplit | null;
 };
 
 /** A case's runs, or why it has none */

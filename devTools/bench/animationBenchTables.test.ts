@@ -56,6 +56,8 @@ const run = (
       intervalMs: figure(1000 / 144),
       drawCalls: figure(count * 2),
       notifies: figure(0),
+      skeletonMs: figure(0),
+      skeletonCalls: figure(0),
     },
     path: 'EVAL',
     workload: 'FULL',
@@ -80,6 +82,7 @@ const run = (
   engineAllocationSites: [],
   panelCpuMs: 3,
   panelGpuMs: 4,
+  profile: null,
 });
 
 const result = (
@@ -141,6 +144,48 @@ describe('parseAnimationBenchArgs', () => {
       expect(parseAnimationBenchArgs(argv)).toHaveProperty('error');
     }
   });
+
+  it("takes the toolkit path's models, shadow, spread, profile and build (p388)", () => {
+    expect(parse([])).toMatchObject({
+      models: ['ual'],
+      shadow: false,
+      spread: 'grid',
+      profile: false,
+      build: false,
+      reuseBuild: false,
+    });
+    expect(
+      parse([
+        '--paths',
+        'toolkit',
+        '--models',
+        'aekasha,mpfb',
+        '--shadow',
+        '--spread',
+        'crowd',
+        '--profile',
+      ])
+    ).toMatchObject({
+      paths: ['toolkit'],
+      models: ['aekasha', 'mpfb'],
+      shadow: true,
+      spread: 'crowd',
+      profile: true,
+    });
+    expect(parse(['--build', '--reuse-build'])).toMatchObject({ build: true, reuseBuild: true });
+  });
+
+  it('refuses an unknown model or spread, a reused build without one, and a profiled build', () => {
+    for (const argv of [
+      ['--models', 'ual,robot'],
+      ['--spread', 'ring'],
+      ['--reuse-build'],
+      ['--build', '--url', 'http://localhost:8080'],
+      ['--build', '--profile'],
+    ]) {
+      expect(parseAnimationBenchArgs(argv)).toHaveProperty('error');
+    }
+  });
 });
 
 describe('cases and URLs', () => {
@@ -163,6 +208,58 @@ describe('cases and URLs', () => {
       'single 50 mixer',
       'single 50 eval',
     ]);
+  });
+
+  it("lists the toolkit path's cases after the workloads', by count then model, once", () => {
+    const args = parse([
+      '--counts',
+      '10,50',
+      '--paths',
+      'graph,toolkit',
+      '--workloads',
+      'full,single',
+      '--models',
+      'ual,mpfb',
+      '--shadow',
+    ]);
+    const cases = listAnimationBenchCases(args);
+    expect(cases.map((c) => `${c.workload} ${c.count} ${c.path} ${c.model ?? ''}`)).toEqual([
+      'full 10 graph ',
+      'full 50 graph ',
+      'single 10 graph ',
+      'single 50 graph ',
+      'full 10 toolkit ual',
+      'full 10 toolkit mpfb',
+      'full 50 toolkit ual',
+      'full 50 toolkit mpfb',
+    ]);
+    expect(cases[4]).toMatchObject({ shadow: true, spread: 'grid' });
+  });
+
+  it('gives a toolkit case its model, shadow and spread, and none to the other paths', () => {
+    const url = new URL(
+      buildAnimationBenchUrl('http://localhost:8092', {
+        count: 100,
+        path: 'toolkit',
+        workload: 'full',
+        model: 'mpfb',
+        shadow: true,
+        spread: 'crowd',
+      })
+    );
+    expect(url.searchParams.get('animBenchModel')).toBe('mpfb');
+    expect(url.searchParams.get('animBenchShadow')).toBe('true');
+    expect(url.searchParams.get('animBenchSpread')).toBe('crowd');
+    const plain = new URL(
+      buildAnimationBenchUrl('http://localhost:8092', {
+        count: 10,
+        path: 'toolkit',
+        workload: 'full',
+      })
+    );
+    expect(plain.searchParams.get('animBenchModel')).toBe('ual');
+    expect(plain.searchParams.has('animBenchShadow')).toBe(false);
+    expect(plain.searchParams.has('animBenchSpread')).toBe(false);
   });
 
   it("opens the scene in the debug env with the test bridge and the case's flags", () => {

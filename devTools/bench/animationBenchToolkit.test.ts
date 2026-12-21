@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest';
+import type { AnimationBenchResult, AnimationBenchRun } from './animationBenchTables';
+import {
+  categorizeFrame,
+  combineSplits,
+  COST_CATEGORIES,
+  createCostSplit,
+  type CostSplit,
+  type CpuProfile,
+  formatSplitTable,
+  formatToolkitTable,
+  isSplitCovering,
+  splitCpuProfile,
+  sumAnimationCategories,
+} from './animationBenchToolkit';
+
+const DEV = 'http://localhost:8092';
+const engine = (module: string) => `${DEV}/_engine/features/animation/${module}.ts?t=1734`;
+
+describe('categorizeFrame', () => {
+  it("puts the animation feature's modules in their categories", () => {
+    expect(categorizeFrame(engine('graph/CharacterFacts'), 'writeCharacterFacts')).toBe('facts');
+    expect(categorizeFrame(engine('graph/AnimGraphRuntime'), 'evaluate')).toBe('graph');
+    expect(categorizeFrame(engine('graph/AnimCondition'), 'evaluateCondition')).toBe('graph');
+    expect(categorizeFrame(engine('PoseBlend'), 'accumulateClip')).toBe('sampling');
+    expect(categorizeFrame(engine('ClipBinding'), 'bindClip')).toBe('sampling');
+    expect(categorizeFrame(engine('graph/PoseLayers'), 'blendLayerPose')).toBe('combine');
+    expect(categorizeFrame(engine('graph/FootModifiers'), 'applyFootLock')).toBe('modifiers');
+    expect(categorizeFrame(engine('RigMatrices'), 'computeRigWorldMatrices')).toBe('boneWrite');
+    expect(categorizeFrame(engine('BoneSockets'), 'writeBoneSockets')).toBe('sockets');
+  });
+
+  it('takes a function out of its module where it belongs elsewhere', () => {
+    expect(categorizeFrame(engine('PoseBlend'), 'blendPoses')).toBe('combine');
+    expect(categorizeFrame(engine('AnimationEvaluate'), 'writeBoneMatrices')).toBe('boneWrite');
+    expect(categorizeFrame(engine('AnimationEvaluate'), 'evaluateAnimation')).toBe('graph');
+  });
+
+  it("counts an unlisted module as other animation, the API and the scene's code as the driver", () => {
+    expect(categorizeFrame(engine('graph/SomethingNew'), 'run')).toBe('animationOther');
+    expect(categorizeFrame(engine('graph/AnimGraphApi'), 'setAnimationFact')).toBe('driver');
+    expect(
+      categorizeFrame(`${DEV}/app/scenes/animationBench/animationBenchToolkitScript.ts`, 'write')
+    ).toBe('driver');
+  });
+
+  it('puts the libraries (three.js prebundled or its sources) and the idle time apart from the rest', () => {
+    expect(categorizeFrame(`${DEV}/node_modules/.vite/deps/three_webgpu.js?v=1`, 'update')).toBe(
+      'libraries'
+    );
+    expect(categorizeFrame(`${DEV}/node_modules/three/src/objects/Skeleton.js`, 'update')).toBe(
+      'libraries'
+    );
+    expect(categorizeFrame(`${DEV}/_engine/kernel/loop/MainLoop.ts`, 'loop')).toBe('rest');
+    expect(categorizeFrame('', '(garbage collector)')).toBe('rest');
+    expect(categorizeFrame('', '(idle)')).toBe('idle');
+    expect(
+      categorizeFrame(`${DEV}/app/scenes/animationBench/animationBenchToolkit.ts`, 'timedUpdate')
+    ).toBe('skeletons');
+  });
+});
+
+describe('splitCpuProfile', () => {
+  // (root) → the runtime's evaluate → accumulateClip and a library's multiply; (root) → the
+  // driver → the same multiply (another node: a call tree's node is a stack); (root) → (idle) and a
+  // library called from no animation
+  const lib = `${DEV}/node_modules/.vite/deps/chunk-ABC.js`;
+  const profile: CpuProfile = {
+    nodes: [
+      { id: 1, callFrame: { functionName: '(root)', url: '' }, children: [3, 5, 7, 8] },
+      { id: 2, callFrame: { functionName: 'accumulateClip', url: engine('PoseBlend') } },
+      {
+        id: 3,
+        callFrame: { functionName: 'evaluate', url: engine('graph/AnimGraphRuntime') },
+        children: [2, 4],
+      },
+      { id: 4, callFrame: { functionName: 'multiplyMatrices', url: lib } },
+      {
+        id: 5,
+        callFrame: {
+          functionName: 'write',
+          url: `${DEV}/app/scenes/animationBench/animationBench.ts`,
+        },
+        children: [6],
+      },
+      { id: 6, callFrame: { functionName: 'multiplyMatrices', url: lib } },
+      { id: 7, callFrame: { functionName: '(idle)', url: '' } },
+      { id: 8, callFrame: { functionName: 'render', url: lib } },
+    ],
+    startTime: 0,
+    endTime: 1400,
+    // Each sample lasts until the next: 100 µs, 300, 200, 100, 300, 200, then the mean (200)
+    samples: [2, 3, 2, 4, 6, 7, 8],
+    timeDeltas: [0, 100, 300, 200, 100, 300, 200],
+  };
+
+  it("gives each category its samples' time, ms a frame, a library's by its caller", () => {
+    const split = splitCpuProfile(profile, 2);
+    expect(split.sampling).toBeCloseTo((0.1 + 0.2) / 2);
+    expect(split.graph).toBeCloseTo(0.3 / 2);
+    expect(split.animationLibraries).toBeCloseTo(0.1 / 2);
+    expect(split.driver).toBeCloseTo(0.3 / 2);
+    expect(split.idle).toBeCloseTo(0.2 / 2);
+    expect(split.libraries).toBeCloseTo(0.2 / 2);
+    expect(split.rest).toBe(0);
+    expect(sumAnimationCategories(split)).toBeCloseTo(0.35);
+  });
+
+  it('is empty without samples or frames', () => {
+    expect(splitCpuProfile({ ...profile, samples: [] }, 2)).toEqual(createCostSplit());
+    expect(splitCpuProfile(profile, 0)).toEqual(createCostSplit());
+  });
+});
+
+const figure = (mean: number) => ({ mean, median: mean, p90: mean * 1.2 });
+
+/** A toolkit run: its animation `animMs`, its skeleton updates `skeletonMs`, its split */
+const run = (count: number, animMs: number, skeletonMs: number, profile: CostSplit | null) =>
+  ({
+    summary: {
+      frames: 300,
+      figures: {
+        animMs: figure(animMs),
+        matricesMs: figure(0),
+        driveMs: figure(0.05),
+        renderMs: figure(1),
+        cpuMs: figure(3 + animMs),
+        intervalMs: figure(1000 / 60),
+        drawCalls: figure(count),
+        notifies: figure(0),
+        skeletonMs: figure(skeletonMs),
+        skeletonCalls: figure(count),
+      },
+      path: 'TOOLKIT',
+      workload: 'FULL',
+      model: 'UAL',
+      count,
+      backend: 'WebGPU',
+      poseCheck: null,
+      poseCheckLimits: { exact: 0.0001, workload: 0.025 },
+    },
+    seconds: 5,
+    gc: null,
+    animationBytesPerFrame: 0,
+    allocationSites: [],
+    engineBytesPerFrame: 0,
+    engineAllocationSites: [],
+    panelCpuMs: 4,
+    panelGpuMs: 6,
+    profile,
+  }) satisfies AnimationBenchRun;
+
+const splitOf = (values: Partial<CostSplit>) => ({ ...createCostSplit(), ...values });
+
+const result = (count: number, runs: AnimationBenchRun[]): AnimationBenchResult => ({
+  count,
+  path: 'toolkit',
+  workload: 'full',
+  model: 'mpfb',
+  shadow: true,
+  runs,
+  errors: [],
+});
+
+describe('the toolkit tables', () => {
+  it("gives a row per case: the animation a character, the skeletons' and the panels", () => {
+    const lines = formatToolkitTable([result(100, [run(100, 2, 0.5, null)])]);
+    expect(lines[0]).toContain('Skeletons µs a character');
+    expect(lines[2]).toMatch(
+      /^\| 100 \| mpfb, shadow \| 2\.000 \| 20\.0 \(20\.0-20\.0\) \| 0\.500 \| 5\.0 \|/
+    );
+  });
+
+  it("splits each category's median over the runs, a character, against the bracket", () => {
+    const r = result(10, [
+      run(10, 0.1, 0, splitOf({ sampling: 0.04, graph: 0.02, libraries: 0.5 })),
+      run(10, 0.1, 0, splitOf({ sampling: 0.06, graph: 0.04, libraries: 0.7 })),
+      run(10, 0.1, 0, splitOf({ sampling: 0.05, graph: 0.03, libraries: 0.6 })),
+    ]);
+    expect(combineSplits(r)).toMatchObject({ sampling: 0.05, graph: 0.03, libraries: 0.6 });
+    const lines = formatSplitTable([r]);
+    // Facts 0, graph 3.0, sampling 5.0 µs a character; 8.0 profiled against the bracket's 10.0
+    expect(lines[2]).toMatch(/^\| 10 \| mpfb, shadow \| 0\.0 \| 3\.0 \| 5\.0 \|/);
+    expect(lines[2]).toContain('| 8.0 / 10.0 |');
+  });
+
+  it('says so when no case was profiled', () => {
+    expect(formatSplitTable([result(10, [run(10, 0.1, 0, null)])])).toEqual([
+      'No profiled case (`--profile`).',
+    ]);
+    expect(combineSplits(result(10, [run(10, 0.1, 0, null)]))).toBeNull();
+  });
+
+  it("checks the profile's animation against the bracket within a tenth", () => {
+    expect(isSplitCovering(splitOf({ sampling: 0.95 }), 1)).toBe(true);
+    expect(isSplitCovering(splitOf({ sampling: 0.85 }), 1)).toBe(false);
+    expect(isSplitCovering(splitOf({}), 0)).toBe(false);
+    expect(COST_CATEGORIES).toContain('animationLibraries');
+  });
+});
