@@ -12,7 +12,8 @@
  * nobody moved), "Lay out again" the layer's places out. Its selection is the window's: an edge
  * selects one of its rows (the one selected when it's on the edge, else its first), a node the
  * AnimState (the pane's note); Enter on an edge focuses the row's When, on a node picks it in the
- * Graph data tab.
+ * Graph data tab. It starts at a readable zoom on the layer's entry when its whole machine is
+ * smaller (Fit and `0` show all), and follows the current AnimState into view as it changes.
  */
 import { CMP } from '../../../../ui/core/CMP';
 import type { CMPHandle } from '../../../../ui/core/CMPTypes';
@@ -29,6 +30,11 @@ import {
   type MachineGraph,
 } from './_dbg__MachineGraph';
 import styles from './AnimationEditor.module.scss';
+
+/** The least zoom the view starts at: the debugger's 11 px names drawn at 10 px. A layer whose
+ * machine doesn't fit at it (the toolkit graph's base: 36 nodes) starts at its entry, Fit showing
+ * all of it. */
+const START_ZOOM = 0.9;
 
 /** What the view shows: the graph's draft and the layer */
 export type MachineShown = {
@@ -93,6 +99,8 @@ export const createMachineView = (ctx: MachineViewCtx): MachineView => {
   let currentPart: { name: string; part: string } | null = null;
   let selection: MachineSelection = null;
   let lastRow = -1;
+  /** The current AnimState shown, followed into view when it changes */
+  let shownCurrent: string | null = null;
   /** While the view writes the graph: a selection it loses then is the window's to keep */
   let isWriting = false;
   const weights = new Map<string, number>();
@@ -119,6 +127,12 @@ export const createMachineView = (ctx: MachineViewCtx): MachineView => {
     const rows = machine.edges.get(ref.id)?.rows ?? [];
     if (selection && 'row' in selection && rows.includes(selection.row)) return selection;
     return rows.length ? { row: rows[0] } : null;
+  };
+
+  /** The graph's selection, written only on a change: a selection brings its item into view */
+  const writeSelected = (ref: NodeGraphItemRef | null) => {
+    const at = graph?.getSelected() ?? null;
+    if (graph && (ref?.kind !== at?.kind || ref?.id !== at?.id)) graph.setSelected(ref);
   };
 
   const onDelete = (ref: NodeGraphItemRef) => {
@@ -165,10 +179,12 @@ export const createMachineView = (ctx: MachineViewCtx): MachineView => {
 
   const makeGraph = (next: MachineShown) => {
     graph?.cmp.remove();
+    shownCurrent = null;
     const { layers } = next.doc;
     graph = createNodeGraph({
       label: `Machine: ${next.id} · ${layers[next.layerIndex].name}`,
       ...machine!.data,
+      minStartZoom: START_ZOOM,
       selected: toRef(selection),
       onSelectionChange: (ref) => {
         if (isWriting) return;
@@ -204,8 +220,9 @@ export const createMachineView = (ctx: MachineViewCtx): MachineView => {
         makeGraph(shown);
       } else {
         graph.setGraph(machine.data);
-        // The row's edge may be another now (its From or To edited)
-        graph.setSelected(toRef(selection));
+        // The row's edge may be another now (its From or To edited); written only then: a
+        // selection is brought into view, which every Phrase part's change would do
+        writeSelected(toRef(selection));
       }
     } finally {
       isWriting = false;
@@ -259,6 +276,11 @@ export const createMachineView = (ctx: MachineViewCtx): MachineView => {
         weight
       );
     }
+    // Followed: a layer's machine wider than the window shows what runs as it changes
+    if (current !== shownCurrent) {
+      shownCurrent = current;
+      if (current !== null) graph.reveal({ kind: 'node', id: current });
+    }
     const fired = live ? machine.rowEdges.get(live.lastRow) : undefined;
     for (const edge of machine.edges.values()) {
       const isTried = live ? edge.rows.some((row) => live.tried.has(row)) : true;
@@ -277,11 +299,7 @@ export const createMachineView = (ctx: MachineViewCtx): MachineView => {
     syncLive,
     showSelection: (next) => {
       selection = next;
-      if (!graph) return;
-      const ref = toRef(next);
-      const at = graph.getSelected();
-      // Written only on a change: a selection brings its item into view
-      if (ref?.kind !== at?.kind || ref?.id !== at?.id) graph.setSelected(ref);
+      writeSelected(toRef(next));
     },
     getEdgeRows: (row) => {
       const id = machine?.rowEdges.get(row);

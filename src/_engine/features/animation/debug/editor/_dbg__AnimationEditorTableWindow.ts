@@ -661,9 +661,11 @@ export const createEditorTableContent = (ctx: AnimationEditorTableCtx): CMPHandl
 const WINDOW_PROPS: OpenDraggableWindowProps = {
   id: TABLE_WINDOW_ID,
   title: 'Transition table: the animation editor',
-  // Over the stage's empty top left; wide enough for the table and its row's fields
+  // Over the stage's top left; wide enough for the table and its row's fields, and tall enough
+  // for the Machine view to show a wrapped column of six nodes whole at its start's zoom (the
+  // toolkit graph's base layer: at 360 high, two rows of it showed)
   position: { x: 16, y: 66 },
-  size: { w: 920, h: 360 },
+  size: { w: 920, h: 480 },
   isDebugWindow: true,
 };
 

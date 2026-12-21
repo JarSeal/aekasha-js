@@ -580,6 +580,9 @@ of the project on a stage, with the clips that fit its rig.
 - It edits a clip set's sync markers, footstep notifies and contacts on the timeline, finds the feet's
   plants for you, and "Save scene" writes them into the set's JSON.
 - It runs a whole animation graph, its Facts and a stand-in character in your hands.
+- It makes and edits rigs (bone roles and sockets), clip sets (slots and variants) and graphs (Facts,
+  layers, AnimStates, Bone masks painted on the skeleton, Transition tables as a table or a state
+  machine), each edit live on the stage and undoable.
 - A scene's animated instance opens in it from its window, in the pose of that moment.
 
 See [The animation editor](hub:features/animation#the-animation-editor).
@@ -629,13 +632,13 @@ debug environment, and none of it is in a production build.
 
 The debugger keeps your edits in localStorage: a sky box's layers, a fog's values, a PostFX
 pass's params, a camera's or light's values, the material editor's materials (their decals
-included), the animation editor's clip sets, a scene's PostFX switch, a spatial domain's cell size,
+included), the animation editor's rigs, clip sets and graphs, a scene's PostFX switch, a spatial domain's cell size,
 and a scene JSON's texts and placed decals. The Æ menu, the Æ button at the top left, writes them into the asset
 JSONs as [per-scene overrides](hub:features/scenes-and-assets#per-scene-overrides), through the
 [dev file server](#dev-file-server):
 
 - **Save scene** (`Ctrl+S`, `⌘S` on a Mac) saves the current scene's changes, and the global ones
-  (a clip set is no scene's), in one write. The
+  (an animation graph is no scene's), in one write. The
   page reloads with them and the debugger's own copies are cleared, so what you see is the
   files'. Other scenes' changes stay where they are.
 - **Save specific data…** (`Ctrl+Shift+S`) lists every change with a checkbox: this scene's and
@@ -649,8 +652,10 @@ JSONs as [per-scene overrides](hub:features/scenes-and-assets#per-scene-override
   When the id or that file is taken, it isn't saved, and the dialog says by which file.
 - The material editor's edits save into the current scene's entry, for the materials its JSON
   lists. "Save scene" names the others in a warning, and they keep their edits.
-- The animation editor's edits save into the clip set's JSON itself, not an entry, so every scene
-  using the set gets them.
+- The animation editor's edits save into the rig's, clip set's or graph's JSON itself, not an
+  entry, so every scene using it gets them. A file you changed in your editor since its first edit
+  isn't saved over: the dialog says so, and the editor's tab has "Discard the draft" (see
+  [Edits, drafts and saving](hub:features/animation#edits-drafts-and-saving)).
 - While a save runs the Æ button is a spinner, and a second `Ctrl+S` does nothing. The menu's
   items are disabled with the reason when saving is off: no dev file server, or a save history
   size of 0.
@@ -719,12 +724,15 @@ of, by group, then **Add to scene…** (see [Adding to a scene](#adding-to-a-sce
 - **World:** decal set, scatter, terrain block.
 - **Physics:** physics mesh object, physics body (no mesh), joint, character (see
   [Physics objects](#physics-objects)).
+- **Animation:** animation graph, clip set, rig (see [Animation data](#animation-data)).
 
 A type is listed when its feature is installed (a texture set needs `textureSets()`, a scatter
-`instancing()`, the physics objects `physics()`, a character `character()`). The tabs have a **Create** button in their heading for their own types: Camera
+`instancing()`, the physics objects `physics()`, a character `character()`, the animation data
+`animation()`). The tabs have a **Create** button in their heading for their own types: Camera
 Controls, Light controls, Fog, Sky box controls and PostFX controls for theirs, Assets for the
 textures, materials, geometries, meshes, imported assets and fonts, Merging for a merge material,
-Text for a font, Decals for a decal set and Physics API controls for the physics objects. The
+Text for a font, Decals for a decal set, Physics API controls for the physics objects and
+Animation for the animation data. The
 button opens a menu of those types, which ends
 with **Add existing to scene…** for their lists. Scatters and terrain blocks are on the plus menu
 only, and a scene also on the Debug tools tab, in its scenes folder. Each type opens the Create
@@ -816,7 +824,8 @@ your app's own menu or `src/index.ts` is a change to your code.
 **Add to scene…** at the end of the plus menu edits the current scene JSON's lists of ids: a
 picker per list, grouped as the menu is (cameras, lights and input maps; sky boxes, fogs and PostFX
 passes; textures, texture sets, materials, merge materials, geometries, imported assets, meshes,
-impostors and fonts; terrain blocks, scatters and decal sets), each starting with the ids the scene
+impostors, fonts, animation graphs and clip sets; terrain blocks, scatters and decal sets), each
+starting with the ids the scene
 has. Add an asset that exists, or take one out. A tab's **Add existing to scene…** shows only its
 types' lists.
 
@@ -919,6 +928,18 @@ differs from a file's:
     replaces the whole list is refused, since the new entry wouldn't show: edit the JSON.
 
 The page reloads after the gather and comes back to the scene, with the new body or joint in it.
+
+### Animation data
+
+The Animation group makes the files an [animation graph](hub:features/animation#the-animation-graph)
+reads: a **rig** for an import with a skin and no rig yet (its bone roles found by its bones'
+names), a **clip set** (empty, a slot for every clip of an import, or a copy of a set) and an
+**animation graph** (a minimal one, an idle and a move, or a copy of a graph). A clip set or a
+graph goes into the scene's folder by default, `src/app/animations/` when several scenes share it,
+and **Add to scene** puts it in the scene's `clipSets` or `animGraphs`; a rig goes beside its
+import's JSON. The animation editor's **New…** buttons open the same forms filled in for its
+model. The fields and what each starter holds:
+[Making animation data](hub:features/animation#making-animation-data).
 
 ### A create form of your own
 

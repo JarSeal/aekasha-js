@@ -8,6 +8,7 @@ import {
   getEdgeBows,
   getEdgeShape,
   getFitView,
+  getStartView,
   snapToGrid,
   stepToGridLine,
 } from './NodeGraphMath';
@@ -117,6 +118,24 @@ describe('findBoxAt, getBounds, getFitView, snapToGrid', () => {
     expect(half.zoom).toBeCloseTo(0.5);
     expect(getFitView(null, 600, 360, 24)).toEqual({ x: 0, y: 0, zoom: 1 });
     expect(getBounds([])).toBeNull();
+  });
+
+  it('starts at all of it, or at the least zoom on its start, the graph’s ends kept at the view’s', () => {
+    // 1,100 wide: all of it at 552 / 1,100 in a 600 × 360 box, padded 24
+    const wide = getBounds([box(0, 0), box(1000, 0)]);
+    expect(getStartView(wide, box(0, 0), 600, 360, 24, 0.4)).toEqual(
+      getFitView(wide, 600, 360, 24)
+    );
+    // At 1: the left edge 24 px in (-50 - 24 + 300), centred on y
+    expect(getStartView(wide, box(0, 0), 600, 360, 24, 1)).toEqual({ x: 226, y: 0, zoom: 1 });
+    // A start at the right end stays in view, its right edge 24 px in
+    expect(getStartView(wide, box(1000, 0), 600, 360, 24, 1).x).toBe(774);
+    // Tall: centred on the start, but no farther than the graph's end
+    const tall = getBounds([box(0, -500), box(0, 500)]);
+    expect(getStartView(tall, box(0, 500), 600, 360, 24, 1)).toEqual({ x: 0, y: 364, zoom: 1 });
+    expect(getStartView(tall, box(0, 0), 600, 360, 24, 1).y).toBe(0);
+    // No start: all of it
+    expect(getStartView(wide, null, 600, 360, 24, 1)).toEqual(getFitView(wide, 600, 360, 24));
   });
 
   it('keeps the zoom in its limits and snaps to the grid', () => {

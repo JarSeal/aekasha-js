@@ -29,7 +29,11 @@ import {
   stubKitDomAsync,
 } from '../../../../ui/testing/KitDom';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../../AnimationSystem';
-import { setAnimationGraphAsync } from '../../graph/AnimGraphApi';
+import {
+  getAnimStatePart,
+  setAnimationFact,
+  setAnimationGraphAsync,
+} from '../../graph/AnimGraphApi';
 import type { AnimGraphDef, AnimTransitionDef } from '../../graph/AnimGraphTypes';
 import {
   createGraphTestInstance,
@@ -559,6 +563,85 @@ describe('the Machine view', () => {
       getAnimationInstances(world).entityIds.length = 0;
       getAnimationInstances(world).data.length = 0;
     }
+  });
+
+  describe('followed', () => {
+    /** The world's transform: where the view is */
+    const viewOf = (graph: HTMLElement) =>
+      graph.querySelector<HTMLElement>('.aekNodeGraph__world')!.style.transform;
+    /** Pans the view far right by the wheel (a user's pan) */
+    const panAway = (graph: HTMLElement) => {
+      const wheel = Object.assign(new window.Event('wheel', { cancelable: true }), {
+        deltaX: 5000,
+        deltaY: 0,
+        deltaMode: 0,
+      });
+      canvasOf(graph).dispatchEvent(wheel);
+    };
+    /** Whether a node's centre is in the unmeasured 600 × 360 canvas */
+    const isInView = (graph: HTMLElement, label: string) => {
+      const [, left, top, zoom] = /translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([\d.]+)\)/
+        .exec(viewOf(graph))!
+        .map(Number);
+      const [, x, y] = /translate\(([-\d.]+)px, ([-\d.]+)px\)/
+        .exec(nodeOf(graph, label).style.transform)!
+        .map(Number);
+      const at = { x: left + x * zoom, y: top + y * zoom };
+      return at.x >= 0 && at.x <= 600 && at.y >= 0 && at.y <= 360;
+    };
+    /** The test character on the draft, the window in its Machine view, read each 100 ms */
+    const runLive = async (check: (graph: HTMLElement, id: number) => void) => {
+      vi.useFakeTimers();
+      setAnimationRuntime(graphTestRuntime);
+      const { id, instance: data } = createGraphTestInstance(world);
+      try {
+        const def = graphData.getData().animGraphs!.g as unknown as AnimGraphDef;
+        expect(await setAnimationGraphAsync(id, def, { clips: GRAPH_TEST_CLIPS })).toBe(true);
+        animationSystem(world, 0.1);
+        instance = { world, entityId: id, data };
+        check(toMachine(mount()), id);
+      } finally {
+        world.deleteEntity(id);
+        getAnimationInstances(world).entityIds.length = 0;
+        getAnimationInstances(world).data.length = 0;
+      }
+    };
+    const step = (seconds: number) => {
+      for (let t = 0; t < seconds; t += 0.1) animationSystem(world, 0.1);
+      vi.advanceTimersByTime(100);
+    };
+
+    test('the current AnimState brought into view as it changes', async () => {
+      await runLive((graph, id) => {
+        expect(nodeOf(graph, 'idle').getAttribute('data-state')).toBe('current');
+        panAway(graph);
+        expect(isInView(graph, 'walk')).toBe(false);
+        const away = viewOf(graph);
+        // Read again with nothing changed: the view stays where the user put it
+        step(0.1);
+        expect(viewOf(graph)).toBe(away);
+        setAnimationFact(id, 'speed', 1, world);
+        step(0.5);
+        expect(nodeOf(graph, 'walk').getAttribute('data-state')).toBe('current');
+        expect(isInView(graph, 'walk')).toBe(true);
+      });
+    });
+
+    test('a Phrase part’s change doesn’t bring the selection back into view', async () => {
+      await runLive((graph, id) => {
+        press(graph, chipOf(graph, 'walk to idle'));
+        setAnimationFact(id, 'speed', 6, world);
+        step(0.2);
+        expect(getAnimStatePart(id, 'base', world)).toBe('start:jump');
+        panAway(graph);
+        const away = viewOf(graph);
+        // Its start into its loop: the node's detail changes, its graph is written again
+        for (let i = 0; i < 30 && getAnimStatePart(id, 'base', world) !== 'loop'; i++) step(0.1);
+        expect(nodeOf(graph, 'go').textContent).toContain('Phrase · loop');
+        expect(chipOf(graph, 'walk to idle').getAttribute('aria-label')).toContain('selected');
+        expect(viewOf(graph)).toBe(away);
+      });
+    });
   });
 
   test('its removal leaves no listener', () => {

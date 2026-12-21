@@ -5981,6 +5981,7 @@
       "NodeGraphKeysHost": "TypeAlias"
     },
     "src/_engine/ui/data/nodeGraph/NodeGraphLayout.ts": {
+      "getNodeGraphWrapRows": "Function",
       "layoutNodeGraph": "Function",
       "NodeGraphLayoutNode": "TypeAlias"
     },
@@ -5993,6 +5994,7 @@
       "getEdgeBows": "Function",
       "getEdgeShape": "Function",
       "getFitView": "Function",
+      "getStartView": "Function",
       "MAX_ZOOM": "Variable",
       "MIN_ZOOM": "Variable",
       "NodeGraphBox": "TypeAlias",

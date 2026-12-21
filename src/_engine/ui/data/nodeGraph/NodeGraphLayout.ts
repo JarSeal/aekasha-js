@@ -1,8 +1,11 @@
 // The node graph's layout (NodeGraph.ts), pure: the nodes in columns by their distance from the
 // roots along the edges (breadth first, so a cycle's way back points left), each column's order
-// swept by its neighbours' places to reduce crossings, then placed by the columns' widths. An
-// `'any'` node is in a column of its own before the first, above the others' tops, its edges out of
-// the layout: they go to everything, and would pull every column together.
+// swept by its neighbours' places to reduce crossings, then placed by the columns' widths. A column
+// taller than the graph's share of rows wraps into several side by side (a state machine's entry
+// reaches most of its states in one step: one column of them was the whole graph's height, so a
+// fit in a wide box drew it too small to read). An `'any'` node is in a column of its own before
+// the first, above the others' tops, its edges out of the layout: they go to everything, and would
+// pull every column together.
 import type { NodeGraphPoint } from './NodeGraphTypes';
 
 /**
@@ -21,6 +24,30 @@ const COLUMN_GAP = 72;
 const ROW_GAP = 28;
 /** The ordering's sweeps, each one down the columns and one back */
 const SWEEPS = 4;
+/** The fewest nodes a column holds before it wraps (with more nodes: the root of their count) */
+const MIN_WRAP_ROWS = 6;
+
+/**
+ * The most nodes a column of a graph of `count` nodes holds: past it, the column wraps.
+ * @internal
+ */
+export const getNodeGraphWrapRows = (count: number) =>
+  Math.max(MIN_WRAP_ROWS, Math.ceil(Math.sqrt(count)));
+
+/** A column's nodes in columns of at most `rows`, of even lengths, in their order (top to bottom,
+ * then the next one) */
+const wrapColumn = (ids: string[], rows: number): string[][] => {
+  if (ids.length <= rows) return [ids];
+  const count = Math.ceil(ids.length / rows);
+  const wrapped: string[][] = [];
+  let at = 0;
+  for (let i = 0; i < count; i++) {
+    const size = Math.ceil((ids.length - at) / (count - i));
+    wrapped.push(ids.slice(at, at + size));
+    at += size;
+  }
+  return wrapped;
+};
 
 /** Each node's column, from the roots, then from each node no root reaches (in order) */
 const getColumns = (
@@ -90,7 +117,8 @@ const orderColumn = (
 };
 
 /**
- * Lays out nodes: each one's centre, in columns from left to right, every column centred on y 0.
+ * Lays out nodes: each one's centre, in columns from left to right, every column centred on y 0, one
+ * of more than `getNodeGraphWrapRows` nodes wrapped into several side by side.
  * @internal
  */
 export const layoutNodeGraph = (
@@ -131,11 +159,13 @@ export const layoutNodeGraph = (
   }
 
   const sizes = new Map(nodes.map((node) => [node.id, node]));
-  const placed = [...(anyIds.size ? [[...anyIds]] : []), ...columns];
+  const rows = getNodeGraphWrapRows(nodes.length);
+  const wrapped = columns.flatMap((ids) => wrapColumn(ids, rows));
+  const placed = [...(anyIds.size ? [[...anyIds]] : []), ...wrapped];
   const positions = new Map<string, NodeGraphPoint>();
   /** The highest top of the other columns: the "any" column starts a row above it */
   let graphTop = 0;
-  for (const ids of columns) graphTop = Math.min(graphTop, -getColumnHeight(ids, sizes) / 2);
+  for (const ids of wrapped) graphTop = Math.min(graphTop, -getColumnHeight(ids, sizes) / 2);
   let left = 0;
   for (const ids of placed) {
     let width = 0;

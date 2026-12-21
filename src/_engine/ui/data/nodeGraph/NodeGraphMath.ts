@@ -253,6 +253,41 @@ export const getFitView = (
 };
 
 /**
+ * The view a graph starts at: all of it (`getFitView`), or, when that's under `minZoom`, at
+ * `minZoom` on its start (`start`: the roots' box), the graph's left edge at the view's as far as
+ * the start stays in view, the start's middle at the view's as far as the graph reaches.
+ * @internal
+ */
+export const getStartView = (
+  bounds: { left: number; top: number; right: number; bottom: number } | null,
+  start: NodeGraphBox | null,
+  width: number,
+  height: number,
+  padding: number,
+  minZoom: number
+): NodeGraphView => {
+  const fit = getFitView(bounds, width, height, padding);
+  if (!bounds || !start || fit.zoom >= minZoom) return fit;
+  const zoom = clampZoom(minZoom);
+  const halfW = width / 2 / zoom;
+  const halfH = height / 2 / zoom;
+  const pad = padding / zoom;
+  /** Along an axis: the graph's low end at the view's, the start's high end kept in view */
+  const place = (low: number, high: number, startHigh: number, half: number) => {
+    if (high - low + 2 * pad <= 2 * half) return (low + high) / 2;
+    return Math.max(low - pad + half, startHigh + pad - half);
+  };
+  /** Centred on the start, the graph's ends kept at the view's (no empty side) */
+  const centre = (low: number, high: number, at: number, half: number) => {
+    if (high - low + 2 * pad <= 2 * half) return (low + high) / 2;
+    return Math.min(Math.max(at, low - pad + half), high + pad - half);
+  };
+  const { left, top, right, bottom } = bounds;
+  const x = place(left, right, start.x + start.width / 2, halfW);
+  return { x, y: centre(top, bottom, start.y, halfH), zoom };
+};
+
+/**
  * A position on the grid (a step of 0 or less: as it is).
  * @internal
  */

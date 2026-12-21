@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented (refined 2026-12-18, approved)
+Status: in progress | Phases 1-4 implemented (refined 2026-12-18, approved)
 Category: Debugger, Animation
 Epic: p380_animation-epic.md
 Related: _DONE_p383_animation-editor-view.md (the view it adds the editing to: Decisions V1-V14, its Phase 4 and 5 As built, its follow-ups), _DONE_p384_animation-graph.md (the data it edits: G9's conditions, G18's data assets), `src/_engine/features/animation/CLAUDE.md` (the graph, the data assets, Animation debugging, the animation editor), `src/_engine/debug/CLAUDE.md` (create forms, save sources, undo, the test bridge), `src/_engine/debug/editors/CLAUDE.md` (the material editor's edit, undo and save model), `src/_engine/ui/CLAUDE.md` (Writing a component: the node graph), `devTools/verify/CLAUDE.md` (the scene runner's `debugger` configuration)
@@ -738,7 +738,7 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    link, sets the selection: the script first pressed Add with none picked, which adds at the end
    from the entry, as designed).
 
-### Phase 4: The node graph and the machine view
+### Phase 4: The node graph and the machine view — done
 
 1. **The component** (N12) by the kit's rules (`src/_engine/ui/CLAUDE.md`'s Writing a component):
    `ui/data/nodeGraph/` (its modules under 800 lines each), on `aekasha/ui`, its tests on the kit's
@@ -842,6 +842,48 @@ section's browser check a script in `.cache/look/` (WebGPU), as p383's.
    the Machine view is switched on, is section 3's to settle with its readability check.
 3. Check in the browser on the toolkit graph's base layer (35 AnimStates, 172 rows): readable,
    operable by keyboard alone, live while walking; `yarn verify:ui`.
+   *Done, and where it differs:* the check found it **unreadable** (section 2's note: the layout's
+   column 1 held the 17 AnimStates one step from `idle`, so the world was about 1,100 × 1,300 px
+   and Fit in the 573 × 245 px canvas clamped at the least zoom, 0.2: the debugger's 11 px names
+   drawn at 2 px), the follow missing (at a readable zoom `move` was out of view while walking),
+   and a **section 2 bug**: every Phrase part's change rebuilds the graph, whose
+   `setSelected` brought the selection back into view, so the view jumped back to the selected
+   node at each `start` → `loop`. Fixed in the kit, the machine view opting in: **the layout
+   wraps** a column of more than `getNodeGraphWrapRows(n)` nodes (6, or ⌈√n⌉ when more) into
+   columns side by side in its order (the base layer: 8 columns at most 6 deep, Fit 0.39);
+   **`minStartZoom`** (a `NodeGraphProps` key): a graph whose fit is under it starts at it on its
+   roots (`getStartView`: the left edge in, the roots in view, centred as far as the graph reaches),
+   refitting the same way on resizes and the first measurement until the user pans or zooms; `0`,
+   Fit and `fit()` still show all; **`reveal(item)`** on the handle: the least pan, no selection,
+   nothing mid-move or mid-edge. The machine view starts at 0.9 (`START_ZOOM`: names at 9.9 px),
+   reveals the current AnimState when it changes, and writes the graph's selection only when it
+   differs (`writeSelected`). **The window's size (section 2's open point):** 920 × 480 by default
+   (was 360 high), so the canvas (573 × 365) shows a wrapped column whole at 0.9; no resize when
+   the view switches (the kit has no API to resize an open window, and a user's size is kept).
+   Its cost: the default window covers more of the stage's model (at 360 it covered its upper
+   body already); it's draggable. Tests: `NodeGraphLayout.test.ts` (the wrap), `NodeGraphMath.test.ts`
+   (`getStartView`), `NodeGraph.test.ts` (26: `reveal`, the start at `minStartZoom` and its
+   refit, `0`), `_dbg__AnimationEditorTableWindow.test.ts` (the follow after a pan; a Phrase
+   part's change leaving the view, both failing on the old code). The Hub's Node graphs section,
+   the kit's and the editor's notes. `yarn verify:baselines --update` recorded the two `@internal`
+   names (`getNodeGraphWrapRows`, `getStartView`; no bundle changed). Checked in the browser
+   (`.cache/look/p387p4s3.mjs`, its helpers added to `p387p4s2.page.js`; WebGPU in the Mac's
+   system Chrome, headless, its own dev server on 8096; 31 checks, nothing saved): by the keys
+   alone the Graph tab's "Transition table…" opens the window (Enter), ArrowRight on its switch
+   the Machine view, 3 Tabs reach the graph; it starts at 0.9 with every name 9.9 px or more, none
+   cut, none over another, `idle` and 10 others in view; the arrows reach all 36 nodes from `idle`
+   (by the kit's own choice over the drawn centres), 9 of them to the farthest, brought into
+   view; `0` shows all 36 at 0.39, `+` four times back to 0.96; walking, `move · loop` current and
+   followed into view, 153 of 162 edges muted, back in `idle` the stop's edge lit and `idle`
+   followed back; Enter on an edge focuses its row's When, 6 Shift + Tabs back to the graph; `c`,
+   an arrow and Enter a new row, Alt + ArrowDown the layer's 36 places, each undone by Ctrl + Z;
+   no draft left, no console error. `yarn test`, `tsc` (both) and lint pass. **`yarn verify:ui`**:
+   `nodeGraph` and `nodeGraphEdit` pass every state and script; 4 failures elsewhere, none this
+   section's: the combobox's "the list open" screenshot and two of its keyboard scripts (a typed
+   `zz` before the old text, `zzGrass`; the next option not active) fail on the committed tree too,
+   and the timeline's "Zoom to the loop range" screenshot (0.4 % of the pixels, the sticky label
+   column's text) failed in 2 of 3 runs of the committed tree: flaky on this Mac. Their local
+   screenshots weren't updated.
 
 ### Phase 5: Hub and versions
 
@@ -853,6 +895,41 @@ the readme's Features (editing the animation data), the root's Commands only if 
 Versions: engine minor (the `ANIMATION` group, the node graph, the seams); toolkit patch if the
 toolkit graph's file changed (its `__layout`, N13); the project's devTools changes in the
 Project section. Mark done.
+
+1. **The Hub pages:** the Animation page's editor section (creating, the drafts and the save, a
+   rig on the Skeleton tab with its Bone mask folder, the Clip set tab, the Graph data tab, the
+   condition field, the Transition table window, the machine view; "In your project"'s "isn't
+   here yet" out), the JSON section's `__layout`, the Debugging section's Transition table, the
+   intro and the tags; the debug suite page's Creating assets (the Animation group, an Animation
+   data subsection, Add to scene's lists), Editor views and Saving your edits; the UI kit's Node
+   graphs section checked (Phase 4 wrote it). `yarn hub:build`.
+   *Done, and where it differs:* the editor section's new subsections, after From a running
+   scene: Making animation data (the three forms, where the files go, the "New…" buttons), Edits,
+   drafts and saving (the draft rows, the editor running the drafts and the re-attach where it
+   is, the save's refusals and N2's, the toolkit's files edited too), Editing a rig (Role, Find
+   roles by name, Sockets; the Bone mask folder), The Clip set tab, Editing a graph (the Graph
+   data tab, renames), Typing a condition (not "Conditions": the graph's section has that id),
+   The Transition table and The machine view; In your project lost "What isn't here yet". **"Editing
+   a clip set" is now "Markers, notifies and contacts"** (the Clip set tab edits a set too), its two
+   links on the page moved. Also: Running a graph's "New…" buttons and live edits, the JSON
+   section's `__layout` stripped from production, the Debugging section's Transition table
+   pointing at the editable one, Humanoid locomotion's Making it yours (the graph form's copy), the
+   intro and 16 tags. The debug suite page: the Animation group, `animation()` in the features
+   line, the Animation tab's Create button, Add to scene's lists (animation graphs and clip sets:
+   there since p384, never listed), an **Animation data** subsection (short, pointing at the
+   Animation page's Making animation data), Editor views' bullet, Saving your edits (rigs, clip
+   sets and graphs; N2's refusal). The UI kit's Node graphs section needed nothing. `yarn
+   hub:build` passes with no warning. **Found:** `hub:build` doesn't check a same-page `#anchor`
+   link (`](#…)`), only `hub:` ones: "A clip set's slots" slugs to `a-clip-set-s-slots`, so its
+   link was dead and nothing said so; renamed The Clip set tab, every same-page anchor of the
+   Animation page checked against the built HTML by script. Not changed here (the generator's, a
+   follow-up).
+2. **The notes and the readme:** the editor's `CLAUDE.md` checked against what's built, the
+   animation notes' data assets line, `debug/CLAUDE.md`'s create forms, `ui/CLAUDE.md`'s data
+   display, the root's map line for the editor, the readme's Features.
+3. **Versions, the changelog and the plan done:** the bumps, `CHANGELOG.md`'s entry,
+   `yarn checkVersions --against main`, the plan marked done (`docs/plans/CLAUDE.md`), the
+   references to its file name, the PR's note (the epic's Branches and PRs).
 
 ## Risks
 
@@ -887,3 +964,6 @@ Project section. Mark done.
 - The Clip set tab's "Add the shown clip" while a graph runs (none is shown then): a clip picked
   in the tab instead (Phase 2 section 4).
 - p383's: two models side by side, an onion skin, the dev files' JSON formatting.
+- The Hub's link check for same-page `#anchor` links (`](#…)` in a page's Markdown): today only
+  `hub:` links are checked, so a heading's renamed or apostrophe'd slug leaves a dead link
+  unreported (Phase 5 section 1).

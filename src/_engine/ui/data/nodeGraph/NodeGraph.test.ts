@@ -554,6 +554,27 @@ describe('the node graph’s data', () => {
     expect(graph.getView().x).toBe(624);
   });
 
+  it('reveal brings an item into view unselected, not while a node moves', () => {
+    const { graph, canvas, focus, press, selections } = makeGraph();
+    graph.setView({ x: 2000, y: 0, zoom: 1 });
+    graph.reveal({ kind: 'node', id: 'run' });
+    expect(graph.getView().x).toBe(624);
+    expect(graph.getSelected()).toBeNull();
+    expect(selections).toEqual([]);
+    graph.reveal({ kind: 'node', id: 'nobody' });
+    expect(graph.getView().x).toBe(624);
+    // Mid-move (an Alt + arrow held) it waits: the view would move under the gesture
+    focus();
+    press('ArrowRight');
+    dispatchKey(canvas, 'keydown', 'ArrowRight', { altKey: true });
+    graph.setView({ x: 2000, y: 0, zoom: 1 });
+    graph.reveal({ kind: 'node', id: 'run' });
+    expect(graph.getView().x).toBe(2000);
+    dispatchKey(canvas, 'keyup', 'ArrowRight', { altKey: true });
+    graph.reveal({ kind: 'node', id: 'run' });
+    expect(graph.getView().x).toBe(624);
+  });
+
   it('a flash lights an item up for a moment', () => {
     const { graph, root, chip, node } = makeGraph();
     graph.flash({ kind: 'edge', id: 'walk>run' });
@@ -587,6 +608,29 @@ describe('the node graph’s data', () => {
     graph.setView({ x: 10, y: 10, zoom: 1 });
     observers.resize(canvas, { width: 800, height: 400 });
     expect(graph.getView()).toEqual({ x: 10, y: 10, zoom: 1 });
+  });
+});
+
+describe('the node graph’s start', () => {
+  it('starts at minStartZoom on its roots when all of it is smaller, refitting until moved', () => {
+    const { graph, press, focus, canvas } = makeGraph({ view: undefined, minStartZoom: 1 });
+    // The nodes span -260 to 460 by -18 to 168 (all of it at 552 / 720): the left edge 24 px in,
+    // the roots' idle (0, 0) in view, y centred since the graph's height fits
+    expect(graph.getView()).toEqual({ x: 16, y: 75, zoom: 1 });
+    // A box wide enough shows all of it at 1
+    observers.resize(canvas, { width: 1000, height: 400 });
+    expect(graph.getView()).toEqual({ x: 100, y: 75, zoom: 1 });
+    observers.resize(canvas, { width: 600, height: 360 });
+    expect(graph.getView()).toEqual({ x: 16, y: 75, zoom: 1 });
+    // 0 shows all of it, whatever the zoom
+    focus();
+    press('0');
+    expect(graph.getView()).toEqual({ x: 100, y: 75, zoom: 552 / 720 });
+  });
+
+  it('without minStartZoom starts at all of it', () => {
+    const { graph } = makeGraph({ view: undefined });
+    expect(graph.getView()).toEqual({ x: 100, y: 75, zoom: 552 / 720 });
   });
 });
 

@@ -12,6 +12,7 @@ import { createNodeGraphItems } from './NodeGraphItems';
 import { listenNodeGraphKeys } from './NodeGraphKeys';
 import { listenNodeGraphPointer } from './NodeGraphPointer';
 import type { NodeGraph, NodeGraphItemRef, NodeGraphPoint, NodeGraphProps } from './NodeGraphTypes';
+import { getBounds } from './NodeGraphMath';
 import { createNodeGraphView } from './NodeGraphView';
 import './NodeGraph.scss';
 import '../../styles/kit.scss';
@@ -45,6 +46,10 @@ const getHintText = (props: NodeGraphProps) => {
  *   trackpad's pinch) zooms about the pointer, the wheel pans. With `onNodeMove` a drag moves a
  *   node on the grid (Alt: free); with `onConnect` a drag from a node's port (the dot on its right)
  *   to another node draws an edge. The zoom out, zoom in and fit buttons sit in its corner.
+ * - View: it starts showing all of it, refitting on resizes until the user pans or zooms; with
+ *   `minStartZoom` a graph smaller than that at its fit starts at that zoom on its roots. A column
+ *   of the layout taller than the graph's share of rows wraps into several. `reveal` pans the
+ *   least that shows an item (what runs now) without selecting it.
  * - Keys (one tab stop): the arrows go to the nearest node that way, each selecting it; `[` and
  *   `]` go through the node's edges (its exits, then its entries) and back; Space selects, Enter
  *   opens; `+` and `-` zoom, `0` shows all. With `onNodeMove`, Alt + the arrows move the node a
@@ -104,6 +109,8 @@ export const createNodeGraph = (props: NodeGraphProps): NodeGraph => {
   let connectFrom: string | null = null;
   let connectTo: string | null = null;
   let removeConnectEntry: ((returnFocus?: boolean) => void) | null = null;
+  /** The nodes the layout starts from: the start view's */
+  let roots: readonly string[] = [];
 
   const cmp = CMP({
     id: props.id,
@@ -173,7 +180,7 @@ export const createNodeGraph = (props: NodeGraphProps): NodeGraph => {
     labelsLayer,
     hasPorts: Boolean(props.onConnect),
     onRelayout: () => {
-      if (view.isFitted()) view.fit();
+      view.refit();
       if (connectFrom) items.setPending(connectFrom, connectTo);
     },
   });
@@ -182,6 +189,19 @@ export const createNodeGraph = (props: NodeGraphProps): NodeGraph => {
     canvas,
     world,
     getBoxes: () => items.getNodes().map((node) => node.box),
+    getStartBox: () => {
+      const boxes = roots.flatMap((id) => items.getNode(id)?.box ?? []);
+      const first = items.getNodes()[0]?.box;
+      const bounds = getBounds(boxes.length ? boxes : first ? [first] : []);
+      if (!bounds) return null;
+      const { left, top, right, bottom } = bounds;
+      return {
+        x: (left + right) / 2,
+        y: (top + bottom) / 2,
+        width: right - left,
+        height: bottom - top,
+      };
+    },
     onChange: (next) => props.onViewChange?.(next),
   });
 
@@ -359,6 +379,7 @@ export const createNodeGraph = (props: NodeGraphProps): NodeGraph => {
   const setGraph: NodeGraph['setGraph'] = (data) => {
     // Read before the edge may go: where the keys' place falls back to
     const activeSource = active?.kind === 'edge' ? items.getEdge(active.id)?.edge.from : null;
+    roots = data.roots ?? [];
     items.set(data);
     keys.reset();
     if (moving && !items.getNode(moving.id)) moving = null;
@@ -380,7 +401,7 @@ export const createNodeGraph = (props: NodeGraphProps): NodeGraph => {
   setGraph(props);
   if (props.selected) writeSelected(copyRef(props.selected));
   if (props.view) view.set(props.view, { isQuiet: true });
-  else view.fit({ isQuiet: true });
+  else view.fit({ isQuiet: true, minZoom: props.minStartZoom });
 
   return {
     cmp,
@@ -396,6 +417,10 @@ export const createNodeGraph = (props: NodeGraphProps): NodeGraph => {
       }
     },
     getSelected: () => selected && copyRef(selected),
+    reveal: (ref) => {
+      // Not under a gesture: the view would move under the pointer
+      if (!moving && !connectFrom && items.has(ref)) reveal(ref);
+    },
     getNodePosition: (id) => {
       const box = items.getNode(id)?.box;
       return box ? { x: box.x, y: box.y } : null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutNodeGraph, type NodeGraphLayoutNode } from './NodeGraphLayout';
+import { getNodeGraphWrapRows, layoutNodeGraph, type NodeGraphLayoutNode } from './NodeGraphLayout';
 
 const node = (id: string, kind?: 'any'): NodeGraphLayoutNode => ({
   id,
@@ -93,5 +93,28 @@ describe('layoutNodeGraph', () => {
     // 60 + 28 + 20 high, centred: b's centre at -54 + 30
     expect(positions.get('b')!.y).toBe(-24);
     expect(positions.get('c')!.y).toBe(44);
+  });
+
+  it('wraps a column taller than its share of rows into columns side by side', () => {
+    // idle reaches 13 states: of 14 nodes, a column holds 6 (the least; √14 is under it)
+    const ids = Array.from({ length: 13 }, (_, i) => `s${i}`);
+    expect(getNodeGraphWrapRows(14)).toBe(6);
+    expect(getNodeGraphWrapRows(64)).toBe(8);
+    const positions = layoutNodeGraph(
+      [node('idle'), ...ids.map((id) => node(id))],
+      ids.map((id) => ({ from: 'idle', to: id })),
+      ['idle']
+    );
+    const columns = getColumns(positions);
+    // 13 in three columns of 5, 4 and 4, in their order: top to bottom, then the next one
+    const counts = [1, 2, 3].map((at) => ids.filter((id) => columns[id] === at).length);
+    expect(counts).toEqual([5, 4, 4]);
+    expect(columns.idle).toBe(0);
+    const order = [...ids].sort(
+      (a, b) => columns[a] - columns[b] || positions.get(a)!.y - positions.get(b)!.y
+    );
+    expect(order.slice(0, 5).every((id) => columns[id] === 1)).toBe(true);
+    // Each column centred on y 0: 5 rows of 40 and 4 gaps of 28, 312 high, its first at -156 + 20
+    expect(Math.min(...order.slice(0, 5).map((id) => positions.get(id)!.y))).toBe(-136);
   });
 });

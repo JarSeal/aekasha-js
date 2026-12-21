@@ -115,6 +115,11 @@ export type NodeGraphProps = NodeGraphData & {
   grid?: number;
   /** The part in view at the start (default all of it, `fit`). */
   view?: NodeGraphView;
+  /** The least zoom the start's fit goes to (default the least, 0.2: all of it is shown): a graph
+   * that doesn't fit at it starts at it on its roots (the left end, the roots in the middle), so
+   * its names can be read, and keeps that through resizes until the user pans or zooms. `fit`,
+   * `0` and the Fit button still show all of it. */
+  minStartZoom?: number;
   /** The item selected at the start. */
   selected?: NodeGraphItemRef | null;
   /** The user selected an item (a click, the keys) or none (a click beside them), or `setGraph`
@@ -160,6 +165,9 @@ export type NodeGraph = {
   setSelected: (selected: NodeGraphItemRef | null) => void;
   /** The selected item, or null */
   getSelected: () => NodeGraphItemRef | null;
+  /** Pans the least that brings an item into view (a live state's node: what runs now), without
+   * selecting it; nothing while the user moves a node or draws an edge. */
+  reveal: (item: NodeGraphItemRef) => void;
   /** Where a node is drawn (its own position, the user's move or the layout's), or null. */
   getNodePosition: (id: string) => NodeGraphPoint | null;
   /** Shows every node, as near zoom 1 as fits. */

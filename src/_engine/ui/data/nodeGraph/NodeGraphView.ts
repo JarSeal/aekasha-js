@@ -1,9 +1,10 @@
 // The node graph's pan and zoom (NodeGraph.ts): one transform on the world element (the edges'
 // SVG, the nodes and the edges' labels in it), so a pan or a zoom writes one property. The view is
 // the point at the box's middle and the zoom, so a resize keeps what's in the middle; a view that
-// is still a fit (nothing moved it since) fits again on a resize.
+// is still a fit (nothing moved it since) fits again on a resize, the same kind of fit (all of it,
+// or the start's, `minZoom`).
 import type { NodeGraphPoint, NodeGraphView } from './NodeGraphTypes';
-import { clampZoom, getBounds, getFitView, type NodeGraphBox } from './NodeGraphMath';
+import { clampZoom, getBounds, getStartView, MIN_ZOOM, type NodeGraphBox } from './NodeGraphMath';
 
 /** The box's size until it's measured (and where nothing measures it), px */
 const UNMEASURED_WIDTH = 600;
@@ -25,6 +26,8 @@ export type NodeGraphViewProps = {
   world: HTMLElement;
   /** The nodes' boxes, for a fit */
   getBoxes: () => Iterable<NodeGraphBox>;
+  /** The start's box (the roots'), for a fit with a `minZoom` the graph doesn't fit at */
+  getStartBox: () => NodeGraphBox | null;
   /** The view changed (not the first write) */
   onChange: (view: NodeGraphView) => void;
 };
@@ -38,8 +41,8 @@ export const createNodeGraphView = (props: NodeGraphViewProps) => {
   let width = UNMEASURED_WIDTH;
   let height = UNMEASURED_HEIGHT;
   let view: NodeGraphView = { x: 0, y: 0, zoom: 1 };
-  /** Whether the view is still the last fit's */
-  let isFitted = false;
+  /** The last fit's least zoom while the view is still its (null: moved since) */
+  let fittedZoom: number | null = null;
 
   const write = () => {
     const left = width / 2 - view.x * view.zoom;
@@ -47,16 +50,29 @@ export const createNodeGraphView = (props: NodeGraphViewProps) => {
     world.style.transform = `translate(${left}px, ${top}px) scale(${view.zoom})`;
   };
 
-  const set = (next: NodeGraphView, options: { isFit?: boolean; isQuiet?: boolean } = {}) => {
+  const set = (next: NodeGraphView, options: { fitZoom?: number; isQuiet?: boolean } = {}) => {
     view = { x: next.x, y: next.y, zoom: clampZoom(next.zoom) };
-    isFitted = Boolean(options.isFit);
+    fittedZoom = options.fitZoom ?? null;
     write();
     if (!options.isQuiet) props.onChange({ ...view });
   };
 
-  const fit = (options: { isQuiet?: boolean } = {}) => {
+  /** Shows all of it, or, with a `minZoom` it doesn't fit at, its start at that zoom */
+  const fit = (options: { isQuiet?: boolean; minZoom?: number } = {}) => {
+    const minZoom = options.minZoom ?? MIN_ZOOM;
     const bounds = getBounds(props.getBoxes());
-    set(getFitView(bounds, width, height, FIT_PADDING), { isFit: true, ...options });
+    const start = minZoom > MIN_ZOOM ? props.getStartBox() : null;
+    set(getStartView(bounds, start, width, height, FIT_PADDING, minZoom), {
+      fitZoom: minZoom,
+      isQuiet: options.isQuiet,
+    });
+  };
+
+  /** The last fit again (a resize, the nodes measured), while nothing moved the view since */
+  const refit = () => {
+    if (fittedZoom === null) return false;
+    fit({ minZoom: fittedZoom });
+    return true;
   };
 
   /** The graph's point under a pointer */
@@ -124,8 +140,7 @@ export const createNodeGraphView = (props: NodeGraphViewProps) => {
       if (Math.abs(rect.width - width) < 0.5 && Math.abs(rect.height - height) < 0.5) return;
       width = rect.width;
       height = rect.height;
-      if (isFitted) fit();
-      else {
+      if (!refit()) {
         write();
         props.onChange({ ...view });
       }
@@ -138,9 +153,10 @@ export const createNodeGraphView = (props: NodeGraphViewProps) => {
     get: (): NodeGraphView => ({ ...view }),
     getZoom: () => view.zoom,
     /** Whether the view is still the last fit's (nothing moved it since) */
-    isFitted: () => isFitted,
+    isFitted: () => fittedZoom !== null,
     set,
     fit,
+    refit,
     toWorld,
     zoomAbout,
     /** Zooms about the middle */

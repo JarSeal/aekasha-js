@@ -783,15 +783,21 @@ graph.setNodeState('walk', 'active', machine.weightOf('walk'));
 :::
 
 - **The layout.** A node without `x` and `y` is laid out: in columns by its distance from `roots`
-  along the edges (a way back points left), each column ordered so fewer edges cross. A node with
-  a position stays where you put it. An `'any'` node gets a column of its own before the first, above
-  the others, so its edges come down onto their ends.
+  along the edges (a way back points left), each column ordered so fewer edges cross. A column
+  taller than its share of rows (6, or the square root of the node count when that's more) wraps
+  into several side by side, so a node that leads to many others doesn't make the graph one tall
+  column. A node with a position stays where you put it. An `'any'` node gets a column of its own
+  before the first, above the others, so its edges come down onto their ends.
 - **Live states.** A node is `'current'`, `'active'` with a `weight` (a bar along its bottom) or
   `'disabled'`; an edge is `'firing'` or `'muted'`. `setNodeState` and `setEdgeState` write only
   what changed, so call them every frame; `flash` lights an item up for a moment (an edge just
-  taken). A `problem` marks a node or an edge with a `!` and says what's wrong.
+  taken). A `problem` marks a node or an edge with a `!` and says what's wrong. `reveal` pans the
+  least that shows an item without selecting it: call it when what runs changes, so a graph
+  larger than its box follows it.
 - **The view.** It starts showing everything, and keeps fitting while it's resized until the user
-  pans or zooms. Ctrl or ⌘ + the wheel (a trackpad's pinch) zooms about the pointer, the wheel
+  pans or zooms. A graph too large to read that small starts at `minStartZoom` on its roots
+  instead (`0.9` draws the names about their size), and `0` or the Fit button still show
+  everything. Ctrl or ⌘ + the wheel (a trackpad's pinch) zooms about the pointer, the wheel
   and a drag beside the nodes pan, and the buttons in its corner zoom and show all. `setView`,
   `getView` and `onViewChange` read and move it.
 - **The keyboard.** The graph is one tab stop. The arrows go to the nearest node that way, `[`
