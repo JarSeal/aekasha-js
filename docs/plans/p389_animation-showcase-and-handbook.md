@@ -1,7 +1,7 @@
 Status: draft | not-implemented (refined as the other plans land)
 Category: Animation, Hub
 Epic: p380_animation-epic.md
-Related: _DONE_p383_animation-editor-view.md (the editor the guides use), _DONE_p385_humanoid-locomotion-set.md (the locomotion graph the showcase and the guides show), _DONE_p386_upper-body-overlays.md (its upper body), `hub/CLAUDE.md` (feature pages and `aek:covers`, Techniques pages), `hub/pages/techniques/blender-prop/guide.md` (the tutorial the rigging guide follows; its last line promises rigging and animation), `devTools/verify/CLAUDE.md` (`scenes.config.ts`)
+Related: _DONE_p383_animation-editor-view.md (the editor the guides use), _DONE_p387_animation-graph-editing.md (the editing the guides walk through: the Hub's Animation page's editor section, from Making animation data to The machine view), _DONE_p385_humanoid-locomotion-set.md (the locomotion graph the showcase and the guides show), _DONE_p386_upper-body-overlays.md (its upper body), `hub/CLAUDE.md` (feature pages and `aek:covers`, Techniques pages), `hub/pages/techniques/blender-prop/guide.md` (the tutorial the rigging guide follows; its last line promises rigging and animation), `devTools/verify/CLAUDE.md` (`scenes.config.ts`)
 
 # Animation Showcase and Handbook
 

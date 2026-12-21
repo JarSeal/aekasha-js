@@ -277,8 +277,18 @@ export const holdInstanceMoment = (
   }
   instance.travel[TRAVEL.PATH] = moment.travelPath;
   data.player.dirty = true;
+  return holdGraph(instance);
+};
+
+// p387 Phase 3 (section 5)
+/**
+ * Holds a graph where it is: every layer `HELD` (no rows run) and no character filling its Facts.
+ * @returns what lets it play on
+ */
+export const holdGraph = (instance: NonNullable<AnimationData['graph']>) => {
   const { character } = instance;
   instance.character = null;
+  for (const { values } of instance.layers) values[LAYER_VALUE.HELD] = 1;
   return () => {
     instance.character = character;
     for (const { values } of instance.layers) values[LAYER_VALUE.HELD] = 0;

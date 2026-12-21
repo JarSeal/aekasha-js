@@ -11,7 +11,7 @@ import {
   getOpenDraggableWindowIds,
 } from '../ui/overlays/windows/DraggableWindow';
 import { DEBUGGER_ROOT_ATTR } from '../ui/overlays/OverlayStack';
-import { RUNTIME_VIEW_ID, setActiveView } from '../kernel/render/Views';
+import { getViews, RUNTIME_VIEW_ID, setActiveView } from '../kernel/render/Views';
 import { PROFILER_WINDOW_ID } from './Profiler';
 import type { AekTestBridge, TestBridgeDebuggerRoot } from './TestBridge';
 
@@ -134,15 +134,23 @@ const findLabelledControls = (root: Element, name: string) => {
 
 const getDebuggerTabOrder: AekTestBridge['getDebuggerTabOrder'] = async () => {
   if (!IS_DEBUG_ENV) return { DRAWER: [], PROFILER: [], MATERIAL_EDITOR: [] };
-  const [drawer, profiler, materialEditor] = await Promise.all([
+  const [drawer, profiler, materialEditor, animationEditor] = await Promise.all([
     loadDrawer(),
     loadProfiler(),
     loadMaterialEditor(),
+    loadAnimationEditor(),
   ]);
+  // The animation feature's debug hook registers its view: without the feature, no host
+  const hasAnimationEditor = getViews().some(
+    ({ id }) => id === animationEditor.ANIMATION_EDITOR_VIEW_ID
+  );
   return {
     DRAWER: drawer._getDrawerTestInfo().tabIds,
     PROFILER: profiler._getProfilerTestInfo().tabIds,
     MATERIAL_EDITOR: materialEditor._getMaterialEditorTestInfo().tabIds,
+    ...(hasAnimationEditor && {
+      ANIMATION_EDITOR: animationEditor._getAnimationEditorTestInfo().tabIds,
+    }),
   };
 };
 
@@ -188,9 +196,26 @@ const openMaterialEditorTab = async (id: string): Promise<TestBridgeDebuggerRoot
   return { status: 'OPEN', root: 'materialEditor', title: id };
 };
 
+// p387 (Before Phase 1)
+const openAnimationEditorTab = async (id: string): Promise<TestBridgeDebuggerRoot> => {
+  const editor = await loadAnimationEditor();
+  const before = editor._getAnimationEditorTestInfo();
+  if (!before.isActive) return missing('the animation editor view is not active');
+  if (!before.tabIds.includes(id)) return missing(`no animation editor tab "${id}"`);
+  editor._openAnimationEditorTab(id);
+  await afterTwoFrames();
+  const info = editor._getAnimationEditorTestInfo();
+  if (!info.drawerElement || info.mountedId !== id) {
+    return missing(`the animation editor's drawer didn't mount the tab "${id}"`);
+  }
+  markRoot(info.drawerElement, 'animationEditor');
+  return { status: 'OPEN', root: 'animationEditor', title: id };
+};
+
 const openDebuggerTab: AekTestBridge['openDebuggerTab'] = async ({ host, id }) => {
   if (!IS_DEBUG_ENV) return missing('the debugger runs in the debug env only');
   if (host === 'MATERIAL_EDITOR') return openMaterialEditorTab(id);
+  if (host === 'ANIMATION_EDITOR') return openAnimationEditorTab(id);
   return host === 'DRAWER' ? openDrawerTab(id) : openProfilerTab(id);
 };
 
@@ -212,14 +237,14 @@ const openMaterialEditor: AekTestBridge['openMaterialEditor'] = async ({ materia
   return { status: 'OPEN', root: 'materialSelector', title: material ?? 'none' };
 };
 
-const openAnimationEditor: AekTestBridge['openAnimationEditor'] = async ({ model, clip }) => {
+const openAnimationEditor: AekTestBridge['openAnimationEditor'] = async ({ model, clip, time }) => {
   if (!IS_DEBUG_ENV) return missing('the debugger runs in the debug env only');
   const editor = await loadAnimationEditor();
   // False without the animation() feature, whose debug hook registers the view
   if (!(await setActiveView(editor.ANIMATION_EDITOR_VIEW_ID))) {
     return missing('the animation editor view did not open');
   }
-  const problem = await editor._openInAnimationEditorAsync({ model, clip });
+  const problem = await editor._openInAnimationEditorAsync({ model, clip, time });
   if (problem) return missing(problem);
   await afterTwoFrames();
   const { selectorElement, modelId } = editor._getAnimationEditorTestInfo();

@@ -1,0 +1,292 @@
+// p387 Phase 3 (section 2), N8
+/**
+ * The Graph data tab's pose modifiers: the graph's ordered list (added after the selected one,
+ * removed, reordered: the order they run in) and the selected modifier's fields, its type's own
+ * (a type changed keeps the weight and the layer, the rest its new type's defaults), each left
+ * out at its default. Each type's keys have a field (`MODIFIER_LABELS`).
+ */
+import type { DebuggerPaneItem } from '../../../../debug/DebuggerGUI';
+import type { AnimModifierDef, AnimModifierType } from '../../graph/AnimGraphTypes';
+import {
+  getGraphListItem,
+  getSelectedIndex,
+  getSpecItems,
+  type FieldSpec,
+  type GraphDataHost,
+} from './_dbg__GraphDataFields';
+import type { KeysOfUnion } from './_dbg__GraphDataValueItems';
+import { createModifier, moveItem, MODIFIER_TYPES } from './_dbg__GraphEdit';
+
+export const MODIFIER_LABELS = {
+  type: 'Type',
+  weight: 'Weight',
+  layer: 'Layer',
+  clamp: 'Clamp',
+  direction: 'Direction',
+  maxAngle: 'Max angle',
+  maxDistance: 'Max distance',
+  blendTime: 'Blend time',
+  maxDrop: 'Max drop',
+  dropHalfLife: 'Drop half-life',
+  yaw: 'Yaw',
+} satisfies Record<KeysOfUnion<AnimModifierDef>, string>;
+
+/** The direction's own keys' labels */
+export const DIRECTION_LABELS = { left: 'Left', forward: 'Forward' } satisfies Record<
+  'left' | 'forward',
+  string
+>;
+
+const MODIFIER_HINTS: Record<AnimModifierType, string> = {
+  STRIDE_WARP: 'The legs’ stride scaled where the speed match’s clamp leaves the rate',
+  ORIENTATION_WARP: 'The hips turned toward the move, the chest keeping the facing',
+  FOOT_LOCK: 'A planted foot held in the world through its clip’s contacts',
+  FOOT_IK: 'The feet on the floor the character’s ray sees, the pelvis lowered to reach it',
+  AIM_YAW: 'The spine turned to the aim against the visual',
+};
+
+const getModifiers = (host: GraphDataHost) =>
+  (host.getDoc()?.modifiers ?? []) as readonly AnimModifierDef[];
+
+/** The selected modifier's index, -1 for none */
+const getModifierIndex = (host: GraphDataHost) =>
+  getSelectedIndex(host, 'modifiers', getModifiers(host).length);
+
+/** What decides which of the selected modifier's fields are built: its index and type */
+export const getModifierShape = (host: GraphDataHost) => {
+  const index = getModifierIndex(host);
+  return index < 0 ? 'none' : `${index}|${getModifiers(host)[index].type}`;
+};
+
+const writeModifiers = (host: GraphDataHost, modifiers: AnimModifierDef[], label: string) =>
+  host.edit(['modifiers'], modifiers.length ? modifiers : undefined, label);
+
+/** The specs of a type's own keys, after the weight and the layer */
+const getTypeSpecs = (type: AnimModifierType): FieldSpec[] => {
+  switch (type) {
+    case 'STRIDE_WARP':
+      return [
+        {
+          key: 'clamp',
+          label: MODIFIER_LABELS.clamp,
+          hint: 'The stride’s scale’s range: min ≤ 1 ≤ max',
+          kind: 'pair',
+          default: [0.5, 1.5],
+        },
+      ];
+    case 'ORIENTATION_WARP':
+      return [
+        {
+          key: 'maxAngle',
+          label: MODIFIER_LABELS.maxAngle,
+          kind: 'number',
+          min: 0,
+          max: 180,
+          unit: '°',
+          default: 45,
+        },
+      ];
+    case 'FOOT_LOCK':
+      return [
+        {
+          key: 'maxDistance',
+          label: MODIFIER_LABELS.maxDistance,
+          hint: 'How far the pose’s foot may get from its lock before it lets go',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 'm',
+          default: 0.15,
+        },
+        {
+          key: 'blendTime',
+          label: MODIFIER_LABELS.blendTime,
+          hint: 'A let-go foot’s way back to the pose',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 's',
+          default: 0.15,
+        },
+      ];
+    case 'FOOT_IK':
+      return [
+        {
+          key: 'maxDrop',
+          label: MODIFIER_LABELS.maxDrop,
+          hint: 'How far the pelvis may lower for a foot to reach',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 'm',
+          default: 0.25,
+        },
+        {
+          key: 'dropHalfLife',
+          label: MODIFIER_LABELS.dropHalfLife,
+          hint: 'How the pelvis’ drop eases',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 's',
+          default: 0.08,
+        },
+      ];
+    case 'AIM_YAW':
+      return [
+        {
+          key: 'yaw',
+          label: MODIFIER_LABELS.yaw,
+          hint: 'The aim against the body’s facing, radians positive left: a value',
+          kind: 'value',
+          isRequired: true,
+        },
+        {
+          key: 'maxAngle',
+          label: MODIFIER_LABELS.maxAngle,
+          kind: 'number',
+          min: 0,
+          max: 180,
+          unit: '°',
+          default: 90,
+        },
+      ];
+  }
+};
+
+/** The selected modifier's fields */
+const getSelectedModifierItems = (host: GraphDataHost): DebuggerPaneItem[] => {
+  const index = getModifierIndex(host);
+  if (index < 0) return [];
+  const { type } = getModifiers(host)[index];
+  const getPath = () => {
+    const now = getModifierIndex(host);
+    return now < 0 ? null : ['modifiers', now];
+  };
+  const what = () => {
+    const now = getModifierIndex(host);
+    return now < 0 ? 'a modifier' : `${getModifiers(host)[now].type} ${now + 1}`;
+  };
+  const specs: FieldSpec[] = [
+    {
+      key: 'type',
+      label: MODIFIER_LABELS.type,
+      hint: MODIFIER_HINTS[type],
+      kind: 'select',
+      isRequired: true,
+      options: () => MODIFIER_TYPES.map((value) => ({ label: value, value })),
+      write: (value) => {
+        const now = getModifierIndex(host);
+        const old = getModifiers(host)[now];
+        if (!old || old.type === value) return null;
+        const next: Record<string, unknown> = { ...createModifier(value as AnimModifierType) };
+        if (old.weight !== undefined) next.weight = old.weight;
+        if (old.layer !== undefined) next.layer = old.layer;
+        host.edit(['modifiers', now], next, `${what()} type`);
+        return null;
+      },
+    },
+    {
+      key: 'weight',
+      label: MODIFIER_LABELS.weight,
+      hint: 'A number, or a NUMBER or BOOL Fact’s or Var’s name, or an expression; 0 skips it',
+      kind: 'value',
+      allowBool: true,
+      default: 1,
+    },
+    {
+      key: 'layer',
+      label: MODIFIER_LABELS.layer,
+      hint: 'The layer whose AnimStates it reads',
+      kind: 'select',
+      options: () => [
+        { label: 'The base', value: '' },
+        ...(host.getDoc()?.layers ?? []).slice(1).map(({ name }) => ({ label: name, value: name })),
+      ],
+    },
+    ...getTypeSpecs(type),
+  ];
+  const items = getSpecItems(host, getPath, specs, what);
+  if (type === 'ORIENTATION_WARP') {
+    items.push({
+      type: 'folder',
+      title: MODIFIER_LABELS.direction,
+      content: getSpecItems(
+        host,
+        () => {
+          const path = getPath();
+          return path && [...path, 'direction'];
+        },
+        (['left', 'forward'] as const).map(
+          (key): FieldSpec => ({
+            key,
+            label: DIRECTION_LABELS[key],
+            hint: `The move’s ${key} speed against the body’s facing: a value`,
+            kind: 'value',
+            isRequired: true,
+          })
+        ),
+        what
+      ),
+    });
+  }
+  return items;
+};
+
+/** The Pose modifiers folder's items: the list, its buttons, the selected one's fields */
+export const getGraphModifierItems = (host: GraphDataHost): DebuggerPaneItem[] => [
+  getGraphListItem(host, {
+    id: 'modifiers',
+    label: 'Pose modifiers',
+    path: ['modifiers'],
+    getRows: () =>
+      getModifiers(host).map((modifier, i) => ({
+        key: String(i),
+        title: modifier.type,
+        description: [
+          modifier.layer ? `on ${modifier.layer}` : '',
+          modifier.weight !== undefined ? `weight ${modifier.weight}` : '',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      })),
+    onMove: (from, to) => {
+      if (writeModifiers(host, moveItem([...getModifiers(host)], from, to), 'move a modifier')) {
+        host.select('modifiers', String(to));
+      }
+    },
+    empty: 'No pose modifiers.',
+  }),
+  {
+    label: 'Add',
+    hint: 'A modifier of this type after the selected one',
+    kind: 'select',
+    options: MODIFIER_TYPES.map((value) => ({ label: value, value })),
+    get: () => '',
+    set: () => {},
+    placeholder: 'Add a modifier…',
+    onChange: (value: unknown) => {
+      if (!value) return;
+      const modifiers = [...getModifiers(host)];
+      const at = getModifierIndex(host) + 1 || modifiers.length;
+      modifiers.splice(at, 0, createModifier(value as AnimModifierType));
+      if (writeModifiers(host, modifiers, `add a ${String(value)}`)) {
+        host.select('modifiers', String(at));
+      }
+    },
+  },
+  {
+    type: 'button',
+    title: 'Remove the modifier',
+    disabled: () => getModifierIndex(host) < 0,
+    onClick: () => {
+      const index = getModifierIndex(host);
+      if (index < 0) return;
+      const modifiers = getModifiers(host).filter((_, i) => i !== index);
+      if (writeModifiers(host, modifiers, `remove ${getModifiers(host)[index].type}`)) {
+        host.select('modifiers', null);
+      }
+    },
+  },
+  { type: 'folder', title: 'Selected modifier', content: getSelectedModifierItems(host) },
+];

@@ -1,4 +1,4 @@
-// p383 Phase 5 (sections 1-6)
+// p383 Phase 5 (sections 1-6), p387 Phase 2 (section 3) and Phase 3 (section 5)
 /**
  * The animation editor's graph sandbox: the shown model on an animation graph of the project's, with
  * its clip sets in order (`_dbg__SandboxData.ts`), run on the evaluator's own advance at the
@@ -6,10 +6,15 @@
  *
  * - Its clip sets' metadata is in a registry of its own (V8), the metadata editor's drafts laid over
  *   it, so what's edited is what runs, and the suspended scene's registry stays as it was. A draft
- *   changed while it runs (an undo, a redo) reaches the playing clips in place (`refreshDrafts`): no
- *   AnimState restarts.
+ *   changed while it runs (an edit, an undo, a redo; a set's slots and clips too) reaches the
+ *   playing clips in place (`refreshDrafts`: the runtime's `setClipSet`, each AnimState at its
+ *   phase): no AnimState restarts.
  * - Its variants are drawn from a stream of its own (`anim:animationEditor`), so the scene's streams
  *   don't move.
+ * - Its graph's draft edited (or the rig's roles, which place its masks and modifiers) is attached
+ *   again at the moment it was at, carried over by names (`_dbg__CarryMoment.ts`), on the same body:
+ *   tuning a duration while it walks, it walks on. A draft that doesn't compile, or that the attach
+ *   refuses, leaves the last one running, and `getStaleReason` says why.
  * - Another graph, or other clip sets, start it again from its entry AnimStates.
  * - It runs on a stub character (`_dbg__BodyMotion.ts`), the fields and keys of
  *   `_dbg__BodyControls.ts` moving its body before each evaluation, so the character's Facts fill as
@@ -22,11 +27,13 @@
  * - The link's instance is opened at its moment (`_dbg__InstanceMoment.ts`): the graph starts there,
  *   held until it plays on, its body going as the instance's went.
  */
+import { getImportedAsset } from '../../../../kernel/assets/import/ImportRegistry';
 import { lwarn } from '../../../../utils/Logger';
 import type { AnimationData } from '../../AnimationTypes';
 import { writeClipNotifyList } from '../../AnimationNotifies';
 import { setAnimationFact } from '../../graph/AnimGraphApi';
-import { ANIM_MODIFIER } from '../../graph/AnimGraphSeam';
+import { formatAnimGraphPath, getAnimGraphProblems } from '../../graph/AnimGraphCompile';
+import { ANIM_MODIFIER, getAnimGraphRuntime } from '../../graph/AnimGraphSeam';
 import {
   createClipMetadata,
   type PlaybackBuild,
@@ -44,10 +51,12 @@ import {
   type BodyPlace,
   createBodyMotion,
 } from './_dbg__BodyMotion';
-import type { AnimGraphDef } from '../../graph/AnimGraphTypes';
+import type { AnimGraphDef, ClipSetDef } from '../../graph/AnimGraphTypes';
+import { carryMomentByNames, formatCarriedMoment } from './_dbg__CarryMoment';
 import type { ClipDrafts } from './_dbg__ClipDraft';
 import {
   getDefaultSetup,
+  getClipSetImports,
   getDraftedClipSet,
   getFittingClipSets,
   isSameSetup,
@@ -57,7 +66,12 @@ import {
   type SandboxState,
 } from './_dbg__SandboxData';
 import { type FactValues, getFactValue, listGameFacts, withFactValues } from './_dbg__SandboxFacts';
-import { getMomentBody, holdInstanceMoment, type InstanceMoment } from './_dbg__InstanceMoment';
+import {
+  getMomentBody,
+  holdGraph,
+  holdInstanceMoment,
+  type InstanceMoment,
+} from './_dbg__InstanceMoment';
 import { DEFAULT_FRAME_RATE } from './_dbg__Transport';
 
 /** The sandbox's instance, as its variants' stream names it */
@@ -66,7 +80,13 @@ const INSTANCE_ID = 'animationEditor';
 export type EditorSandboxDeps = {
   getPreview: () => Pick<
     AnimationPreview,
-    'showGraphAsync' | 'getInstance' | 'update' | 'getShownModel' | 'world'
+    | 'showGraphAsync'
+    | 'replaceGraph'
+    | 'loadImportsAsync'
+    | 'getInstance'
+    | 'update'
+    | 'getShownModel'
+    | 'world'
   > | null;
   getData: () => AnimationEditorData;
   getModelId: () => string | null;
@@ -103,8 +123,21 @@ export type EditorSandbox = {
   getProblem: () => string | null;
   /** What the clip sets disagree on and the sync groups can't map */
   getWarnings: () => readonly string[];
-  /** Gives the running graph a clip set's metadata again, its drafts changed. */
+  /** Gives the running graph a clip set as edited (its slots, their clips and its clips'
+   * metadata), its drafts changed: its clips swapped in place, no AnimState restarted, a library
+   * its new clips are in loaded first. */
   refreshDrafts: (setId: string) => void;
+  /** Attaches the running graph again as its draft and the rig are now, at the moment it's at
+   * (carried by names, on the same body); a draft that doesn't compile, or that the attach
+   * refuses, leaves it running as it was (`getStaleReason`). Nothing while none runs or one
+   * starts (the start reads the drafts). */
+  refreshGraph: () => void;
+  /** Why the running graph isn't its draft as edited (or the rig as edited), null when it is or
+   * none runs: its problems, the attach's refusal, its clips still loading */
+  getStaleReason: () => string | null;
+  /** What the last attach again started at an entry (`base at its entry (walk is gone)`), '' for
+   * nothing */
+  getCarryNote: () => string;
   /** Moves the paused graph on by frames at its next update */
   step: (frames: number) => void;
   /** Poses the model, its body and the graph `delta` seconds on (or the frames stepped) */
@@ -186,6 +219,26 @@ export const refreshGraphMetadata = (data: AnimationData): string[] => {
   return [...build.warnings];
 };
 
+/** A graph draft's problems as one line: the first, and how many more; null for none */
+const getDraftProblem = (def: AnimGraphDef) => {
+  let problems: ReturnType<typeof getAnimGraphProblems>;
+  try {
+    problems = getAnimGraphProblems(def);
+  } catch (error) {
+    // A document the compile can't walk (a draft of the wrong shape)
+    return error instanceof Error ? error.message : String(error);
+  }
+  if (!problems.length) return null;
+  const [{ path, message }] = problems;
+  const first = path.length ? `${formatAnimGraphPath(path)}: ${message}` : message;
+  const more = problems.length - 1;
+  return more ? `${first} (and ${more} more: the Graph data tab lists them)` : first;
+};
+
+/** What a running graph was attached from: its definition (an AnimState alone runs one derived
+ * from it) and the rig's roles as JSON */
+type RunningGraph = { def: AnimGraphDef; roles: string };
+
 /** Creates the graph sandbox (see the file comment). */
 export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
   let startToken = 0;
@@ -194,10 +247,21 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
   let conflicts: string[] = [];
   let syncWarnings: string[] = [];
   let pendingFrames = 0;
+  /** Why a clip set's last edit didn't reach the running graph, null when it did */
+  let swapProblem: string | null = null;
+  /** The newest clip set edit's swap: one whose library load another overtook is dropped */
+  let swapToken = 0;
   let body: { data: SandboxBody; motion: BodyMotion } | null = null;
   let startMoment: InstanceMoment | null = null;
   /** Lets the held graph play on */
   let release: (() => void) | null = null;
+  /** What the running graph was attached from, null while none runs */
+  let running: RunningGraph | null = null;
+  /** Why the graph as edited doesn't run, null when it does or none runs */
+  let staleProblem: string | null = null;
+  let carryNote = '';
+  /** The newest attach again: one whose library load another overtook is dropped */
+  let refreshToken = 0;
   const input = createBodyInput();
 
   const getInstance = () => deps.getPreview()?.getInstance() ?? null;
@@ -223,6 +287,8 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
     return getSandboxBody(deps.getData(), modelId, setup.graph, characterId, restHeight);
   };
   const getGraphDef = () => deps.getData().animGraphs?.[getSetup()?.graph ?? ''] ?? null;
+  const getRolesKey = (modelId: string) =>
+    JSON.stringify(getModelRig(deps.getData(), modelId)?.roles ?? {});
   const getFacts = (): FactValues | undefined => deps.getState().facts[getSetup()?.graph ?? ''];
 
   const writeFact = (name: string, value: FactValues[string]) => {
@@ -272,6 +338,120 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
     release = holdInstanceMoment(data, moment);
   };
 
+  // p387 Phase 2 (section 3)
+  /** Puts a clip set as edited (its document draft, its clips' metadata drafts over it) on the
+   * running graph under its name: the slots changed swap their clips in place, each AnimState at
+   * its phase (the runtime's `setClipSet`), then every playback gets its clip's metadata again. A
+   * change the graph refuses (a slot it needs gone, a clip not found) leaves it as it was, said in
+   * the warnings. */
+  const swapClipSet = (data: AnimationData, setId: string, set: ClipSetDef) => {
+    const runtime = getAnimGraphRuntime();
+    const problem = runtime ? runtime.setClipSet(data, setId, set, 0) : 'no graph runtime';
+    swapProblem = problem && `${setId}'s edit doesn't reach the running graph: ${problem}`;
+    if (!problem) {
+      conflicts = [];
+      syncWarnings = refreshGraphMetadata(data);
+    }
+    deps.onStatusChange();
+  };
+
+  // p387 Phase 3 (section 5)
+  /** What a setup is attached with: one AnimState alone in its graph's place, else the graph on
+   * the body (a new one when there's none) */
+  const createAttach = ({ graph, clipSets }: ResolvedSetup, modelId: string) => {
+    const project = deps.getData();
+    const opts = {
+      id: INSTANCE_ID,
+      clipSets: Object.fromEntries(clipSets.map(({ name, set }) => [name, set])),
+      roles: getModelRig(project, modelId)?.roles,
+      metadata: createClipMetadata((message) => conflicts.push(message)),
+    };
+    if (solo.isAlone()) {
+      const getDuration = (slot: string) => getSlotDuration(project, modelId, clipSets, slot);
+      return { graph: solo.createGraph(graph, getDuration), opts };
+    }
+    if (!body) {
+      const data = getBody()!;
+      body = { data, motion: createBodyMotion(INSTANCE_ID, data.config, data.jumpSpeed) };
+    }
+    return { graph, opts: { ...opts, character: body.motion.character, mount: body.data.mount } };
+  };
+
+  /** Attaches the setup as edited in the running graph's place, then puts it where the old one
+   * was: settled first on the body where it is (its drift, playbacks and modifiers its own), the
+   * moment carried over by names, the presentation (the mount and the drift's place) kept */
+  const reattach = (data: AnimationData, resolved: ResolvedSetup, modelId: string) => {
+    const before = data.graph!;
+    const presentation = data.presentation?.values.slice();
+    const keptConflicts = conflicts;
+    conflicts = [];
+    const problem = deps.getPreview()!.replaceGraph(createAttach(resolved, modelId));
+    if (problem) {
+      conflicts = keptConflicts;
+      staleProblem = problem;
+      deps.onStatusChange();
+      return;
+    }
+    running = { def: resolved.graph, roles: getRolesKey(modelId) };
+    staleProblem = swapProblem = null;
+    syncWarnings = [];
+    // The settle reads them, as a start's does
+    writeFacts();
+    advance(0);
+    const after = data.graph!;
+    carryNote = formatCarriedMoment(carryMomentByNames(before, after));
+    if (presentation && data.presentation) {
+      data.presentation.values.set(presentation);
+      data.presentation.dirty = true;
+    }
+    data.player.dirty = true;
+    // The link's moment held on, on the new graph
+    release = release && holdGraph(after);
+    // Over the carried values: their defaults may be what changed
+    writeFacts();
+    deps.onStatusChange();
+  };
+
+  const refreshGraph = () => {
+    const data = getInstance();
+    const preview = deps.getPreview();
+    const modelId = deps.getModelId();
+    const setup = getSetup();
+    if (!data?.graph || !preview || !running || isLoading || !modelId || !setup) return;
+    const token = ++refreshToken;
+    const resolved = resolveSetup(deps.getData(), modelId, setup, deps.getDrafts());
+    if (typeof resolved === 'string') {
+      staleProblem = resolved;
+      deps.onStatusChange();
+      return;
+    }
+    staleProblem = getDraftProblem(resolved.graph);
+    const isSame = resolved.graph === running.def && getRolesKey(modelId) === running.roles;
+    if (staleProblem || isSame) {
+      deps.onStatusChange();
+      return;
+    }
+    // A clip set's draft naming a library not loaded yet: it first, the graph as it was meanwhile
+    const missing = resolved.importIds.filter(
+      (importId) => importId !== data.importId && !getImportedAsset(importId)
+    );
+    if (!missing.length) {
+      reattach(data, resolved, modelId);
+      return;
+    }
+    deps.onStatusChange();
+    void preview
+      .loadImportsAsync(missing)
+      .then((isShown) => {
+        if (isShown && token === refreshToken && getInstance() === data) refreshGraph();
+      })
+      .catch((error: unknown) => {
+        if (token !== refreshToken) return;
+        staleProblem = error instanceof Error ? error.message : String(error);
+        deps.onStatusChange();
+      });
+  };
+
   const end = (reason: string | null) => {
     problem = reason;
     isLoading = false;
@@ -306,6 +486,9 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
       pendingFrames = 0;
       conflicts = [];
       syncWarnings = [];
+      swapProblem = staleProblem = null;
+      carryNote = '';
+      running = null;
       if (!preview || !modelId || !setup) return false;
       isLoading = true;
       problem = null;
@@ -315,32 +498,23 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
         if (typeof resolved === 'string') throw new Error(resolved);
         return resolved;
       };
+      /** What the attach is made of, once it is */
+      let attached: RunningGraph | null = null;
       try {
         const isShown = await preview.showGraphAsync({
           importIds: resolve().importIds,
           // Again once they're loaded: the drafts may have changed meanwhile
           getAttach: () => {
-            const { graph, clipSets } = resolve();
-            const project = deps.getData();
-            const opts = {
-              id: INSTANCE_ID,
-              clipSets: Object.fromEntries(clipSets.map(({ name, set }) => [name, set])),
-              roles: getModelRig(project, modelId)?.roles,
-              metadata: createClipMetadata((message) => conflicts.push(message)),
-            };
-            if (solo.isAlone()) {
-              const getDuration = (slot: string) =>
-                getSlotDuration(project, modelId, clipSets, slot);
-              return { graph: solo.createGraph(graph, getDuration), opts };
-            }
-            const data = getBody()!;
-            const motion = createBodyMotion(INSTANCE_ID, data.config, data.jumpSpeed);
-            body = { data, motion };
-            return { graph, opts: { ...opts, character: motion.character, mount: data.mount } };
+            const resolved = resolve();
+            attached = { def: resolved.graph, roles: getRolesKey(modelId) };
+            // A body of its own
+            body = null;
+            return createAttach(resolved, modelId);
           },
           onEnd: endBody,
         });
         if (token !== startToken) return false;
+        if (isShown) running = attached;
         // Before its first evaluation, which settles it
         writeFacts();
         if (isShown && moment) startAtMoment(moment);
@@ -358,18 +532,43 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
     },
     isLoading: () => isLoading,
     getProblem: () => problem,
-    getWarnings: () => [...conflicts, ...syncWarnings],
+    getWarnings: () => [...(swapProblem ? [swapProblem] : []), ...conflicts, ...syncWarnings],
     refreshDrafts: (setId) => {
       const data = getInstance();
-      const clipSets = data?.graph?.clipSets;
-      const at = clipSets?.findIndex(({ name }) => name === setId) ?? -1;
       const set = deps.getData().clipSets?.[setId];
-      if (!data || !clipSets || at < 0 || !set) return;
-      conflicts = [];
-      clipSets[at] = { name: setId, set: getDraftedClipSet(set, deps.getDrafts()[setId]) };
-      syncWarnings = refreshGraphMetadata(data);
-      deps.onStatusChange();
+      if (!data?.graph?.clipSets.some(({ name }) => name === setId) || !set) return;
+      const drafted = getDraftedClipSet(set, deps.getDrafts()[setId]);
+      const token = ++swapToken;
+      const missing = getClipSetImports(drafted, data.importId).filter(
+        (importId) => importId !== data.importId && !getImportedAsset(importId)
+      );
+      if (!missing.length) {
+        swapClipSet(data, setId, drafted);
+        return;
+      }
+      // Its new clips' library first: the graph plays the set as it was meanwhile
+      void deps
+        .getPreview()
+        ?.loadImportsAsync(missing)
+        .then((isSame) => {
+          if (isSame && token === swapToken && getInstance() === data && data.graph) {
+            swapClipSet(data, setId, getDraftedClipSet(set, deps.getDrafts()[setId]));
+          }
+        })
+        .catch((error: unknown) => {
+          if (token !== swapToken) return;
+          swapProblem = `${setId}: ${error instanceof Error ? error.message : String(error)}`;
+          deps.onStatusChange();
+        });
     },
+    refreshGraph,
+    getStaleReason: () => {
+      const modelId = deps.getModelId();
+      if (!isRunning() || !running || !modelId) return null;
+      if (getGraphDef() === running.def && getRolesKey(modelId) === running.roles) return null;
+      return staleProblem ?? 'its clips are loading';
+    },
+    getCarryNote: () => carryNote,
     step: (frames) => {
       pendingFrames += Math.max(0, frames);
     },

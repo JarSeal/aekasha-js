@@ -7,6 +7,7 @@
 // parts and the rows for the compile (`AnimGraphCompile.ts`) and resolves a choice for the runtime;
 // import-free but the conditions' evaluation.
 import { evaluateCondition, type AnimConditionProgram } from './AnimCondition';
+import type { AnimGraphPath } from './AnimGraphCompile';
 import type { AnimPhraseDef, AnimStateDef, AnimTransitionKind } from './AnimGraphTypes';
 
 /**
@@ -23,7 +24,7 @@ export const PHRASE_DEFAULTS = { duration: 0.2, kind: 'INERTIALIZE' } as const;
 export type PhrasePart = {
   readonly part: string;
   readonly def: AnimStateDef;
-  readonly motionPath: string;
+  readonly motionPath: AnimGraphPath;
 };
 
 /**
@@ -67,7 +68,11 @@ export type CompiledAnimChoice = { readonly candidates: readonly CompiledAnimCho
  * loop.
  * @internal
  */
-export const listPhraseParts = (state: AnimStateDef, phrase: AnimPhraseDef, path: string) => {
+export const listPhraseParts = (
+  state: AnimStateDef,
+  phrase: AnimPhraseDef,
+  path: AnimGraphPath
+) => {
   const shared = {
     name: state.name,
     speed: state.speed,
@@ -91,7 +96,7 @@ export const listPhraseParts = (state: AnimStateDef, phrase: AnimPhraseDef, path
         match: start.match ?? state.match,
         startPhase: start.startPhase,
       },
-      motionPath: `${path}.motion.phrase.start[${i}]`,
+      motionPath: [...path, 'motion', 'phrase', 'start', i],
     })
   );
   parts.push({
@@ -104,7 +109,7 @@ export const listPhraseParts = (state: AnimStateDef, phrase: AnimPhraseDef, path
       yaw: state.yaw,
       startPhase: state.startPhase,
     },
-    motionPath: `${path}.motion.phrase.loop`,
+    motionPath: [...path, 'motion', 'phrase', 'loop'],
   });
   (phrase.stop ?? []).forEach((stop, i) =>
     parts.push({
@@ -117,7 +122,7 @@ export const listPhraseParts = (state: AnimStateDef, phrase: AnimPhraseDef, path
         match: stop.match ?? state.match,
         startPhase: stop.startPhase,
       },
-      motionPath: `${path}.motion.phrase.stop[${i}]`,
+      motionPath: [...path, 'motion', 'phrase', 'stop', i],
     })
   );
   return parts;

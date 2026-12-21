@@ -29,6 +29,8 @@ const build = (setup: SandboxSetup | null) => {
     getAddableClipSets: () => ['pistol'],
     getProblem: (): string | null => null,
     getWarnings: () => [],
+    getStaleReason: (): string | null => null,
+    getCarryNote: () => '',
   };
   const ctx: AnimationEditorGraphCtx = {
     sandbox,
@@ -37,6 +39,7 @@ const build = (setup: SandboxSetup | null) => {
     }),
     setOn: vi.fn(),
     setSetup: vi.fn(),
+    create: { graph: vi.fn(), clipSet: vi.fn() },
     body: {
       getControls: createBodyControls,
       setControls: vi.fn(),
@@ -100,6 +103,19 @@ describe('the Graph tab', () => {
     sandbox.getProblem = () => null;
     sandbox.isRunning = () => true;
     expect(getStatus()).toBe('Runs locomotion.');
+    // Attached again as edited, a layer started afresh
+    sandbox.getCarryNote = () => 'base at its entry (walk is gone)';
+    expect(getStatus()).toBe(
+      'Runs locomotion. The last edit started base at its entry (walk is gone).'
+    );
+    // Its draft doesn't compile: the older one runs
+    sandbox.getStaleReason = () => "layers[0].transitions[3].when: no Fact 'sped'.";
+    expect(getStatus()).toBe(
+      'Runs locomotion as it was before the last edits. Its draft doesn’t run: ' +
+        "layers[0].transitions[3].when: no Fact 'sped'."
+    );
+    sandbox.isHeld = () => true;
+    expect(getStatus()).toMatch(/^locomotion as it was before the last edits, held where/);
     expect((build(null).item('Status').get as () => string)()).toContain('No graph');
   });
 
@@ -121,5 +137,13 @@ describe('the Graph tab', () => {
           .disabled as () => boolean
       )()
     ).toBe(true);
+  });
+
+  test('its New… buttons open the Create dialogs', () => {
+    const { ctx, item } = build({ graph: 'locomotion', clipSets: ['base'] });
+    (item('New graph…').onClick as () => void)();
+    expect(ctx.create.graph).toHaveBeenCalledOnce();
+    (item('New clip set…').onClick as () => void)();
+    expect(ctx.create.clipSet).toHaveBeenCalledOnce();
   });
 });

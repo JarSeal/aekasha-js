@@ -2,12 +2,10 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SaveSource } from '../../../../debug/SaveData';
 import type { AnimationEditorData } from './_dbg__AnimationEditorAssets';
 import type { ClipDrafts } from './_dbg__ClipDraft';
+import { type AssetDrafts, createAssetDrafts, setDraftValue } from './_dbg__AssetDraft';
 
 const stubs = vi.hoisted(() => ({
   sources: [] as unknown[],
-  files: {} as Record<string, { sha256: string; json: unknown }>,
-  writes: [] as { path: string; expectedHash?: string | null; json?: unknown }[],
-  cancel: false,
 }));
 
 vi.mock('../../../../debug/SaveData', () => ({
@@ -17,44 +15,41 @@ vi.mock('../../../../debug/SaveData', () => ({
   },
 }));
 
-vi.mock('../../../../debug/DevFiles', () => {
-  class DevFilesError extends Error {
-    constructor(
-      readonly code: string,
-      message: string
-    ) {
-      super(message);
-    }
-  }
-  return {
-    DevFilesError,
-    readDevFile: async (path: string) => {
-      const file = stubs.files[path];
-      return file
-        ? { path, sha256: file.sha256, bytes: 1, json: structuredClone(file.json) }
-        : null;
-    },
-    writeDevFiles: async (writes: { path: string; expectedHash?: string | null }[]) => {
-      if (stubs.cancel) throw new DevFilesError('CANCELLED', 'cancelled');
-      stubs.writes.push(...writes);
-      return {};
-    },
-  };
-});
-
 const {
-  addClipToSetAsync,
+  ANIM_GRAPH_SAVE_SOURCE_ID,
   CLIP_SET_SAVE_SOURCE_ID,
-  getClipSetSaveProblem,
+  getAssetSaveProblem,
   listClipSetTargets,
-  registerClipSetSaveSource,
+  registerAnimationSaveSources,
+  RIG_SAVE_SOURCE_ID,
 } = await import('./_dbg__AnimationEditorSave');
 
 const PATH = 'src/toolkit/animations/moves/moves.clipSet.json';
+const RIG_PATH = 'src/app/hero/hero.rig.json';
+const GRAPH_PATH = 'src/app/animations/walk.animGraph.json';
 const FILE = { importId: 'moves', clips: { walk: 'Walk', idle: { clip: 'Idle', speed: 1 } } };
 
+/** The rig's and the graph's files as the development data has them: no $schema, the id written */
+const RIG = { importedAsset: 'hero', roles: { HIPS: 'pelvis' }, id: 'heroRig' };
+const GRAPH = {
+  id: 'walk',
+  facts: { speed: { type: 'NUMBER' } },
+  layers: [{ name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'idle' } }] }],
+};
+
 const DATA: AnimationEditorData = {
+  rigs: { heroRig: { ...RIG, __sourcePath: RIG_PATH } as never },
+  animGraphs: { walk: { ...GRAPH, __sourcePath: GRAPH_PATH } as never },
   importedAssets: {
+    hero: {
+      __animation: {
+        nodes: [
+          { name: 'pelvis', index: 0, parent: -1 },
+          { name: 'neck', index: 1, parent: 0 },
+        ],
+        clips: [],
+      },
+    } as never,
     moves: {
       __animation: {
         clips: [
@@ -66,24 +61,31 @@ const DATA: AnimationEditorData = {
     } as never,
   },
   clipSets: {
-    moves: { ...FILE, __sourcePath: PATH } as never,
+    moves: { ...FILE, id: 'moves', __sourcePath: PATH } as never,
     loose: { clips: { wave: { importId: 'hero', name: 'Wave' } } },
     other: { importId: 'hero', clips: {}, __sourcePath: 'src/app/other.clipSet.json' } as never,
   },
 };
 
-const createSource = (drafts: ClipDrafts) => {
+/** The three sources over these drafts: rigs, clip sets, graphs */
+const createSources = (drafts: ClipDrafts, assetDrafts = createAssetDrafts()) => {
   const persist = vi.fn();
   stubs.sources.length = 0;
-  registerClipSetSaveSource({ getDrafts: () => drafts, persist, getData: () => DATA });
-  return { source: stubs.sources[0] as SaveSource, persist };
+  registerAnimationSaveSources({
+    getDrafts: () => drafts,
+    getAssetDrafts: () => assetDrafts,
+    persist,
+    getFileData: () => DATA,
+  });
+  const [rigs, clipSets, animGraphs] = stubs.sources as SaveSource[];
+  return { rigs, clipSets, animGraphs, persist };
+};
+const createSource = (drafts: ClipDrafts, assetDrafts?: AssetDrafts) => {
+  const { clipSets: source, persist } = createSources(drafts, assetDrafts);
+  return { source, persist };
 };
 
-beforeEach(() => {
-  stubs.files = { [PATH]: { sha256: 'abc', json: structuredClone(FILE) } };
-  stubs.writes.length = 0;
-  stubs.cancel = false;
-});
+beforeEach(() => {});
 
 describe("the clip sets' save source", () => {
   test('a global change per set with drafts, its file the drafts laid over it', () => {
@@ -141,7 +143,7 @@ describe("the clip sets' save source", () => {
       source.collect().map(({ id, unsaveable }) => [id, unsaveable])
     );
     expect(reasons).toEqual({
-      gone: 'no *.clipSet.json has the id',
+      gone: 'no file has the id',
       loose: 'its file isn’t known',
       other: 'the set names none of the edited clips',
       moves:
@@ -149,10 +151,10 @@ describe("the clip sets' save source", () => {
         'clips.walk.markers.1: 2 s is past the end of "Walk" (1 s); ' +
         'clips.walk.markers.2: 3 s is past the end of "Walk" (1 s); and 1 more',
     });
-    expect(getClipSetSaveProblem(DATA, 'moves', { moves: { 'moves/Idle': { speed: 0 } } })).toMatch(
-      /^clips\.idle\.speed/
-    );
-    expect(getClipSetSaveProblem(DATA, 'moves', { moves: {} })).toBe(null);
+    createSource({ moves: { 'moves/Idle': { speed: 0 } } });
+    expect(getAssetSaveProblem('clipSets', 'moves')).toMatch(/^clips\.idle\.speed/);
+    createSource({ moves: {} });
+    expect(getAssetSaveProblem('clipSets', 'moves')).toBe(null);
   });
 
   test("a file changed meanwhile: built on the file's JSON, refused when it can't be", () => {
@@ -171,32 +173,126 @@ describe("the clip sets' save source", () => {
   });
 });
 
-describe('a clip added to a set', () => {
+/** A document draft of one value at a path */
+const draftOf = (
+  type: 'rigs' | 'clipSets' | 'animGraphs',
+  id: string,
+  file: object,
+  path: (string | number)[],
+  value: unknown
+) => {
+  const drafts = createAssetDrafts();
+  setDraftValue(drafts, type, id, file as never, path, value);
+  return drafts;
+};
+
+describe("the documents' save sources", () => {
+  test("a rig's draft written whole, in the file's order, over a file still its base", () => {
+    const assetDrafts = draftOf('rigs', 'heroRig', RIG, ['roles', 'NECK'], 'neck');
+    const { rigs, animGraphs, clipSets, persist } = createSources({}, assetDrafts);
+    expect([rigs.id, clipSets.id, animGraphs.id]).toEqual([
+      RIG_SAVE_SOURCE_ID,
+      CLIP_SET_SAVE_SOURCE_ID,
+      ANIM_GRAPH_SAVE_SOURCE_ID,
+    ]);
+    expect(clipSets.collect()).toEqual([]);
+    const [change] = rigs.collect();
+    expect(change).toMatchObject({
+      id: 'heroRig',
+      label: 'Rig "heroRig"',
+      scope: 'GLOBAL',
+      path: RIG_PATH,
+      summary: ['roles.NECK'],
+    });
+    expect(change.unsaveable).toBeUndefined();
+    const file = {
+      $schema: '../rig.schema.json',
+      roles: { HIPS: 'pelvis' },
+      importedAsset: 'hero',
+    };
+    expect(JSON.stringify(change.build({ json: file }))).toBe(
+      JSON.stringify({
+        json: {
+          $schema: '../rig.schema.json',
+          roles: { HIPS: 'pelvis', NECK: 'neck' },
+          importedAsset: 'hero',
+        },
+      })
+    );
+    // A file changed by hand since the draft began: refused, never merged
+    expect(() => change.build({ json: { ...file, roles: {} } })).toThrow(
+      `${RIG_PATH} changed since the edit began: discard the draft or copy what you need`
+    );
+    rigs.onSaved([change]);
+    expect(assetDrafts.rigs).toEqual({});
+    expect(persist).toHaveBeenCalledOnce();
+  });
+
+  test('not saveable: what the gather refuses, or a file that changed since the draft began', () => {
+    const assetDrafts = draftOf('rigs', 'heroRig', RIG, ['roles', 'HEAD'], 'head');
+    setDraftValue(assetDrafts, 'animGraphs', 'walk', GRAPH, ['layers', 0, 'entry'], 'run');
+    // Began over a file that had no slots: it has two now
+    const set = { ...FILE, id: 'moves' };
+    assetDrafts.clipSets.moves = { base: { ...set, clips: {} }, json: set };
+    assetDrafts.animGraphs.gone = { base: {}, json: {} };
+    const { rigs, animGraphs, clipSets } = createSources({}, assetDrafts);
+    const reasons = Object.fromEntries(
+      [rigs, clipSets, animGraphs].flatMap((source) =>
+        source.collect().map(({ id, unsaveable }) => [id, unsaveable])
+      )
+    );
+    expect(reasons).toEqual({
+      heroRig: 'roles.HEAD: the import "hero" has no bone "head"',
+      moves: `${PATH} changed since the edit began: discard the draft or copy what you need`,
+      walk: expect.stringMatching(/^layers\[0\]\.entry: /),
+      gone: 'no file has the id',
+    });
+    expect(getAssetSaveProblem('rigs', 'heroRig')).toBe(reasons.heroRig);
+    expect(getAssetSaveProblem('rigs', 'other')).toBe(null);
+  });
+
+  test("a clip set's document with its clips' metadata drafts over it, one change", () => {
+    const assetDrafts = draftOf(
+      'clipSets',
+      'moves',
+      { ...FILE, id: 'moves' },
+      ['clips', 'jog'],
+      'Jog'
+    );
+    const drafts: ClipDrafts = { moves: { 'moves/Walk': { speed: 2 } } };
+    const { clipSets } = createSources(drafts, assetDrafts);
+    const [change] = clipSets.collect();
+    expect(change.unsaveable).toBeUndefined();
+    expect(change.summary).toEqual(['clips.jog', 'Walk: speed']);
+    expect(change.build({ json: structuredClone(FILE) })).toEqual({
+      json: {
+        importId: 'moves',
+        clips: { walk: { clip: 'Walk', speed: 2 }, idle: FILE.clips.idle, jog: 'Jog' },
+      },
+    });
+    // A slot of a clip its import lacks, as the gather would refuse it
+    setDraftValue(
+      assetDrafts,
+      'clipSets',
+      'moves',
+      { ...FILE, id: 'moves' },
+      ['clips', 'jog'],
+      'Sprint'
+    );
+    expect(getAssetSaveProblem('clipSets', 'moves')).toBe(
+      'clips.jog: the import "moves" has no clip "Sprint"'
+    );
+    clipSets.onSaved([change]);
+    expect(drafts).toEqual({});
+    expect(assetDrafts.clipSets).toEqual({});
+  });
+});
+
+describe('the sets a clip in none can be added to', () => {
   test("the sets with a file, the clip's import's first", () => {
     expect(listClipSetTargets(DATA, { importId: 'hero', name: 'Wave' })).toEqual([
       { value: 'other', label: 'other' },
       { value: 'moves', label: 'moves (of moves)' },
     ]);
-  });
-
-  test("written over the file's hash, or why not", async () => {
-    const jog = { importId: 'moves', name: 'Jog' };
-    expect(await addClipToSetAsync(DATA, 'moves', 'jog', jog)).toBe(null);
-    expect(stubs.writes).toEqual([
-      { path: PATH, expectedHash: 'abc', json: { ...FILE, clips: { ...FILE.clips, jog: 'Jog' } } },
-    ]);
-    expect(await addClipToSetAsync(DATA, 'moves', 'walk', jog)).toMatch(/has a slot/);
-    expect(
-      await addClipToSetAsync(DATA, 'moves', 'gone', { importId: 'moves', name: 'Gone' })
-    ).toBe('clips.gone: the import has no clip "Gone"');
-    expect(await addClipToSetAsync(DATA, 'loose', 'jog', jog)).toBe(
-      'The clip set "loose" has no file'
-    );
-    expect(await addClipToSetAsync(DATA, 'other', 'jog', jog)).toBe(
-      "src/app/other.clipSet.json isn't there"
-    );
-    stubs.cancel = true;
-    expect(await addClipToSetAsync(DATA, 'moves', 'jog', jog)).toBe('Cancelled: nothing written');
-    expect(stubs.writes).toHaveLength(1);
   });
 });

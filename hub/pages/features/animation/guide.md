@@ -241,7 +241,8 @@ its `animGraphs` and their clip sets in its `clipSets`; the sets' imports are ad
 The scene's data holds only their ids. The definitions are in the app's data once each (the
 graphs, the clip sets, and the rigs a graph's roles need), whichever scenes list them, so a
 second scene on the same graph adds its ids to the first download, not another copy; a
-production build holds those its shipped scenes list, without their names and descriptions. A
+production build holds those its shipped scenes list, without their names and descriptions (and a
+graph's `__layout`, the [machine view](#the-machine-view)'s places of its nodes). A
 scene can use only what it lists: an id it doesn't list is refused with a warning naming the list
 to add it to.
 
@@ -433,7 +434,7 @@ The markers for a GLB's clips can be found by script: `npx tsx devTools/animatio
 <file.glb> --rig <file.rig.json> --clips Walk_Fwd_Loop,Jog_Fwd_Loop` prints the frames each foot
 plants (low and still, with the clip's root motion) as a clip set's `markers`. Check them on the
 model before you rely on them: a shuffle or a slide can fool it. The
-[animation editor](#editing-a-clip-set) finds them too, on its timeline, where you can correct them
+[animation editor](#markers-notifies-and-contacts) finds them too, on its timeline, where you can correct them
 against the feet's curves.
 
 ### Phrases
@@ -1357,7 +1358,7 @@ The first two fill the same slots with the same foot plants: `footL` and `footR`
 the `LEFT_FOOT` and `RIGHT_FOOT` roles (footstep sounds and decals hear them: the
 [events example](hub:examples/events)) and the feet's contacts. The JSONs are their own source: the
 times were found by `devTools/animation/findSyncMarkers.ts` and corrected by hand where each set's
-`description` says, and the [animation editor](#editing-a-clip-set) edits them. Edit a set and its
+`description` says, and the [animation editor](#markers-notifies-and-contacts) edits them. Edit a set and its
 MPFB copy together: `devTools/animation/humanoidLocomotionClipSets.test.ts`
 fails when the two disagree by more than two frames, or a plant isn't a marker and a footstep notify
 inside a contact of its foot.
@@ -1370,7 +1371,8 @@ set's, 1.4 MB and 0.7 MB for the MPFB human's. The graph's code is the [lazy chu
 - **Other clips, same graph:** a clip set of your own over its slots, put on top with
   [`setAnimationClipSet`](api:setAnimationClipSet) (a tired walk, an injured one) or given in
   place of the toolkit's.
-- **Another graph:** copy the graph's JSON into your app under a new id and change it; your
+- **Another graph:** copy the graph's JSON into your app under a new id and change it (the
+  [animation editor](#making-animation-data)'s graph form starts one as a copy, and edits it); your
   clip sets fill its slots as before. [`getSceneAnimGraph`](api:getSceneAnimGraph) gives its
   definition to code that derives graphs from it.
 - `devTools/animation/humanoidLocomotionGraph.test.ts` runs its rows on values (a start's angle, a
@@ -1510,10 +1512,12 @@ Without colliders, a prop animates at render time like a character.
 
 An [editor view](hub:features/debug-suite#editor-views) for your models and their clips: play a
 clip on any model whose rig it fits, scrub it on a timeline with its skeleton, its root motion and
-its footsteps in view, correct a clip set's times and save them into its JSON, and run a whole
-[animation graph](#the-animation-graph) on a flat stage, driven by hand. The scene is suspended
-meanwhile, and nothing you do in the editor reaches it: its footstep listeners hear none of the
-editor's steps.
+its footsteps in view, run a whole [animation graph](#the-animation-graph) on a flat stage, driven
+by hand, and make and edit the data a graph runs on: a model's rig (its bone roles and sockets), a
+clip set's slots and times, and a graph's Facts, layers, AnimStates, Bone masks and Transition
+tables, as tables or as a state machine you draw. Every edit runs at once on the stage and saves
+into the asset's JSON. The scene is suspended meanwhile, and nothing you do in the editor reaches
+it: its footstep listeners hear none of the editor's steps.
 
 Open it in debug mode in one of two ways:
 
@@ -1573,7 +1577,7 @@ needs [lines](hub:features/lines).
 
 **Item at a socket** in the same tab puts a test box or any still model of the project at one of the
 rig's [named sockets](#bones-sockets-and-attachments), so you can check a grip against every clip
-and stance while you edit the socket's offset in the rig's `*.rig.json`.
+and stance while you edit the socket (see [Editing a rig](#editing-a-rig)).
 
 ### A crossfade
 
@@ -1582,7 +1586,7 @@ both ways: how long the fade takes, where it starts in the first clip, where the
 and whether the first loops on past its end. The curves are the blend's, so feet that would slide in
 the fade show it. It plays in place.
 
-### Editing a clip set
+### Markers, notifies and contacts
 
 While a [clip set](#clip-sets) names the clip, its sync markers, notifies and contacts are lanes on
 the timeline, and they light up as the clip plays past them. With several sets naming it, the **Clip
@@ -1604,17 +1608,22 @@ result on the curves: a shuffle or a slide can fool it, and it replaces times co
 Every edit undoes with `Ctrl/⌘ + Z`. Edits stay in your browser, also over a reload, until **Save
 scene** (`Ctrl/⌘ + S`) writes them into the set's JSON: every slot naming the clip gets them. The
 save refuses what the data check would refuse, and the Clip tab says why; it also warns when the
-markers no longer fit a graph's [sync group](#sync-groups).
+markers no longer fit a graph's [sync group](#sync-groups). A graph running in the sandbox plays
+the edited times at once.
 
 A clip's metadata is the clip's, whichever set names it, so sets a scene uses together should agree:
 **Other clip sets** lists those that differ, and **Copy to them** copies the kinds you tick. A clip
-in no set yet has **Add to a clip set**, which adds a slot to a set's file.
+in no set yet has **Add to a clip set**, which opens a set in the **Clip set** tab: its **Add the
+shown clip** adds the clip as a slot (see [The Clip set tab](#the-clip-set-tab)).
 
 ### Running a graph
 
 The **Graph** tab runs a whole graph on the model in its clip's place. **Run the graph** starts it
 with the graph and clip sets of the character asset that has the model (else of one whose clips fit
-it); pick another graph, and reorder the sets, take one off or add one. Your unsaved clip set edits are in it.
+it); pick another graph, and reorder the sets, take one off or add one. **New graph…** and **New
+clip set…** make one (see [Making animation data](#making-animation-data)). Your unsaved edits are
+in it: an edit of its graph, its clip sets or the model's rig reaches it where it is (see
+[Edits, drafts and saving](#edits-drafts-and-saving)).
 
 There's no physics here: the **Body** folder is a stand-in for the character, moving as the
 [dynamic controller](hub:features/characters) would on an endless flat floor, with the model's
@@ -1647,12 +1656,196 @@ A freshly switched AnimState opens on its target pose, without the rest of its
 [inertialization](#transitions), and the floor is flat: a foot set on a step stands on the stage's.
 A graph made in code isn't in the project's data, so its instance opens on the clip it shows most of.
 
+### Making animation data
+
+The plus menu's **Animation** group and the Animation tab's **Create** button make the three files
+a graph reads, in the [Create dialog](hub:features/debug-suite#creating-assets):
+
+- **Rig** (`*.rig.json`): for an import with a skin and no rig yet. **Find its roles by its bones'
+  names** (on) gives each [bone role](#layers-and-bone-masks) the bone whose name says it: the UAL
+  library's names, MPFB's, Mixamo's (`mixamorig:`) and Blender's (`.L`, `_l`), the spine and the
+  neck by their depth. Check them in the Skeleton tab. Put it beside the import's JSON: the dialog
+  suggests each import's folder.
+- **Clip set** (`*.clipSet.json`): **Clips of**, the import its bare clip names are in, and **Start
+  from**: empty, every clip of that import (a slot each, named in camel case: `Walk_Fwd_Loop` as
+  `walkFwdLoop`), or a copy of another set.
+- **Animation graph** (`*.animGraph.json`): a name, a description and **Start from**: **Minimal**
+  (a `speed` Fact and a base layer of one AnimState, `idle`, on the slot `idle`), **Idle and
+  move** (`idle`, and `move`, a 1D blend space over `speed` of the slots `walk` at 1.4 m/s and
+  `run` at 4, with a row each way at 0.1 m/s), or a copy of another graph.
+
+A clip set or a graph goes into the scene's folder by default, and **Add to scene** puts it in the
+scene JSON's `clipSets` or `animGraphs`. One that several scenes share goes into
+`src/app/animations/`, which the dialog suggests.
+
+In the editor, the **New…** buttons open the same forms filled in for the model shown, and what
+they make is in use once the page has reloaded with it:
+
+- The Skeleton tab's **New rig…**, for a model with a skin and no rig (its Rig row says why when
+  it's off).
+- The Graph tab's **New graph…**, which then runs in the sandbox on the model, and **New clip
+  set…**, which goes on top of the graph's sets, its clips the model's own or a clip library's
+  that fits it.
+- The Clip set tab's **New clip set…**, which the tab then shows.
+
+### Edits, drafts and saving
+
+An edit of a rig, a clip set or a graph (a role, a slot, a Fact, a row) goes into that asset's
+**draft**, kept in your browser over reloads. `Ctrl/⌘ + Z` undoes the edits one at a time (a
+drag of a number is one) and `Ctrl/⌘ + Shift + Z` redoes them. A tab that edits an asset shows:
+
+- **Edits:** whether it's edited and not saved yet.
+- **Not saveable:** why the save would leave it out (below), only when it would.
+- **Discard the draft:** the asset as its file has it again, as one undo step.
+
+**The editor runs the drafts:** the skeleton's roles and sockets, the item at a socket, the clip
+sets and the graph in the sandbox all show the data as edited. An edit of the running graph
+attaches it again where it is: each layer goes on in its AnimStates at their phases, with the
+same Facts and the body where it was, so a duration tuned while walking keeps the walk going. A
+layer whose current AnimState the edit removed starts at its entry, and the Graph tab says so. An
+edit that leaves the graph with a problem keeps the last good one running, and the Graph tab says
+why: "Runs … as it was before the last edits". A clip set's edit swaps the changed slot's clips in
+place, at the same point of their cycle.
+
+**Save scene** (`Ctrl/⌘ + S`) writes each edited asset into its JSON whole, in the file's own key
+order, from any scene. It leaves out, with why, what the [gather](#a-graph-in-json) would refuse
+(a graph that doesn't compile, a socket on a bone its import lacks: the first three problems
+named), and a draft whose file was changed since its first edit: a draft holds whole documents,
+and the save never merges one into a file you changed by hand, so discard it, or copy what you
+need first. The animation editor edits the toolkit's files as well as yours: to make the
+[toolkit's locomotion graph](#making-it-yours) your own, start a graph from a copy of it.
+
+### Editing a rig
+
+The **Skeleton** tab edits the model's rig (its Rig row names it; a model without one has **New
+rig…**):
+
+- **Role**, on the selected bone: one of the [bone roles](#layers-and-bone-masks), each listed with
+  the bone that has it now (`HIPS · pelvis`). A role another bone has moves to this one; a bone
+  has one role.
+- **Find roles by name** gives the roles the rig lacks to the bones that look like them, as the
+  rig's create form does, and says what it found. It never moves a role a bone has.
+- **Sockets:** the rig's [named sockets](#bones-sockets-and-attachments) as a list. **Add at the
+  selected bone** makes one there, named after the bone's role (`rightHand`). The selected socket
+  has its **Name**, what it's **On** (a role, so it fits every rig with that role, or a bone by
+  name), its **Position (m)**, **Rotation (°)** and **Scale**, and **Remove the socket**. The list's
+  selection is the socket the **Item at a socket** sits at, so the item moves as you type.
+
+A roles edit reaches the running graph at once: its masks and pose modifiers find their bones by
+role.
+
+**Bone mask**, a folder of the same tab, paints a [Bone mask](#layers-and-bone-masks) on the
+skeleton: the Graph data tab's graph, and its selected mask. While the folder is open the skeleton
+takes the mask's colours and the bone tree shows each bone's weight. For the selected bone:
+
+- **From:** where its weight comes from: its own entry ("0.6: its own entry"), a bone above it
+  ("1 from spine_03"), or no entry ("0: no entry reaches it").
+- **Weight:** set on a bone without its own entry, it adds one for it (by its role when it has
+  one), so only that bone and those under it with the same weight change.
+- **Its children too**, **By** (its role or its name) and **Remove its entry**.
+- **Entries, a later one over an earlier one:** the mask's entries in order. Drag one, or press
+  `Alt` + the arrows, to move it: a later entry overrides an earlier one's bones under it. A joint
+  picked on the stage selects its entry.
+
+### The Clip set tab
+
+The **Clip set** tab edits a [clip set's](#clip-sets) slots. Its set is the one you pick, else
+**Follow**: the clip shown's, else the first of the sandbox's graph's.
+
+- **Clips of:** the import its bare clip names are in. Another one keeps every slot's clip, each
+  written again for the new import.
+- **The slots,** a list you can search, each with its clip (or its variants) and a badge for each
+  kind of metadata its clips hold.
+- **Add the shown clip** adds the clip on the timeline as a slot named after it.
+- The selected slot: **Slot** renames it (the graphs that name it aren't renamed: the sandbox
+  lists the slot as missing), **Clip** is one of the model's clips or of a library that fits it,
+  and **Add a variant**, the **Variants** list, **Weight** and **Remove the variant** make it a
+  random pick of several. A changed clip loses the old clip's metadata, which was that clip's.
+  **Remove the slot** removes it.
+
+### Editing a graph
+
+The **Graph data** tab edits a graph: the one you pick, else the sandbox's. In order:
+
+- Its name and description, then **Problems**: what the gather would refuse in it, each with its
+  path. Activating one goes to its field; a row's opens the Transition table at the row.
+- **Facts**, **Vars**, **Sync groups** (their markers in order) and **Bone masks** (their names;
+  the weights are the Skeleton tab's): each a list to add to, remove from and reorder, the
+  selected one's fields under it.
+- **Drift** (the rates of [the visual against the body](#the-visual-against-the-body)) and the
+  **Pose modifiers** in their order, each type's own fields.
+- **Layers**, the base first: name, mask, blend, space, weight, its blend time, an additive
+  layer's reference, the entry, and **Edit its rows…**, its Transition table.
+- The selected layer's **AnimStates**: added, duplicated, removed with their rows and reordered;
+  the selected one's motion (a slot, a blend space's axes and points, a Phrase's starts, loop and
+  stops), speed, start phase, loop, `onEnter`, sync group, match, yaw, tilt, height and action,
+  and on an additive layer its reference and turn. A field shows only where the graph takes it:
+  `yaw` on a base layer's AnimState, `turn` on an additive one's.
+
+**A rename goes through the graph:** a Fact renamed is renamed in every condition and value that
+reads it, an AnimState in its layer's entry and rows, a mask or a sync group wherever it's named,
+in one undo step. A name taken is refused.
+
+### Typing a condition
+
+A row's `when`, a Phrase's `stopWhen` and the values written as expressions (a weight, a speed, a
+blend space's axis, a `turn`) are text in the graph's [condition language](#conditions), checked
+as you type against its Facts, Vars and built-ins. An error says where and why under the field
+("At 16: no Fact, Var or built-in 'sped'"), with that place in the text marked. A condition with
+an error is kept all the same: Problems lists it, and the sandbox goes on running the graph from
+before it.
+
+Completions open as you type a name where one goes: the Facts, Vars, built-ins and functions it
+starts; after `==` or `!=` of an enum Fact, its names in quotes; after `syncMarker ==`, the
+markers. `↓` opens the list wherever a completion fits, `↑` and `↓` move in it, `Enter` or `Tab`
+takes one, and `Escape` closes it.
+
+### The Transition table
+
+**Transition table…** in the Graph tab, or a layer's **Edit its rows…**, opens the graph's
+Transition table in a window, on the Graph data tab's selected layer (the window's **Layer**
+switch changes both). Its rows are the layer's in their order, then the Phrases' generated rows,
+which can't be edited. While the sandbox runs this graph as edited it's live as an
+[instance's](#debugging) is: the rows the current AnimState tries, whether each holds, the last
+one fired; otherwise a line says why not.
+
+- **Add** (after the selected row, from its AnimState to another, its `when` `false` so it
+  doesn't fire before you give it a condition), **Duplicate**, **Delete**, **Move up** and **Move
+  down**, or `Alt` + `↑` / `↓` on a row.
+- The selected row's fields beside the table: From (an AnimState or Any), To, When, Duration,
+  Kind, Priority, Min time and Exit phase. A field at its default leaves its key out of the JSON.
+- A row with a problem has its number marked, and its problems under its fields.
+
+### The machine view
+
+The window's **View** switch, at **Machine**, shows the layer as a state machine: a node per
+AnimState (a Phrase is one, its part playing after its kind), an **Any** node for the rows from
+any AnimState, and an arrow for each pair of AnimStates with rows between them, with their count
+when there are several. While the graph runs, the current AnimState is lit, the active ones show
+their weights, the arrows it doesn't try are dimmed, the row fired last flashes, and the view
+follows the current AnimState.
+
+- **Select** an arrow, and its row's fields show beside it (**Row** picks one when it has several).
+  `Enter` on an arrow goes to its row's When; on a node, it picks the AnimState in the Graph data
+  tab.
+- **Draw an arrow** from a node's port (the dot on its right) to another node, or with `c`, the
+  arrows and `Enter`: a new row, its `when` `false`.
+- **Delete** removes an arrow's rows, or a node's AnimState with its rows.
+- **Move** a node by a drag or `Alt` + the arrows. The places are saved in the graph's JSON
+  (`__layout`, the editor's only: a production build leaves it out), so the graph shows as you
+  arranged it to everyone who opens it. **Lay out again** forgets them.
+- The keys are the [node graph's](hub:features/ui-kit/data#node-graphs): the arrows to the
+  nearest node, `[` and `]` along its arrows, `+` and `-` to zoom, `0` to show all of it.
+
+A machine too large to read whole starts at a readable size on its entry: `0`, or the button in
+the corner, shows all of it.
+
 ### In your project
 
 The editor comes with `animation()` and lists what your project's data has: a model with clips, a
-clip set or a graph of yours is there as soon as its JSON is. None of it is in a production build.
-What isn't here yet: editing a graph itself, its AnimStates and Transition table. Change its JSON,
-and the page reloads with it.
+rig, a clip set or a graph of yours is there as soon as its JSON is. None of it is in a production
+build. A JSON changed by hand reloads the page with it; a draft begun before your change isn't
+saved over it (see [Edits, drafts and saving](#edits-drafts-and-saving)).
 
 ## What it costs
 
@@ -1749,7 +1942,8 @@ finger bones pays most. A layer at weight 0 costs only its rows and expressions.
 - **The Transition table** ("Transition table…" in the section): a layer's rows as a table, the
   Phrases' generated rows after the table's own, the rows the current AnimState tries in full
   with whether each holds now (or what it waits for), the others dimmed, the last row fired
-  marked.
+  marked. The animation editor's is the same table, editable (see
+  [The Transition table](#the-transition-table)).
 - **The profiler** (`F8`, see [Profiler and GPU memory](hub:features/debug-suite#profiler-and-gpu-memory)):
   the Overview's Animation row ("12 posed · 3 idle of 15 · 0.21 ms"), and the Objects tab's
   skinned meshes with their skeletons and bones in view.

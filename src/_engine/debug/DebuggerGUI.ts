@@ -151,6 +151,9 @@ export type DebuggerPaneFolder<S extends object = object> = {
   expanded?: boolean;
   /** Whether the open/closed state is persisted. Default true when the tab has a UI key. */
   persistExpanded?: boolean;
+  /** Hears its open state: once as the pane is built (the saved state, else `expanded`), then at
+   * each open and close, eg. to show something only while it's open. */
+  onExpandedChange?: (expanded: boolean) => void;
   /** Hides the folder, re-read on every refresh */
   hidden?: DebuggerDyn<boolean>;
   /** The folder's items, in order */

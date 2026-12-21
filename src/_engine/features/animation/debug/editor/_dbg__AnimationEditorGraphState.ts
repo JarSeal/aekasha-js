@@ -7,8 +7,7 @@
  * instance, without its playback controls (the transport and the Skeleton tab have them), its last
  * events the sink's. A panel of its own in the tab: it reads the instance every REFRESH_MS, and
  * builds its rows again when the model's graph, the running one or the picked AnimState is another.
- * Beside it the
- * editor's Transition table, a window kept over the view that follows the running graph.
+ * Its "Transition table…" opens the editor's Transition table (`_dbg__AnimationEditorTableWindow.ts`).
  */
 import { getNoteItem } from '../../../../debug/_dbg__DebugWindowGrid';
 import {
@@ -21,14 +20,8 @@ import type { ECSWorld } from '../../../../kernel/ecs/ECS';
 import { CMP } from '../../../../ui/core/CMP';
 import type { CMPHandle } from '../../../../ui/core/CMPTypes';
 import type { PropertyGridItem } from '../../../../ui/forms/PropertyGridItems';
-import {
-  closeDraggableWindow,
-  registerDraggableWindow,
-  toggleDraggableWindow,
-} from '../../../../ui/overlays/windows/DraggableWindow';
 import type { AnimationData } from '../../AnimationTypes';
 import type { AnimGraphDef } from '../../graph/AnimGraphTypes';
-import { createAnimGraphTableContent } from '../_dbg__AnimGraphTableWindow';
 import {
   ANIMATION_SECTION_ID,
   type AnimationSectionOptions,
@@ -36,6 +29,7 @@ import {
 } from '../_dbg__AnimationSection';
 import { type AnimationEditorFactsCtx, getFactsFolder } from './_dbg__AnimationEditorFactItems';
 import { type AnimationEditorMaskCtx, getMaskFolder } from './_dbg__AnimationEditorMaskItems';
+import { toggleEditorGraphTable } from './_dbg__AnimationEditorTableWindow';
 import {
   type AnimationEditorSoloCtx,
   getSoloFolder,
@@ -179,26 +173,3 @@ export const createGraphStatePanel = (
   build();
   return { root, refresh };
 };
-
-const TABLE_WINDOW_ID = 'animationEditorGraphTable';
-
-/** Opens the editor's Transition table, brings it to the front, or closes it when it's on top. */
-const toggleEditorGraphTable = () =>
-  toggleDraggableWindow({
-    id: TABLE_WINDOW_ID,
-    title: 'Transition table: the animation editor',
-    // Over the stage's empty top left
-    position: { x: 16, y: 66 },
-    size: { w: 560, h: 260 },
-    isDebugWindow: true,
-  });
-
-/** Closes it with the view. */
-export const closeEditorGraphTable = () => closeDraggableWindow(TABLE_WINDOW_ID);
-
-/** Registers the editor's Transition table window: the graph that runs now, whichever it is. */
-export const registerEditorGraphTable = (getInstance: () => SandboxInstance | null) =>
-  registerDraggableWindow(TABLE_WINDOW_ID, {
-    content: () => createAnimGraphTableContent(() => getInstance()?.data.graph ?? null),
-    keepInViews: true,
-  });

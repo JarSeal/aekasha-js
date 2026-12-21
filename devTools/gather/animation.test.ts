@@ -6,11 +6,10 @@ import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManif
 import { gatherSceneData } from '../gatherAppData';
 import {
   getAnimGraphErrors,
-  getAnimGraphRoles,
-  getCharacterAnimationProblems,
   getClipSetErrors,
   getRigErrors,
-} from './animation';
+} from '../../src/_engine/features/animation/AnimationAssetChecks';
+import { getAnimGraphRoles, getCharacterAnimationProblems } from './animation';
 import type { Registries } from './context';
 import { GENERATED_APP_DATA_FILENAME } from './output';
 
@@ -255,7 +254,12 @@ const FILES = {
   'toolkit/library/l.glb': '',
   'toolkit/library/extra.importedAsset.json': { id: 'extra', fileName: 'e.glb' },
   'toolkit/library/e.glb': '',
-  'app/animation/walkRun.animGraph.json': { name: 'Walk and run', ...GRAPH },
+  'app/animation/walkRun.animGraph.json': {
+    name: 'Walk and run',
+    ...GRAPH,
+    // The animation editor's machine view's (p387 N13)
+    __layout: { base: { idle: [0, 0], walk: [160, 0] } },
+  },
   'app/animation/base.clipSet.json': {
     importId: 'library',
     clips: { idle: 'Idle', walk: { clip: 'Walk', markers: [{ name: 'footL', time: 0 }] } },
@@ -349,6 +353,9 @@ describe('the gather', () => {
   it('keeps each file in the development data and the dev index, and neither in production', () => {
     const { json } = gather(FILES);
     expect(json!.animGraphs!.walkRun.__sourcePath).toBe('src/app/animation/walkRun.animGraph.json');
+    expect((json!.animGraphs!.walkRun as { __layout?: unknown }).__layout).toEqual({
+      base: { idle: [0, 0], walk: [160, 0] },
+    });
     expect(Object.keys(json!.clipSets!)).toEqual(['base', 'tired']);
     expect(Object.keys(json!.rigs!)).toEqual(['mannequin']);
     expect(
@@ -360,7 +367,7 @@ describe('the gather', () => {
       expect.objectContaining({ type: 'animGraph', id: 'walkRun', name: 'Walk and run' }),
     ]);
     // Production: the definitions the scenes list, once however many list them, without the
-    // file, the name and the description (the debug views')
+    // file, the name, the description and the machine view's layout (the debug views')
     const production = gather(
       {
         ...FILES,
@@ -379,7 +386,7 @@ describe('the gather', () => {
     expect(Object.keys(production.animGraphs!)).toEqual(['walkRun']);
     expect(Object.keys(production.clipSets!)).toEqual(['base', 'tired']);
     expect(Object.keys(production.rigs!)).toEqual(['mannequin']);
-    for (const key of ['__sourcePath', 'name', 'description']) {
+    for (const key of ['__sourcePath', 'name', 'description', '__layout']) {
       expect(production.animGraphs!.walkRun).not.toHaveProperty(key);
       expect(production.rigs!.mannequin).not.toHaveProperty(key);
     }

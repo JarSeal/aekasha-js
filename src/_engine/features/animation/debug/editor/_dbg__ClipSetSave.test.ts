@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { EMPTY_METADATA } from './_dbg__ClipDraft';
 import {
-  addClipSetSlot,
   applyClipSetDrafts,
   getClipSetSaveErrors,
   getSlotNameError,
@@ -117,26 +116,18 @@ describe("the save's checks", () => {
     expect(getClipSetSaveErrors(zero, ['moves/Walk'], getDuration)[0]).toMatch(/^clips\.walk/);
     expect(
       getClipSetSaveErrors(
-        addClipSetSlot(SET, 'gone', { importId: 'moves', name: 'Gone' }),
+        { ...SET, clips: { ...SET.clips, gone: 'Gone' } },
         ['moves/Gone'],
         getDuration
       )
     ).toEqual(['clips.gone: the import has no clip "Gone"']);
   });
 
-  test('a slot added: its name checked, a bare name in the set’s import', () => {
+  test('a slot’s name checked', () => {
     expect(getSlotNameError(SET, 'walk')).toMatch(/has a slot/);
     expect(getSlotNameError(SET, '')).toMatch(/needs a name/);
     expect(getSlotNameError(SET, '1st')).toMatch(/a letter/);
     expect(getSlotNameError(SET, 'walkBack')).toBe(null);
-    const json = addClipSetSlot(SET, 'walkBack', { importId: 'moves', name: 'Walk_Bwd' });
-    expect((json.clips as Record<string, unknown>).walkBack).toBe('Walk_Bwd');
-    const other = addClipSetSlot(SET, 'wave', { importId: 'hero', name: 'Wave' });
-    expect((other.clips as Record<string, unknown>).wave).toEqual({
-      importId: 'hero',
-      name: 'Wave',
-    });
-    expect(SET.clips).not.toHaveProperty('walkBack');
   });
 });
 

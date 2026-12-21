@@ -9,6 +9,8 @@ import {
   ANIM_TRANSITION_KIND,
   ANIM_YAW,
   compileAnimGraph,
+  formatAnimGraphPath,
+  getAnimGraphProblems,
 } from './AnimGraphCompile';
 import { ANIM_MODIFIER, ANIM_VALUE_KIND } from './AnimGraphSeam';
 import type { AnimGraphDef, AnimLayerDef, AnimStateDef } from './AnimGraphTypes';
@@ -210,6 +212,47 @@ describe('compileAnimGraph', () => {
 
   test('cached per definition', () => {
     expect(compileAnimGraph(GRAPH)).toBe(graph);
+  });
+
+  // p387 N7
+  test("the problems by path: their keys and indices, a condition's column", () => {
+    const def: AnimGraphDef = {
+      ...GRAPH,
+      facts: { ...GRAPH.facts, 'a.b': { type: 'NUMBER' } },
+      layers: [
+        {
+          ...GRAPH.layers[0],
+          transitions: [
+            ...GRAPH.layers[0].transitions!,
+            { from: 'idle', to: 'move', when: 'speed > 0.2 && sped', duration: 0.2 },
+          ],
+        },
+        GRAPH.layers[1],
+      ],
+    };
+    const problems = getAnimGraphProblems(def);
+    expect(problems).toEqual([
+      {
+        path: ['facts', 'a.b'],
+        message: "'a.b' isn't a name a condition can read (letters, digits, _)",
+      },
+      {
+        path: ['layers', 0, 'transitions', 5, 'when'],
+        message: "'speed > 0.2 && sped' at 16: no Fact, Var or built-in 'sped'",
+        column: 16,
+      },
+    ]);
+    // Cached with the compile, which throws them in its format
+    expect(getAnimGraphProblems(def)).toBe(problems);
+    expect(problemsOf(def)).toEqual([
+      "- facts.a.b: 'a.b' isn't a name a condition can read (letters, digits, _)",
+      "- layers[0].transitions[5].when: 'speed > 0.2 && sped' at 16: no Fact, Var or built-in 'sped'",
+    ]);
+    expect(getAnimGraphProblems(GRAPH)).toEqual([]);
+    expect(formatAnimGraphPath(['layers', 0, 'states', 2, 'motion', 'phrase', 'stop', 1])).toBe(
+      'layers[0].states[2].motion.phrase.stop[1]'
+    );
+    expect(formatAnimGraphPath(['modifiers', 3])).toBe('modifiers[3]');
   });
 
   test('every problem, with its path', () => {

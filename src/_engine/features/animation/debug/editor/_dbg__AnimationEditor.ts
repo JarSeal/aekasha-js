@@ -42,7 +42,6 @@ import { getHUDRootCMP, KEEP_IN_VIEWS_CLASS } from '../../../../ui/core/HUD';
 import { registerIcon } from '../../../../ui/core/icons/SvgIcon';
 import { getDebuggerRootProps } from '../../../../ui/overlays/DebuggerRoot';
 import { lerror, lwarn } from '../../../../utils/Logger';
-import { getBoneMaskWeights } from '../../graph/BoneMask';
 import {
   type AnimationEditorData,
   CHARACTER_MATERIAL,
@@ -64,7 +63,9 @@ import {
 import type { EditorBone } from './_dbg__AnimationEditorBones';
 import { hasClipDraft, registerClipDraftEdits } from './_dbg__AnimationEditorDraft';
 import { createMetadataEdits, type MetadataEdits } from './_dbg__AnimationEditorMetadataEdits';
-import { registerClipSetSaveSource } from './_dbg__AnimationEditorSave';
+import { registerAnimationSaveSources } from './_dbg__AnimationEditorSave';
+import { hasAssetDraft, registerAssetEdits } from './_dbg__AnimationEditorAssetEdits';
+import { createDraftOverlay } from './_dbg__AssetDraft';
 import { getClipTabCtx } from './_dbg__AnimationEditorClipTab';
 import { createEditorMetadata, type EditorMetadata } from './_dbg__AnimationEditorMetadata';
 import {
@@ -74,11 +75,18 @@ import {
 } from './_dbg__AnimationEditorPreview';
 import { createEditorRootMotion, type EditorRootMotion } from './_dbg__AnimationEditorRootMotion';
 import {
+  type AnimationEditorGraphDataCtx,
+  getGraphDataTabGraphId,
+} from './_dbg__AnimationEditorGraphDataTab';
+import { createEditorMasks } from './_dbg__EditorMasks';
+import type { SandboxInstance } from './_dbg__AnimationEditorGraphState';
+import {
   closeEditorGraphTable,
   registerEditorGraphTable,
-  type SandboxInstance,
-} from './_dbg__AnimationEditorGraphState';
-import { getPreviewItem } from './_dbg__AnimationEditorSocketItem';
+  showEditorGraphTableRow,
+} from './_dbg__AnimationEditorTableWindow';
+import { findItemSocket, getPreviewItem } from './_dbg__AnimationEditorSocketItem';
+import { getManifestBones } from '../_dbg__GuessBoneRoles';
 import { getMomentControls, getMomentFacts, type InstanceGraph } from './_dbg__InstanceMoment';
 import { createEditorSandbox } from './_dbg__AnimationEditorSandbox';
 import { createSandboxEvents } from './_dbg__SandboxEvents';
@@ -108,7 +116,9 @@ import {
   type SavedCrossfade,
   writeAnimationEditorState,
 } from './_dbg__AnimationEditorStore';
+import { createEditorNewDialogs, getNewRigOffReason } from './_dbg__AnimationEditorCreate';
 import { createAnimationEditorTabs } from './_dbg__AnimationEditorTabs';
+import { ANIMATION_EDITOR_CLIP_SET_TAB_ID } from './_dbg__AnimationEditorClipSetTab';
 import {
   CROSSFADE,
   type CrossfadeLengths,
@@ -178,8 +188,6 @@ let crossfade: { clip: EditorClip; lengths: CrossfadeLengths; timing: CrossfadeT
   null;
 /** A frame's clip times and weights in a crossfade (`readCrossfade`) */
 const blend = new Float64Array(4);
-/** The Bone mask the skeleton is coloured by, for the visit */
-let maskName: string | null = null;
 /** Where the last model's clip was, for the next one's of that name */
 let keptTime: { name: string; time: number } | null = null;
 /** The enter's model load (`startPreview`'s), which a link waits on */
@@ -187,11 +195,22 @@ let entering: Promise<boolean> | null = null;
 /** Each shown model's picture, a blob URL, for the page's life */
 const thumbnails = new Map<string, string>();
 
-const getData = () => getGeneratedAppData() as unknown as AnimationEditorData;
+/** The project's data as the files hold it */
+const getFileData = () => getGeneratedAppData() as unknown as AnimationEditorData;
+const draftOverlay = createDraftOverlay();
+/** The project's data as the editor has it: the rigs', clip sets' and graphs' drafts over it */
+const getData = () => (state ? draftOverlay(getFileData(), state.assetDrafts) : getFileData());
 const getModelData = (id: string | null) => findEditorModel(getData(), id);
 const getModelName = (id: string) => getModelData(id)?.debugData?.name || id;
 
 const persist = () => writeAnimationEditorState(state);
+const newDialogs = createEditorNewDialogs({
+  getData,
+  getModelId: () => state.modelId,
+  getSandboxState: () => state.sandbox,
+  getClipSetTabState: () => state.clipSetTab,
+  persist,
+});
 
 /** The model on an animation graph in its clip's place */
 const sandbox = createEditorSandbox({
@@ -207,6 +226,21 @@ const sandbox = createEditorSandbox({
     if (place) holdTurntable();
     ui?.rootMotion.placeBody(place);
   },
+});
+
+// p383 Phase 5 (section 4), p387 Phase 3 (section 4)
+/** The Bone mask the skeleton is coloured by: the Graph tab's pick, or the Skeleton tab's */
+const masks = createEditorMasks({
+  getData,
+  getGraphDataGraphId: () => getGraphDataTabGraphId(graphDataCtx),
+  getGraphDataSelected: () => state.graphDataTab.selected,
+  persist,
+  getSandboxGraph: sandbox.getGraphDef,
+  getInstance: () => preview?.getInstance() ?? null,
+  getRoles: (importId) => getModelRig(getData(), importId)?.roles,
+  setSkeletonWeights: (weights) => ui?.skeleton.setMaskWeights(weights),
+  refresh: () => ui?.drawer.refresh(),
+  notify: (message) => addDebugToast({ type: 'alert', title: TITLE, message }),
 });
 
 const setBodyControls = (changes: Partial<BodyControls>, last: boolean) => {
@@ -400,17 +434,27 @@ const setCrossfade = (changes: Partial<SavedCrossfade>, last: boolean) => {
   ui?.drawer.refresh();
 };
 
-/** Makes a clip set the playing clip's pick (before a write whose reload shows it there) */
-const keepClipSet = (setId: string) => {
-  if (!playingClip || !state.modelId) return;
-  const saved = getSavedClip(playingClip);
-  keepTransportSettings(state, state.modelId, getClipKey(playingClip), transport, {
-    isTravelling: saved.isTravelling,
-    clipSet: setId,
-    crossfade: saved.crossfade,
-    isCrossfading: crossfade !== null,
-  });
+// p387 Phase 2 (section 3)
+/** Opens the Clip set tab on a set (the Clip tab's "Add to a clip set") */
+const openInClipSetTab = (setId: string) => {
+  state.clipSetTab.setId = setId;
+  state.clipSetTab.slot = null;
   persist();
+  ui?.drawer.openTab(ANIMATION_EDITOR_CLIP_SET_TAB_ID);
+  ui?.drawer.refresh();
+};
+
+/** Reads the shown clip's metadata again, from the clip sets as edited now (a set's document
+ * edited: the clip's sets naming it, their slots) */
+const refreshClipMetadata = () => {
+  const clip = playingClip && findClip(playingClip);
+  if (!ui || !clip) return;
+  const second = crossfade && findClip(crossfade.clip);
+  ui.metadata.refresh({
+    clip,
+    clipSets: getData().clipSets,
+    ...(crossfade && second && { crossfade: { clip: second, timing: crossfade.timing } }),
+  });
 };
 
 /** Shows the clip's metadata from another clip set */
@@ -429,7 +473,7 @@ const onDraftChange = async (setId: string, clip: EditorClipRef, isUndo: boolean
   const key = getClipKey(clip);
   const shown = [playingClip, crossfade?.clip].some((one) => one && getClipKey(one) === key);
   ui?.bar.refreshClipSets();
-  if (shown && ui?.metadata.getSetId() === setId) ui.metadata.refresh();
+  if (shown && ui?.metadata.getSetId() === setId) refreshClipMetadata();
   // Another model's clip is left as it is: the undo's toast names it
   else if (isUndo && (shown || (findClip(clip) && (await playEditorClip(clip))))) setClipSet(setId);
   ui?.drawer.refresh();
@@ -532,21 +576,8 @@ const takeThumbnailAsync = async (current: AnimationPreview, { importId, restBox
   }
 };
 
-// p383 Phase 5 (section 4)
-/** The mask's weights on the shown model's bones, null without one shown or a graph that has it */
-const getMaskWeights = () => {
-  const data = preview?.getInstance();
-  const mask = maskName === null ? undefined : sandbox.getGraphDef()?.masks?.[maskName];
-  if (!data || !mask || maskName === null) return null;
-  const roles = getModelRig(getData(), data.importId)?.roles;
-  return getBoneMaskWeights(mask, data.rig, roles, maskName);
-};
-
-const setMask = (name: string | null) => {
-  maskName = name;
-  ui?.skeleton.setMaskWeights(getMaskWeights());
-  ui?.drawer.refresh();
-};
+/** The roles the skeleton was last given, as JSON: an edit of them attaches a graph again */
+let shownRoles = '';
 
 /** Gives the stage's skeleton the shown model, the bone kept when it has one of that name */
 const showSkeleton = () => {
@@ -554,13 +585,30 @@ const showSkeleton = () => {
   const model = getModelData(data?.importId ?? null);
   if (!ui) return;
   const { skeleton } = ui;
-  skeleton.setModel(
-    data && model
-      ? { data, rig: getModelRig(getData(), model.id), isSkeletonOnly: isSkeletonOnly(model) }
-      : null
-  );
+  const rig = model && getModelRig(getData(), model.id);
+  shownRoles = JSON.stringify(rig?.roles ?? {});
+  skeleton.setModel(data && model ? { data, rig, isSkeletonOnly: isSkeletonOnly(model) } : null);
   skeleton.setSelected(skeleton.getBones().findIndex(({ name }) => name === state.bone));
-  skeleton.setMaskWeights(getMaskWeights());
+  skeleton.setMaskWeights(masks.getWeights());
+};
+
+// p387 Phase 2 (section 2), Phase 3 (section 5), N4
+/** The model's rig was edited: its roles and sockets drawn again, the item at its socket as it is
+ * now, and a running graph attached again when the roles changed (they place its masks and
+ * modifiers), at the moment it was at */
+const onRigChange = () => {
+  const before = shownRoles;
+  showSkeleton();
+  void showSocketItemAsync();
+  if (shownRoles !== before && sandbox.isActive()) sandbox.refreshGraph();
+};
+
+/** Why the Transition table window's graph isn't the one the sandbox runs (one runs) */
+const describeNotLive = (graphId: string) => {
+  if (sandbox.getSetup()?.graph !== graphId) return 'the Graph tab runs another graph';
+  if (sandbox.solo.isAlone()) return 'one AnimState of it plays alone in the Graph tab';
+  const reason = sandbox.getStaleReason();
+  return `the Graph tab runs it as it was before the last edits${reason ? `: ${reason}` : ''}`;
 };
 
 // p383 Phase 5 (section 5)
@@ -694,6 +742,38 @@ const getDrawerTabs = () =>
         if (last) persist();
       },
       selectBone,
+      rig: {
+        getId: () => (state.modelId ? getModelRig(getData(), state.modelId)?.id ?? null : null),
+        getNewOffReason: () => getNewRigOffReason(getData(), state.modelId),
+        create: newDialogs.rig,
+        edits: {
+          getRig: () => (state.modelId ? getModelRig(getData(), state.modelId) : undefined),
+          getManifestBones: () => {
+            const manifest = getModelData(state.modelId)?.__animation;
+            return manifest ? getManifestBones(manifest) : [];
+          },
+          getBoneNames: () => preview?.getInstance()?.rig.names ?? [],
+          getSelectedBone: () => ui?.skeleton.getSelected() ?? null,
+          getSocket: () => findItemSocket(getData(), state.modelId, state.socketItem)?.name ?? null,
+          selectSocket: (socket) => {
+            state.socketItem.socket = socket;
+            persist();
+            void showSocketItemAsync();
+            ui?.drawer.refresh();
+          },
+          notify: (message, isError) =>
+            addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
+        },
+      },
+      boneMask: {
+        ...masks.boneMask,
+        getRig: () => preview?.getInstance()?.rig ?? null,
+        getRoles: () => (state.modelId ? getModelRig(getData(), state.modelId)?.roles : undefined),
+        getSelectedBone: () => ui?.skeleton.getSelected() ?? null,
+        selectBone: (index) => selectBone(ui?.skeleton.getBones()[index] ?? null),
+        notify: (message, isError) =>
+          addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
+      },
       item: {
         getData,
         getModelId: () => state.modelId,
@@ -717,17 +797,33 @@ const getDrawerTabs = () =>
       rebuild: () => ui?.drawer.rebuild(),
       getData,
       getDrafts: () => state.drafts,
-      keepClipSet,
+      openInClipSetTab,
     }),
+    clipSet: {
+      getData,
+      getDrafts: () => state.drafts,
+      getModelId: () => state.modelId,
+      getState: () => state.clipSetTab,
+      persist,
+      getFollowedSetId: () => ui?.metadata.getSetId() ?? sandbox.getSetup()?.clipSets[0] ?? null,
+      getClipGroups: () => (state.modelId ? getClipGroups(getData(), state.modelId) : []),
+      getShownClip: () => (playingClip && findClip(playingClip)) ?? null,
+      create: newDialogs.clipSet,
+      notify: (message, isError) =>
+        addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
+      refresh: () => ui?.drawer.refresh(),
+    },
+    graphData: graphDataCtx,
     graph: {
       sandbox,
       getData,
+      create: { graph: newDialogs.graph, clipSet: newDialogs.clipSet },
       setOn: setSandboxOn,
       setSetup: (changes) => {
         sandbox.setSetup(changes);
         persist();
         // Another graph may have no mask of that name
-        ui?.skeleton.setMaskWeights(getMaskWeights());
+        masks.refresh();
         if (sandbox.isActive()) void startSandbox();
         ui?.drawer.refresh();
       },
@@ -756,12 +852,7 @@ const getDrawerTabs = () =>
           },
           isRunning: sandbox.isRunning,
         },
-        masks: {
-          getMask: () => (sandbox.getGraphDef()?.masks?.[maskName ?? ''] ? maskName : null),
-          setMask,
-          getWeights: getMaskWeights,
-          canDraw: canDrawSkeleton,
-        },
+        masks: { ...masks.graphTab, canDraw: canDrawSkeleton },
         solo: {
           solo: sandbox.solo,
           pick: (key) => {
@@ -854,7 +945,9 @@ const createUI = () => {
     onTravelReset: rootMotion.reset,
     onClipSetChange: setClipSet,
     getClipSetLabel: (setId) =>
-      playingClip && hasClipDraft(setId, playingClip) ? `${setId} (edited)` : setId,
+      (playingClip && hasClipDraft(setId, playingClip)) || hasAssetDraft('clipSets', setId)
+        ? `${setId} (edited)`
+        : setId,
     onLanesChange: (items, change) => {
       const error = ui?.edits.onLanesChange(items, change);
       if (error) addDebugToast({ type: 'alert', title: TITLE, message: error });
@@ -902,20 +995,30 @@ const createUI = () => {
 /** The preview of this visit, null outside the view (the checks'). */
 export const _getAnimationEditorPreview = () => preview;
 
-/** What the test bridge marks. */
+/** What the test bridge marks and opens. */
 export const _getAnimationEditorTestInfo = () => ({
+  isActive: getActiveViewId() === ANIMATION_EDITOR_VIEW_ID,
   selectorElement: ui?.selector.elem ?? null,
+  drawerElement: ui?.drawer.cmp.elem ?? null,
+  mountedId: ui?.drawer.getMountedId() ?? null,
+  tabIds: getDrawerTabs().map((def) => def.id),
   modelId: state.modelId,
 });
 
+// p387 (Before Phase 1)
+/** Opens the editor drawer on a tab (the view entered): the test bridge's. False without it. */
+export const _openAnimationEditorTab = (id: string) => ui?.drawer.openTab(id) ?? false;
+
+// p387: `time`
 /**
  * Shows a model (the one kept without `model`) and plays a clip by its name, the view entered: the
- * test bridge's.
+ * test bridge's. With `time` the clip is held there, the transport paused.
  * @returns null once they're on the stage, else why not
  */
 export const _openInAnimationEditorAsync = async (opts: {
   model?: string;
   clip?: string;
+  time?: number;
 }): Promise<string | null> => {
   const id = opts.model ?? state.modelId;
   if (!id || !getModelData(id)) return `no model "${id}" in the animation editor`;
@@ -927,7 +1030,15 @@ export const _openInAnimationEditorAsync = async (opts: {
   if (!(await showEditorModel(id))) {
     return `the model "${id}" wasn't shown: ${failures.get(id) ?? 'another one was picked'}`;
   }
-  if (clip && !(await playEditorClip(clip))) return `the clip "${clip.name}" doesn't play`;
+  if (clip && !(await playEditorClip(clip, opts.time))) {
+    return `the clip "${clip.name}" doesn't play`;
+  }
+  if (opts.time !== undefined) {
+    // Again after the pause: a frame may have played since the clip showed
+    transport.pause();
+    transport.seek(opts.time);
+    refreshUI();
+  }
   return null;
 };
 
@@ -1089,18 +1200,66 @@ const readState = () => {
   return saved;
 };
 
+/** The Graph data tab's context, its Transition table window's too */
+const graphDataCtx: AnimationEditorGraphDataCtx = {
+  getData,
+  getState: () => state.graphDataTab,
+  persist,
+  getFollowedGraphId: () => sandbox.getSetup()?.graph ?? null,
+  notify: (message, isError) =>
+    addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
+  // Its graph or mask picked: the Skeleton tab's mask may be another
+  refresh: () => {
+    masks.refresh();
+    ui?.drawer.refresh();
+  },
+  rebuild: () => {
+    masks.refresh();
+    ui?.drawer.rebuild();
+  },
+  showTableRow: showEditorGraphTableRow,
+};
+
 /** Registers the animation editor's view (once). */
 export const _registerAnimationEditorView = () => {
   state = readState();
+  // First: the metadata drafts are pruned against the sets as drafted
+  registerAssetEdits({
+    getDrafts: () => state.assetDrafts,
+    persist,
+    getFileData,
+    onChange: (type, id) => {
+      // A set's slots and clips too: in place on a running graph, else on the clip shown
+      if (type === 'clipSets' && sandbox.isActive()) sandbox.refreshDrafts(id);
+      else if (type === 'clipSets') refreshClipMetadata();
+      if (type === 'rigs') onRigChange();
+      else if (type === 'animGraphs') {
+        masks.refresh();
+        // At the moment it's at
+        if (sandbox.isActive()) sandbox.refreshGraph();
+      }
+      ui?.bar.refreshClipSets();
+      ui?.drawer.refresh();
+    },
+  });
   registerClipDraftEdits({
     getDrafts: () => state.drafts,
     persist,
     getClipSets: () => getData().clipSets,
     onChange: (setId, clip, isUndo) => void onDraftChange(setId, clip, isUndo),
   });
-  registerClipSetSaveSource({ getDrafts: () => state.drafts, persist, getData });
+  registerAnimationSaveSources({
+    getDrafts: () => state.drafts,
+    getAssetDrafts: () => state.assetDrafts,
+    persist,
+    getFileData,
+  });
   setTurntable(state.turntable);
-  registerEditorGraphTable(getGraphInstance);
+  registerEditorGraphTable({
+    graphData: graphDataCtx,
+    getInstance: getGraphInstance,
+    describeNotLive,
+  });
   registerIcon(ICON_ID, ICON);
   registerView({
     id: ANIMATION_EDITOR_VIEW_ID,

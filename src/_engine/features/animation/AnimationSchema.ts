@@ -754,6 +754,19 @@ export const AnimGraphAssetSchema = z
     /** What it's for. */
     description: z.string().optional().describe("What it's for."),
     ...GRAPH_SHAPE,
+    /** Where the animation editor's machine view draws each layer's AnimStates (editor-only: a
+     * production build leaves it out). */
+    __layout: z
+      .record(
+        z.string(),
+        z
+          .record(z.string(), z.tuple([z.number(), z.number()]))
+          .describe("An AnimState's place by its name ('*' the any-state node): [x, y], px.")
+      )
+      .optional()
+      .describe(
+        "The animation editor's machine view: each layer's AnimStates' places by layer name (editor-only, left out of a production build)."
+      ),
     /** Set by the gatherer: the file it came from. */
     __sourcePath: SourcePathSchema.optional(),
   })

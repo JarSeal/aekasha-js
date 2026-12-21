@@ -3,7 +3,8 @@
  * The animation editor's LocalStorage, `AEK_debugAnimEditor`: the model and clip shown, the
  * selector's and the drawer's state, and the preview's settings, a clip's own per model. The
  * camera's pose per model is the view camera's own (`AEK_debugViewCams`); the clips' metadata edits
- * not yet saved are its `drafts` (`_dbg__ClipDraft.ts`), the graph sandbox's picks its `sandbox`
+ * not yet saved are its `drafts` (`_dbg__ClipDraft.ts`), the rigs', clip sets' and graphs' its
+ * `assetDrafts` (`_dbg__AssetDraft.ts`), the graph sandbox's picks its `sandbox`
  * (`_dbg__SandboxData.ts`). Every value is checked as it's read.
  */
 import type { EditorDrawerState } from '../../../../debug/editors/_dbg__EditorDrawer';
@@ -32,6 +33,7 @@ import { DEFAULT_ROOT_MOTION, type RootMotionSettings } from './_dbg__AnimationE
 import { parseSocketItem, type SocketItemSettings } from './_dbg__AnimationEditorSocketItem';
 import { type CrossfadeTiming, DEFAULT_CROSSFADE_DURATION } from './_dbg__Crossfade';
 import { type ClipDrafts, parseClipDrafts } from './_dbg__ClipDraft';
+import { type AssetDrafts, parseAssetDrafts } from './_dbg__AssetDraft';
 import { parseFactValues } from './_dbg__SandboxFacts';
 import { parseSetups, type SandboxState } from './_dbg__SandboxData';
 import { parseBodyControls } from './_dbg__BodyControls';
@@ -73,6 +75,28 @@ export const createSavedCrossfade = (): SavedCrossfade => ({
   isFirstLooping: true,
 });
 
+// p387 Phase 2 (section 3)
+/** The Clip set tab's picks. */
+export type ClipSetTabState = {
+  /** The set it edits; null follows the clip shown's (the bar's), else the graph's first */
+  setId: string | null;
+  /** The slot selected in it */
+  slot: string | null;
+  /** Its slots' search */
+  filter: string;
+};
+
+// p387 Phase 3 (section 2)
+/** The Graph data tab's picks. */
+export type GraphDataTabState = {
+  /** The graph it edits; null follows the sandbox's */
+  graphId: string | null;
+  /** Each list's selected row by the list's id (a name, or an index as text) */
+  selected: Record<string, string>;
+  /** The Transition table window shows the Machine view (the node graph), not the table */
+  isMachineView?: boolean;
+};
+
 /** The structure of 'AEK_debugAnimEditor' in LocalStorage. */
 export type AnimationEditorState = {
   modelId: string | null;
@@ -84,6 +108,11 @@ export type AnimationEditorState = {
   rootMotion: RootMotionSettings;
   /** What the model holds at a socket */
   socketItem: SocketItemSettings;
+  /** The Clip set tab's set (null: the clip's, else the graph's first) and its selected slot, and
+   * its slots' search */
+  clipSetTab: ClipSetTabState;
+  /** The Graph data tab's graph (null: the sandbox's) and its lists' selections */
+  graphDataTab: GraphDataTabState;
   /** The selected bone's name, kept over the models that have one of it */
   bone: string | null;
   /** A model's material by its id, when it isn't its default one */
@@ -92,6 +121,8 @@ export type AnimationEditorState = {
   clips: Record<string, Record<string, ClipPreviewSettings>>;
   /** The clips' metadata edits not yet saved, by clip set and clip (whatever model shows it) */
   drafts: ClipDrafts;
+  /** The rigs', clip sets' and graphs' edits not yet saved: each a document draft, by type and id */
+  assetDrafts: AssetDrafts;
   /** The graph sandbox: whether it runs, its speed, each model's graph and clip sets, what moves
    * its character, and the Facts set by graph */
   sandbox: SandboxState;
@@ -221,6 +252,9 @@ export const readAnimationEditorState = (): AnimationEditorState => {
   const rootMotion = isPlainObject(saved.rootMotion) ? saved.rootMotion : {};
   const materials = isPlainObject(saved.materials) ? saved.materials : {};
   const sandbox = isPlainObject(saved.sandbox) ? saved.sandbox : {};
+  const clipSetTab = isPlainObject(saved.clipSetTab) ? saved.clipSetTab : {};
+  const graphDataTab = isPlainObject(saved.graphDataTab) ? saved.graphDataTab : {};
+  const graphSelected = isPlainObject(graphDataTab.selected) ? graphDataTab.selected : {};
   return {
     modelId: pickString(saved.modelId) ?? null,
     clip: parseClip(saved.clip),
@@ -241,6 +275,20 @@ export const readAnimationEditorState = (): AnimationEditorState => {
       hasCurves: pickBoolean(rootMotion.hasCurves) ?? DEFAULT_ROOT_MOTION.hasCurves,
     },
     socketItem: parseSocketItem(saved.socketItem),
+    clipSetTab: {
+      setId: pickString(clipSetTab.setId) || null,
+      slot: pickString(clipSetTab.slot) || null,
+      filter: pickString(clipSetTab.filter) ?? '',
+    },
+    graphDataTab: {
+      graphId: pickString(graphDataTab.graphId) || null,
+      selected: Object.fromEntries(
+        Object.entries(graphSelected).filter((entry): entry is [string, string] =>
+          Boolean(pickString(entry[1]))
+        )
+      ),
+      ...(pickBoolean(graphDataTab.isMachineView) && { isMachineView: true }),
+    },
     bone: pickString(saved.bone) ?? null,
     materials: Object.fromEntries(
       Object.entries(materials).filter((entry): entry is [string, string] =>
@@ -249,6 +297,7 @@ export const readAnimationEditorState = (): AnimationEditorState => {
     ),
     clips: parseClips(saved.clips),
     drafts: parseClipDrafts(saved.drafts),
+    assetDrafts: parseAssetDrafts(saved.assetDrafts),
     sandbox: {
       isOn: pickBoolean(sandbox.isOn) ?? false,
       speed: pickNumber(sandbox.speed) ?? DEFAULT_TRANSPORT.speed,

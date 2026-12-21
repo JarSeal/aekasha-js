@@ -3,10 +3,13 @@
 // Animation drawer tab with the skeleton overlay (`_dbg__AnimationTab.ts`), and (p384 G20, G22) the
 // Animation section of the entity windows with the animated instance window and the Transition
 // table window; (p379 Phase 3) the animation channels' descriptions for the Events tab; (p383) the
-// animation editor's view (`editor/`) and its link in the entity windows.
+// animation editor's view (`editor/`) and its link in the entity windows; (p387) the rig, clip set
+// and graph create forms, over the development data.
+import { registerCreateForm } from '../../../debug/CreateForms';
 import { registerEntityWindowSection } from '../../../debug/EntityWindowSections';
 import { registerStatsSource } from '../../../debug/Profiler';
 import { getECSWorld } from '../../../kernel/ecs/ECS';
+import { getGeneratedAppData } from '../../../kernel/scene/Scene';
 import {
   acquireAnimationStats,
   readAnimationStats,
@@ -18,7 +21,12 @@ import { registerAnimationInstanceWindow } from './_dbg__AnimationInstanceWindow
 import { registerAnimGraphTableWindow } from './_dbg__AnimGraphTableWindow';
 import { animationSection } from './_dbg__AnimationSection';
 import { _registerAnimationEventsDebug } from './_dbg__AnimationEventsDebug';
-import { createAnimationTab } from './_dbg__AnimationTab';
+import { ANIMATION_TAB_ID, createAnimationTab } from './_dbg__AnimationTab';
+import { createAnimationCreateSources } from './_dbg__AnimationCreateSources';
+import { createAnimGraphCreateForm } from './_dbg__AnimGraphCreateForm';
+import { createClipSetCreateForm } from './_dbg__ClipSetCreateForm';
+import { createRigCreateForm } from './_dbg__RigCreateForm';
+import type { AnimationEditorData } from './editor/_dbg__AnimationEditorAssets';
 import { _registerAnimationEditorView } from './editor/_dbg__AnimationEditor';
 import { animationEditorLinkSection } from './editor/_dbg__AnimationEditorLink';
 
@@ -44,6 +52,17 @@ export const formatAnimationStats = (stats: Readonly<AnimationStats>) => {
   return text;
 };
 
+/** The rig, clip set and graph forms, in the Animation tab's Create button too */
+const registerAnimationCreateForms = () => {
+  const sources = createAnimationCreateSources(
+    () => getGeneratedAppData() as unknown as AnimationEditorData
+  );
+  const tabIds = [ANIMATION_TAB_ID];
+  registerCreateForm({ ...createRigCreateForm(sources), tabIds });
+  registerCreateForm({ ...createClipSetCreateForm(sources), tabIds });
+  registerCreateForm({ ...createAnimGraphCreateForm(sources), tabIds });
+};
+
 /**
  * Registers the animation feature's debug tools (its debug hook).
  * @internal
@@ -66,4 +85,5 @@ export const _registerAnimationDebug = () => {
   registerAnimGraphTableWindow();
   _registerAnimationEventsDebug();
   _registerAnimationEditorView();
+  registerAnimationCreateForms();
 };

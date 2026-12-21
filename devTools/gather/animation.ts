@@ -5,7 +5,8 @@
  * (`compileAnimGraph`, the runtime's), its problems the file's errors with their paths. With an
  * import's animation manifest (`__animation`, development data only: the pipeline's run), a rig's
  * bones and a clip set's clips, markers, notifies and contacts are checked against its skeleton and
- * clips.
+ * clips (the checks are the engine's `AnimationAssetChecks.ts`, which the animation editor's saves
+ * run too).
  * The scene pass writes the graphs and clip sets a scene lists (its characters' appended by
  * `sceneCharacters.ts`) as their ids each once, appends the sets' imports to `importedAssets`, and
  * writes `rigs`: the ids of the rig of each import the scene then lists, when its graphs' masks or
@@ -13,10 +14,8 @@
  * once each however many scenes list them (`selectAnimationTables`, p385 Phase 5).
  */
 import {
-  type AnimGraphAsset,
   type CharacterFields,
   type ClipSetAsset,
-  type RigAsset,
   type SceneAnimGraphDef,
   type SceneClipSetDef,
   AnimGraphAssetSchema,
@@ -26,7 +25,13 @@ import {
 import { BONE_ROLES } from '../../src/_engine/features/animation/graph/AnimGraphTypes';
 import { compileAnimGraph } from '../../src/_engine/features/animation/graph/AnimGraphCompile';
 import { ANIM_MODIFIER_ROLES } from '../../src/_engine/features/animation/graph/PoseModifierCompile';
-import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManifestSchema';
+import {
+  getAnimGraphErrors,
+  getClipSetErrors,
+  getClipSetImportIds,
+  getRigErrors,
+  listSetClips,
+} from '../../src/_engine/features/animation/AnimationAssetChecks';
 import {
   claimIds,
   readAssetJsons,
@@ -40,137 +45,6 @@ import type { SceneRun } from './sceneAssets';
 
 /** The bone roles, for a notify's `bone` that names one */
 const ROLES = new Set<string>(BONE_ROLES);
-/** A clip's time may pass its duration by this much (the manifest's and a tool's rounding) */
-const TIME_SLACK = 1e-3;
-
-/** An import's animation manifest, when the run gave it one (development data) */
-const getAnimationManifest = (reg: Registries, importId: string) =>
-  (reg.importedAssets[importId] as { __animation?: AnimationManifest } | undefined)?.__animation;
-
-/** A clip of a clip set: a slot's (not its variants) or a variant's */
-type SetClip = Exclude<ClipSetAsset['clips'][string], { variants: unknown }>;
-
-/** A clip set's clips as `[path, clip]`: its slots' clips and their variants' */
-const listSetClips = (set: Pick<ClipSetAsset, 'clips'>): (readonly [string, SetClip])[] =>
-  Object.entries(set.clips).flatMap(([slot, def]) =>
-    typeof def === 'object' && 'variants' in def
-      ? def.variants.map(({ clip }, i) => [`clips.${slot}.variants.${i}.clip`, clip] as const)
-      : [[`clips.${slot}`, def] as const]
-  );
-
-/** A clip of a set as its parts: its import (none for a bare name without the set's `importId`:
- * the instance's own), its name, and its markers', notifies' and contacts' times */
-const readSetClip = (set: Pick<ClipSetAsset, 'importId'>, def: SetClip) => {
-  const withMetadata = typeof def === 'object' && 'clip' in def ? def : undefined;
-  const ref = typeof def === 'object' && 'clip' in def ? def.clip : def;
-  const { importId, name } = typeof ref === 'string' ? { importId: set.importId, name: ref } : ref;
-  const times = [
-    ...(withMetadata?.markers ?? []).map((m, i) => ({ what: `markers.${i}.time`, time: m.time })),
-    ...(withMetadata?.notifies ?? []).map((n, i) => ({ what: `notifies.${i}.time`, time: n.time })),
-    ...(withMetadata?.contacts ?? []).flatMap((c, i) => [
-      { what: `contacts.${i}.start`, time: c.start },
-      { what: `contacts.${i}.end`, time: c.end },
-    ]),
-  ];
-  return { importId, name, times, path: withMetadata ? '.clip' : '' };
-};
-
-/**
- * The imports a clip set names: its `importId` and each `{ importId, name }` clip's, each once.
- * @internal
- */
-export const getClipSetImportIds = (set: Pick<ClipSetAsset, 'importId' | 'clips'>) => [
-  ...new Set(
-    [set.importId, ...listSetClips(set).map(([, def]) => readSetClip(set, def).importId)].filter(
-      (id): id is string => id !== undefined
-    )
-  ),
-];
-
-/**
- * What's wrong with a clip set's imports and, where the run gave an import's manifest, its clips
- * (a clip the import lacks, a marker, notify or contact past its end).
- * @internal
- */
-export const getClipSetErrors = (
-  reg: Pick<Registries, 'importedAssets'>,
-  set: Pick<ClipSetAsset, 'importId' | 'clips'>
-) => {
-  const errors: string[] = [];
-  if (set.importId !== undefined && !reg.importedAssets[set.importId]) {
-    errors.push(`importId: no *.importedAsset.json has the id "${set.importId}"`);
-  }
-  for (const [where, def] of listSetClips(set)) {
-    const { importId, name, times, path } = readSetClip(set, def);
-    if (importId === undefined) continue;
-    if (!reg.importedAssets[importId]) {
-      if (importId !== set.importId) {
-        errors.push(`${where}${path}: no *.importedAsset.json has the id "${importId}"`);
-      }
-      continue;
-    }
-    const manifest = getAnimationManifest(reg as Registries, importId);
-    if (!manifest) continue;
-    const clip = manifest.clips.find((candidate) => candidate.name === name);
-    if (!clip) {
-      errors.push(`${where}${path}: the import "${importId}" has no clip "${name}"`);
-      continue;
-    }
-    for (const { what, time } of times) {
-      if (time <= clip.duration + TIME_SLACK) continue;
-      errors.push(
-        `${where}.${what}: ${time} s is past the end of "${name}" (${clip.duration.toFixed(3)} s)`
-      );
-    }
-  }
-  return errors;
-};
-
-/**
- * What's wrong with a rig: an import no JSON has, or, with the import's manifest, a role's bone
- * that isn't one of its nodes.
- * @internal
- */
-export const getRigErrors = (
-  reg: Pick<Registries, 'importedAssets'>,
-  rig: Pick<RigAsset, 'importedAsset' | 'roles' | 'sockets'>
-) => {
-  if (!reg.importedAssets[rig.importedAsset]) {
-    return [`importedAsset: no *.importedAsset.json has the id "${rig.importedAsset}"`];
-  }
-  // p386 U11: a socket's role must be the rig's
-  const errors = Object.entries(rig.sockets ?? {})
-    .filter(([, socket]) => socket.bone === undefined && !(socket.role! in rig.roles))
-    .map(([name, socket]) => `sockets.${name}.role: the rig has no role ${socket.role}`);
-  const manifest = getAnimationManifest(reg as Registries, rig.importedAsset);
-  if (!manifest) return errors;
-  const names = new Set(manifest.nodes.map((node) => node.name));
-  const missing = (bone: string) => `the import "${rig.importedAsset}" has no bone "${bone}"`;
-  for (const [role, bone] of Object.entries(rig.roles)) {
-    if (!names.has(bone)) errors.push(`roles.${role}: ${missing(bone)}`);
-  }
-  for (const [name, { bone }] of Object.entries(rig.sockets ?? {})) {
-    if (bone !== undefined && !names.has(bone))
-      errors.push(`sockets.${name}.bone: ${missing(bone)}`);
-  }
-  return errors;
-};
-
-/**
- * A graph's compile problems (each `path: problem`), none when it compiles.
- * @internal
- */
-export const getAnimGraphErrors = (graph: AnimGraphAsset) => {
-  try {
-    compileAnimGraph(graph);
-    return [];
-  } catch (err) {
-    return (err as Error).message
-      .split('\n')
-      .slice(1)
-      .map((line) => line.replace(/^- /, ''));
-  }
-};
 
 /**
  * The clip slots a graph's AnimStates and additive references name, or null when it doesn't
@@ -328,12 +202,15 @@ export const readAnimationAssets = (ctx: GatherContext, reg: Registries, taken: 
 
 /** An asset as the data holds it: production drops its file, name and description (the debug
  * views' and the dev index's) */
-const toSceneData = <T extends { __sourcePath?: string; name?: string; description?: string }>(
+const toSceneData = <
+  T extends { __sourcePath?: string; name?: string; description?: string; __layout?: unknown },
+>(
   ctx: GatherContext,
   asset: T
 ): T => {
   if (!ctx.isProduction) return asset;
-  const { __sourcePath, name, description, ...rest } = asset;
+  // p387 N13: a graph's `__layout` is the animation editor's machine view's
+  const { __sourcePath, name, description, __layout, ...rest } = asset;
   return rest as T;
 };
 

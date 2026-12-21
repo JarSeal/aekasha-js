@@ -16,6 +16,8 @@ import {
   LEG,
   SPINE,
 } from '../../graph/AnimGraphTestRig';
+import { getAnimGraphRuntime } from '../../graph/AnimGraphSeam';
+import type { AnimGraphDef } from '../../graph/AnimGraphTypes';
 import { getClipSpeed } from '../../graph/ClipSets';
 import type { AnimationEditorData } from './_dbg__AnimationEditorAssets';
 import { createEditorSandbox, type EditorSandboxDeps } from './_dbg__AnimationEditorSandbox';
@@ -133,6 +135,8 @@ let entityId: number;
 let data: AnimationData;
 let state: SandboxState;
 let drafts: ClipDrafts;
+/** The project's data as the editor has it: a set's document draft over it */
+let project: AnimationEditorData;
 const onStatusChange = vi.fn();
 /** What moves the body, and where it was put */
 let input: Partial<BodyInput>;
@@ -145,6 +149,7 @@ const preview: NonNullable<ReturnType<EditorSandboxDeps['getPreview']>> = {
   getShownModel: () => ({ importId: 'character', entityId, restBox: new THREE.Box3() }),
   getInstance: () => data,
   update: (delta) => animationSystem(world, delta),
+  loadImportsAsync: async () => true,
   showGraphAsync: async (graph) => {
     const runtime = await loadAnimGraphRuntimeAsync();
     onEnd?.();
@@ -157,12 +162,14 @@ const preview: NonNullable<ReturnType<EditorSandboxDeps['getPreview']>> = {
     ({ onEnd } = graph);
     return true;
   },
+  replaceGraph: ({ graph: def, opts }) =>
+    getAnimGraphRuntime()!.attach(data, def, { ...opts, entityId }),
 };
 
 const createSandbox = () =>
   createEditorSandbox({
     getPreview: () => preview,
-    getData: () => DATA,
+    getData: () => project,
     getModelId: () => 'character',
     getState: () => state,
     getDrafts: () => drafts,
@@ -178,6 +185,7 @@ beforeEach(() => {
   input = {};
   place = null;
   drafts = {};
+  project = DATA;
   vi.clearAllMocks();
 });
 afterEach(() => {
@@ -307,6 +315,152 @@ describe('refreshDrafts', () => {
     onStatusChange.mockClear();
     sandbox.refreshDrafts('other');
     expect(onStatusChange).not.toHaveBeenCalled();
+  });
+
+  test("a set's slots edited: the clips changed swap in place, a refused edit leaves it", async () => {
+    const sandbox = createSandbox();
+    await sandbox.startAsync();
+    setAnimationFact(entityId, 'go', true);
+    sandbox.update(0.25);
+    sandbox.update(0.25);
+    const phase = data.graph!.layers[0].activePhases[0];
+    const idle = data.graph!.layers[0].playbacks[0][0];
+    const withClips = (clips: object) =>
+      ({
+        ...DATA,
+        clipSets: { ...DATA.clipSets, base: { clips } },
+      }) as unknown as AnimationEditorData;
+    // The walk's slot on another clip, its metadata gone with the clip
+    project = withClips({ idle: 'idle', walk: 'jump' });
+    sandbox.refreshDrafts('base');
+    expect(getAnimState(entityId, 'base')).toBe('walk');
+    expect(getWalk().clip.name).toBe('jump');
+    expect(data.graph!.layers[0].activePhases[0]).toBe(phase);
+    // The slot not changed keeps its playback
+    expect(data.graph!.layers[0].playbacks[0][0]).toBe(idle);
+    // Its markers were Walk's: the jump plays unsynced, warned
+    expect(sandbox.getWarnings()).toContainEqual(
+      expect.stringMatching(/^the clip "jump" .* "feet": it has no markers/)
+    );
+    // A slot the graph needs taken out: refused, the graph as it was, said in the warnings
+    project = withClips({ idle: 'idle' });
+    sandbox.refreshDrafts('base');
+    expect(getWalk().clip.name).toBe('jump');
+    expect(sandbox.getWarnings()[0]).toMatch(/^base's edit doesn't reach the running graph: /);
+    expect(sandbox.getWarnings()[0]).toContain('walk');
+  });
+});
+
+// p387 Phase 3 (section 5)
+describe('refreshGraph', () => {
+  const walker = DATA.animGraphs!.walker;
+  const [base] = walker.layers;
+  /** The project with the walker graph's draft */
+  const withWalker = (def: object) => {
+    project = { ...DATA, animGraphs: { ...DATA.animGraphs, walker: def } } as AnimationEditorData;
+    return def as AnimGraphDef;
+  };
+  /** Walking on the body, 0.5 s in */
+  const walkAsync = async (sandbox: ReturnType<typeof createSandbox>) => {
+    await sandbox.startAsync();
+    setAnimationFact(entityId, 'go', true);
+    input = { speed: 2, z: 1, isLocal: true };
+    for (let i = 0; i < 5; i++) sandbox.update(0.1);
+    expect(getAnimState(entityId, 'base')).toBe('walk');
+  };
+
+  test('attaches the draft where the graph was: the walk goes on, on the same body', async () => {
+    const sandbox = createSandbox();
+    await walkAsync(sandbox);
+    const phase = data.graph!.layers[0].activePhases[0];
+    const motion = sandbox.getMotion();
+    const z = place!.z;
+    // Nothing edited: nothing attached
+    const running = data.graph;
+    sandbox.refreshGraph();
+    expect(data.graph).toBe(running);
+    const tuned = withWalker({
+      ...walker,
+      layers: [{ ...base, states: [base.states[0], { ...base.states[1], speed: 2 }] }],
+    });
+    onStatusChange.mockClear();
+    sandbox.refreshGraph();
+    expect(data.graph!.graph.def).toBe(tuned);
+    expect(onStatusChange).toHaveBeenCalled();
+    expect(getAnimState(entityId, 'base')).toBe('walk');
+    expect(data.graph!.layers[0].activePhases[0]).toBe(phase);
+    expect(sandbox.getMotion()).toBe(motion);
+    expect(place!.z).toBeCloseTo(z);
+    expect([sandbox.getStaleReason(), sandbox.getCarryNote()]).toEqual([null, '']);
+    // On at its new speed, the body going on
+    sandbox.update(0.1);
+    expect(data.graph!.layers[0].activePhases[0]).toBeCloseTo(phase + 0.2);
+    expect(place!.z).toBeGreaterThan(z);
+  });
+
+  test("a draft that doesn't compile leaves the last one running, and says why", async () => {
+    const sandbox = createSandbox();
+    await walkAsync(sandbox);
+    const running = data.graph;
+    withWalker({
+      ...walker,
+      layers: [{ ...base, transitions: [{ ...base.transitions![0], when: 'go &&' }] }],
+    });
+    sandbox.refreshGraph();
+    expect(data.graph).toBe(running);
+    expect(sandbox.getStaleReason()).toMatch(/^layers\[0\]\.transitions\[0\]\.when: /);
+    sandbox.update(0.1);
+    expect(getAnimState(entityId, 'base')).toBe('walk');
+    // Undone: the file's again, the running one is it
+    project = DATA;
+    sandbox.refreshGraph();
+    expect(data.graph).toBe(running);
+    expect(sandbox.getStaleReason()).toBeNull();
+  });
+
+  test('an AnimState gone: its layer at its entry, said; a start reads it afresh', async () => {
+    const sandbox = createSandbox();
+    await walkAsync(sandbox);
+    withWalker({
+      ...walker,
+      layers: [
+        {
+          ...base,
+          states: [base.states[0], { ...base.states[1], name: 'stroll' }],
+          transitions: [],
+        },
+      ],
+    });
+    sandbox.refreshGraph();
+    expect(getAnimState(entityId, 'base')).toBe('idle');
+    expect(sandbox.getCarryNote()).toBe('base at its entry (walk is gone)');
+    await sandbox.startAsync();
+    expect(sandbox.getCarryNote()).toBe('');
+  });
+
+  test("the link's moment held on through it", async () => {
+    const live = data;
+    await loadAnimGraphRuntimeAsync().then((runtime) =>
+      runtime.attach(live, walker, { clipSets: { own: DATA.clipSets!.base } })
+    );
+    setAnimationFact(entityId, 'go', true);
+    animationSystem(world, 0);
+    animationSystem(world, 0.35);
+    const { moment } = readInstanceGraph(DATA, live)!;
+    live.graph = null;
+    const sandbox = createSandbox();
+    sandbox.setStartMoment(moment);
+    await sandbox.startAsync();
+    sandbox.setStartMoment(null);
+    const phase = data.graph!.layers[0].activePhases[0];
+    withWalker({ ...walker, description: 'edited' });
+    sandbox.refreshGraph();
+    expect(sandbox.isHeld()).toBe(true);
+    sandbox.update(0);
+    expect(data.graph!.layers[0].activePhases[0]).toBe(phase);
+    sandbox.update(0.1);
+    expect(sandbox.isHeld()).toBe(false);
+    expect(data.graph!.layers[0].activePhases[0]).toBeCloseTo(phase + 0.1);
   });
 });
 

@@ -10,7 +10,7 @@ const TEST_BRIDGE_QUERY_PARAM = 'aekTest';
  * bridge's and the scene runner's.
  * @internal
  */
-export const TEST_BRIDGE_VERSION = 12;
+export const TEST_BRIDGE_VERSION = 13;
 
 /**
  * Key events the bridge dispatches right before fixed physics steps of the first scene's world
@@ -94,13 +94,14 @@ export type TestBridgeSnapshot = {
 export type TestBridgeSystemOrder = Record<string, Record<string, string[]>>;
 
 // p806 D14
+// p387: the animation editor's drawer
 /**
  * A debugger tab host the scene runner's `debugger` configuration drives: the drawer, the
- * profiler window or the material editor's drawer. The test bridge's and the scene
- * runner's.
+ * profiler window, the material editor's drawer or the animation editor's. The test
+ * bridge's and the scene runner's.
  * @internal
  */
-export type TestBridgeTabHost = 'DRAWER' | 'PROFILER' | 'MATERIAL_EDITOR';
+export type TestBridgeTabHost = 'DRAWER' | 'PROFILER' | 'MATERIAL_EDITOR' | 'ANIMATION_EDITOR';
 
 /**
  * Each tab host's tab ids in menu order: what the runner records beside the system order. The
@@ -196,11 +197,12 @@ export type AekTestBridge = {
    * whenProbeDone, when the probe's steps have all run */
   getCharacterPaths: () => TestBridgeCharacterPaths;
   /** The debugger's tab hosts' tab ids in menu order (the debug env only; empty lists without
-   * the debugger) */
+   * the debugger; no `ANIMATION_EDITOR` without the `animation()` feature, whose view it is) */
   getDebuggerTabOrder: () => Promise<TestBridgeTabOrder>;
-  /** Opens the drawer, the profiler window or the material editor's drawer (its view entered
-   * first: {@link AekTestBridge.openMaterialEditor}) on a tab, and marks the drawer or the window
-   * as root `drawer` / `profiler` / `materialEditor` once the tab is mounted (two frames later) */
+  /** Opens the drawer, the profiler window or an editor's drawer (its view entered first:
+   * {@link AekTestBridge.openMaterialEditor}, {@link AekTestBridge.openAnimationEditor}) on a tab,
+   * and marks the drawer or the window as root `drawer` / `profiler` / `materialEditor` /
+   * `animationEditor` once the tab is mounted (two frames later) */
   openDebuggerTab: (opts: {
     host: TestBridgeTabHost;
     id: string;
@@ -230,12 +232,17 @@ export type AekTestBridge = {
   openMaterialEditor: (opts: { material?: string }) => Promise<TestBridgeDebuggerRoot>;
   /** Goes back to the Runtime view */
   closeMaterialEditor: () => Promise<void>;
-  // p383 Phase 1
+  // p383 Phase 1; p387: `time`
   /** Enters the animation editor's view, shows `model` (an import's id; the kept one without) and
    * plays `clip` (a name in one of the model's imports, its library loaded first), then marks its
-   * selector as root `animationSelector`; MISSING without the `animation()` feature, or when the
-   * model or the clip isn't there or fails */
-  openAnimationEditor: (opts: { model?: string; clip?: string }) => Promise<TestBridgeDebuggerRoot>;
+   * selector as root `animationSelector`; with `time` (seconds) the clip is held there, the
+   * transport paused (the scene runner's still shots). MISSING without the `animation()` feature,
+   * or when the model or the clip isn't there or fails */
+  openAnimationEditor: (opts: {
+    model?: string;
+    clip?: string;
+    time?: number;
+  }) => Promise<TestBridgeDebuggerRoot>;
   /** Goes back to the Runtime view */
   closeAnimationEditor: () => Promise<void>;
   /** Marks the on-screen stats panels' root as root `statsPanels`; MISSING when they aren't

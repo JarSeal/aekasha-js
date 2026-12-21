@@ -2,6 +2,7 @@
 // numbers and value slots, by `compileAnimGraph` (its problems the graph's, with their paths).
 // They run in `PoseModifiers.ts`. Imports the seam's constants only.
 import { ANIM_MODIFIER } from './AnimGraphSeam';
+import type { AnimGraphPath } from './AnimGraphCompile';
 import type { AnimGraphDef, AnimModifierDef, AnimModifierType, BoneRole } from './AnimGraphTypes';
 
 /** The legs' roles from the hips: a `STRIDE_WARP`'s and a `FOOT_LOCK`'s */
@@ -87,26 +88,26 @@ const DEFAULT_DROP_HALF_LIFE = 0.08;
  */
 export const compileAnimModifiers = (
   def: AnimGraphDef,
-  numericSlot: (path: string, name: string, allowBool: boolean) => number,
-  problem: (path: string, message: string) => void
+  numericSlot: (path: AnimGraphPath, name: string, allowBool: boolean) => number,
+  problem: (path: AnimGraphPath, message: string) => void
 ) => {
   const layerIndex = new Map(def.layers.map((layer, l) => [layer.name, l] as const));
   const strideWarps = new Map<number, number>();
   const compileModifier = (modifier: AnimModifierDef, m: number): CompiledAnimModifier => {
-    const path = `modifiers[${m}]`;
+    const path = ['modifiers', m];
     const typeName = modifier.type;
     const type = Object.prototype.hasOwnProperty.call(ANIM_MODIFIER, typeName)
       ? ANIM_MODIFIER[typeName]
       : -1;
-    if (type < 0) problem(`${path}.type`, `unknown pose modifier '${typeName}'`);
+    if (type < 0) problem([...path, 'type'], `unknown pose modifier '${typeName}'`);
     const weight = modifier.weight ?? 1;
     if (typeof weight === 'number' && !(weight >= 0 && weight <= 1)) {
-      problem(`${path}.weight`, 'a weight is 0-1');
+      problem([...path, 'weight'], 'a weight is 0-1');
     }
     const weightSlot =
-      typeof weight === 'string' ? numericSlot(`${path}.weight`, weight, true) : -1;
+      typeof weight === 'string' ? numericSlot([...path, 'weight'], weight, true) : -1;
     const layer = modifier.layer === undefined ? 0 : layerIndex.get(modifier.layer) ?? -1;
-    if (layer < 0) problem(`${path}.layer`, `no layer '${modifier.layer}'`);
+    if (layer < 0) problem([...path, 'layer'], `no layer '${modifier.layer}'`);
     let strideMin = 1;
     let strideMax = 1;
     let leftSlot = -1;
@@ -120,33 +121,33 @@ export const compileAnimModifiers = (
     if (modifier.type === 'STRIDE_WARP') {
       [strideMin, strideMax] = modifier.clamp ?? DEFAULT_STRIDE_CLAMP;
       if (!(strideMin > 0 && strideMin <= 1 && strideMax >= 1)) {
-        problem(`${path}.clamp`, 'a stride clamp is [min, max], 0 < min ≤ 1 ≤ max');
+        problem([...path, 'clamp'], 'a stride clamp is [min, max], 0 < min ≤ 1 ≤ max');
       }
       if (layer >= 0 && strideWarps.has(layer)) {
         problem(path, `the layer '${def.layers[layer].name}' has a STRIDE_WARP already`);
       } else if (layer >= 0) strideWarps.set(layer, m);
     } else if (modifier.type === 'ORIENTATION_WARP') {
       const { direction } = modifier;
-      leftSlot = numericSlot(`${path}.direction.left`, direction.left, false);
-      forwardSlot = numericSlot(`${path}.direction.forward`, direction.forward, false);
+      leftSlot = numericSlot([...path, 'direction', 'left'], direction.left, false);
+      forwardSlot = numericSlot([...path, 'direction', 'forward'], direction.forward, false);
       const degrees = modifier.maxAngle ?? DEFAULT_MAX_ANGLE;
-      if (!(degrees > 0 && degrees <= 180)) problem(`${path}.maxAngle`, 'an angle is 0-180°');
+      if (!(degrees > 0 && degrees <= 180)) problem([...path, 'maxAngle'], 'an angle is 0-180°');
       maxAngle = (degrees * Math.PI) / 180;
     } else if (modifier.type === 'AIM_YAW') {
-      yawSlot = numericSlot(`${path}.yaw`, modifier.yaw, false);
+      yawSlot = numericSlot([...path, 'yaw'], modifier.yaw, false);
       const degrees = modifier.maxAngle ?? DEFAULT_AIM_MAX_ANGLE;
-      if (!(degrees > 0 && degrees <= 180)) problem(`${path}.maxAngle`, 'an angle is 0-180°');
+      if (!(degrees > 0 && degrees <= 180)) problem([...path, 'maxAngle'], 'an angle is 0-180°');
       maxAngle = (degrees * Math.PI) / 180;
     } else if (modifier.type === 'FOOT_LOCK') {
       maxDistance = modifier.maxDistance ?? DEFAULT_MAX_DISTANCE;
-      if (!(maxDistance > 0)) problem(`${path}.maxDistance`, 'a distance is over 0');
+      if (!(maxDistance > 0)) problem([...path, 'maxDistance'], 'a distance is over 0');
       blendTime = modifier.blendTime ?? DEFAULT_BLEND_TIME;
-      if (!(blendTime >= 0)) problem(`${path}.blendTime`, 'a time is 0 or more');
+      if (!(blendTime >= 0)) problem([...path, 'blendTime'], 'a time is 0 or more');
     } else if (modifier.type === 'FOOT_IK') {
       maxDrop = modifier.maxDrop ?? DEFAULT_MAX_DROP;
-      if (!(maxDrop >= 0)) problem(`${path}.maxDrop`, 'a distance is 0 or more');
+      if (!(maxDrop >= 0)) problem([...path, 'maxDrop'], 'a distance is 0 or more');
       dropHalfLife = modifier.dropHalfLife ?? DEFAULT_DROP_HALF_LIFE;
-      if (!(dropHalfLife > 0)) problem(`${path}.dropHalfLife`, 'a time is over 0');
+      if (!(dropHalfLife > 0)) problem([...path, 'dropHalfLife'], 'a time is over 0');
     }
     return {
       type,

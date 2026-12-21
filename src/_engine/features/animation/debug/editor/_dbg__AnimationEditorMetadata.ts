@@ -83,8 +83,9 @@ export type EditorMetadata = {
   /** Shows a clip's metadata and curves; null for none. */
   show: (source: ClipCurvesSource | null) => void;
   /** Reads the shown clip's metadata again (an edit, an undo): its lanes and its contacts' bands,
-   * the curves sampled again only when the feet they follow changed. */
-  refresh: () => void;
+   * the curves sampled again only when the feet they follow changed. `changes`: the source's
+   * parts as they are now (a clip set's document edited: the sets, the clip's sets naming it). */
+  refresh: (changes?: Partial<Pick<ClipCurvesSource, 'clip' | 'clipSets' | 'crossfade'>>) => void;
   /** The clip set whose metadata shows, null for none. */
   getSetId: () => string | null;
   /** The clip set picked when it isn't the default one (`getDefaultClipSet`), else null: what's
@@ -323,7 +324,8 @@ export const createEditorMetadata = (
           })
         : null;
     }
-    shown = { source: sameAs ?? source, feetKey, curves };
+    // A refresh's source with the set as it was picked (null: the default), its data as now
+    shown = { source: sameAs ? { ...source, setId: sameAs.setId } : source, feetKey, curves };
     rows = curves ? [...getRootRow(curves), ...getFootRows(curves, feet, lanes, duration)] : [];
     bar.showCurves(rows, isShown);
   };
@@ -340,10 +342,10 @@ export const createEditorMetadata = (
       bar.showMetadata([], null, []);
       bar.showCurves([], isShown);
     },
-    refresh: () => {
+    refresh: (changes) => {
       // The same source: its set as shown, so a draft giving another set more kinds doesn't
       // switch the lanes under the edit
-      if (shown) show({ ...shown.source, setId }, shown.source);
+      if (shown) show({ ...shown.source, ...changes, setId }, shown.source);
     },
     getSetId: () => setId,
     getEditing: () => editing,

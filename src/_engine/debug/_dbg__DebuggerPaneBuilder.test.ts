@@ -233,6 +233,31 @@ describe('the saved UI states (5.x formats, p806 D3)', () => {
     expect(readLS('AEK_testUI')).toEqual({ folders: { Live: false } });
   });
 
+  it('tells a folder its open state: the saved one at the build, then each toggle', () => {
+    storage.setItem('AEK_testUI', JSON.stringify({ folders: { Saved: false } }));
+    const heard: [string, boolean][] = [];
+    const pane = build({ state: {}, lsKey: 'AEK_test' }, [
+      folder('Saved', { onExpandedChange: (open: boolean) => heard.push(['Saved', open]) }),
+      folder('Shut', {
+        expanded: false,
+        persistExpanded: false,
+        onExpandedChange: (open: boolean) => heard.push(['Shut', open]),
+      }),
+    ]);
+    expect(heard).toEqual([
+      ['Saved', false],
+      ['Shut', false],
+    ]);
+    const toggles = pane.cmp.elem.querySelectorAll<HTMLButtonElement>('.aekFolder__toggle');
+    toggles[0].click();
+    toggles[1].click();
+    expect(heard.slice(2)).toEqual([
+      ['Saved', true],
+      ['Shut', true],
+    ]);
+    expect(readLS('AEK_testUI')).toEqual({ folders: { Saved: true } });
+  });
+
   it('starts the label column at 50 %, or the saved labelWidth (a new key next to 5.x’s folders)', () => {
     const width = (pane: { cmp: CMPHandle }) =>
       pane.cmp.elem

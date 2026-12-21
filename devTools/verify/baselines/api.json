@@ -351,6 +351,15 @@
       "UndoRedoScope": "TypeAlias",
       "UndoRedoSettings": "TypeAlias"
     },
+    "src/_engine/features/animation/AnimationAssetChecks.ts": {
+      "AnimationCheckImports": "TypeAlias",
+      "getAnimGraphErrors": "Function",
+      "getClipSetErrors": "Function",
+      "getClipSetImportIds": "Function",
+      "getRigErrors": "Function",
+      "listSetClips": "Function",
+      "readSetClip": "Function"
+    },
     "src/_engine/features/animation/AnimationEvaluate.ts": {
       "advancePlaybacks": "Function",
       "evaluateAnimation": "Function",
@@ -607,20 +616,26 @@
     },
     "src/_engine/features/animation/graph/AnimGraphCompile.ts": {
       "ANIM_BUILTINS": "Variable",
+      "ANIM_DEFAULT_REMAINING": "Variable",
       "ANIM_DISTANCE": "Variable",
       "ANIM_HEIGHT": "Variable",
+      "ANIM_LAYER_BUILTINS": "Variable",
       "ANIM_MOTION": "Variable",
       "ANIM_REFERENCE": "Variable",
       "ANIM_TILT": "Variable",
       "ANIM_TRANSITION_KIND": "Variable",
       "ANIM_YAW": "Variable",
+      "AnimGraphPath": "TypeAlias",
+      "AnimGraphProblem": "TypeAlias",
       "compileAnimGraph": "Function",
       "CompiledAnimExpression": "TypeAlias",
       "CompiledAnimGraph": "TypeAlias",
       "CompiledAnimLayer": "TypeAlias",
       "CompiledAnimState": "TypeAlias",
       "CompiledAnimTransition": "TypeAlias",
-      "CompiledSyncGroup": "TypeAlias"
+      "CompiledSyncGroup": "TypeAlias",
+      "formatAnimGraphPath": "Function",
+      "getAnimGraphProblems": "Function"
     },
     "src/_engine/features/animation/graph/AnimGraphRuntime.ts": {
       "animGraphRuntime": "Variable"
@@ -5951,6 +5966,66 @@
       "ListFilter": "TypeAlias",
       "ListProps": "TypeAlias"
     },
+    "src/_engine/ui/data/nodeGraph/NodeGraph.ts": {
+      "createNodeGraph": "Function"
+    },
+    "src/_engine/ui/data/nodeGraph/NodeGraphItems.ts": {
+      "createNodeGraphItems": "Function",
+      "NodeGraphEdgeView": "TypeAlias",
+      "NodeGraphItems": "TypeAlias",
+      "NodeGraphItemsProps": "TypeAlias",
+      "NodeGraphNodeView": "TypeAlias"
+    },
+    "src/_engine/ui/data/nodeGraph/NodeGraphKeys.ts": {
+      "listenNodeGraphKeys": "Function",
+      "NodeGraphKeysHost": "TypeAlias"
+    },
+    "src/_engine/ui/data/nodeGraph/NodeGraphLayout.ts": {
+      "getNodeGraphWrapRows": "Function",
+      "layoutNodeGraph": "Function",
+      "NodeGraphLayoutNode": "TypeAlias"
+    },
+    "src/_engine/ui/data/nodeGraph/NodeGraphMath.ts": {
+      "clampZoom": "Function",
+      "clipToBox": "Function",
+      "findBoxAt": "Function",
+      "findNearestInDirection": "Function",
+      "getBounds": "Function",
+      "getEdgeBows": "Function",
+      "getEdgeShape": "Function",
+      "getFitView": "Function",
+      "getStartView": "Function",
+      "MAX_ZOOM": "Variable",
+      "MIN_ZOOM": "Variable",
+      "NodeGraphBox": "TypeAlias",
+      "NodeGraphDirection": "TypeAlias",
+      "NodeGraphEdgeShape": "TypeAlias",
+      "snapToGrid": "Function",
+      "stepToGridLine": "Function"
+    },
+    "src/_engine/ui/data/nodeGraph/NodeGraphPointer.ts": {
+      "listenNodeGraphPointer": "Function",
+      "NodeGraphPointerHost": "TypeAlias"
+    },
+    "src/_engine/ui/data/nodeGraph/NodeGraphTypes.ts": {
+      "NodeGraph": "TypeAlias",
+      "NodeGraphConnection": "TypeAlias",
+      "NodeGraphData": "TypeAlias",
+      "NodeGraphEdge": "TypeAlias",
+      "NodeGraphEdgeState": "TypeAlias",
+      "NodeGraphItemRef": "TypeAlias",
+      "NodeGraphMoveChange": "TypeAlias",
+      "NodeGraphNode": "TypeAlias",
+      "NodeGraphNodeState": "TypeAlias",
+      "NodeGraphPoint": "TypeAlias",
+      "NodeGraphProps": "TypeAlias",
+      "NodeGraphView": "TypeAlias"
+    },
+    "src/_engine/ui/data/nodeGraph/NodeGraphView.ts": {
+      "createNodeGraphView": "Function",
+      "NodeGraphViewControl": "TypeAlias",
+      "NodeGraphViewProps": "TypeAlias"
+    },
     "src/_engine/ui/data/Reorder.ts": {
       "createListReorder": "Function",
       "ListReorder": "TypeAlias",
@@ -9817,6 +9892,18 @@
       "Monitor",
       "MonitorProps",
       "NavigationDirection",
+      "NodeGraph",
+      "NodeGraphConnection",
+      "NodeGraphData",
+      "NodeGraphEdge",
+      "NodeGraphEdgeState",
+      "NodeGraphItemRef",
+      "NodeGraphMoveChange",
+      "NodeGraphNode",
+      "NodeGraphNodeState",
+      "NodeGraphPoint",
+      "NodeGraphProps",
+      "NodeGraphView",
       "NotificationFeed",
       "NotificationFeedItem",
       "NotificationFeedProps",
@@ -10035,6 +10122,7 @@
       "createMenu",
       "createMinimapFrame",
       "createMonitor",
+      "createNodeGraph",
       "createNotificationFeed",
       "createNumberField",
       "createObjectiveTracker",
