@@ -927,6 +927,17 @@ Project section. Mark done.
 2. **The notes and the readme:** the editor's `CLAUDE.md` checked against what's built, the
    animation notes' data assets line, `debug/CLAUDE.md`'s create forms, `ui/CLAUDE.md`'s data
    display, the root's map line for the editor, the readme's Features.
+   *Done:* most notes were current, each section having kept its own: the editor's file (every
+   part through Phase 4 section 3), `debug/CLAUDE.md`'s create forms and group (Phase 1), its save
+   sources (Phase 2), `ui/CLAUDE.md`'s node graph (Phase 4), the animation notes' create forms and
+   `__layout`. Changed: the editor's head paragraph names its how-to pages (the Animation page's
+   The animation editor, the debug suite's Creating assets); the animation notes' data assets
+   line says why there's no `__saveData` (whole documents, pointing at the editor's notes);
+   `debug/CLAUDE.md`'s save sources aside ("the animation editor's clip sets are the first global
+   source" → its rigs, clip sets and graphs); the root's map line for the editor gets p387's
+   parts. The readme: the UI kit's node graph, the Create dialog's rigs, clip sets and graphs, the
+   animation editor's editing (Editor views) and its saves (never over a file changed by hand).
+   No `##` heading changed, so no `aek:covers`.
 3. **Versions, the changelog and the plan done:** the bumps, `CHANGELOG.md`'s entry,
    `yarn checkVersions --against main`, the plan marked done (`docs/plans/CLAUDE.md`), the
    references to its file name, the PR's note (the epic's Branches and PRs).
