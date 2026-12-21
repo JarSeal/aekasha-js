@@ -63,6 +63,8 @@ export type AnimationBenchSummary = {
   model: string;
   shadow: boolean;
   spread: string;
+  /** The physics worker target the page booted with (CHARACTERS' figure) */
+  physicsTarget: string;
   count: number;
   backend: 'WebGPU' | 'WebGL2';
   poseCheck: typeof animationBenchState.poseCheck;
@@ -124,6 +126,7 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
       model: animationBenchSettings.model,
       shadow: animationBenchSettings.shadow,
       spread: animationBenchSettings.spread,
+      physicsTarget: animationBenchSettings.physicsTarget,
       count: animationBenchState.characters.length || animationBenchState.engineCharacters.length,
       backend: backend(),
       poseCheck: animationBenchState.poseCheck,

@@ -47,7 +47,8 @@ export type BenchPath =
   | 'EVAL_DIRECT'
   | 'ENGINE'
   | 'GRAPH'
-  | 'TOOLKIT';
+  | 'TOOLKIT'
+  | 'CHARACTERS';
 
 /** What every instance shares: bound once from the two GLTFs */
 export type BenchData = {

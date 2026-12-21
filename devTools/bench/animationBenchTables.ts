@@ -16,7 +16,8 @@ export type AnimationBenchPath =
   | 'eval-direct'
   | 'engine'
   | 'graph'
-  | 'toolkit';
+  | 'toolkit'
+  | 'characters';
 const PATHS: readonly string[] = [
   'static',
   'mixer',
@@ -25,7 +26,15 @@ const PATHS: readonly string[] = [
   'engine',
   'graph',
   'toolkit',
+  'characters',
 ];
+
+/** The paths on the toolkit graph: a case per model (and, `characters`, per worker target), no
+ * workload */
+export const TOOLKIT_PATHS: readonly AnimationBenchPath[] = ['toolkit', 'characters'];
+
+/** The `characters` path's physics worker targets (`--worker`) */
+export type AnimationBenchWorker = 'main' | 'worker';
 
 /** The `toolkit` path's test characters (`?animBenchModel=`) */
 export type AnimationBenchModel = 'aekasha' | 'ual' | 'mpfb';
@@ -69,8 +78,10 @@ export type AnimationBenchArgs = {
   json: string | null;
   /** ENGINE and GRAPH: footstep notifies on the walk and jog clips, and a listener (p379) */
   notifies: boolean;
-  /** `toolkit`: the test characters, each a case */
+  /** `toolkit` and `characters`: the test characters, each a case */
   models: AnimationBenchModel[];
+  /** `characters`: the physics worker targets, each a case */
+  workers: AnimationBenchWorker[];
   /** `toolkit`: the sun casts, and the characters */
   shadow: boolean;
   spread: AnimationBenchSpread;
@@ -99,6 +110,7 @@ export const parseAnimationBenchArgs = (
     json: null,
     notifies: false,
     models: ['ual'],
+    workers: ['worker'],
     shadow: false,
     spread: 'grid',
     profile: false,
@@ -116,6 +128,7 @@ export const parseAnimationBenchArgs = (
     '--json',
     '--models',
     '--spread',
+    '--worker',
   ];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -160,6 +173,12 @@ export const parseAnimationBenchArgs = (
         return { error: `--models: ${MODELS.join(', ')}, comma separated (${value})` };
       }
       args.models = models as AnimationBenchModel[];
+    } else if (arg === '--worker') {
+      const workers = value!.split(',');
+      if (!workers.every((w) => w === 'main' || w === 'worker')) {
+        return { error: `--worker: main, worker, comma separated (${value})` };
+      }
+      args.workers = workers as AnimationBenchWorker[];
     } else if (arg === '--spread') {
       if (value !== 'grid' && value !== 'crowd')
         return { error: `--spread: grid or crowd (${value})` };
@@ -188,36 +207,41 @@ export type AnimationBenchCase = {
   workload: AnimationBenchWorkload;
   /** With the footstep notifies and their listener */
   notifies?: boolean;
-  /** `toolkit`'s */
+  /** `toolkit`'s and `characters`' */
   model?: AnimationBenchModel;
   shadow?: boolean;
   spread?: AnimationBenchSpread;
+  /** `characters`' */
+  worker?: AnimationBenchWorker;
 };
 
-/** Every case: the workloads' paths by workload, then count, then path; then the `toolkit` path's
- * (no workload: it plays the toolkit graph) by count, then model */
+/** Every case: the workloads' paths by workload, then count, then path; then the toolkit graph's
+ * (`TOOLKIT_PATHS`, no workload) by path, count, model and (`characters`) worker target */
 export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenchCase[] => [
   ...args.workloads.flatMap((workload) =>
     args.counts.flatMap((count) =>
       args.paths
-        .filter((path) => path !== 'toolkit')
+        .filter((path) => !TOOLKIT_PATHS.includes(path))
         .map((path) => ({ count, path, workload, notifies: args.notifies }))
     )
   ),
-  ...(args.paths.includes('toolkit')
-    ? args.counts.flatMap((count) =>
-        args.models.map(
-          (model): AnimationBenchCase => ({
+  ...TOOLKIT_PATHS.filter((path) => args.paths.includes(path)).flatMap((path) =>
+    args.counts.flatMap((count) =>
+      args.models.flatMap((model) =>
+        (path === 'characters' ? args.workers : [undefined]).map(
+          (worker): AnimationBenchCase => ({
             count,
-            path: 'toolkit',
+            path,
             workload: 'full',
             model,
             shadow: args.shadow,
             spread: args.spread,
+            ...(worker ? { worker } : {}),
           })
         )
       )
-    : []),
+    )
+  ),
 ];
 
 /** A case's page: the debug env, the test bridge (its fixed frame delta: the same poses on every
@@ -231,7 +255,7 @@ export const buildAnimationBenchUrl = (baseUrl: string, c: AnimationBenchCase) =
   params.set('animBenchCount', String(c.count));
   params.set('animBenchWorkload', c.workload);
   if (c.notifies) params.set('animBenchNotifies', 'true');
-  if (c.path === 'toolkit') {
+  if (TOOLKIT_PATHS.includes(c.path)) {
     params.set('animBenchModel', c.model ?? 'ual');
     if (c.shadow) params.set('animBenchShadow', 'true');
     if (c.spread === 'crowd') params.set('animBenchSpread', 'crowd');
@@ -404,6 +428,7 @@ export type AnimationBenchSummary = {
   model?: string;
   shadow?: boolean;
   spread?: string;
+  physicsTarget?: string;
   count: number;
   backend: string;
   poseCheck: { exact: PoseGap; workload: PoseGap; poses: number } | null;
@@ -429,6 +454,8 @@ export type AnimationBenchRun = {
   panelGpuMs: number;
   /** `--profile`: the third window's split (ms a frame by category), else null */
   profile: CostSplit | null;
+  /** ...and that window's bracket (`animMs`' mean), NaN without */
+  profileBracketMs: number;
 };
 
 /** A case's runs, or why it has none */

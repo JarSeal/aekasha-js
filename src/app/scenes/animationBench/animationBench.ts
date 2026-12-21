@@ -37,6 +37,8 @@ import {
   startEngineAnimating,
   type EngineCharacter,
 } from './animationBenchEngine';
+import { BODY_SPACING, spawnBodyCharactersAsync } from './animationBenchBodies';
+import { startBodiesScript } from './animationBenchBodiesScript';
 import { attachBenchGraphsAsync, startGraphAnimating } from './animationBenchGraph';
 import {
   castSun,
@@ -64,7 +66,9 @@ import {
 // ENGINE's characters, driven by Facts, `animationBenchGraph.ts`), and since p388 Phase 1 TOOLKIT
 // (the toolkit's `humanoidLocomotion` graph on one of the three test characters, scripted Facts,
 // `animationBenchToolkit.ts`: `?animBenchModel=aekasha|ual|mpfb`, `?animBenchShadow=true`,
-// `?animBenchSpread=grid|crowd`).
+// `?animBenchSpread=grid|crowd`), and CHARACTERS (TOOLKIT's characters on dynamic character bodies
+// moved by a step script, `animationBenchBodies.ts`: the fact source and the physics too; its
+// worker target the page's, `AEK_debugPhysicsApiBoot`).
 // `?animBenchPath=static|mixer|eval|eval-direct|engine|graph`,
 // `?animBenchCount=` (1-400), `?animBenchWorkload=full|blend|single`, `?animBenchNotifies=true`
 // (ENGINE and GRAPH, p379 Phase 2: footstep notifies on the walk and jog clips, one listener).
@@ -97,6 +101,7 @@ const BENCH_PATHS: Record<string, BenchPath> = {
   engine: 'ENGINE',
   graph: 'GRAPH',
   toolkit: 'TOOLKIT',
+  characters: 'CHARACTERS',
 };
 const BENCH_MODELS: Record<string, ToolkitModel> = {
   aekasha: 'AEKASHA',
@@ -122,6 +127,28 @@ export const animationBenchSettings = {
   /** TOOLKIT: the sun casts, and the characters */
   shadow: false,
   spread: 'GRID' as BenchSpread,
+  /** The physics worker target the page booted with (CHARACTERS): the debug boot override's, else
+   * the app's config (`src/CONFIG.ts`'s, the worker) */
+  physicsTarget: 'WORKER_THREAD',
+};
+
+/** Whether the path is on the toolkit graph (TOOLKIT, CHARACTERS) */
+const isToolkitPath = () =>
+  animationBenchSettings.path === 'TOOLKIT' || animationBenchSettings.path === 'CHARACTERS';
+
+/** The grid's spacing (m): the characters' circles apart on CHARACTERS */
+const getSpacing = () => (animationBenchSettings.path === 'CHARACTERS' ? BODY_SPACING : SPACING);
+
+/** The physics boot override the bench sets (`Config.ts`' `DEBUG_PHYSICS_API_BOOT_LS_KEY`) */
+const readPhysicsTarget = () => {
+  try {
+    const boot = JSON.parse(localStorage.getItem('AEK_debugPhysicsApiBoot') ?? '{}') as {
+      workerTarget?: string;
+    };
+    return boot.workerTarget ?? 'WORKER_THREAD';
+  } catch {
+    return 'WORKER_THREAD';
+  }
 };
 
 /** The last frame's figures and the load's facts, for the probe */
@@ -163,7 +190,8 @@ const readUrlOverrides = () => {
   s.notifies = params.get('animBenchNotifies') === 'true';
   s.model = BENCH_MODELS[params.get('animBenchModel') ?? ''] ?? 'UAL';
   s.shadow = params.get('animBenchShadow') === 'true';
-  s.spread = s.path === 'TOOLKIT' && params.get('animBenchSpread') === 'crowd' ? 'CROWD' : 'GRID';
+  s.spread = isToolkitPath() && params.get('animBenchSpread') === 'crowd' ? 'CROWD' : 'GRID';
+  s.physicsTarget = readPhysicsTarget();
 };
 
 /** ENGINE and GRAPH with `?animBenchNotifies=true`: two footstep notifies with their bones on each
@@ -201,11 +229,10 @@ const loadGLTFAsync = async (id: string): Promise<GLTF> => {
   return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
 };
 
-/** The grid's columns and its corner, centred on the origin */
+/** The grid's columns and rows (`getPositions` centres it on the origin) */
 const getGrid = (count: number) => {
   const columns = Math.ceil(Math.sqrt(count));
-  const rows = Math.ceil(count / columns);
-  return { columns, rows, x0: (-(columns - 1) * SPACING) / 2, z0: (-(rows - 1) * SPACING) / 2 };
+  return { columns, rows: Math.ceil(count / columns) };
 };
 
 /** In front of the grid (the characters face +z), far enough to frame all of it */
@@ -222,7 +249,7 @@ const placeCamera = (world: ECSWorld) => {
     eye.lookAt(0, 1, -4);
   } else {
     const { columns, rows } = getGrid(animationBenchSettings.count);
-    const size = Math.max(columns, rows) * SPACING;
+    const size = Math.max(columns, rows) * getSpacing();
     eye.position.set(0, 1.2 + size * 0.45, 2.5 + size * 1.1);
     eye.lookAt(0, 0.9, 0);
   }
@@ -385,18 +412,45 @@ const startToolkitAsync = async (world: ECSWorld, positions: THREE.Vector3[]) =>
   }
   state.engineCharacters = characters;
   onAnimationBenchExit(() => (state.engineCharacters = []));
-  onAnimationBenchExit(startToolkitAnimating(world, characters, state.frame));
+  onAnimationBenchExit(startToolkitAnimating(world, characters, state.frame, false));
+  await installProbeAsync(world);
+};
+
+/** CHARACTERS: makes the characters on bodies, starts their step script, the app's Facts and the
+ * brackets, and installs the probe */
+const startCharactersAsync = async (world: ECSWorld, positions: THREE.Vector3[]) => {
+  const visit = { isCurrent: true };
+  onAnimationBenchExit(() => (visit.isCurrent = false));
+  const state = animationBenchState;
+  const spawned = await spawnBodyCharactersAsync(world, positions, animationBenchSettings, {
+    isCurrent: () => visit.isCurrent,
+    skeletonMs: state.skeletonMs,
+  });
+  if (!spawned) return;
+  const { characters, runners, reach } = spawned;
+  if (animationBenchSettings.shadow) {
+    enterTasks.push(() => castSun(world, getEntityIdByAppId(SUN_APP_ID, world), reach + 4));
+  }
+  state.engineCharacters = characters;
+  onAnimationBenchExit(() => (state.engineCharacters = []));
+  onAnimationBenchExit(startBodiesScript(world, runners));
+  onAnimationBenchExit(startToolkitAnimating(world, characters, state.frame, true));
   await installProbeAsync(world);
 };
 
 /** The characters' places: the grid, centred on the origin, or the crowd */
 const getPositions = (count: number) => {
-  if (animationBenchSettings.spread === 'CROWD') return getCrowdPositions(count);
-  const { columns, x0, z0 } = getGrid(count);
+  const spacing = getSpacing();
+  if (animationBenchSettings.spread === 'CROWD') {
+    return getCrowdPositions(count, animationBenchSettings.path === 'CHARACTERS' ? spacing : 0);
+  }
+  const { columns, rows } = getGrid(count);
+  const x0 = (-(columns - 1) * spacing) / 2;
+  const z0 = (-(rows - 1) * spacing) / 2;
   return Array.from(
     { length: count },
     (_, i) =>
-      new THREE.Vector3(x0 + (i % columns) * SPACING, 0, z0 + Math.floor(i / columns) * SPACING)
+      new THREE.Vector3(x0 + (i % columns) * spacing, 0, z0 + Math.floor(i / columns) * spacing)
   );
 };
 
@@ -452,6 +506,11 @@ export const scene = async () => {
   if (animationBenchSettings.path === 'TOOLKIT') {
     addGround();
     await startToolkitAsync(world, getPositions(animationBenchSettings.count));
+    return;
+  }
+  if (animationBenchSettings.path === 'CHARACTERS') {
+    addGround();
+    await startCharactersAsync(world, getPositions(animationBenchSettings.count));
     return;
   }
 

@@ -11,7 +11,10 @@ import { requestAnimationAction, setAnimationFact } from 'aekasha/animation';
 //
 // Facts that don't change are written once (`writeToolkitStartFacts`); a frame writes the
 // velocity, the intent and the aim (`writeToolkitFacts`): what a game's fact source would. No
-// double crosses a call into it: the clock comes in `script.time`.
+// double crosses a call into it: the clock comes in `script.time`. With bodies (the CHARACTERS
+// path, `hasBodies`) the character's fact source writes the locomotion Facts, and the bodies
+// move by `animationBenchBodiesScript.ts`' intents: this writes only the app's Facts (the stance,
+// the exertion, the aim and the hits), the groups the same.
 
 /** The six groups, `index % 6` */
 export const TOOLKIT_GROUPS = ['IDLE', 'WALK', 'JOG', 'AIM', 'AIM_WALK', 'JOG_TIRED'] as const;
@@ -29,9 +32,12 @@ const AIM_RATE = 0.7;
 const HIT_PERIOD = 3;
 const HIT_AREAS = ['CHEST', 'HEAD', 'STOMACH', 'LEFT_SHOULDER', 'RIGHT_SHOULDER'] as const;
 
-const groupOf = (index: number): ToolkitGroup => TOOLKIT_GROUPS[index % TOOLKIT_GROUPS.length];
+/** A character's group (`TOOLKIT_GROUPS`) */
+export const groupOf = (index: number): ToolkitGroup =>
+  TOOLKIT_GROUPS[index % TOOLKIT_GROUPS.length];
 
-const speedOf = (group: ToolkitGroup) =>
+/** A group's speed (m/s) */
+export const speedOf = (group: ToolkitGroup) =>
   group === 'WALK' || group === 'AIM_WALK'
     ? WALK_SPEED
     : group === 'JOG' || group === 'JOG_TIRED'
@@ -39,11 +45,25 @@ const speedOf = (group: ToolkitGroup) =>
       : 0;
 
 /**
- * The Facts a character's group keeps: its speed and gait, grounded, its stance and its exertion.
+ * The Facts a character's group keeps: its speed and gait, grounded (without bodies), its stance
+ * and its exertion.
  */
-export const writeToolkitStartFacts = (entityId: number, index: number, world: ECSWorld) => {
+export const writeToolkitStartFacts = (
+  entityId: number,
+  index: number,
+  world: ECSWorld,
+  hasBodies: boolean
+) => {
   const group = groupOf(index);
   const speed = speedOf(group);
+  setAnimationFact(
+    entityId,
+    'stance',
+    group === 'AIM' || group === 'AIM_WALK' ? 'PISTOL' : 'UNARMED',
+    world
+  );
+  setAnimationFact(entityId, 'exertion', group === 'JOG_TIRED' ? 1 : 0, world);
+  if (hasBodies) return;
   setAnimationFact(entityId, 'isGrounded', true, world);
   setAnimationFact(entityId, 'speed', speed, world);
   setAnimationFact(entityId, 'targetSpeed', speed, world);
@@ -54,26 +74,26 @@ export const writeToolkitStartFacts = (entityId: number, index: number, world: E
     speed === 0 ? 'IDLE' : speed > WALK_SPEED ? 'RUN' : 'WALK',
     world
   );
-  setAnimationFact(
-    entityId,
-    'stance',
-    group === 'AIM' || group === 'AIM_WALK' ? 'PISTOL' : 'UNARMED',
-    world
-  );
-  setAnimationFact(entityId, 'exertion', group === 'JOG_TIRED' ? 1 : 0, world);
 };
 
-/** The script's state: the clock (s, set by the driver), each character's last hit cycle */
+/** The script's state: the clock (s, set by the driver), each character's last hit cycle, and
+ * whether bodies move them (their fact source writes the locomotion Facts) */
 export type ToolkitScript = {
   time: Float64Array;
+  hasBodies: boolean;
   hitCycles: Int32Array;
   world: ECSWorld;
   hitOptions: { world: ECSWorld };
 };
 
 /** A script for `count` characters */
-export const createToolkitScript = (count: number, world: ECSWorld): ToolkitScript => ({
+export const createToolkitScript = (
+  count: number,
+  world: ECSWorld,
+  hasBodies: boolean
+): ToolkitScript => ({
   time: new Float64Array(1),
+  hasBodies,
   hitCycles: new Int32Array(count).fill(-1),
   world,
   hitOptions: { world },
@@ -85,7 +105,7 @@ export const writeToolkitFacts = (script: ToolkitScript, entityId: number, index
   const time = script.time[0];
   const group = groupOf(index);
   const speed = speedOf(group);
-  if (speed > 0) {
+  if (speed > 0 && !script.hasBodies) {
     const angle = TURN_RATE * time + index * 0.7;
     const forward = Math.cos(angle);
     const left = Math.sin(angle);

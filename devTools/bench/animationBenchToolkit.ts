@@ -29,6 +29,7 @@ export const COST_CATEGORIES = [
   'animationLibraries',
   'driver',
   'skeletons',
+  'physics',
   'libraries',
   'rest',
   'idle',
@@ -50,6 +51,7 @@ export const COST_CATEGORY_LABELS: Record<CostCategory, string> = {
   animationLibraries: 'three.js from animation',
   driver: 'Driver',
   skeletons: 'Skeleton updates',
+  physics: 'Physics and characters',
   libraries: 'Libraries',
   rest: 'Rest',
   idle: 'Idle',
@@ -140,6 +142,8 @@ export const categorizeFrame = (url: string, functionName: string): CostCategory
     );
   }
   if (/\/scenes\/animationBench\/animationBench[A-Za-z]*\.ts/.test(url)) return 'driver';
+  // The physics facade and backend on the main thread, and the characters' brains and controllers
+  if (/\/_engine\/features\/(?:physics|character)\//.test(url)) return 'physics';
   if (url.includes('/node_modules/')) return 'libraries';
   return 'rest';
 };
@@ -169,8 +173,8 @@ export const createCostSplit = (): CostSplit =>
 /**
  * Each node's category in its call tree: its own frame's (`categorizeFrame`), except a library's
  * or the rest's frame called (at any depth) from the animation's, which is the animation's
- * (`animationLibraries`), from the driver's, the driver's, and from the skeleton updates' wrapper,
- * theirs.
+ * (`animationLibraries`), from the driver's, the driver's, from the skeleton updates' wrapper,
+ * theirs, and from physics' (Rapier on `MAIN_THREAD`), physics'.
  */
 const categorizeNodes = (profile: CpuProfile) => {
   const parents = new Map<number, number>();
@@ -195,7 +199,10 @@ const categorizeNodes = (profile: CpuProfile) => {
       const caller = own.get(id)!;
       id = parents.get(id);
       if (isCallee(caller) || caller === 'idle') continue;
-      found = caller === 'driver' || caller === 'skeletons' ? caller : 'animationLibraries';
+      found =
+        caller === 'driver' || caller === 'skeletons' || caller === 'physics'
+          ? caller
+          : 'animationLibraries';
       break;
     }
     categories.set(node.id, found);
@@ -237,7 +244,8 @@ const table = (header: string[], rows: string[][], rightFrom: number) => [
 ];
 
 const caseLabel = (r: AnimationBenchResult) =>
-  `${r.model ?? 'ual'}${r.shadow ? ', shadow' : ''}${r.spread === 'crowd' ? ', crowd' : ''}`;
+  `${r.model ?? 'ual'}${r.path === 'characters' ? `, bodies (${r.worker ?? 'worker'})` : ''}` +
+  `${r.shadow ? ', shadow' : ''}${r.spread === 'crowd' ? ', crowd' : ''}`;
 
 /** The skeleton updates' figure a case's runs give (ms a frame, the median) */
 const skeletonMsOf = (r: AnimationBenchResult) =>
@@ -317,9 +325,10 @@ export const formatSplitTable = (results: AnimationBenchResult[]) => {
         String(r.count),
         caseLabel(r),
         ...ANIMATION_CATEGORIES.map((c) => perCharacter(split[c])),
-        `${perCharacter(profiled)} / ${perCharacter(f.animMs)}`,
+        `${perCharacter(profiled)} / ${perCharacter(medianOf(r.runs.map((run) => run.profileBracketMs)))}`,
         fixed(split.driver, 3),
         fixed(split.skeletons, 3),
+        fixed(split.physics, 3),
         fixed(split.libraries, 3),
         fixed(split.rest, 3),
       ],
@@ -331,9 +340,10 @@ export const formatSplitTable = (results: AnimationBenchResult[]) => {
       'Count',
       'Model',
       ...ANIMATION_CATEGORIES.map((c) => `${COST_CATEGORY_LABELS[c]} µs`),
-      'Profiled / bracket µs',
+      "Profiled / its window's bracket µs",
       'Driver ms',
       'Skeletons ms',
+      'Physics ms',
       'Libraries ms',
       'Rest ms',
     ],

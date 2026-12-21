@@ -52,6 +52,12 @@ describe('categorizeFrame', () => {
       'libraries'
     );
     expect(categorizeFrame(`${DEV}/_engine/kernel/loop/MainLoop.ts`, 'loop')).toBe('rest');
+    expect(categorizeFrame(`${DEV}/_engine/features/physics/PhysicsFacade.ts`, 'step')).toBe(
+      'physics'
+    );
+    expect(
+      categorizeFrame(`${DEV}/_engine/features/character/controllers/dynamic/Floor.ts`, 'tick')
+    ).toBe('physics');
     expect(categorizeFrame('', '(garbage collector)')).toBe('rest');
     expect(categorizeFrame('', '(idle)')).toBe('idle');
     expect(
@@ -148,6 +154,7 @@ const run = (count: number, animMs: number, skeletonMs: number, profile: CostSpl
     panelCpuMs: 4,
     panelGpuMs: 6,
     profile,
+    profileBracketMs: animMs,
   }) satisfies AnimationBenchRun;
 
 const splitOf = (values: Partial<CostSplit>) => ({ ...createCostSplit(), ...values });

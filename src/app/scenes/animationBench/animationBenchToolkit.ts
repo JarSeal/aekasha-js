@@ -27,7 +27,11 @@ import {
 /** A test character: its import, its locomotion clip set and its pistol stance's set */
 export type ToolkitModel = 'AEKASHA' | 'UAL' | 'MPFB';
 
-const MODELS: Record<ToolkitModel, { importId: string; locomotion: string; pistol: string }> = {
+/** Each model's import and clip sets */
+export const TOOLKIT_MODELS: Record<
+  ToolkitModel,
+  { importId: string; locomotion: string; pistol: string }
+> = {
   AEKASHA: {
     importId: 'aekashaMannequin',
     locomotion: 'humanoidLocomotion',
@@ -41,9 +45,10 @@ const MODELS: Record<ToolkitModel, { importId: string; locomotion: string; pisto
   },
 };
 
-const GRAPH_ID = 'humanoidLocomotion';
+/** The toolkit's graph, by id (the scene JSON lists it) */
+export const TOOLKIT_GRAPH_ID = 'humanoidLocomotion';
 /** The scene JSON's material: one plain material on every model (glTF materials aren't imported) */
-const MATERIAL_ID = 'animationBenchMannequin';
+export const BENCH_MATERIAL_ID = 'animationBenchMannequin';
 /** The crowd's radius around the camera's ground point (m) and its near group in front of it */
 const CROWD_RADIUS = 60;
 const CROWD_NEAR = 10;
@@ -51,19 +56,32 @@ const SUN_APP_ID = 'animationBenchSun';
 
 /**
  * A crowd around a third-person camera at the origin looking down -z (`placeCrowdCamera`): the
- * first ten 3-8 m in front of it, the rest anywhere within 60 m, behind it too (seeded: the same
- * places every run), none within 2 m of the camera.
+ * first ten in front of it, the rest anywhere within 60 m, behind it too (seeded: the same places
+ * every run), none within 2 m of the camera. Without `minGap` the ten stand 3-8 m ahead in a row;
+ * with it (the CHARACTERS path's bodies walk circles) the ten are anywhere 3-14 m ahead, and no
+ * two within `minGap` (a place is drawn again up to 50 times).
  */
-export const getCrowdPositions = (count: number) => {
+export const getCrowdPositions = (count: number, minGap = 0) => {
   const random = createSeededRandom(388);
-  return Array.from({ length: count }, (_, i) => {
+  const places: THREE.Vector3[] = [];
+  const draw = (i: number) => {
     if (i < CROWD_NEAR) {
-      return new THREE.Vector3(-3 + (6 * i) / (CROWD_NEAR - 1), 0, -3 - 5 * random());
+      if (!minGap) return new THREE.Vector3(-3 + (6 * i) / (CROWD_NEAR - 1), 0, -3 - 5 * random());
+      return new THREE.Vector3(-8 + 16 * random(), 0, -3 - 11 * random());
     }
     const radius = 2 + (CROWD_RADIUS - 2) * Math.sqrt(random());
     const angle = random() * Math.PI * 2;
     return new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
-  });
+  };
+  for (let i = 0; i < count; i++) {
+    let place = draw(i);
+    for (let tries = 0; minGap && tries < 50; tries++) {
+      if (places.every((other) => other.distanceTo(place) >= minGap)) break;
+      place = draw(i);
+    }
+    places.push(place);
+  }
+  return places;
 };
 
 /** Times every call of `skeletons`' `update` into `sum[0]` (ms), and counts them in `sum[1]` */
@@ -115,12 +133,12 @@ export const spawnToolkitCharactersAsync = async (
     skeletonMs: Float64Array;
   }
 ): Promise<{ characters: EngineCharacter[]; reach: number } | null> => {
-  const model = MODELS[settings.model];
+  const model = TOOLKIT_MODELS[settings.model];
   const spawned = await Promise.all(
     positions.map((position, index) =>
       spawnImportedAsset(model.importId, {
         transform: { position: { x: position.x, y: position.y, z: position.z } },
-        material: MATERIAL_ID,
+        material: BENCH_MATERIAL_ID,
         entityOpts: { appId: `animationBenchToolkit_${index}` },
       })
     )
@@ -134,7 +152,7 @@ export const spawnToolkitCharactersAsync = async (
   });
   const attached = await Promise.all(
     characters.map(({ entityId }) =>
-      setAnimationGraphAsync(entityId, GRAPH_ID, {
+      setAnimationGraphAsync(entityId, TOOLKIT_GRAPH_ID, {
         clipSets: { locomotion: model.locomotion },
         world,
       })
@@ -142,14 +160,33 @@ export const spawnToolkitCharactersAsync = async (
   );
   if (!opts.isCurrent()) return null;
   if (!attached.every(Boolean)) throw new Error('Animation bench: a character refused the graph.');
+  const reach = finishToolkitCharacters(world, characters, settings, {
+    hasBodies: false,
+    skeletonMs: opts.skeletonMs,
+  });
+  return { characters, reach };
+};
 
+/**
+ * Finishes characters on the toolkit graph (TOOLKIT's and CHARACTERS'): the pistol's set put on,
+ * the script's first Facts (the locomotion ones only without bodies), their meshes casting with
+ * `shadow`, their skeletons' updates timed into `skeletonMs`.
+ * @returns their reach from the origin (m, at least 1)
+ */
+export const finishToolkitCharacters = (
+  world: ECSWorld,
+  characters: EngineCharacter[],
+  settings: ToolkitSettings,
+  opts: { hasBodies: boolean; skeletonMs: Float64Array }
+) => {
+  const model = TOOLKIT_MODELS[settings.model];
   const skeletons = new Set<THREE.Skeleton>();
   let reach = 1;
   for (const { entityId, index, position } of characters) {
     if (!setAnimationClipSet(entityId, 'pistol', model.pistol, { world })) {
       throw new Error(`Animation bench: the clip set "${model.pistol}" was refused.`);
     }
-    writeToolkitStartFacts(entityId, index, world);
+    writeToolkitStartFacts(entityId, index, world, opts.hasBodies);
     reach = Math.max(reach, Math.abs(position.x), Math.abs(position.z));
     const root = world.getComponent(entityId, ComponentType.OBJECT3D)?.value;
     root?.traverse((object) => {
@@ -160,19 +197,21 @@ export const spawnToolkitCharactersAsync = async (
     });
   }
   timeSkeletons(skeletons, opts.skeletonMs);
-  return { characters, reach };
+  return reach;
 };
 
 /**
- * Starts the script's Facts (the driver) in the brackets (`startEngineBrackets`).
+ * Starts the script's Facts (the driver; with bodies the app's only) in the brackets
+ * (`startEngineBrackets`).
  * @returns the remover of its systems
  */
 export const startToolkitAnimating = (
   world: ECSWorld,
   characters: EngineCharacter[],
-  frame: EngineFrame
+  frame: EngineFrame,
+  hasBodies: boolean
 ) => {
-  const script = createToolkitScript(characters.length, world);
+  const script = createToolkitScript(characters.length, world, hasBodies);
   return startEngineBrackets(world, frame, (clock) => {
     script.time[0] = clock[0];
     for (let i = 0; i < characters.length; i++) {

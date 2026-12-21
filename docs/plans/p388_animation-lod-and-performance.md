@@ -367,6 +367,55 @@ As built (section 1, 2026-12-21):
 - **Checks:** `yarn test`, a smoke run on both targets, and the scene in the browser at 50
   characters (they walk and don't pile up). Stop.
 
+As built (section 2, 2026-12-21):
+
+- **The scene:**
+  - `animationBenchBodies.ts`, which makes:
+    - a fixed ground body (240 m square, its top at 0);
+    - each model spawned as a group (the visual, as the gym's player);
+    - each character, `createDynamicCharacter`, called in order;
+    - the toolkit graph attached with `character`.
+
+    The config is `animationShowcase`'s MPFB character's: 1.8 × 0.3, `groundDetectorOffset` 0.18
+    for i045, `maxVelocity` 12 with `runningMultiplier` 1, `jumpAmount` 2.3, and
+    `turnToMoveDirection` on.
+  - `animationBenchBodiesScript.ts` (added to `SIMULATION_FILES`) is an `APP_PHYSICS_STEP`
+    system. Each mover goes counterclockwise round a 2.5 m circle, starting on it, steered back
+    from the controller's last position. The joggers jump every 480 steps at their own offsets.
+    The groups and speeds are the toolkit script's (`groupOf`, `speedOf`).
+  - The toolkit script, with `hasBodies`, writes only the app's Facts (stance, exertion, aim,
+    hits); the character's fact source writes the rest.
+  - The finishing both paths share is `finishToolkitCharacters`.
+  - The grid's spacing is 6 m on this path. The crowd places them at least 6 m apart
+    (`getCrowdPositions`' `minGap`; the ten near ones anywhere 3-14 m ahead then).
+  - The probe's summary gives the page's `physicsTarget`.
+- **The worker target is the debug boot override, not a URL parameter.** `AEK_debugPhysicsApiBoot`'s
+  `workerTarget` (`Config.ts`' `DEBUG_PHYSICS_API_BOOT_LS_KEY`, honoured in the debug env) is set
+  by the tool's init script before the page's first script, and removed for every other case.
+  The scene reads it back from localStorage (the engine's entry exports no config read), and a
+  case whose page booted on another target fails.
+- **The tool:**
+  - `--worker main,worker` (default `worker`, the app's own) makes a case per target.
+  - `TOOLKIT_PATHS` puts both paths in one table, its label `ual, bodies (main)`.
+  - The split gains "Physics and characters": the physics feature, the character feature, and
+    Rapier under them on `MAIN_THREAD`, through the call tree.
+  - The split is now checked against its own window's bracket (`profileBracketMs`), not the
+    first window's.
+- **Smoke runs** (10 `ualMannequin`s, one run, dev server):
+  - `WORKER_THREAD`: 40.9 µs a character, the profile 37.4 against its bracket's 40.9.
+  - `MAIN_THREAD`: 39.1 (its first run read 68.4, one noisy first window, which made the
+    own-window check above), the profile 36.8 against 37.7.
+  - The fact source is 1.1-1.4 µs a character.
+  - Physics on the main thread: 0.35 ms a frame on `MAIN_THREAD`, 0.20 on the worker target (its
+    messages and the snapshot).
+  - At 50 in the browser, both targets walk their circles without piling up (screenshots at 0, 4
+    and 8 s), and the two targets' frames look alike.
+- **Found:** with bodies, the engine's animation allocates about 110 B a character a frame,
+  against Section 1's 21. The new sites are in the fact source and the mount:
+  `writeCharacterFacts`, `readStopDistance`, `angleToFacing` (`CharacterFacts.ts`) and
+  `writePresentation` (`AnimationEvaluate.ts`), on top of `applyFootLock`. They go in the same
+  fix section as Section 1's sites.
+
 **Section 3: the figures, on the M2.**
 
 - The matrix, on `--build` with three runs:

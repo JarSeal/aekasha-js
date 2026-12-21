@@ -83,6 +83,7 @@ const run = (
   panelCpuMs: 3,
   panelGpuMs: 4,
   profile: null,
+  profileBracketMs: NaN,
 });
 
 const result = (
@@ -182,6 +183,7 @@ describe('parseAnimationBenchArgs', () => {
       ['--reuse-build'],
       ['--build', '--url', 'http://localhost:8080'],
       ['--build', '--profile'],
+      ['--worker', 'main,gpu'],
     ]) {
       expect(parseAnimationBenchArgs(argv)).toHaveProperty('error');
     }
@@ -234,6 +236,36 @@ describe('cases and URLs', () => {
       'full 50 toolkit mpfb',
     ]);
     expect(cases[4]).toMatchObject({ shadow: true, spread: 'grid' });
+  });
+
+  it('lists the characters path per worker target after the toolkit path (p388)', () => {
+    const args = parse([
+      '--counts',
+      '50',
+      '--paths',
+      'characters,toolkit',
+      '--models',
+      'ual',
+      '--worker',
+      'main,worker',
+    ]);
+    expect(args.workers).toEqual(['main', 'worker']);
+    expect(listAnimationBenchCases(args).map((c) => `${c.path} ${c.worker ?? '-'}`)).toEqual([
+      'toolkit -',
+      'characters main',
+      'characters worker',
+    ]);
+    const url = new URL(
+      buildAnimationBenchUrl('http://localhost:8092', {
+        count: 50,
+        path: 'characters',
+        workload: 'full',
+        model: 'aekasha',
+        worker: 'main',
+      })
+    );
+    expect(url.searchParams.get('animBenchPath')).toBe('characters');
+    expect(url.searchParams.get('animBenchModel')).toBe('aekasha');
   });
 
   it('gives a toolkit case its model, shadow and spread, and none to the other paths', () => {
