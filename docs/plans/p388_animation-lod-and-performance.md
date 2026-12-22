@@ -573,7 +573,45 @@ As built (section 3, 2026-12-22; the MacBook Air M2, Chrome, WebGPU):
 - **Checks:** `yarn test`, the bench's engine allocation figure (under 1 B a character a frame on
   both paths, the graph's bar), `yarn sbp`, `yarn verify:scenes --only animationShowcase`. Stop.
 
+As built (section 1, 2026-12-22; the M2, the dev server, 100 `ualMannequin`s, one run each):
 
+- **The fixes:**
+  - `FootModifiers.ts`: `updateFootLock` reads the frame's `dt` from `syncNumbers[DT]` itself
+    (Phase 1's guess was right: the argument, boxed once a character a frame).
+  - `CharacterFacts.ts`: the source's `numbers` gain `SPEED`, `AMOUNT` (the move's, up to 1) and
+    `VELOCITY_Y` (written by `writeBodyNumbers`). `readStopDistance` and `readTargetSpeed` became
+    `writeStopDistance` and `writeTargetSpeed`, writing their Fact into `values` at its slot and
+    reading the speed and the amount from `numbers`; `writeFallFacts` reads its two doubles there
+    too. `angleToFacing` is gone: `moveAngle` and `intentAngle` are `Math.atan2(left, forward)`
+    inline, on the cos and sin the facing's frame already works out.
+  - The bench lists the engine's ten largest sites (was five).
+- **The figures** (the engine's animation, B a frame; before: Phase 1 section 3's split runs):
+
+  | Case | Before | After (warmup 120) | After (warmup 1200) |
+  | --- | ---: | ---: | ---: |
+  | `toolkit` | 1,237-1,362 | 85 | 19 |
+  | `characters`, `MAIN_THREAD` | 3,273-3,406 | 122 | 17 |
+  | `characters`, `WORKER_THREAD` | (the same runs) | 114 | 28 |
+
+  - **At the default warmup the rest is cold code:** `enterState`, `startState`, `requestSwitch`,
+    `noteLayerSwitch` (and `multiplyInverseSecond` as the hits' layer starts) run only on a
+    transition, are still unoptimized after 120 frames, and the interpreter boxes their doubles.
+    With 1,200 frames they're gone. So the bar (under 1 B a character) holds in the steady state,
+    0.17-0.28 B a character, and reads 0.85-1.22 at the default warmup. The bench's default is
+    unchanged; `animation/CLAUDE.md` says to measure allocations with `--warmup 1200`.
+  - What's left is `animationSystem`'s 10-20 B once a frame (not per character; the player's path
+    had the same floor in p384) and a few samples in `writeBodyNumbers` (under one box a frame).
+  - The other sites Phase 1's 10-character smoke named (`writeLegTarget`, `updateTilt`,
+    `presentSimulatedInstances`, `writePresentation`) don't show at 100 before or after: the same
+    cold-code effect at a light load. Not changed.
+- **Checks:** `yarn test` (7,900 passed), `yarn sbp` (64 budgets within; animation's first
+  download 1.2 kB, unchanged). The logs: `.cache/runs/p388-p2s1-*.log`.
+- **`yarn verify:scenes --only animationShowcase`** (baselines recorded on `main` first, 70 runs):
+  every `MAIN_THREAD`, `prodTest` and `debugger` run passes, with `main`'s character path hash.
+  The worker targets' snapshots differ by 0.5-1.4 % on the clip player's and the models' rows
+  (no character source or foot lock there), a different set on a second run. `player workerMsg`
+  differs the same way each time, and so does `main` against its own new baseline: that
+  baseline caught an odd frame.
 
 **Section 2: the bone list in the binding, and rest tracks.**
 

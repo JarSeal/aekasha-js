@@ -192,7 +192,7 @@ const traceGcAsync = async (page: Page, frames: number) => {
     engineAllocationSites: listAllocationSites(
       profile.head,
       isEngineAnimationUrl,
-      5,
+      10,
       isAnimationWorkUrl
     ),
   };

@@ -204,13 +204,9 @@ const writeFootShares = (instance: AnimGraphInstance, modifier: AnimModifierInst
 
 /** A foot's lock this frame: held, let go or locked (in `state` at `o`), and its target in the
  * root's space into `targets` at `to` (the pose's foot, or toward the lock by its weight × the
- * modifier's); whether its leg needs a solve */
-const updateFootLock = (
-  modifier: AnimModifierInstance,
-  mesh: Float64Array,
-  side: number,
-  dt: number
-) => {
+ * modifier's); whether its leg needs a solve. The frame's `dt` is read here, not passed: a double
+ * argument to a call V8 doesn't inline is boxed, an allocation a frame */
+const updateFootLock = (modifier: AnimModifierInstance, mesh: Float64Array, side: number) => {
   const { values, bones } = modifier;
   const state = modifier.state!;
   const o = side * LOCK.SIDE;
@@ -251,7 +247,7 @@ const updateFootLock = (
       dz *= shown;
     } else {
       const blendTime = modifier.modifier.blendTime;
-      const fall = blendTime > 0 ? dt / blendTime : 1;
+      const fall = blendTime > 0 ? syncNumbers[SYNC_NUMBER.DT] / blendTime : 1;
       const left = state[o + LOCK.WEIGHT] - fall;
       state[o + LOCK.WEIGHT] = left > 0 ? left : 0;
     }
@@ -312,8 +308,8 @@ export const applyFootLock = (
 
   writeFootShares(instance, modifier);
   writeChainMesh(pose, parents, chain, mesh);
-  const isLeftSolved = updateFootLock(modifier, mesh, 0, dt);
-  const isRightSolved = updateFootLock(modifier, mesh, 1, dt);
+  const isLeftSolved = updateFootLock(modifier, mesh, 0);
+  const isRightSolved = updateFootLock(modifier, mesh, 1);
   values[MODIFIER_VALUE.LOCK_DROP] = 0;
   if (!isLeftSolved && !isRightSolved) return;
   // The pelvis lowered as far as a held leg needs; a free leg then solved back to its pose's foot
