@@ -18,7 +18,7 @@
 // the bench (`devTools/bench/animationBench.ts`) can.
 import { CLIP_TRACK_PATH } from './ClipFormat';
 import type { AnimationRig } from './AnimationTypes';
-import type { BoundClip } from './ClipBinding';
+import type { BoneList, BoundClip } from './ClipBinding';
 
 const TRS_FLOATS = 10;
 /** A bone's channels in the accumulator's weights: translation, rotation, scale */
@@ -286,16 +286,29 @@ export const accumulateClip = (acc: PoseAccumulator, clip: BoundClip) => {
  * Resolves an accumulator into a pose and morph target weights: each channel the weighted average
  * of the clips added, the part of the total weight a channel didn't get filled by the rest pose
  * (an untracked bone's channel, or weight, counts at rest), rotations normalized. The clips'
- * weights needn't sum to 1. With no weight added, the rest pose and weights.
+ * weights needn't sum to 1. With no weight added, the rest pose and weights. With a bone list,
+ * only its bones are written: the others keep what `out` holds (the morph target weights are all
+ * written either way).
  * @internal
  * @param out the pose (10 floats a bone of the rig it was reset for); may not be `acc.sums`
  * @param outWeights the morph target weights (the rig's `restWeights` layout)
+ * @param bones the bones to resolve, of the rig it was reset for (default: every bone)
  */
-export const resolvePose = (acc: PoseAccumulator, out: Float32Array, outWeights: Float32Array) => {
+export const resolvePose = (
+  acc: PoseAccumulator,
+  out: Float32Array,
+  outWeights: Float32Array,
+  bones?: BoneList
+) => {
   const total = acc.input[POSE_INPUT.TOTAL];
   const { sums, weights, boneCount, rest: restTRS, restWeights, morphSums, morphTotals } = acc;
+  const indices = bones ? bones.indices : null;
+  const count = indices ? indices.length : boneCount;
   if (!(total > 0)) {
-    for (let i = 0; i < boneCount * TRS_FLOATS; i++) out[i] = restTRS[i];
+    for (let i = 0; i < count; i++) {
+      const o = (indices ? indices[i] : i) * TRS_FLOATS;
+      for (let c = 0; c < TRS_FLOATS; c++) out[o + c] = restTRS[o + c];
+    }
     for (let i = 0; i < restWeights.length; i++) outWeights[i] = restWeights[i];
     return;
   }
@@ -304,7 +317,8 @@ export const resolvePose = (acc: PoseAccumulator, out: Float32Array, outWeights:
     outWeights[i] = (morphSums[i] + restWeights[i] * (missing > 0 ? missing : 0)) / total;
   }
   const inv = 1 / total;
-  for (let bone = 0; bone < boneCount; bone++) {
+  for (let i = 0; i < count; i++) {
+    const bone = indices ? indices[i] : i;
     const o = bone * TRS_FLOATS;
     const c = bone * CHANNELS;
 

@@ -624,6 +624,66 @@ As built (section 1, 2026-12-22; the M2, the dev server, 100 `ualMannequin`s, on
     against the full one on the bones it keeps.
 - **Checks:** `yarn test`. Stop.
 
+As built (section 2, 2026-12-22):
+
+- **The count** (`.cache/p388/countBoneLists.ts`, a one-off kept in `.cache`: it runs the engine's
+  own extraction, `bindClip` and `getBoneMaskWeights` on the asset pipeline's outputs, which a
+  `devTools/` script may not import; its output `.cache/runs/p388-p2s2-count.log`):
+
+  | Model (bones) | Tracks a clip | At the rig's rest (D7) | Constant tracks | Bones any clip tracks |
+  | --- | ---: | ---: | ---: | ---: |
+  | Ækasha and UAL mannequins (65) | 52 | 0 | 2,343 of 4,790 | 52 |
+  | MPFB human (164, 59 under the head) | 55-56 | 0 | 2,464 of 5,168 | 55 |
+
+  - **D7 has nothing to drop, so it isn't built.** No track of any set's clips is at the playing
+    rig's rest within 1e-4. The constant tracks (about half) are 2-key rotations 1e-2 or more off
+    the rest: held poses, the fingers' curl in every clip, already cut to 2 keys. A node nothing
+    moves has no track at all (about a track a tracked bone: 52 a clip on UAL's 52).
+  - **The MPFB clips have no face tracks at all** (Grounding guessed face tracks without face
+    animation). Their face costs no sampling; it costs the resolve, the combine and the
+    inertialization, which walk every bone: 109 of the 164 are never tracked (the face, the toes,
+    the twist and pelvis helpers). On the UAL rig, 13 of 65 (the finger and ball leaves,
+    `spine_01`).
+  - **The masks' lists (D6)**, the bones over 0 and in `MESH` their ancestors, and how many of
+    them any clip tracks:
+
+    | Layer (mask) | UAL: list of 65 (tracked) | MPFB: list of 164 (face, tracked) |
+    | --- | ---: | ---: |
+    | `upper`, `aim` (`upperBody`) | 55 (44) | 124 (59, 49) |
+    | `upperOneHand` | 31 (25) | 98 (59, 29) |
+    | `gesture` | 31 (25) | 96 (59, 29) |
+    | `breath`, `hit` (`torso`) | 7 (6) | 72 (59, 9) |
+
+- **The build (D6's mechanism):**
+  - `ClipBinding.ts`: `BoneList` (`indices` in the rig's order, `includes` a byte a bone) and
+    `createBoneList`; `getFilteredClip(bound, list)`, the binding with only the list's bones'
+    tracks and the time groups they still use (renumbered; the weights tracks all kept, the buffer
+    and the frame tables shared), cached per binding and list in `WeakMap`s.
+  - `PoseBlend.ts`: `resolvePose(acc, out, outWeights, bones?)` writes only the list's bones (the
+    others keep what `out` holds; the morph weights all). Without a list it's unchanged.
+  - The combine's list (`blendLayerPose`) is Section 3's, with its caller.
+  - Tests: `ClipBinding.test.ts` (a list's order; the filtered tracks, groups and shared buffer;
+    the cache; a list the clip doesn't reach), `PoseBlend.test.ts` (filtered and resolved over
+    three lists against the full pose on the listed bones, the others untouched; no weight; a
+    listed bone the filter leaves untracked at rest as in the full pose).
+- **Checks:** `yarn test` (7,907 passed), lint, `tsc`, the docs ratchet (the three new exports
+  documented).
+- **Proposed for Section 3 (the user decides at this stop): leave out the bones no clip tracks.**
+  A bone that no clip of the instance's sets tracks and no pose modifier writes keeps its rest
+  local pose in every layer, so resolving and combining it changes nothing. The exception is a
+  `MESH` layer whose mask weighs it differently from its parent: there the combine turns it
+  (UAL's `spine_01` under the upper body's 0.3). So:
+  - the base layer's list is the tracked bones, the modifiers' chains and every bone some `MESH`
+    layer weighs differently from its parent;
+  - a layer's list is D6's, less the bones left out of the base's;
+  - the lists are made again when a clip set is put on or taken off (`setAnimationClipSet`), since
+    its clips may track other bones.
+
+  On MPFB that's about 55-60 of 164 bones for the base, and 9-49 for the layers instead of 72-124:
+  the resolve, the combine and the inertialization's walk cut by half to two thirds. On UAL,
+  52 of 65 for the base. It replaces D7 (the same aim: the never-animated bones cost nothing) and
+  keeps the pose exact.
+
 **Section 3: the layers' lists in the runtime.**
 
 - The attach makes each layer's list (D6). `sampleLayer`, `sampleRebasedLayer`, the
