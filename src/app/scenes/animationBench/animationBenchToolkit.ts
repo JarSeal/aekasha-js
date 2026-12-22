@@ -18,9 +18,9 @@ import {
 // its library's clip sets (the locomotion set by the attach, the pistol's put on as `pistol`, as
 // `animationShowcase` does), no bodies: the graph's own cost without physics. The Facts come from
 // `animationBenchToolkitScript.ts` (a mix of standing, walking, jogging, aiming, breathing hard and
-// hits, the same on every run), timed as the driver; the brackets are the ENGINE path's. Three's
-// `skeleton.update` (in the render, once a frame per skeleton drawn) is timed per call by a wrapper
-// on each instance's skeletons (`skeletonMs`: two `performance.now()` a call, about 0.1 µs, in it).
+// hits, the same on every run), timed as the driver; the brackets are the ENGINE path's. The
+// skeletons' `update` (in the render, once a frame per skeleton drawn; the engine's skin write
+// since p388 Phase 3, three's before) is timed per call by a wrapper on each instance's skeletons (`skeletonMs`: two `performance.now()` a call, about 0.1 µs, in it).
 // `?animBenchShadow=true` makes the sun cast (each shadow pass skins the meshes again);
 // `?animBenchSpread=crowd` places them as a third-person crowd (`getCrowdPositions`).
 

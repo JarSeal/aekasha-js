@@ -32,7 +32,8 @@ type Frame = {
   drawCalls: number;
   /** Notifies told this frame (`?animBenchNotifies=true`) */
   notifies: number;
-  /** TOOLKIT: three's `skeleton.update` calls in this frame's render (ms) */
+  /** TOOLKIT: the skeletons' `update` calls in this frame's render (ms; the engine's skin write
+   * since p388 Phase 3) */
   skeletonMs: number;
   /** ...and how many */
   skeletonCalls: number;

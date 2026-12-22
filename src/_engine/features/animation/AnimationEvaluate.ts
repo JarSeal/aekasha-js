@@ -81,11 +81,14 @@ export const viewBoneMatrices = (bones: readonly THREE.Bone[], worldMatrices: Fl
 /**
  * Writes an instance's bones' matrices from its pose: the rig's world matrices (in the instance
  * root's space) into `worldMatrices`, which each bone's `matrixWorld` is a view of
- * (`viewBoneMatrices`).
+ * (`viewBoneMatrices`), and counts the write (`matricesVersion`), so its skeletons write their
+ * skins' matrices when next drawn (the spawn's `useSkinMatrixUpdate`). Anything writing
+ * `worldMatrices` goes through it.
  * @internal
  */
 export const writeBoneMatrices = (data: AnimationData) => {
   computeRigWorldMatrices(data.rig.parents, data.pose, data.worldMatrices);
+  data.matricesVersion++;
 };
 
 /** A piece's matrix in the root's space, then in the world's */

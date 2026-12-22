@@ -48,6 +48,7 @@ const createInstance = (): AnimationData => {
     skinFrame: frameRoot,
     pose: rig.restTRS.slice(),
     worldMatrices,
+    matricesVersion: 0,
     morphWeights: new Float32Array(0),
     morphMeshes: [],
     pieces: [],

@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Animation, Performance
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md and _DONE_p386_upper-body-overlays.md (the graph to measure: `humanoidLocomotion`; p386 Phase 5 section 4's masked layer figures), _DONE_p382_skinned-import-and-pose-evaluator.md (E7 amended: the bones outside the scene graph, in the root's space; Phase 0's bench), p420_npc-simulation-tiers.md (animation per tier; vertex animation textures for `CROWD`), p389_animation-showcase-and-handbook.md (the handbook's performance figures), `src/_engine/features/animation/CLAUDE.md` (The frame, No allocation a frame, the two Measured), `src/_engine/features/lod/CLAUDE.md` (the screen size measure; LOD chains refuse skinned geometry; skinned meshes don't cross-fade), `src/_engine/features/instancing/CLAUDE.md` (`instanceStress`' `--build` pattern), `devTools/bench/animationBench.ts`, the `perf-auditor` agent
@@ -778,7 +778,7 @@ As built (section 3, 2026-12-22; D7 as amended at section 2's stop):
     figure (mean 0.647, 1.07 %), which `main` fails too: its baseline caught an odd frame.
   - The logs: `.cache/runs/p388-p2s3-*.log`.
 
-### Phase 3: The skeleton update (gated in at Phase 1's stop: 22 % on UAL, 49 % on MPFB)
+### Phase 3: The skeleton update (gated in at Phase 1's stop: 22 % on UAL, 49 % on MPFB) — done
 
 - `computeRigWorldMatrices` also writes `worldMatrix × inverseBind` straight into each skin's
   `boneMatrices`, and the instance's skeletons' `update` is replaced with a no-op (three's
@@ -789,6 +789,90 @@ As built (section 3, 2026-12-22; D7 as amended at section 2's stop):
 - Tests: `boneMatrices` equals three's `update()` within float precision.
 - **Checks:** `yarn test`, the bench, `yarn sbp`, `yarn verify:scenes --only animationShowcase`.
   Stop.
+
+As built (2026-12-22; the M2):
+
+- **Why three's update costs what it does** (`.cache/p388/skeletonUpdate.ab.test.ts`: the real
+  rigs' skins as the spawn makes them, 100 instances, 12 alternating rounds, Node; each rig has
+  one skin, MPFB's 7 primitives share it):
+
+  | ns a joint (µs a character) | three, the bones' views | three, plain arrays | `multiplyMatrices`' loop | unrolled 4×4 | affine |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | UAL (65) | 51.7 (3.36) | 42.7 (2.78) | 62.1 (4.03) | 31.7 (2.06) | 25.4 (1.65) |
+  | MPFB (164) | 56.5 (9.27) | 54.9 (9.01) | 61.8 (10.13) | 31.8 (5.22) | 25.8 (4.23) |
+
+  - **Grounding's guess was a small part:** the `Float32Array` views cost 3-21 % against plain
+    arrays. The cost is the product itself, about 50 ns a joint.
+  - The engine's own `multiplyMatrices` (a loop reading `a` 16 times a column) was the slowest of
+    all, and `computeRigWorldMatrices` used it for every bone.
+  - Every variant writes three's floats exactly (0 floats differ).
+- **The design differs from the plan's wording: the write is lazy, at the draw, not eager in
+  the evaluation.** Three's `Skinning.js` copies `boneMatrices` into `previousBoneMatrices`
+  (motion vectors, with a velocity MRT) right before it calls `update()`. With an eager write and
+  a no-op update, that copy would take this frame's matrices as the last frame's. So:
+  - each skeleton's `update` is replaced at the spawn (`AnimationSpawn.ts`' `useSkinMatrixUpdate`):
+    `computeSkinMatrices` from `worldMatrices` straight into `boneMatrices`, and the bone
+    texture's flag when it has one;
+  - it writes only when the instance's matrices changed since its last write:
+    `AnimationData.matricesVersion` (`@internal`), counted by `writeBoneMatrices`, which every
+    `worldMatrices` write now goes through (`AnimationStep.ts`' step called
+    `computeRigWorldMatrices` itself);
+  - three's contract stays whole: the previous copy, the once-a-frame guard, the bone texture, and
+    no write for a skeleton not drawn. **A held pose writes nothing**, which Phase 4's rates get
+    for free.
+- **The product:** `RigMatrices.ts`' `multiplyAffineMatrices` (unrolled, the bottom rows left out
+  and written as 0, 0, 0, 1), used by `computeSkinMatrices` and by `computeRigWorldMatrices`. A
+  left-out term is a product with an exact 0 or 1, so the floats are the general product's (a 0's
+  sign aside). `areMatricesAffine` checks a skin's inverse binds once per skin at the spawn; one
+  that isn't affine (glTF forbids it) keeps three's update, warned.
+- **Tests:**
+  - `AnimationSpawn.test.ts`: three's `update` floats exactly over three poses, a held pose not
+    written again, the motion vectors' copy keeping the last frame's, the bone texture flagged
+    only on a write, and the non-affine fallback with its warning.
+  - `RigMatrices.test.ts`: the affine product against the general one over 20 seeded pairs
+    (mirrored scales included), in place too; the bottom row; `areMatricesAffine`.
+  - `BoneLists.test.ts`' frame-by-frame A/B passes unchanged.
+- **The figures:**
+  - **The skin write in Node** (the same script, the engine's `computeSkinMatrices`): UAL 3.35 →
+    1.38 µs a character (2.4×), MPFB 9.58 → 3.49 (2.7×).
+  - **The evaluation in Node** (`.cache/p388/toolkitProductTime.ab.test.ts`: Phase 2's timing
+    script, both worlds with lists, `computeRigWorldMatrices` mocked to switch between the two
+    products per world in one process; a run in separate processes swung 15 %): UAL 28.0 → 25.1
+    µs a character (−10 %), MPFB 40.0 → 33.4 (−17 %).
+  - **The page bench** (`.cache/p388/p3PageBench.sh`: a bench build before, HEAD, and after,
+    passes before, after, after, before, `toolkit` at 100, three pages each, the medians;
+    `.cache/runs/p388-p3-bench.log`, `.cache/bench/p388-p3-*.json`):
+
+    | 100 characters | Skeletons µs a character | Anim µs a character | CPU frame ms | Render submit ms | GPU ms |
+    | --- | ---: | ---: | ---: | ---: | ---: |
+    | UAL before | 6.9, 6.5 | 28.8, 28.4 | 5.05, 4.91 | 2.02, 1.94 | 3.40, 3.39 |
+    | UAL after | 2.2, 2.2 | 28.8, 28.2 | 4.65, 4.55 | 1.62, 1.59 | 3.40, 3.39 |
+    | MPFB before | 18.9, 19.1 | 30.2, 29.8 | 9.61, 9.58 | 6.39, 6.42 | 5.16, 4.95 |
+    | MPFB after | 3.2, 3.2 | 25.6, 25.4 | 7.49, 7.41 | 4.77, 4.71 | 6.00, 5.99 |
+
+    - **The skeletons:** UAL 3.1× faster, MPFB 6×. In Chrome three's update was slower than in
+      Node, most of all on MPFB (19 µs against Node's 9.6).
+    - The animation bracket: MPFB −15 %, UAL within the page bench's noise (Node's −10 % is the
+      measure there).
+    - **The CPU frame:** UAL −0.4 ms, MPFB −2.15 ms (−22 %).
+    - **Not explained: MPFB's GPU panel reads 0.9 ms higher after, on all six pages; UAL's
+      doesn't move.** The skin matrices are the same floats, and the uploads are the same (three's
+      uniform buffer is written whole on every binding update). The likely cause is the M2
+      lowering its GPU clock now that the CPU frame is 2 ms shorter, but that wasn't checked.
+      Phase 4 section 3's re-measure looks at it (the GPU figure against a padded CPU frame).
+  - **D13's gate again:** the skeletons are now 8 % of the animation's time at 100 UAL (2.2 of
+    28.5 µs) and 13 % on MPFB (3.2 of 25.5), against 22 % and 49 % before.
+- **The bench scene's** comments on its skeleton wrapper say it now times the engine's update.
+- **Checks:**
+  - `yarn test`: 7,920 passed. Lint, `tsc` (both) and the docs ratchet are clean.
+  - `yarn sbp`: 64 budgets within. Animation's first download is 1.2 kB, unchanged. Against the
+    committed baseline: `AnimationEvaluate.js` +0.6 kB gzip (Phase 2's 0.38 and this phase's
+    product), `AnimationSpawn.js` +0.2, `AnimGraphRuntime.js` +0.7 (Phase 2's).
+  - `yarn verify:scenes --only animationShowcase`: 68 of 70 passed, every `MAIN_THREAD` run with
+    `main`'s character path hash. The failures: `player workerMsg` at Phase 2's figure (mean 0.647,
+    1.07 %, which `main` fails too), and `tentacle workerMsg` (0.43 %), which passed on two reruns
+    of the `workerMsg` configuration: the worker targets' flake Phase 2 section 1 found.
+  - The logs: `.cache/runs/p388-p3-*.log`.
 
 ### Phase 4: Update rates and the off-screen rule
 
@@ -830,6 +914,9 @@ As built (section 3, 2026-12-22; D7 as amended at section 2's stop):
   shouldn't be any), and a hit's notifies.
 - Re-measure `toolkit` with `crowd` and the preset against Phase 1 and Phases 2-3, then tune the
   preset's bands.
+- Phase 3's open question: MPFB's GPU panel read 0.9 ms higher with the shorter CPU frame (the
+  same skin matrices). Check whether the M2's GPU figure follows the CPU frame (the same case with
+  the CPU frame padded back to Phase 2's), before reading the rates' GPU figures.
 - **Checks:** the bench, screenshots or a recording of the dolly for review. Stop.
 
 ### Phase 5: Bone LOD and the MPFB human's distant level

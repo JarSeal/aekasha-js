@@ -83,6 +83,67 @@ export const multiplyMatrices = (
   }
 };
 
+// p388 Phase 3: the rig's and the skins' products. Unrolled, and with the bottom rows left out,
+// it's 2.0-2.2× three's `Matrix4.multiplyMatrices` and 2.4× `multiplyMatrices`' loop (Node, the
+// real rigs), and the same floats: a left-out term is a product with an exact 0 or 1.
+/**
+ * Writes `a` × `b` (each 16 floats at its offset) into `out` at `outOffset`, both affine: their
+ * bottom rows are (0, 0, 0, 1), which is read from neither and written into `out`. `out` may be
+ * `b` at the same offset (each column of `b` is read before that column of `out` is written),
+ * never `a` where they overlap.
+ * @internal
+ */
+export const multiplyAffineMatrices = (
+  a: ArrayLike<number>,
+  aOffset: number,
+  b: ArrayLike<number>,
+  bOffset: number,
+  out: Float32Array,
+  outOffset: number
+) => {
+  const a11 = a[aOffset];
+  const a21 = a[aOffset + 1];
+  const a31 = a[aOffset + 2];
+  const a12 = a[aOffset + 4];
+  const a22 = a[aOffset + 5];
+  const a32 = a[aOffset + 6];
+  const a13 = a[aOffset + 8];
+  const a23 = a[aOffset + 9];
+  const a33 = a[aOffset + 10];
+  for (let column = 0; column < 12; column += 4) {
+    const b0 = b[bOffset + column];
+    const b1 = b[bOffset + column + 1];
+    const b2 = b[bOffset + column + 2];
+    const o = outOffset + column;
+    out[o] = a11 * b0 + a12 * b1 + a13 * b2;
+    out[o + 1] = a21 * b0 + a22 * b1 + a23 * b2;
+    out[o + 2] = a31 * b0 + a32 * b1 + a33 * b2;
+    out[o + 3] = 0;
+  }
+  const b0 = b[bOffset + 12];
+  const b1 = b[bOffset + 13];
+  const b2 = b[bOffset + 14];
+  const o = outOffset + 12;
+  out[o] = a11 * b0 + a12 * b1 + a13 * b2 + a[aOffset + 12];
+  out[o + 1] = a21 * b0 + a22 * b1 + a23 * b2 + a[aOffset + 13];
+  out[o + 2] = a31 * b0 + a32 * b1 + a33 * b2 + a[aOffset + 14];
+  out[o + 3] = 1;
+};
+
+/**
+ * Whether every matrix of an array (16 floats each) is affine, its bottom row exactly (0, 0, 0,
+ * 1): what {@link multiplyAffineMatrices} takes. glTF requires it of a skin's inverse bind
+ * matrices.
+ * @internal
+ */
+export const areMatricesAffine = (matrices: ArrayLike<number>) => {
+  for (let m = 0; m < matrices.length; m += MATRIX_FLOATS) {
+    if (matrices[m + 3] !== 0 || matrices[m + 7] !== 0 || matrices[m + 11] !== 0) return false;
+    if (matrices[m + 15] !== 1) return false;
+  }
+  return true;
+};
+
 /**
  * Writes each node's world matrix (in its rig's space, the import root's) from its local TRS (10
  * floats a node, as a rig's `restTRS`) into `out` (16 floats a node). Parents come before their
@@ -99,18 +160,27 @@ export const computeRigWorldMatrices = (
     composeTRSMatrix(localTRS, i * TRS_FLOATS, out, i * MATRIX_FLOATS);
     const parent = parents[i];
     if (parent < 0) continue;
-    // In place: the parent's world matrix × this local one
-    multiplyMatrices(out, parent * MATRIX_FLOATS, out, i * MATRIX_FLOATS, out, i * MATRIX_FLOATS);
+    // In place: the parent's world matrix × this local one, both affine (a TRS, and products of
+    // them)
+    multiplyAffineMatrices(
+      out,
+      parent * MATRIX_FLOATS,
+      out,
+      i * MATRIX_FLOATS,
+      out,
+      i * MATRIX_FLOATS
+    );
   }
 };
 
 /**
  * Writes a skin's joint matrices, each joint's world matrix × its inverse bind matrix, into `out`
  * (16 floats a joint): what moves a skinned vertex from its geometry's space (a quantized one's
- * included) into the rig's.
+ * included) into the rig's. Three's `Skeleton.update` makes the same from the bones.
  * @internal
  * @param worldMatrices {@link computeRigWorldMatrices}' output
  * @param joints the skin's joints, indices into the rig
+ * @param inverseBindMatrices affine, as glTF requires ({@link areMatricesAffine})
  */
 export const computeSkinMatrices = (
   worldMatrices: ArrayLike<number>,
@@ -119,7 +189,7 @@ export const computeSkinMatrices = (
   out: Float32Array
 ) => {
   for (let j = 0; j < joints.length; j++) {
-    multiplyMatrices(
+    multiplyAffineMatrices(
       worldMatrices,
       joints[j] * MATRIX_FLOATS,
       inverseBindMatrices,

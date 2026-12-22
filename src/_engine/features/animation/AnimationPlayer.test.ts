@@ -188,6 +188,7 @@ const createInstance = () => {
     skinFrame: root,
     pose: rig.restTRS.slice(),
     worldMatrices: new Float32Array(48),
+    matricesVersion: 0,
     morphWeights: rig.restWeights.slice(),
     morphMeshes: [{ node: 2, mesh: body }],
     pieces: [],

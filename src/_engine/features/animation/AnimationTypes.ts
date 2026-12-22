@@ -124,6 +124,12 @@ export type AnimationData = {
    * skinned meshes bind in that space, so the root's own transform places them) and the pieces'
    * poses are made from. A bone's world matrix is the root's world matrix × this. */
   readonly worldMatrices: Float32Array;
+  /**
+   * How many times `worldMatrices` was written (`writeBoneMatrices`): a skeleton's update writes
+   * its skin's matrices only when it's moved on since its last.
+   * @internal
+   */
+  matricesVersion: number;
   /** The morph target weights from the clips, in the rig's `restWeights` layout: each skinned
    * mesh with morph targets shows its node's as its `morphTargetInfluences`. */
   readonly morphWeights: Float32Array;

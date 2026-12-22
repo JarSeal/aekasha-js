@@ -29,12 +29,7 @@ import { ANIMATION_COUNT, animationFrameCounts } from './AnimationStats';
 import type { AnimationInstances } from './AnimationSystem';
 import type { AnimationData, AnimationPiece, AnimationStepHistory } from './AnimationTypes';
 import { blendPoses } from './PoseBlend';
-import {
-  composeTRSMatrix,
-  computeRigWorldMatrices,
-  decomposeRigidMatrix,
-  multiplyMatrices,
-} from './RigMatrices';
+import { composeTRSMatrix, decomposeRigidMatrix, multiplyMatrices } from './RigMatrices';
 
 const MATRIX_FLOATS = 16;
 const POSE_FLOATS = 7;
@@ -261,7 +256,7 @@ export const evaluateAnimationStep = (
     if (isMoving) advancePlaybacks(instance, entityIds[i], isListening, isNotifying);
     samplePose(instance);
     recordStep(instance, instance.stepHistory!, stamp);
-    computeRigWorldMatrices(instance.rig.parents, instance.pose, instance.worldMatrices);
+    writeBoneMatrices(instance);
     instance.rootStepPose.set(rootPose);
     driveBodies(instance);
     player.dirty = false;
