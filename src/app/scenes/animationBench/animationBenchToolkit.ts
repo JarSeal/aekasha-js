@@ -97,14 +97,22 @@ const timeSkeletons = (skeletons: Set<THREE.Skeleton>, sum: Float64Array) => {
   }
 };
 
-/** Makes the sun cast over the characters' area (`size`: half its side, m). At the scene's enter:
- * the load creates its lights after the scene code. */
-export const castSun = (world: ECSWorld, sunId: number | undefined, size: number) => {
+/** The sun's shadow: its map's side (px) and the most its area reaches from the origin (m), about
+ * what a game's sun covers around its player (p388 Phase 1 section 3: a 2048² map over the whole
+ * 60 m crowd cost 21 ms of GPU alone, whatever the characters) */
+const SUN_SHADOW_MAP = 1024;
+const SUN_SHADOW_REACH = 30;
+
+/** Makes the sun cast over the characters' area (`size`: half its side, m, at most
+ * `SUN_SHADOW_REACH`: a crowd's far ones cast none). At the scene's enter: the load creates its
+ * lights after the scene code. */
+export const castSun = (world: ECSWorld, sunId: number | undefined, reach: number) => {
   const sun = sunId === undefined ? undefined : world.getComponent(sunId, ComponentType.OBJECT3D);
   const light = sun?.value as THREE.DirectionalLight | undefined;
   if (!light?.isDirectionalLight) throw new Error(`Animation bench: no sun '${SUN_APP_ID}'.`);
+  const size = Math.min(reach, SUN_SHADOW_REACH);
   light.castShadow = true;
-  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.mapSize.set(SUN_SHADOW_MAP, SUN_SHADOW_MAP);
   const camera = light.shadow.camera;
   camera.left = camera.bottom = -size;
   camera.right = camera.top = size;

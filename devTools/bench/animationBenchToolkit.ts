@@ -229,6 +229,43 @@ export const splitCpuProfile = (profile: CpuProfile, frames: number): CostSplit 
   return split;
 };
 
+/** A function's self time in the animation (`listAnimationFunctions`): `module#function`, its
+ * category and its ms a frame */
+export type AnimationFunctionCost = { name: string; category: CostCategory; ms: number };
+
+/**
+ * The animation's functions by self time (ms a frame, the most first, `top` of them): the frames
+ * of the animation's categories (`ANIMATION_CATEGORIES`) by their module and function (a library's
+ * frame under the animation as `animationLibraries`, by its own name). What a category holds.
+ */
+export const listAnimationFunctions = (
+  profile: CpuProfile,
+  frames: number,
+  top = 15
+): AnimationFunctionCost[] => {
+  const samples = profile.samples ?? [];
+  const deltas = profile.timeDeltas ?? [];
+  if (!samples.length || frames <= 0) return [];
+  const categories = categorizeNodes(profile);
+  const nodes = new Map(profile.nodes.map((node) => [node.id, node]));
+  const meanDelta = (profile.endTime - profile.startTime) / samples.length;
+  const costs = new Map<string, AnimationFunctionCost>();
+  for (let k = 0; k < samples.length; k++) {
+    const category = categories.get(samples[k]) ?? 'rest';
+    if (!ANIMATION_CATEGORIES.includes(category)) continue;
+    const { url, functionName } = nodes.get(samples[k])!.callFrame;
+    const module = /\/([^/?]+)\.(?:ts|js)(?:\?|$)/.exec(url)?.[1] ?? '(native)';
+    const name = `${module}#${functionName || '(anonymous)'}`;
+    const cost = costs.get(name) ?? { name, category, ms: 0 };
+    cost.ms += (k + 1 < deltas.length ? deltas[k + 1] : meanDelta) / 1000;
+    costs.set(name, cost);
+  }
+  return [...costs.values()]
+    .map((cost) => ({ ...cost, ms: cost.ms / frames }))
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, top);
+};
+
 /** The animation's own categories summed (ms a frame) */
 export const sumAnimationCategories = (split: CostSplit) =>
   ANIMATION_CATEGORIES.reduce((sum, c) => sum + split[c], 0);

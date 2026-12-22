@@ -80,6 +80,7 @@ import {
 import {
   type CpuProfile,
   formatSplitTable,
+  listAnimationFunctions,
   formatToolkitTable,
   isSplitCovering,
   splitCpuProfile,
@@ -147,6 +148,7 @@ const profileAsync = async (page: Page, frames: number) => {
   await cdp.detach();
   return {
     split: splitCpuProfile(profile as CpuProfile, summary.frames),
+    functions: listAnimationFunctions(profile as CpuProfile, summary.frames),
     bracketMs: summary.figures.animMs.mean,
   };
 };
@@ -271,6 +273,7 @@ const runOnceAsync = async (
   const skip = Math.ceil(1000 / PANEL_SAMPLE_MS);
   return {
     profile: profiled?.split ?? null,
+    profileFunctions: profiled?.functions ?? [],
     profileBracketMs: profiled?.bracketMs ?? NaN,
     summary,
     seconds,
@@ -331,6 +334,11 @@ const runCaseAsync = async (
             `    ${isCovering ? DIM : YELLOW}the profile's animation ${profiled.toFixed(3)} ms a frame against its window's bracket ` +
               `${r.profileBracketMs.toFixed(3)} ms${isCovering ? '' : ' (over 10 % apart)'}${RESET}`
           );
+          const perCharacter = (ms: number) => ((ms * 1000) / c.count).toFixed(2);
+          const functions = r.profileFunctions
+            .map((fn) => `${fn.name} ${perCharacter(fn.ms)}`)
+            .join(', ');
+          out(`    ${DIM}its functions (µs a character): ${functions}${RESET}`);
         }
         if (c.path === 'engine' || c.path === 'graph' || isToolkit) {
           const sites = r.engineAllocationSites.map((a) => `${a.site} ${a.bytes} B`).join(', ');

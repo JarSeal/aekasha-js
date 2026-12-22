@@ -10,6 +10,7 @@ import {
   formatSplitTable,
   formatToolkitTable,
   isSplitCovering,
+  listAnimationFunctions,
   splitCpuProfile,
   sumAnimationCategories,
 } from './animationBenchToolkit';
@@ -112,6 +113,19 @@ describe('splitCpuProfile', () => {
     expect(sumAnimationCategories(split)).toBeCloseTo(0.35);
   });
 
+  it("lists the animation's functions by self time, a library's under it by its own name", () => {
+    const functions = listAnimationFunctions(profile, 2);
+    expect(functions.map((fn) => fn.name)).toEqual([
+      'PoseBlend#accumulateClip',
+      'AnimGraphRuntime#evaluate',
+      'chunk-ABC#multiplyMatrices',
+    ]);
+    expect(functions[0]).toMatchObject({ category: 'sampling' });
+    expect(functions[0].ms).toBeCloseTo((0.1 + 0.2) / 2);
+    expect(functions[2]).toMatchObject({ category: 'animationLibraries' });
+    expect(listAnimationFunctions(profile, 2, 1)).toHaveLength(1);
+  });
+
   it('is empty without samples or frames', () => {
     expect(splitCpuProfile({ ...profile, samples: [] }, 2)).toEqual(createCostSplit());
     expect(splitCpuProfile(profile, 0)).toEqual(createCostSplit());
@@ -155,6 +169,7 @@ const run = (count: number, animMs: number, skeletonMs: number, profile: CostSpl
     panelGpuMs: 6,
     profile,
     profileBracketMs: animMs,
+    profileFunctions: [],
   }) satisfies AnimationBenchRun;
 
 const splitOf = (values: Partial<CostSplit>) => ({ ...createCostSplit(), ...values });

@@ -1,4 +1,4 @@
-Status: in progress | refined and approved 2026-12-21, Phase 1 started
+Status: in progress | Phase 1 implemented
 Category: Animation, Performance
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md and _DONE_p386_upper-body-overlays.md (the graph to measure: `humanoidLocomotion`; p386 Phase 5 section 4's masked layer figures), _DONE_p382_skinned-import-and-pose-evaluator.md (E7 amended: the bones outside the scene graph, in the root's space; Phase 0's bench), p420_npc-simulation-tiers.md (animation per tier; vertex animation textures for `CROWD`), p389_animation-showcase-and-handbook.md (the handbook's performance figures), `src/_engine/features/animation/CLAUDE.md` (The frame, No allocation a frame, the two Measured), `src/_engine/features/lod/CLAUDE.md` (the screen size measure; LOD chains refuse skinned geometry; skinned meshes don't cross-fade), `src/_engine/features/instancing/CLAUDE.md` (`instanceStress`' `--build` pattern), `devTools/bench/animationBench.ts`, the `perf-auditor` agent
@@ -111,8 +111,9 @@ scene `animationBench` (`src/app/scenes/animationBench/`, about 1,900 lines over
   included (three r187, `Renderer.js`). It's a cheap way to stamp which skinned meshes were drawn.
 - `AnimationStats` counts the instances posed, left idle and stepped, and times the frame's
   evaluation, while the profiler holds it.
-- **Blender MCP didn't connect in the session that wrote this** (`CONNECTION_CLOSED`). Phase 4's
-  skinned levels, if they're built, need it working (`yarn setupBlenderMcp`).
+- **Blender MCP didn't connect in the session that wrote this** (`CONNECTION_CLOSED`). Phase 5's
+  distant level is built by script in a background Blender (`buildMpfbHuman.py`, as the human
+  is), so it doesn't need it.
 
 ## Decisions
 
@@ -181,12 +182,15 @@ scene `animationBench` (`src/app/scenes/animationBench/`, about 1,900 lines over
   - Between evaluations nothing is written, and the skin follows its root (see Grounding: the bones are in the
     root's space).
   - Interpolating would cost the resolve and the bone write, about half of what a skipped frame
-    saves. Phase 3 looks at it moving (the bench's view mode, frame by frame). If a quarter rate
+    saves. Phase 4 looks at it moving (the bench's view mode, frame by frame). If a quarter rate
     shows, it uses a lower rate band rather than interpolation; interpolation is a follow-up only if
     that isn't enough.
   - Notifies and events still come once each, over the summed span, at most N-1 frames late. They
     are presentation (the `FRAME` domain), so nothing in the simulation moves.
-- **D10. Off screen, the graph advances without a pose.** It still runs the Facts, timers, values,
+- **D10. Off screen, the graph advances without a pose.** (Amended at Phase 1's stop, the user's
+  call: the graph's logic is about 8 of a UAL character's 23 µs, so the preset's off-screen rate
+  is 4: the advance below every 4th frame, the time summed, its notifies and actions at most 3
+  frames late. An app can set 1.) It still runs the Facts, timers, values,
   layer weights, phases, rows, actions, notifies and events: the cheap part, and what a sound or a
   game listens for. It skips sampling, the combine, the modifiers and the bone write. Its switches'
   history is cleared (as for a layer at weight 0), so the first frame back on screen samples fresh
@@ -209,11 +213,13 @@ scene `animationBench` (`src/app/scenes/animationBench/`, about 1,900 lines over
     def | 'NONE' | null, world?)`, where null means the global one and `'NONE'` means always full
     (a player's character). A character asset can name one too (`animation.lod`).
   - All of it is additive: an engine minor (p380 D12).
-- **D13. Gates on Phase 1's figures**, decided at its stop:
-  - **Skinned mesh levels (Phase 4 section 3):** built if the GPU frame at 100 `ualMannequin`s or
+- **D13. Gates on Phase 1's figures**, decided at its stop (the verdicts: Phase 1 section 3's
+  As built; the skeleton write is in, as Phase 3, and the MPFB human's distant level is in, as
+  Phase 5 sections 3-4, for its draws rather than its GPU):
+  - **Skinned mesh levels (now Phase 5 sections 3-4):** built if the GPU frame at 100 `ualMannequin`s or
     50 `mpfbHuman`s with a shadow-casting sun is over 8 ms on the M2, with skinning its main cost.
     Otherwise they're written up as a follow-up with the figures.
-  - **The direct skeleton write (Phase 5):** built if `skeleton.update` is over 15 % of the
+  - **The direct skeleton write (now Phase 3):** built if `skeleton.update` is over 15 % of the
     animation's CPU time at 100 characters.
   - Each gate's verdict and figures are written into the plan.
 - **D14. The worker spike is a phase of its own** (Phase 6, the user's choice), after the rates
@@ -224,7 +230,7 @@ scene `animationBench` (`src/app/scenes/animationBench/`, about 1,900 lines over
   there. **Verdict:** a plan is worth writing if, at 200 UAL characters after the rates, the main
   thread saves at least 2 ms on the M2, with one frame of latency accepted. Spike code isn't
   shipped (a bench path, like `eval-direct`).
-- **D15. No Hub example** (the user's choice). The bench's view mode (Phase 3 section 3: a camera
+- **D15. No Hub example** (the user's choice). The bench's view mode (Phase 4 section 3: a camera
   dolly through the crowd, each character tinted by its rate and LOD level) is the visual check.
   The Hub's Animation page gets a Performance section. p389's showcase may add a crowd row.
 - **D16. Per-frame rules:**
@@ -249,7 +255,7 @@ to shipping animation code, the checks are `yarn test`, the bench's figures befo
 on the Mac were recorded on 2026-12-18. If they're older than `main`'s head, they're recorded
 again on `main` (`--update`) before the branch's first run.
 
-### Phase 1: The bench and its first figures
+### Phase 1: The bench and its first figures — done
 
 **Section 1: the `toolkit` path, models and the split.**
 
@@ -430,9 +436,146 @@ As built (section 2, 2026-12-21):
 - **Checks:** the run's log (`.cache/bench/progress.log`). Stop for review: the figures decide
   the rest.
 
-### Phase 2: Sampling only what's used
+As built (section 3, 2026-12-22; the MacBook Air M2, Chrome, WebGPU):
 
-**Section 1: the bone list in the binding, and rest tracks.**
+- **The runs:**
+  - Six parts on the bench build, three runs each, the median.
+  - The split on the dev server, three runs.
+  - The logs are in `.cache/runs/p388-s3-*.log`, and the results in
+    `.cache/bench/p388-s3-*.json`. Both are gitignored and per machine.
+  - The shadow, before the matrix (the user's call at Section 2's stop): the sun's map is 1024²
+    over the characters' reach, at most 30 m (`SUN_SHADOW_MAP`, `SUN_SHADOW_REACH`). The 2048²
+    over the crowd's 60 m cost 21 ms of GPU alone.
+- **The toolkit graph, the probe's bracket (the engine's animation system, bones written), µs a
+  character a frame, and three's skeleton updates apart:**
+
+  | Model (bones, draws a character) | 10 | 50 | 100 | 200 | Skeletons at 100 | CPU frame at 100 | Render submit at 100 | GPU at 100 |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | Ækasha mannequin (65, 1) | 38.5 | 46.6 | 34.0 | 24.2 | 6.8 µs | 4.97 ms | 1.47 ms | 1.55 ms |
+  | UAL mannequin (65, 2) | 38.5 | 43.9 | 29.7 | | 6.4 µs | 5.04 ms | 1.91 ms | 3.39 ms |
+  | MPFB human (164, 7) | 61.5 | 47.7 | 39.1 | | 19.0 µs | 10.59 ms | 6.48 ms | 5.28 ms |
+
+  - **With the shadow at 100:** Ækasha 31.5 µs, UAL 28.0, MPFB 41.3. The skeletons cost 6.4, 6.2
+    and 25.9 µs.
+    - The CPU frame is 5.16, 5.65 and 16.35 ms.
+    - The render submit is 1.90, 2.74 and 12.02 ms.
+    - The GPU is 6.40, 9.09 and 13.88 ms. At 10 it was 5.45, 6.22 and 6.50: the sun's own cost
+      is about 4.5 ms, whatever the characters.
+  - **At 200 Ækasha mannequins:** 24.2 µs, skeletons 6.7, CPU frame 7.40 ms, GPU 1.94 ms
+    (8.02 ms and 6.63 ms with the shadow).
+  - **The cost a character falls with the count on the M2** (UAL 38.5 → 43.9 → 29.7; 88-97 µs at
+    10 with the shadow). At a light load macOS keeps the page on lower clocks or the efficiency
+    cores, so a small count's figure is inflated. **Compare at 100 or more.**
+  - The windows of one case differ too: the profiled window, the third, read 22.9 µs for UAL
+    where the first read 29.7 on the same build. So an A/B is the same window of the same case,
+    run back to back (Phases 2-5's re-measures).
+- **On bodies** (`characters`, UAL, 100):
+  - 28.8 µs a character on either worker target, skeletons 6.6-6.9.
+  - CPU frame 5.84 ms (main) and 5.70 (worker): the same as without bodies.
+  - The fact source is 0.4-0.8 µs a character.
+  - Physics on the main thread is 0.70-0.77 ms a frame on `MAIN_THREAD`, and 0.84-0.91 ms on
+    `WORKER_THREAD`, whose messages, snapshot and characters' async casts cost the main thread
+    more than `MAIN_THREAD`'s whole step. That's p428's question, noted there in Phase 7.
+- **The reference** (`engine` and `graph` on `full` at 100, the build): 15.2 and 20.1 µs a
+  character. The PC's were 10.3 and 14.4 (its dev server), so the M2 is about 1.4-1.5× slower on
+  the same workloads.
+- **Where the time goes** (the profile, dev server, 100, µs a character; the categories add up to
+  the bracket within 2 %):
+
+  | Model | Facts | Graph | Sampling | Combine | Modifiers | Bone write | three.js from animation | Total |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | Ækasha | 0 | 10.0 | 4.8 | 4.9 | 1.8 | 0.9 | 0.4 | 22.9 |
+  | UAL | 0 | 10.3 | 4.7 | 4.9 | 1.8 | 0.9 | 0.4 | 23.0 |
+  | MPFB | 0 | 17.5 | 8.7 | 13.0 | 2.4 | 2.2 | 0.5 | 44.4 |
+  | UAL, bodies | 0.4-0.5 | 10.5 | 4.5 | 5.0 | 2.2 | 1.0 | 0.5 | 24.3-24.6 |
+  | MPFB, bodies | 0.7-0.8 | 17.5-18.0 | 9.3 | 13.3 | 2.8-2.9 | 2.7-2.8 | 0.8 | 47.3-48.0 |
+
+  The categories blur where V8 inlines: `evaluateAnimation`'s own time grows with the bones (2.7
+  µs on UAL, 7.0 on MPFB), so it holds the inlined bone write, and "Bone write" reads low. **The
+  functions** (`--profile`'s list, µs a character, the median run):
+
+  - **UAL:**
+    - `advanceLayer` 4.5, `accumulateClip` 3.2, `evaluateAnimation` 2.8, `runProgram` (the
+      conditions) 2.3, `resolvePose` 1.9;
+    - `writeMeshRotations` 1.8, `addPositionRate` 1.1, `blendLayerPose` 1.0, `composeTRSMatrix`
+      0.9;
+    - then under 0.6 each.
+  - **MPFB:**
+    - `evaluateAnimation` 7.0, `resolvePose` 5.7, `accumulateClip` 5.3, `writeMeshRotations`
+      5.3, `advanceLayer` 4.9;
+    - `blendLayerPose` 3.3, `runProgram` 3.1, `composeTRSMatrix` 2.6, `blendTranslationsAndScales`
+      1.6;
+    - then about 1 each.
+
+  So per character, the graph's logic (rows, conditions, phases, sync: `advanceLayer`,
+  `runProgram`, `addPositionRate`) is about 8 µs whatever the rig, and the rest scales with the
+  bones: on MPFB the resolve, the mesh-space combine and the matrices are three quarters of it.
+- **The draws:** a character is 1 draw (Ækasha), 2 (UAL) or 7 (MPFB), twice with the shadow (702
+  and 1,397 at 100 MPFB). The render submit costs about 9 µs a draw on the M2 (MPFB 6.48 ms /
+  702, UAL 1.91 / 202). **For MPFB that is the largest cost a character pays:** 65 µs of submit
+  (120 with the shadow) against 39 µs of animation and 19 of skeletons.
+- **The gates (D13):**
+  - **Phase 5, the direct skeleton write: in.** `skeleton.update` is 22 % of the animation's
+    time at 100 UAL (6.4 of 29.7 µs) and 49 % on MPFB (19.0 of 39.1), over the 15 % bar.
+  - **Phase 4 section 3, skinned mesh levels: the GPU bar is met but not its reason.** At 100
+    UAL with the shadow the GPU is 9.09 ms (over 8); at 50 MPFB, 9.59. But the sun's own 4.5 ms
+    is most of it. The characters' part is about 32 µs of GPU a UAL character and 82 an MPFB
+    one, with the shadow (23 and 40 without).
+    - The case for levels is the MPFB's CPU submit: 7 draws a character at about 9 µs each. A
+      distant level with its 7 primitives in 1 would take about 55 µs a character off the
+      submit and a sixth of its draws.
+    - Built in Blender, the MCP needs fixing first (it didn't connect at the plan's start). The
+      user decides at this stop.
+- **The target holds:** 100 UAL on screen cost 3.0 + 0.64 ms (animation and skeletons), so 2 ms
+  in a crowd of 10 near and the rest spread out needs the rates, the off-screen rule and the
+  skeleton write together.
+- **D10's "the cheap part" isn't:** the graph's logic is about 8 of UAL's 23 µs (a third), and an
+  off-screen character still pays it every frame at the off-screen rate 1. So the proposal is an
+  off-screen rate of 4 by default in the preset (the logic, notifies and actions every 4th
+  frame, the advance summed). That's D10's amendment if the user agrees.
+- **The allocations** (Sections 1-2, the dev server): 2.5 KB a frame at 100 on `toolkit`, mostly
+  the bench's driver (boxed doubles into `setAnimationFact`). The engine's own part is
+  `applyFootLock` (a likely cause: the frame's `dt` passed as an argument to `updateFootLock`,
+  boxed where V8 doesn't inline), and on bodies the fact source and `writePresentation`.
+- **The proposed order** (the user decides at this stop):
+  1. **Phase 2 section 1, the allocations** (new): the sites above, found and fixed with the
+     bench's heap sampling. That's no allocation a frame, the rule the graph already keeps.
+  2. **Phase 2 as written** (bone lists, rest tracks). On MPFB the resolve, the combine and the
+     accumulation (about 27 of 44 µs) all walk every bone.
+  3. **Phase 5 before Phase 3** (moved up): the skeleton write is a fixed share at every rate (a
+     held character's skeleton is still updated when drawn), and Phase 3's re-measure then shows
+     the rates on top of it.
+  4. **Phase 3** (rates and the off-screen rule, with D10's amendment).
+  5. **Phase 4** (bone LOD; section 3, skinned levels, if the user puts them in).
+  6. **Phase 6** (the worker spike) and **Phase 7** as written.
+
+  The user's calls at this stop (2026-12-22): this order, the MPFB human's distant level in, and
+  D10's off-screen rate 4. The phases below are renumbered to it: Phase 2 (allocations, bone
+  lists), Phase 3 (the skeleton write), Phase 4 (rates), Phase 5 (bone LOD and the distant level),
+  Phase 6 (the worker spike), Phase 7 (Hub).
+
+### Phase 2: No allocation, and sampling only what's used
+
+**Section 1: the per-frame allocations** (added at Phase 1's stop).
+
+- The engine's sites Phase 1 found, on the dev server's heap sampling (`toolkit` and
+  `characters`, 100):
+  - `applyFootLock` (`FootModifiers.ts`; the frame's `dt` passed into `updateFootLock` as an
+    argument is the likely cause);
+  - `writeLegTarget` (`PoseModifiers.ts`) and `updateTilt` (`RootTilt.ts`);
+  - `presentSimulatedInstances` (`AnimationStep.ts`) and `animationSystem`;
+  - on bodies, `writeCharacterFacts`, `readStopDistance` and `angleToFacing` (`CharacterFacts.ts`),
+    and `writePresentation` (`AnimationEvaluate.ts`).
+- Each fixed the way `animation/CLAUDE.md`'s "No allocation a frame" says: doubles through typed
+  arrays, never as a call's argument or result where V8 may not inline it.
+- Confirmed with the sampler in Node too (`--no-turbo-inlining`, the CLAUDE.md's method) where the
+  bench can't tell a site apart.
+- **Checks:** `yarn test`, the bench's engine allocation figure (under 1 B a character a frame on
+  both paths, the graph's bar), `yarn sbp`, `yarn verify:scenes --only animationShowcase`. Stop.
+
+
+
+**Section 2: the bone list in the binding, and rest tracks.**
 
 - First, a count: per rig and clip set, the tracks D7 would drop and each mask's bone list size.
   It's printed by a small `devTools/animation/` script (kept if it's useful, else in `.cache`).
@@ -443,7 +586,7 @@ As built (section 2, 2026-12-21):
     against the full one on the bones it keeps.
 - **Checks:** `yarn test`. Stop.
 
-**Section 2: the layers' lists in the runtime.**
+**Section 3: the layers' lists in the runtime.**
 
 - The attach makes each layer's list (D6). `sampleLayer`, `sampleRebasedLayer`, the
   inertialization and `blendLayerPose` use it, and an additive layer's references are sampled on
@@ -454,7 +597,19 @@ As built (section 2, 2026-12-21):
 - **Checks:** `yarn test`, the bench, `yarn sbp`, `yarn verify:scenes --only animationShowcase`.
   Stop.
 
-### Phase 3: Update rates and the off-screen rule
+### Phase 3: The skeleton update (gated in at Phase 1's stop: 22 % on UAL, 49 % on MPFB)
+
+- `computeRigWorldMatrices` also writes `worldMatrix × inverseBind` straight into each skin's
+  `boneMatrices`, and the instance's skeletons' `update` is replaced with a no-op (three's
+  `Skinning.js` still flags the buffer). The `previousBoneMatrices` copy (motion vectors) stays
+  three's.
+- First, why three's update costs 6.4 µs a UAL skeleton (65 bones, about 100 ns a bone): a Node
+  measure of `Skeleton.update` on `Float32Array` views against plain arrays (Grounding's guess).
+- Tests: `boneMatrices` equals three's `update()` within float precision.
+- **Checks:** `yarn test`, the bench, `yarn sbp`, `yarn verify:scenes --only animationShowcase`.
+  Stop.
+
+### Phase 4: Update rates and the off-screen rule
 
 **Section 1: the def, the API and the significance.**
 
@@ -492,11 +647,11 @@ As built (section 2, 2026-12-21):
   clock, each character tinted by its level and rate. It's debug, the bench's own.
 - Look at it on the M2: a quarter rate at its distance, the pop coming back on screen (there
   shouldn't be any), and a hit's notifies.
-- Re-measure `toolkit` with `crowd` and the preset against Phase 1, then tune the preset's
-  bands.
+- Re-measure `toolkit` with `crowd` and the preset against Phase 1 and Phases 2-3, then tune the
+  preset's bands.
 - **Checks:** the bench, screenshots or a recording of the dolly for review. Stop.
 
-### Phase 4: Bone LOD (and skinned mesh levels, if gated in)
+### Phase 5: Bone LOD and the MPFB human's distant level
 
 **Section 1: bone LOD.**
 
@@ -512,21 +667,32 @@ As built (section 2, 2026-12-21):
   visible hold.
 - **Checks:** screenshots. Stop.
 
-**Section 3 (only if D13 gates it in): skinned mesh levels.**
+**Section 3: the MPFB human's distant level** (in at Phase 1's stop, the user's call: its 7
+draws a character cost the render submit 65 µs, 120 with the shadow, against its 39 µs of
+animation).
 
-- Levels authored in Blender on the same skeleton (through the MCP), named so the import pairs
-  them. The import keeps them as level geometries of the skinned primitive, with a skinned bounding
-  sphere per level.
-- The LOD apply swaps a `SkinnedMesh`'s geometry without a fade, its skeleton and bind kept.
-- Its own sections are written at Phase 1's stop if it's in.
+- `buildMpfbHuman.py` gains the level, in a background Blender as the human itself is (no MCP):
+  - the mesh decimated to about 6k triangles (to be tuned by the look);
+  - its 7 materials baked into one atlas texture, one material and one primitive;
+  - the same skin (the joints and their order), so its skin indices are the base's;
+  - exported in the same GLB as a second skinned mesh, named `<mesh>__lod1`.
+- `yarn assets --only mpfbHuman`, with the import's download budget raised by the level and its
+  atlas, stated in the commit.
+- **Checks:** the GLB's level in `yarn verify:blender`'s way (Node reads it as the import does),
+  the asset's sizes. Stop.
 
-### Phase 5: The skeleton update (only if D13 gates it in)
+**Section 4: the import and the swap.**
 
-- `computeRigWorldMatrices` also writes `worldMatrix × inverseBind` straight into each skin's
-  `boneMatrices`, and the instance's skeletons' `update` is replaced with a no-op (three's
-  `Skinning.js` still flags the buffer). The `previousBoneMatrices` copy (motion vectors) stays
-  three's.
-- Tests: `boneMatrices` equals three's `update()` within float precision.
+- The extraction pairs a skinned `__lod<n>` primitive with the base on the same skin. The spawn
+  makes no mesh of it, but registers it as the base's level, with its skinned bounding sphere
+  (`getSkinnedBoundingSphere` per level).
+- The LOD apply swaps a `SkinnedMesh`'s geometry and material without a fade (LOD chains already
+  skip skinned meshes' fades), its skeleton and bind kept.
+- The level reaches an app as a `LodDef` on the base: `setMeshLod`, or the spawn's `lod`, with a
+  level material (the atlas's).
+- Tests: the pairing, the swap keeping the skeleton, the bounds per level, and the refusals (a
+  level on another skin, or of another bone count).
+- The bench: `mpfb` with the level forced, the draws and the render submit against Phase 1's.
 - **Checks:** `yarn test`, the bench, `yarn sbp`, `yarn verify:scenes --only animationShowcase`.
   Stop.
 

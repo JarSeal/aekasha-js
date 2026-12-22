@@ -6,7 +6,7 @@
  * `animationBenchToolkit.ts`').
  * No browser, no file system: `animationBenchTables.test.ts` covers them.
  */
-import type { CostSplit } from './animationBenchToolkit';
+import type { AnimationFunctionCost, CostSplit } from './animationBenchToolkit';
 
 /** The scene's paths (`?animBenchPath=`) */
 export type AnimationBenchPath =
@@ -456,6 +456,8 @@ export type AnimationBenchRun = {
   profile: CostSplit | null;
   /** ...and that window's bracket (`animMs`' mean), NaN without */
   profileBracketMs: number;
+  /** ...and the animation's functions by self time (`listAnimationFunctions`), [] without */
+  profileFunctions: AnimationFunctionCost[];
 };
 
 /** A case's runs, or why it has none */

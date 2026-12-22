@@ -84,6 +84,7 @@ const run = (
   panelGpuMs: 4,
   profile: null,
   profileBracketMs: NaN,
+  profileFunctions: [],
 });
 
 const result = (
