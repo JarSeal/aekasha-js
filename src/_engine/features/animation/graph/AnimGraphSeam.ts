@@ -9,6 +9,7 @@ import type {
   AnimationMount,
   ClipPlayback,
 } from '../AnimationTypes';
+import type { BoneList } from '../ClipBinding';
 import type { CompiledAnimGraph, CompiledAnimLayer } from './AnimGraphCompile';
 import type { CharacterObject } from '../../character/CharacterTypes';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
@@ -189,6 +190,10 @@ export type AnimLayerInstance = {
   readonly inertia: InertializationState;
   /** The pose a `FROZEN` switch holds, null for a layer without a `FROZEN` row. */
   readonly frozen: Float32Array | null;
+  /** The bones it samples, resolves, inertializes and combines (`BoneLists.ts`: its mask's that
+   * the instance animates, in `MESH` with their ancestors; the base's every bone a clip tracks or a
+   * list holds), null for every bone. Made at the attach and at a clip set's swap. */
+  bones: BoneList | null;
 };
 
 /**

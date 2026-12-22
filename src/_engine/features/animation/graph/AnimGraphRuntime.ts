@@ -35,7 +35,9 @@
 // `syncNumbers[DT]`, a phase in `syncNumbers[PHASE]`, a clip's span in `clipSpan`): V8 boxes a
 // double argument or result of a call it doesn't inline, an allocation the bench's sampling sees.
 // The debugger's force (`forceState`, p384 G21) enters an AnimState as a row does, a held layer's
-// rows not run. Over 800 lines: the machine, the frame, the clip set swap and the force share the
+// rows not run. Each layer samples, resolves, inertializes and combines its bone list alone
+// (`BoneLists.ts`, p388 D6, D7: its mask's bones the instance animates; the base's every bone a
+// clip tracks), each playback's clip filtered to it. Over 800 lines: the machine, the frame, the clip set swap and the force share the
 // module's switches and scratch (`enterState`, `requestSwitch`, `switchSeconds`), which a split
 // would export across a cycle.
 import { NOTIFY_SPAN } from '../AnimationNotifies';
@@ -97,6 +99,7 @@ import {
 } from './AnimGraphSeam';
 import { writeBlend1DWeights, writeBlend2DWeights } from './BlendSpace';
 import { getBoneMaskWeights } from './BoneMask';
+import { updateBoneLists } from './BoneLists';
 import {
   bindRootCharacter,
   CHARACTER_FACT_NUMBER,
@@ -151,6 +154,7 @@ import {
 } from './DistanceMatch';
 import { advancePhaseMatches, startPhaseMatch } from './PhaseMatch';
 import { rootValue } from '../RootMotion';
+import { getFilteredClip } from '../ClipBinding';
 
 /** How many rows a settling layer may fire in one frame (an entry state to the current one) */
 const SETTLE_ROWS = 4;
@@ -262,6 +266,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
       beforePrevious: new Float32Array(rig.restTRS.length),
       inertia: createInertialization(rig.parents.length),
       frozen: hasFrozen ? new Float32Array(rig.restTRS.length) : null,
+      bones: null,
     };
   });
   if (problems.size) return [...problems].join('; ');
@@ -309,6 +314,11 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     drift: new Float64Array(DRIFT_COUNT),
     travel: new Float64Array(TRAVEL_COUNT),
   };
+  updateBoneLists(
+    data,
+    instance,
+    instance.layers.map((layer) => layer.variants)
+  );
   data.player.playbacks.length = 0;
   data.player.dirty = true;
   data.graph = instance;
@@ -763,6 +773,15 @@ const accumulateState = (
     const weight = stateWeight * weights[i];
     if (!(weight > 0)) continue;
     const bound = playback.bound ?? (playback.bound = getBoundClip(playback, data));
+    const { bones } = layer;
+    let clip = bound;
+    if (bones) {
+      if (playback.listedFor !== bones) {
+        playback.listed = getFilteredClip(bound, bones);
+        playback.listedFor = bones;
+      }
+      clip = playback.listed!;
+    }
     input[POSE_INPUT.TIME] = bound.start + values[PLAYBACK.TIME];
     input[POSE_INPUT.WEIGHT] = weight;
     // A CLIP AnimState's turn is the drift's
@@ -770,7 +789,7 @@ const accumulateState = (
       readPlaybackYaw(playback);
       input[POSE_INPUT.YAW] = rootValue[0];
     } else input[POSE_INPUT.YAW] = 0;
-    accumulateClip(acc, bound);
+    accumulateClip(acc, clip);
   }
 };
 
@@ -807,7 +826,7 @@ const sampleRebasedLayer = (
     const weight = layer.activeWeights[k];
     if (!(weight > 0)) continue;
     const pose = total > 0 ? statePose : layer.pose;
-    resolvePose(acc, pose, instance.morphScratch);
+    resolvePose(acc, pose, instance.morphScratch, layer.bones ?? undefined);
     if (states[stateIndex].isRebased) {
       rebaseAdditivePose(
         pose,
@@ -817,13 +836,14 @@ const sampleRebasedLayer = (
         stateIndex,
         isMeshSpace,
         data.rig.parents,
-        rebaseScratch
+        rebaseScratch,
+        layer.bones
       );
     }
     total += weight;
     if (pose === layer.pose) continue;
     stateShare[0] = weight / total;
-    blendPoses(layer.pose, pose, stateShare, layer.pose);
+    blendPoses(layer.pose, pose, stateShare, layer.pose, layer.bones);
   }
 };
 
@@ -841,7 +861,12 @@ const sampleLayer = (
   }
   resetPoseAccumulator(acc, data.rig, layer.reference ?? undefined);
   for (let k = 0; k < layer.activeCount; k++) accumulateState(data, instance, layer, k, false);
-  resolvePose(acc, layer.pose, isBase ? data.morphWeights : instance.morphScratch);
+  resolvePose(
+    acc,
+    layer.pose,
+    isBase ? data.morphWeights : instance.morphScratch,
+    layer.bones ?? undefined
+  );
 };
 
 /** A layer's sampled pose finished (the frame's advance `syncNumbers[DT]`): a switch's offsets or
@@ -858,12 +883,13 @@ const finishLayerPose = (layer: AnimLayerInstance, isSettling: boolean) => {
       layer.previous,
       hasVelocity ? layer.beforePrevious : layer.previous,
       pose,
-      layer.mask
+      layer.mask,
+      layer.bones
     );
   }
   if (isInertializing(inertia)) {
     inertia.input[INERTIA_INPUT.DT] = dt;
-    applyInertialization(inertia, pose);
+    applyInertialization(inertia, pose, layer.bones);
   }
   let frozenWeight = values[LAYER_VALUE.FROZEN_WEIGHT];
   if (frozenWeight > 0) {
@@ -871,7 +897,7 @@ const finishLayerPose = (layer: AnimLayerInstance, isSettling: boolean) => {
     values[LAYER_VALUE.FROZEN_WEIGHT] = frozenWeight > 0 ? frozenWeight : 0;
     if (frozenWeight > 0) {
       frozenAmount[0] = frozenWeight;
-      blendPoses(pose, layer.frozen!, frozenAmount, pose);
+      blendPoses(pose, layer.frozen!, frozenAmount, pose, layer.bones);
     }
   }
   if (isSettling) {
@@ -978,7 +1004,16 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
         ? LAYER_BLEND.OVERRIDE_MESH
         : LAYER_BLEND.OVERRIDE_LOCAL;
     layerScratch.input[LAYER_INPUT.WEIGHT] = weight;
-    blendLayerPose(data.pose, layer.pose, layer.reference, layer.mask, mode, parents, layerScratch);
+    blendLayerPose(
+      data.pose,
+      layer.pose,
+      layer.reference,
+      layer.mask,
+      mode,
+      parents,
+      layerScratch,
+      layer.bones
+    );
   }
   if (instance.modifierMesh) applyPoseModifiers(data, instance);
   return true;
@@ -1031,7 +1066,9 @@ const setClipSet: AnimGraphRuntime['setClipSet'] = (data, name, set, blend) => {
   if (build.problems.size) return [...build.problems].join('; ');
   warnBuild(build);
 
-  // Every clip found: the change made
+  // Every clip found: the change made. The lists first: a bone a list takes in gets its history
+  // before a switch below starts from it
+  updateBoneLists(data, instance, variants);
   const isSlotChanged = graph.slots.map(
     (_, slot) => !isSameSlot(instance.slots[slot], slots[slot])
   );

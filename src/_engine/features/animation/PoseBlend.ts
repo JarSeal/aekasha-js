@@ -373,18 +373,23 @@ export const resolvePose = (
  * Writes the blend of two poses (10 floats a bone, as a rig's `restTRS`) at `amount[0]` (0: `a`,
  * 1: `b`) into `out`: translations and scales lerped, rotations nlerped the shorter way round. A
  * simulated prop's pose between two of its steps, at the step clock its bodies are shown at.
- * `out` may be `a` or `b`.
+ * `out` may be `a` or `b`. With a bone list, only its bones are written.
  * @internal
  * @param amount the blend in its slot 0 (a typed array: a double passed as an argument is boxed)
+ * @param bones the bones to blend (default: every bone)
  */
 export const blendPoses = (
   a: Float32Array,
   b: Float32Array,
   amount: Float64Array,
-  out: Float32Array
+  out: Float32Array,
+  bones?: BoneList | null
 ) => {
   const t = amount[0];
-  for (let o = 0; o < out.length; o += TRS_FLOATS) {
+  const indices = bones ? bones.indices : null;
+  const count = indices ? indices.length : out.length / TRS_FLOATS;
+  for (let i = 0; i < count; i++) {
+    const o = (indices ? indices[i] : i) * TRS_FLOATS;
     for (let c = 0; c < 3; c++) out[o + c] = a[o + c] + (b[o + c] - a[o + c]) * t;
     for (let c = 7; c < 10; c++) out[o + c] = a[o + c] + (b[o + c] - a[o + c]) * t;
     const dot =

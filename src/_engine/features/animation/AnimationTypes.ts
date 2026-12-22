@@ -2,7 +2,7 @@
 // `import type`): a skinned import's spawned instance, its bones and its pose.
 import type * as THREE from 'three/webgpu';
 import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
-import type { BoundClip } from './ClipBinding';
+import type { BoneList, BoundClip } from './ClipBinding';
 import type { ClipRootMotion } from './RootMotion';
 import type { AnimGraphInstance } from './graph/AnimGraphSeam';
 import type { BoneRole } from './graph/AnimGraphTypes';
@@ -307,6 +307,11 @@ export type ClipPlayback = {
   readonly notifies: ClipNotifyList;
   /** The clip bound to the instance's rig, by the evaluator on its first use. */
   bound: BoundClip | null;
+  /** An animation graph's playback: its bound clip filtered to its layer's bone list
+   * (`getFilteredClip`), and the list it was filtered for (filtered again when the layer's list
+   * changes). */
+  listed?: BoundClip;
+  listedFor?: BoneList;
   loop: AnimationLoop;
   inPlace: boolean;
   /** Fading out: removed when its weight reaches 0. */

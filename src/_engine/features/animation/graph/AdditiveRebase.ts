@@ -9,7 +9,9 @@
 // Translations and scales go over in the bone's own space, as the combine takes them.
 // Import-free but for the quaternion helpers; nothing allocates (the scratch grows with the rig),
 // and the turn comes in by its array and index (a double passed to a function V8 doesn't inline is
-// boxed).
+// boxed). With a bone list (p388 D6, a layer's) both passes walk it alone; it holds each of its
+// bones' ancestors, so the mesh rotations are whole.
+import type { BoneList } from '../ClipBinding';
 import {
   multiply,
   multiplyInverseFirst,
@@ -55,6 +57,7 @@ const delta = new Float32Array(QUAT_FLOATS);
  * the turn isn't read.
  * @internal
  * @param parents the rig's parents (parents before children)
+ * @param bones the bones to rewrite (default: every bone)
  */
 export const rebaseAdditivePose = (
   pose: Float32Array,
@@ -64,9 +67,12 @@ export const rebaseAdditivePose = (
   turnIndex: number,
   isMeshSpace: boolean,
   parents: Int16Array,
-  scratch: RebaseScratch
+  scratch: RebaseScratch,
+  bones?: BoneList | null
 ) => {
   const boneCount = parents.length;
+  const indices = bones ? bones.indices : null;
+  const count = indices ? indices.length : boneCount;
   if (isMeshSpace) {
     const size = boneCount * QUAT_FLOATS;
     if (scratch.resultMesh.length < size) {
@@ -76,13 +82,14 @@ export const rebaseAdditivePose = (
       scratch.resultMesh = new Float32Array(size);
     }
     const { poseMesh, referenceMesh, layerMesh, resultMesh } = scratch;
-    writeMeshRotations(pose, parents, poseMesh);
-    writeMeshRotations(reference, parents, referenceMesh);
-    writeMeshRotations(layerReference, parents, layerMesh);
+    writeMeshRotations(pose, parents, poseMesh, bones);
+    writeMeshRotations(reference, parents, referenceMesh, bones);
+    writeMeshRotations(layerReference, parents, layerMesh, bones);
     const turn = turns[turnIndex];
     const sin = Math.sin(turn);
     const cos = Math.cos(turn);
-    for (let b = 0; b < boneCount; b++) {
+    for (let i = 0; i < count; i++) {
+      const b = indices ? indices[i] : i;
       const q = b * QUAT_FLOATS;
       const r = b * TRS_FLOATS + 3;
       multiplyInverseSecond(poseMesh, q, referenceMesh, q, delta, 0);
@@ -99,8 +106,8 @@ export const rebaseAdditivePose = (
       } else multiplyInverseFirst(resultMesh, parent * QUAT_FLOATS, resultMesh, q, pose, r);
     }
   }
-  for (let b = 0; b < boneCount; b++) {
-    const o = b * TRS_FLOATS;
+  for (let i = 0; i < count; i++) {
+    const o = (indices ? indices[i] : i) * TRS_FLOATS;
     if (!isMeshSpace) {
       multiplyInverseFirst(reference, o + 3, pose, o + 3, delta, 0);
       multiply(layerReference, o + 3, delta, 0, pose, o + 3);

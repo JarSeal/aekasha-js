@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Animation, Performance
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md and _DONE_p386_upper-body-overlays.md (the graph to measure: `humanoidLocomotion`; p386 Phase 5 section 4's masked layer figures), _DONE_p382_skinned-import-and-pose-evaluator.md (E7 amended: the bones outside the scene graph, in the root's space; Phase 0's bench), p420_npc-simulation-tiers.md (animation per tier; vertex animation textures for `CROWD`), p389_animation-showcase-and-handbook.md (the handbook's performance figures), `src/_engine/features/animation/CLAUDE.md` (The frame, No allocation a frame, the two Measured), `src/_engine/features/lod/CLAUDE.md` (the screen size measure; LOD chains refuse skinned geometry; skinned meshes don't cross-fade), `src/_engine/features/instancing/CLAUDE.md` (`instanceStress`' `--build` pattern), `devTools/bench/animationBench.ts`, the `perf-auditor` agent
@@ -159,12 +159,20 @@ scene `animationBench` (`src/app/scenes/animationBench/`, about 1,900 lines over
   - A layer's list is its mask's bones weighted above 0, plus, in `MESH` space, their ancestors (the
     combine takes mesh rotations down the chain). It's made at the attach (`getBoneMaskWeights` is
     per rig and mask already).
-  - The base layer's list is every bone, unless bone LOD (D11) drops some.
-- **D7. Tracks that never leave the rest pose aren't sampled.** At the bind, a track whose every
-  key equals the rig's rest value (within the pipeline's 1e-4) is dropped. The resolve fills a
-  missing channel's share with the rest pose, so the pose is the same: in a blend, in an additive
-  difference (rest less the reference either way), and in a mask. The binding counts what it drops
-  (a debug row). Phase 2's first step counts them on the three rigs before building anything.
+  - The base layer's list is every bone, unless bone LOD (D11) drops some. (Amended by D7: less
+    the bones no clip animates.)
+- **D7. The bones no clip animates aren't resolved.** (Amended at Phase 2 section 2's stop, the
+  user's call. The first D7, dropping tracks at the rig's rest, had nothing to drop: Phase 2's
+  count found no such track on any rig, and the MPFB clips carry no face tracks at all.)
+  - A bone that no clip of the instance's sets tracks and no pose modifier writes keeps its rest
+    local pose in every layer, so resolving, combining and inertializing it changes nothing. The
+    exception is a `MESH` layer whose mask weighs it differently from its parent: the combine
+    turns it there.
+  - The base layer's list is the tracked bones, the modifiers' chains, and every bone a `MESH`
+    layer weighs differently from its parent. A layer's list is D6's, less the bones the base's
+    leaves out.
+  - The lists are made at the attach and again when a clip set is put on or taken off.
+  - The pose stays exact. On MPFB about 55-60 of 164 bones for the base and 9-49 for the layers.
 - **D8. Significance is the LOD's screen size,** plus whether the character is drawn:
   - The size is the projected diameter of the instance's bounding sphere (the skinned meshes' spawn
     spheres, in the root's world space) over the viewport height, `r × k / d`. Animation works it
@@ -554,7 +562,7 @@ As built (section 3, 2026-12-22; the MacBook Air M2, Chrome, WebGPU):
   lists), Phase 3 (the skeleton write), Phase 4 (rates), Phase 5 (bone LOD and the distant level),
   Phase 6 (the worker spike), Phase 7 (Hub).
 
-### Phase 2: No allocation, and sampling only what's used
+### Phase 2: No allocation, and sampling only what's used — done
 
 **Section 1: the per-frame allocations** (added at Phase 1's stop).
 
@@ -694,6 +702,81 @@ As built (section 2, 2026-12-22):
 - Re-measure `toolkit` on `ual` and `mpfb` against Phase 1.
 - **Checks:** `yarn test`, the bench, `yarn sbp`, `yarn verify:scenes --only animationShowcase`.
   Stop.
+
+As built (section 3, 2026-12-22; D7 as amended at section 2's stop):
+
+- **`graph/BoneLists.ts`:** `updateBoneLists(data, instance, variants)` makes every layer's
+  `AnimLayerInstance.bones` from the playbacks the layers play (every AnimState, clip position and
+  variant), the modifiers' chains and the `MESH` masks.
+  - It runs at the attach, and in `setClipSet` before the swap's switches start.
+  - A bone a list takes in gets its layer's reference (or the rest) as its history. A bone the
+    base leaves out is put at rest.
+  - The base's list also holds every bone a layer's list holds: a `MESH` combine writes its
+    list's ancestors back, which the base then resolves afresh each frame rather than carrying the
+    combine's rounding on.
+  - `setAnimationBoneListsEnabled(false)` (`@internal`) makes the next lists null (every bone,
+    the code without lists), for the A/B.
+- **The runtime and the maths:** each takes an optional list, and without one it's the code as
+  it was:
+  - `accumulateState` samples each playback's filtered binding, kept on the playback (`listed`,
+    `listedFor`: filtered again only when its layer's list changes).
+  - `resolvePose`, `rebaseAdditivePose`, `blendPoses` (the rebased crossfade and the `FROZEN`
+    pose), `applyInertialization`, `writeMeshRotations` and `blendLayerPose` walk the list.
+  - `startInertialization` still visits every bone (it runs at a switch, not a frame), zeroing
+    the curves outside the list, so a list that grows never finds an old curve.
+  - Outside its list a layer's pose may hold anything: nothing reads it.
+- **The lists on the toolkit graph** (bones):
+
+  | Layer | UAL (65) | MPFB (164) |
+  | --- | ---: | ---: |
+  | `base` | 53 | 75 |
+  | `impact` | 53 | 63 |
+  | `upper`, `aim` | 45 | 63 |
+  | `upperOneHand`, `gesture` | 26 | 37 |
+  | `breath`, `hit` | 7 | 11 |
+
+- **Tests:** `BoneLists.test.ts` runs the same graph on two instances of a test rig, one
+  attached without lists, driven alike, and compares the poses and the bone matrices frame by
+  frame. It has five cases:
+  - a masked `LOCAL` layer leaving the root and spine out, with all three switch kinds;
+  - `MESH` override and additive layers with a rebased AnimState and a turn;
+  - a `MESH` layer over an ancestor the base moves;
+  - a swap taking a bone in and out;
+  - the humanoid's `STRIDE_WARP`, `ORIENTATION_WARP` and `AIM_YAW`.
+
+  The instance with lists is made, and so evaluated, first: the two share the combine's scratch,
+  and the other order hid a missing ancestor. A mutation check (no `MESH` closure) fails two of
+  the five.
+- **The toolkit graph on the real models** (a one-off, `.cache/p388/toolkitLists.ab.test.ts`
+  under Vitest with `.cache/p388/vitest.ab.config.ts`: the pipeline's outputs through the
+  engine's extraction, the stance sets on, six pairs scripted as the bench's groups, hits every
+  1.5 s, a carry set swapped in and out with a blend, 600 frames): with and without lists the same
+  within 2.7e-7 in a pose and 1.1e-6 in a bone matrix, on both models.
+  - Each variant slot is cut to its first variant there: two instances of one import share the
+    variants' seeded stream (`anim:<import id>`), so a pair drew different idles. That's how
+    streams work, not a bug: a game's characters have ids.
+- **The figures:**
+  - **The bench (the build, 100, `toolkit`, two passes in opposite orders, µs a character;
+    before: the section 2 commit, a02d88d3, whose evaluation is Phase 1's):**
+    UAL 26.2-30.9 before against 26.2-28.4 after; MPFB 38.9-45.5 against 30.1-39.9. The page
+    bench can't resolve this: the skeleton updates, which nothing here changes, swing 0.6-1.1 ms
+    (UAL) and 1.9-3.1 ms (MPFB) from page to page, the M2 landing each page on another clock
+    or core.
+  - **The evaluation in Node** (`.cache/p388/toolkitListsTime.ab.test.ts`: two worlds of 100
+    instances on the same script, lists on and off, 12 alternating rounds of 300 frames, the
+    animation system's time; Node's absolute figures aren't Chrome's, the ratio is the measure):
+    UAL 30.5 → 26.9 µs a character (−12 %), MPFB 50.6 → 37.1 (−27 %). Every round within
+    2 % of its median.
+  - For Phases 3-5's re-measures: the Node timing is the A/B for the evaluation's own changes;
+    the page bench is for what the render adds (skeletons, draws, GPU), read over several pages.
+- **Checks:**
+  - `yarn test`: 7,912 passed. Lint, `tsc` (both) and the docs ratchet are clean.
+  - `yarn sbp`: 64 budgets within. Animation's first download is 1.2 kB, unchanged; the lazy
+    chunks grew by 1.0 kB gzip (`AnimationEvaluate.js` +0.38, `AnimGraphRuntime.js` +0.66).
+  - `yarn verify:scenes --only animationShowcase`: 69 of 70 passed, every `MAIN_THREAD` run with
+    `main`'s character path hash. The one failure is `player workerMsg` at section 1's identical
+    figure (mean 0.647, 1.07 %), which `main` fails too: its baseline caught an odd frame.
+  - The logs: `.cache/runs/p388-p2s3-*.log`.
 
 ### Phase 3: The skeleton update (gated in at Phase 1's stop: 22 % on UAL, 49 % on MPFB)
 
