@@ -1307,8 +1307,8 @@ As built (section 2, 2026-12-23; the M2):
   - A refresh (every bone every Nth pose) cuts the tail but leaves the worst case as steps of
     several px unless frequent.
   - At 37 m (a character about 50 px tall) the worst is 3 px.
-- **Proposed at this stop, and applied (the user decides): the preset drops at level 2 alone, no
-  refresh.** `ANIMATION_LOD_PRESET`'s level 1 has no `drop`; D11's hold is unchanged. An app whose
+- **Decided at this stop (the user's call, on the recommendation): the preset drops at level 2
+  alone, no refresh.** `ANIMATION_LOD_PRESET`'s level 1 has no `drop`; D11's hold is unchanged. An app whose
   crowd is dense at middle distance can drop at level 1 in its own def, at the cost above. The
   refresh was measured with a temporary knob, since removed.
 - **What bone LOD saves with the preset now:** in the bench's crowd, level 2's 8 instances at
@@ -1330,6 +1330,59 @@ animation).
   atlas, stated in the commit.
 - **Checks:** the GLB's level in `yarn verify:blender`'s way (Node reads it as the import does),
   the asset's sizes. Stop.
+
+As built (section 3, 2026-12-23; the M2):
+
+- **The Mac's Blender** (the user's call at this section's start: the plan's route, MPFB too):
+  - **Blender:** 5.3.1 (the human's was built in 5.3), the official macOS arm64 build
+    (download.blender.org, its SHA-256 checked), in `~/Applications/Blender 5.3.app`. The user's
+    Blender 3.4.1 in `/Applications` is untouched; Homebrew was too old for macOS 26.5.
+  - **MPFB 2.0.18:** from extensions.blender.org, its SHA-256 the platform's, installed with
+    `blender --command extension install-file -r blender_org` (the script enables
+    `bl_ext.blender_org.mpfb`).
+  - **Its CC0 system assets pack:** `makehuman_system_assets_cc0.zip`, data only, no published
+    checksum. It was checked by MPFB's `check_asset_pack_zip` and extracted into MPFB's user data
+    as its "Load pack from zip" does.
+  - `findBlender` knows no macOS app paths: commands that need it take `AEK_BLENDER`.
+- **The Mac rebuilds the same human up to float rounding:**
+  - The mesh (positions, normals, UVs, joints, weights) is exact against the PC's GLB.
+  - The bones' rest transforms differ by at most 1.8e-6 (a scale of 0.99999994 written where the
+    PC's left it out), the inverse binds by at most 3.4e-6.
+  - The four JPEGs differ by a header byte each.
+  - The GLB is re-exported whole with its level, so that rounding comes with it.
+- **The level** (`buildMpfbHuman.py`'s `make_level`, run by the `human` output, exported in the
+  same GLB):
+  - **The mesh:** `MpfbHuman__lod1`, a copy of the joined mesh on the same armature (one skin:
+    the exporter writes one per armature), without the lash and brow cards.
+  - **The atlas:** `mpfbHuman_lod1_atlas`, 1024 × 768 PNG. The five parts' base colours are in
+    tiles (`LEVEL_TILES`: skin and clothes 512 on the first row; hair, shoes and eyes 256 below),
+    each inset 4 px with its edge pixels filling the border. Every part's UVs lay in 0-1, so the
+    UVs move into their tile exactly, with no bake. No normal maps.
+  - **The material:** `mpfbHuman_lod1`, its alpha cut out (only the hair's tile keeps alpha),
+    double-sided (the hair's cards), roughness 0.65.
+  - **The decimation:** COLLAPSE to `LEVEL_TRIANGLES` (6000), X symmetry. A vertex group keeps
+    the vertices on UV seams, on open edges and the eyes'. The first build without it left a
+    triangle across another tile (a dark patch on the forearm), and the face over the eyes.
+  - **The result:** 5,998 triangles, 3,362 vertices in Blender (4,456 on the GPU: the seams
+    split), 1 material.
+- **The look** (Workbench, front, side and back against the base: `.cache/p388/mpfbLevel/`,
+  `pair_*.png`, `zooms.png`): the silhouette, the clothes and the hair hold. The face shades a
+  little flatter and has no brows, which shows only close up. The level is for a distance.
+- **The GLB as the import reads it** (`.cache/p388/mpfbLevel.ab.test.ts`, the engine's
+  extraction; `.cache/runs/p388-p5s3-glb.log`):
+  - One skin of 164 joints, both mesh nodes on it, the joints in HEAD's order by name.
+  - The base's seven primitives unchanged.
+  - The level: one primitive in `mpfbHuman_lod1` (`MASK`, double-sided), joints within range,
+    weights summing to 1. The extraction lists it as the skin's 8th primitive.
+  - **So until section 4 the spawn makes a `SkinnedMesh` of it too, drawn over the base:** don't
+    commit this section without section 4.
+- **The asset** (`yarn assets --only mpfbHuman`, then a whole run to prune the stale outputs):
+  1.261 → 1.425 MB, the atlas 83 kB (ETC1S with alpha) and about 81 kB of geometry. The base's
+  textures encode to HEAD's sizes. The budget is raised from 1.3 to 1.5 MB
+  (`mpfbHuman.importedAsset.json`, whose description names the level).
+- **Note:** a Vite dev server on port 8096, running since Monday and not this session's, watches
+  the sources. Its plugin encoded a rebuild before the pipeline ran (reverted, the whole run
+  pruned it).
 
 **Section 4: the import and the swap.**
 
