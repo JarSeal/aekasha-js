@@ -119,9 +119,106 @@ Blender, with the scripts as the worked examples.
   rotation-only retargeting keeping the target's limb lengths; foot IK plants the feet at runtime,
   not the bake. `retarget.py` names no rig: another rig is a new `RetargetMap`.
 
-## Phases (an outline)
+## Phases
 
-1. The showcase's last rows and its verify configurations.
+### Phase 1: The showcase's last rows and its verify configurations
+
+**What's there** (2026-12-24, main at 272ff329): the model rows (`ualMannequin`, `aekashaMannequin`,
+`mpfbHuman` on their libraries, the horse, the robotic arm, the tentacle, the chest), the clip
+player's row, the graph row (p384) and the locomotion row (p385-p386: its script's legs through the
+stars, starts, stops, pivots, turns, jumps, the ledge, the drops from 1, 3 and 5.5 m, the slide, the
+crouch, the hill and the roof; the stances on their own clock with the items, the aim, the actions,
+the hits and the breath), a camera preset per row (keys 0-9 and -), and 14 scene runner runs (the
+overview, one per row, `locomotionArmed`, `locomotionActions`, `locomotionHits`) with the debugger's
+Animation tab.
+
+**What's missing against the Goal:**
+
+- **M1. The upper body over each locomotion.** The stances turn on a frame clock of their own over
+  the script's legs, so a stance meets whichever leg runs then, and no view shows a stance over each
+  gait side by side.
+- **M2. Landings from heights.** They are the script's Phase 3 legs, more than a minute into its
+  loop: no view shows them together, and no run reaches them.
+- **M3. The crowd** (p388 D15 left it to p389): no instance in the showcase uses animation LOD
+  (`ANIMATION_LOD_PRESET`, `setAnimationLod`) or the MPFB human's distant mesh level (`setMeshLod`);
+  only the bench (`animationBench`'s view mode) shows them.
+- **M4. The runner sees the first 2 s only.** The probe is at the default 120 steps, and the
+  locomotion script waits 3 s, so every locomotion run is a standing snapshot: no leg, landing or
+  upper layer over a gait is snapshotted, nor on `MAIN_THREAD` path hashed. A variant can't set its
+  own `probeSteps` (`SceneVariant` has `params` and `pageShot`), and the scene has no `events`.
+- **M5. The Hub image** (2026-12-10) is from before the locomotion row, and the overview can't show
+  it: the scene camera stands at z 18, the row's ground is z 19-33.
+- **M6. Stale texts:** the keys' input map (`view1`'s description is p385 Phase 1's star alone), the
+  Animation page's `::: scene` panel, the scene file's header, the runner config's comment and
+  `animation/CLAUDE.md`'s The check, each to name the new rows.
+
+**Decided** (the user, 2026-12-24):
+
+- **S1. A crowd row, always in the scene** (M3), not behind a parameter: the overview's far view is
+  where the rates show. Its LOD is each instance's own, so the other rows stay posed every frame.
+- **S2. The upper body gets a block of its own** (M1): gaits × stances on the toolkit graph
+  without bodies, every pairing side by side.
+- **S3. Landings get a row of their own on bodies** (M2), running the script's drop legs, landing
+  together.
+- **S4. The Hub image is a new overview** (M5): the scene camera moved back and up to frame every
+  row, the locomotion row in front.
+
+**Sections** (each its checks, then a stop for review; the verify runs compared with the baselines
+recorded on main, a run whose snapshot, hash or paths change by the section's design named in its
+As built with why):
+
+1. **Baselines and the plan.** `yarn verify:scenes --only animationShowcase --update` on main
+   (272ff329) before the branch; this phase written out; the questions asked and answered
+   (S1-S4). Stop.
+   As built: the run on main recorded 70 (14 runs × 5 configurations, WebGPU on the M2, 407 s), every
+   probe hash `811c9dc5` and every `MAIN_THREAD` paths hash `72b6c6c9` (the three characters `IDLE`
+   at the probe: M4).
+2. **The upper body row** (M1, S2): the toolkit's `humanoidLocomotion` on Ækasha mannequins without bodies (the bench's `toolkit` path's way: the
+   graph attached in code, its Facts written by the row's script on the frame clock), a copy per
+   gait (idle, walk, jog, crouch walk; the move Facts held at the graph's `move` and `crouchMove`
+   points) and stance (the pistol aiming at a target, the carry, the one-hand carry), the items put
+   on their sockets and the `stance` Fact set straight (no pick-up), each label its gait, stance and
+   upper AnimState; a camera preset, a key and a runner variant. Checks: a unit test (the copies'
+   Facts against the graph's points, the block in its preset's view and out of the others'), the new
+   run's snapshot recorded, the other runs unchanged but the overview (the new row in its frame),
+   `yarn test`; a look in the browser. Stop.
+3. **The landings row** (M2, S3): copies on bodies (JSON characters like the locomotion row's, a fixed ground of their own), each running a short leg list through
+   `startLocomotionScript` (the drops' legs: 1, 3 and 5.5 m standing and at a jog, so the dip, the
+   hard landing, the roll, the tumble and both get-ups), lifted on the same step so they land
+   together, then round again; a preset, a key and a runner variant whose probe is mid-landing.
+   Checks: the legs' unit test (the copies' places and paths inside the row's ground, clear of the
+   other rows' views), the new run recorded, every run's `MAIN_THREAD` character paths changed by the
+   new characters (named; the probe hash stays `811c9dc5`, the empty hash: the scene's grounds are
+   fixed and characters are never in it), `yarn test`; a look. Stop.
+4. **The crowd row** (M3, S1): Ækasha and UAL mannequins and MPFB humans on the toolkit graph without bodies, scripted Facts as the bench's `toolkit` path,
+   spread far behind the rows, each with `setAnimationLod(…, ANIMATION_LOD_PRESET)` (an instance's
+   own: the other rows stay posed every frame) and the MPFB humans with their distant mesh level,
+   tinted by their gate as the bench's view mode; a preset, a key, a runner variant. Checks: the
+   snapshot the same on every run (the rates' phases come from a counter: the spawn order must be
+   the same), the debugger's Animation tab shot listing the held and advanced counts, `yarn test`;
+   a look. Stop.
+5. **The verify configurations** (M4). `SceneVariant.probeSteps` (the runner, its type and
+   `sceneSelect.ts`' target, tested), so a run can probe later than the scene's; a run reaching into
+   the locomotion script's legs (a moving snapshot, its paths on `MAIN_THREAD`); `events` on the
+   scene (`animation.notify`, `animation.action`, `animation.clipEvent`: counted in the debug
+   configurations, compared on `MAIN_THREAD`); `devTools/verify/CLAUDE.md`'s scene runner line.
+   Checks: `yarn verify:scenes --only animationShowcase` twice with no change between (the new runs
+   stable), `yarn test`. Stop.
+6. **The Hub image and the texts** (M5, M6). The new overview (S4) framing
+   the rows, the image saved from the debugger's snapshot window (`Hub image`, `CARD`), the keys'
+   descriptions and the new keys, the Animation page's scene panel, the scene file's header, the
+   runner config's comment, `animation/CLAUDE.md`'s The check; `yarn hub:build`; every run recorded
+   (`--update`, once all runs pass but those named). Checks: `yarn verify:scenes --only
+   animationShowcase`, `yarn hub:build`, `yarn test`. Stop, and say whether Phase 2 starts in a new
+   session.
+
+The toolkit graph's aim offset (`p990_follow-ups-from-done-plans.md`, Characters: the pistol's
+0.115 rad in every stance) is Phase 2's first section, before guide 4: it changes
+`humanoidLocomotion.animGraph.json` and its test, a toolkit patch, and moves only the hits' turns
+outside the pistol's stance in the showcase (no run snapshots one).
+
+### Later phases (an outline)
+
 2. The guides (five, or fewer merged where short).
 3. The feature page's pass, `readme.md`, `yarn hub:build`.
 4. Versions; mark the epic done (p380 and its children `_DONE_`, their follow-ups to `p990`).
