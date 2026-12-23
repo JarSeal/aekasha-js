@@ -286,3 +286,51 @@ describe("a scene's characters (p846 Phase 3)", () => {
     ]);
   });
 });
+
+// p388 D12
+describe("a character asset's animation LOD", () => {
+  const withLod = (lod: unknown) => ({
+    controller: { kind: 'DYNAMIC_CHARACTER' },
+    visual: { mesh: 'mannequin' },
+    animation: { graph: 'humanoidLocomotion', lod },
+  });
+  const isValid = (lod: unknown) => CharacterAssetSchema.safeParse(withLod(lod)).success;
+
+  it("takes a def, its defaults left out, and 'NONE'", () => {
+    expect(
+      isValid({
+        levels: [
+          { screenSize: 0.25, rate: 1 },
+          { screenSize: 0, rate: 4 },
+        ],
+        offScreen: { rate: 4 },
+        hysteresis: 0.1,
+      })
+    ).toBe(true);
+    expect(isValid({ levels: [{ screenSize: 0, rate: 2 }] })).toBe(true);
+    expect(isValid('NONE')).toBe(true);
+  });
+
+  it("refuses what setAnimationLod refuses, and keys it doesn't know", () => {
+    expect(getIssues(withLod({ levels: [] }))).toEqual([
+      'animation.lod.levels: Too small: expected array to have >=1 items',
+    ]);
+    expect(
+      getIssues(
+        withLod({
+          levels: [
+            { screenSize: 0.1, rate: 1 },
+            { screenSize: 0.2, rate: 2 },
+          ],
+        })
+      )
+    ).toEqual(["animation.lod.levels.1.screenSize: Level 1's screenSize isn't below level 0's."]);
+    expect(isValid({ levels: [{ screenSize: 0, rate: 0 }] })).toBe(false);
+    expect(isValid({ levels: [{ screenSize: 0, rate: 1.5 }] })).toBe(false);
+    expect(isValid({ levels: [{ screenSize: -0.1, rate: 1 }] })).toBe(false);
+    expect(isValid({ levels: [{ screenSize: 0, rate: 1 }], offScreen: { rate: 0 } })).toBe(false);
+    expect(isValid({ levels: [{ screenSize: 0, rate: 1 }], hysteresis: 1 })).toBe(false);
+    expect(isValid({ levels: [{ screenSize: 0, rate: 1, drop: [] }] })).toBe(false);
+    expect(isValid('FULL')).toBe(false);
+  });
+});

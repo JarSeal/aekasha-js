@@ -24,6 +24,7 @@ import {
   type AnimationNotifyEvent,
 } from './AnimationNotifies';
 import { emitAnimationClipEvent, hasAnimationClipListeners, PLAYBACK } from './AnimationPlayer';
+import { beginAnimationLodFrame, updateAnimationLod } from './AnimationLod';
 import { ANIMATION_COUNT, animationFrameCounts } from './AnimationStats';
 import {
   getAnimationClock,
@@ -625,11 +626,14 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
   const isNotifying = hasAnimationNotifyListeners();
   const graphRuntime = getAnimGraphRuntime();
   graphRuntime?.beginActionFrame();
+  beginAnimationLodFrame();
   for (let i = 0; i < data.length; i++) {
     const instance = data[i];
     if (instance.presentation?.dirty) writePresentation(instance, world);
     // Posed at the steps (AnimationStep.ts)
     if (instance.isSimulated) continue;
+    // Its significance (p388 D8), after its presentation: its sphere is its skinned meshes'
+    updateAnimationLod(instance, world);
     const { player } = instance;
     // The debugger's slow motion and step (p384 G21): the instance's own advance
     const isStepping = player.paused && player.stepSeconds > 0;

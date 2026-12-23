@@ -4,6 +4,7 @@ import type * as THREE from 'three/webgpu';
 import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
 import type { BoneList, BoundClip } from './ClipBinding';
 import type { ClipRootMotion } from './RootMotion';
+import type { AnimationLodState } from './AnimationLod';
 import type { AnimGraphInstance } from './graph/AnimGraphSeam';
 import type { BoneRole } from './graph/AnimGraphTypes';
 import type { SyncMap } from './graph/SyncMarkers';
@@ -188,6 +189,50 @@ export type AnimationData = {
    * @internal
    */
   presentation?: AnimationPresentation | null;
+  /**
+   * The LOD `setAnimationLod` gave it: a def, `'NONE'` (always full rate), or none (null or left
+   * out): the app's (`AppConfig.animation.lod`).
+   * @internal
+   */
+  lodSource?: AnimationLodDef | 'NONE' | null;
+  /**
+   * Its LOD's state (`AnimationLod.ts`): made from `lodSource` at its first evaluation and again
+   * when that changes.
+   * @internal
+   */
+  lod?: AnimationLodState | null;
+};
+
+// p388 D8-D12
+/**
+ * An animation LOD level: from the screen size it starts at, how often the instance is evaluated.
+ */
+export type AnimationLodLevel = {
+  /** The screen size it starts at: the instance's bounding sphere's diameter over the viewport's
+   * height (0.5: half the view's height), from the main camera. The last level's isn't read. */
+  readonly screenSize: number;
+  /** Evaluated once every this many frames (1: every frame), the frames between holding the
+   * pose, the time they missed added at the next. A whole number, 1 or more. */
+  readonly rate: number;
+};
+
+/**
+ * How often animated instances are evaluated by their significance (`AppConfig.animation.lod`,
+ * `setAnimationLod`, a character asset's `animation.lod`): by levels of their screen size while on
+ * screen, and at the off-screen rate while not (their graphs advance without a pose then). An
+ * instance is on screen while its bounding sphere is in the main camera's frustum, or its skinned
+ * meshes were drawn last frame in any pass (a shadow's).
+ */
+export type AnimationLodDef = {
+  /** The levels, level 0 first, their `screenSize` strictly descending: the finest whose
+   * `screenSize` the instance reaches, else the last. */
+  readonly levels: readonly AnimationLodLevel[];
+  /** Off screen: its graph advances (its Facts, rows, actions, notifies and events) without a
+   * pose, once every `rate` frames (a whole number, 1 or more). Default 1. */
+  readonly offScreen?: { readonly rate: number };
+  /** A move to a coarser level waits until the screen size is below the level's `screenSize` × (1
+   * − this), in [0, 1). Default 0.1. */
+  readonly hysteresis?: number;
 };
 
 /**

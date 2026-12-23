@@ -10,6 +10,7 @@ import { getECSWorld, getEntityIdByAppId } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import type { SceneData } from '../../kernel/scene/Scene';
 import { lerror } from '../../utils/Logger';
+import { setAnimationLod } from './AnimationLodApi';
 import { attachAnimationGraphAsync } from './graph/AnimGraphApi';
 
 /**
@@ -25,7 +26,7 @@ export const attachSceneCharacterGraphsAsync = async (
   const world = getECSWorld();
   for (const def of sceneData.characters ?? []) {
     if (!def.animation) continue;
-    const { graph, clipSets = [], mount } = def.animation;
+    const { graph, clipSets = [], mount, lod } = def.animation;
     const label = `The scene "${sceneData.id}"'s character "${def.id}"`;
     const entityId = getEntityIdByAppId(def.id);
     if (entityId === undefined || !world.hasComponent(entityId, ComponentType.ANIMATION)) {
@@ -42,5 +43,7 @@ export const attachSceneCharacterGraphsAsync = async (
       entityId
     );
     if (!isAttached) lerror(`${label}'s graph "${graph}" wasn't attached (see the warning).`);
+    // Its own animation LOD (p388 D12), the app's without one
+    if (lod !== undefined) setAnimationLod(entityId, lod, world);
   }
 };

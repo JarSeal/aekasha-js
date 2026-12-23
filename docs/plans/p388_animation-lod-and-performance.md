@@ -890,6 +890,64 @@ As built (2026-12-22; the M2):
 - Tests: the level selection with hysteresis, the stamps, the API's refusals, and the schema.
 - **Checks:** `yarn test`. Stop.
 
+As built (section 1, 2026-12-23):
+
+- **The types** (`AnimationTypes.ts`, public): `AnimationLodLevel` (`screenSize`, `rate`) and
+  `AnimationLodDef` (`levels`, `offScreen?: { rate }`, default 1, `hysteresis?`, default 0.1),
+  readonly. **No `drop` yet:** Phase 5 adds it to the type, the schema and the preset with its
+  resolve, so no field does nothing meanwhile.
+- **The API** (`AnimationLodApi.ts`, three-free, on `aekasha/animation`):
+  - `ANIMATION_LOD_PRESET`: every frame from a screen size of 0.25 (a human about 10 m away at a
+    60° field of view, its sphere's radius about 1.4 m with the bounds' margin), every 2nd frame
+    from 0.12 (about 20 m), every 4th beyond, every 4th off screen, hysteresis 0.1. Section 3
+    tunes the bands.
+  - `setAnimationLod(entityId, def | 'NONE' | null, world?)` writes `AnimationData.lodSource`
+    (`@internal`), refused (warned) for a non-instance, a simulated one and a def with a problem
+    (`getAnimationLodProblem`, `@internal`: no levels, a `screenSize` not finite and 0 or more or
+    not strictly descending, a rate or the off-screen rate not a whole number 1 or more, a
+    hysteresis outside [0, 1)). A def is read once per object (a changed def is a new object, as
+    the graph's compile).
+  - `AppConfig.animation.lod` (`Config.ts`, `import type` of the def).
+- **The character asset's `animation.lod`:** a def or `'NONE'`, given to `setAnimationLod` by
+  `AnimationSceneSpawn.ts` after the attach. **Its zod is in `CharacterSchema.ts`**, not
+  animation's folder: animation's code imports character's, and a runtime import back was a
+  feature cycle (`layout.test.ts`); the shapes `satisfies` the animation types through
+  `import type`, which the cycle check doesn't count.
+- **The significance** (`AnimationLod.ts`, in `AnimationEvaluate.js`'s chunk):
+  `evaluateAnimation` calls `updateAnimationLod(instance, world)` per instance, after its
+  presentation and not for a simulated one.
+  - The def is resolved when `lodSource` changed (identity): its own, `'NONE'` (none) or the
+    app's (read and checked once, warned once; `resetAnimationLodConfig` for tests). Each def is
+    resolved once into `ResolvedAnimationLod` (the rates an `Int32Array`, the off-screen rate, the
+    hysteresis), shared through a `WeakMap`.
+  - `AnimationData.lod` (`AnimationLodState`, `@internal`): the def in force, `level`,
+    `isOnScreen`, `phase` (an integer from a counter, so each instance has its own stagger) and
+    `numbers` (`LOD_NUMBER`: the screen size, the frame last drawn, the sphere).
+  - **The sphere:** the skinned meshes' spawn spheres merged once at the resolve, in the meshes'
+    space (they all sit at the presentation's transform in the root), placed each frame by
+    `skinFrame`'s world matrix (`updateWorldMatrix(true, false)`; its max scale for the radius).
+    **An instance without a skinned mesh (a prop) gets no def:** nothing to measure.
+  - **The screen size** `r × k / d` from the main camera, `k` its zoom over the tangent of half
+    its field of view (an orthographic one's `2 zoom / height`), as `lod()`'s measure but without
+    its global bias. `selectLodLevel` with the def's hysteresis. No camera: level 0, on screen.
+  - **On screen:** the sphere in the main camera's frustum (built once per evaluation, at the
+    first instance with a def, with the camera's coordinate system), or the stamp at least the
+    frame before (`getMainLoopFrame()`, which counts up at the frame's start: the render's draws
+    come after the evaluation). The stamp is an `onBeforeRender` put on the skinned meshes only
+    once a def applies, without a rest parameter (three calls it a draw), chained to one the mesh
+    had. A frame the max FPS cap skips renders nothing, so a character seen only in a shadow
+    then reads off screen for a frame: accepted.
+- **Tests:** `AnimationLod.test.ts` (the levels and the hysteresis by distance, the root's scale,
+  on screen by the frustum and by a stamp one frame old but not two, turning into view at once,
+  no camera, a mesh's own `onBeforeRender` still called, distinct phases, no def and no stamp,
+  the app's def under an instance's own, `'NONE'` and null, one resolve per def, an app def with a
+  problem warned once, a prop, the refusals, the def's problems, the preset as a character
+  asset's `lod`), `CharacterSchema.test.ts` (the schema's accepts and refusals),
+  `AnimationSceneCharacters.test.ts` (a JSON character's `lod` reaches the instance).
+- **Checks:** `yarn test` (7,935 passed), `tsc` (both), lint, the docs ratchet (100 %). The nested
+  `CLAUDE.md`s (animation's The frame, character's The asset) note it; Phase 7 writes the full
+  section.
+
 **Section 2: the rates and the off-screen advance.**
 
 - `evaluateAnimation`'s gate (D9, D10) for both graph and player instances. The runtime's

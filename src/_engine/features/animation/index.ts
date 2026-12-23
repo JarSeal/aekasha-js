@@ -21,6 +21,7 @@ export {
   stopClip,
 } from './AnimationPlayer';
 export type { CrossFadeOptions, PlayClipOptions, StopClipOptions } from './AnimationPlayer';
+export { ANIMATION_LOD_PRESET, setAnimationLod } from './AnimationLodApi';
 export { setAnimationMount } from './AnimationMount';
 export { attachToBone, detachFromBone } from './BoneSockets';
 export type { AttachToBoneOptions } from './BoneSockets';
@@ -29,6 +30,8 @@ export type {
   AnimationClipEvent,
   AnimationClipRef,
   AnimationData,
+  AnimationLodDef,
+  AnimationLodLevel,
   AnimationLoop,
   AnimationMount,
   AnimationRig,

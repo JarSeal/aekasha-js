@@ -1,0 +1,107 @@
+// Animation LOD's API (p388 D8-D12): the preset, the def's check and `setAnimationLod`. Opt-in:
+// without `AppConfig.animation.lod` and with no instance given one, every instance is evaluated
+// every frame. Small and three-free (it comes with a scene that calls it); the significance, the
+// def's resolve and the gate are the evaluator's lazy chunk's (`AnimationLod.ts`).
+import { getECSWorld, type ECSWorld } from '../../kernel/ecs/ECS';
+import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
+import { lwarn } from '../../utils/Logger';
+import type { AnimationLodDef } from './AnimationTypes';
+
+/** Whether a value is a whole number, 1 or more */
+const isRate = (rate: unknown) => typeof rate === 'number' && Number.isInteger(rate) && rate >= 1;
+
+/**
+ * What's wrong with an animation LOD def, null for nothing: levels, each a finite `screenSize` 0
+ * or more, strictly descending, and a whole-number `rate`, 1 or more; `offScreen.rate` the same;
+ * `hysteresis` in [0, 1).
+ * @internal
+ */
+export const getAnimationLodProblem = (def: AnimationLodDef): string | null => {
+  const { levels, offScreen, hysteresis } = def;
+  if (!Array.isArray(levels) || levels.length === 0) return 'it has no levels';
+  for (let i = 0; i < levels.length; i++) {
+    const level: Partial<AnimationLodDef['levels'][number]> = levels[i] ?? {};
+    const { screenSize, rate } = level;
+    if (typeof screenSize !== 'number' || !(screenSize >= 0) || screenSize === Infinity) {
+      return `level ${i}'s screenSize isn't a finite number, 0 or more`;
+    }
+    if (i > 0 && !(screenSize < levels[i - 1].screenSize)) {
+      return `level ${i}'s screenSize isn't below level ${i - 1}'s`;
+    }
+    if (!isRate(rate)) return `level ${i}'s rate isn't a whole number, 1 or more`;
+  }
+  if (offScreen !== undefined && !isRate(offScreen?.rate)) {
+    return "offScreen's rate isn't a whole number, 1 or more";
+  }
+  if (hysteresis !== undefined && !(hysteresis >= 0 && hysteresis < 1)) {
+    return "its hysteresis isn't in [0, 1)";
+  }
+  return null;
+};
+
+// p388 D10 (amended at Phase 1's stop): off screen every 4th frame, since a graph's logic is a
+// third of a character's evaluation. The bands are a third-person view's at 60° of vertical field
+// of view, about 10 and 20 m for a human (its sphere's radius about 1.4 m with the bounds' margin)
+/**
+ * The engine's animation LOD: every frame from a screen size of 0.25 (a human about 10 m away at
+ * a 60° field of view), every 2nd frame from 0.12 (about 20 m), every 4th further away, and every
+ * 4th off screen (the graph's advance alone).
+ * @example
+ * ```ts
+ * import type { AppConfig } from 'aekasha';
+ * import { ANIMATION_LOD_PRESET } from 'aekasha/animation';
+ *
+ * const config: AppConfig = { animation: { lod: ANIMATION_LOD_PRESET } };
+ * ```
+ */
+export const ANIMATION_LOD_PRESET: AnimationLodDef = {
+  levels: [
+    { screenSize: 0.25, rate: 1 },
+    { screenSize: 0.12, rate: 2 },
+    { screenSize: 0, rate: 4 },
+  ],
+  offScreen: { rate: 4 },
+  hysteresis: 0.1,
+};
+
+/**
+ * Sets an animated instance's LOD ({@link AnimationLodDef}): a def of its own, `'NONE'` to
+ * evaluate it every frame whatever the app's (a player's character), or null for the app's
+ * (`AppConfig.animation.lod`, none by default). Applied at its next evaluation. A def is read once
+ * per object: give a changed def as a new object.
+ * @param world the instance's world (default: the default world)
+ * @returns false (warned) for an entity that isn't an animated instance, a simulated one (a prop
+ * whose pieces have kinematic bodies: it's posed at the physics steps) or a def with a problem
+ * @example
+ * ```ts
+ * import { ANIMATION_LOD_PRESET, setAnimationLod } from 'aekasha/animation';
+ *
+ * setAnimationLod(crowdMemberId, ANIMATION_LOD_PRESET);
+ * // The player's character, always at full rate
+ * setAnimationLod(playerVisualId, 'NONE');
+ * ```
+ */
+export const setAnimationLod = (
+  entityId: number,
+  def: AnimationLodDef | 'NONE' | null,
+  world?: ECSWorld
+): boolean => {
+  const data = (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION);
+  if (!data) {
+    lwarn(`setAnimationLod: entity ${entityId} isn't an animated instance (no ANIMATION).`);
+    return false;
+  }
+  if (data.isSimulated) {
+    lwarn(
+      `setAnimationLod: instance ${entityId} ("${data.importId}") is simulated (posed at the physics steps): it has no animation LOD.`
+    );
+    return false;
+  }
+  const problem = def && def !== 'NONE' ? getAnimationLodProblem(def) : null;
+  if (problem) {
+    lwarn(`setAnimationLod: instance ${entityId}'s def wasn't set: ${problem}.`);
+    return false;
+  }
+  data.lodSource = def;
+  return true;
+};

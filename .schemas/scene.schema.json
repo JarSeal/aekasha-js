@@ -117,10 +117,10 @@
       "$ref": "#/definitions/__schema1011"
     },
     "animGraphs": {
-      "$ref": "#/definitions/__schema1195"
+      "$ref": "#/definitions/__schema1201"
     },
     "clipSets": {
-      "$ref": "#/definitions/__schema1198"
+      "$ref": "#/definitions/__schema1204"
     },
     "id": {
       "type": "string",
@@ -141,7 +141,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1201"
+          "$ref": "#/definitions/__schema1207"
         }
       ]
     }
@@ -12277,13 +12277,13 @@
           "$ref": "#/definitions/__schema1016"
         },
         "position": {
-          "$ref": "#/definitions/__schema1191"
+          "$ref": "#/definitions/__schema1197"
         },
         "rotation": {
-          "$ref": "#/definitions/__schema1192"
+          "$ref": "#/definitions/__schema1198"
         },
         "brain": {
-          "$ref": "#/definitions/__schema1193"
+          "$ref": "#/definitions/__schema1199"
         }
       },
       "required": [
@@ -14037,6 +14037,9 @@
         },
         "mount": {
           "$ref": "#/definitions/__schema1186"
+        },
+        "lod": {
+          "$ref": "#/definitions/__schema1191"
         }
       },
       "required": [
@@ -14134,6 +14137,95 @@
       "exclusiveMinimum": 0
     },
     "__schema1191": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema1192"
+        },
+        {
+          "$ref": "#/definitions/__schema1196"
+        }
+      ],
+      "description": "How often the visual is evaluated by its screen size and off screen (setAnimationLod); 'NONE' every frame. Default: the app's (AppConfig.animation.lod)."
+    },
+    "__schema1192": {
+      "type": "object",
+      "properties": {
+        "levels": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema1193"
+          },
+          "description": "The levels, level 0 first, their screenSize strictly descending."
+        },
+        "offScreen": {
+          "description": "Off screen: the graph's advance alone (Facts, rows, actions, notifies, events).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema1194"
+            }
+          ]
+        },
+        "hysteresis": {
+          "description": "A move to a coarser level waits until the screen size is below the level's × (1 − this). Default 0.1.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema1195"
+            }
+          ]
+        }
+      },
+      "required": [
+        "levels"
+      ],
+      "additionalProperties": false
+    },
+    "__schema1193": {
+      "type": "object",
+      "properties": {
+        "screenSize": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The screen size it starts at: the bounding sphere's diameter over the viewport's height. The last level's isn't read."
+        },
+        "rate": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Evaluated once every this many frames (1: every frame), the pose held between."
+        }
+      },
+      "required": [
+        "screenSize",
+        "rate"
+      ],
+      "additionalProperties": false
+    },
+    "__schema1194": {
+      "type": "object",
+      "properties": {
+        "rate": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Its graph advances without a pose once every this many frames. Default 1."
+        }
+      },
+      "required": [
+        "rate"
+      ],
+      "additionalProperties": false
+    },
+    "__schema1195": {
+      "type": "number",
+      "minimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "__schema1196": {
+      "type": "string",
+      "const": "NONE"
+    },
+    "__schema1197": {
       "description": "Where the character starts. Default: the origin.",
       "allOf": [
         {
@@ -14141,7 +14233,7 @@
         }
       ]
     },
-    "__schema1192": {
+    "__schema1198": {
       "description": "Its starting rotation, Euler angles in radians (XYZ order): usually its yaw (y) alone.",
       "allOf": [
         {
@@ -14149,15 +14241,15 @@
         }
       ]
     },
-    "__schema1193": {
+    "__schema1199": {
       "description": "A brain in place of the asset's, whole (null: none, code drives the character through its intent).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1194"
+          "$ref": "#/definitions/__schema1200"
         }
       ]
     },
-    "__schema1194": {
+    "__schema1200": {
       "anyOf": [
         {
           "$ref": "#/definitions/__schema1113"
@@ -14167,43 +14259,43 @@
         }
       ]
     },
-    "__schema1195": {
+    "__schema1201": {
       "description": "Animation graph ids (*.animGraph.json) the scene's code names (setAnimationGraphAsync), each once; its characters' are added.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1196"
+          "$ref": "#/definitions/__schema1202"
         }
       ]
     },
-    "__schema1196": {
+    "__schema1202": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema1197"
+        "$ref": "#/definitions/__schema1203"
       }
     },
-    "__schema1197": {
+    "__schema1203": {
       "type": "string",
       "minLength": 1
     },
-    "__schema1198": {
+    "__schema1204": {
       "description": "Clip set ids (*.clipSet.json) the scene's code names (setAnimationGraphAsync, setAnimationClipSet), each once; its characters' are added.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1199"
+          "$ref": "#/definitions/__schema1205"
         }
       ]
     },
-    "__schema1199": {
+    "__schema1205": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema1200"
+        "$ref": "#/definitions/__schema1206"
       }
     },
-    "__schema1200": {
+    "__schema1206": {
       "type": "string",
       "minLength": 1
     },
-    "__schema1201": {
+    "__schema1207": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -14335,10 +14427,10 @@
               "$ref": "#/definitions/__schema1011"
             },
             "animGraphs": {
-              "$ref": "#/definitions/__schema1195"
+              "$ref": "#/definitions/__schema1201"
             },
             "clipSets": {
-              "$ref": "#/definitions/__schema1198"
+              "$ref": "#/definitions/__schema1204"
             }
           },
           "additionalProperties": false
