@@ -7,6 +7,7 @@ import {
   createCostSplit,
   type CostSplit,
   type CpuProfile,
+  formatLodTable,
   formatSplitTable,
   formatToolkitTable,
   isSplitCovering,
@@ -211,6 +212,30 @@ describe('the toolkit tables', () => {
       'No profiled case (`--profile`).',
     ]);
     expect(combineSplits(result(10, [run(10, 0.1, 0, null)]))).toBeNull();
+  });
+
+  it('gives the LOD cases their instances by level, off screen and evaluated (p388 Phase 4)', () => {
+    const withLod = (lod: { levels: number[]; offScreen: number; evaluated: number }) => {
+      const r = run(100, 1, 0.2, null);
+      return { ...r, summary: { ...r.summary, lod } };
+    };
+    const lodCase: AnimationBenchResult = {
+      ...result(100, [
+        withLod({ levels: [10, 20], offScreen: 70, evaluated: 30 }),
+        withLod({ levels: [12, 18, 1], offScreen: 69, evaluated: 31 }),
+        withLod({ levels: [11, 19], offScreen: 70, evaluated: 32 }),
+      ]),
+      lod: 'preset',
+    };
+    const lines = formatLodTable([result(100, [run(100, 2, 0.5, null)]), lodCase]);
+    expect(lines[0]).toBe(
+      '| Count | Model | Level 0 | Level 1 | Level 2 | Off screen | Evaluated a frame | Anim ms | Skeletons ms | Anim + skeletons ms |'
+    );
+    expect(lines).toHaveLength(3);
+    expect(lines[2]).toBe(
+      '| 100 | mpfb, shadow, LOD preset | 11.0 | 19.0 | 0.0 | 70.0 | 31.0 | 1.000 | 0.200 | 1.200 |'
+    );
+    expect(formatLodTable([result(100, [run(100, 2, 0.5, null)])])).toEqual([]);
   });
 
   it("checks the profile's animation against the bracket within a tenth", () => {

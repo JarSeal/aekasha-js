@@ -676,7 +676,16 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
     const isStepping = player.paused && player.stepSeconds > 0;
     stepDelta[0] = isStepping ? player.stepSeconds : frameDelta * player.timeScale;
     // Its animation LOD's gate (p388 D9, D10); the debugger's pause and step aren't gated
-    const gate = player.paused ? LOD_GATE.EVALUATE : gateAnimationLod(lod, clock.frame);
+    let gate = player.paused ? LOD_GATE.EVALUATE : gateAnimationLod(lod, clock.frame);
+    // On screen, a pose it must show now whatever its rate: a graph's first (its settle: new, or
+    // shown again), or one changed or advanced off screen since (D8: no stale pose shows)
+    if (
+      gate === LOD_GATE.HOLD &&
+      lod.isOnScreen &&
+      (player.dirty || (instance.graph?.needsSettle ?? false))
+    ) {
+      gate = LOD_GATE.EVALUATE;
+    }
     // A graph's instance: its graph runs every frame unless paused (its playbacks are the graph's)
     if (instance.graph) {
       const wantsPose = !player.paused || player.dirty || isStepping;

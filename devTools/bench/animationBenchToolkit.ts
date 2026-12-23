@@ -282,7 +282,8 @@ const table = (header: string[], rows: string[][], rightFrom: number) => [
 
 const caseLabel = (r: AnimationBenchResult) =>
   `${r.model ?? 'ual'}${r.path === 'characters' ? `, bodies (${r.worker ?? 'worker'})` : ''}` +
-  `${r.shadow ? ', shadow' : ''}${r.spread === 'crowd' ? ', crowd' : ''}`;
+  `${r.shadow ? ', shadow' : ''}${r.spread === 'crowd' ? ', crowd' : ''}` +
+  `${r.lod && r.lod !== 'none' ? `, LOD ${r.lod}` : ''}${r.padMs ? `, pad ${r.padMs} ms` : ''}`;
 
 /** The skeleton updates' figure a case's runs give (ms a frame, the median) */
 const skeletonMsOf = (r: AnimationBenchResult) =>
@@ -383,6 +384,54 @@ export const formatSplitTable = (results: AnimationBenchResult[]) => {
       'Physics ms',
       'Libraries ms',
       'Rest ms',
+    ],
+    rows,
+    2
+  );
+};
+
+// p388 Phase 4
+/**
+ * The animation LOD cases' table, as Markdown: per count and model, the instances a frame (the
+ * runs' medians) on screen at each level and off screen, and those evaluated (posed or advanced)
+ * a frame, beside the animation and the skeleton updates a frame and their sum. Empty without a
+ * LOD case.
+ */
+export const formatLodTable = (results: AnimationBenchResult[]) => {
+  const withLod = results.filter((r) => r.lod && r.lod !== 'none');
+  if (!withLod.length) return [];
+  const levelCount = Math.max(
+    1,
+    ...withLod.flatMap((r) => r.runs.map((run) => run.summary.lod?.levels.length ?? 0))
+  );
+  const rows = withLod.map((r) => {
+    const lods = r.runs.map((run) => run.summary.lod).filter((l) => l);
+    const f = combineRuns(r.runs);
+    const animMs = f ? f.animMs : NaN;
+    const skeletonMs = skeletonMsOf(r);
+    return [
+      String(r.count),
+      caseLabel(r),
+      ...Array.from({ length: levelCount }, (_, l) =>
+        fixed(medianOf(lods.map((lod) => lod!.levels[l] ?? 0)), 1)
+      ),
+      fixed(medianOf(lods.map((lod) => lod!.offScreen)), 1),
+      fixed(medianOf(lods.map((lod) => lod!.evaluated)), 1),
+      fixed(animMs, 3),
+      fixed(skeletonMs, 3),
+      fixed(animMs + skeletonMs, 3),
+    ];
+  });
+  return table(
+    [
+      'Count',
+      'Model',
+      ...Array.from({ length: levelCount }, (_, l) => `Level ${l}`),
+      'Off screen',
+      'Evaluated a frame',
+      'Anim ms',
+      'Skeletons ms',
+      'Anim + skeletons ms',
     ],
     rows,
     2

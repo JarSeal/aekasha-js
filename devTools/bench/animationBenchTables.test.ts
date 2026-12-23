@@ -295,6 +295,37 @@ describe('cases and URLs', () => {
     expect(plain.searchParams.has('animBenchSpread')).toBe(false);
   });
 
+  it('gives a toolkit case per animation LOD, its def and the pad in its URL (p388 Phase 4)', () => {
+    const def = '{"levels":[{"screenSize":0,"rate":2}]}';
+    const args = parse([
+      '--paths',
+      'toolkit',
+      '--counts',
+      '100',
+      '--lod',
+      'none,preset,custom',
+      '--lod-def',
+      def,
+      '--pad-ms',
+      '2.15',
+    ]);
+    const cases = listAnimationBenchCases(args);
+    expect(cases.map((c) => c.lod ?? 'none')).toEqual(['none', 'preset', 'custom']);
+    const urls = cases.map((c) => new URL(buildAnimationBenchUrl('http://localhost:8092', c)));
+    expect(urls.map((u) => u.searchParams.get('animBenchLod'))).toEqual([null, 'preset', def]);
+    expect(urls.every((u) => u.searchParams.get('animBenchPadMs') === '2.15')).toBe(true);
+    expect(parse([]).lods).toEqual(['none']);
+    for (const argv of [
+      ['--lod', 'half'],
+      ['--lod', 'custom'],
+      ['--lod-def', def],
+      ['--lod', 'custom', '--lod-def', '{levels'],
+      ['--pad-ms', '-1'],
+    ]) {
+      expect(parseAnimationBenchArgs(argv)).toHaveProperty('error');
+    }
+  });
+
   it("opens the scene in the debug env with the test bridge and the case's flags", () => {
     const url = new URL(
       buildAnimationBenchUrl('http://localhost:8092/', {

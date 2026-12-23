@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: in progress | Phases 1-4 implemented
 Category: Animation, Performance
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md and _DONE_p386_upper-body-overlays.md (the graph to measure: `humanoidLocomotion`; p386 Phase 5 section 4's masked layer figures), _DONE_p382_skinned-import-and-pose-evaluator.md (E7 amended: the bones outside the scene graph, in the root's space; Phase 0's bench), p420_npc-simulation-tiers.md (animation per tier; vertex animation textures for `CROWD`), p389_animation-showcase-and-handbook.md (the handbook's performance figures), `src/_engine/features/animation/CLAUDE.md` (The frame, No allocation a frame, the two Measured), `src/_engine/features/lod/CLAUDE.md` (the screen size measure; LOD chains refuse skinned geometry; skinned meshes don't cross-fade), `src/_engine/features/instancing/CLAUDE.md` (`instanceStress`' `--build` pattern), `devTools/bench/animationBench.ts`, the `perf-auditor` agent
@@ -874,7 +874,7 @@ As built (2026-12-22; the M2):
     of the `workerMsg` configuration: the worker targets' flake Phase 2 section 1 found.
   - The logs: `.cache/runs/p388-p3-*.log`.
 
-### Phase 4: Update rates and the off-screen rule
+### Phase 4: Update rates and the off-screen rule — done
 
 **Section 1: the def, the API and the significance.**
 
@@ -1030,8 +1030,118 @@ As built (section 2, 2026-12-23):
   preset's bands.
 - Phase 3's open question: MPFB's GPU panel read 0.9 ms higher with the shorter CPU frame (the
   same skin matrices). Check whether the M2's GPU figure follows the CPU frame (the same case with
-  the CPU frame padded back to Phase 2's), before reading the rates' GPU figures.
+  the CPU frame padded back to Phase 2's), before reading the rates' GPU figures. (Answered in
+  the As built below: it does, the other way round.)
 - **Checks:** the bench, screenshots or a recording of the dolly for review. Stop.
+
+As built (section 3, 2026-12-23; the M2):
+
+- **The bench:**
+  - The tool: `--lod none,preset,custom` (a case each, on `toolkit` and `characters`),
+    `--lod-def <json>` (`custom`'s `AnimationLodDef`), `--pad-ms <ms>` (a busy wait in each
+    frame's update). A LOD table of its own (`animationBenchToolkit.ts`' `formatLodTable`, since
+    `animationBenchTables.ts` is at 789 lines): the instances a frame on screen per level and off
+    screen, and those evaluated (each instance's 1 / its rate, summed), beside the animation and
+    the skeletons. Tests in both test files.
+  - The scene: `?animBenchLod=preset|<json>`, `?animBenchPadMs=`, and the view mode
+    `?animBenchView=true|still` (`animationBenchView.ts`): a dolly forward 54 m and back over 30
+    s each way, its yaw swinging ±0.7 rad every 12 s, on the frame clock, each character in a
+    material of its own tinted by its gate (every frame white, every 2nd blue, every 4th orange,
+    another rate red, off screen violet); `still` keeps the camera at the crowd's third-person
+    place. The probe sums each frame's LOD figures (`summary.lod`) from the instances'
+    `AnimationData.lod`.
+  - The shots: `.cache/p388/viewShots.ts` (a dev server, the fixed frame delta: overview shots,
+    bursts of consecutive frames and Playwright's video). **A burst of screenshots isn't
+    consecutive frames** (the page renders on while one is taken): the burst is copied in the page
+    at each frame's end (`measure(1)` resolves there, before the canvas is presented) into one
+    strip. Outputs in `.cache/p388/view/` (the dolly, with the video) and
+    `.cache/p388/view-still/` (the still bursts), the logs `.cache/runs/p388-p4s3-view*.log`. No
+    console error or warning.
+- **The look:**
+  - The bands show as meant: the near ten white, a mid ring blue, the far ones orange; the off
+    screen ones never seen (none violet in the shots, no shadow).
+  - **The stepping, pixels changed frame to frame on a character with the camera still:** an
+    orange one changes on one frame in four (`0, 78, 0, 0, 0, 74, 0`), a blue one on every
+    second, a white one every frame. At about 30 px tall (720p) the quarter rate's steps are a few
+    pixels; at about 60 px the every-2nd-frame's are smooth enough.
+  - **Found by the first test run, fixed in the engine: a held pose showed where it shouldn't.**
+    An instance new to a reduced rate was held on its first frames, so it showed its rest pose
+    until its rate's frame (and its graph's settle then swallowed the advance), and one coming back
+    on screen showed its stale pose up to N-1 frames, against D8. Now on screen an instance that
+    must show a pose now is evaluated whatever its rate's frame: a graph's settle (new, or shown
+    again) or `player.dirty` (changed, or advanced off screen since). Tests: posed on its first
+    frame at each of the rate's 4 phases, and in its first frame back on screen; a mutation check
+    without the rule fails them.
+- **Found by the bench, fixed: `measureInstance` allocated about one boxed double a call** (1.2-1.3
+  KB a frame at 100). Three's `distanceTo` and `getMaxScaleOnAxis` return doubles,
+  `Frustum.setFromProjectionMatrix` allocated once a frame, `selectLodLevel` took the screen size
+  as an argument, and a double assigned in two branches (`size`) is boxed by V8's mid tier where
+  they merge (Node's tiers didn't show it: 0.1 B a call there). Now the sphere's maths are inline,
+  the frustum is its four side planes in a `Float64Array` (they meet at a perspective camera's
+  eye, so they also leave out what's behind it), the level is `selectLevel`, a copy of
+  `selectLodLevel` on the state's typed arrays (a test holds them alike over 400 seeded
+  distances), and the screen size is written into the state's array in each branch.
+  `measureInstance` no longer shows in the heap profile (the dev server, warm-up 1200).
+- **The figures** (the bench build, three runs, the median; 100 characters in the crowd: 10 near,
+  the rest within 60 m around the camera, a third-person view at 50°):
+
+  | Case | Anim ms | Skeletons ms | CPU frame ms | Render submit ms | GPU ms | Evaluated a frame (on screen by level, off screen) |
+  | --- | ---: | ---: | ---: | ---: | ---: | --- |
+  | UAL, none | 2.68 | 0.054 | 3.46 | 0.63 | 1.72 | 100 |
+  | UAL, the first preset (0.25, 0.12) | 0.75-0.86 | 0.027-0.032 | 1.60-1.86 | 0.66-0.76 | 1.69 | 33.3 (10, 3, 14; 73) |
+  | UAL, the preset as tuned (0.25, 0.08) | 0.755 | 0.029 | 1.58 | 0.62 | 1.68 | 34.8 (10, 9, 8; 73) |
+  | MPFB, none | 3.09 | 0.094 | 5.29 | 1.95 | 2.44 | 100 |
+  | MPFB, the first preset | 0.88-0.96 | 0.056-0.076 | 3.46-3.83 | 2.26-2.62 | 2.42-2.47 | 30.8 (6, 5, 16; 73) |
+  | MPFB, the preset as tuned | 1.01 | 0.084 | 3.86 | 2.61 | 2.50 | 31.8 (6, 9, 12; 73) |
+  | UAL, the sun casting, none | 2.93 | 0.111 | 4.34 | 1.27 | 6.35 | 100 |
+  | UAL, the sun casting, the first preset | 1.42 | 0.073 | 3.29 | 1.67 | 6.45 | 36.8 (12, 11, 26; 51) |
+  | Ækasha, 200, none | 4.82 | 0.090 | 5.53 | 0.56 | 1.30 | 200 |
+  | Ækasha, 200, the first preset | 2.05 | 0.088 | 3.13 | 0.85 | 1.41 | 60.5 (12, 6, 32; 150) |
+
+  - **The Goal's target is met:** 100 UAL mannequins in the crowd take 0.78 ms of animation and
+    skeleton updates on the M2 (2 ms the target), against 2.73 ms without the LOD (−71 %). MPFB
+    −65 % (the tuned preset), the sun casting −51 % (the first preset; its shadow pass draws more
+    of them, so more are on screen), Ækasha at 200 −57 % (the first preset).
+  - **The skeletons were already cheap off screen:** without a LOD only the drawn ones update (0.27
+    calls a character a frame), and a held one writes nothing (Phase 3).
+  - **The GPU doesn't change:** the rates save CPU only; a held pose is skinned again every draw.
+  - The repeat runs of one case differ by up to 15 % (0.747, 0.861, 0.795 ms for the first preset
+    on UAL), the M2's clocks from page to page.
+- **The cost of opting in** at full rate (`custom`, every instance on screen at rate 1, against
+  none): the page bench read 24.3 → 28.9 µs a character (its runs 26.4-28.9), inside its noise;
+  in Node (`.cache/p388/lodOptIn.ab.test.ts`, two worlds of 100 test instances, 12 alternating
+  rounds of 2,000 frames) 0.53 → 0.63 µs an instance, every round alike: the measure and the gate
+  cost about 0.1 µs an instance, 0.4 % of a UAL character's evaluation.
+- **The tuning:** every 2nd frame down to 0.08 (the `custom` row) cost 1.5 evaluations a frame
+  more on UAL and 1 on MPFB, within the noise, and keeps the quarter rate to the characters under
+  about 55 px of a 1080p view. The preset is changed to it (`ANIMATION_LOD_PRESET`: 0.25, 0.08,
+  off screen 4). The off-screen rate stays 4: its 73 advanced instances are 18 a frame, about
+  0.15 ms.
+- **Phase 3's open question, answered: the M2's GPU figure moves against the CPU frame's length.**
+  MPFB at 100 on the grid (Phase 3's case), the CPU frame padded by 2.15 ms (Phase 3's gain), in
+  four alternating passes of two runs: unpadded GPU 5.94 and 5.99 ms, padded 4.93 and 4.97 ms (the
+  CPU frame 7.74 and 7.41 against 9.51 and 9.44). So Phase 3's +0.9 ms was this, not the
+  skinning: a shorter CPU frame leaves the GPU more idle time, and the M2 runs it slower. The
+  padded animation was 3-6 % faster too (the CPU clock up). **Compare the M2's GPU figures only at
+  the same CPU frame.**
+- **Checks** (shipping code changed here: the pose-at-once rule, the measure's maths, the preset):
+  - `yarn test`: 7,948 passed. Lint and `tsc` (both) are clean.
+  - The engine's animation allocates 66 B a frame at 100 in the crowd with the preset (the dev
+    server, warm-up 3600), all cold code (`getFilteredClip`, the typed arrays' constructors) and
+    `animationSystem`'s once-a-frame: under 1 B a character. With a LOD a character is evaluated
+    a third as often, so its cold paths warm up later (115 B at warm-up 1200).
+  - `yarn sbp`: 64 budgets within; animation's first download 1.2 kB, unchanged.
+    `AnimationEvaluate.js` +2.4 kB gzip against the committed baseline (Phases 2-3's 0.6, the
+    LOD code the rest), `AnimationLodApi.js` a new 0.6 kB chunk (section 2).
+  - `yarn verify:scenes --only animationShowcase`: 68 of 70 passed; the worker targets' pair again
+    (`player workerMsg` at its identical figure, `tentacle workerSab` 0.35 %), the `workerSab`
+    configuration whole on a rerun (14 of 14).
+  - A Stop hook's `yarn test`, run while the background `yarn sbp` had gathered the production
+    data, failed the debugger's tests that read the dev data (`_dbg__AnimationCreateSources`,
+    `_dbg__GuessBoneRoles`, `_dbg__AnimationEditorCreate`); they pass on the dev data (17 of 17):
+    don't let the hooks' tests overlap `yarn sbp` or a build.
+- The logs: `.cache/runs/p388-p4s3-*.log`, the results `.cache/bench/p388-p4s3-*.json`, the
+  scripts `.cache/p388/p4s3Bench.sh` and `p4s3Bench2.sh`.
 
 ### Phase 5: Bone LOD and the MPFB human's distant level
 

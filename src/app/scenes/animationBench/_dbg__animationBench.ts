@@ -1,4 +1,4 @@
-import { ECSSystemStage, getRenderer } from 'aekasha';
+import { ComponentType, ECSSystemStage, getRenderer } from 'aekasha';
 import type { ECSWorld } from 'aekasha';
 import { registerStatsSource } from 'aekasha/debug';
 import {
@@ -66,6 +66,9 @@ export type AnimationBenchSummary = {
   spread: string;
   /** The physics worker target the page booted with (CHARACTERS' figure) */
   physicsTarget: string;
+  /** With an animation LOD (p388 Phase 4): its instances a frame (means) on screen at each level
+   * and off screen, and the evaluations' share (each one's 1 / its rate, summed) */
+  lod: { levels: number[]; offScreen: number; evaluated: number } | null;
   count: number;
   backend: 'WebGPU' | 'WebGL2';
   poseCheck: typeof animationBenchState.poseCheck;
@@ -84,6 +87,29 @@ const summarizeFigure = (values: Float64Array): AnimationBenchFigure => {
     median: quantile(sorted, 0.5),
     p90: quantile(sorted, 0.9),
   };
+};
+
+/** An instance's LOD state as the probe reads it (`AnimationData.lod`, the engine's) */
+type LodRead = { lod: unknown; level: number; rate: number; isOnScreen: boolean } | null;
+
+/** The LOD figures' sums over a measurement: per level on screen, off screen, evaluated */
+const MAX_LEVELS = 8;
+const createLodSums = () => ({ levels: new Float64Array(MAX_LEVELS), offScreen: 0, evaluated: 0 });
+
+/** Adds this frame's LOD figures of the bench's characters to `sums` */
+const addLodFrame = (world: ECSWorld, sums: ReturnType<typeof createLodSums>) => {
+  for (const { entityId } of animationBenchState.engineCharacters) {
+    const data = world.getComponent(entityId, ComponentType.ANIMATION);
+    const lod = (data as { lod?: LodRead } | undefined)?.lod;
+    if (!lod?.lod) {
+      sums.levels[0]++;
+      sums.evaluated++;
+      continue;
+    }
+    if (lod.isOnScreen) sums.levels[Math.min(lod.level, MAX_LEVELS - 1)]++;
+    else sums.offScreen++;
+    sums.evaluated += 1 / lod.rate;
+  }
 };
 
 /** Installs the measuring systems, the window global and the stats sources for this load of the
@@ -105,6 +131,7 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
   /** The measurement under way: a column of values per figure, filled up to `frames` */
   let pending: {
     columns: Record<keyof Frame, Float64Array>;
+    lodSums: ReturnType<typeof createLodSums>;
     at: number;
     resolve: (summary: AnimationBenchSummary) => void;
   } | null = null;
@@ -115,8 +142,11 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
       : 'WebGL2';
 
   const finish = () => {
-    const { columns, resolve } = pending!;
+    const { columns, resolve, lodSums } = pending!;
     pending = null;
+    const frames = columns.cpuMs.length;
+    let lastLevel = MAX_LEVELS - 1;
+    while (lastLevel > 0 && lodSums.levels[lastLevel] === 0) lastLevel--;
     const figures = {} as Record<keyof Frame, AnimationBenchFigure>;
     for (const key of KEYS) figures[key] = summarizeFigure(columns[key]);
     resolve({
@@ -128,6 +158,13 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
       shadow: animationBenchSettings.shadow,
       spread: animationBenchSettings.spread,
       physicsTarget: animationBenchSettings.physicsTarget,
+      lod: animationBenchSettings.lod
+        ? {
+            levels: Array.from(lodSums.levels.subarray(0, lastLevel + 1), (n) => n / frames),
+            offScreen: lodSums.offScreen / frames,
+            evaluated: lodSums.evaluated / frames,
+          }
+        : null,
       count: animationBenchState.characters.length || animationBenchState.engineCharacters.length,
       backend: backend(),
       poseCheck: animationBenchState.poseCheck,
@@ -171,6 +208,7 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
         frame.drawCalls = getRenderer()?.info.render.drawCalls ?? 0;
         if (!pending) return;
         for (const key of KEYS) pending.columns[key][pending.at] = frame[key];
+        if (animationBenchSettings.lod) addLodFrame(world, pending.lodSums);
         if (++pending.at >= pending.columns.cpuMs.length) finish();
       },
       FIRST,
@@ -186,7 +224,7 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
         const length = Math.max(1, Math.round(frames));
         const columns = {} as Record<keyof Frame, Float64Array>;
         for (const key of KEYS) columns[key] = new Float64Array(length);
-        pending = { columns, at: 0, resolve };
+        pending = { columns, lodSums: createLodSums(), at: 0, resolve };
       }),
   };
   (window as unknown as { __aekAnimationBench?: typeof api }).__aekAnimationBench = api;

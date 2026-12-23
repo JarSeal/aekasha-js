@@ -19,7 +19,7 @@ vi.mock(import('../../kernel/loop/MainLoop'), async (importOriginal) => ({
 import { loadConfig } from '../../kernel/config/Config';
 import { DEFAULT_ECS_WORLD_ID, deleteECSWorld, ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
-import { LOD_LEVEL_NONE } from '../../utils/LodRules';
+import { LOD_LEVEL_NONE, selectLodLevel } from '../../utils/LodRules';
 import { CharacterAssetSchema } from '../character/CharacterSchema';
 import { getEventChannel, onEvent } from '../../kernel/events/EventChannel';
 import { LOD_NUMBER, resetAnimationLodConfig, type AnimationLodState } from './AnimationLod';
@@ -122,6 +122,23 @@ describe("an instance's significance", () => {
     expect(levelAt(20)).toBe(0);
   });
 
+  test("its level is LodRules' selectLodLevel's, frame by frame (its own copy reads typed arrays)", () => {
+    const { id, instance, root } = createInstance();
+    setAnimationLod(id, DEF);
+    let previous = LOD_LEVEL_NONE;
+    // Seeded distances over every band and its hysteresis, back and forth
+    let seed = 7;
+    for (let frame = 0; frame < 400; frame++) {
+      seed = (seed * 16807) % 2147483647;
+      placeAhead(root, 3 + (seed / 2147483647) * 27);
+      animationSystem(world, 1 / 60);
+      const lod = lodOf(instance);
+      const size = lod.numbers[LOD_NUMBER.SCREEN_SIZE];
+      expect(lod.level).toBe(selectLodLevel(DEF.levels, size, previous, 0.1));
+      previous = lod.level;
+    }
+  });
+
   test('on screen: in the frustum, or a skinned mesh drawn last frame (a shadow)', () => {
     const { id, instance, root, mesh } = createInstance();
     setAnimationLod(id, DEF);
@@ -144,6 +161,14 @@ describe("an instance's significance", () => {
     placeAhead(root, 10);
     animationSystem(world, 1 / 60);
     expect(lodOf(instance).isOnScreen).toBe(true);
+    // Its sphere's edge in view, its centre out: on screen (the 60° view's left edge at 10 m is
+    // 5.77 m out; the sphere is a metre round)
+    root.position.set(-6.5, -0.9, -10);
+    animationSystem(world, 1 / 60);
+    expect(lodOf(instance).isOnScreen).toBe(true);
+    root.position.set(-7.5, -0.9, -10);
+    animationSystem(world, 1 / 60);
+    expect(lodOf(instance).isOnScreen).toBe(false);
   });
 
   test('without a camera: level 0, on screen', () => {
@@ -370,7 +395,42 @@ describe("the gate's rates", () => {
         expect(lod.numbers[LOD_NUMBER.PENDING]).toBe(DT);
       }
     }
-    expect(evaluated).toBe(12);
+    // Every 2nd frame, the first too (its settle) whatever its phase
+    expect(evaluated).toBeGreaterThanOrEqual(12);
+    expect(evaluated).toBeLessThanOrEqual(13);
+  });
+
+  test('posed at once whatever its rate: its first frame, and back on screen', async () => {
+    state.camera = camera;
+    const slow: AnimationLodDef = { levels: [{ screenSize: 0, rate: 4 }], offScreen: { rate: 4 } };
+    for (let start = 0; start < 4; start++) {
+      const c = createInstance();
+      placeAhead(c.root, 5);
+      // The world's frame moved on by 0-3 before its graph: each of its rate's phases
+      for (let i = 0; i < start; i++) animationSystem(world, DT);
+      await attachGated(c.id);
+      setAnimationLod(c.id, slow);
+      // Its first frame on screen: settled and posed
+      const before = c.instance.matricesVersion;
+      expect(c.instance.graph!.needsSettle).toBe(true);
+      animationSystem(world, DT);
+      expect(c.instance.graph!.needsSettle).toBe(false);
+      expect(c.instance.matricesVersion).toBe(before + 1);
+    }
+    const c = createInstance();
+    placeAhead(c.root, 5);
+    await attachGated(c.id);
+    setAnimationLod(c.id, slow);
+    for (let i = 0; i < 8; i++) animationSystem(world, DT);
+    placeAhead(c.root, -5);
+    for (let i = 0; i < 9; i++) animationSystem(world, DT);
+    expect(lodOf(c.instance).isOnScreen).toBe(false);
+    // Back on screen: posed in that frame, whichever of its rate's frames it is
+    const stale = c.instance.pose.slice();
+    placeAhead(c.root, 5);
+    animationSystem(world, DT);
+    expect(c.instance.pose).not.toEqual(stale);
+    expect(lodOf(c.instance).numbers[LOD_NUMBER.PENDING]).toBe(0);
   });
 
   test("a clip player's too, and each instance on its own frames", () => {
@@ -381,8 +441,10 @@ describe("the gate's rates", () => {
     for (const { id } of [full, a, b]) playClip(id, 'walk', { world });
     setAnimationLod(a.id, HALF_RATE);
     setAnimationLod(b.id, HALF_RATE);
+    // The first frame poses both (playClip made them dirty)
+    animationSystem(world, DT);
     let both = 0;
-    for (let frame = 0; frame < 16; frame++) {
+    for (let frame = 1; frame < 16; frame++) {
       animationSystem(world, DT);
       const isA = lodOf(a.instance).numbers[LOD_NUMBER.PENDING] === 0;
       const isB = lodOf(b.instance).numbers[LOD_NUMBER.PENDING] === 0;

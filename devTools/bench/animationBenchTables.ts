@@ -43,6 +43,11 @@ const MODELS: readonly string[] = ['aekasha', 'ual', 'mpfb'];
 /** Where the `toolkit` path's characters stand (`?animBenchSpread=`) */
 export type AnimationBenchSpread = 'grid' | 'crowd';
 
+/** The toolkit graph's animation LOD (`?animBenchLod=`, p388 Phase 4): none, the engine's
+ * preset, or `--lod-def`'s */
+export type AnimationBenchLod = 'none' | 'preset' | 'custom';
+const LODS: readonly string[] = ['none', 'preset', 'custom'];
+
 /** The scene's workloads (`?animBenchWorkload=`) */
 export type AnimationBenchWorkload = 'full' | 'blend' | 'single';
 const WORKLOADS: readonly string[] = ['full', 'blend', 'single'];
@@ -87,6 +92,13 @@ export type AnimationBenchArgs = {
   spread: AnimationBenchSpread;
   /** A sampling CPU profile over a third window, its time split by category (the dev server) */
   profile: boolean;
+  /** `toolkit` and `characters`: the animation LODs, each a case (p388 Phase 4) */
+  lods: AnimationBenchLod[];
+  /** `custom`'s def, as JSON (an `AnimationLodDef`) */
+  lodDef: string | null;
+  /** A busy wait this long in each frame's update (ms; 0 none): the CPU frame padded, to see
+   * whether the GPU figure follows it (p388 Phase 3's open question) */
+  padMs: number;
   /** Runs a minified test build of the dev data (`.cache/bench/build`), built first */
   build: boolean;
   /** With `build`: the last build, not built again */
@@ -113,6 +125,9 @@ export const parseAnimationBenchArgs = (
     workers: ['worker'],
     shadow: false,
     spread: 'grid',
+    lods: ['none'],
+    lodDef: null,
+    padMs: 0,
     profile: false,
     build: false,
     reuseBuild: false,
@@ -129,6 +144,9 @@ export const parseAnimationBenchArgs = (
     '--models',
     '--spread',
     '--worker',
+    '--lod',
+    '--lod-def',
+    '--pad-ms',
   ];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -183,6 +201,23 @@ export const parseAnimationBenchArgs = (
       if (value !== 'grid' && value !== 'crowd')
         return { error: `--spread: grid or crowd (${value})` };
       args.spread = value;
+    } else if (arg === '--lod') {
+      const lods = value!.split(',');
+      if (!lods.every((l) => LODS.includes(l))) {
+        return { error: `--lod: ${LODS.join(', ')}, comma separated (${value})` };
+      }
+      args.lods = lods as AnimationBenchLod[];
+    } else if (arg === '--lod-def') {
+      try {
+        JSON.parse(value!);
+      } catch {
+        return { error: `--lod-def: an AnimationLodDef as JSON (${value})` };
+      }
+      args.lodDef = value!;
+    } else if (arg === '--pad-ms') {
+      const ms = Number(value);
+      if (!(ms >= 0)) return { error: `--pad-ms: milliseconds, 0 or more (${value})` };
+      args.padMs = ms;
     } else if (arg === '--shadow') args.shadow = true;
     else if (arg === '--profile') args.profile = true;
     else if (arg === '--build') args.build = true;
@@ -190,6 +225,9 @@ export const parseAnimationBenchArgs = (
     else return { error: `Unknown argument: ${arg}` };
   }
   if (args.reuseBuild && !args.build) return { error: '--reuse-build needs --build' };
+  if (args.lods.includes('custom') !== Boolean(args.lodDef)) {
+    return { error: '--lod custom and --lod-def: both or neither' };
+  }
   if (args.build && args.url) return { error: '--build and --url: one server' };
   if (args.profile && args.build) {
     return {
@@ -213,10 +251,15 @@ export type AnimationBenchCase = {
   spread?: AnimationBenchSpread;
   /** `characters`' */
   worker?: AnimationBenchWorker;
+  /** `toolkit`'s and `characters`': the animation LOD ('none' or left out: none), `custom`'s def
+   * as JSON, and the frame's CPU pad (ms) */
+  lod?: AnimationBenchLod;
+  lodDef?: string;
+  padMs?: number;
 };
 
 /** Every case: the workloads' paths by workload, then count, then path; then the toolkit graph's
- * (`TOOLKIT_PATHS`, no workload) by path, count, model and (`characters`) worker target */
+ * (`TOOLKIT_PATHS`, no workload) by path, count, model, (`characters`) worker target and LOD */
 export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenchCase[] => [
   ...args.workloads.flatMap((workload) =>
     args.counts.flatMap((count) =>
@@ -228,16 +271,21 @@ export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenc
   ...TOOLKIT_PATHS.filter((path) => args.paths.includes(path)).flatMap((path) =>
     args.counts.flatMap((count) =>
       args.models.flatMap((model) =>
-        (path === 'characters' ? args.workers : [undefined]).map(
-          (worker): AnimationBenchCase => ({
-            count,
-            path,
-            workload: 'full',
-            model,
-            shadow: args.shadow,
-            spread: args.spread,
-            ...(worker ? { worker } : {}),
-          })
+        (path === 'characters' ? args.workers : [undefined]).flatMap((worker) =>
+          args.lods.map(
+            (lod): AnimationBenchCase => ({
+              count,
+              path,
+              workload: 'full',
+              model,
+              shadow: args.shadow,
+              spread: args.spread,
+              ...(worker ? { worker } : {}),
+              ...(lod !== 'none' ? { lod } : {}),
+              ...(lod === 'custom' ? { lodDef: args.lodDef! } : {}),
+              ...(args.padMs > 0 ? { padMs: args.padMs } : {}),
+            })
+          )
         )
       )
     )
@@ -259,6 +307,9 @@ export const buildAnimationBenchUrl = (baseUrl: string, c: AnimationBenchCase) =
     params.set('animBenchModel', c.model ?? 'ual');
     if (c.shadow) params.set('animBenchShadow', 'true');
     if (c.spread === 'crowd') params.set('animBenchSpread', 'crowd');
+    if (c.lod === 'preset') params.set('animBenchLod', 'preset');
+    if (c.lod === 'custom') params.set('animBenchLod', c.lodDef!);
+    if (c.padMs) params.set('animBenchPadMs', String(c.padMs));
   }
   return `${baseUrl.replace(/\/$/, '')}/?${params}`;
 };
@@ -429,6 +480,10 @@ export type AnimationBenchSummary = {
   shadow?: boolean;
   spread?: string;
   physicsTarget?: string;
+  /** With an animation LOD: its instances a frame (means) on screen at each level and off screen,
+   * and the evaluations' share (each instance's 1 / its rate, summed: posed and advanced a
+   * frame) */
+  lod?: { levels: number[]; offScreen: number; evaluated: number } | null;
   count: number;
   backend: string;
   poseCheck: { exact: PoseGap; workload: PoseGap; poses: number } | null;

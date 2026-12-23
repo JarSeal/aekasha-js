@@ -40,12 +40,15 @@ export const getAnimationLodProblem = (def: AnimationLodDef): string | null => {
 };
 
 // p388 D10 (amended at Phase 1's stop): off screen every 4th frame, since a graph's logic is a
-// third of a character's evaluation. The bands are a third-person view's at 60° of vertical field
-// of view, about 10 and 20 m for a human (its sphere's radius about 1.4 m with the bounds' margin)
+// third of a character's evaluation. Phase 4 section 3 tuned the bands on the bench's crowd (100
+// UAL mannequins within 60 m, a third-person view at 50°): every 2nd frame down to 0.08 rather
+// than 0.12 cost 1.5 evaluations a frame more (0.755 against 0.795 ms, within the page bench's
+// noise), and every 4th frame then starts about 37 m out there, a human under about 55 px of 1080.
+// A human's sphere is about 1.4 m round with the bounds' margin.
 /**
  * The engine's animation LOD: every frame from a screen size of 0.25 (a human about 10 m away at
- * a 60° field of view), every 2nd frame from 0.12 (about 20 m), every 4th further away, and every
- * 4th off screen (the graph's advance alone).
+ * a 60° field of view), every 2nd frame down to 0.08 (about 30 m), every 4th further away, and
+ * every 4th off screen (the graph's advance alone).
  * @example
  * ```ts
  * import type { AppConfig } from 'aekasha';
@@ -57,7 +60,7 @@ export const getAnimationLodProblem = (def: AnimationLodDef): string | null => {
 export const ANIMATION_LOD_PRESET: AnimationLodDef = {
   levels: [
     { screenSize: 0.25, rate: 1 },
-    { screenSize: 0.12, rate: 2 },
+    { screenSize: 0.08, rate: 2 },
     { screenSize: 0, rate: 4 },
   ],
   offScreen: { rate: 4 },

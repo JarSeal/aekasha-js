@@ -9,7 +9,7 @@
  *     [--workloads full,blend,single] [--runs 3] [--warmup 120] [--frames 300] [--url <server>]
  *     [--headed] [--webgl] [--notifies] [--json <file>]
  *     [--models aekasha,ual,mpfb] [--worker main,worker] [--shadow] [--spread grid|crowd] [--profile]
- *     [--build [--reuse-build]]
+ *     [--lod none,preset,custom [--lod-def <json>]] [--pad-ms <ms>] [--build [--reuse-build]]
  *
  * Each run is a page of its own in the debug env (its own dev server, the scene runner's, unless
  * `--url`), on WebGPU (on WSL2 the Windows Chrome on the machine's GPU), the test bridge's fixed
@@ -41,6 +41,11 @@
  * `--reuse-build`), with `?isDebug=true` for the probe: the record (p388 D4). Its allocation
  * figures are unknown (the heap profile's sites are chunks, not modules): measure those on the
  * dev server.
+ *
+ * p388 Phase 4: `--lod` runs the toolkit graph's cases with no animation LOD, the engine's
+ * `ANIMATION_LOD_PRESET` or `--lod-def`'s (`custom`, an `AnimationLodDef` as JSON), a case each, the
+ * instances by level and off screen a frame in a table of their own; `--pad-ms` busy-waits that long
+ * in each frame's update (the CPU frame padded: does the GPU figure follow it?).
  *
  * Output: `.cache/bench/progress.log` too.
  */
@@ -79,6 +84,7 @@ import {
 } from './animationBenchTables';
 import {
   type CpuProfile,
+  formatLodTable,
   formatSplitTable,
   listAnimationFunctions,
   formatToolkitTable,
@@ -441,6 +447,11 @@ const main = async () => {
   if (toolkit.length) {
     out(`\n## The toolkit graph (${where})\n`);
     for (const line of formatToolkitTable(toolkit)) out(line);
+    const lodLines = formatLodTable(toolkit);
+    if (lodLines.length) {
+      out("\nThe animation LOD (instances a frame by level, the runs' medians):\n");
+      for (const line of lodLines) out(line);
+    }
     if (args.profile) {
       out('\nWhere the animation goes (µs a character a frame, the profile):\n');
       for (const line of formatSplitTable(toolkit)) out(line);

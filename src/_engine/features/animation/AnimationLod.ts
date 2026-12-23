@@ -25,7 +25,7 @@ import { DEFAULT_ECS_WORLD_ID, type ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { getMainLoopFrame } from '../../kernel/loop/MainLoop';
 import { lwarn } from '../../utils/Logger';
-import { DEFAULT_LOD_HYSTERESIS, LOD_LEVEL_NONE, selectLodLevel } from '../../utils/LodRules';
+import { DEFAULT_LOD_HYSTERESIS, LOD_LEVEL_NONE } from '../../utils/LodRules';
 import { getAnimationLodProblem } from './AnimationLodApi';
 import type { AnimationData, AnimationLodDef } from './AnimationTypes';
 
@@ -38,6 +38,8 @@ export type ResolvedAnimationLod = {
   readonly def: AnimationLodDef;
   /** Each level's rate. */
   readonly rates: Int32Array;
+  /** Each level's screen size. */
+  readonly screenSizes: Float64Array;
   /** The off-screen rate. */
   readonly offScreenRate: number;
   /** The hysteresis. */
@@ -97,6 +99,7 @@ const resolveDef = (def: AnimationLodDef): ResolvedAnimationLod => {
   lod = {
     def,
     rates: Int32Array.from(def.levels, (level) => level.rate),
+    screenSizes: Float64Array.from(def.levels, (level) => level.screenSize),
     offScreenRate: def.offScreen?.rate ?? 1,
     hysteresis: def.hysteresis ?? DEFAULT_LOD_HYSTERESIS,
   };
@@ -127,7 +130,6 @@ export const resetAnimationLodConfig = () => {
 
 let nextPhase = 0;
 
-const _sphere = new THREE.Sphere();
 const _union = new THREE.Sphere();
 
 /** The instance's skinned meshes (their Object3Ds), the first its `skinFrame` */
@@ -227,13 +229,17 @@ const resolveInstanceLod = (data: AnimationData, world: ECSWorld) => {
   return state;
 };
 
-// The main camera's terms for this evaluation, made by the first instance that needs them
+// The main camera's terms for this evaluation, made by the first instance that needs them. The
+// frustum is its four side planes (a, b, c, d each, normalized, the inside positive), which also
+// leave out what's behind a perspective camera (they meet at its eye); an orthographic camera's
+// leave in what's behind it within its box, measured as on screen: more work, never a pop
 let isFrameReady = false;
 let hasCamera = false;
-let cameraK = 0;
+/** The screen size's factor, the eye (x, y, z) and the side planes, in a typed array: no double
+ * crosses a call */
+const CAMERA = { K: 0, X: 1, Y: 2, Z: 3, PLANES: 4 } as const;
+const camera = new Float64Array(CAMERA.PLANES + 16);
 let isOrtho = false;
-const cameraPosition = new THREE.Vector3();
-const frustum = new THREE.Frustum();
 const projectionView = new THREE.Matrix4();
 
 /**
@@ -245,37 +251,80 @@ export const beginAnimationLodFrame = () => {
   isFrameReady = false;
 };
 
-/** The main camera's screen size factor, position and frustum; false without a usable camera */
+/** A side plane from the projection-view matrix's rows: row 3 + `sign` × row `row`, normalized */
+const writePlane = (index: number, e: ArrayLike<number>, row: number, sign: number) => {
+  const a = e[3] + sign * e[row];
+  const b = e[7] + sign * e[row + 4];
+  const c = e[11] + sign * e[row + 8];
+  const d = e[15] + sign * e[row + 12];
+  const length = Math.sqrt(a * a + b * b + c * c);
+  const at = CAMERA.PLANES + index * 4;
+  camera[at] = a / length;
+  camera[at + 1] = b / length;
+  camera[at + 2] = c / length;
+  camera[at + 3] = d / length;
+};
+
+/** The main camera's screen size factor, eye and side planes; false without a usable camera */
 const readCamera = () => {
   isFrameReady = true;
   hasCamera = false;
-  const camera = getMainCamera();
-  if (!camera) return false;
-  if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
-    const cam = camera as THREE.PerspectiveCamera;
-    cameraK = cam.zoom / Math.tan(THREE.MathUtils.DEG2RAD * cam.fov * 0.5);
+  const main = getMainCamera();
+  if (!main) return false;
+  if ((main as THREE.PerspectiveCamera).isPerspectiveCamera) {
+    const cam = main as THREE.PerspectiveCamera;
+    camera[CAMERA.K] = cam.zoom / Math.tan(THREE.MathUtils.DEG2RAD * cam.fov * 0.5);
     isOrtho = false;
-  } else if ((camera as THREE.OrthographicCamera).isOrthographicCamera) {
-    const cam = camera as THREE.OrthographicCamera;
-    cameraK = (2 * cam.zoom) / (cam.top - cam.bottom);
+  } else if ((main as THREE.OrthographicCamera).isOrthographicCamera) {
+    const cam = main as THREE.OrthographicCamera;
+    camera[CAMERA.K] = (2 * cam.zoom) / (cam.top - cam.bottom);
     isOrtho = true;
   } else {
     return false;
   }
   // Also its matrixWorldInverse
-  camera.updateWorldMatrix(true, false);
-  cameraPosition.setFromMatrixPosition(camera.matrixWorld);
-  frustum.setFromProjectionMatrix(
-    projectionView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-    camera.coordinateSystem,
-    camera.reversedDepth
-  );
+  main.updateWorldMatrix(true, false);
+  const eye = main.matrixWorld.elements;
+  camera[CAMERA.X] = eye[12];
+  camera[CAMERA.Y] = eye[13];
+  camera[CAMERA.Z] = eye[14];
+  const e = projectionView.multiplyMatrices(
+    main.projectionMatrix,
+    main.matrixWorldInverse
+  ).elements;
+  // Left, right, bottom, top: the same in WebGL's and WebGPU's clip spaces
+  writePlane(0, e, 0, 1);
+  writePlane(1, e, 0, -1);
+  writePlane(2, e, 1, 1);
+  writePlane(3, e, 1, -1);
   hasCamera = true;
   return true;
 };
 
+/** The level for the screen size in `numbers[SCREEN_SIZE]`, coming from `state.level`:
+ * `utils/LodRules.ts`' `selectLodLevel` (a test holds them alike), its doubles read from typed
+ * arrays rather than passed (a double crossing a call V8 doesn't inline is boxed) */
+const selectLevel = (state: AnimationLodState, lod: ResolvedAnimationLod) => {
+  const sizes = lod.screenSizes;
+  const s = state.numbers[LOD_NUMBER.SCREEN_SIZE];
+  const current = state.level;
+  const last = sizes.length - 1;
+  let raw = last;
+  for (let i = 0; i < last; i++) {
+    if (s >= sizes[i]) {
+      raw = i;
+      break;
+    }
+  }
+  if (current < 0 || raw <= current) return raw;
+  const f = 1 - lod.hysteresis;
+  for (let i = current; i < last; i++) if (s >= sizes[i] * f) return i;
+  return last;
+};
+
 /** Measures an instance with a def: its sphere placed by its skin frame, its screen size, level
- * and whether it's on screen (with no camera: level 0, on screen) */
+ * and whether it's on screen (with no camera: level 0, on screen). Its world matrix's maths
+ * inline: three's `distanceTo` and `getMaxScaleOnAxis` return doubles. */
 const measureInstance = (
   data: AnimationData,
   state: AnimationLodState,
@@ -291,21 +340,37 @@ const measureInstance = (
   }
   const frame = data.skinFrame;
   frame.updateWorldMatrix(true, false);
-  const { matrixWorld } = frame;
-  _sphere.center
-    .set(numbers[LOD_NUMBER.CENTER_X], numbers[LOD_NUMBER.CENTER_Y], numbers[LOD_NUMBER.CENTER_Z])
-    .applyMatrix4(matrixWorld);
-  _sphere.radius = numbers[LOD_NUMBER.RADIUS] * matrixWorld.getMaxScaleOnAxis();
-  let size = _sphere.radius * cameraK;
+  const e = frame.matrixWorld.elements;
+  const lx = numbers[LOD_NUMBER.CENTER_X];
+  const ly = numbers[LOD_NUMBER.CENTER_Y];
+  const lz = numbers[LOD_NUMBER.CENTER_Z];
+  const x = e[0] * lx + e[4] * ly + e[8] * lz + e[12];
+  const y = e[1] * lx + e[5] * ly + e[9] * lz + e[13];
+  const z = e[2] * lx + e[6] * ly + e[10] * lz + e[14];
+  const scaleX = e[0] * e[0] + e[1] * e[1] + e[2] * e[2];
+  const scaleY = e[4] * e[4] + e[5] * e[5] + e[6] * e[6];
+  const scaleZ = e[8] * e[8] + e[9] * e[9] + e[10] * e[10];
+  const radius = numbers[LOD_NUMBER.RADIUS] * Math.sqrt(Math.max(scaleX, scaleY, scaleZ));
+  // No double merged from two branches (a phi): V8's mid tier boxes one, an allocation a call
+  numbers[LOD_NUMBER.SCREEN_SIZE] = radius * camera[CAMERA.K];
   if (!isOrtho) {
-    const distance = _sphere.center.distanceTo(cameraPosition);
-    size = distance > 0 ? size / distance : Infinity;
+    const dx = x - camera[CAMERA.X];
+    const dy = y - camera[CAMERA.Y];
+    const dz = z - camera[CAMERA.Z];
+    const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (distance > 0) numbers[LOD_NUMBER.SCREEN_SIZE] /= distance;
+    else numbers[LOD_NUMBER.SCREEN_SIZE] = Infinity;
   }
-  numbers[LOD_NUMBER.SCREEN_SIZE] = size;
-  state.level = selectLodLevel(lod.def.levels, size, state.level, lod.hysteresis);
+  state.level = selectLevel(state, lod);
+  let isInFrustum = true;
+  for (let p = CAMERA.PLANES; p < CAMERA.PLANES + 16; p += 4) {
+    if (camera[p] * x + camera[p + 1] * y + camera[p + 2] * z + camera[p + 3] < -radius) {
+      isInFrustum = false;
+      break;
+    }
+  }
   // Drawn last frame (this frame's draws come after the evaluation)
-  state.isOnScreen =
-    frustum.intersectsSphere(_sphere) || numbers[LOD_NUMBER.DRAWN_FRAME] >= getMainLoopFrame() - 1;
+  state.isOnScreen = isInFrustum || numbers[LOD_NUMBER.DRAWN_FRAME] >= getMainLoopFrame() - 1;
 };
 
 /**

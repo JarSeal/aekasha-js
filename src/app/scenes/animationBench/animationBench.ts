@@ -14,7 +14,14 @@ import {
   registerOnSceneExit,
 } from 'aekasha';
 import type { ECSWorld } from 'aekasha';
-import { onAnimationNotify, registerClipNotifies, unregisterClipNotifies } from 'aekasha/animation';
+import {
+  ANIMATION_LOD_PRESET,
+  onAnimationNotify,
+  registerClipNotifies,
+  setAnimationLod,
+  unregisterClipNotifies,
+} from 'aekasha/animation';
+import type { AnimationLodDef } from 'aekasha/animation';
 import { loadDebugModuleAsync } from 'aekasha/debug';
 import {
   animateMixerCharacter,
@@ -47,6 +54,7 @@ import {
   startToolkitAnimating,
   type ToolkitModel,
 } from './animationBenchToolkit';
+import { startBenchView } from './animationBenchView';
 import {
   BENCH_CLIP_NAMES,
   computeBenchWeights,
@@ -69,6 +77,11 @@ import {
 // `?animBenchSpread=grid|crowd`), and CHARACTERS (TOOLKIT's characters on dynamic character bodies
 // moved by a step script, `animationBenchBodies.ts`: the fact source and the physics too; its
 // worker target the page's, `AEK_debugPhysicsApiBoot`).
+// p388 Phase 4 section 3 on TOOLKIT and CHARACTERS: `?animBenchLod=preset|<an AnimationLodDef as
+// JSON>` puts each character on that animation LOD, `?animBenchView=true` is the view mode
+// (`animationBenchView.ts`: a dolly through the crowd, the characters tinted by their rates), and
+// `?animBenchPadMs=` busy-waits that long in each frame's update (does the GPU figure follow the
+// CPU frame?).
 // `?animBenchPath=static|mixer|eval|eval-direct|engine|graph`,
 // `?animBenchCount=` (1-400), `?animBenchWorkload=full|blend|single`, `?animBenchNotifies=true`
 // (ENGINE and GRAPH, p379 Phase 2: footstep notifies on the walk and jog clips, one listener).
@@ -88,6 +101,7 @@ const SUN_APP_ID = 'animationBenchSun';
 const CHARACTER_ID = 'ualMannequin';
 const LIBRARY_ID = 'ualHumanoid';
 const SYSTEM_ID = 'animationBench:animate';
+const PAD_SYSTEM_ID = 'animationBench:pad';
 /** p380 D3's `APP_RENDER_SYNC_ORDER.ANIMATION` (Phase 2 adds it) */
 const ANIMATION_ORDER = -0.4;
 const SPACING = 1.4;
@@ -130,6 +144,15 @@ export const animationBenchSettings = {
   /** The physics worker target the page booted with (CHARACTERS): the debug boot override's, else
    * the app's config (`src/CONFIG.ts`'s, the worker) */
   physicsTarget: 'WORKER_THREAD',
+  /** TOOLKIT and CHARACTERS: the characters' animation LOD (null: none) */
+  lod: null as AnimationLodDef | null,
+  /** Its name for the probe: 'none', 'preset' or 'custom' */
+  lodName: 'none',
+  /** The view mode: the dolly and the tints, or (`still`) the tints alone */
+  view: false,
+  viewStill: false,
+  /** A busy wait in each frame's update, ms */
+  padMs: 0,
 };
 
 /** Whether the path is on the toolkit graph (TOOLKIT, CHARACTERS) */
@@ -192,6 +215,53 @@ const readUrlOverrides = () => {
   s.shadow = params.get('animBenchShadow') === 'true';
   s.spread = isToolkitPath() && params.get('animBenchSpread') === 'crowd' ? 'CROWD' : 'GRID';
   s.physicsTarget = readPhysicsTarget();
+  const lod = isToolkitPath() ? params.get('animBenchLod') ?? 'none' : 'none';
+  s.lodName = lod === 'none' || lod === 'preset' ? lod : 'custom';
+  s.lod =
+    lod === 'none'
+      ? null
+      : lod === 'preset'
+        ? ANIMATION_LOD_PRESET
+        : (JSON.parse(lod) as AnimationLodDef);
+  const view = isToolkitPath() ? params.get('animBenchView') : null;
+  s.view = view === 'true' || view === 'still';
+  s.viewStill = view === 'still';
+  const padMs = Number(params.get('animBenchPadMs'));
+  s.padMs = padMs > 0 ? padMs : 0;
+};
+
+/** TOOLKIT's and CHARACTERS' p388 Phase 4 settings once the characters are made: their animation
+ * LOD, the view mode (at the enter, after the camera's placing) and the frame's pad */
+const startLodExtras = (world: ECSWorld, characters: EngineCharacter[]) => {
+  const { lod, view, padMs } = animationBenchSettings;
+  if (lod) {
+    for (const { entityId } of characters) {
+      if (!setAnimationLod(entityId, lod, world)) {
+        throw new Error('Animation bench: a character refused its animation LOD.');
+      }
+    }
+  }
+  if (view) {
+    enterTasks.push(() =>
+      onAnimationBenchExit(
+        startBenchView(world, characters, CAMERA_APP_ID, animationBenchSettings.viewStill)
+      )
+    );
+  }
+  if (padMs > 0) {
+    world.addSystem(
+      ECSSystemStage.APP_LOGIC,
+      PAD_SYSTEM_ID,
+      () => {
+        const end = performance.now() + padMs;
+        while (performance.now() < end) {
+          // The pad: the CPU frame held as long as a heavier one's
+        }
+      },
+      0
+    );
+    onAnimationBenchExit(() => world.removeSystem(PAD_SYSTEM_ID));
+  }
 };
 
 /** ENGINE and GRAPH with `?animBenchNotifies=true`: two footstep notifies with their bones on each
@@ -412,6 +482,7 @@ const startToolkitAsync = async (world: ECSWorld, positions: THREE.Vector3[]) =>
   }
   state.engineCharacters = characters;
   onAnimationBenchExit(() => (state.engineCharacters = []));
+  startLodExtras(world, characters);
   onAnimationBenchExit(startToolkitAnimating(world, characters, state.frame, false));
   await installProbeAsync(world);
 };
@@ -433,6 +504,7 @@ const startCharactersAsync = async (world: ECSWorld, positions: THREE.Vector3[])
   }
   state.engineCharacters = characters;
   onAnimationBenchExit(() => (state.engineCharacters = []));
+  startLodExtras(world, characters);
   onAnimationBenchExit(startBodiesScript(world, runners));
   onAnimationBenchExit(startToolkitAnimating(world, characters, state.frame, true));
   await installProbeAsync(world);
