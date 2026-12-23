@@ -1,5 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+
+// The warnings are checked
+const warn = vi.hoisted(() => vi.fn());
+vi.mock(import('../../utils/Logger'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  lwarn: warn,
+}));
 import type { AppConfig } from '../../kernel/config/Config';
 import { deleteECSWorld, ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
@@ -14,6 +21,7 @@ import { spawnImportedAsset } from '../../kernel/assets/import/SpawnImported';
 import { createFeatureHost } from '../../kernel/init/Features';
 import { createRootScene } from '../../kernel/scene/Scene';
 import type { TransferableAnimation } from './AnimationGLTF';
+import type { AnimationData } from './AnimationTypes';
 import { animation } from './AnimationFeature';
 import { writeBoneMatrices, writePieces } from './AnimationEvaluate';
 import { pauseAnimation, playClip } from './AnimationPlayer';
@@ -243,6 +251,98 @@ describe('a skinned import spawns as a skinned instance (animation())', () => {
     const { result } = await spawnAsync();
     world.deleteEntity(result.animationEntityId!);
     expect(dispose).toHaveBeenCalledTimes(1);
+  });
+});
+
+// p388 Phase 3
+describe("the skeletons' update writes the skin's matrices from the instance's (animation())", () => {
+  /** A pose of both bones turned, the hips moved and scaled */
+  const writePose = (data: AnimationData, angle: number) => {
+    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(angle, 0.3, -angle));
+    data.pose.set([0.2, 1.1, -0.4, ...turn.toArray(), 1, 1.2, 0.9], 0);
+    data.pose.set(turn.invert().toArray(), 13);
+    writeBoneMatrices(data);
+  };
+  /** Three's own update of the same bones and inverses */
+  const updateWithThree = (skeleton: THREE.Skeleton) => {
+    const copy = new THREE.Skeleton(skeleton.bones, skeleton.boneInverses);
+    THREE.Skeleton.prototype.update.call(copy);
+    return Array.from(copy.boneMatrices!, (v) => v + 0);
+  };
+
+  test("its own update, writing three's floats", async () => {
+    const { data, body } = await spawnAsync();
+    const [skeleton] = data.skeletons;
+    expect(skeleton.update).not.toBe(THREE.Skeleton.prototype.update);
+    for (const angle of [0, 0.4, -1.3]) {
+      writePose(data, angle);
+      skeleton.update();
+      expect(Array.from(body.skeleton.boneMatrices!, (v) => v + 0)).toEqual(
+        updateWithThree(skeleton)
+      );
+    }
+  });
+
+  test("only once a pose was written since its last: a held pose isn't written again", async () => {
+    const { data } = await spawnAsync();
+    const [skeleton] = data.skeletons;
+    writePose(data, 0.4);
+    skeleton.update();
+    skeleton.boneMatrices!.fill(7);
+    skeleton.update();
+    expect(skeleton.boneMatrices!.every((v) => v === 7)).toBe(true);
+    writePose(data, 0.4);
+    skeleton.update();
+    expect(Array.from(skeleton.boneMatrices!, (v) => v + 0)).toEqual(updateWithThree(skeleton));
+  });
+
+  test("three's copy for motion vectors keeps the last frame's matrices", async () => {
+    const { data } = await spawnAsync();
+    const [skeleton] = data.skeletons;
+    // As three's skinning does each frame a skeleton is drawn: the copy, then the update
+    skeleton.previousBoneMatrices = new Float32Array(skeleton.boneMatrices!);
+    const drawFrame = () => {
+      skeleton.previousBoneMatrices!.set(skeleton.boneMatrices!);
+      skeleton.update();
+    };
+    writePose(data, 0.4);
+    drawFrame();
+    const first = updateWithThree(skeleton);
+    writePose(data, -0.9);
+    drawFrame();
+    expect(Array.from(skeleton.previousBoneMatrices, (v) => v + 0)).toEqual(first);
+    expect(Array.from(skeleton.boneMatrices!, (v) => v + 0)).toEqual(updateWithThree(skeleton));
+    // Held: both the same
+    drawFrame();
+    expect(Array.from(skeleton.previousBoneMatrices)).toEqual(Array.from(skeleton.boneMatrices!));
+  });
+
+  test("a bone texture (three's path for a skeleton too large for a uniform buffer) is flagged when written", async () => {
+    const { data } = await spawnAsync();
+    const [skeleton] = data.skeletons;
+    skeleton.computeBoneTexture();
+    const { boneTexture } = skeleton;
+    writePose(data, 0.4);
+    const version = boneTexture!.version;
+    skeleton.update();
+    expect(boneTexture!.version).toBe(version + 1);
+    expect(Array.from(skeleton.boneMatrices!.subarray(0, 32), (v) => v + 0)).toEqual(
+      updateWithThree(skeleton)
+    );
+    skeleton.update();
+    expect(boneTexture!.version).toBe(version + 1);
+  });
+
+  test("a skin whose inverse binds aren't affine keeps three's update, warned", async () => {
+    warn.mockClear();
+    const animation = createAnimation();
+    animation.skins[0].inverseBindMatrices[15] = 2;
+    state.animation = animation;
+    const { animationEntityId } = await spawnImportedAsset(MANIFEST, { material: 'skinTestMat' });
+    const data = world.getComponent(animationEntityId!, ComponentType.ANIMATION)!;
+    expect(data.skeletons[0].update).toBe(THREE.Skeleton.prototype.update);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0][0]).toContain("aren't affine");
   });
 });
 

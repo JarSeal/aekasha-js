@@ -9,6 +9,10 @@
 // files: 1/30 s from its start). A group on the grid gets a table from each frame to its key
 // before it (O(1), no per-instance cursor, so a seek, a reverse or a ping-pong costs nothing
 // extra); a clip off the grid is searched by bisection.
+//
+// A bone list (p388 D6): a layer whose mask weighs a few bones samples only their tracks, a
+// variant of the binding filtered to the list (`getFilteredClip`, cached per binding and list),
+// and the resolve and the combine walk the list alone (`PoseBlend.ts`).
 import { CLIP_INTERPOLATION, CLIP_TRACK_PATH, type ClipData } from './ClipFormat';
 import type { AnimationRig } from './AnimationTypes';
 
@@ -229,4 +233,79 @@ export const bindClip = (clip: ClipData, clipRig: AnimationRig, rig: AnimationRi
     missingBones: [...missing],
     morphMismatches: [...mismatches],
   };
+};
+
+/**
+ * A set of a rig's bones: what a layer samples, resolves and combines (its mask's bones, and in
+ * `MESH` their ancestors). Made once per rig and use ({@link createBoneList}); its identity keys
+ * the filtered bindings' cache, so keep one rather than making it again.
+ * @internal
+ */
+export type BoneList = {
+  /** The bones in it, in the rig's order (parents first). */
+  readonly indices: Uint16Array;
+  /** 1 for a bone in it, 0 for one not, a byte a bone of the rig. */
+  readonly includes: Uint8Array;
+};
+
+/**
+ * A bone list from a byte a bone of the rig (non-zero: in it).
+ * @internal
+ */
+export const createBoneList = (includes: ArrayLike<number>): BoneList => {
+  const bytes = Uint8Array.from(includes, (value) => (value ? 1 : 0));
+  const indices: number[] = [];
+  for (let bone = 0; bone < bytes.length; bone++) if (bytes[bone]) indices.push(bone);
+  return { indices: Uint16Array.from(indices), includes: bytes };
+};
+
+const filtered = new WeakMap<BoundClip, WeakMap<BoneList, BoundClip>>();
+
+/**
+ * A bound clip with only the tracks of a bone list's bones (its morph target weights tracks all
+ * kept), its time groups those its tracks still use: sampled into an accumulator, the listed
+ * bones' channels are the full binding's, and the others get nothing. Cached per binding and list
+ * (read it, never write it); it shares the binding's buffer and frame tables.
+ * @internal
+ */
+export const getFilteredClip = (clip: BoundClip, bones: BoneList): BoundClip => {
+  let byList = filtered.get(clip);
+  if (!byList) filtered.set(clip, (byList = new WeakMap()));
+  let variant = byList.get(bones);
+  if (variant) return variant;
+
+  const { includes } = bones;
+  const kept: number[] = [];
+  for (let i = 0; i < clip.trackBones.length; i++) {
+    if (includes[clip.trackBones[i]]) kept.push(i);
+  }
+  // The groups still used, renumbered in their order
+  const groupMap = new Int32Array(clip.groupTimes.length).fill(-1);
+  for (const i of kept) groupMap[clip.trackGroups[i]] = 0;
+  for (let i = 0; i < clip.weightGroups.length; i++) groupMap[clip.weightGroups[i]] = 0;
+  const groups: number[] = [];
+  for (let g = 0; g < groupMap.length; g++) {
+    if (groupMap[g] < 0) continue;
+    groupMap[g] = groups.length;
+    groups.push(g);
+  }
+  const pick = <T extends Uint8Array | Uint16Array | Uint32Array>(
+    from: T,
+    make: (values: number[]) => T
+  ) => make(kept.map((i) => from[i]));
+  variant = {
+    ...clip,
+    trackBones: pick(clip.trackBones, (v) => Uint16Array.from(v)),
+    trackPaths: pick(clip.trackPaths, (v) => Uint8Array.from(v)),
+    trackSteps: pick(clip.trackSteps, (v) => Uint8Array.from(v)),
+    trackGroups: Uint16Array.from(kept, (i) => groupMap[clip.trackGroups[i]]),
+    trackValues: pick(clip.trackValues, (v) => Uint32Array.from(v)),
+    trackRoots: pick(clip.trackRoots, (v) => Uint8Array.from(v)),
+    groupTimes: Uint32Array.from(groups, (g) => clip.groupTimes[g]),
+    groupKeyCounts: Uint32Array.from(groups, (g) => clip.groupKeyCounts[g]),
+    groupFrames: Int32Array.from(groups, (g) => clip.groupFrames[g]),
+    weightGroups: Uint16Array.from(clip.weightGroups, (g) => groupMap[g]),
+  };
+  byList.set(bones, variant);
+  return variant;
 };

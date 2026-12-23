@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
 import {
+  areMatricesAffine,
   composeTRSMatrix,
   computeRigWorldMatrices,
   computeSkinMatrices,
   decomposeRigidMatrix,
+  multiplyAffineMatrices,
   multiplyMatrices,
   skinPositions,
 } from './RigMatrices';
@@ -91,6 +93,62 @@ describe('the rig matrices', () => {
     computeSkinMatrices(world, [1, 2], inverseBind, skinMatrices);
     skinPositions(positions, skinIndex, skinWeight, skinMatrices, out);
     expectClose(out, [1.75, 2, 3, -3, 0.5, 2], 4);
+  });
+});
+
+// p388 Phase 3
+describe('the affine product (multiplyAffineMatrices)', () => {
+  /** Affine matrices of a seeded stream: rotations, non-uniform and mirrored scales, offsets */
+  const createAffineMatrices = (count: number) => {
+    let seed = 7;
+    const next = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 4 - 2;
+    const out = new Float32Array(count * 16);
+    for (let i = 0; i < count; i++) {
+      composeTRSMatrix(
+        trs([next(), next(), next()], [next(), next(), next()], [next(), next(), next()]),
+        0,
+        out,
+        i * 16
+      );
+    }
+    return out;
+  };
+
+  test("gives the general product's floats, in place too", () => {
+    const matrices = createAffineMatrices(40);
+    for (let i = 0; i + 1 < 40; i += 2) {
+      const general = new Float32Array(16);
+      const affine = new Float32Array(16);
+      multiplyMatrices(matrices, i * 16, matrices, (i + 1) * 16, general, 0);
+      multiplyAffineMatrices(matrices, i * 16, matrices, (i + 1) * 16, affine, 0);
+      // The same floats (a 0 may have the other sign: a term left out is a product with 0)
+      expect(Array.from(affine, (v) => v + 0)).toEqual(Array.from(general, (v) => v + 0));
+      // b as out at the same offset
+      const inPlace = matrices.slice(0, 32);
+      inPlace.set(matrices.subarray(i * 16, (i + 2) * 16));
+      multiplyAffineMatrices(inPlace, 0, inPlace, 16, inPlace, 16);
+      expect(Array.from(inPlace.subarray(16), (v) => v + 0)).toEqual(
+        Array.from(general, (v) => v + 0)
+      );
+    }
+  });
+
+  test('writes the bottom row whatever the output held', () => {
+    const matrices = createAffineMatrices(2);
+    const out = new Float32Array(16).fill(NaN);
+    multiplyAffineMatrices(matrices, 0, matrices, 16, out, 0);
+    expect([out[3], out[7], out[11], out[15]]).toEqual([0, 0, 0, 1]);
+  });
+
+  test('areMatricesAffine reads every bottom row', () => {
+    const matrices = createAffineMatrices(3);
+    expect(areMatricesAffine(matrices)).toBe(true);
+    expect(areMatricesAffine(new Float32Array(0))).toBe(true);
+    for (const at of [16 + 3, 16 + 7, 32 + 11, 32 + 15]) {
+      const broken = matrices.slice();
+      broken[at] += 0.5;
+      expect(areMatricesAffine(broken)).toBe(false);
+    }
   });
 });
 

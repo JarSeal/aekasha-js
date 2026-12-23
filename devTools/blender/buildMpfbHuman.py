@@ -9,7 +9,11 @@ pack), and the humanoid library's clips retargeted onto it, so both can be made 
   (MPFB's `GAMEENGINE` materials, the alpha cut out on the cards: `CUTOUT`) and its textures scaled
   down (`TEXTURE_SIZES`; the asset pipeline encodes them), the tee's MakeHuman logo painted out
   (`paint_out_logo`). MPFB's rest pose (its A-pose), facing Blender's -Y (the engine's +z). No clips
-  (p381 R4).
+  (p381 R4). Beside it in the GLB, its distant level (p388 Phase 5 section 3): `MpfbHuman__lod1`,
+  the mesh without the lash and brow cards, decimated to about `LEVEL_TRIANGLES`, on the same skin
+  (the same armature: its joints and their order are the base's), in one material over one atlas
+  (`LEVEL_TILES`: each part's base colour in a tile, its UVs moved into it; no normal maps), the
+  hair's alpha cut out, drawn from both sides.
 - clips: src/toolkit/models/characters/mpfbHuman/mpfbHumanClips.glb, the library's clips (its source
   GLB, ualHumanoid.glb: every frame of every kept clip on the library's deform skeleton, so the
   .blend downloads aren't needed) retargeted onto the human's skeleton (`retarget.py`, the bone map
@@ -156,6 +160,33 @@ LOGO_GROW = 2
 # checked by hand
 LOGO_MIN_PIXELS = 3000
 LOGO_MIN_BOX_PIXELS = 20
+
+# The distant level (p388 Phase 5 section 3): the mesh object's name, its triangles after the
+# decimation (about: the collapse stops near it), the parts it leaves out (cards nobody sees at its
+# distance), its material, and its atlas: each part's base colour by its material's name in a tile
+# (x, y from the top left, its side, px), inset by `LEVEL_PADDING` px whose edge pixels fill the
+# border (the mip chain's bleed between tiles stays in a part's own colours down to its 8th of a tile)
+LEVEL_MESH = f"{MESH}__lod1"
+LEVEL_TRIANGLES = 6000
+LEVEL_LEFT_OUT = ("eyelashes01", "eyebrow001")
+LEVEL_MATERIAL = "mpfbHuman_lod1"
+LEVEL_ATLAS = "mpfbHuman_lod1_atlas"
+LEVEL_ATLAS_SIZE = (1024, 768)
+LEVEL_TILES = {
+    "skin": (0, 0, 512),
+    "male_casualsuit06": (512, 0, 512),
+    "short02": (0, 512, 256),
+    "shoes01": (256, 512, 256),
+    "eyes": (512, 512, 256),
+}
+LEVEL_PADDING = 4
+# The parts whose alpha the atlas keeps (the others opaque); the level's roughness (the parts'
+# 0.5-0.8, no normal maps)
+LEVEL_CUTOUT = ("short02",)
+# The decimation's vertex group (the vertices it may move) and the parts it leaves whole
+LEVEL_DECIMATED = "lod_decimated"
+LEVEL_KEPT_PARTS = ("eyes",)
+LEVEL_ROUGHNESS = 0.65
 
 
 def progress(line):
@@ -390,15 +421,191 @@ def make_human():
 
 def build_human(armature, mesh):
     os.makedirs(os.path.dirname(HUMAN_GLB), exist_ok=True)
-    select_only([armature, mesh])
+    level = make_level(mesh)
+    select_only([armature, mesh, level])
     export_glb(HUMAN_GLB, animations=False)
     progress(
         f"human: {count_triangles(mesh)} triangles, {len(mesh.data.vertices)} vertices, "
-        f"{len(armature.data.bones)} bones, {len(mesh.material_slots)} materials, "
+        f"{len(armature.data.bones)} bones, {len(mesh.material_slots)} materials; its level "
+        f"{count_triangles(level)} triangles, {len(level.data.vertices)} vertices, 1 material; "
         f"{os.path.getsize(HUMAN_GLB) / 1e6:.2f} MB -> {HUMAN_GLB}"
     )
     if RENDERS:
-        render_views("mpfbHuman", mesh)
+        for shown, name in ((mesh, "mpfbHuman"), (level, "mpfbHuman_lod1")):
+            for obj in (mesh, level):
+                obj.hide_render = obj is not shown
+            render_views(name, shown)
+        mesh.hide_render = level.hide_render = False
+
+
+def part_image(material):
+    """A part's base colour image: its material's `DiffuseTexture` (MPFB's GAMEENGINE material)"""
+    node = material.node_tree.nodes.get("DiffuseTexture")
+    if not node or not node.image:
+        raise SystemExit(f"{material.name}: no DiffuseTexture image for the level's atlas")
+    return node.image
+
+
+def tile_pixels(image, side, keep_alpha):
+    """An image's pixels resized into a tile of `side` px less the padding, the padding filled
+    with its edge pixels: rows × columns × RGBA from the top, numpy"""
+    import numpy as np
+
+    inner = side - 2 * LEVEL_PADDING
+    copy = image.copy()
+    copy.scale(inner, inner)
+    pixels = np.empty(inner * inner * 4, dtype=np.float32)
+    copy.pixels.foreach_get(pixels)
+    bpy.data.images.remove(copy)
+    # Blender's rows go up from the bottom
+    pixels = pixels.reshape(inner, inner, 4)[::-1]
+    if not keep_alpha:
+        pixels[:, :, 3] = 1
+    pad = LEVEL_PADDING
+    return np.pad(pixels, ((pad, pad), (pad, pad), (0, 0)), mode="edge")
+
+
+def make_atlas(materials):
+    """The level's atlas: each part's base colour in its tile (`LEVEL_TILES`), saved as a PNG in
+    Blender's temp folder (the exporter's AUTO keeps a PNG)"""
+    import numpy as np
+
+    width, height = LEVEL_ATLAS_SIZE
+    pixels = np.zeros((height, width, 4), dtype=np.float32)
+    for name, (x, y, side) in LEVEL_TILES.items():
+        material = materials[name]
+        pixels[y : y + side, x : x + side] = tile_pixels(
+            part_image(material), side, name in LEVEL_CUTOUT
+        )
+    atlas = bpy.data.images.new(LEVEL_ATLAS, width, height, alpha=True)
+    atlas.pixels.foreach_set(pixels[::-1].ravel())
+    path = os.path.join(bpy.app.tempdir, f"{LEVEL_ATLAS}.png")
+    atlas.filepath_raw = path
+    atlas.file_format = "PNG"
+    atlas.save()
+    atlas.reload()
+    return atlas
+
+
+def make_level_material(atlas):
+    """One material over the atlas: its alpha cut out at 0.5 (a Math Round, which the exporter
+    writes as MASK; the opaque parts' alpha is 1), drawn from both sides (the hair's cards)"""
+    material = bpy.data.materials.new(LEVEL_MATERIAL)
+    material.use_nodes = True
+    tree = material.node_tree
+    bsdf = tree.nodes["Principled BSDF"]
+    image = tree.nodes.new("ShaderNodeTexImage")
+    image.image = atlas
+    tree.links.new(image.outputs["Color"], bsdf.inputs["Base Color"])
+    clip = tree.nodes.new("ShaderNodeMath")
+    clip.operation = "ROUND"
+    tree.links.new(image.outputs["Alpha"], clip.inputs[0])
+    tree.links.new(clip.outputs[0], bsdf.inputs["Alpha"])
+    bsdf.inputs["Roughness"].default_value = LEVEL_ROUGHNESS
+    material.use_backface_culling = False
+    material.surface_render_method = "DITHERED"
+    return material
+
+
+def make_level(mesh):
+    """The distant level (see the header): a copy of the mesh on the same armature, the left-out
+    parts deleted, its UVs moved into the atlas's tiles, one material, decimated"""
+    import bmesh
+
+    level = mesh.copy()
+    level.data = mesh.data.copy()
+    level.name = level.data.name = LEVEL_MESH
+    bpy.context.scene.collection.objects.link(level)
+    materials = {slot.material.name: slot.material for slot in mesh.material_slots}
+    for name in LEVEL_TILES:
+        if name not in materials:
+            raise SystemExit(f"the level's atlas names a part the human lacks: {name}")
+
+    bm = bmesh.new()
+    bm.from_mesh(level.data)
+    names = [slot.material.name for slot in level.material_slots]
+    bmesh.ops.delete(
+        bm,
+        geom=[face for face in bm.faces if names[face.material_index] in LEVEL_LEFT_OUT],
+        context="FACES",
+    )
+    uv = bm.loops.layers.uv.active
+    # Before the faces lose their parts' material indices; the indices as the mesh will have them
+    bm.verts.index_update()
+    kept = kept_vertices(bm, uv, names)
+    width, height = LEVEL_ATLAS_SIZE
+    outside = 0
+    for face in bm.faces:
+        name = names[face.material_index]
+        if name not in LEVEL_TILES:
+            raise SystemExit(f"the level keeps a part its atlas has no tile for: {name}")
+        x, y, side = LEVEL_TILES[name]
+        inner = side - 2 * LEVEL_PADDING
+        for loop in face.loops:
+            u, v = loop[uv].uv
+            if not (0 <= u <= 1 and 0 <= v <= 1):
+                outside += 1
+                u, v = min(max(u, 0), 1), min(max(v, 0), 1)
+            # The tile's top-left corner at (x, y) px from the atlas's top; UVs go up from its bottom
+            loop[uv].uv = (
+                (x + LEVEL_PADDING + u * inner) / width,
+                1 - (y + LEVEL_PADDING + (1 - v) * inner) / height,
+            )
+        face.material_index = 0
+    bm.to_mesh(level.data)
+    bm.free()
+    if outside:
+        progress(f"warning: the level clamped {outside} UVs outside 0-1 into their tiles")
+
+    atlas = make_atlas(materials)
+    level.data.materials.clear()
+    level.data.materials.append(make_level_material(atlas))
+
+    # The decimation leaves the kept vertices alone (a group of the others at 1, removed after)
+    group = level.vertex_groups.new(name=LEVEL_DECIMATED)
+    group.add([v.index for v in level.data.vertices if v.index not in kept], 1.0, "REPLACE")
+    before = count_triangles(level)
+    select_only([level])
+    decimate = level.modifiers.new("Decimate", "DECIMATE")
+    decimate.decimate_type = "COLLAPSE"
+    decimate.vertex_group = LEVEL_DECIMATED
+    decimate.ratio = LEVEL_TRIANGLES / before
+    decimate.use_symmetry = True
+    decimate.symmetry_axis = "X"
+    decimate.use_collapse_triangulate = True
+    # Before the armature: the decimation applies to the rest mesh
+    bpy.ops.object.modifier_move_to_index(modifier=decimate.name, index=0)
+    bpy.ops.object.modifier_apply(modifier=decimate.name)
+    level.vertex_groups.remove(level.vertex_groups[LEVEL_DECIMATED])
+    progress(
+        f"level: {before} -> {count_triangles(level)} triangles ({len(kept)} vertices kept: "
+        "the UV seams, the open edges, the eyes)"
+    )
+    return level
+
+
+def kept_vertices(bm, uv, names):
+    """The vertices the decimation must keep: on a UV seam (its loops' UVs differ: a collapse
+    there pulls a triangle across another part of the atlas), on an open edge (the sleeves', the
+    neck's: the silhouette) and the eyes' (small, behind the lids: a collapse folds the face over
+    them)"""
+    kept = set()
+    for vert in bm.verts:
+        if any(names[face.material_index] in LEVEL_KEPT_PARTS for face in vert.link_faces):
+            kept.add(vert.index)
+            continue
+        if any(edge.is_boundary for edge in vert.link_edges):
+            kept.add(vert.index)
+            continue
+        first = None
+        for loop in vert.link_loops:
+            coords = tuple(round(c, 6) for c in loop[uv].uv)
+            if first is None:
+                first = coords
+            elif coords != first:
+                kept.add(vert.index)
+                break
+    return kept
 
 
 def render_views(name, mesh):

@@ -1504,7 +1504,8 @@ Without colliders, a prop animates at render time like a character.
   still on screen.
 - **What doesn't take skinned meshes:** [mesh merging](hub:features/mesh-merging), [LOD
   chains](hub:features/lod) and [decals](hub:features/decals) leave them out. A prop's animated
-  parts are never merged either.
+  parts are never merged either. A skinned model's lower-detail mesh comes from its own file
+  instead: see [A distant mesh level](#a-distant-mesh-level).
 - **Morph targets** a clip weighs (a creature's pulse, a face's shapes) play with the bones, on
   skinned meshes and on a prop's meshes alike.
 
@@ -1847,11 +1848,189 @@ rig, a clip set or a graph of yours is there as soon as its JSON is. None of it 
 build. A JSON changed by hand reloads the page with it; a draft begun before your change isn't
 saved over it (see [Edits, drafts and saving](#edits-drafts-and-saving)).
 
-## What it costs
+## Performance
 
-Measured on 2026-12-10 (100 copies of a 65-bone mannequin, WebGPU in Chrome on an AMD RDNA 3 GPU,
-the debug build, a figure the median of three runs of 300 frames), the time a character a frame,
-its bones' matrices included, for the clip player:
+What an animated character costs, and how to make a crowd cheaper: an **animation LOD** that
+evaluates distant and off-screen characters less often and stops posing their small bones, and a
+**distant mesh level** that draws a far character with fewer triangles and draws.
+
+### What a character costs
+
+Measured on 2026-12-22 on a MacBook Air M2 (Chrome, WebGPU, a minified build, the median of three
+runs): 100 characters on a grid in front of the camera, every one on screen and posed every frame,
+on the toolkit's [locomotion graph](#humanoid-locomotion) with its upper body layers. The script
+gives them a mix: standing, walking, jogging, aiming a pistol, breathing hard, and a hit now and
+then.
+
+|                                            | 65-bone mannequin | 164-bone human | The human at its distant level |
+| ------------------------------------------ | ----------------: | -------------: | -----------------------------: |
+| Triangles, draws a character               |          13.7k, 2 |   about 32k, 7 |                          6k, 1 |
+| The animation, a character a frame         |           28.5 µs |        32.7 µs |                        31.8 µs |
+| Its skin matrices, a character a frame     |            2.1 µs |         3.2 µs |                                |
+| The render's submit (the CPU's draw calls) |           1.62 ms |        6.15 ms |                        1.63 ms |
+| The whole CPU frame                        |           4.60 ms |        9.72 ms |                        5.21 ms |
+| The GPU frame                              |           3.39 ms |        5.90 ms |                        2.40 ms |
+
+Where a character's animation time goes, from a CPU profile of the same scene: the graph's own
+logic (its rows, conditions, phases and sync) is about 8-10 µs whatever the rig, and the rest
+grows with the bones it poses: sampling the clips, blending the layers, the pose modifiers and the
+bones' matrices. A layer samples and blends only the bones its mask takes, and a bone no clip
+animates (the human's face, its toes and helper bones) is never posed. On bodies (characters
+walking on a physics ground) the animation costs the same, and the character's facts for the graph
+add under 1 µs.
+
+The draws are the 164-bone human's largest cost: about 9 µs of CPU each, 7 a character, twice with
+a shadow-casting light. Its [distant level](#a-distant-mesh-level) is one draw.
+
+The engine writes the skin matrices itself, and only when the pose changed since the last write,
+so a character whose pose is held costs nothing there, and one that isn't drawn is never written.
+Nothing is allocated from one frame to the next.
+
+### Animation LOD
+
+Off by default: every animated instance is evaluated every frame. Turn it on for every instance
+with the engine's preset in your config:
+
+```ts title="src/CONFIG.ts"
+import type { AppConfig } from 'aekasha';
+import { ANIMATION_LOD_PRESET } from 'aekasha/animation';
+
+const config: AppConfig = {
+  // …
+  animation: { lod: ANIMATION_LOD_PRESET },
+};
+
+export default config;
+```
+
+Each instance then gets a **screen size** every frame: its bounding sphere's diameter over the
+view's height, from the main camera (as the [LOD system](hub:features/lod) measures, without
+needing `lod()`). A **level** by screen size says how often it's evaluated:
+
+- **Every frame** from 0.25 (a human about 10 m away at a 60° field of view).
+- **Every 2nd frame** down to 0.08 (about 30 m).
+- **Every 4th frame** beyond, where it also stops posing its fingers, twist bones and face: they
+  hold their last pose and follow their parents.
+- **Off screen, every 4th frame**, without a pose: its graph still runs (its Facts, transitions,
+  actions, notifies and events), so a sound or your code hears what it would on screen, at most 3
+  frames late. On screen means in the camera's view, or drawn in any pass the frame before (its
+  shadow counts).
+
+Between its frames an instance holds its pose. The model still moves with its body, since its
+bones are placed relative to it, and the time it missed is added at its next frame, so it doesn't
+fall behind and each notify comes once. The instances are staggered, so each frame poses about half
+of those at every 2nd frame and a quarter of those at every 4th. A character coming into view, or spawned, is posed on its first frame whatever
+its rate: you never see a stale pose. The levels have a hysteresis (0.1), so a character on a
+threshold doesn't flicker between rates.
+
+**Per instance:** [`setAnimationLod`](api:setAnimationLod) gives one instance its own def, `'NONE'`
+for every frame whatever the app's (the player's character, the one the camera follows), or `null`
+for the app's again:
+
+```ts
+import { setAnimationLod } from 'aekasha/animation';
+
+// The player is always at full rate
+setAnimationLod(playerVisualId, 'NONE');
+```
+
+A [character asset](hub:features/characters#characters-in-json) names one in its `animation`:
+`"lod": "NONE"`, or a def of its own.
+
+**A def of your own** ([`AnimationLodDef`](api:AnimationLodDef)): its `levels`, each a
+`screenSize` it starts at (strictly descending, the last one's not read), a `rate` and an optional
+`drop`, then `offScreen.rate` (default 1) and `hysteresis` (default 0.1):
+
+```ts
+import type { AnimationLodDef } from 'aekasha/animation';
+
+const crowdLod: AnimationLodDef = {
+  levels: [
+    { screenSize: 0.2, rate: 1 },
+    // From about 20 m at 60°: every 2nd frame, the fingers held
+    {
+      screenSize: 0.12,
+      rate: 2,
+      drop: [{ role: 'LEFT_THUMB_1' }, { role: 'RIGHT_THUMB_1' } /* … */],
+    },
+    { screenSize: 0, rate: 6 },
+  ],
+  offScreen: { rate: 8 },
+};
+```
+
+A `drop` entry is written as a [Bone mask](#layers-and-bone-masks)'s: a `role` or a `bone`, with
+`children` (default true) and `weight` 0 to keep what an earlier entry dropped, so
+`[{ role: 'HEAD' }, { role: 'HEAD', children: false, weight: 0 }]` drops the face and keeps the
+head. A role the rig doesn't have drops nothing, so one def serves rigs with and without twist
+bones. Bones a pose modifier moves (the legs under foot IK, the spine under the aim) are never
+dropped. A clip player's instance ignores `drop`: it's only for an animation graph's instance.
+
+What it saved, measured on the M2 as above but in a crowd: 10 characters 3-8 m in front of a
+third-person camera, the rest within 60 m around it, behind it too. The time is the animation and
+its skin matrices, a frame:
+
+| In the crowd                            |  No LOD | The preset | Evaluated a frame |
+| --------------------------------------- | ------: | ---------: | ----------------: |
+| 100 65-bone mannequins                  | 2.73 ms |    0.78 ms |         35 of 100 |
+| 100 164-bone humans                     | 3.18 ms |    1.09 ms |         32 of 100 |
+| 100 65-bone mannequins, the sun casting | 3.04 ms |    1.49 ms |         37 of 100 |
+| 200 65-bone mannequins                  | 5.55 ms |    2.02 ms |                   |
+
+With the sun casting more characters are on screen, since their shadows are. Opting in costs about
+0.1 µs an instance a frame. The GPU frame doesn't change: a held pose is still drawn and skinned.
+
+::: note Where the preset stops posing bones
+Dropping the fingers nearer, at the every-2nd-frame level (from about 10 m), saves about a sixth of a
+posed character's time, but a hand held through a change (a pistol drawn while far: an open hand
+against the grip) was up to 10-12 px off in a 1080p view, and snapped by as much when the character
+came near. At the last level it's at most 3 px. A game with a dense crowd at middle distance can
+drop nearer in its own def, at that cost.
+:::
+
+::: tip Evaluate it in a worker?
+Not yet. Evaluating 200 characters of the crowd in a worker took about 1.8 ms more off the main
+thread after the LOD, at the cost of a frame of latency on every pose, and events told back a frame
+late. It pays for a crowd much denser near the camera than this one.
+:::
+
+### A distant mesh level
+
+A skinned model can bring its own lower-detail mesh: in its GLB, a skinned mesh named
+`<mesh>__lod1` on the same skeleton (the same joints in the same order) is level 1 of the mesh
+named `<mesh>` ([from Blender](hub:techniques/asset-optimization#skins-and-animations)). The
+spawn makes it hidden, on the same bones. A [LOD](hub:features/lod) on the instance's root shows
+it in the base meshes' place, at once (skinned meshes don't cross-fade): the spawn's `lod`, or
+[`setMeshLod`](api:setMeshLod) on its `animationEntityId`.
+
+```ts
+import { spawnImportedAsset } from 'aekasha';
+
+const { animationEntityId } = await spawnImportedAsset('mpfbHuman', {
+  // Level 1 beyond about 12 m at 60°, casting no shadow
+  lod: { levels: [{ screenSize: 0.2 }, { screenSize: 0, castShadow: false }] },
+});
+```
+
+A level's `castShadow` goes on the meshes it shows. The level mesh draws in its own material from
+the file (the human's is an atlas of the base's textures); a spawn's `material` replaces every
+mesh's, so give the level's its own in `meshProps`, by its geometry id
+(`'<import id>/<mesh>__lod1': { mat: 'myAtlas' }`). Below `cullScreenSize` the instance is
+hidden, and its graph isn't evaluated either. A base of several meshes (the
+164-bone human's seven) gives way to one level mesh. Its animation doesn't change: the level is
+drawn, not evaluated.
+
+With the human's level shown (6k triangles and one atlas, against the base's 32k and seven
+materials), 100 of them cost the render's submit 1.63 ms instead of 6.15 and the GPU 2.40 instead
+of 5.90; with the sun casting, 2.73 ms instead of 13.32 and 7.14 instead of 13.09 (the table above's
+setup). There's no JSON route yet: a character asset's visual and a scene's spawn don't take a
+`lod`.
+
+### On a fast desktop
+
+Measured on 2026-12-10 on a desktop (WebGPU in Chrome on an AMD RDNA 3 GPU, the debug build, 100
+copies of a 65-bone mannequin, the median of three runs of 300 frames), the clip player's time a
+character a frame, its bones' matrices included, against three.js' mixer:
 
 | Clips a character      | Engine | three.js' `AnimationMixer` |
 | ---------------------- | -----: | -------------------------: |
@@ -1859,15 +2038,13 @@ its bones' matrices included, for the clip player:
 | 2-3 (a blend)          | 8.5 µs |                    24.0 µs |
 | 3-6 (blends and layer) | 9.8 µs |                    31.0 µs |
 
-The engine's evaluator allocates nothing a frame, where the mixer allocated 833 KB a frame for
-those 100 (20 ms of garbage collection a second). Its pose matches the mixer's within 0.06 mm.
-Its bones skip three.js' scene graph traversal too, so the whole CPU frame grew by 0.12 ms over
-the same 100 copies standing still, against the mixer's 2.42 ms. An instance with nothing playing,
-or paused, costs nothing.
+The mixer allocated 833 KB a frame for those 100 (20 ms of garbage collection a second); the
+engine's pose matches the mixer's within 0.06 mm. Its bones skip three.js' scene graph traversal,
+so the whole CPU frame grew by 0.12 ms over the same 100 copies standing still, against the mixer's
+2.42 ms. An instance with nothing playing, or paused, costs nothing.
 
-The same workloads on an animation graph, its Facts set every frame, measured in a later run of
-the same bench and setup, so the clip player's column is that run's (its 2D blend came out higher
-than in the table above, which hasn't been explained yet):
+The same workloads on an animation graph, its Facts set every frame, in a later run of the same
+bench and setup (the clip player's column is that run's):
 
 | Workload                                                                    | Clip player |   Graph |
 | --------------------------------------------------------------------------- | ----------: | ------: |
@@ -1875,27 +2052,20 @@ than in the table above, which hasn't been explained yet):
 | A 2D blend space of 9 clips                                                 |     12.5 µs |  9.0 µs |
 | Two 2D blend spaces with a crossfade between them, and a masked upper layer |     10.3 µs | 14.4 µs |
 
-A masked layer costs its own sampling and blend, which the clip player's whole-pose clips don't
-do. The graph allocates under 1 byte a character a frame. A graph hidden (its model or a parent
-not `visible`) isn't evaluated, and when it's shown again it settles straight into the AnimStates
-its Facts call for.
+The M2 took about 1.4-1.5 times as long on the last two. A graph hidden (its model or a parent not
+`visible`) isn't evaluated, and when it's shown again it settles straight into the AnimStates its
+Facts call for. A layer at weight 0 costs only its rows and expressions.
 
-What the toolkit's locomotion graph costs with its [upper body](#humanoid-locomotion) layers on,
-measured apart (2026-12-16, a production bundle in Node 22, 40 characters, 600 frames, the least
-of 9 rounds), the time a character a frame:
-
-| On the body                         | 65-bone mannequin | 164-bone human |
-| ----------------------------------- | ----------------: | -------------: |
-| Idle                                |           14.0 µs |        26.5 µs |
-| Idle, breathing hard                |           21.0 µs |        47.6 µs |
-| Idle, while a hit plays             |           25.0 µs |        57.7 µs |
-| Jogging                             |           19.3 µs |        37.0 µs |
-| Jogging, while a hit plays          |           30.7 µs |        68.5 µs |
-| A pistol aimed                      |           33.2 µs |        74.6 µs |
-| A pistol aimed, breathing and a hit |           51.9 µs |       127.6 µs |
-
-A layer samples every bone of its clips, however few its mask takes, so a rig with many face and
-finger bones pays most. A layer at weight 0 costs only its rows and expressions.
+::: dev-only Measuring it yourself
+The bench is `devTools/bench/animationBench.ts` on the debug scene `animationBench`: `--paths
+toolkit` (the locomotion graph, `--models aekasha,ual,mpfb`), `characters` (on bodies, `--worker
+main,worker`), `--spread grid|crowd`, `--shadow`, `--lod none,preset,custom` with `--lod-def
+<json>`, `--mesh-levels 0,1`, `--profile` (the split, on the dev server) and `--build` (a minified
+build: the record). `?animBenchView=true` on the scene dollies through the crowd with each
+character tinted by its rate. The M2 runs a light page on lower clocks, so compare at 100
+characters or more, the same case back to back, and GPU figures at the same CPU frame
+(`--pad-ms`).
+:::
 
 ## Debugging
 
@@ -1911,6 +2081,11 @@ finger bones pays most. A layer at weight 0 costs only its rows and expressions.
   frozen with the window:
 
   - Playback: paused, slowed (0.1-1×), stepped a frame at a time, and the skeleton.
+  - **LOD**, with an [animation LOD](#animation-lod): its level, rate, whether it's on screen and
+    its screen size, whose def it is, and how many bones its level holds ("level 2 of 3 · every
+    4th frame · on screen · size 0.061 (the app's) · 30 bones held"); its Status says how it's
+    evaluated ("posed every 2nd frame", "advanced off screen every 4th frame"), and the tab's row
+    too ("LOD 1, 1/2", "off screen, 1/4").
   - On a graph, per layer: its weight as applied, the AnimState (a Phrase's part after it, its
     action, how far it's turned: "hitChest · action hit · turned 90.0° left") with its time and
     phase, the transition in progress, the inertialization or frozen pose fading, bars of the AnimStates'
@@ -1945,8 +2120,9 @@ finger bones pays most. A layer at weight 0 costs only its rows and expressions.
   marked. The animation editor's is the same table, editable (see
   [The Transition table](#the-transition-table)).
 - **The profiler** (`F8`, see [Profiler and GPU memory](hub:features/debug-suite#profiler-and-gpu-memory)):
-  the Overview's Animation row ("12 posed · 3 idle of 15 · 0.21 ms"), and the Objects tab's
-  skinned meshes with their skeletons and bones in view.
+  the Overview's Animation row ("12 posed · 30 held · 8 advanced · 3 idle of 53 · 0.21 ms": with
+  an [animation LOD](#animation-lod), the instances holding their pose and those advanced off
+  screen), and the Objects tab's skinned meshes with their skeletons and bones in view.
 
 ## Key APIs
 
@@ -1986,6 +2162,11 @@ finger bones pays most. A layer at weight 0 costs only its rows and expressions.
   [`AimAngles`](api:AimAngles) and [`GetAimAnglesOptions`](api:GetAimAnglesOptions);
   [`defineClipSet`](api:defineClipSet) with [`ClipSetDef`](api:ClipSetDef);
   [`BONE_ROLES`](api:BONE_ROLES).
+- Performance: [`setAnimationLod`](api:setAnimationLod), [`ANIMATION_LOD_PRESET`](api:ANIMATION_LOD_PRESET),
+  [`AnimationLodDef`](api:AnimationLodDef), [`AnimationLodLevel`](api:AnimationLodLevel) and
+  [`AnimationLodDropEntry`](api:AnimationLodDropEntry); `AppConfig`'s `animation.lod`; a distant
+  mesh level through [`SpawnImportedParams`](api:SpawnImportedParams)' `lod` or
+  [`setMeshLod`](api:setMeshLod) on the instance's root.
 - Actions: [`requestAnimationAction`](api:requestAnimationAction) with
   [`RequestAnimationActionOptions`](api:RequestAnimationActionOptions), and
   [`AnimationActionEvent`](api:AnimationActionEvent) on the channel `animation.action`.

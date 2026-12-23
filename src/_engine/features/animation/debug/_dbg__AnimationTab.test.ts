@@ -133,4 +133,15 @@ test("a graph instance's row: each layer's AnimStates from the current one, held
   expect(describeAnimationInstance(data)).toBe(
     '65 bones · ×0.25 · graph · base walk:loop 0.80, idle 0.20 · upper ×0.40 aim 1.00 held · impact off'
   );
+  // An animation LOD's level and rate (p388), or off screen
+  const lod = { lod: {}, level: 1, rate: 2, isOnScreen: true };
+  const withLod = { ...data, graph: null, lod } as unknown as AnimationData;
+  expect(describeAnimationInstance(withLod)).toBe('65 bones · ×0.25 · LOD 1, 1/2 · at rest');
+  lod.isOnScreen = false;
+  lod.rate = 4;
+  expect(describeAnimationInstance(withLod)).toBe('65 bones · ×0.25 · off screen, 1/4 · at rest');
+  lod.rate = 1;
+  expect(describeAnimationInstance(withLod)).toBe(
+    '65 bones · ×0.25 · off screen, every frame · at rest'
+  );
 });

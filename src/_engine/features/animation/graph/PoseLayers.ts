@@ -13,6 +13,10 @@
 // Translations and scales always blend in the bone's own space. Rotations: nlerp the shorter way
 // round. Import-free; nothing allocates (the scratch grows with the rig), and the layer's weight
 // comes in through `scratch.input` (a double passed to a function V8 doesn't inline is boxed).
+// With a bone list (p388 D6, `BoneLists.ts`) every loop walks it alone: the bones outside it keep
+// the base's pose. A `MESH` layer's list holds its bones' ancestors, so the mesh rotations it
+// builds parents first are whole.
+import type { BoneList } from '../ClipBinding';
 
 const TRS_FLOATS = 10;
 const QUAT_FLOATS = 4;
@@ -143,11 +147,20 @@ export const multiplyInverseSecond = (
 };
 
 /**
- * Each bone's rotation in the root's space (parents first), 4 floats a bone, from a pose.
+ * Each bone's rotation in the root's space (parents first), 4 floats a bone, from a pose. With a
+ * bone list, its bones' only (a list holding each of its bones' ancestors).
  * @internal
  */
-export const writeMeshRotations = (pose: Float32Array, parents: Int16Array, out: Float32Array) => {
-  for (let b = 0; b < parents.length; b++) {
+export const writeMeshRotations = (
+  pose: Float32Array,
+  parents: Int16Array,
+  out: Float32Array,
+  bones?: BoneList | null
+) => {
+  const indices = bones ? bones.indices : null;
+  const count = indices ? indices.length : parents.length;
+  for (let i = 0; i < count; i++) {
+    const b = indices ? indices[i] : i;
     const parent = parents[b];
     const p = b * TRS_FLOATS + 3;
     const o = b * QUAT_FLOATS;
@@ -239,9 +252,12 @@ const blendTranslationsAndScales = (
   layer: Float32Array,
   reference: Float32Array | null,
   boneWeights: Float32Array,
-  boneCount: number
+  boneCount: number,
+  indices: Uint16Array | null
 ) => {
-  for (let b = 0; b < boneCount; b++) {
+  const count = indices ? indices.length : boneCount;
+  for (let i = 0; i < count; i++) {
+    const b = indices ? indices[i] : i;
     const w = boneWeights[b];
     if (!(w > 0)) continue;
     const o = b * TRS_FLOATS;
@@ -264,9 +280,12 @@ const blendTranslationsAndScales = (
  * bone by `mask[bone]` (every bone at 1 without one) × the layer's weight
  * (`scratch.input[LAYER_INPUT.WEIGHT]`), in one of {@link LAYER_BLEND}'s modes. An additive mode
  * needs `reference`, the pose the layer's difference is taken from (its untracked channels should
- * resolve to it: `resetPoseAccumulator`'s `reference`); an override ignores it.
+ * resolve to it: `resetPoseAccumulator`'s `reference`); an override ignores it. With a bone list,
+ * only its bones are combined (in `MESH` it must hold each of its bones' ancestors); the others
+ * keep `base`'s.
  * @internal
  * @param parents the rig's parents (parents before children)
+ * @param bones the bones to combine (default: every bone)
  */
 export const blendLayerPose = (
   base: Float32Array,
@@ -275,27 +294,35 @@ export const blendLayerPose = (
   mask: Float32Array | null,
   mode: number,
   parents: Int16Array,
-  scratch: LayerBlendScratch
+  scratch: LayerBlendScratch,
+  bones?: BoneList | null
 ) => {
   const weight = scratch.input[LAYER_INPUT.WEIGHT];
   if (!(weight > 0)) return;
   const boneCount = parents.length;
   growScratch(scratch, boneCount);
+  const indices = bones ? bones.indices : null;
+  const count = indices ? indices.length : boneCount;
   const capped = weight > 1 ? 1 : weight;
   const boneWeights = scratch.weights;
-  for (let b = 0; b < boneCount; b++) boneWeights[b] = mask ? mask[b] * capped : capped;
+  for (let i = 0; i < count; i++) {
+    const b = indices ? indices[i] : i;
+    boneWeights[b] = mask ? mask[b] * capped : capped;
+  }
   const isAdditive = mode === LAYER_BLEND.ADDITIVE_LOCAL || mode === LAYER_BLEND.ADDITIVE_MESH;
   if (isAdditive && !reference) return;
   const { baseMesh, layerMesh, referenceMesh, resultMesh } = scratch;
 
   if (mode === LAYER_BLEND.OVERRIDE_LOCAL) {
-    for (let b = 0; b < boneCount; b++) {
+    for (let i = 0; i < count; i++) {
+      const b = indices ? indices[i] : i;
       if (!(boneWeights[b] > 0)) continue;
       const r = b * TRS_FLOATS + 3;
       nlerpInto(base, r, layer, r, base, r, boneWeights, b);
     }
   } else if (mode === LAYER_BLEND.ADDITIVE_LOCAL) {
-    for (let b = 0; b < boneCount; b++) {
+    for (let i = 0; i < count; i++) {
+      const b = indices ? indices[i] : i;
       if (!(boneWeights[b] > 0)) continue;
       const r = b * TRS_FLOATS + 3;
       multiplyInverseFirst(reference!, r, layer, r, delta, 0);
@@ -305,11 +332,12 @@ export const blendLayerPose = (
     }
   } else {
     // Mesh space: the result's rotations built parents first, each local one from its parent's
-    writeMeshRotations(base, parents, baseMesh);
-    writeMeshRotations(layer, parents, layerMesh);
-    if (reference) writeMeshRotations(reference, parents, referenceMesh);
+    writeMeshRotations(base, parents, baseMesh, bones);
+    writeMeshRotations(layer, parents, layerMesh, bones);
+    if (reference) writeMeshRotations(reference, parents, referenceMesh, bones);
     const isOverride = mode === LAYER_BLEND.OVERRIDE_MESH;
-    for (let b = 0; b < boneCount; b++) {
+    for (let i = 0; i < count; i++) {
+      const b = indices ? indices[i] : i;
       const parent = parents[b];
       const r = b * TRS_FLOATS + 3;
       const q = b * QUAT_FLOATS;
@@ -333,5 +361,12 @@ export const blendLayerPose = (
       } else multiplyInverseFirst(resultMesh, parent * QUAT_FLOATS, resultMesh, q, base, r);
     }
   }
-  blendTranslationsAndScales(base, layer, isAdditive ? reference : null, boneWeights, boneCount);
+  blendTranslationsAndScales(
+    base,
+    layer,
+    isAdditive ? reference : null,
+    boneWeights,
+    boneCount,
+    indices
+  );
 };

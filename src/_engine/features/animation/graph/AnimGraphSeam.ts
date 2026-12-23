@@ -9,6 +9,8 @@ import type {
   AnimationMount,
   ClipPlayback,
 } from '../AnimationTypes';
+import type { BoneList } from '../ClipBinding';
+import type { ResolvedAnimationLod } from '../AnimationLod';
 import type { CompiledAnimGraph, CompiledAnimLayer } from './AnimGraphCompile';
 import type { CharacterObject } from '../../character/CharacterTypes';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
@@ -189,6 +191,11 @@ export type AnimLayerInstance = {
   readonly inertia: InertializationState;
   /** The pose a `FROZEN` switch holds, null for a layer without a `FROZEN` row. */
   readonly frozen: Float32Array | null;
+  /** The bones it samples, resolves, inertializes and combines (`BoneLists.ts`: its mask's that
+   * the instance animates, in `MESH` with their ancestors; the base's every bone a clip tracks or a
+   * list holds; less an animation LOD level's drop), null for every bone. Made at the attach and
+   * at a clip set's swap; a LOD level's swapped in at a pose. */
+  bones: BoneList | null;
 };
 
 /**
@@ -323,6 +330,19 @@ export type AnimGraphInstance = {
   /** Start from the current values at the next evaluation: every layer in its entry AnimState,
    * its rows run without fades (a new graph, or one shown again after it was hidden). */
   needsSettle: boolean;
+  /** Advanced off screen without a pose (an animation LOD's off-screen frames) since its last
+   * pose: the next one starts its pose modifiers, tilt and height afresh. */
+  wasAdvanced: boolean;
+  /** Each layer's bone list with no bone dropped (`BoneLists.ts`), by layer. */
+  fullBones: readonly (BoneList | null)[];
+  /** Per level of `lodBonesFor`, each layer's list less the level's drop (a level dropping
+   * nothing: `fullBones`), null until a def with drops applies. */
+  lodBones: readonly (readonly (BoneList | null)[])[] | null;
+  /** The animation LOD def `lodBones` were made for. */
+  lodBonesFor: ResolvedAnimationLod | null;
+  /** Pose every bone at the next pose (a settle, the first pose after an off-screen advance, a
+   * clip set's swap), so the bones a LOD level drops hold a pose of now. */
+  needsFullBones: boolean;
   /** The visual's yaw against its root's ({@link DRIFT}'s slots). */
   readonly drift: Float64Array;
   /** Its root's ground path ({@link TRAVEL}'s slots). */
@@ -356,6 +376,14 @@ export type AnimGraphAttachOptions = {
   metadata?: ClipMetadataRegistry;
 };
 
+// p388 D10
+/**
+ * What the graph runtime's `evaluate` did: skipped (hidden: its root or an ancestor isn't
+ * visible), posed, or advanced without a pose (off screen).
+ * @internal
+ */
+export const ANIM_EVALUATED = { HIDDEN: 0, POSED: 1, ADVANCED: 2 } as const;
+
 /**
  * The graph runtime's lazy chunk, as the frame's evaluator and the graph's calls see it.
  * @internal
@@ -378,14 +406,16 @@ export type AnimGraphRuntime = {
    * set or released. Null, or why it couldn't. */
   forceState: (data: AnimationData, layer: number, state: number, hold: boolean) => string | null;
   /** Runs an instance's graph for the frame (`stepDelta`'s advance) into its pose and morph
-   * target weights: false when it's hidden (skipped, nothing posed). */
+   * target weights, or with `isAdvanceOnly` (off screen) its Facts, values, layers' advance, rows
+   * and actions alone, its switches dropped: what it did, an `ANIM_EVALUATED`. */
   evaluate: (
     world: ECSWorld,
     data: AnimationData,
     entityId: number,
     isListening: boolean,
-    isNotifying: boolean
-  ) => boolean;
+    isNotifying: boolean,
+    isAdvanceOnly: boolean
+  ) => number;
   /** Reads whether the action events are heard, once a frame before the instances run. */
   beginActionFrame: () => void;
   /** Tells the frame's queued action events, after its notifies. */

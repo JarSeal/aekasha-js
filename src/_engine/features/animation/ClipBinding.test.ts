@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { AnimationRig } from './AnimationTypes';
-import { bindClip } from './ClipBinding';
+import { bindClip, createBoneList, getFilteredClip } from './ClipBinding';
 import {
   CLIP_INTERPOLATION,
   CLIP_TRACK_PATH,
@@ -151,5 +151,52 @@ describe('a clip bound to a rig', () => {
     expect(clip.trackBones.length).toBe(0);
     expect(clip.groupTimes.length).toBe(0);
     expect(clip.duration).toBe(0);
+  });
+});
+
+describe('a bone list and a binding filtered to it', () => {
+  test("a bone list keeps its bones in the rig's order", () => {
+    const list = createBoneList([0, 1, 0, 2, 1]);
+    expect(Array.from(list.indices)).toEqual([1, 3, 4]);
+    expect(Array.from(list.includes)).toEqual([0, 1, 0, 1, 1]);
+  });
+
+  test("keeps only the listed bones' tracks and the time groups they use, its weights tracks all", () => {
+    const clip = bind(TRACKS, CLIP_RIG);
+    // The scale of bone 2 (group 1) and the translation of bone 0 (group 2); the weights, group 3
+    const filtered = getFilteredClip(clip, createBoneList([1, 0, 1, 0]));
+    expect(Array.from(filtered.trackBones)).toEqual([2, 0]);
+    expect(Array.from(filtered.trackPaths)).toEqual([
+      CLIP_TRACK_PATH.SCALE,
+      CLIP_TRACK_PATH.TRANSLATION,
+    ]);
+    expect(Array.from(filtered.trackValues)).toEqual([clip.trackValues[2], clip.trackValues[3]]);
+    expect(Array.from(filtered.trackGroups)).toEqual([0, 1]);
+    expect(Array.from(filtered.weightGroups)).toEqual([2]);
+    expect(Array.from(filtered.groupTimes)).toEqual(Array.from(clip.groupTimes.subarray(1)));
+    expect(Array.from(filtered.groupKeyCounts)).toEqual([2, 3, 2]);
+    expect(Array.from(filtered.groupFrames)).toEqual(Array.from(clip.groupFrames.subarray(1)));
+    expect(Array.from(filtered.weightSlots)).toEqual(Array.from(clip.weightSlots));
+    // The buffer and the frame tables are the binding's
+    expect(filtered.data).toBe(clip.data);
+    expect(filtered.frameKeys).toBe(clip.frameKeys);
+  });
+
+  test('is cached per binding and list', () => {
+    const clip = bind(TRACKS, CLIP_RIG);
+    const list = createBoneList([1, 1, 0, 0]);
+    expect(getFilteredClip(clip, list)).toBe(getFilteredClip(clip, list));
+    expect(getFilteredClip(clip, createBoneList([1, 1, 0, 0]))).not.toBe(
+      getFilteredClip(clip, list)
+    );
+  });
+
+  test("a list none of whose bones the clip tracks leaves no track, and no group but its weights'", () => {
+    const clip = bind(TRACKS);
+    // OTHER_RIG's mesh (bone 0) is tracked by nothing
+    const filtered = getFilteredClip(clip, createBoneList([1, 0, 0, 0]));
+    expect(filtered.trackBones.length).toBe(0);
+    expect(Array.from(filtered.weightGroups)).toEqual([0]);
+    expect(filtered.groupTimes.length).toBe(1);
   });
 });

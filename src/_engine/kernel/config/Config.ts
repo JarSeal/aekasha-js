@@ -5,6 +5,7 @@ import type {
   PhysicsWorkerTarget,
 } from '../../features/physics/types/PhysicsConfigTypes';
 import type { WorldBoundsDef } from '../../features/physics/types/PhysicsWorldBoundsTypes';
+import type { AnimationLodDef } from '../../features/animation/AnimationTypes';
 import type { AssetsWorkerTarget } from '../assets/AssetsAPITypes';
 import type { DeviceCapabilitiesConfig } from '../deviceCapabilities/DeviceCapabilitiesTypes';
 import type { ECSStorageMode } from '../ecs/ECSComponentStorage';
@@ -269,6 +270,15 @@ export type AppConfig = {
      * `src/toolkit/` or `src/public/`). A re-export writes where the impostor's files already are.
      * Default `src/app/impostors`. */
     impostorExportDir?: string;
+  };
+  // p388 D12
+  /** Animation (`animation()`: features/animation/). */
+  animation?: {
+    /** The animation LOD of every animated instance that has none of its own (`setAnimationLod`,
+     * a character asset's `animation.lod`): how often each is evaluated by its screen size, and
+     * off screen. `ANIMATION_LOD_PRESET` is the engine's. Read at the first instance's
+     * evaluation. Default none: every instance every frame. */
+    lod?: AnimationLodDef | null;
   };
   // p353
   /** World streaming's budgets (`streaming()`: features/streaming/).

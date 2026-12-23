@@ -8,6 +8,7 @@ import type { ECSWorld } from '../../ecs/ECS';
 import type { GeneratedAssetUrls } from '../AssetUrl';
 import type { LodChainOptions } from '../../../features/lod/LodChainOptions';
 import type { MeshMergeDef } from '../../../features/merging/MergeTypes';
+import type { LodDef } from '../../../features/lod/LodTypes';
 import type * as THREE from 'three/webgpu';
 
 /** Plain, structured-clone-safe vector (no THREE classes: a manifest must survive a worker hop). */
@@ -214,6 +215,14 @@ export type SpawnImportedParams = {
   physicsParams?: ImportPhysicsParams | ImportPhysicsParams[];
   /** Only spawn the nodes this returns true for (the rest of the import is ignored entirely). */
   filter?: (info: ImportedGeometryInfo) => boolean;
+  /** The skinned instance's levels (the `lod()` and `animation()` features): a `LOD` on its root
+   * (`animationEntityId`, as `setMeshLod` there would add), whose level `n` shows each skinned
+   * mesh's `<mesh>__lod<n>` in the file in its place (or its finest level below `n`; level 0 the
+   * base meshes), at once. A level's `castShadow` applies to the meshes it shows; its `geo` and
+   * `mat` are ignored (a level mesh's material is its `meshProps` entry's, by its geometry id).
+   * Below `cullScreenSize` the instance is hidden and isn't evaluated. Ignored without a skinned
+   * piece. */
+  lod?: LodDef;
   /** Spawns the pieces under a group entity at `transform` (its app id the prefix, `entityOpts`'
    * `appId` or the import id), each piece's transform relative to it, so moving the group moves
    * them all (a character's visual). The nodes' physics, GPU instances and merges aren't spawned

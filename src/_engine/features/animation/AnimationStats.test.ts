@@ -68,6 +68,7 @@ const createInstance = () => {
     skinFrame: frameRoot,
     pose: rig.restTRS.slice(),
     worldMatrices: new Float32Array(16),
+    matricesVersion: 0,
     morphWeights: new Float32Array(0),
     morphMeshes: [],
     pieces: [],
@@ -105,7 +106,7 @@ test('the figures count the posed and idle instances and the evaluation’s time
   // Unheld: nothing measured, the frame's counts still zeroed
   animationSystem(world, 1 / 60);
   expect(readAnimationStats()).toBeNull();
-  expect([...animationFrameCounts]).toEqual([0, 0, 0]);
+  expect([...animationFrameCounts]).toEqual([0, 0, 0, 0, 0]);
 
   acquireAnimationStats();
   for (let frame = 0; frame < 3; frame++) {
@@ -119,6 +120,8 @@ test('the figures count the posed and idle instances and the evaluation’s time
     posed: 1,
     idle: 1,
     steps: 2 / 3,
+    held: 0,
+    advanced: 0,
     frameMs: 1,
     stepMs: 0,
   });

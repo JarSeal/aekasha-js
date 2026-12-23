@@ -10,6 +10,7 @@
 // The offset's direction is fixed at the start; a request mid-decay starts from the pose as shown,
 // the old offset in it. Import-free and allocation-free: the curves are in a `Float32Array` per
 // layer, the times in `input` (doubles kept off the call boundaries).
+import type { BoneList } from '../ClipBinding';
 
 const TRS_FLOATS = 10;
 /** A channel: its direction (an axis for a rotation), x0, v0, a0, t1 */
@@ -194,23 +195,28 @@ const startRotation = (
 /**
  * Starts the curves from the pose shown last (`previous`), the one before it (`beforePrevious`,
  * `input[PREVIOUS_DT]` seconds earlier: 0 for none) and the new `target`, each 10 floats a bone,
- * over `input[DURATION]` seconds; a bone at 0 in `mask` gets none. The curves are evaluated from
- * the next {@link applyInertialization}, which advances first.
+ * over `input[DURATION]` seconds; a bone at 0 in `mask`, or outside `bones`, gets none (every
+ * bone is visited: a switch's start, not a frame's, so a list that grows later finds no old
+ * curve). The curves are evaluated from the next {@link applyInertialization}, which advances
+ * first.
  * @internal
+ * @param bones the bones that get curves (default: every bone)
  */
 export const startInertialization = (
   state: InertializationState,
   previous: Float32Array,
   beforePrevious: Float32Array,
   target: Float32Array,
-  mask: Float32Array | null
+  mask: Float32Array | null,
+  bones?: BoneList | null
 ) => {
   const { channels, input } = state;
   const boneCount = channels.length / BONE_FLOATS;
   input[INERTIA_INPUT.END] = 0;
+  const includes = bones ? bones.includes : null;
   for (let b = 0; b < boneCount; b++) {
     const o = b * BONE_FLOATS;
-    if (mask && !(mask[b] > 0)) {
+    if ((mask && !(mask[b] > 0)) || (includes && !includes[b])) {
       channels[o + CHANNEL.T1] = 0;
       channels[o + CHANNEL_FLOATS + CHANNEL.T1] = 0;
       channels[o + 2 * CHANNEL_FLOATS + CHANNEL.T1] = 0;
@@ -245,19 +251,27 @@ const evaluateCurve = (channels: Float32Array, c: number, input: Float64Array) =
 
 /**
  * Advances the curves by `input[DT]` and adds their offsets to `pose` (10 floats a bone), in
- * place: a rotation's offset turns the bone's rotation from the left (`offset × rotation`).
+ * place: a rotation's offset turns the bone's rotation from the left (`offset × rotation`). With
+ * a bone list, its bones' only (the list the curves were started for, or one inside it).
  * @internal
+ * @param bones the bones to offset (default: every bone)
  * @returns whether a curve still runs (false once the last has ended: stopped then)
  */
-export const applyInertialization = (state: InertializationState, pose: Float32Array) => {
+export const applyInertialization = (
+  state: InertializationState,
+  pose: Float32Array,
+  bones?: BoneList | null
+) => {
   const { channels, input } = state;
   const t = (input[INERTIA_INPUT.ELAPSED] += input[INERTIA_INPUT.DT]);
   if (!(t < input[INERTIA_INPUT.END] - END_SLACK)) {
     input[INERTIA_INPUT.END] = 0;
     return false;
   }
-  const boneCount = channels.length / BONE_FLOATS;
-  for (let b = 0; b < boneCount; b++) {
+  const indices = bones ? bones.indices : null;
+  const count = indices ? indices.length : channels.length / BONE_FLOATS;
+  for (let i = 0; i < count; i++) {
+    const b = indices ? indices[i] : i;
     const o = b * BONE_FLOATS;
     const p = b * TRS_FLOATS;
     evaluateCurve(channels, o, input);

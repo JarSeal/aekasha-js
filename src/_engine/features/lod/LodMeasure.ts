@@ -47,15 +47,8 @@ export const computeCameraTerms = (camera: THREE.Camera, out: CameraTerms) => {
  */
 export type StorageOf<K extends ComponentType> = IComponentStorage<ComponentData[K]>;
 
-/**
- * Writes the world position the selection measures the entity from into `out` and returns its
- * largest scale (-1: nothing to measure). A target's entity (LodTarget) reads its Transform, which
- * is in world space. A mesh directly under the scene (the usual case) reads the local transform
- * object3DSyncSystem wrote, which is the world one; nested, the world matrix. An InstancedMesh
- * measures from its bounds' centre.
- * @internal
- */
-export const measureEntity = (
+/** The entity's largest scale, and its world position into `out` (-1: nothing to measure) */
+const measureEntityScale = (
   entityId: number,
   lod: LodData,
   object3Ds: StorageOf<(typeof ComponentType)['OBJECT3D']>,
@@ -84,6 +77,29 @@ export const measureEntity = (
   obj.updateWorldMatrix(true, false);
   out.setFromMatrixPosition(obj.matrixWorld);
   return obj.matrixWorld.getMaxScaleOnAxis();
+};
+
+/**
+ * Writes the world position the selection measures the entity from into `out` and returns its
+ * world bounding radius, level 0's (-1: nothing to measure). A target that measures itself
+ * (`LodTarget.measure`) does; another target's entity reads its Transform, which is in world
+ * space. A mesh directly under the scene (the usual case) reads the local transform
+ * object3DSyncSystem wrote, which is the world one; nested, the world matrix. An InstancedMesh
+ * measures from its bounds' centre.
+ * @internal
+ */
+export const measureEntity = (
+  entityId: number,
+  lod: LodData,
+  world: ECSWorld,
+  object3Ds: StorageOf<(typeof ComponentType)['OBJECT3D']>,
+  transforms: StorageOf<(typeof ComponentType)['TRANSFORM']>,
+  out: THREE.Vector3
+) => {
+  const measure = lod._target?.measure;
+  if (measure) return measure(entityId, world, out);
+  const maxScale = measureEntityScale(entityId, lod, object3Ds, transforms, out);
+  return maxScale < 0 ? -1 : lod.radius * maxScale;
 };
 
 /**
@@ -140,15 +156,16 @@ export const getLodWorldSphere = (
   out: THREE.Sphere
 ) => {
   if (lod._levels.length === 0) return false;
-  const maxScale = measureEntity(
+  const worldRadius = measureEntity(
     entityId,
     lod,
+    world,
     world.getStorage(ComponentType.OBJECT3D),
     world.getStorage(ComponentType.TRANSFORM),
     out.center
   );
-  if (maxScale < 0) return false;
-  out.radius = lod.radius * maxScale;
+  if (worldRadius < 0) return false;
+  out.radius = worldRadius;
   return true;
 };
 
@@ -166,16 +183,17 @@ export const measureLodEntity = (entityId: number, world: ECSWorld, out: LodMeas
   if (!lod || lod._levels.length === 0) return false;
   const camera = getLodSelectionCamera();
   if (!camera || !computeCameraTerms(camera, _measureTerms)) return false;
-  const maxScale = measureEntity(
+  const worldRadius = measureEntity(
     entityId,
     lod,
+    world,
     world.getStorage(ComponentType.OBJECT3D),
     world.getStorage(ComponentType.TRANSFORM),
     out.center
   );
-  if (maxScale < 0) return false;
+  if (worldRadius < 0) return false;
   const bias = lod.def.bias ?? 1;
-  out.worldRadius = lod.radius * maxScale;
+  out.worldRadius = worldRadius;
   out.distance = out.center.distanceTo(_measureTerms.position);
   out.screenSize = getScreenSize(out.center, out.worldRadius, _measureTerms) * bias;
   out.k = _measureTerms.k * bias;

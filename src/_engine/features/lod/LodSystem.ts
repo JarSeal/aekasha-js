@@ -140,7 +140,8 @@ const resolveTargetLevels = (entityId: number, world: ECSWorld, lod: LodData) =>
     if (!levels || levels.length === 0) continue;
     lod._levels = levels;
     lod._target = target;
-    lod.radius = getConservativeGeometryRadius(levels[0].geometry);
+    // A target that measures itself set its radius
+    if (!target.measure) lod.radius = getConservativeGeometryRadius(levels[0].geometry);
     return true;
   }
   return false;
@@ -434,9 +435,16 @@ const selectEntity = (entityId: number, lod: LodData, world: ECSWorld, frame: Se
     return true;
   }
 
-  const maxScale = measureEntity(entityId, lod, frame.object3Ds, frame.transforms, _objPos);
-  if (maxScale < 0) return true;
-  const s = getScreenSize(_objPos, lod.radius * maxScale, _terms) * (lod.def.bias ?? 1);
+  const worldRadius = measureEntity(
+    entityId,
+    lod,
+    world,
+    frame.object3Ds,
+    frame.transforms,
+    _objPos
+  );
+  if (worldRadius < 0) return true;
+  const s = getScreenSize(_objPos, worldRadius, _terms) * (lod.def.bias ?? 1);
 
   // Coming back from culled, it comes from beyond the last level (selectLodTarget)
   const target = selectLodTarget(

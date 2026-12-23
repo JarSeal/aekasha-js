@@ -55,17 +55,27 @@ const describeGraph = (graph: AnimGraphInstance) =>
     })
     .join(' · ');
 
+// p388
+/** Its animation LOD's level and rate, "LOD 1, 1/2 · ", or off screen "off screen, 1/4 · ";
+ * nothing without one */
+const describeLod = (data: AnimationData) => {
+  const state = data.lod;
+  if (!state?.lod) return '';
+  const rate = state.rate === 1 ? 'every frame' : `1/${state.rate}`;
+  return state.isOnScreen ? `LOD ${state.level}, ${rate} · ` : `off screen, ${rate} · `;
+};
+
 /**
  * A row's description: the rig's size, then a graph's layers with their AnimStates, or the clips
  * playing with their weights ("Walk 0.70, Idle 0.30"), or what holds it still; the debugger's
- * slow motion as "×0.25".
+ * slow motion as "×0.25", an animation LOD's level and rate as "LOD 1, 1/2".
  * @internal
  */
 export const describeAnimationInstance = (data: AnimationData) => {
   const nodes = data.rig.names.length;
   const size = data.bones.length ? `${nodes} bones` : `${nodes} nodes`;
   const { playbacks, paused, timeScale } = data.player;
-  const flags = `${paused ? 'paused · ' : ''}${timeScale !== 1 ? `×${timeScale} · ` : ''}`;
+  const flags = `${paused ? 'paused · ' : ''}${timeScale !== 1 ? `×${timeScale} · ` : ''}${describeLod(data)}`;
   if (data.graph) return `${size} · ${flags}graph · ${describeGraph(data.graph)}`;
   if (!playbacks.length) return `${size} · ${flags}at rest`;
   const clips: string[] = [];

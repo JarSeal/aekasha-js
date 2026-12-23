@@ -127,7 +127,10 @@ const FACT = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<
  * and radius (the config's `height` / 2 and `radius`), and the ground velocity (`relVelocity`'s x
  * and z). Then the floor the pose modifiers and the drift's height read: whether the floor ray's
  * last result hit (1 or 0), its world hit point, and `groundGap`. Then the gravity's down part,
- * m/s² (the config's, read at the source's creation), for `timeToGround`.
+ * m/s² (the config's, read at the source's creation), for `timeToGround`. Then the frame's own
+ * figures the writes read here rather than take as arguments (a double crossing a call V8 doesn't
+ * inline is boxed, an allocation a frame): the ground speed, the move's amount (up to 1) and the
+ * vertical velocity.
  * @internal
  */
 export const CHARACTER_FACT_NUMBER = {
@@ -151,10 +154,13 @@ export const CHARACTER_FACT_NUMBER = {
   FLOOR_Z: 17,
   FLOOR_GAP: 18,
   GRAVITY: 19,
+  SPEED: 20,
+  AMOUNT: 21,
+  VELOCITY_Y: 22,
 } as const;
 
 /** How many slots `CharacterFactSource.numbers` has */
-const NUMBER_COUNT = CHARACTER_FACT_NUMBER.GRAVITY + 1;
+const NUMBER_COUNT = CHARACTER_FACT_NUMBER.VELOCITY_Y + 1;
 
 /**
  * The grip's deceleration before a stop is observed, m/s²: the dynamic character's capsule on the
@@ -290,13 +296,6 @@ export const bindRootCharacter = (
 /** The shown step clock and a step's length */
 const shownStep = new Float64Array(2);
 
-/** An angle of a direction on x, z against the facing yaw, positive left, -π to π */
-const angleToFacing = (x: number, z: number, yaw: number) => {
-  const cos = Math.cos(yaw);
-  const sin = Math.sin(yaw);
-  return Math.atan2(-x * sin - z * cos, x * cos - z * sin);
-};
-
 /** Reads the ring's events the shown step clock has reached into the triggers and `landSpeed`;
  * on a settle, takes them all as read (a stale landing would fire a frame late) */
 const readEvents = (
@@ -328,32 +327,40 @@ const readEvents = (
   numbers[CHARACTER_FACT_NUMBER.READ] = seq;
 };
 
-/** The speed the move asks for (`targetSpeed`), as the controller's `applyMove` sets its max */
-const readTargetSpeed = (source: CharacterFactSource, state: ReadState, amount: number) => {
-  const values = source.character.controller?.config?.values;
-  const max = readConfigNumber(values, 'maxVelocity', 0);
+/** The speed the move asks for (`targetSpeed`), as the controller's `applyMove` sets its max,
+ * into `values` at `slot` (the move's amount from `numbers`) */
+const writeTargetSpeed = (
+  source: CharacterFactSource,
+  state: ReadState,
+  values: Float64Array,
+  slot: number
+) => {
+  const config = source.character.controller?.config?.values;
+  const max = readConfigNumber(config, 'maxVelocity', 0);
   const multiplier =
     state.isRunning && state.isGrounded && !state.isCrouching
-      ? readConfigNumber(values, 'runningMultiplier', 1)
+      ? readConfigNumber(config, 'runningMultiplier', 1)
       : state.isGrounded && state.isCrouching
-        ? readConfigNumber(values, 'crouchingMultiplier', 1)
+        ? readConfigNumber(config, 'crouchingMultiplier', 1)
         : 1;
-  return max * multiplier * amount;
+  values[slot] = max * multiplier * source.numbers[CHARACTER_FACT_NUMBER.AMOUNT];
 };
 
 /**
- * How far the body still goes before it stops or reverses (`stopDistance`): against a reversing
- * move, by the move's acceleration; otherwise by the grip's deceleration, which a stop without a
- * move on the ground updates (its speed's fall over the time since it started, once that's
- * {@link GRIP_OBSERVE_SECONDS}).
+ * How far the body still goes before it stops or reverses (`stopDistance`), into `values` at
+ * `slot`: against a reversing move, by the move's acceleration; otherwise by the grip's
+ * deceleration, which a stop without a move on the ground updates (its speed's fall over the time
+ * since it started, once that's {@link GRIP_OBSERVE_SECONDS}). The speed from `numbers`.
  */
-const readStopDistance = (
+const writeStopDistance = (
   source: CharacterFactSource,
   state: ReadState,
-  speed: number,
-  isReversing: boolean
+  isReversing: boolean,
+  values: Float64Array,
+  slot: number
 ) => {
   const { numbers } = source;
+  const speed = numbers[CHARACTER_FACT_NUMBER.SPEED];
   const time = numbers[CHARACTER_FACT_NUMBER.TIME];
   const isGripping = state.isGrounded === true && state.hasMoveInput === false && speed > 0.05;
   if (!isGripping) numbers[CHARACTER_FACT_NUMBER.STOP_SPEED] = -1;
@@ -369,12 +376,15 @@ const readStopDistance = (
       if (deceleration <= MAX_GRIP_DECELERATION) numbers[CHARACTER_FACT_NUMBER.GRIP] = deceleration;
     }
   }
-  if (!isReversing) return (speed * speed) / (2 * numbers[CHARACTER_FACT_NUMBER.GRIP]);
-  const values = source.character.controller?.config?.values;
-  const crouch = state.isCrouching ? readConfigNumber(values, 'crouchingMultiplier', 0) + 1 : 1;
-  const acceleration = readConfigNumber(values, 'accumulateVeloPerInterval', 0) * crouch;
-  if (acceleration <= 0) return 0;
-  return (speed * speed) / (2 * acceleration) + (speed * shownStep[1]) / 2;
+  if (!isReversing) {
+    values[slot] = (speed * speed) / (2 * numbers[CHARACTER_FACT_NUMBER.GRIP]);
+    return;
+  }
+  const config = source.character.controller?.config?.values;
+  const crouch = state.isCrouching ? readConfigNumber(config, 'crouchingMultiplier', 0) + 1 : 1;
+  const acceleration = readConfigNumber(config, 'accumulateVeloPerInterval', 0) * crouch;
+  values[slot] =
+    acceleration > 0 ? (speed * speed) / (2 * acceleration) + (speed * shownStep[1]) / 2 : 0;
 };
 
 /** The floor ray's record's fields the source reads (`probes.floorRay`, by its fields' names) */
@@ -428,13 +438,10 @@ const writeFloorNumbers = (source: CharacterFactSource, state: ReadState) => {
 };
 
 /** The fall toward the floor the ray sees: `fallSpeed`, `timeToGround`, `impactSpeed` */
-const writeFallFacts = (
-  source: CharacterFactSource,
-  values: Float64Array,
-  groundSpeed: number,
-  vy: number
-) => {
+const writeFallFacts = (source: CharacterFactSource, values: Float64Array) => {
   const { numbers, slots } = source;
+  const groundSpeed = numbers[CHARACTER_FACT_NUMBER.SPEED];
+  const vy = numbers[CHARACTER_FACT_NUMBER.VELOCITY_Y];
   const fall = vy < 0 ? -vy : 0;
   if (slots[FACT.fallSpeed] >= 0) values[slots[FACT.fallSpeed]] = fall;
   if (slots[FACT.timeToGround] < 0 && slots[FACT.impactSpeed] < 0) return;
@@ -457,7 +464,7 @@ const writeFallFacts = (
 const writeBodyNumbers = (
   source: CharacterFactSource,
   state: ReadState,
-  velocity: { x: number; z: number } | undefined
+  velocity: { x: number; y?: number; z: number } | undefined
 ) => {
   const { numbers } = source;
   const normal = state.groundNormal;
@@ -469,6 +476,7 @@ const writeBodyNumbers = (
   numbers[CHARACTER_FACT_NUMBER.RADIUS] = readConfigNumber(values, 'radius', 0);
   numbers[CHARACTER_FACT_NUMBER.VELOCITY_X] = velocity ? velocity.x : 0;
   numbers[CHARACTER_FACT_NUMBER.VELOCITY_Z] = velocity ? velocity.z : 0;
+  numbers[CHARACTER_FACT_NUMBER.VELOCITY_Y] = velocity?.y ?? 0;
   writeFloorNumbers(source, state);
 };
 
@@ -521,20 +529,24 @@ export const writeCharacterFacts = (
   const vz = velocity ? velocity.z : 0;
   writeBodyNumbers(source, state, velocity);
   const speed = Math.sqrt(vx * vx + vz * vz);
+  numbers[CHARACTER_FACT_NUMBER.SPEED] = speed;
   if (slots[FACT.speed] >= 0) values[slots[FACT.speed]] = speed;
   if (slots[FACT.speedRatio] >= 0) {
     const max = controller?.config?.values.maxVelocity;
     values[slots[FACT.speedRatio]] = typeof max === 'number' && max > 0 ? speed / max : 0;
   }
-  // Still: forward (atan2 of zeros is ±0)
-  if (slots[FACT.moveAngle] >= 0) {
-    values[slots[FACT.moveAngle]] = speed > 0 ? angleToFacing(vx, vz, yaw) : 0;
-  }
-  // The facing's forward is (cos yaw, -sin yaw), its left (-sin yaw, -cos yaw)
+  // The facing's forward is (cos yaw, -sin yaw), its left (-sin yaw, -cos yaw); an angle against
+  // it is atan2(left, forward), positive left, -π to π
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
-  if (slots[FACT.velocityForward] >= 0) values[slots[FACT.velocityForward]] = vx * cos - vz * sin;
-  if (slots[FACT.velocityLeft] >= 0) values[slots[FACT.velocityLeft]] = -vx * sin - vz * cos;
+  const forward = vx * cos - vz * sin;
+  const left = -vx * sin - vz * cos;
+  // Still: forward (atan2 of zeros is ±0)
+  if (slots[FACT.moveAngle] >= 0) {
+    values[slots[FACT.moveAngle]] = speed > 0 ? Math.atan2(left, forward) : 0;
+  }
+  if (slots[FACT.velocityForward] >= 0) values[slots[FACT.velocityForward]] = forward;
+  if (slots[FACT.velocityLeft] >= 0) values[slots[FACT.velocityLeft]] = left;
 
   const intent = state.lastIntent;
   if (
@@ -549,24 +561,24 @@ export const writeCharacterFacts = (
     const ix = intent ? intent.moveX + intent.moveForward * cos : 0;
     const iz = intent ? intent.moveZ - intent.moveForward * sin : 0;
     const amount = Math.sqrt(ix * ix + iz * iz);
+    numbers[CHARACTER_FACT_NUMBER.AMOUNT] = amount > 1 ? 1 : amount;
     if (slots[FACT.stopDistance] >= 0) {
       const isReversing = ix * vx + iz * vz < 0;
-      values[slots[FACT.stopDistance]] = readStopDistance(source, state, speed, isReversing);
+      writeStopDistance(source, state, isReversing, values, slots[FACT.stopDistance]);
     }
     if (slots[FACT.targetSpeed] >= 0) {
-      values[slots[FACT.targetSpeed]] = readTargetSpeed(source, state, amount > 1 ? 1 : amount);
+      writeTargetSpeed(source, state, values, slots[FACT.targetSpeed]);
     }
+    const intentForward = ix * cos - iz * sin;
+    const intentLeft = -ix * sin - iz * cos;
     if (slots[FACT.intentAngle] >= 0) {
-      values[slots[FACT.intentAngle]] = amount > 0 ? angleToFacing(ix, iz, yaw) : 0;
+      values[slots[FACT.intentAngle]] = amount > 0 ? Math.atan2(intentLeft, intentForward) : 0;
     }
     if (slots[FACT.intentAmount] >= 0) values[slots[FACT.intentAmount]] = amount > 1 ? 1 : amount;
     // Up to length 1, as the controller clamps the move
     const scale = amount > 1 ? 1 / amount : 1;
-    if (slots[FACT.intentForward] >= 0) {
-      values[slots[FACT.intentForward]] = (ix * cos - iz * sin) * scale;
-    }
-    if (slots[FACT.intentLeft] >= 0)
-      values[slots[FACT.intentLeft]] = (-ix * sin - iz * cos) * scale;
+    if (slots[FACT.intentForward] >= 0) values[slots[FACT.intentForward]] = intentForward * scale;
+    if (slots[FACT.intentLeft] >= 0) values[slots[FACT.intentLeft]] = intentLeft * scale;
   }
 
   if (slots[FACT.turnsToMove] >= 0) {
@@ -589,7 +601,7 @@ export const writeCharacterFacts = (
   if (slots[FACT.groundGap] >= 0) {
     values[slots[FACT.groundGap]] = numbers[CHARACTER_FACT_NUMBER.FLOOR_GAP];
   }
-  writeFallFacts(source, values, speed, velocity?.y ?? 0);
+  writeFallFacts(source, values);
   if (slots[FACT.tumbleSpeed] >= 0) {
     const config = controller?.config?.values;
     const threshold = readConfigNumber(config, 'tumblingGroundSpeedThreshold', Infinity);

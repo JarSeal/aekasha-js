@@ -27,7 +27,6 @@
  * another server must have been started with it. Output: `.cache/bench/progress.log` too.
  */
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from 'playwright-core';
@@ -35,6 +34,7 @@ import { ROOT } from '../paths';
 import { out, setProgressLogFile } from '../progressLog';
 import { EVALUATE_MARGIN_MS, launchVerifyChromiumAsync, withTimeout } from '../verify/browser';
 import { startVerifyServerAsync } from '../verify/devServer';
+import { startStaticServerAsync } from './benchBuild';
 import {
   averageSamples,
   type BenchArgs,
@@ -66,52 +66,11 @@ const fail = (message: string): never => {
 
 // --- Serving a build ---
 
-const CONTENT_TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.wasm': 'application/wasm',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2',
-  '.ktx2': 'image/ktx2',
-  '.glb': 'model/gltf-binary',
-};
-
-/** `dist/` as a static host with the dev server's cross-origin isolation (SharedArrayBuffer, for
- * physics' transform buffer); `localhost` only */
-const startBuildServerAsync = async () => {
-  if (!fs.existsSync(path.join(DIST_DIR, 'index.html'))) {
-    fail('--build: no dist/index.html (yarn build:test first)');
-  }
-  const server = http.createServer((req, res) => {
-    // A build asks for some files with a doubled slash (`//debugger/…`), which `new URL` would
-    // read as a host: collapse the slashes, as a static host does
-    const pathname = decodeURIComponent((req.url ?? '/').split('?')[0].replace(/\/{2,}/g, '/'));
-    const file = path.join(DIST_DIR, pathname === '/' ? 'index.html' : pathname);
-    if (!file.startsWith(DIST_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-      res.writeHead(404).end();
-      return;
-    }
-    res.writeHead(200, {
-      'Content-Type': CONTENT_TYPES[path.extname(file)] ?? 'application/octet-stream',
-      'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'require-corp',
-    });
-    fs.createReadStream(file).pipe(res);
-  });
-  await new Promise<void>((resolve) => server.listen(0, 'localhost', resolve));
-  const address = server.address();
-  if (!address || typeof address === 'string') return fail('The build server has no port');
-  return {
-    url: `http://localhost:${address.port}`,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
-  };
-};
+/** `dist/` as a static host (`benchBuild.ts`) */
+const startBuildServerAsync = () =>
+  startStaticServerAsync(DIST_DIR).catch((err: Error) =>
+    fail(`--build: ${err.message} (yarn build:test first)`)
+  );
 
 // --- A case ---
 

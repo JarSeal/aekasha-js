@@ -10,18 +10,20 @@ import {
   formatPoseCheck,
   formatVerdict,
   formatWorkloadTable,
-  type HeapProfileNode,
-  isAnimationWorkUrl,
-  isEngineAnimationUrl,
   isPoseCheckOver,
-  listAllocationSites,
   listAnimationBenchCases,
   medianOf,
   parseAnimationBenchArgs,
+} from './animationBenchTables';
+import {
+  type HeapProfileNode,
+  isAnimationWorkUrl,
+  isEngineAnimationUrl,
+  listAllocationSites,
   sumAllocationsUnder,
   summarizeGcEvents,
   type TraceEvent,
-} from './animationBenchTables';
+} from './animationBenchProfiles';
 
 const parse = (argv: string[]) => {
   const parsed = parseAnimationBenchArgs(argv);
@@ -56,6 +58,13 @@ const run = (
       intervalMs: figure(1000 / 144),
       drawCalls: figure(count * 2),
       notifies: figure(0),
+      skeletonMs: figure(0),
+      skeletonCalls: figure(0),
+      workerMs: figure(0),
+      workerAnimMs: figure(0),
+      latencyFrames: figure(0),
+      freshPoses: figure(0),
+      workerSkips: figure(0),
     },
     path: 'EVAL',
     workload: 'FULL',
@@ -80,6 +89,9 @@ const run = (
   engineAllocationSites: [],
   panelCpuMs: 3,
   panelGpuMs: 4,
+  profile: null,
+  profileBracketMs: NaN,
+  profileFunctions: [],
 });
 
 const result = (
@@ -141,6 +153,49 @@ describe('parseAnimationBenchArgs', () => {
       expect(parseAnimationBenchArgs(argv)).toHaveProperty('error');
     }
   });
+
+  it("takes the toolkit path's models, shadow, spread, profile and build (p388)", () => {
+    expect(parse([])).toMatchObject({
+      models: ['ual'],
+      shadow: false,
+      spread: 'grid',
+      profile: false,
+      build: false,
+      reuseBuild: false,
+    });
+    expect(
+      parse([
+        '--paths',
+        'toolkit',
+        '--models',
+        'aekasha,mpfb',
+        '--shadow',
+        '--spread',
+        'crowd',
+        '--profile',
+      ])
+    ).toMatchObject({
+      paths: ['toolkit'],
+      models: ['aekasha', 'mpfb'],
+      shadow: true,
+      spread: 'crowd',
+      profile: true,
+    });
+    expect(parse(['--build', '--reuse-build'])).toMatchObject({ build: true, reuseBuild: true });
+  });
+
+  it('refuses an unknown model or spread, a reused build without one, and a profiled build', () => {
+    for (const argv of [
+      ['--models', 'ual,robot'],
+      ['--spread', 'ring'],
+      ['--reuse-build'],
+      ['--build', '--url', 'http://localhost:8080'],
+      ['--build', '--profile'],
+      ['--worker', 'main,gpu'],
+    ]) {
+      expect(parseAnimationBenchArgs(argv)).toHaveProperty('error');
+    }
+  });
 });
 
 describe('cases and URLs', () => {
@@ -163,6 +218,171 @@ describe('cases and URLs', () => {
       'single 50 mixer',
       'single 50 eval',
     ]);
+  });
+
+  it("lists the toolkit path's cases after the workloads', by count then model, once", () => {
+    const args = parse([
+      '--counts',
+      '10,50',
+      '--paths',
+      'graph,toolkit',
+      '--workloads',
+      'full,single',
+      '--models',
+      'ual,mpfb',
+      '--shadow',
+    ]);
+    const cases = listAnimationBenchCases(args);
+    expect(cases.map((c) => `${c.workload} ${c.count} ${c.path} ${c.model ?? ''}`)).toEqual([
+      'full 10 graph ',
+      'full 50 graph ',
+      'single 10 graph ',
+      'single 50 graph ',
+      'full 10 toolkit ual',
+      'full 10 toolkit mpfb',
+      'full 50 toolkit ual',
+      'full 50 toolkit mpfb',
+    ]);
+    expect(cases[4]).toMatchObject({ shadow: true, spread: 'grid' });
+  });
+
+  it('lists the characters path per worker target after the toolkit path (p388)', () => {
+    const args = parse([
+      '--counts',
+      '50',
+      '--paths',
+      'characters,toolkit',
+      '--models',
+      'ual',
+      '--worker',
+      'main,worker',
+    ]);
+    expect(args.workers).toEqual(['main', 'worker']);
+    expect(listAnimationBenchCases(args).map((c) => `${c.path} ${c.worker ?? '-'}`)).toEqual([
+      'toolkit -',
+      'characters main',
+      'characters worker',
+    ]);
+    const url = new URL(
+      buildAnimationBenchUrl('http://localhost:8092', {
+        count: 50,
+        path: 'characters',
+        workload: 'full',
+        model: 'aekasha',
+        worker: 'main',
+      })
+    );
+    expect(url.searchParams.get('animBenchPath')).toBe('characters');
+    expect(url.searchParams.get('animBenchModel')).toBe('aekasha');
+  });
+
+  it('gives a toolkit case its model, shadow and spread, and none to the other paths', () => {
+    const url = new URL(
+      buildAnimationBenchUrl('http://localhost:8092', {
+        count: 100,
+        path: 'toolkit',
+        workload: 'full',
+        model: 'mpfb',
+        shadow: true,
+        spread: 'crowd',
+      })
+    );
+    expect(url.searchParams.get('animBenchModel')).toBe('mpfb');
+    expect(url.searchParams.get('animBenchShadow')).toBe('true');
+    expect(url.searchParams.get('animBenchSpread')).toBe('crowd');
+    const plain = new URL(
+      buildAnimationBenchUrl('http://localhost:8092', {
+        count: 10,
+        path: 'toolkit',
+        workload: 'full',
+      })
+    );
+    expect(plain.searchParams.get('animBenchModel')).toBe('ual');
+    expect(plain.searchParams.has('animBenchShadow')).toBe(false);
+    expect(plain.searchParams.has('animBenchSpread')).toBe(false);
+  });
+
+  it('gives a toolkit case per animation LOD, its def and the pad in its URL (p388 Phase 4)', () => {
+    const def = '{"levels":[{"screenSize":0,"rate":2}]}';
+    const args = parse([
+      '--paths',
+      'toolkit',
+      '--counts',
+      '100',
+      '--lod',
+      'none,preset,custom',
+      '--lod-def',
+      def,
+      '--pad-ms',
+      '2.15',
+    ]);
+    const cases = listAnimationBenchCases(args);
+    expect(cases.map((c) => c.lod ?? 'none')).toEqual(['none', 'preset', 'custom']);
+    const urls = cases.map((c) => new URL(buildAnimationBenchUrl('http://localhost:8092', c)));
+    expect(urls.map((u) => u.searchParams.get('animBenchLod'))).toEqual([null, 'preset', def]);
+    expect(urls.every((u) => u.searchParams.get('animBenchPadMs') === '2.15')).toBe(true);
+    expect(parse([]).lods).toEqual(['none']);
+    for (const argv of [
+      ['--lod', 'half'],
+      ['--lod', 'custom'],
+      ['--lod-def', def],
+      ['--lod', 'custom', '--lod-def', '{levels'],
+      ['--pad-ms', '-1'],
+    ]) {
+      expect(parseAnimationBenchArgs(argv)).toHaveProperty('error');
+    }
+  });
+
+  it('gives a toolkit case per mesh level, a forced one in its URL (p388 Phase 5)', () => {
+    const args = parse([
+      '--paths',
+      'toolkit',
+      '--counts',
+      '100',
+      '--models',
+      'mpfb',
+      '--mesh-levels',
+      '0,1',
+    ]);
+    const cases = listAnimationBenchCases(args);
+    expect(cases.map((c) => c.meshLevel ?? 0)).toEqual([0, 1]);
+    const urls = cases.map((c) => new URL(buildAnimationBenchUrl('http://localhost:8092', c)));
+    expect(urls.map((u) => u.searchParams.get('animBenchMeshLevel'))).toEqual([null, '1']);
+    expect(parse([]).meshLevels).toEqual([0]);
+    for (const argv of [
+      ['--mesh-levels', '-1'],
+      ['--mesh-levels', '1.5'],
+      ['--mesh-levels', '128'],
+    ]) {
+      expect(parseAnimationBenchArgs(argv)).toHaveProperty('error');
+    }
+  });
+
+  it('gives the worker spike a case per count and model, never with a LOD (p388 Phase 6)', () => {
+    const args = parse([
+      '--paths',
+      'toolkit,worker-spike',
+      '--counts',
+      '100,200',
+      '--spread',
+      'crowd',
+      '--lod',
+      'none,preset',
+    ]);
+    const cases = listAnimationBenchCases(args);
+    expect(cases.map((c) => `${c.path} ${c.count} ${c.lod ?? 'none'}`)).toEqual([
+      'toolkit 100 none',
+      'toolkit 100 preset',
+      'toolkit 200 none',
+      'toolkit 200 preset',
+      'worker-spike 100 none',
+      'worker-spike 200 none',
+    ]);
+    const url = new URL(buildAnimationBenchUrl('http://localhost:8092', cases[4]));
+    expect(url.searchParams.get('animBenchPath')).toBe('worker-spike');
+    expect(url.searchParams.get('animBenchModel')).toBe('ual');
+    expect(url.searchParams.get('animBenchSpread')).toBe('crowd');
+    expect(url.searchParams.get('animBenchLod')).toBeNull();
   });
 
   it("opens the scene in the debug env with the test bridge and the case's flags", () => {

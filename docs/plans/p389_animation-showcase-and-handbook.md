@@ -21,7 +21,10 @@ and the Hub's Character example, which gets the mannequin and a switch to the ca
   presets per row, its `scenes.config.ts` configurations and baselines, the Hub image (today's is from
   2026-12-10, before the locomotion row and its upper body: p386 U34).
 - **The Animation feature page** complete: concepts (with the names' table), the data assets, the
-  API, the debug section, the editor, performance figures (p388).
+  API, the debug section, the editor, performance figures (p388 wrote them: the page's Performance
+  section, with the M2's per-character and crowd tables, animation LOD and the distant mesh level;
+  `src/_engine/features/animation/CLAUDE.md`'s Animation LOD and the two Measured; a handbook
+  guide on crowds links them rather than copying the figures).
 - **Techniques guides** (`hub/pages/techniques/<slug>/guide.md`, a new Animation group):
   1. Rigging and animating in Blender for Ækasha: the armature, roles, weights, the export with skins
      and animations, root motion, clips in their own GLB (the notes below).

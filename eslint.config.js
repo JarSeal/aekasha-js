@@ -109,6 +109,8 @@ const SIMULATION_FILES = [
   'src/app/scenes/physicsTiers/physicsTiers.ts',
   'src/app/scenes/streamingPhysics/streamingPhysics.ts',
   'src/app/scenes/batchedMeshSpike/batchedMeshSpike.ts',
+  // The animation bench's CHARACTERS path: its bodies' intents (a step system)
+  'src/app/scenes/animationBench/animationBenchBodiesScript.ts',
 ];
 // What the two feature folders hold besides the simulation: the installs and entries, the
 // physics import extension and worker test, the debug modules

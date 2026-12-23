@@ -545,7 +545,13 @@ const addLodComponent = (entityId: number, def: LodDef, world: ECSWorld) => {
  * level 0's bounds over every instance: write its instance matrices first, and call
  * `refreshLodBounds` after they change. Its mesh needs `userData.entityId` when it holds registry
  * refs, like a pool's mesh, so the level swaps move them.
- * @param entityId a mesh entity: one created with createMeshEntity, or an `InstancedMesh` entity
+ *
+ * An animated instance's root (`spawnImportedAsset`'s `animationEntityId`, the `animation()`
+ * feature) takes levels too: level `n` shows each skinned mesh's `<mesh>__lod<n>` from its file in
+ * its place, at once (no fade), measured by its skinned meshes' bounds; a level's `geo` and `mat`
+ * are ignored, its `castShadow` applies (the spawn's `lod` sets one at the spawn).
+ * @param entityId a mesh entity: one created with createMeshEntity, or an `InstancedMesh` entity,
+ *   or an animated instance's root
  * @param def the levels, `screenSize` descending, or `AUTO`
  * @param ecsWorld the entity's world (default: the default world)
  * @returns resolves to whether the LOD was set: at once for levels, when the chain is ready for

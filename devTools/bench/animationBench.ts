@@ -8,6 +8,9 @@
  *   npx tsx devTools/bench/animationBench.ts [--counts 10,50,100] [--paths static,mixer,eval,eval-direct,engine,graph]
  *     [--workloads full,blend,single] [--runs 3] [--warmup 120] [--frames 300] [--url <server>]
  *     [--headed] [--webgl] [--notifies] [--json <file>]
+ *     [--models aekasha,ual,mpfb] [--worker main,worker] [--shadow] [--spread grid|crowd] [--profile]
+ *     [--lod none,preset,custom [--lod-def <json>]] [--pad-ms <ms>] [--mesh-levels 0,1]
+ *     [--build [--reuse-build]]
  *
  * Each run is a page of its own in the debug env (its own dev server, the scene runner's, unless
  * `--url`), on WebGPU (on WSL2 the Windows Chrome on the machine's GPU), the test bridge's fixed
@@ -25,7 +28,37 @@
  * per-character figure's range. `--notifies` (p379 Phase 2): on `engine` and `graph`, footstep
  * notifies (`footL`, `footR`, with their bones) on the walk and jog clips and one listener on the
  * `animation.notify` channel, its count a frame printed with the driver's figures. A pose check over its bar (a path doing less than the mixer) fails
- * the bench. Output: `.cache/bench/progress.log` too.
+ * the bench.
+ *
+ * p388 Phase 1's `toolkit` path: the toolkit's `humanoidLocomotion` graph with its upper layers on
+ * each of `--models` (a case each; no workload), its Facts scripted (`animationBenchToolkitScript.ts`),
+ * no bodies; its `characters` path the same on dynamic character bodies walking circles
+ * (`animationBenchBodies.ts`), a case per `--worker main,worker` (the physics worker target, set
+ * through the debug boot override before the page's first script, and checked); `--shadow` makes the sun cast, `--spread crowd` places them as a third-person crowd.
+ * Its table adds three's `skeleton.update` calls (timed in the scene, per call). `--profile` adds a
+ * third window under CDP's sampling `Profiler`, its self time split into the animation's costs
+ * (`animationBenchToolkit.ts`' `categorizeFrame`), on the dev server only. `--build` runs a minified
+ * test build of the dev data (`benchBuild.ts`, `.cache/bench/build`, built first unless
+ * `--reuse-build`), with `?isDebug=true` for the probe: the record (p388 D4). Its allocation
+ * figures are unknown (the heap profile's sites are chunks, not modules): measure those on the
+ * dev server.
+ *
+ * p388 Phase 4: `--lod` runs the toolkit graph's cases with no animation LOD, the engine's
+ * `ANIMATION_LOD_PRESET` or `--lod-def`'s (`custom`, an `AnimationLodDef` as JSON), a case each, the
+ * instances by level and off screen a frame in a table of their own; `--pad-ms` busy-waits that long
+ * in each frame's update (the CPU frame padded: does the GPU figure follow it?).
+ *
+ * p388 Phase 5: `--mesh-levels` runs the toolkit graph's cases with each character's mesh level
+ * forced (a LOD on its root whose every screen size picks that level: the MPFB human's
+ * `MpfbHuman__lod1` at 1), a case each; 0 is the base, the default.
+ *
+ * p388 Phase 6: `--paths worker-spike` (D14's spike) runs the toolkit graph's cases with the
+ * evaluation in a module worker (`animationBenchSpikeWorker.ts`): the main thread posts the Facts
+ * and reads the poses back through shared memory, a frame late. A table of its own sets each toolkit
+ * case's main-thread animation (drive, evaluation or read-back, skeletons) beside the worker's
+ * frame, the latency and the frames it fell behind. No `--lod` (the worker evaluates every frame).
+ *
+ * Output: `.cache/bench/progress.log` too.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,6 +68,7 @@ import { ROOT } from '../paths';
 import { out, setProgressLogFile } from '../progressLog';
 import { EVALUATE_MARGIN_MS, launchVerifyChromiumAsync, withTimeout } from '../verify/browser';
 import { startVerifyServerAsync } from '../verify/devServer';
+import { BENCH_BUILD_DIR, buildBenchAppAsync, startStaticServerAsync } from './benchBuild';
 import {
   type AnimationBenchArgs,
   type AnimationBenchCase,
@@ -48,16 +82,30 @@ import {
   formatPoseCheck,
   formatVerdict,
   formatWorkloadTable,
-  isAnimationWorkUrl,
-  isEngineAnimationUrl,
   isPoseCheckOver,
-  listAllocationSites,
   listAnimationBenchCases,
   parseAnimationBenchArgs,
+  TOOLKIT_PATHS,
+} from './animationBenchTables';
+import {
+  isAnimationWorkUrl,
+  isEngineAnimationUrl,
+  listAllocationSites,
   sumAllocationsUnder,
   summarizeGcEvents,
   type TraceEvent,
-} from './animationBenchTables';
+} from './animationBenchProfiles';
+import {
+  type CpuProfile,
+  formatLodTable,
+  formatSplitTable,
+  listAnimationFunctions,
+  formatToolkitTable,
+  formatWorkerSpikeTable,
+  isSplitCovering,
+  splitCpuProfile,
+  sumAnimationCategories,
+} from './animationBenchToolkit';
 
 const RED = '\x1b[31m';
 const YELLOW = '\x1b[33m';
@@ -105,6 +153,26 @@ const measureAsync = (page: Page, frames: number, label: string) =>
 /** The sampling heap profiler's interval (bytes): a sample per this much allocated, on average */
 const HEAP_SAMPLING_INTERVAL = 256;
 
+/** The CPU profile's sampling interval (µs) */
+const PROFILE_INTERVAL_US = 100;
+
+/** A measurement under CDP's sampling profiler: its self time by category, ms a frame, and that
+ * window's own bracket (the animation's ms a frame: what the split is checked against) */
+const profileAsync = async (page: Page, frames: number) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: PROFILE_INTERVAL_US });
+  await cdp.send('Profiler.start');
+  const summary = await measureAsync(page, frames, 'the profiled measuring');
+  const { profile } = await cdp.send('Profiler.stop');
+  await cdp.detach();
+  return {
+    split: splitCpuProfile(profile as CpuProfile, summary.frames),
+    functions: listAnimationFunctions(profile as CpuProfile, summary.frames),
+    bracketMs: summary.figures.animMs.mean,
+  };
+};
+
 /** The page's collections over a measurement, from a trace of its main thread, and what the
  * animation's own code allocated meanwhile, from the sampling heap profiler (the objects
  * collected since counted too) */
@@ -144,16 +212,20 @@ const traceGcAsync = async (page: Page, frames: number) => {
     engineAllocationSites: listAllocationSites(
       profile.head,
       isEngineAnimationUrl,
-      5,
+      10,
       isAnimationWorkUrl
     ),
   };
 };
 
+/** The debug boot override of the physics worker target (`Config.ts`' `DEBUG_PHYSICS_API_BOOT_LS_KEY`) */
+const PHYSICS_BOOT_KEY = 'AEK_debugPhysicsApiBoot';
+
 const runOnceAsync = async (
   page: Page,
   url: string,
   args: AnimationBenchArgs,
+  c: AnimationBenchCase,
   errors: string[]
 ): Promise<AnimationBenchRun> => {
   page.on('pageerror', (err) => errors.push(`[pageerror] ${err.message}`));
@@ -163,6 +235,14 @@ const runOnceAsync = async (
   await page.addInitScript(
     (stats) => localStorage.setItem('AEK_debugStats', stats),
     STATS_SETTINGS
+  );
+  // `characters`: the case's worker target; any other case the app's own
+  const physicsBoot = c.worker
+    ? JSON.stringify({ workerTarget: c.worker === 'main' ? 'MAIN_THREAD' : 'WORKER_THREAD' })
+    : null;
+  await page.addInitScript(
+    ([key, boot]) => (boot ? localStorage.setItem(key, boot) : localStorage.removeItem(key)),
+    [PHYSICS_BOOT_KEY, physicsBoot] as const
   );
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => Boolean(window.__AEK_TEST__), null, { timeout: 60_000 });
@@ -201,13 +281,20 @@ const runOnceAsync = async (
     window.clearInterval(p.timer);
     return { cpu: p.cpu, gpu: p.gpu };
   });
-  const { gc, seconds, animationBytesPerFrame, allocationSites, ...engine } = await traceGcAsync(
-    page,
-    args.frames
-  );
+  const traced = await traceGcAsync(page, args.frames);
+  // A build's chunks have no module URLs to attribute allocations by: unknown, not 0
+  if (args.build) {
+    traced.animationBytesPerFrame = NaN;
+    traced.engineBytesPerFrame = NaN;
+  }
+  const { gc, seconds, animationBytesPerFrame, allocationSites, ...engine } = traced;
+  const profiled = args.profile ? await profileAsync(page, args.frames) : null;
   // The first second's figures still average the warm-up's frames
   const skip = Math.ceil(1000 / PANEL_SAMPLE_MS);
   return {
+    profile: profiled?.split ?? null,
+    profileFunctions: profiled?.functions ?? [],
+    profileBracketMs: profiled?.bracketMs ?? NaN,
     summary,
     seconds,
     gc,
@@ -235,12 +322,16 @@ const runCaseAsync = async (
       const page = await launched.browser.newPage({ viewport: VIEWPORT });
       const started = Date.now();
       try {
-        const r = await runOnceAsync(page, url, args, result.errors);
+        const r = await runOnceAsync(page, url, args, c, result.errors);
         result.runs.push(r);
         const f = r.summary.figures;
         const perCharacter = ((f.animMs.mean + f.matricesMs.mean) * 1000) / r.summary.count;
+        const isToolkit = TOOLKIT_PATHS.includes(c.path);
+        const label = isToolkit
+          ? `${c.model ?? 'ual'}${c.worker ? `, ${r.summary.physicsTarget ?? '?'}` : ''}`
+          : c.workload;
         out(
-          `  ${c.count} ${c.path} (${c.workload}) ${run + 1}/${args.runs}: anim ${f.animMs.mean.toFixed(3)} ms, ` +
+          `  ${c.count} ${c.path} (${label}) ${run + 1}/${args.runs}: anim ${f.animMs.mean.toFixed(3)} ms, ` +
             `matrices ${f.matricesMs.mean.toFixed(3)} ms, ${perCharacter.toFixed(1)} µs a character, ` +
             `CPU frame ${f.cpuMs.mean.toFixed(2)} ms, ${r.gc ? `${r.gc.count} GCs` : 'no trace'}, ` +
             `the animation allocates ${r.animationBytesPerFrame.toFixed(0)} B a frame ` +
@@ -250,7 +341,33 @@ const runCaseAsync = async (
           const sites = r.allocationSites.map((a) => `${a.site} ${a.bytes} B`).join(', ');
           out(`    ${DIM}allocated by: ${sites}${RESET}`);
         }
-        if (c.path === 'engine' || c.path === 'graph') {
+        if (isToolkit) {
+          out(
+            `    skeleton updates ${f.skeletonMs.mean.toFixed(3)} ms, the driver ${f.driveMs.mean.toFixed(3)} ms, ` +
+              `GPU panel ${r.panelGpuMs.toFixed(2)} ms`
+          );
+        }
+        if (c.path === 'worker-spike') {
+          out(
+            `    the worker ${f.workerMs.mean.toFixed(3)} ms a frame (p90 ${f.workerMs.p90.toFixed(3)}; ` +
+              `its animation ${f.workerAnimMs.mean.toFixed(3)}), latency ${f.latencyFrames.mean.toFixed(2)} frames, ` +
+              `new poses ${f.freshPoses.mean.toFixed(2)} a frame, skipped ${f.workerSkips.mean.toFixed(2)} a frame`
+          );
+        }
+        if (r.profile) {
+          const profiled = sumAnimationCategories(r.profile);
+          const isCovering = isSplitCovering(r.profile, r.profileBracketMs);
+          out(
+            `    ${isCovering ? DIM : YELLOW}the profile's animation ${profiled.toFixed(3)} ms a frame against its window's bracket ` +
+              `${r.profileBracketMs.toFixed(3)} ms${isCovering ? '' : ' (over 10 % apart)'}${RESET}`
+          );
+          const perCharacter = (ms: number) => ((ms * 1000) / c.count).toFixed(2);
+          const functions = r.profileFunctions
+            .map((fn) => `${fn.name} ${perCharacter(fn.ms)}`)
+            .join(', ');
+          out(`    ${DIM}its functions (µs a character): ${functions}${RESET}`);
+        }
+        if (c.path === 'engine' || c.path === 'graph' || isToolkit) {
           const sites = r.engineAllocationSites.map((a) => `${a.site} ${a.bytes} B`).join(', ');
           out(
             `    the driver ${f.driveMs.mean.toFixed(3)} ms` +
@@ -259,7 +376,11 @@ const runCaseAsync = async (
               `${r.engineBytesPerFrame.toFixed(0)} B a frame${sites ? ` ${DIM}(${sites})${RESET}` : ''}`
           );
         }
-        if (isPoseCheckOver(r.summary)) {
+        const wanted = c.worker === 'main' ? 'MAIN_THREAD' : 'WORKER_THREAD';
+        if (c.worker && r.summary.physicsTarget !== wanted) {
+          result.failure = `the page booted on ${r.summary.physicsTarget ?? '?'}, not ${wanted}`;
+        }
+        if (!isToolkit && isPoseCheckOver(r.summary)) {
           result.failure = `the pose check is over its bar: ${formatPoseCheck([result]).join(' ')}`;
         }
         break;
@@ -290,11 +411,17 @@ const main = async () => {
   const { args } = parsed;
   const watch = setProgressLogFile(LOG_FILE);
   const cases = listAnimationBenchCases(args);
-  const server = args.url
-    ? null
-    : await startVerifyServerAsync()
-        .then(({ server: s, url }) => ({ url, close: () => s.close() }))
-        .catch((err: Error) => fail(err.message));
+  if (args.build && !args.reuseBuild) {
+    out('Building the bench build (a minified test build of the dev data)…');
+    await buildBenchAppAsync().catch((err: Error) => fail(`The build failed: ${err.message}`));
+  }
+  const server = args.build
+    ? await startStaticServerAsync(BENCH_BUILD_DIR).catch((err: Error) => fail(err.message))
+    : args.url
+      ? null
+      : await startVerifyServerAsync()
+          .then(({ server: s, url }) => ({ url, close: () => s.close() }))
+          .catch((err: Error) => fail(err.message));
   const baseUrl = server ? server.url : args.url!;
   const launched = await launchVerifyChromiumAsync({
     webgl: args.webgl,
@@ -302,9 +429,10 @@ const main = async () => {
     probeUrl: baseUrl,
     onNote: (note) => out(`${YELLOW}${note}${RESET}`),
   });
+  const where = args.build ? 'the bench build' : args.url ? 'a server' : 'a dev server';
   out(
-    `Animation bench against ${baseUrl} (${launched.label}): ${cases.length} case(s) × ${args.runs} run(s), ` +
-      `${args.warmupFrames} + ${args.frames} + ${args.frames} (traced) frames each`
+    `Animation bench against ${baseUrl} (${where}, ${launched.label}): ${cases.length} case(s) × ${args.runs} run(s), ` +
+      `${args.warmupFrames} + ${args.frames} + ${args.frames} (traced)${args.profile ? ` + ${args.frames} (profiled)` : ''} frames each`
   );
   out(`${DIM}Watch it: cd ${ROOT} && ${watch}${RESET}\n`);
 
@@ -316,8 +444,9 @@ const main = async () => {
     await server?.close();
   }
 
-  for (const workload of args.workloads) {
-    const of = results.filter((r) => r.workload === workload);
+  const hasWorkloads = args.paths.some((p) => !TOOLKIT_PATHS.includes(p));
+  for (const workload of hasWorkloads ? args.workloads : []) {
+    const of = results.filter((r) => r.workload === workload && !TOOLKIT_PATHS.includes(r.path));
     out(`\n## Workload ${workload}\n`);
     for (const line of formatPoseCheck(of)) out(line);
     out('');
@@ -333,6 +462,25 @@ const main = async () => {
     if (of.some((r) => r.path === 'graph')) {
       out('');
       for (const line of formatGraphVerdict(of).lines) out(line);
+    }
+  }
+  const toolkit = results.filter((r) => TOOLKIT_PATHS.includes(r.path));
+  if (toolkit.length) {
+    out(`\n## The toolkit graph (${where})\n`);
+    for (const line of formatToolkitTable(toolkit)) out(line);
+    const lodLines = formatLodTable(toolkit);
+    if (lodLines.length) {
+      out("\nThe animation LOD (instances a frame by level, the runs' medians):\n");
+      for (const line of lodLines) out(line);
+    }
+    const spikeLines = formatWorkerSpikeTable(toolkit);
+    if (spikeLines.length) {
+      out("\nThe worker spike (p388 D14: the main thread's animation, the worker's frame):\n");
+      for (const line of spikeLines) out(line);
+    }
+    if (args.profile) {
+      out('\nWhere the animation goes (µs a character a frame, the profile):\n');
+      for (const line of formatSplitTable(toolkit)) out(line);
     }
   }
   if (args.json) {

@@ -1,13 +1,60 @@
 /**
  * The animation bench's pure parts (`animationBench.ts`, p382 Phase 0): its arguments, a case's URL,
- * the GC figures from a trace's events, the runs combined, the tables, the verdict on p380 D1,
- * (Phase 5) the engine's against the spike and (p384 Phase 3) the graph's against the engine.
+ * the runs combined, the tables, the verdict on p380 D1,
+ * (Phase 5) the engine's against the spike and (p384 Phase 3) the graph's against the engine; p388
+ * Phase 1's `toolkit` path's models and flags (its tables and the profile's split are
+ * `animationBenchToolkit.ts`').
  * No browser, no file system: `animationBenchTables.test.ts` covers them.
  */
+import type { AllocationSite, GcFigures } from './animationBenchProfiles';
+import type { AnimationFunctionCost, CostSplit } from './animationBenchToolkit';
 
 /** The scene's paths (`?animBenchPath=`) */
-export type AnimationBenchPath = 'static' | 'mixer' | 'eval' | 'eval-direct' | 'engine' | 'graph';
-const PATHS: readonly string[] = ['static', 'mixer', 'eval', 'eval-direct', 'engine', 'graph'];
+export type AnimationBenchPath =
+  | 'static'
+  | 'mixer'
+  | 'eval'
+  | 'eval-direct'
+  | 'engine'
+  | 'graph'
+  | 'toolkit'
+  | 'characters'
+  | 'worker-spike';
+const PATHS: readonly string[] = [
+  'static',
+  'mixer',
+  'eval',
+  'eval-direct',
+  'engine',
+  'graph',
+  'toolkit',
+  'characters',
+  'worker-spike',
+];
+
+/** The paths on the toolkit graph: a case per model (and, `characters`, per worker target), no
+ * workload; `worker-spike` (p388 Phase 6, D14) the toolkit graph evaluated in a module worker,
+ * never with an animation LOD */
+export const TOOLKIT_PATHS: readonly AnimationBenchPath[] = [
+  'toolkit',
+  'characters',
+  'worker-spike',
+];
+
+/** The `characters` path's physics worker targets (`--worker`) */
+export type AnimationBenchWorker = 'main' | 'worker';
+
+/** The `toolkit` path's test characters (`?animBenchModel=`) */
+export type AnimationBenchModel = 'aekasha' | 'ual' | 'mpfb';
+const MODELS: readonly string[] = ['aekasha', 'ual', 'mpfb'];
+
+/** Where the `toolkit` path's characters stand (`?animBenchSpread=`) */
+export type AnimationBenchSpread = 'grid' | 'crowd';
+
+/** The toolkit graph's animation LOD (`?animBenchLod=`, p388 Phase 4): none, the engine's
+ * preset, or `--lod-def`'s */
+export type AnimationBenchLod = 'none' | 'preset' | 'custom';
+const LODS: readonly string[] = ['none', 'preset', 'custom'];
 
 /** The scene's workloads (`?animBenchWorkload=`) */
 export type AnimationBenchWorkload = 'full' | 'blend' | 'single';
@@ -44,6 +91,29 @@ export type AnimationBenchArgs = {
   json: string | null;
   /** ENGINE and GRAPH: footstep notifies on the walk and jog clips, and a listener (p379) */
   notifies: boolean;
+  /** `toolkit` and `characters`: the test characters, each a case */
+  models: AnimationBenchModel[];
+  /** `characters`: the physics worker targets, each a case */
+  workers: AnimationBenchWorker[];
+  /** `toolkit`: the sun casts, and the characters */
+  shadow: boolean;
+  spread: AnimationBenchSpread;
+  /** A sampling CPU profile over a third window, its time split by category (the dev server) */
+  profile: boolean;
+  /** `toolkit` and `characters`: the animation LODs, each a case (p388 Phase 4) */
+  lods: AnimationBenchLod[];
+  /** `custom`'s def, as JSON (an `AnimationLodDef`) */
+  lodDef: string | null;
+  /** A busy wait this long in each frame's update (ms; 0 none): the CPU frame padded, to see
+   * whether the GPU figure follows it (p388 Phase 3's open question) */
+  padMs: number;
+  /** `toolkit` and `characters`: the mesh level every character shows (its import's
+   * `<mesh>__lod<n>`, forced by a LOD on each root; 0 the base), each a case (p388 Phase 5) */
+  meshLevels: number[];
+  /** Runs a minified test build of the dev data (`.cache/bench/build`), built first */
+  build: boolean;
+  /** With `build`: the last build, not built again */
+  reuseBuild: boolean;
 };
 
 /** The arguments, or the first problem with them */
@@ -62,6 +132,17 @@ export const parseAnimationBenchArgs = (
     webgl: false,
     json: null,
     notifies: false,
+    models: ['ual'],
+    workers: ['worker'],
+    shadow: false,
+    spread: 'grid',
+    lods: ['none'],
+    lodDef: null,
+    padMs: 0,
+    meshLevels: [0],
+    profile: false,
+    build: false,
+    reuseBuild: false,
   };
   const withValue = [
     '--counts',
@@ -72,6 +153,13 @@ export const parseAnimationBenchArgs = (
     '--frames',
     '--url',
     '--json',
+    '--models',
+    '--spread',
+    '--worker',
+    '--lod',
+    '--lod-def',
+    '--pad-ms',
+    '--mesh-levels',
   ];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -110,7 +198,61 @@ export const parseAnimationBenchArgs = (
     else if (arg === '--headed') args.headed = true;
     else if (arg === '--webgl') args.webgl = true;
     else if (arg === '--notifies') args.notifies = true;
+    else if (arg === '--models') {
+      const models = value!.split(',');
+      if (!models.every((m) => MODELS.includes(m))) {
+        return { error: `--models: ${MODELS.join(', ')}, comma separated (${value})` };
+      }
+      args.models = models as AnimationBenchModel[];
+    } else if (arg === '--worker') {
+      const workers = value!.split(',');
+      if (!workers.every((w) => w === 'main' || w === 'worker')) {
+        return { error: `--worker: main, worker, comma separated (${value})` };
+      }
+      args.workers = workers as AnimationBenchWorker[];
+    } else if (arg === '--spread') {
+      if (value !== 'grid' && value !== 'crowd')
+        return { error: `--spread: grid or crowd (${value})` };
+      args.spread = value;
+    } else if (arg === '--lod') {
+      const lods = value!.split(',');
+      if (!lods.every((l) => LODS.includes(l))) {
+        return { error: `--lod: ${LODS.join(', ')}, comma separated (${value})` };
+      }
+      args.lods = lods as AnimationBenchLod[];
+    } else if (arg === '--lod-def') {
+      try {
+        JSON.parse(value!);
+      } catch {
+        return { error: `--lod-def: an AnimationLodDef as JSON (${value})` };
+      }
+      args.lodDef = value!;
+    } else if (arg === '--pad-ms') {
+      const ms = Number(value);
+      if (!(ms >= 0)) return { error: `--pad-ms: milliseconds, 0 or more (${value})` };
+      args.padMs = ms;
+    } else if (arg === '--mesh-levels') {
+      const levels = value!.split(',').map(Number);
+      if (!levels.every((l) => Number.isInteger(l) && l >= 0 && l <= 127)) {
+        return { error: `--mesh-levels: levels 0-127, comma separated (${value})` };
+      }
+      args.meshLevels = levels;
+    } else if (arg === '--shadow') args.shadow = true;
+    else if (arg === '--profile') args.profile = true;
+    else if (arg === '--build') args.build = true;
+    else if (arg === '--reuse-build') args.reuseBuild = true;
     else return { error: `Unknown argument: ${arg}` };
+  }
+  if (args.reuseBuild && !args.build) return { error: '--reuse-build needs --build' };
+  if (args.lods.includes('custom') !== Boolean(args.lodDef)) {
+    return { error: '--lod custom and --lod-def: both or neither' };
+  }
+  if (args.build && args.url) return { error: '--build and --url: one server' };
+  if (args.profile && args.build) {
+    return {
+      error:
+        "--profile reads the dev server's module URLs (a build's chunks would need source maps): run it without --build",
+    };
   }
   return { args };
 };
@@ -122,15 +264,58 @@ export type AnimationBenchCase = {
   workload: AnimationBenchWorkload;
   /** With the footstep notifies and their listener */
   notifies?: boolean;
+  /** `toolkit`'s and `characters`' */
+  model?: AnimationBenchModel;
+  shadow?: boolean;
+  spread?: AnimationBenchSpread;
+  /** `characters`' */
+  worker?: AnimationBenchWorker;
+  /** `toolkit`'s and `characters`': the animation LOD ('none' or left out: none), `custom`'s def
+   * as JSON, and the frame's CPU pad (ms) */
+  lod?: AnimationBenchLod;
+  lodDef?: string;
+  padMs?: number;
+  /** `toolkit`'s and `characters`': the mesh level forced (0 or left out: none forced) */
+  meshLevel?: number;
 };
 
-/** Every case, by workload, then count, then path */
-export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenchCase[] =>
-  args.workloads.flatMap((workload) =>
+/** Every case: the workloads' paths by workload, then count, then path; then the toolkit graph's
+ * (`TOOLKIT_PATHS`, no workload) by path, count, model, (`characters`) worker target, LOD and
+ * mesh level */
+export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenchCase[] => [
+  ...args.workloads.flatMap((workload) =>
     args.counts.flatMap((count) =>
-      args.paths.map((path) => ({ count, path, workload, notifies: args.notifies }))
+      args.paths
+        .filter((path) => !TOOLKIT_PATHS.includes(path))
+        .map((path) => ({ count, path, workload, notifies: args.notifies }))
     )
-  );
+  ),
+  ...TOOLKIT_PATHS.filter((path) => args.paths.includes(path)).flatMap((path) =>
+    args.counts.flatMap((count) =>
+      args.models.flatMap((model) =>
+        (path === 'characters' ? args.workers : [undefined]).flatMap((worker) =>
+          (path === 'worker-spike' ? (['none'] as const) : args.lods).flatMap((lod) =>
+            args.meshLevels.map(
+              (meshLevel): AnimationBenchCase => ({
+                count,
+                path,
+                workload: 'full',
+                model,
+                shadow: args.shadow,
+                spread: args.spread,
+                ...(worker ? { worker } : {}),
+                ...(lod !== 'none' ? { lod } : {}),
+                ...(lod === 'custom' ? { lodDef: args.lodDef! } : {}),
+                ...(args.padMs > 0 ? { padMs: args.padMs } : {}),
+                ...(meshLevel > 0 ? { meshLevel } : {}),
+              })
+            )
+          )
+        )
+      )
+    )
+  ),
+];
 
 /** A case's page: the debug env, the test bridge (its fixed frame delta: the same poses on every
  * run), the scene and its flags */
@@ -143,144 +328,17 @@ export const buildAnimationBenchUrl = (baseUrl: string, c: AnimationBenchCase) =
   params.set('animBenchCount', String(c.count));
   params.set('animBenchWorkload', c.workload);
   if (c.notifies) params.set('animBenchNotifies', 'true');
+  if (TOOLKIT_PATHS.includes(c.path)) {
+    params.set('animBenchModel', c.model ?? 'ual');
+    if (c.shadow) params.set('animBenchShadow', 'true');
+    if (c.spread === 'crowd') params.set('animBenchSpread', 'crowd');
+    if (c.lod === 'preset') params.set('animBenchLod', 'preset');
+    if (c.lod === 'custom') params.set('animBenchLod', c.lodDef!);
+    if (c.padMs) params.set('animBenchPadMs', String(c.padMs));
+    if (c.meshLevel) params.set('animBenchMeshLevel', String(c.meshLevel));
+  }
   return `${baseUrl.replace(/\/$/, '')}/?${params}`;
 };
-
-// --- GC from a trace ---
-
-/** A Chrome trace event, the fields read here */
-export type TraceEvent = {
-  name: string;
-  ph: string;
-  pid: number;
-  tid: number;
-  /** Microseconds, on a complete event (`X`) */
-  dur?: number;
-  args?: { name?: string; usedHeapSizeBefore?: number; usedHeapSizeAfter?: number };
-};
-
-/** The page's main thread's collections over the trace */
-export type GcFigures = {
-  /** Collections (minor and major), and the major ones alone */
-  count: number;
-  major: number;
-  /** Their time, ms */
-  ms: number;
-  /** The heap they freed, MB: over a steady window, what the thread allocated */
-  collectedMB: number;
-};
-
-const GC_EVENTS = new Set(['MinorGC', 'MajorGC']);
-
-/**
- * The collections of the page's main thread in a trace (categories `devtools.timeline`): its
- * `MinorGC` and `MajorGC` complete events, their time and the heap they freed. The main thread is
- * the renderer main thread (`CrRendererMain`) with the most events, the measured page's, apart from
- * its workers' (physics, assets) and another tab's. Null without one.
- */
-export const summarizeGcEvents = (events: readonly TraceEvent[]): GcFigures | null => {
-  const mains = new Set<string>();
-  for (const e of events) {
-    if (e.ph === 'M' && e.name === 'thread_name' && e.args?.name === 'CrRendererMain') {
-      mains.add(`${e.pid}:${e.tid}`);
-    }
-  }
-  const eventCounts = new Map<string, number>();
-  for (const e of events) {
-    const key = `${e.pid}:${e.tid}`;
-    if (mains.has(key)) eventCounts.set(key, (eventCounts.get(key) ?? 0) + 1);
-  }
-  let main: string | null = null;
-  for (const [key, n] of eventCounts) if (!main || n > eventCounts.get(main)!) main = key;
-  if (!main) return null;
-  const figures: GcFigures = { count: 0, major: 0, ms: 0, collectedMB: 0 };
-  for (const e of events) {
-    if (e.ph !== 'X' || !GC_EVENTS.has(e.name) || `${e.pid}:${e.tid}` !== main) continue;
-    figures.count++;
-    if (e.name === 'MajorGC') figures.major++;
-    figures.ms += (e.dur ?? 0) / 1000;
-    const before = e.args?.usedHeapSizeBefore;
-    const after = e.args?.usedHeapSizeAfter;
-    if (before !== undefined && after !== undefined) {
-      figures.collectedMB += Math.max(0, before - after) / (1024 * 1024);
-    }
-  }
-  return figures;
-};
-
-// --- Allocations from a sampling heap profile ---
-
-/** A node of a sampling heap profile (CDP `HeapProfiler.SamplingHeapProfileNode`), the fields read */
-export type HeapProfileNode = {
-  callFrame: { functionName: string; url: string };
-  /** Bytes allocated in this frame itself (sampled) */
-  selfSize: number;
-  children: HeapProfileNode[];
-};
-
-const subtreeSize = (node: HeapProfileNode): number =>
-  node.children.reduce((sum, child) => sum + subtreeSize(child), node.selfSize);
-
-const NEVER = () => false;
-
-/** The bytes allocated under the frames whose URL matches: each matching frame's whole subtree
- * (what it called included), a match below a match counted once, nothing under a frame `isSkipped`
- * matches above a match (the engine's animation called by the bench's driver is the driver's) */
-export const sumAllocationsUnder = (
-  head: HeapProfileNode,
-  isMatch: (url: string) => boolean,
-  isSkipped: (url: string) => boolean = NEVER
-): number => {
-  if (isSkipped(head.callFrame.url)) return 0;
-  if (isMatch(head.callFrame.url)) return subtreeSize(head);
-  return head.children.reduce(
-    (sum, child) => sum + sumAllocationsUnder(child, isMatch, isSkipped),
-    0
-  );
-};
-
-/** A function's own allocations under the matching frames (bytes, sampled) */
-export type AllocationSite = { site: string; bytes: number };
-
-/** The functions that allocated under the frames whose URL matches, largest first (their own
- * bytes, summed over every call path; a site is the function's name and its file's last part;
- * `isSkipped` as `sumAllocationsUnder`'s) */
-export const listAllocationSites = (
-  head: HeapProfileNode,
-  isMatch: (url: string) => boolean,
-  top = 5,
-  isSkipped: (url: string) => boolean = NEVER
-): AllocationSite[] => {
-  const sites = new Map<string, number>();
-  const add = (node: HeapProfileNode) => {
-    if (node.selfSize > 0) {
-      const file = node.callFrame.url.split('?')[0].split('/').pop() || '(native)';
-      const site = `${node.callFrame.functionName || '(anonymous)'} ${file}`;
-      sites.set(site, (sites.get(site) ?? 0) + node.selfSize);
-    }
-    for (const child of node.children) add(child);
-  };
-  const visit = (node: HeapProfileNode) => {
-    if (isSkipped(node.callFrame.url)) return;
-    if (isMatch(node.callFrame.url)) add(node);
-    else for (const child of node.children) visit(child);
-  };
-  visit(head);
-  return [...sites]
-    .map(([site, bytes]) => ({ site, bytes }))
-    .sort((a, b) => b.bytes - a.bytes)
-    .slice(0, top);
-};
-
-/** The scene's animation code (its system and the paths' modules; ENGINE's driver, with the
- * engine's player it calls), not its probe */
-export const isAnimationWorkUrl = (url: string) =>
-  /\/scenes\/animationBench\/animationBench[A-Za-z]*\.ts/.test(url);
-
-/** The engine's animation feature, its graph's modules too (ENGINE's and GRAPH's evaluation, from
- * its system: the driver's calls into it are skipped, `isAnimationWorkUrl`'s) */
-export const isEngineAnimationUrl = (url: string) =>
-  /\/_engine\/features\/animation\/(?:graph\/)?[A-Za-z]+\.ts/.test(url);
 
 // --- Results ---
 
@@ -294,7 +352,14 @@ type FrameKey =
   | 'cpuMs'
   | 'intervalMs'
   | 'drawCalls'
-  | 'notifies';
+  | 'notifies'
+  | 'skeletonMs'
+  | 'skeletonCalls'
+  | 'workerMs'
+  | 'workerAnimMs'
+  | 'latencyFrames'
+  | 'freshPoses'
+  | 'workerSkips';
 
 /** A path's largest gap from the mixer's bones (metres; the engine's workload part from eval's,
  * null where it isn't measured: another path, or the full workload) */
@@ -306,6 +371,14 @@ export type AnimationBenchSummary = {
   figures: Record<FrameKey, BenchFigure>;
   path: string;
   workload: string;
+  model?: string;
+  shadow?: boolean;
+  spread?: string;
+  physicsTarget?: string;
+  /** With an animation LOD: its instances a frame (means) on screen at each level and off screen,
+   * and the evaluations' share (each instance's 1 / its rate, summed: posed and advanced a
+   * frame) */
+  lod?: { levels: number[]; offScreen: number; evaluated: number } | null;
   count: number;
   backend: string;
   poseCheck: { exact: PoseGap; workload: PoseGap; poses: number } | null;
@@ -329,6 +402,12 @@ export type AnimationBenchRun = {
   /** The stats panels' CPU and GPU figures (ms), sampled while measuring */
   panelCpuMs: number;
   panelGpuMs: number;
+  /** `--profile`: the third window's split (ms a frame by category), else null */
+  profile: CostSplit | null;
+  /** ...and that window's bracket (`animMs`' mean), NaN without */
+  profileBracketMs: number;
+  /** ...and the animation's functions by self time (`listAnimationFunctions`), [] without */
+  profileFunctions: AnimationFunctionCost[];
 };
 
 /** A case's runs, or why it has none */

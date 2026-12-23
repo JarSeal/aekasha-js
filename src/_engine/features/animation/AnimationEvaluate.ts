@@ -24,6 +24,14 @@ import {
   type AnimationNotifyEvent,
 } from './AnimationNotifies';
 import { emitAnimationClipEvent, hasAnimationClipListeners, PLAYBACK } from './AnimationPlayer';
+import {
+  beginAnimationLodFrame,
+  gateAnimationLod,
+  LOD_GATE,
+  LOD_NUMBER,
+  updateAnimationLod,
+  type AnimationLodState,
+} from './AnimationLod';
 import { ANIMATION_COUNT, animationFrameCounts } from './AnimationStats';
 import {
   getAnimationClock,
@@ -40,7 +48,7 @@ import {
 import type { TransferableClip } from './AnimationGLTF';
 import { bindClip, type BoundClip } from './ClipBinding';
 import { readClipBuffer } from './ClipFormat';
-import { getAnimGraphRuntime } from './graph/AnimGraphSeam';
+import { ANIM_EVALUATED, getAnimGraphRuntime } from './graph/AnimGraphSeam';
 import { computeRigWorldMatrices, multiplyMatrices } from './RigMatrices';
 import {
   accumulateClip,
@@ -81,11 +89,14 @@ export const viewBoneMatrices = (bones: readonly THREE.Bone[], worldMatrices: Fl
 /**
  * Writes an instance's bones' matrices from its pose: the rig's world matrices (in the instance
  * root's space) into `worldMatrices`, which each bone's `matrixWorld` is a view of
- * (`viewBoneMatrices`).
+ * (`viewBoneMatrices`), and counts the write (`matricesVersion`), so its skeletons write their
+ * skins' matrices when next drawn (the spawn's `useSkinMatrixUpdate`). Anything writing
+ * `worldMatrices` goes through it.
  * @internal
  */
 export const writeBoneMatrices = (data: AnimationData) => {
   computeRigWorldMatrices(data.rig.parents, data.pose, data.worldMatrices);
+  data.matricesVersion++;
 };
 
 /** A piece's matrix in the root's space, then in the world's */
@@ -590,22 +601,51 @@ const writePose = (data: AnimationData, world: ECSWorld) => {
   if (data.morphMeshes.length) writeMorphWeights(data);
 };
 
-/** Runs an instance's graph and writes its pose (a hidden one only its pieces when its root
- * moved): whether it was posed */
+/** Runs an instance's graph and writes its pose, or off screen (`isAdvanceOnly`) advances it
+ * without one (a hidden or advanced one only its pieces when its root moved): an
+ * `ANIM_EVALUATED` */
 const poseGraphInstance = (
   instance: AnimationData,
   entityId: number,
   world: ECSWorld,
   isListening: boolean,
-  isNotifying: boolean
+  isNotifying: boolean,
+  isAdvanceOnly: boolean
 ) => {
   const runtime = getAnimGraphRuntime();
-  if (!runtime?.evaluate(world, instance, entityId, isListening, isNotifying)) {
+  const result = runtime
+    ? runtime.evaluate(world, instance, entityId, isListening, isNotifying, isAdvanceOnly)
+    : ANIM_EVALUATED.HIDDEN;
+  if (result !== ANIM_EVALUATED.POSED) {
     if (hasPieceRootMoved(instance)) writePieces(instance, world);
-    return false;
+    return result;
   }
   writePose(instance, world);
-  return true;
+  return result;
+};
+
+/** The frame's count of what the graph runtime did, by `ANIM_EVALUATED` */
+const GRAPH_COUNTS: readonly number[] = [
+  ANIMATION_COUNT.IDLE,
+  ANIMATION_COUNT.POSED,
+  ANIMATION_COUNT.ADVANCED,
+];
+
+/** An instance its animation LOD's rate holds this frame: its advance kept for its next
+ * evaluation, its pose kept (a skin follows its root; world-space pieces are posed again when it
+ * moved) */
+const holdInstance = (instance: AnimationData, lod: AnimationLodState, world: ECSWorld) => {
+  lod.numbers[LOD_NUMBER.PENDING] += stepDelta[0];
+  if (hasPieceRootMoved(instance)) writePieces(instance, world);
+  animationFrameCounts[ANIMATION_COUNT.HELD]++;
+};
+
+/** The advance the frames an animation LOD held kept, added to this evaluation's */
+const takePendingAdvance = (lod: AnimationLodState) => {
+  const pending = lod.numbers[LOD_NUMBER.PENDING];
+  if (pending === 0) return;
+  stepDelta[0] += pending;
+  lod.numbers[LOD_NUMBER.PENDING] = 0;
 };
 
 /**
@@ -617,30 +657,59 @@ const poseGraphInstance = (
  * @internal
  */
 export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: AnimationInstances) => {
-  const frameDelta = getAnimationClock(world).delta;
+  const clock = getAnimationClock(world);
+  const frameDelta = clock.delta;
   const isListening = hasAnimationClipListeners();
   const isNotifying = hasAnimationNotifyListeners();
   const graphRuntime = getAnimGraphRuntime();
   graphRuntime?.beginActionFrame();
+  beginAnimationLodFrame();
   for (let i = 0; i < data.length; i++) {
     const instance = data[i];
     if (instance.presentation?.dirty) writePresentation(instance, world);
     // Posed at the steps (AnimationStep.ts)
     if (instance.isSimulated) continue;
+    // Its significance (p388 D8), after its presentation: its sphere is its skinned meshes'
+    const lod = updateAnimationLod(instance, world);
     const { player } = instance;
     // The debugger's slow motion and step (p384 G21): the instance's own advance
     const isStepping = player.paused && player.stepSeconds > 0;
     stepDelta[0] = isStepping ? player.stepSeconds : frameDelta * player.timeScale;
+    // Its animation LOD's gate (p388 D9, D10); the debugger's pause and step aren't gated
+    let gate = player.paused ? LOD_GATE.EVALUATE : gateAnimationLod(lod, clock.frame);
+    // On screen, a pose it must show now whatever its rate: a graph's first (its settle: new, or
+    // shown again), or one changed or advanced off screen since (D8: no stale pose shows)
+    if (
+      gate === LOD_GATE.HOLD &&
+      lod.isOnScreen &&
+      (player.dirty || (instance.graph?.needsSettle ?? false))
+    ) {
+      gate = LOD_GATE.EVALUATE;
+    }
     // A graph's instance: its graph runs every frame unless paused (its playbacks are the graph's)
     if (instance.graph) {
-      const isPosed =
-        (!player.paused || player.dirty || isStepping) &&
-        poseGraphInstance(instance, entityIds[i], world, isListening, isNotifying);
+      const wantsPose = !player.paused || player.dirty || isStepping;
+      if (wantsPose && gate === LOD_GATE.HOLD) {
+        holdInstance(instance, lod, world);
+        continue;
+      }
+      if (!player.paused) takePendingAdvance(lod);
+      const result = wantsPose
+        ? poseGraphInstance(
+            instance,
+            entityIds[i],
+            world,
+            isListening,
+            isNotifying,
+            gate === LOD_GATE.ADVANCE
+          )
+        : ANIM_EVALUATED.HIDDEN;
       // The graph's drift (p385 L18) shows in the frame it was evaluated
       if (instance.presentation?.dirty) writePresentation(instance, world);
-      player.dirty = false;
+      // An advance without a pose leaves it dirty: posed when next on screen, whatever plays
+      player.dirty = result === ANIM_EVALUATED.ADVANCED;
       player.stepSeconds = 0;
-      animationFrameCounts[isPosed ? ANIMATION_COUNT.POSED : ANIMATION_COUNT.IDLE]++;
+      animationFrameCounts[GRAPH_COUNTS[result]]++;
       continue;
     }
     player.stepSeconds = 0;
@@ -650,7 +719,19 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
       animationFrameCounts[ANIMATION_COUNT.IDLE]++;
       continue;
     }
+    if (gate === LOD_GATE.HOLD) {
+      holdInstance(instance, lod, world);
+      continue;
+    }
+    if (!player.paused) takePendingAdvance(lod);
     if (isMoving) advancePlaybacks(instance, entityIds[i], isListening, isNotifying);
+    if (gate === LOD_GATE.ADVANCE) {
+      // Off screen (p388 D10): its playbacks alone; posed when next on screen
+      if (hasPieceRootMoved(instance)) writePieces(instance, world);
+      player.dirty = true;
+      animationFrameCounts[ANIMATION_COUNT.ADVANCED]++;
+      continue;
+    }
     samplePose(instance);
     writePose(instance, world);
     player.dirty = false;

@@ -346,6 +346,7 @@ export const createGraphTestInstance = (
     skinFrame: root,
     pose: rig.restTRS.slice(),
     worldMatrices: new Float32Array(rig.parents.length * 16),
+    matricesVersion: 0,
     morphWeights: new Float32Array(0),
     morphMeshes: [],
     pieces: [],

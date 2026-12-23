@@ -1,7 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
 import type { AnimationRig } from './AnimationTypes';
-import { bindClip, type BoundClip } from './ClipBinding';
+import {
+  bindClip,
+  type BoneList,
+  type BoundClip,
+  createBoneList,
+  getFilteredClip,
+} from './ClipBinding';
 import {
   CLIP_INTERPOLATION,
   CLIP_TRACK_PATH,
@@ -295,6 +301,66 @@ describe('the pose blend', () => {
     expectClose(sampledWeights, [(1 + 0.5 * 3) / 4, 0.5 / 4], 6);
     sample();
     expect(sampledWeights).toEqual(RIG.restWeights);
+  });
+});
+
+describe('a bone list (filtered clips, the resolve over it)', () => {
+  /** The clips at their times and weights resolved over a list into a pose that holds `held` */
+  const sampleListed = (bones: BoneList, held: number, ...clips: [BoundClip, number, number][]) => {
+    resetPoseAccumulator(acc, RIG);
+    for (const [clip, time, weight] of clips) {
+      acc.input[POSE_INPUT.TIME] = time;
+      acc.input[POSE_INPUT.WEIGHT] = weight;
+      acc.input[POSE_INPUT.IN_PLACE] = 0;
+      accumulateClip(acc, getFilteredClip(clip, bones));
+    }
+    const pose = new Float32Array(30).fill(held);
+    resolvePose(acc, pose, sampledWeights, bones);
+    return pose;
+  };
+
+  test("the listed bones are the full binding's pose, the others keep what the pose held", () => {
+    const sampled = bind(SAMPLED);
+    const other = bind([
+      track(0, CLIP_TRACK_PATH.ROTATION, turning([0, 1, 0], [30, 30, 30, 30, 30])),
+      track(
+        2,
+        CLIP_TRACK_PATH.TRANSLATION,
+        Array.from({ length: 18 }, (_, i) => i / 10)
+      ),
+    ]);
+    const full = sample([sampled, 0.41, 0.7], [other, 0.62, 0.3]);
+    const fullWeights = sampledWeights.slice();
+    for (const includes of [
+      [1, 0, 1],
+      [0, 1, 0],
+      [1, 1, 1],
+    ]) {
+      const bones = createBoneList(includes);
+      const listed = sampleListed(bones, -9, [sampled, 0.41, 0.7], [other, 0.62, 0.3]);
+      for (let bone = 0; bone < 3; bone++) {
+        const at = listed.subarray(bone * 10, bone * 10 + 10);
+        if (includes[bone]) expectClose(at, full.subarray(bone * 10, bone * 10 + 10), 6);
+        else expect(Array.from(at)).toEqual(new Array(10).fill(-9));
+      }
+      // The morph target weights are all resolved
+      expectClose(sampledWeights, fullWeights, 6);
+    }
+  });
+
+  test('with no weight added, only the listed bones go to rest', () => {
+    const pose = sampleListed(createBoneList([0, 1, 0]), 7);
+    expect(Array.from(pose.subarray(10, 20))).toEqual(Array.from(RIG.restTRS.subarray(10, 20)));
+    expect(Array.from(pose.subarray(0, 10))).toEqual(new Array(10).fill(7));
+    expect(Array.from(pose.subarray(20))).toEqual(new Array(10).fill(7));
+  });
+
+  test('a listed bone the filtered clip leaves untracked fills from the rest, as in the full pose', () => {
+    // Only the head's tracks survive a list of the hips and head; the hips are then at rest
+    const bones = createBoneList([1, 0, 1]);
+    const pose = sampleListed(bones, 0, [bind(SAMPLED.slice(1)), 0.3, 1]);
+    expectClose(pose.subarray(0, 10), RIG.restTRS.subarray(0, 10), 6);
+    expectClose(pose.subarray(20), sample([bind(SAMPLED.slice(1)), 0.3, 1]).subarray(20), 6);
   });
 });
 

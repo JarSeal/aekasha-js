@@ -1,6 +1,6 @@
 Status: draft | not-implemented (an epic: p379, p381-p389)
 Category: Animation, Characters
-Blocks: _DONE_p379_engine-events.md, _DONE_p381_animation-test-assets-and-rig-standard.md, _DONE_p382_skinned-import-and-pose-evaluator.md, _DONE_p383_animation-editor-view.md, _DONE_p384_animation-graph.md, _DONE_p385_humanoid-locomotion-set.md, _DONE_p386_upper-body-overlays.md, _DONE_p387_animation-graph-editing.md, p388_animation-lod-and-performance.md, p389_animation-showcase-and-handbook.md
+Blocks: _DONE_p379_engine-events.md, _DONE_p381_animation-test-assets-and-rig-standard.md, _DONE_p382_skinned-import-and-pose-evaluator.md, _DONE_p383_animation-editor-view.md, _DONE_p384_animation-graph.md, _DONE_p385_humanoid-locomotion-set.md, _DONE_p386_upper-body-overlays.md, _DONE_p387_animation-graph-editing.md, _DONE_p388_animation-lod-and-performance.md, p389_animation-showcase-and-handbook.md
 Related: `src/_engine/features/character/CLAUDE.md` (the actor, controller and brain contracts, the locomotion state, the Character state window), p420_npc-simulation-tiers.md (The gameplay contracts: C6, which this epic decides; animation cost per tier), p421_kinematic-character-controller.md (reports the same locomotion state and facts, D7), p424_ai-brains-and-navigation.md (behaviour trees belong there, not here), p510_headless-simulation-runtime.md (The multiplayer path: root motion and a server without three, D8), `src/_engine/kernel/assets/` (the glTF import in the assets worker), `devTools/assetPipeline/CLAUDE.md` (what the encoder does to a skinned GLB), `src/_engine/debug/editors/CLAUDE.md` and `src/_engine/kernel/render/CLAUDE.md`'s Views (the material editor, the model for p383's view), `src/_engine/ui/CLAUDE.md` (the kit p383 and p387 add components to), `.claude/skills/blender-assets/SKILL.md` (the Blender side of p381), `docs/issues/i140_three-animation-classes-in-builds-without-models.md`, the IK epic prompt in `docs/templates/todo-plan-prompts.txt` (p400: IK, foot placement, look-at, ragdoll)
 
 # Animation — Epic
@@ -254,7 +254,7 @@ raw files redistributed, which a template repo does. A developer can still use M
 | `p379_engine-events` | p379 | `main` | done; after p384, before p385-p386 (its notifies' `bone` and the footstep notifies go into p385's clip sets) |
 | `p385-p386_locomotion-and-upper-body` | p385, p386 | `main` | p386 done (one toolkit graph) |
 | `p387_animation-graph-editing` | p387 | `main` | done |
-| `p388_animation-lod-and-performance` | p388 | `main` | done |
+| `p388_animation-lod-and-performance` | p388 | `main` | done (2026-12-23); next p389 |
 | `p389_animation-showcase-and-handbook` | p389 | `main` | done; closes the epic |
 
 **The order after p381-p382 (decided 2026-12-10, at p382's PR): p384 before p383.** p384 is on
@@ -281,7 +281,14 @@ Each merge bumps the engine, toolkit and app minors it touches (D12).
    in steps, `charRotation` snaps. D6 and p385's foot locking and foot IK.
 5. **Medium: download size.** The library is one large GLB; p381's clip keep-list and track
    cleanup, budgets per profile.
-6. **Medium: the cost at 50-100 characters** (p388): three's `updateMatrixWorld` visits every bone.
+6. ~~**Medium: the cost at 50-100 characters** (p388): three's `updateMatrixWorld` visits every bone.~~
+   Settled by p382 and p388. The bones are out of the scene graph (p382 E7, amended), so the three
+   cost left was `skeleton.update`, which p388 replaced with the engine's own skin write (3-6× faster,
+   nothing written for a held pose). On the MacBook Air M2, 100 UAL mannequins on the toolkit graph
+   cost 28.5 µs each a frame on screen. In a third-person crowd the opt-in animation LOD
+   (`ANIMATION_LOD_PRESET`) takes them from 2.73 to 0.78 ms a frame: the update rates, the off-screen
+   advance and bone LOD. The MPFB human's distant mesh level takes its seven draws to one. A worker
+   evaluation was spiked and left as a follow-up (p990).
 7. **Medium: verify determinism** (D4).
 8. **Medium: two UI kit components** (a timeline, p383; a node graph, p387) with their demos and
    checks.

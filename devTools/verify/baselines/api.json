@@ -397,6 +397,27 @@
       "TransferableRig": "TypeAlias",
       "TransferableSkin": "TypeAlias"
     },
+    "src/_engine/features/animation/AnimationLod.ts": {
+      "AnimationLodState": "TypeAlias",
+      "beginAnimationLodFrame": "Function",
+      "gateAnimationLod": "Function",
+      "LOD_GATE": "Variable",
+      "LOD_NUMBER": "Variable",
+      "resetAnimationLodConfig": "Function",
+      "ResolvedAnimationLod": "TypeAlias",
+      "updateAnimationLod": "Function"
+    },
+    "src/_engine/features/animation/AnimationLodApi.ts": {
+      "ANIMATION_LOD_PRESET": "Variable",
+      "getAnimationLodProblem": "Function",
+      "setAnimationLod": "Function"
+    },
+    "src/_engine/features/animation/AnimationMeshLevels.ts": {
+      "animationMeshLodTarget": "Variable",
+      "createMeshLevels": "Function",
+      "registerAnimationMeshLodTarget": "Function",
+      "showMeshLevel": "Function"
+    },
     "src/_engine/features/animation/AnimationMount.ts": {
       "applyAnimationMount": "Function",
       "NO_MOUNT": "Variable",
@@ -515,7 +536,11 @@
       "AnimationClipEvent": "TypeAlias",
       "AnimationClipRef": "TypeAlias",
       "AnimationData": "TypeAlias",
+      "AnimationLodDef": "TypeAlias",
+      "AnimationLodDropEntry": "TypeAlias",
+      "AnimationLodLevel": "TypeAlias",
       "AnimationLoop": "TypeAlias",
+      "AnimationMeshLevels": "TypeAlias",
       "AnimationMount": "TypeAlias",
       "AnimationPiece": "TypeAlias",
       "AnimationPlayer": "TypeAlias",
@@ -542,7 +567,10 @@
     },
     "src/_engine/features/animation/ClipBinding.ts": {
       "bindClip": "Function",
-      "BoundClip": "TypeAlias"
+      "BoneList": "TypeAlias",
+      "BoundClip": "TypeAlias",
+      "createBoneList": "Function",
+      "getFilteredClip": "Function"
     },
     "src/_engine/features/animation/ClipFormat.ts": {
       "CLIP_FORMAT_VERSION": "Variable",
@@ -648,6 +676,7 @@
     },
     "src/_engine/features/animation/graph/AnimGraphSeam.ts": {
       "ACTIVE_STATES": "Variable",
+      "ANIM_EVALUATED": "Variable",
       "ANIM_MODIFIER": "Variable",
       "ANIM_VALUE_KIND": "Variable",
       "AnimGraphAttachOptions": "TypeAlias",
@@ -732,6 +761,11 @@
       "createBlend2D": "Function",
       "writeBlend1DWeights": "Function",
       "writeBlend2DWeights": "Function"
+    },
+    "src/_engine/features/animation/graph/BoneLists.ts": {
+      "setAnimationBoneListsEnabled": "Function",
+      "updateBoneLists": "Function",
+      "updateLodBones": "Function"
     },
     "src/_engine/features/animation/graph/BoneMask.ts": {
       "getBoneMaskWeights": "Function"
@@ -883,10 +917,12 @@
       "SLERP_MIN_DOT": "Variable"
     },
     "src/_engine/features/animation/RigMatrices.ts": {
+      "areMatricesAffine": "Function",
       "composeTRSMatrix": "Function",
       "computeRigWorldMatrices": "Function",
       "computeSkinMatrices": "Function",
       "decomposeRigidMatrix": "Function",
+      "multiplyAffineMatrices": "Function",
       "multiplyMatrices": "Function",
       "skinPositions": "Function"
     },
@@ -8304,6 +8340,7 @@
       "unregisterView"
     ],
     "aekasha/animation": [
+      "ANIMATION_LOD_PRESET",
       "AimAngles",
       "AnimAimYawDef",
       "AnimBlend1DPoint",
@@ -8339,6 +8376,9 @@
       "AnimationClipEvent",
       "AnimationClipRef",
       "AnimationData",
+      "AnimationLodDef",
+      "AnimationLodDropEntry",
+      "AnimationLodLevel",
       "AnimationLoop",
       "AnimationMount",
       "AnimationNotifyEvent",
@@ -8396,6 +8436,7 @@
       "setAnimationClipSet",
       "setAnimationFact",
       "setAnimationGraphAsync",
+      "setAnimationLod",
       "setAnimationMount",
       "setClipTime",
       "setClipWeight",

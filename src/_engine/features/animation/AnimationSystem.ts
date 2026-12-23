@@ -21,11 +21,11 @@ import {
 import type { AnimationData, BoneSocketData } from './AnimationTypes';
 
 /**
- * A world's animation clock: its time and this frame's advance, in seconds. They count only
- * while the world has an animated instance.
+ * A world's animation clock: its time and this frame's advance, in seconds, and its frames (an
+ * animation LOD's rates count them). They count only while the world has an animated instance.
  * @internal
  */
-export type AnimationClock = { time: number; delta: number };
+export type AnimationClock = { time: number; delta: number; frame: number };
 
 const clocks = new WeakMap<ECSWorld, AnimationClock>();
 
@@ -231,7 +231,7 @@ export const runAnimationSceneExit = (prevSceneId: string | undefined) => {
  */
 export const getAnimationClock = (world: ECSWorld): AnimationClock => {
   let clock = clocks.get(world);
-  if (!clock) clocks.set(world, (clock = { time: 0, delta: 0 }));
+  if (!clock) clocks.set(world, (clock = { time: 0, delta: 0, frame: 0 }));
   return clock;
 };
 
@@ -249,6 +249,7 @@ export const animationSystem = (world: ECSWorld, dt: number) => {
   const clock = getAnimationClock(world);
   clock.delta = readPresentationAdvance(world, presentationAdvance) ? presentationAdvance[0] : dt;
   clock.time += clock.delta;
+  clock.frame++;
   const instances = getAnimationInstances(world);
   const isMeasuring = isAnimationStatsHeld();
   if (isMeasuring) startAnimationTiming();

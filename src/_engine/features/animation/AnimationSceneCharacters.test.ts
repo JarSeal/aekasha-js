@@ -90,7 +90,7 @@ const SCENE = {
       id: 'animatedMan',
       controller: { kind: 'DYNAMIC_CHARACTER' },
       visual: { mesh: 'animated', __imported: true },
-      animation: { graph: 'walk', clipSets: ['base'], mount: { scale: 0.5 } },
+      animation: { graph: 'walk', clipSets: ['base'], mount: { scale: 0.5 }, lod: 'NONE' },
     },
   ],
   animGraphs: ['walk'],
@@ -139,6 +139,8 @@ test("a scene's character gets its graph, its Facts from its state once it's mad
   expect(mount[PRESENTATION.YAW]).toBeCloseTo(Math.PI / 2);
   expect(mount[PRESENTATION.SCALE]).toBe(0.5);
   expect(instance.graph?.visualScale).toBe(0.5);
+  // Its animation LOD (p388 D12)
+  expect(instance.lodSource).toBe('NONE');
   expect(fns.lerror).not.toHaveBeenCalled();
   characterSceneHooks.exit?.(undefined);
   world.clearWorld();

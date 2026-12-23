@@ -2,8 +2,9 @@
 // `import type`): a skinned import's spawned instance, its bones and its pose.
 import type * as THREE from 'three/webgpu';
 import type { TransferableAnimation, TransferableClip } from './AnimationGLTF';
-import type { BoundClip } from './ClipBinding';
+import type { BoneList, BoundClip } from './ClipBinding';
 import type { ClipRootMotion } from './RootMotion';
+import type { AnimationLodState } from './AnimationLod';
 import type { AnimGraphInstance } from './graph/AnimGraphSeam';
 import type { BoneRole } from './graph/AnimGraphTypes';
 import type { SyncMap } from './graph/SyncMarkers';
@@ -124,6 +125,12 @@ export type AnimationData = {
    * skinned meshes bind in that space, so the root's own transform places them) and the pieces'
    * poses are made from. A bone's world matrix is the root's world matrix × this. */
   readonly worldMatrices: Float32Array;
+  /**
+   * How many times `worldMatrices` was written (`writeBoneMatrices`): a skeleton's update writes
+   * its skin's matrices only when it's moved on since its last.
+   * @internal
+   */
+  matricesVersion: number;
   /** The morph target weights from the clips, in the rig's `restWeights` layout: each skinned
    * mesh with morph targets shows its node's as its `morphTargetInfluences`. */
   readonly morphWeights: Float32Array;
@@ -182,6 +189,104 @@ export type AnimationData = {
    * @internal
    */
   presentation?: AnimationPresentation | null;
+  /**
+   * The LOD `setAnimationLod` gave it: a def, `'NONE'` (always full rate), or none (null or left
+   * out): the app's (`AppConfig.animation.lod`).
+   * @internal
+   */
+  lodSource?: AnimationLodDef | 'NONE' | null;
+  /**
+   * Its LOD's state (`AnimationLod.ts`): made from `lodSource` at its first evaluation and again
+   * when that changes.
+   * @internal
+   */
+  lod?: AnimationLodState | null;
+  /**
+   * Its skinned meshes' levels (an import's `<mesh>__lod<n>`, `AnimationMeshLevels.ts`), made by
+   * the spawn for an instance with skinned meshes; none (left out) for a prop.
+   * @internal
+   */
+  meshLevels?: AnimationMeshLevels;
+};
+
+// p388 Phase 5 section 4
+/**
+ * An instance's skinned meshes by level: which meshes each LOD level shows (`meshEntityIds`'
+ * order), and what the `LOD` on its root measures. Level 0 shows the base meshes and those
+ * without levels; level `n` a base's `__lod<n>` in its place, or its finest level below `n`.
+ * @internal
+ */
+export type AnimationMeshLevels = {
+  /** Per skinned mesh, the first level showing it. */
+  readonly first: Uint8Array;
+  /** Per skinned mesh, the last level showing it (255: every level from `first` on). */
+  readonly last: Uint8Array;
+  /** Per skinned mesh, whether it casts shadows as spawned (1) or not (0). */
+  readonly castShadow: Uint8Array;
+  /** The level-0 meshes' bounding spheres merged, in the meshes' space: x, y, z, radius. */
+  readonly sphere: Float64Array;
+  /** The level shown (0 at the spawn). */
+  level: number;
+  /** Per level of the `LOD` def, whether its meshes cast shadows: the def's `castShadow`, else
+   * the level above's; undefined: as spawned. */
+  levelShadows: (boolean | undefined)[];
+};
+
+// p388 D8-D12
+/**
+ * An animation LOD level: from the screen size it starts at, how often the instance is evaluated.
+ */
+export type AnimationLodLevel = {
+  /** The screen size it starts at: the instance's bounding sphere's diameter over the viewport's
+   * height (0.5: half the view's height), from the main camera. The last level's isn't read. */
+  readonly screenSize: number;
+  /** Evaluated once every this many frames (1: every frame), the frames between holding the
+   * pose, the time they missed added at the next. A whole number, 1 or more. */
+  readonly rate: number;
+  /** The bones a graph's instance stops posing at this level (bone LOD): each holds its last
+   * pose and follows its parent. Never a bone a pose modifier reads, nor one a `MESH` layer needs
+   * to place a bone it still poses. Default none. */
+  readonly drop?: readonly AnimationLodDropEntry[];
+};
+
+// p388 D11
+/**
+ * A bone an animation LOD level drops, in a Bone mask's syntax: by its `role` (through the rig's
+ * roles) or its `bone` name, one of them, and with `children` (default true) every bone below it.
+ * A later entry overrides an earlier one: `weight` 0 keeps what an earlier entry dropped (default
+ * 1: dropped), so `[{ role: 'HEAD' }, { role: 'HEAD', children: false, weight: 0 }]` drops the
+ * head's children (its face) and keeps the head. A role the rig doesn't map drops nothing, so a
+ * def serves rigs with and without twist bones.
+ */
+export type AnimationLodDropEntry = {
+  /** The bone's role (the rig's role map names its bone). */
+  readonly role?: BoneRole;
+  /** The bone's name in the rig. */
+  readonly bone?: string;
+  /** Whether the bones below it go with it (default true). */
+  readonly children?: boolean;
+  /** Over 0 (the default, 1) drops it; 0 keeps it. */
+  readonly weight?: number;
+};
+
+/**
+ * How often animated instances are evaluated by their significance (`AppConfig.animation.lod`,
+ * `setAnimationLod`, a character asset's `animation.lod`): by levels of their screen size while on
+ * screen, and at the off-screen rate while not (their graphs advance without a pose then). An
+ * instance is on screen while its bounding sphere is in the main camera's frustum, or its skinned
+ * meshes were drawn last frame in any pass (a shadow's). A level may also drop bones (`drop`):
+ * a graph's instance stops posing them there.
+ */
+export type AnimationLodDef = {
+  /** The levels, level 0 first, their `screenSize` strictly descending: the finest whose
+   * `screenSize` the instance reaches, else the last. */
+  readonly levels: readonly AnimationLodLevel[];
+  /** Off screen: its graph advances (its Facts, rows, actions, notifies and events) without a
+   * pose, once every `rate` frames (a whole number, 1 or more). Default 1. */
+  readonly offScreen?: { readonly rate: number };
+  /** A move to a coarser level waits until the screen size is below the level's `screenSize` × (1
+   * − this), in [0, 1). Default 0.1. */
+  readonly hysteresis?: number;
 };
 
 /**
@@ -307,6 +412,11 @@ export type ClipPlayback = {
   readonly notifies: ClipNotifyList;
   /** The clip bound to the instance's rig, by the evaluator on its first use. */
   bound: BoundClip | null;
+  /** An animation graph's playback: its bound clip filtered to its layer's bone list
+   * (`getFilteredClip`), and the list it was filtered for (filtered again when the layer's list
+   * changes). */
+  listed?: BoundClip;
+  listedFor?: BoneList;
   loop: AnimationLoop;
   inPlace: boolean;
   /** Fading out: removed when its weight reaches 0. */

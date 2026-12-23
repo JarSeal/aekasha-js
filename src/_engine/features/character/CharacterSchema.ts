@@ -9,6 +9,11 @@ import {
   SourcePathSchema,
 } from '../../schemas/_SaveDataSchema';
 import { EntityWorldBoundsDataSchema } from '../physics/PhysicsSchema';
+import type {
+  AnimationLodDef,
+  AnimationLodDropEntry,
+  AnimationLodLevel,
+} from '../animation/AnimationTypes';
 import { Vector3Schema, type CoreEntityOpts } from '../../schemas/_HelperSchemas';
 import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import type { MeshProps } from '../../kernel/mesh/Mesh';
@@ -387,6 +392,110 @@ export const CharacterVisualSchema = z
     "The character's visual: a registered factory and its params ({ factory, params }), or a mesh or imported asset ({ mesh })."
   );
 
+// p388 D12: the animation feature's `AnimationLodDef` in JSON, each shape `satisfies` its type's
+// keys. Here, not in the animation folder: animation's code imports character's, so character's
+// schema may take only its types
+const lodRate = (description: string) => z.number().int().min(1).describe(description);
+
+const LOD_DROP_SHAPE = {
+  /** The bone's role. */
+  role: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "The bone's role (the rig's *.rig.json names its bone; a role it doesn't map drops nothing). Give role or bone."
+    ),
+  /** The bone's name in the rig. */
+  bone: z.string().min(1).optional().describe("The bone's name in the rig. Give role or bone."),
+  /** Whether the bones below it go with it. */
+  children: z
+    .boolean()
+    .optional()
+    .describe('Whether the bones below it go with it (default true).'),
+  /** Over 0 drops it, 0 keeps it. */
+  weight: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe('Over 0 (default 1) drops it; 0 keeps what an earlier entry dropped.'),
+} satisfies Record<keyof AnimationLodDropEntry, z.ZodType>;
+
+/** A bone a level drops, in a Bone mask's syntax (the role checked at the resolve: character's
+ * schema can't take animation's role list) */
+const LodDropEntrySchema = z
+  .strictObject(LOD_DROP_SHAPE)
+  .superRefine((entry, ctx) => {
+    if ((entry.role === undefined) === (entry.bone === undefined)) {
+      ctx.addIssue({ code: 'custom', path: [], message: 'Give the bone by role or by bone, one.' });
+    }
+  })
+  .describe(
+    'A bone the level stops posing (it holds its last pose), by its role or its name, with its children by default; a later entry overrides an earlier one.'
+  );
+
+const LOD_LEVEL_SHAPE = {
+  /** The screen size it starts at. */
+  screenSize: z
+    .number()
+    .min(0)
+    .finite()
+    .describe(
+      "The screen size it starts at: the bounding sphere's diameter over the viewport's height. The last level's isn't read."
+    ),
+  /** Evaluated once every this many frames. */
+  rate: lodRate('Evaluated once every this many frames (1: every frame), the pose held between.'),
+  /** The bones a graph's instance stops posing at this level. */
+  drop: z
+    .array(LodDropEntrySchema)
+    .optional()
+    .describe(
+      "The bones a graph's instance stops posing at this level (bone LOD): each holds its last pose. Never a bone a pose modifier reads."
+    ),
+} satisfies Record<keyof AnimationLodLevel, z.ZodType>;
+
+const LOD_SHAPE = {
+  /** The levels, level 0 first, their screen sizes strictly descending. */
+  levels: z
+    .array(z.strictObject(LOD_LEVEL_SHAPE))
+    .min(1)
+    .superRefine((levels, ctx) => {
+      for (let i = 1; i < levels.length; i++) {
+        if (levels[i].screenSize < levels[i - 1].screenSize) continue;
+        ctx.addIssue({
+          code: 'custom',
+          path: [i, 'screenSize'],
+          message: `Level ${i}'s screenSize isn't below level ${i - 1}'s.`,
+        });
+      }
+    })
+    .describe('The levels, level 0 first, their screenSize strictly descending.'),
+  /** Off screen: the graph's advance alone, once every `rate` frames. */
+  offScreen: z
+    .strictObject({
+      rate: lodRate('Its graph advances without a pose once every this many frames. Default 1.'),
+    })
+    .optional()
+    .describe("Off screen: the graph's advance alone (Facts, rows, actions, notifies, events)."),
+  /** A move to a coarser level waits for the screen size × (1 − this). */
+  hysteresis: z
+    .number()
+    .min(0)
+    .lt(1)
+    .optional()
+    .describe(
+      "A move to a coarser level waits until the screen size is below the level's × (1 − this). Default 0.1."
+    ),
+} satisfies Record<keyof AnimationLodDef, z.ZodType>;
+
+/** An animation LOD def, or `'NONE'` for every frame */
+const AnimationLodSchema = z
+  .union([z.strictObject(LOD_SHAPE), z.literal('NONE')])
+  .describe(
+    "How often the visual is evaluated by its screen size and off screen (setAnimationLod); 'NONE' every frame. Default: the app's (AppConfig.animation.lod)."
+  );
+
 // p384 G19
 /** A character's animation graph and clip sets, by id (the animation feature attaches them) */
 const CharacterAnimationSchema = z
@@ -443,6 +552,9 @@ const CharacterAnimationSchema = z
       .describe(
         "Where the visual's skinned meshes sit on the body (setAnimationMount), each field over the body's: down half its height, a quarter turn, scaled to its height."
       ),
+    // p388 D12
+    /** Its animation LOD (`setAnimationLod`): a def, or `'NONE'` for every frame. */
+    lod: AnimationLodSchema.optional(),
   })
   .describe(
     "The character's animation graph and clip sets: its visual (an imported asset) is posed by the graph, its Facts filled by the character's state."

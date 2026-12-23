@@ -40,7 +40,16 @@ import {
 
 const TRS_FLOATS = 10;
 
-export type BenchPath = 'STATIC' | 'MIXER' | 'EVAL' | 'EVAL_DIRECT' | 'ENGINE' | 'GRAPH';
+export type BenchPath =
+  | 'STATIC'
+  | 'MIXER'
+  | 'EVAL'
+  | 'EVAL_DIRECT'
+  | 'ENGINE'
+  | 'GRAPH'
+  | 'TOOLKIT'
+  | 'CHARACTERS'
+  | 'WORKER_SPIKE';
 
 /** What every instance shares: bound once from the two GLTFs */
 export type BenchData = {

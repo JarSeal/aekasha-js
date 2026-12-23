@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import {
+  ComponentType,
   ECSSystemStage,
   getECSWorld,
   getEntityIdByAppId,
@@ -12,9 +13,17 @@ import {
   lwarn,
   registerOnSceneEnter,
   registerOnSceneExit,
+  setMeshLod,
 } from 'aekasha';
 import type { ECSWorld } from 'aekasha';
-import { onAnimationNotify, registerClipNotifies, unregisterClipNotifies } from 'aekasha/animation';
+import {
+  ANIMATION_LOD_PRESET,
+  onAnimationNotify,
+  registerClipNotifies,
+  setAnimationLod,
+  unregisterClipNotifies,
+} from 'aekasha/animation';
+import type { AnimationLodDef } from 'aekasha/animation';
 import { loadDebugModuleAsync } from 'aekasha/debug';
 import {
   animateMixerCharacter,
@@ -37,7 +46,22 @@ import {
   startEngineAnimating,
   type EngineCharacter,
 } from './animationBenchEngine';
+import { BODY_SPACING, spawnBodyCharactersAsync } from './animationBenchBodies';
+import { startBodiesScript } from './animationBenchBodiesScript';
 import { attachBenchGraphsAsync, startGraphAnimating } from './animationBenchGraph';
+import {
+  castSun,
+  getCrowdPositions,
+  spawnToolkitCharactersAsync,
+  startToolkitAnimating,
+  type ToolkitModel,
+} from './animationBenchToolkit';
+import { startBenchView } from './animationBenchView';
+import {
+  spawnSpikeCharactersAsync,
+  SPIKE_FIGURE,
+  startSpikeAnimating,
+} from './animationBenchWorkerSpike';
 import {
   BENCH_CLIP_NAMES,
   computeBenchWeights,
@@ -54,8 +78,20 @@ import {
 // AnimationMixer), EVAL (the spike evaluator), EVAL_DIRECT (the spike, its bones' world matrices
 // written directly), since Phase 5 ENGINE (the engine's own evaluator on spawned imports,
 // `animationBenchEngine.ts`) and since p384 Phase 3 GRAPH (the workload as an animation graph on
-// ENGINE's characters, driven by Facts, `animationBenchGraph.ts`).
-// `?animBenchPath=static|mixer|eval|eval-direct|engine|graph`,
+// ENGINE's characters, driven by Facts, `animationBenchGraph.ts`), and since p388 Phase 1 TOOLKIT
+// (the toolkit's `humanoidLocomotion` graph on one of the three test characters, scripted Facts,
+// `animationBenchToolkit.ts`: `?animBenchModel=aekasha|ual|mpfb`, `?animBenchShadow=true`,
+// `?animBenchSpread=grid|crowd`), and CHARACTERS (TOOLKIT's characters on dynamic character bodies
+// moved by a step script, `animationBenchBodies.ts`: the fact source and the physics too; its
+// worker target the page's, `AEK_debugPhysicsApiBoot`).
+// p388 Phase 4 section 3 on TOOLKIT and CHARACTERS: `?animBenchLod=preset|<an AnimationLodDef as
+// JSON>` puts each character on that animation LOD, `?animBenchView=true` is the view mode
+// (`animationBenchView.ts`: a dolly through the crowd, the characters tinted by their rates), and
+// `?animBenchPadMs=` busy-waits that long in each frame's update (does the GPU figure follow the
+// CPU frame?).
+// p388 Phase 6: WORKER_SPIKE (D14's spike, `animationBenchWorkerSpike.ts`): TOOLKIT's characters
+// evaluated in a module worker, the Facts posted and the poses read back through shared memory.
+// `?animBenchPath=static|mixer|eval|eval-direct|engine|graph|toolkit|characters|worker-spike`,
 // `?animBenchCount=` (1-400), `?animBenchWorkload=full|blend|single`, `?animBenchNotifies=true`
 // (ENGINE and GRAPH, p379 Phase 2: footstep notifies on the walk and jog clips, one listener).
 //
@@ -70,9 +106,11 @@ import {
 
 export const ANIMATION_BENCH_SCENE_ID = 'animationBench';
 const CAMERA_APP_ID = 'animationBenchCamera';
+const SUN_APP_ID = 'animationBenchSun';
 const CHARACTER_ID = 'ualMannequin';
 const LIBRARY_ID = 'ualHumanoid';
 const SYSTEM_ID = 'animationBench:animate';
+const PAD_SYSTEM_ID = 'animationBench:pad';
 /** p380 D3's `APP_RENDER_SYNC_ORDER.ANIMATION` (Phase 2 adds it) */
 const ANIMATION_ORDER = -0.4;
 const SPACING = 1.4;
@@ -85,7 +123,18 @@ const BENCH_PATHS: Record<string, BenchPath> = {
   'eval-direct': 'EVAL_DIRECT',
   engine: 'ENGINE',
   graph: 'GRAPH',
+  toolkit: 'TOOLKIT',
+  characters: 'CHARACTERS',
+  'worker-spike': 'WORKER_SPIKE',
 };
+const BENCH_MODELS: Record<string, ToolkitModel> = {
+  aekasha: 'AEKASHA',
+  ual: 'UAL',
+  mpfb: 'MPFB',
+};
+/** Where the characters stand: a grid in front of the camera, or a third-person crowd around it
+ * (TOOLKIT) */
+export type BenchSpread = 'GRID' | 'CROWD';
 const BENCH_WORKLOADS: Record<string, BenchWorkload> = {
   full: 'FULL',
   blend: 'BLEND',
@@ -97,6 +146,46 @@ export const animationBenchSettings = {
   count: 10,
   workload: 'FULL' as BenchWorkload,
   notifies: false,
+  /** TOOLKIT's test character */
+  model: 'UAL' as ToolkitModel,
+  /** TOOLKIT: the sun casts, and the characters */
+  shadow: false,
+  spread: 'GRID' as BenchSpread,
+  /** The physics worker target the page booted with (CHARACTERS): the debug boot override's, else
+   * the app's config (`src/CONFIG.ts`'s, the worker) */
+  physicsTarget: 'WORKER_THREAD',
+  /** TOOLKIT and CHARACTERS: the characters' animation LOD (null: none) */
+  lod: null as AnimationLodDef | null,
+  /** Its name for the probe: 'none', 'preset' or 'custom' */
+  lodName: 'none',
+  /** The view mode: the dolly and the tints, or (`still`) the tints alone */
+  view: false,
+  viewStill: false,
+  /** A busy wait in each frame's update, ms */
+  padMs: 0,
+  /** TOOLKIT: the mesh level every character shows (0: the base, nothing forced) */
+  meshLevel: 0,
+};
+
+/** Whether the path is on the toolkit graph (TOOLKIT, CHARACTERS, WORKER_SPIKE) */
+const isToolkitPath = () =>
+  animationBenchSettings.path === 'TOOLKIT' ||
+  animationBenchSettings.path === 'CHARACTERS' ||
+  animationBenchSettings.path === 'WORKER_SPIKE';
+
+/** The grid's spacing (m): the characters' circles apart on CHARACTERS */
+const getSpacing = () => (animationBenchSettings.path === 'CHARACTERS' ? BODY_SPACING : SPACING);
+
+/** The physics boot override the bench sets (`Config.ts`' `DEBUG_PHYSICS_API_BOOT_LS_KEY`) */
+const readPhysicsTarget = () => {
+  try {
+    const boot = JSON.parse(localStorage.getItem('AEK_debugPhysicsApiBoot') ?? '{}') as {
+      workerTarget?: string;
+    };
+    return boot.workerTarget ?? 'WORKER_THREAD';
+  } catch {
+    return 'WORKER_THREAD';
+  }
 };
 
 /** The last frame's figures and the load's facts, for the probe */
@@ -111,11 +200,20 @@ export const animationBenchState = {
   /** `driveMs`: ENGINE's weight writes or GRAPH's Facts, before the animation (0 on the other
    * paths) */
   frame: { animMs: 0, matricesMs: 0, driveMs: 0, notifies: 0 },
+  /** TOOLKIT: three's `skeleton.update` calls this frame, summed by their wrappers and zeroed by the
+   * probe at the frame's end: [ms, calls, the running call's start] (a typed array: no boxed
+   * double a call) */
+  skeletonMs: new Float64Array(3),
   /** What the notifies' listener read (`?animBenchNotifies=true`), kept so the read stays */
   notifyRead: 0,
+  /** WORKER_SPIKE's figures this frame (`SPIKE_FIGURE`; zeros on the other paths) */
+  spike: new Float64Array(SPIKE_FIGURE.LENGTH),
 };
 
 const exitTasks: (() => void)[] = [];
+/** Run at this load's enter, after the camera's placing (the load creates its lights after the
+ * scene code) */
+const enterTasks: (() => void)[] = [];
 /** Runs `fn` when this load of the scene exits (registerOnSceneExit keeps one function a scene). */
 export const onAnimationBenchExit = (fn: () => void) => {
   exitTasks.push(fn);
@@ -129,6 +227,77 @@ const readUrlOverrides = () => {
   const count = Number(params.get('animBenchCount'));
   s.count = count > 0 ? Math.min(Math.round(count), MAX_COUNT) : 10;
   s.notifies = params.get('animBenchNotifies') === 'true';
+  s.model = BENCH_MODELS[params.get('animBenchModel') ?? ''] ?? 'UAL';
+  s.shadow = params.get('animBenchShadow') === 'true';
+  s.spread = isToolkitPath() && params.get('animBenchSpread') === 'crowd' ? 'CROWD' : 'GRID';
+  s.physicsTarget = readPhysicsTarget();
+  const lod = isToolkitPath() ? params.get('animBenchLod') ?? 'none' : 'none';
+  s.lodName = lod === 'none' || lod === 'preset' ? lod : 'custom';
+  s.lod =
+    lod === 'none'
+      ? null
+      : lod === 'preset'
+        ? ANIMATION_LOD_PRESET
+        : (JSON.parse(lod) as AnimationLodDef);
+  const view = isToolkitPath() ? params.get('animBenchView') : null;
+  s.view = view === 'true' || view === 'still';
+  s.viewStill = view === 'still';
+  const padMs = Number(params.get('animBenchPadMs'));
+  s.padMs = padMs > 0 ? padMs : 0;
+  const meshLevel = Number(params.get('animBenchMeshLevel'));
+  s.meshLevel = isToolkitPath() && Number.isInteger(meshLevel) && meshLevel > 0 ? meshLevel : 0;
+};
+
+/** A LOD on an instance's root whose every screen size picks mesh level `level` (p388 Phase 5:
+ * the MPFB human's `MpfbHuman__lod1` at 1): the levels before it are out of reach */
+const forceMeshLevel = (entityId: number, level: number, world: ECSWorld) => {
+  if (!world.hasComponent(entityId, ComponentType.ANIMATION)) {
+    throw new Error("Animation bench: --mesh-levels is the toolkit path's (an instance's root).");
+  }
+  const levels = Array.from({ length: level + 1 }, (_, i) => ({
+    screenSize: i < level ? Number.MAX_VALUE / 2 ** i : 0,
+  }));
+  void setMeshLod(entityId, { levels, hysteresis: 0 }, world);
+  if (world.getComponent(entityId, ComponentType.LOD)?._levels.length !== level + 1) {
+    throw new Error('Animation bench: a character refused its mesh level (lod() installed?).');
+  }
+};
+
+/** TOOLKIT's and CHARACTERS' p388 Phase 4 settings once the characters are made: their mesh level
+ * (Phase 5), their animation LOD, the view mode (at the enter, after the camera's placing) and the frame's pad */
+const startLodExtras = (world: ECSWorld, characters: EngineCharacter[]) => {
+  const { lod, view, padMs, meshLevel } = animationBenchSettings;
+  if (meshLevel > 0) {
+    for (const { entityId } of characters) forceMeshLevel(entityId, meshLevel, world);
+  }
+  if (lod) {
+    for (const { entityId } of characters) {
+      if (!setAnimationLod(entityId, lod, world)) {
+        throw new Error('Animation bench: a character refused its animation LOD.');
+      }
+    }
+  }
+  if (view) {
+    enterTasks.push(() =>
+      onAnimationBenchExit(
+        startBenchView(world, characters, CAMERA_APP_ID, animationBenchSettings.viewStill)
+      )
+    );
+  }
+  if (padMs > 0) {
+    world.addSystem(
+      ECSSystemStage.APP_LOGIC,
+      PAD_SYSTEM_ID,
+      () => {
+        const end = performance.now() + padMs;
+        while (performance.now() < end) {
+          // The pad: the CPU frame held as long as a heavier one's
+        }
+      },
+      0
+    );
+    onAnimationBenchExit(() => world.removeSystem(PAD_SYSTEM_ID));
+  }
 };
 
 /** ENGINE and GRAPH with `?animBenchNotifies=true`: two footstep notifies with their bones on each
@@ -166,11 +335,10 @@ const loadGLTFAsync = async (id: string): Promise<GLTF> => {
   return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
 };
 
-/** The grid's columns and its corner, centred on the origin */
+/** The grid's columns and rows (`getPositions` centres it on the origin) */
 const getGrid = (count: number) => {
   const columns = Math.ceil(Math.sqrt(count));
-  const rows = Math.ceil(count / columns);
-  return { columns, rows, x0: (-(columns - 1) * SPACING) / 2, z0: (-(rows - 1) * SPACING) / 2 };
+  return { columns, rows: Math.ceil(count / columns) };
 };
 
 /** In front of the grid (the characters face +z), far enough to frame all of it */
@@ -180,11 +348,17 @@ const placeCamera = (world: ECSWorld) => {
     lwarn(`Animation bench: no camera '${CAMERA_APP_ID}'.`);
     return;
   }
-  const { columns, rows } = getGrid(animationBenchSettings.count);
-  const size = Math.max(columns, rows) * SPACING;
   const eye = new THREE.PerspectiveCamera();
-  eye.position.set(0, 1.2 + size * 0.45, 2.5 + size * 1.1);
-  eye.lookAt(0, 0.9, 0);
+  if (animationBenchSettings.spread === 'CROWD') {
+    // A third-person view: behind and above a player at the origin, looking down -z
+    eye.position.set(0, 2.2, 4);
+    eye.lookAt(0, 1, -4);
+  } else {
+    const { columns, rows } = getGrid(animationBenchSettings.count);
+    const size = Math.max(columns, rows) * getSpacing();
+    eye.position.set(0, 1.2 + size * 0.45, 2.5 + size * 1.1);
+    eye.lookAt(0, 0.9, 0);
+  }
   world.setTransform(cameraId, {
     pos: { x: eye.position.x, y: eye.position.y, z: eye.position.z },
     rot: eye.quaternion,
@@ -327,6 +501,110 @@ const startGraphAsync = async (world: ECSWorld, positions: THREE.Vector3[]) => {
   await installProbeAsync(world);
 };
 
+/** TOOLKIT: spawns the characters on the toolkit graph, starts the script's Facts and the
+ * brackets, and installs the probe (no pose check, no spike data) */
+const startToolkitAsync = async (world: ECSWorld, positions: THREE.Vector3[]) => {
+  const visit = { isCurrent: true };
+  onAnimationBenchExit(() => (visit.isCurrent = false));
+  const state = animationBenchState;
+  const spawned = await spawnToolkitCharactersAsync(world, positions, animationBenchSettings, {
+    isCurrent: () => visit.isCurrent,
+    skeletonMs: state.skeletonMs,
+  });
+  if (!spawned) return;
+  const { characters, reach } = spawned;
+  if (animationBenchSettings.shadow) {
+    enterTasks.push(() => castSun(world, getEntityIdByAppId(SUN_APP_ID, world), reach + 2));
+  }
+  state.engineCharacters = characters;
+  onAnimationBenchExit(() => (state.engineCharacters = []));
+  startLodExtras(world, characters);
+  onAnimationBenchExit(startToolkitAnimating(world, characters, state.frame, false));
+  await installProbeAsync(world);
+};
+
+/** CHARACTERS: makes the characters on bodies, starts their step script, the app's Facts and the
+ * brackets, and installs the probe */
+const startCharactersAsync = async (world: ECSWorld, positions: THREE.Vector3[]) => {
+  const visit = { isCurrent: true };
+  onAnimationBenchExit(() => (visit.isCurrent = false));
+  const state = animationBenchState;
+  const spawned = await spawnBodyCharactersAsync(world, positions, animationBenchSettings, {
+    isCurrent: () => visit.isCurrent,
+    skeletonMs: state.skeletonMs,
+  });
+  if (!spawned) return;
+  const { characters, runners, reach } = spawned;
+  if (animationBenchSettings.shadow) {
+    enterTasks.push(() => castSun(world, getEntityIdByAppId(SUN_APP_ID, world), reach + 4));
+  }
+  state.engineCharacters = characters;
+  onAnimationBenchExit(() => (state.engineCharacters = []));
+  startLodExtras(world, characters);
+  onAnimationBenchExit(startBodiesScript(world, runners));
+  onAnimationBenchExit(startToolkitAnimating(world, characters, state.frame, true));
+  await installProbeAsync(world);
+};
+
+/** WORKER_SPIKE: spawns TOOLKIT's characters without a graph, starts the worker evaluating them,
+ * the Facts' posting and the poses' read-back in TOOLKIT's brackets, and installs the probe */
+const startWorkerSpikeAsync = async (world: ECSWorld, positions: THREE.Vector3[]) => {
+  if (animationBenchSettings.lod) {
+    throw new Error('Animation bench: the worker spike evaluates every frame (no --lod).');
+  }
+  const visit = { isCurrent: true };
+  onAnimationBenchExit(() => (visit.isCurrent = false));
+  const state = animationBenchState;
+  const spike = await spawnSpikeCharactersAsync(world, positions, animationBenchSettings, {
+    isCurrent: () => visit.isCurrent,
+    skeletonMs: state.skeletonMs,
+  });
+  if (!spike) return;
+  if (animationBenchSettings.shadow) {
+    enterTasks.push(() => castSun(world, getEntityIdByAppId(SUN_APP_ID, world), spike.reach + 2));
+  }
+  state.engineCharacters = spike.characters;
+  onAnimationBenchExit(() => (state.engineCharacters = []));
+  startLodExtras(world, spike.characters);
+  onAnimationBenchExit(startSpikeAnimating(world, spike, state.frame, state.spike));
+  await installProbeAsync(world);
+};
+
+/** The characters' places: the grid, centred on the origin, or the crowd */
+const getPositions = (count: number) => {
+  const spacing = getSpacing();
+  if (animationBenchSettings.spread === 'CROWD') {
+    return getCrowdPositions(count, animationBenchSettings.path === 'CHARACTERS' ? spacing : 0);
+  }
+  const { columns, rows } = getGrid(count);
+  const x0 = (-(columns - 1) * spacing) / 2;
+  const z0 = (-(rows - 1) * spacing) / 2;
+  return Array.from(
+    { length: count },
+    (_, i) =>
+      new THREE.Vector3(x0 + (i % columns) * spacing, 0, z0 + Math.floor(i / columns) * spacing)
+  );
+};
+
+/** A ground under the characters, removed with the scene */
+const addGround = () => {
+  const rootScene = getRootScene();
+  if (!rootScene) throw new Error('Animation bench: no root scene.');
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2),
+    new THREE.MeshLambertNodeMaterial({ color: '#5c6470' })
+  );
+  // Old paths unchanged: the bench's sun casts only with `?animBenchShadow=true`
+  ground.receiveShadow = animationBenchSettings.shadow;
+  rootScene.add(ground);
+  onAnimationBenchExit(() => {
+    ground.removeFromParent();
+    ground.geometry.dispose();
+    ground.material.dispose();
+  });
+  return rootScene;
+};
+
 /** Disposes what the template owns, which every clone shares */
 const disposeTemplate = (template: THREE.Object3D) => {
   template.traverse((object) => {
@@ -342,16 +620,37 @@ const disposeTemplate = (template: THREE.Object3D) => {
 export const scene = async () => {
   const world = getECSWorld();
   exitTasks.length = 0;
+  enterTasks.length = 0;
   registerOnSceneExit(ANIMATION_BENCH_SCENE_ID, () => {
     for (const task of exitTasks.splice(0)) task();
   });
   readUrlOverrides();
-  registerOnSceneEnter(ANIMATION_BENCH_SCENE_ID, () => placeCamera(world));
+  registerOnSceneEnter(ANIMATION_BENCH_SCENE_ID, () => {
+    placeCamera(world);
+    for (const task of enterTasks.splice(0)) task();
+  });
   const state = animationBenchState;
   state.characters = [];
   state.engineCharacters = [];
   state.data = null;
   state.poseCheck = null;
+  state.skeletonMs.fill(0);
+  state.spike.fill(0);
+  if (animationBenchSettings.path === 'TOOLKIT') {
+    addGround();
+    await startToolkitAsync(world, getPositions(animationBenchSettings.count));
+    return;
+  }
+  if (animationBenchSettings.path === 'CHARACTERS') {
+    addGround();
+    await startCharactersAsync(world, getPositions(animationBenchSettings.count));
+    return;
+  }
+  if (animationBenchSettings.path === 'WORKER_SPIKE') {
+    addGround();
+    await startWorkerSpikeAsync(world, getPositions(animationBenchSettings.count));
+    return;
+  }
 
   const [character, library] = await Promise.all([
     loadGLTFAsync(CHARACTER_ID),
@@ -368,27 +667,10 @@ export const scene = async () => {
   state.poseCheck = checkBenchPoses(data, workload, checkPoses);
   if (path !== 'ENGINE') logPoseCheck();
 
-  const rootScene = getRootScene();
-  if (!rootScene) throw new Error('Animation bench: no root scene.');
+  const rootScene = addGround();
   const container = createContainer();
   rootScene.add(container);
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2),
-    new THREE.MeshLambertNodeMaterial({ color: '#5c6470' })
-  );
-  rootScene.add(ground);
-  onAnimationBenchExit(() => {
-    ground.removeFromParent();
-    ground.geometry.dispose();
-    ground.material.dispose();
-  });
-
-  const { columns, x0, z0 } = getGrid(count);
-  const positions = Array.from(
-    { length: count },
-    (_, i) =>
-      new THREE.Vector3(x0 + (i % columns) * SPACING, 0, z0 + Math.floor(i / columns) * SPACING)
-  );
+  const positions = getPositions(count);
   onAnimationBenchExit(() => {
     for (const benchCharacter of state.characters.splice(0)) deleteBenchCharacter(benchCharacter);
     container.removeFromParent();
