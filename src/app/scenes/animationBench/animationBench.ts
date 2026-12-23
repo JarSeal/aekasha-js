@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import {
+  ComponentType,
   ECSSystemStage,
   getECSWorld,
   getEntityIdByAppId,
@@ -12,6 +13,7 @@ import {
   lwarn,
   registerOnSceneEnter,
   registerOnSceneExit,
+  setMeshLod,
 } from 'aekasha';
 import type { ECSWorld } from 'aekasha';
 import {
@@ -153,6 +155,8 @@ export const animationBenchSettings = {
   viewStill: false,
   /** A busy wait in each frame's update, ms */
   padMs: 0,
+  /** TOOLKIT: the mesh level every character shows (0: the base, nothing forced) */
+  meshLevel: 0,
 };
 
 /** Whether the path is on the toolkit graph (TOOLKIT, CHARACTERS) */
@@ -228,12 +232,32 @@ const readUrlOverrides = () => {
   s.viewStill = view === 'still';
   const padMs = Number(params.get('animBenchPadMs'));
   s.padMs = padMs > 0 ? padMs : 0;
+  const meshLevel = Number(params.get('animBenchMeshLevel'));
+  s.meshLevel = isToolkitPath() && Number.isInteger(meshLevel) && meshLevel > 0 ? meshLevel : 0;
 };
 
-/** TOOLKIT's and CHARACTERS' p388 Phase 4 settings once the characters are made: their animation
- * LOD, the view mode (at the enter, after the camera's placing) and the frame's pad */
+/** A LOD on an instance's root whose every screen size picks mesh level `level` (p388 Phase 5:
+ * the MPFB human's `MpfbHuman__lod1` at 1): the levels before it are out of reach */
+const forceMeshLevel = (entityId: number, level: number, world: ECSWorld) => {
+  if (!world.hasComponent(entityId, ComponentType.ANIMATION)) {
+    throw new Error("Animation bench: --mesh-levels is the toolkit path's (an instance's root).");
+  }
+  const levels = Array.from({ length: level + 1 }, (_, i) => ({
+    screenSize: i < level ? Number.MAX_VALUE / 2 ** i : 0,
+  }));
+  void setMeshLod(entityId, { levels, hysteresis: 0 }, world);
+  if (world.getComponent(entityId, ComponentType.LOD)?._levels.length !== level + 1) {
+    throw new Error('Animation bench: a character refused its mesh level (lod() installed?).');
+  }
+};
+
+/** TOOLKIT's and CHARACTERS' p388 Phase 4 settings once the characters are made: their mesh level
+ * (Phase 5), their animation LOD, the view mode (at the enter, after the camera's placing) and the frame's pad */
 const startLodExtras = (world: ECSWorld, characters: EngineCharacter[]) => {
-  const { lod, view, padMs } = animationBenchSettings;
+  const { lod, view, padMs, meshLevel } = animationBenchSettings;
+  if (meshLevel > 0) {
+    for (const { entityId } of characters) forceMeshLevel(entityId, meshLevel, world);
+  }
   if (lod) {
     for (const { entityId } of characters) {
       if (!setAnimationLod(entityId, lod, world)) {

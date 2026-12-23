@@ -9,6 +9,7 @@ import {
   addMeshEntity,
   createMeshEntity,
   resolveMeshAssets,
+  setMeshLod,
   type MeshProps,
 } from '../../mesh/Mesh';
 import { parseCustomProps } from './CustomProps';
@@ -50,7 +51,8 @@ const getRootMatrix = (transform: SpawnImportedParams['transform']) => {
 
 const toSpawnNodes = (
   manifest: ImportedAssetManifest,
-  params: SpawnImportedParams
+  params: SpawnImportedParams,
+  isLeftOut: (index: number) => boolean
 ): ImportSpawnNode[] => {
   const rootMatrix = getRootMatrix(params.transform);
   const overrides = Array.isArray(params.physicsParams)
@@ -65,7 +67,7 @@ const toSpawnNodes = (
   manifest.geometries.forEach((info, i) => {
     const count = (nameCounts.get(info.nodeName) || 0) + 1;
     nameCounts.set(info.nodeName, count);
-    if (params.filter && !params.filter(info)) return;
+    if ((params.filter && !params.filter(info)) || isLeftOut(i)) return;
 
     const geometry = registry[info.geometryId]?.resource;
     if (!geometry) {
@@ -254,6 +256,9 @@ const getMeshProps = (
  * warning. A plain piece whose node (or an ancestor) a clip animates or a skin joins (a prop's
  * lid, a rigid mesh on a joint) follows that node: the import's instance gets the same root and
  * `ANIMATION`, the piece stays where it'd be (in the group with `group`) and is never merged.
+ * A skinned mesh named `<mesh>__lod<n>` in the file is a distant level of the skinned mesh
+ * `<mesh>`: a skinned mesh of its own, hidden until the instance's `lod` (or `setMeshLod` on
+ * `animationEntityId`) shows its level in the base's place.
  * @param manifestOrId an import's manifest, or the id of an imported asset
  * @param params the root transform, the material, the mesh and physics overrides, and the world
  * @returns the created entities (none, with an error logged, for an id that isn't imported)
@@ -294,8 +299,14 @@ export const spawnImportedAsset = async (
   const skinnedGeometries = new Set(animation?.skins.flatMap(({ primitives }) => primitives));
 
   const { group: isGrouped, world = getECSWorld() } = params;
-  // A group is at the root transform, its pieces under it at their own
-  const nodes = toSpawnNodes(manifest, isGrouped ? { ...params, transform: undefined } : params);
+  // A group is at the root transform, its pieces under it at their own. A skinned mesh's distant
+  // level the extraction refused (warned there) is never drawn
+  const refusedLevels = animation?.primitiveLevels;
+  const nodes = toSpawnNodes(
+    manifest,
+    isGrouped ? { ...params, transform: undefined } : params,
+    (i) => (refusedLevels ? refusedLevels[i] < 0 : false)
+  );
   const skinnedNodes = new Set(
     nodes.filter(
       (node) =>
@@ -471,6 +482,8 @@ export const spawnImportedAsset = async (
       manifest,
       world,
     });
+    // The instance's levels: a LOD on its root (the mesh levels' target)
+    if (params.lod && skinnedMeshes.length) void setMeshLod(animationEntityId, params.lod, world);
   }
   if (spawnInstances && instanceSpawns.length) {
     // Their code loads with the first: each node's cells go in at its place, the last first

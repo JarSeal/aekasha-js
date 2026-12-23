@@ -25,6 +25,11 @@ import { CLIP_TRACK_PATH, readClipBuffer } from './ClipFormat';
 import type { TransferableSkin } from './AnimationGLTF';
 import { areMatricesAffine, computeRigWorldMatrices, computeSkinMatrices } from './RigMatrices';
 import { getSkinnedBoundingSphere, getSkinnedRestBox } from './SkinnedBounds';
+import {
+  createMeshLevels,
+  registerAnimationMeshLodTarget,
+  showMeshLevel,
+} from './AnimationMeshLevels';
 
 const MATRIX_FLOATS = 16;
 
@@ -132,7 +137,8 @@ const getPieceOffset = (
  * skeleton (identity bind matrix, `detached`: its bone matrices are in the instance root's space,
  * so moving the root moves the skin without a bone write) with its bounding sphere (its bind
  * pose's, grown by a margin), each skeleton's update writing its skin's matrices from the
- * instance's (`useSkinMatrixUpdate`); each plain piece following its anchor; the rest pose's bone
+ * instance's (`useSkinMatrixUpdate`); its distant levels' skinned meshes (`<mesh>__lod<n>`)
+ * hidden until a `LOD` on its root shows them (`AnimationMeshLevels.ts`); each plain piece following its anchor; the rest pose's bone
  * matrices, pieces and morph target weights written once, and the `ANIMATION` component on the
  * root entity.
  * @internal
@@ -146,8 +152,10 @@ export const spawnAnimatedInstance = ({
   manifest,
   world,
 }: ImportAnimationSpawn) => {
-  // Before the instance exists: the system evaluates it and the player finds clips from now on
+  // Before the instance exists: the system evaluates it and the player finds clips from now on,
+  // and a LOD on its root shows its mesh levels
   setAnimationRuntime(animationRuntime);
+  registerAnimationMeshLodTarget();
   const { rig, skins } = animation;
   const root = world.getComponent(rootEntityId, ComponentType.OBJECT3D)!.value;
   // A prop's nodes are no bones: its pieces follow them
@@ -182,11 +190,15 @@ export const spawnAnimatedInstance = ({
     mesh.bindMode = THREE.DetachedBindMode;
     mesh.bind(skeletons[skin], IDENTITY);
     // Set, so three's culling (the camera's and the shadows') never skins it on the CPU itself,
-    // and the engine's culling measures it
+    // and the engine's culling measures it; a distant level's is its own
     mesh.boundingSphere = getSkinnedBoundingSphere(mesh.geometry, rig, skins[skin]).clone();
-    restHeight = Math.max(restHeight, getSkinnedRestBox(mesh.geometry, rig, skins[skin]).max.y);
+    // The base's height: a distant level's leaves the mount's fit alone
+    if (!(animation.primitiveLevels?.[geometryIndex] ?? 0)) {
+      restHeight = Math.max(restHeight, getSkinnedRestBox(mesh.geometry, rig, skins[skin]).max.y);
+    }
     addMorphMesh(mesh, geometryIndex);
   }
+  const meshLevels = meshes.length ? createMeshLevels(animation, meshes) : undefined;
 
   const worldMatrices = new Float32Array(rig.names.length * MATRIX_FLOATS);
   viewBoneMatrices(bones, worldMatrices);
@@ -217,7 +229,7 @@ export const spawnAnimatedInstance = ({
     bones,
     skeletons,
     meshEntityIds: meshes.map(({ entityId }) => entityId),
-    skinFrame: meshes[0]?.mesh ?? root,
+    skinFrame: meshes.find((_, i) => meshLevels?.first[i] === 0)?.mesh ?? root,
     pose: rig.restTRS.slice(),
     worldMatrices,
     matricesVersion: 0,
@@ -231,7 +243,10 @@ export const spawnAnimatedInstance = ({
     rootStepPose: new Float64Array(7),
     player: createAnimationPlayer(),
     restHeight,
+    meshLevels,
   };
+  // Level 0 shown, the distant levels hidden, before any frame draws them
+  showMeshLevel(data, 0, world);
   skeletons.forEach((skeleton, s) => useSkinMatrixUpdate(skeleton, data, skins[s], importId));
   writeBoneMatrices(data);
   if (pieces.length) writePieces(data, world);

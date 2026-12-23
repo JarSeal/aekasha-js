@@ -77,7 +77,7 @@ export type LodData = {
   applied: number;
   /** Level 0's local bounding radius, cached when the component is added. The world radius is
    * `radius × max(|scale|)`. An `InstancedMesh`'s covers level 0 at every instance (LodBounds.ts),
-   * re-read by `refreshLodBounds`. */
+   * re-read by `refreshLodBounds`; a target with `measure`'s, set by the target (its world radius each frame is its own). */
   radius: number;
   /** An `InstancedMesh`'s: the centre of its bounds in the mesh's space, which the selection
    * measures the distance from. Undefined for other meshes (their origin). */
@@ -130,4 +130,9 @@ export type LodTarget = {
    * the outgoing one with `progress - 1` (LodFade.ts). 1 ends it: the outgoing copy goes and the
    * incoming one is drawn whole. Never called while no fade runs. */
   setFade?: (entityId: number, world: ECSWorld, progress: number) => void;
+  /** Writes the world position the selection measures the entity from into `out` and returns
+   * its world bounding radius (-1: nothing to measure), each frame, in place of its `Transform`'s
+   * position and level 0's geometry radius (an animated instance: its skinned meshes' sphere).
+   * A target with it sets the `LOD`'s `radius` in `resolveLevels`. */
+  measure?: (entityId: number, world: ECSWorld, out: THREE.Vector3) => number;
 };

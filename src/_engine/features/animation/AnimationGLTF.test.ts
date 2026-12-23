@@ -137,15 +137,19 @@ const getPose = (animation: TransferableAnimation, key?: number) => {
 
 /** The skinned triangle in a pose, by the rig's matrices (in the rig's space) */
 const skinWithRig = (
-  { extracted, animation }: Awaited<ReturnType<typeof encodeAndExtractAsync>>,
-  local: Float32Array
+  {
+    extracted,
+    animation,
+  }: Pick<Awaited<ReturnType<typeof encodeAndExtractAsync>>, 'extracted' | 'animation'>,
+  local: Float32Array,
+  skin = 0
 ) => {
   const { rig, skins } = animation;
   const world = new Float32Array(rig.parents.length * 16);
   computeRigWorldMatrices(rig.parents, local, world);
-  const skinMatrices = new Float32Array(skins[0].joints.length * 16);
-  computeSkinMatrices(world, skins[0].joints, skins[0].inverseBindMatrices, skinMatrices);
-  const { geometry } = extracted.primitives[skins[0].primitives[0]];
+  const skinMatrices = new Float32Array(skins[skin].joints.length * 16);
+  computeSkinMatrices(world, skins[skin].joints, skins[skin].inverseBindMatrices, skinMatrices);
+  const { geometry } = extracted.primitives[skins[skin].primitives[0]];
   const positions = readAttribute(geometry.getAttribute('position'));
   const out = new Float32Array(positions.length);
   skinPositions(
@@ -162,7 +166,8 @@ const skinWithRig = (
  * into the rig's space */
 const skinWithThree = (
   { gltf, extracted, animation }: Awaited<ReturnType<typeof encodeAndExtractAsync>>,
-  local: Float32Array
+  local: Float32Array,
+  skin = 0
 ) => {
   const associations = gltf.parser.associations as Map<
     THREE.Object3D,
@@ -178,7 +183,8 @@ const skinWithThree = (
     bone.scale.fromArray(local, i * 10 + 7);
   });
   gltf.scene.updateMatrixWorld(true);
-  const mesh = extracted.primitives[animation.skins[0].primitives[0]].object as THREE.SkinnedMesh;
+  const mesh = extracted.primitives[animation.skins[skin].primitives[0]]
+    .object as THREE.SkinnedMesh;
   const rootInverse = extracted.root.matrixWorld.clone().invert();
   const vertex = new THREE.Vector3();
   const out = new Float32Array(mesh.geometry.getAttribute('position').count * 3);
@@ -400,9 +406,9 @@ describe('the transfer of a generated rig (the assets worker to the main thread)
     const animation = sent.animation!;
     const expectedTransfer = new Set<ArrayBuffer>();
     addAnimationToTransfer(animation, expectedTransfer);
-    // The rig's five arrays, the skin's two, the primitives' nodes and anchors and the five
-    // clips: each its own buffer
-    expect(expectedTransfer.size).toBe(14);
+    // The rig's five arrays, the skin's two, the primitives' nodes, anchors, levels and level
+    // groups and the five clips: each its own buffer
+    expect(expectedTransfer.size).toBe(16);
     for (const buffer of expectedTransfer) expect(transfer).toContain(buffer);
 
     const received = structuredClone(sent, { transfer });
@@ -592,5 +598,140 @@ describe("a prop's pieces: each primitive's anchor in the rig", () => {
       actual.elements.forEach((value, i) => expect(value).toBeCloseTo(expected.elements[i], 5));
     expectMatrix(offsetOf('prop'), new THREE.Matrix4().makeTranslation(...PROP_OFFSET));
     expectMatrix(offsetOf('spine'), new THREE.Matrix4());
+  });
+});
+
+// p388 Phase 5 section 4: a skinned mesh's distant level, `<mesh>__lod<n>` beside its base
+/** The skinned rig with `body__lod1` (a larger triangle on the same skin, as Blender exports a
+ * level: one skin per armature) and the levels the extraction refuses: one on two of the three
+ * joints, one on the joints in another order, one without a base, one at level 0; and a plain
+ * `crate__lod1`, a static mesh, not a skinned level */
+const createLevelRig = () => {
+  const rig = createSkinnedRig();
+  const root = rig.doc.getRoot();
+  const armature = root.listNodes().find((node) => node.getName() === 'Armature')!;
+  const skin = root.listSkins()[0];
+  const [rootJoint, hips, spine] = skin.listJoints();
+  const accessor = (type: 'VEC3' | 'VEC4', array: Float32Array | Uint16Array) =>
+    rig.doc.createAccessor().setType(type).setArray(array).setBuffer(rig.buffer);
+  const addSkinned = (name: string, positions: number[], levelSkin: typeof skin) => {
+    const primitive = rig.doc
+      .createPrimitive()
+      .setAttribute('POSITION', accessor('VEC3', new Float32Array(positions)))
+      .setAttribute(
+        'JOINTS_0',
+        accessor('VEC4', new Uint16Array([0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]))
+      )
+      .setAttribute(
+        'WEIGHTS_0',
+        accessor('VEC4', new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]))
+      );
+    armature.addChild(
+      rig.doc
+        .createNode(name)
+        .setMesh(rig.doc.createMesh(name).addPrimitive(primitive))
+        .setSkin(levelSkin)
+    );
+  };
+  /** A skin on these joints, their inverse binds the joints' world matrices at rest, inverted */
+  const createSkin = (name: string, joints: (typeof rootJoint)[]) => {
+    const created = rig.doc.createSkin(name);
+    for (const joint of joints) created.addJoint(joint);
+    const inverseBinds = joints.flatMap((joint) =>
+      new THREE.Matrix4().fromArray(joint.getWorldMatrix()).invert().toArray()
+    );
+    return created.setInverseBindMatrices(
+      rig.doc
+        .createAccessor()
+        .setType('MAT4')
+        .setArray(new Float32Array(inverseBinds))
+        .setBuffer(rig.buffer)
+    );
+  };
+  addSkinned('body__lod1', LEVEL_POSITIONS, skin);
+  addSkinned('body__lod2', LEVEL_POSITIONS, createSkin('twoJoints', [rootJoint, hips]));
+  addSkinned('body__lod3', LEVEL_POSITIONS, createSkin('reordered', [hips, rootJoint, spine]));
+  addSkinned('ghost__lod1', LEVEL_POSITIONS, skin);
+  addSkinned('body__lod0', LEVEL_POSITIONS, skin);
+  const crate = rig.doc
+    .createPrimitive()
+    .setAttribute('POSITION', accessor('VEC3', new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])));
+  armature.addChild(
+    rig.doc.createNode('crate__lod1').setMesh(rig.doc.createMesh('crate__lod1').addPrimitive(crate))
+  );
+  return rig;
+};
+
+/** The level's triangle: larger than the base's, so its quantization volume is another */
+const LEVEL_POSITIONS = [0, 0, 0, 2, 2, 0, 0, 2.4, 0];
+
+describe("a skinned mesh's distant level: `<mesh>__lod<n>` paired with its base", () => {
+  const extractLevelsAsync = async () => {
+    const { doc } = createLevelRig();
+    await compressGeometry(doc, MESHOPT, vi.fn());
+    const glb = await (await createIO()).writeBinary(doc);
+    const gltf = await new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
+      .parseAsync(glb.slice().buffer, '');
+    const extracted = extractPrimitives(gltf, { importId: 'levels' });
+    if (extracted.error !== undefined) throw new Error(extracted.error);
+    const animation = (await extractGLTFAnimationAsync(gltf, extracted))!;
+    const byName = new Map(extracted.primitives.map(({ info }, i) => [info.nodeName, i]));
+    return { gltf, extracted, animation, byName };
+  };
+
+  test('the level and its base share a group; the level is n, the base 0', async () => {
+    const { animation, byName } = await extractLevelsAsync();
+    const { primitiveLevels, primitiveLevelGroups } = animation;
+    const levelOf = (name: string) => primitiveLevels![byName.get(name)!];
+    const groupOf = (name: string) => primitiveLevelGroups![byName.get(name)!];
+    expect(levelOf('body')).toBe(0);
+    expect(levelOf('body__lod1')).toBe(1);
+    expect(groupOf('body')).toBe(0);
+    expect(groupOf('body__lod1')).toBe(0);
+    // A static mesh named as a level is no skinned level: a plain mesh, as before
+    expect(levelOf('crate__lod1')).toBe(0);
+    expect(groupOf('crate__lod1')).toBe(-1);
+  });
+
+  test("the pipeline's quantization gives the level a skin of its own, on its base's joints, and it skins right", async () => {
+    const levels = await extractLevelsAsync();
+    const { animation, byName } = levels;
+    const skinOf = (name: string) =>
+      animation.skins.findIndex(({ primitives }) => primitives.includes(byName.get(name)!));
+    const base = skinOf('body');
+    const level = skinOf('body__lod1');
+    // Its own skin: its own dequantization in its inverse binds
+    expect(level).not.toBe(base);
+    expect(Array.from(animation.skins[level].joints)).toEqual(
+      Array.from(animation.skins[base].joints)
+    );
+    expect(Array.from(animation.skins[level].inverseBindMatrices)).not.toEqual(
+      Array.from(animation.skins[base].inverseBindMatrices)
+    );
+    // Its rest pose and a pose of the walk skin as three's own skinning of the parsed mesh does
+    for (const key of [undefined, 10]) {
+      const local = getPose(animation, key);
+      expect(
+        maxDistance(skinWithRig(levels, local, level), skinWithThree(levels, local, level))
+      ).toBeLessThan(1e-4);
+    }
+  });
+
+  test('a level on other joints, without a base or at level 0 is refused: warned, never spawned', async () => {
+    const { animation, byName } = await extractLevelsAsync();
+    const levelOf = (name: string) => animation.primitiveLevels![byName.get(name)!];
+    for (const name of ['body__lod2', 'body__lod3', 'ghost__lod1', 'body__lod0']) {
+      expect(levelOf(name)).toBe(-1);
+      expect(animation.primitiveLevelGroups![byName.get(name)!]).toBe(-1);
+    }
+    expect(animation.warnings).toEqual(
+      expect.arrayContaining([
+        'The skinned mesh "body__lod2" is a distant level, but its skin has 2 joints, its base\'s 3: left out.',
+        "The skinned mesh \"body__lod3\" is a distant level, but its skin's joints aren't its base's, in its base's order: left out.",
+        'The skinned mesh "ghost__lod1" is a distant level, but no skinned mesh "ghost" is its base: left out.',
+        'The skinned mesh "body__lod0" is a distant level, but its level isn\'t 1-127: left out.',
+      ])
+    );
   });
 });

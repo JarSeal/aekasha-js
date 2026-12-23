@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: in progress | Phases 1-5 implemented
 Category: Animation, Performance
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md and _DONE_p386_upper-body-overlays.md (the graph to measure: `humanoidLocomotion`; p386 Phase 5 section 4's masked layer figures), _DONE_p382_skinned-import-and-pose-evaluator.md (E7 amended: the bones outside the scene graph, in the root's space; Phase 0's bench), p420_npc-simulation-tiers.md (animation per tier; vertex animation textures for `CROWD`), p389_animation-showcase-and-handbook.md (the handbook's performance figures), `src/_engine/features/animation/CLAUDE.md` (The frame, No allocation a frame, the two Measured), `src/_engine/features/lod/CLAUDE.md` (the screen size measure; LOD chains refuse skinned geometry; skinned meshes don't cross-fade), `src/_engine/features/instancing/CLAUDE.md` (`instanceStress`' `--build` pattern), `devTools/bench/animationBench.ts`, the `perf-auditor` agent
@@ -1143,7 +1143,7 @@ As built (section 3, 2026-12-23; the M2):
 - The logs: `.cache/runs/p388-p4s3-*.log`, the results `.cache/bench/p388-p4s3-*.json`, the
   scripts `.cache/p388/p4s3Bench.sh` and `p4s3Bench2.sh`.
 
-### Phase 5: Bone LOD and the MPFB human's distant level
+### Phase 5: Bone LOD and the MPFB human's distant level — done
 
 **Section 1: bone LOD.**
 
@@ -1399,6 +1399,107 @@ As built (section 3, 2026-12-23; the M2):
 - **Checks:** `yarn test`, the bench, `yarn sbp`, `yarn verify:scenes --only animationShowcase`.
   Stop.
 
+As built (section 4, 2026-12-23; the M2):
+
+- **Not a swap on the base, for two facts the plan missed:**
+  - **The base is seven meshes:** a mesh of seven primitives spawns a `SkinnedMesh` per
+    primitive, and the level is one. A geometry swap on "the base" would swap one and hide six.
+  - **The shipped GLB has two skins.** Section 3 checked the source GLB only (one skin). The
+    asset pipeline's `quantize()` puts each mesh's dequantization in its own skin's inverse
+    binds, so the output has two skins on the same 164 joints
+    (`.cache/runs/p388-p5s4-glb.log`, section 3's script on the output). The plan's refusal "a
+    level on another skin" would refuse every quantized level, and "its skeleton and bind kept"
+    can't hold: the level needs its own skin's inverse binds.
+  - **So the level is a skinned mesh of its own,** spawned beside the base's on its own skin's
+    skeleton over the instance's bones (the spawn already makes a skeleton per skin), hidden
+    until a LOD on the instance's **root** shows its level in the base's place.
+- **The extraction** (`AnimationGLTF.ts`' `pairMeshLevels`): `TransferableAnimation.primitiveLevels`
+  (0 a base's or a mesh without levels, `n` a `<base>__lod<n>`, -1 refused) and
+  `primitiveLevelGroups` (a base and its levels share one). Both are optional (a hand-made
+  extraction has none) and transferred. The name is the mesh's, else the node's.
+  - Refused, warned and never spawned: no skinned base of that name, a level outside 1-127, a
+    skin whose joints aren't the base's (another count, or another order).
+  - A static mesh named `x__lod1` is a plain mesh, as before.
+- **The spawn:**
+  - `SpawnImported.ts` leaves a refused level out (`toSpawnNodes`' `isLeftOut`).
+  - The level's skinned mesh is made like the base's: its `meshProps` entry by geometry id gives
+    its material (an atlas's), its bounding sphere is its own skin's.
+  - `AnimationMeshLevels.ts` (new, in the spawn's chunk) hides it by `TAG_LOD_CULLED` before any
+    frame, reconciling the visibility itself: without `lod()` the tag has no hooks.
+  - `AnimationData.meshLevels` (`@internal`) holds per mesh its `first` and `last` level, the
+    level-0 meshes' merged sphere, the level shown and each LOD level's `castShadow`.
+  - `restHeight` is the base's (the level's top doesn't move the mount's fit).
+  - `skinFrame` is the first level-0 mesh.
+  - Phase 4's significance sphere is the level-0 meshes' (`AnimationLod.ts`). The level's mesh is
+    stamped (drawn: on screen) but not measured.
+- **The swap: a LOD target on `ANIMATION`** (`animationMeshLodTarget`, registered by the first
+  animated spawn, so the install's budget doesn't move):
+  - `resolveLevels`: one resolved level per def level; the meshes' `castShadow` as they are then;
+    a level's `geo` / `mat` warned and ignored.
+  - `applyLevel(n)`: shows each mesh whose range holds `n` and hides the rest, at once (no
+    `setFade`). A level's `castShadow` (else the level above's, else as when the LOD was set) goes
+    on the meshes it shows.
+  - The LOD cull puts `TAG_LOD_CULLED` on the root, which hides it, so its graph isn't evaluated
+    either (the hidden rule).
+  - An import without levels can take the LOD too: it only culls then.
+- **The LOD feature:** `LodTarget.measure?` (new, optional): the world centre and radius each
+  frame, in place of the `Transform`'s position and level 0's geometry radius (a quantized skinned
+  geometry's radius is in the quantized space). A target with it sets `LodData.radius` itself.
+  `measureEntity` (`LodMeasure.ts`) takes the world and returns the world radius; its three
+  callers multiplied the scale by `radius` anyway.
+- **How an app reaches it:** `setMeshLod(animationEntityId, def)` (its JSDoc names the root), or
+  `SpawnImportedParams.lod` (public: a LOD on the root right after the instance spawn). No JSON
+  route yet: a character asset's or a scene spawn's `lod` is Phase 7's to note as a follow-up.
+- **Tests:**
+  - `AnimationGLTF.test.ts`' new block (3), on a GLB the pipeline encodes: the pairing; the
+    level's own skin on its base's joints, skinning as three does at rest and in a pose; the four
+    refusals with their warnings.
+  - `AnimationMeshLevels.test.ts` (new, 9):
+    - the spawn: its own skeleton over the same bones, its material, hidden before any frame, its
+      own bounds, the rest height, the sphere and the skin frame the base's;
+    - through `lod()`'s selection: the swap both ways at once, the measure, a level's
+      `castShadow`, the cull and the LOD's removal, the warning, an import without levels.
+  - The transfer test's buffer count (14 → 16).
+  - A mutation check fails a test for each rule: no hide at the spawn, no `measure`, the level in
+    the rest height, a refused level spawned, no `castShadow`, no joint order check.
+- **The bench:**
+  - `--mesh-levels 0,1` (toolkit path, a case each): a LOD on each root whose every screen size
+    picks that level.
+  - The toolkit table gains a Draws column.
+  - `animationBenchTables.ts` would have passed 800 lines (D1), so its trace and heap-profile
+    readers moved to `animationBenchProfiles.ts`.
+  - Tests: `animationBenchTables.test.ts`' mesh-level case.
+- **The figures** (the bench build, the toolkit graph on the grid at 100 MPFB humans, three runs,
+  the median; `.cache/p388/p5s4Bench.sh`, `.cache/runs/p388-p5s4-{grid,shadow}.log`):
+
+  | 100 MPFB | Draws | Render submit ms | CPU frame ms | GPU ms | Anim µs a character |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | the base | 702 | 6.15 | 9.72 | 5.90 | 32.7 |
+  | level 1 | 102 | 1.63 | 5.21 | 2.40 | 31.8 |
+  | the base, the sun's shadow | 1,397 | 13.32 | 17.56 | 13.09 | 39.3 |
+  | level 1, the sun's shadow | 205 | 2.73 | 6.79 | 7.14 | 36.6 |
+
+  - **The base is Phase 1's** (702 and 1,397 draws; the submit was 6.48 and 12.02 ms then).
+  - **The level takes 45 µs a character off the render submit, 106 with the shadow** (Phase 1's
+    estimate: about 55). The CPU frame falls 46 % and 61 %.
+  - **The GPU falls too,** 5.90 → 2.40 ms and 13.09 → 7.14: the level's 6k triangles against the
+    base's 32k, skinned again in each shadow pass. Phase 1 put the levels in for the draws, not
+    the GPU.
+  - The animation doesn't change (the level is drawn, not evaluated). The skeleton updates stay
+    one a character: the base's skeleton isn't drawn at level 1, the level's is.
+- **Checks:**
+  - `yarn test`: 7,972 passed, plus the bench's 64. Lint, `tsc` (both) and the docs ratchet are
+    clean.
+  - `yarn sbp`: every budget within; animation's first download 1.2 kB, unchanged.
+  - `yarn verify:scenes --only animationShowcase`: 55 of 70 passed. Every snapshot passed, the
+    `mpfbHuman` rows on all three worker targets included: the baselines are `main`'s, before
+    section 3's level, so the level stays hidden and section 3's double draw is gone.
+    - `player workerMsg` at its known figure (1.07 %; `main` fails it too).
+    - The 14 `debugger` runs: the Animation tab's shot, the same 0.12 % on every row. The diff is
+      the entity ids after the MPFB human's, each one higher: its level is one more mesh entity.
+      Expected; the local baselines need `--update` for that shot.
+  - The logs: `.cache/runs/p388-p5s4-*.log`.
+
 ### Phase 6: The worker spike
 
 **Section 1:** the spike (D14), a bench path `worker-spike` with its worker module in the bench
@@ -1416,8 +1517,15 @@ the figures. Stop.
   section in `animation/CLAUDE.md`). The Characters page gets a line on a player's `'NONE'`.
 - **Docs:**
   - `animation/CLAUDE.md`: What loads when, The frame (the gate), No allocation, Measured, and a
-    section for animation LOD.
-  - The root `CLAUDE.md`: the bench's new flags, and `animation()`'s line.
+    section for animation LOD. (Phase 5 section 4 already wrote the mesh levels into Animated
+    imports: Mesh levels, A distant level; and `lod/CLAUDE.md`'s targets with `measure`.)
+  - The Hub: the mesh levels (the spawn's `lod`, `setMeshLod` on an instance's root, a level's
+    material by `meshProps`) on the Animation page's Performance section, and the asset
+    optimization guide's Skins and animations (a skinned `<mesh>__lod<n>` from Blender).
+  - A follow-up into `p990_follow-ups-from-done-plans.md`: a JSON route for an instance's mesh
+    LOD (a character asset's visual or a scene spawn's `lod`).
+  - The root `CLAUDE.md`: the bench's new flags (`--lod`, `--lod-def`, `--pad-ms`,
+    `--mesh-levels`), and `animation()`'s line.
   - `readme.md`, if its Features list names animation's performance.
 - **Plans:** p420's hand-off (D17), p389's figures pointer, p380's Branches and PRs and its risk 6,
   and the follow-ups into `p990_follow-ups-from-done-plans.md`.

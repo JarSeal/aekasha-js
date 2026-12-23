@@ -9,7 +9,8 @@
  *     [--workloads full,blend,single] [--runs 3] [--warmup 120] [--frames 300] [--url <server>]
  *     [--headed] [--webgl] [--notifies] [--json <file>]
  *     [--models aekasha,ual,mpfb] [--worker main,worker] [--shadow] [--spread grid|crowd] [--profile]
- *     [--lod none,preset,custom [--lod-def <json>]] [--pad-ms <ms>] [--build [--reuse-build]]
+ *     [--lod none,preset,custom [--lod-def <json>]] [--pad-ms <ms>] [--mesh-levels 0,1]
+ *     [--build [--reuse-build]]
  *
  * Each run is a page of its own in the debug env (its own dev server, the scene runner's, unless
  * `--url`), on WebGPU (on WSL2 the Windows Chrome on the machine's GPU), the test bridge's fixed
@@ -47,6 +48,10 @@
  * instances by level and off screen a frame in a table of their own; `--pad-ms` busy-waits that long
  * in each frame's update (the CPU frame padded: does the GPU figure follow it?).
  *
+ * p388 Phase 5: `--mesh-levels` runs the toolkit graph's cases with each character's mesh level
+ * forced (a LOD on its root whose every screen size picks that level: the MPFB human's
+ * `MpfbHuman__lod1` at 1), a case each; 0 is the base, the default.
+ *
  * Output: `.cache/bench/progress.log` too.
  */
 import fs from 'node:fs';
@@ -71,17 +76,19 @@ import {
   formatPoseCheck,
   formatVerdict,
   formatWorkloadTable,
-  isAnimationWorkUrl,
-  isEngineAnimationUrl,
   isPoseCheckOver,
-  listAllocationSites,
   listAnimationBenchCases,
   parseAnimationBenchArgs,
+  TOOLKIT_PATHS,
+} from './animationBenchTables';
+import {
+  isAnimationWorkUrl,
+  isEngineAnimationUrl,
+  listAllocationSites,
   sumAllocationsUnder,
   summarizeGcEvents,
-  TOOLKIT_PATHS,
   type TraceEvent,
-} from './animationBenchTables';
+} from './animationBenchProfiles';
 import {
   type CpuProfile,
   formatLodTable,

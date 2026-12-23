@@ -253,7 +253,11 @@ const resolveInstanceLod = (data: AnimationData, world: ECSWorld) => {
   state.lod = null;
   if (!def) return state;
   const meshes = getSkinnedMeshes(data, world);
-  if (!writeSphere(meshes, state.numbers)) return state;
+  // The level-0 meshes' sphere (a distant level's mesh is stamped, not measured)
+  const levelSphere = data.meshLevels?.sphere;
+  if (levelSphere && levelSphere[3] > 0) {
+    state.numbers.set(levelSphere, LOD_NUMBER.CENTER_X);
+  } else if (!writeSphere(meshes, state.numbers)) return state;
   stampMeshes(meshes, state.numbers);
   state.lod = resolveDef(def);
   return state;

@@ -10,18 +10,20 @@ import {
   formatPoseCheck,
   formatVerdict,
   formatWorkloadTable,
-  type HeapProfileNode,
-  isAnimationWorkUrl,
-  isEngineAnimationUrl,
   isPoseCheckOver,
-  listAllocationSites,
   listAnimationBenchCases,
   medianOf,
   parseAnimationBenchArgs,
+} from './animationBenchTables';
+import {
+  type HeapProfileNode,
+  isAnimationWorkUrl,
+  isEngineAnimationUrl,
+  listAllocationSites,
   sumAllocationsUnder,
   summarizeGcEvents,
   type TraceEvent,
-} from './animationBenchTables';
+} from './animationBenchProfiles';
 
 const parse = (argv: string[]) => {
   const parsed = parseAnimationBenchArgs(argv);
@@ -321,6 +323,31 @@ describe('cases and URLs', () => {
       ['--lod-def', def],
       ['--lod', 'custom', '--lod-def', '{levels'],
       ['--pad-ms', '-1'],
+    ]) {
+      expect(parseAnimationBenchArgs(argv)).toHaveProperty('error');
+    }
+  });
+
+  it('gives a toolkit case per mesh level, a forced one in its URL (p388 Phase 5)', () => {
+    const args = parse([
+      '--paths',
+      'toolkit',
+      '--counts',
+      '100',
+      '--models',
+      'mpfb',
+      '--mesh-levels',
+      '0,1',
+    ]);
+    const cases = listAnimationBenchCases(args);
+    expect(cases.map((c) => c.meshLevel ?? 0)).toEqual([0, 1]);
+    const urls = cases.map((c) => new URL(buildAnimationBenchUrl('http://localhost:8092', c)));
+    expect(urls.map((u) => u.searchParams.get('animBenchMeshLevel'))).toEqual([null, '1']);
+    expect(parse([]).meshLevels).toEqual([0]);
+    for (const argv of [
+      ['--mesh-levels', '-1'],
+      ['--mesh-levels', '1.5'],
+      ['--mesh-levels', '128'],
     ]) {
       expect(parseAnimationBenchArgs(argv)).toHaveProperty('error');
     }

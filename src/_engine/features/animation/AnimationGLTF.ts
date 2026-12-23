@@ -24,7 +24,7 @@ type GLTFJson = {
     mesh?: number;
     weights?: number[];
   }[];
-  meshes?: { weights?: number[]; primitives: { targets?: unknown[] }[] }[];
+  meshes?: { name?: string; weights?: number[]; primitives: { targets?: unknown[] }[] }[];
   skins?: { name?: string; joints: number[]; inverseBindMatrices?: number }[];
   animations?: {
     name?: string;
@@ -108,6 +108,14 @@ export type TransferableAnimation = {
    * rig (a quantization pivot passes to its source node), -1 for none. A plain mesh follows its
    * anchor (a prop's animated node, a joint holding a rigid mesh). */
   primitiveAnchors: Int16Array;
+  /** Each extracted primitive's mesh level: 0 for a base mesh's or one without levels, `n` for
+   * a primitive of a skinned mesh named `<base>__lod<n>` paired with its base (a skinned mesh of
+   * the same name and joints), -1 for a level refused (warned; never spawned). Absent: no levels
+   * (a hand-made extraction). */
+  primitiveLevels?: Int8Array;
+  /** Each extracted primitive's level group, -1 for none: a base mesh and its levels share one
+   * (0, 1, …, in the order the levels are found). Absent with `primitiveLevels`. */
+  primitiveLevelGroups?: Int16Array;
   /** What the extraction left out, and why, for the import to log. */
   warnings: string[];
 };
@@ -273,13 +281,83 @@ const getPrimitiveSkin = (
   return nodeIndex !== undefined ? json.nodes?.[nodeIndex]?.skin : undefined;
 };
 
+/** A skinned mesh's distant level: `<base>__lod<n>` (the LOD chains' naming, `LodChainOptions.ts`) */
+const LEVEL_NAME = /^(.+)__lod(\d+)$/;
+const MAX_MESH_LEVEL = 127;
+
+// p388 Phase 5 section 4
+/** Each primitive's mesh level and level group (see `TransferableAnimation.primitiveLevels`): a
+ * skinned mesh named `<base>__lod<n>` (its mesh's name, else its node's) is level `n` of the
+ * skinned mesh named `<base>`, refused (-1, warned) without one, at a level outside 1-127, or
+ * on joints other than its base's (another count or order). Its skin may be another one: the
+ * asset pipeline's quantization gives each mesh its own inverse binds. */
+const pairMeshLevels = (
+  json: GLTFJson,
+  primitives: readonly { object: THREE.Mesh }[],
+  associations: Map<THREE.Object3D, Association>,
+  skins: readonly TransferableSkin[],
+  warnings: Set<string>
+) => {
+  const levels = new Int8Array(primitives.length);
+  const groups = new Int16Array(primitives.length).fill(-1);
+  const nodes = primitives.map(({ object }) => getPrimitiveNode(object, associations));
+  const skinOf = primitives.map(({ object }) => getPrimitiveSkin(object, json, associations));
+  const nameOf = (node: number | undefined) => {
+    const fileNode = node === undefined ? undefined : json.nodes?.[node];
+    const mesh = fileNode?.mesh === undefined ? undefined : json.meshes?.[fileNode.mesh];
+    return mesh?.name || fileNode?.name || '';
+  };
+  // The skinned bases by name (the first node of a name)
+  const bases = new Map<string, { node: number; skin: number }>();
+  primitives.forEach((_, p) => {
+    const name = nameOf(nodes[p]);
+    if (skinOf[p] === undefined || !name || LEVEL_NAME.test(name) || bases.has(name)) return;
+    bases.set(name, { node: nodes[p]!, skin: skinOf[p]! });
+  });
+  const groupOfBase = new Map<number, number>();
+  primitives.forEach((_, p) => {
+    const name = nameOf(nodes[p]);
+    const match = skinOf[p] === undefined ? null : LEVEL_NAME.exec(name);
+    if (!match) return;
+    const level = Number(match[2]);
+    const base = bases.get(match[1]);
+    let refusal = '';
+    if (level < 1 || level > MAX_MESH_LEVEL) refusal = `its level isn't 1-${MAX_MESH_LEVEL}`;
+    else if (!base) refusal = `no skinned mesh "${match[1]}" is its base`;
+    else {
+      const joints = skins[skinOf[p]!].joints;
+      const baseJoints = skins[base.skin].joints;
+      if (joints.length !== baseJoints.length) {
+        refusal = `its skin has ${joints.length} joints, its base's ${baseJoints.length}`;
+      } else if (joints.some((joint, j) => joint !== baseJoints[j])) {
+        refusal = "its skin's joints aren't its base's, in its base's order";
+      }
+    }
+    if (refusal) {
+      levels[p] = -1;
+      warnings.add(`The skinned mesh "${name}" is a distant level, but ${refusal}: left out.`);
+      return;
+    }
+    let group = groupOfBase.get(base!.node);
+    if (group === undefined) groupOfBase.set(base!.node, (group = groupOfBase.size));
+    levels[p] = level;
+    groups[p] = group;
+  });
+  primitives.forEach((_, p) => {
+    const group = levels[p] === 0 ? groupOfBase.get(nodes[p] ?? -1) : undefined;
+    if (group !== undefined) groups[p] = group;
+  });
+  return { levels, groups };
+};
+
 // p382 E1
 /**
  * Reads a parsed glTF's skins and clips into transferable data: the rig (every joint, animated
  * node and node with morph targets, with its ancestors below the import root, and the morph
  * target weights at rest), each skin's joints and inverse bind matrices with the extracted
  * primitives it skins, each clip's tracks in one buffer (`ClipFormat.ts`), and each primitive's
- * rig node and anchor. Everything is named by file index through `parser.associations` (GLTFLoader
+ * rig node and anchor, and each skinned `<mesh>__lod<n>` paired with its base as its distant
+ * level (`primitiveLevels`). Everything is named by file index through `parser.associations` (GLTFLoader
  * renames nodes to keep names unique), and the names kept are the file's. A track's normalized
  * values (the asset pipeline's meshopt filters) are read as floats; a `CUBICSPLINE` one plays its
  * keys as `LINEAR` (warned: the asset pipeline's `cubicToLinear` bakes the curve). Left out, with
@@ -404,7 +482,17 @@ export const extractGLTFAnimationAsync = async (
   const primitiveAnchors = Int16Array.from(extracted.primitives, ({ object }) =>
     getPrimitiveAnchor(object, associations, rigIndex)
   );
-  return { rig, skins, clips, primitiveNodes, primitiveAnchors, warnings: [...warnings] };
+  const meshLevels = pairMeshLevels(json, extracted.primitives, associations, skins, warnings);
+  return {
+    rig,
+    skins,
+    clips,
+    primitiveNodes,
+    primitiveAnchors,
+    primitiveLevels: meshLevels.levels,
+    primitiveLevelGroups: meshLevels.groups,
+    warnings: [...warnings],
+  };
 };
 
 /**
@@ -424,8 +512,10 @@ export const addAnimationToTransfer = (
     rig.restWeights,
     primitiveNodes,
     primitiveAnchors,
+    animation.primitiveLevels,
+    animation.primitiveLevelGroups,
   ]) {
-    transfer.add(array.buffer as ArrayBuffer);
+    if (array) transfer.add(array.buffer as ArrayBuffer);
   }
   for (const { joints, inverseBindMatrices } of skins) {
     transfer.add(joints.buffer as ArrayBuffer);

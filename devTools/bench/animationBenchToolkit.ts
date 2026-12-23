@@ -283,7 +283,8 @@ const table = (header: string[], rows: string[][], rightFrom: number) => [
 const caseLabel = (r: AnimationBenchResult) =>
   `${r.model ?? 'ual'}${r.path === 'characters' ? `, bodies (${r.worker ?? 'worker'})` : ''}` +
   `${r.shadow ? ', shadow' : ''}${r.spread === 'crowd' ? ', crowd' : ''}` +
-  `${r.lod && r.lod !== 'none' ? `, LOD ${r.lod}` : ''}${r.padMs ? `, pad ${r.padMs} ms` : ''}`;
+  `${r.lod && r.lod !== 'none' ? `, LOD ${r.lod}` : ''}${r.padMs ? `, pad ${r.padMs} ms` : ''}` +
+  `${r.meshLevel ? `, mesh level ${r.meshLevel}` : ''}`;
 
 /** The skeleton updates' figure a case's runs give (ms a frame, the median) */
 const skeletonMsOf = (r: AnimationBenchResult) =>
@@ -319,6 +320,7 @@ export const formatToolkitTable = (results: AnimationBenchResult[]) => {
       fixed(medianOf(r.runs.map((run) => run.summary.figures.skeletonCalls.mean)) / r.count, 2),
       fixed(f.driveMs, 3),
       `${fixed(f.cpuMs)} / ${fixed(f.cpuP90Ms)}`,
+      fixed(medianOf(r.runs.map((run) => run.summary.figures.drawCalls.mean)), 0),
       fixed(f.renderMs),
       fixed(f.panelCpuMs),
       fixed(f.panelGpuMs),
@@ -336,6 +338,7 @@ export const formatToolkitTable = (results: AnimationBenchResult[]) => {
       'Skeleton updates a character',
       'Drive ms',
       'CPU frame mean / p90 ms',
+      'Draws',
       'Render submit ms',
       'CPU panel ms',
       'GPU panel ms',

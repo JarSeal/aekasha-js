@@ -201,6 +201,35 @@ export type AnimationData = {
    * @internal
    */
   lod?: AnimationLodState | null;
+  /**
+   * Its skinned meshes' levels (an import's `<mesh>__lod<n>`, `AnimationMeshLevels.ts`), made by
+   * the spawn for an instance with skinned meshes; none (left out) for a prop.
+   * @internal
+   */
+  meshLevels?: AnimationMeshLevels;
+};
+
+// p388 Phase 5 section 4
+/**
+ * An instance's skinned meshes by level: which meshes each LOD level shows (`meshEntityIds`'
+ * order), and what the `LOD` on its root measures. Level 0 shows the base meshes and those
+ * without levels; level `n` a base's `__lod<n>` in its place, or its finest level below `n`.
+ * @internal
+ */
+export type AnimationMeshLevels = {
+  /** Per skinned mesh, the first level showing it. */
+  readonly first: Uint8Array;
+  /** Per skinned mesh, the last level showing it (255: every level from `first` on). */
+  readonly last: Uint8Array;
+  /** Per skinned mesh, whether it casts shadows as spawned (1) or not (0). */
+  readonly castShadow: Uint8Array;
+  /** The level-0 meshes' bounding spheres merged, in the meshes' space: x, y, z, radius. */
+  readonly sphere: Float64Array;
+  /** The level shown (0 at the spawn). */
+  level: number;
+  /** Per level of the `LOD` def, whether its meshes cast shadows: the def's `castShadow`, else
+   * the level above's; undefined: as spawned. */
+  levelShadows: (boolean | undefined)[];
 };
 
 // p388 D8-D12
