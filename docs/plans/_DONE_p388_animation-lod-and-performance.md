@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-6 implemented
+Status: implemented (Phases 1-7)
 Category: Animation, Performance
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md and _DONE_p386_upper-body-overlays.md (the graph to measure: `humanoidLocomotion`; p386 Phase 5 section 4's masked layer figures), _DONE_p382_skinned-import-and-pose-evaluator.md (E7 amended: the bones outside the scene graph, in the root's space; Phase 0's bench), p420_npc-simulation-tiers.md (animation per tier; vertex animation textures for `CROWD`), p389_animation-showcase-and-handbook.md (the handbook's performance figures), `src/_engine/features/animation/CLAUDE.md` (The frame, No allocation a frame, the two Measured), `src/_engine/features/lod/CLAUDE.md` (the screen size measure; LOD chains refuse skinned geometry; skinned meshes don't cross-fade), `src/_engine/features/instancing/CLAUDE.md` (`instanceStress`' `--build` pattern), `devTools/bench/animationBench.ts`, the `perf-auditor` agent
@@ -1642,7 +1642,7 @@ As built (section 2, 2026-12-23): **the verdict: no plan now.**
 - **Phase 7** writes the follow-up above into `p990_follow-ups-from-done-plans.md` (the condition,
   the figures and the list), and p420's hand-off names it for the `CROWD` tier's alternative.
 
-### Phase 7: Hub, docs and versions
+### Phase 7: Hub, docs and versions — done
 
 - **The Hub's Animation page:** "What it costs" becomes Performance, with the M2's tables, the
   split, and the LOD def with the preset and how to opt in (an `aek:covers` for any new `##`
@@ -1694,6 +1694,17 @@ the Animation page, 2 the other docs and the plans, 3 versions and marking the p
   for an instance's mesh LOD, the worker evaluation with Phase 6's verdict and figures, and "Not in
   this plan"'s interpolation, device levels and the compute pre-skin; the `CROWD` tier's vertex
   animation textures stay p420's).
+- **Section 3:** versions: engine 6.51.0 → 6.52.0, **toolkit 3.12.1 → 3.13.0** (unlike the plan's
+  "toolkit unchanged": Phase 5 section 3's distant level is in the toolkit's `mpfbHuman.glb` and
+  its import JSON, a model gaining something, so a minor), app 1.53.0 → 1.54.0; the
+  `CHANGELOG.md` entry; `yarn checkVersions --against main`; the plan `git mv`ed to `_DONE_`, the
+  references in p380 and p420 updated.
+- **Checks:** `yarn test` (7,975 passed), `yarn hub:build` (no warnings), `yarn verify:baselines`:
+  the branch's changes against `main`'s baselines, each intended (the animation chunks' growth:
+  `AnimationEvaluate.js` +2.6 kB gzip, `AnimationSpawn.js` +1.4, `AnimGraphRuntime.js` +1.4,
+  `AnimationGLTF.js` +0.5 in the app and both embeds, `AnimationLodApi.js` new at 0.8; the five new
+  `aekasha/animation` exports; docs 100 %; no debug code in any build), recorded with `--update` and
+  checked clean again. The PR: this branch into `main` (p380's Branches and PRs).
 
 ## Not in this plan
 

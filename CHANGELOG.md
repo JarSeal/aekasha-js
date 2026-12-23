@@ -4,6 +4,60 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-23 — p388_animation-lod-and-performance (p388 Phases 1-7)
+
+The animation epic's performance plan (p380's child p388): what an animated character costs on the toolkit's locomotion graph, measured on a MacBook Air M2 at 10 to 200 characters, and those costs cut where the figures showed they matter. The per-frame allocations are gone, each layer poses only the bones it uses, the engine writes the skin matrices itself, an opt-in animation LOD evaluates distant and off-screen characters less often and stops posing their small bones, and the MPFB human has a distant mesh level. 100 mannequins in a third-person crowd went from 2.73 to 0.78 ms of animation a frame with the LOD's preset. A worker evaluation was spiked and left as a follow-up.
+
+### Engine 6.52.0 (Sunset)
+
+**Added**
+
+- **Animation LOD** (opt-in, on `aekasha/animation`): `AnimationLodDef` (`levels` of `{ screenSize, rate, drop? }`, `offScreen.rate`, `hysteresis`), from `AppConfig.animation.lod` for every instance, `setAnimationLod(entityId, def | 'NONE' | null, world?)` for one (`'NONE'`: every frame, a player's character), or a character asset's `animation.lod`. Each instance's screen size is measured from the main camera, so no `lod()` is needed:
+  - **The rates:** an instance is posed once every `rate` frames, staggered, its pose held between and the missed time added at its next, so notifies and events come once, at most N-1 frames late. A character coming into view or spawned is posed on its first frame.
+  - **Off screen** (outside the camera's view and not drawn in any pass the frame before, shadows included): the graph advances without a pose (Facts, transitions, actions, notifies, events), its switches dropped, so its first pose back is fresh.
+  - **Bone LOD:** a level's `drop` (`AnimationLodDropEntry`, a Bone mask's syntax) holds bones at their last pose, following their parents; a pose modifier's chain is never dropped.
+  - **`ANIMATION_LOD_PRESET`:** every frame from a screen size of 0.25, every 2nd down to 0.08, every 4th beyond (where the fingers, twist bones and face are held) and off screen.
+  - The debugger: the Animation section's LOD row and Status, the Animation tab's row, and the profiler's "held" and "advanced" counts.
+- **A skinned mesh's distant level:** a skinned `<mesh>__lod<n>` in a GLB, on the base's joints, is spawned hidden on the same bones and shown in the base meshes' place by a LOD on the instance's root (`SpawnImportedParams.lod`, or `setMeshLod` on its `animationEntityId`), at once, its `castShadow` per level; refused and warned on other joints.
+- `LodTarget.measure` on `aekasha/lod`: a target's own world centre and radius for the selection.
+
+**Changed**
+
+- **The skin matrices are the engine's:** each skeleton's `update` writes world × inverse bind from the instance's matrices with an affine product (3-6× three's `Skeleton.update` in Chrome), only when the pose changed since its last write, so a held pose writes nothing; three's motion-vector copy and its once-a-frame guard stay.
+- **A layer poses only the bones it uses:** each layer of an animation graph samples, resolves, inertializes and combines a list of bones (its mask's, with their ancestors in `MESH`), and a bone no clip tracks and no modifier or `MESH` layer needs isn't posed (the MPFB human's face, toes and helpers: 89 of 164 bones). The pose is the same; the toolkit graph's evaluation is 12 % (65 bones) to 27 % (164 bones) faster.
+- The rig's world matrices use the affine product too (10-17 % off the evaluation).
+- `lod()`'s selection measures through a target's `measure` when it has one.
+- The lazy animation chunks grew (`AnimationEvaluate.js` 6.8 → 9.4 kB gzip, `AnimationSpawn.js` 4.0 → 5.4, `AnimGraphRuntime.js` 35.5 → 36.9, `AnimationGLTF.js` 2.2 → 2.8), and `AnimationLodApi.js` (0.8 kB) is new; the first download and every budget are unchanged.
+- The docs: the Hub's Animation page (Performance: what a character costs, Animation LOD, A distant mesh level, the older desktop figures), the Characters page (`animation.lod`, the player at `'NONE'`), the asset optimization guide (a skinned distant level from Blender); animation's `CLAUDE.md` (a new Animation LOD section), character's and LOD's.
+
+**Fixed**
+
+- **The toolkit graph allocated every frame:** a `FOOT_LOCK`'s frame time passed as an argument, and the character fact source's helpers returning doubles (1.2-3.4 KB a frame at 100 characters). Now under 1 byte a character a frame in the steady state.
+
+### Toolkit 3.13.0 (Gibbous)
+
+**Added**
+
+- The MPFB human's distant level, `MpfbHuman__lod1` in `mpfbHuman.glb`: 5,998 triangles on the same skin, its seven materials' base colours packed into one 1024 × 768 atlas (one draw for the base's seven), made by `devTools/blender/buildMpfbHuman.py`. 100 humans at the level cost the render's submit 1.63 ms instead of 6.15 on the M2. Its download is 1.43 MB (1.26 before; the budget 1.5).
+
+### App 1.54.0 (Preschooler)
+
+**Added**
+
+- The `animationBench` debug scene's new paths: `toolkit` (the toolkit's locomotion graph with its upper layers on the Ækasha mannequin, the UAL mannequin or the MPFB human, a scripted mix of Facts), `characters` (the same on dynamic character bodies), `worker-spike` (the evaluation in a module worker, the poses back through shared memory a frame late), the sun's shadow, a third-person crowd spread, the animation LOD and mesh levels, a frame pad, and a view mode dollying through the crowd with each character tinted by its rate.
+
+### Project
+
+**Added**
+
+- `devTools/bench/animationBench.ts`: `--paths toolkit,characters,worker-spike`, `--models`, `--worker`, `--shadow`, `--spread`, `--lod` with `--lod-def`, `--pad-ms`, `--mesh-levels`, `--profile` (a CPU profile's split into the animation's costs, on the dev server) and `--build` (a minified test build, the record); its tables in `animationBenchToolkit.ts`, its trace and heap readers in `animationBenchProfiles.ts`, with tests.
+- `devTools/bench/benchBuild.ts`: the bench build and its static server with the COOP and COEP headers, shared with `instanceStress.ts`.
+- `devTools/blender/buildMpfbHuman.py` builds the human's distant level.
+
+**Changed**
+
+- The bench scene's bodies script is on the simulation lint's list, and its worker entry is the fourth `moduleSideEffects.test.ts` exempts.
+
 ## 2026-12-21 — p387_animation-graph-editing (p387 Phases 1-5)
 
 The animation epic's editing (p380's child p387): the animation editor makes and edits the data an animation graph runs on. A model's rig (its bone roles and sockets), a clip set's slots and variants, and a graph's Facts, Vars, layers, AnimStates, pose modifiers, Bone masks and Transition tables, the rows as a table or as a state machine drawn with the UI kit's new node graph. Every edit is undoable, runs at once in the graph playing in the sandbox, which goes on where it was, and is saved into the asset's JSON by the Æ menu.

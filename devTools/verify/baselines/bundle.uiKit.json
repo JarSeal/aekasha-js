@@ -2,12 +2,12 @@
   "formatVersion": 2,
   "chunks": {
     "assets/AnimationGLTF.js": {
-      "bytes": 6177,
-      "gzip": 2663
+      "bytes": 7515,
+      "gzip": 3211
     },
     "assets/Announcer.js": {
       "bytes": 2435,
-      "gzip": 1249
+      "gzip": 1250
     },
     "assets/AssetsSwitchGLTF.js": {
       "bytes": 155068,
@@ -15,7 +15,7 @@
     },
     "assets/AssetsSwitchGlyphs.js": {
       "bytes": 9215,
-      "gzip": 4154
+      "gzip": 4153
     },
     "assets/AssetsSwitchMerge.js": {
       "bytes": 6563,
@@ -27,7 +27,7 @@
     },
     "assets/AssetsSwitchTexture.js": {
       "bytes": 4093,
-      "gzip": 1966
+      "gzip": 1965
     },
     "assets/AssetsWorker.js": {
       "bytes": 158,
@@ -59,15 +59,15 @@
     },
     "assets/DeviceBenchmark.js": {
       "bytes": 13882,
-      "gzip": 5898
+      "gzip": 5897
     },
     "assets/DeviceCapabilities.js": {
       "bytes": 18108,
-      "gzip": 7106
+      "gzip": 7103
     },
     "assets/DeviceObserver.js": {
       "bytes": 2775,
-      "gzip": 1499
+      "gzip": 1498
     },
     "assets/draco_decoder.js": {
       "bytes": 719410,
@@ -91,19 +91,19 @@
     },
     "assets/DRACOLoader.js": {
       "bytes": 7636,
-      "gzip": 3097
+      "gzip": 3096
     },
     "assets/Fullscreen.js": {
       "bytes": 879,
-      "gzip": 483
+      "gzip": 482
     },
     "assets/GeometryMerge.js": {
       "bytes": 8254,
-      "gzip": 3429
+      "gzip": 3427
     },
     "assets/GeometryTransfer.js": {
       "bytes": 1933,
-      "gzip": 865
+      "gzip": 866
     },
     "assets/GeometryTransfer.js@AssetsWorker": {
       "bytes": 2051,
@@ -111,11 +111,11 @@
     },
     "assets/GLTFLoader.js": {
       "bytes": 47081,
-      "gzip": 14018
+      "gzip": 14017
     },
     "assets/HDRLoader.js": {
       "bytes": 3406,
-      "gzip": 1635
+      "gzip": 1633
     },
     "assets/hsva.js": {
       "bytes": 6262,
@@ -147,7 +147,7 @@
     },
     "assets/ImportRegistry.js": {
       "bytes": 20844,
-      "gzip": 8348
+      "gzip": 8349
     },
     "assets/InputMapLoad.js": {
       "bytes": 21667,
@@ -163,7 +163,7 @@
     },
     "assets/LodChainGLTF.js": {
       "bytes": 2210,
-      "gzip": 972
+      "gzip": 971
     },
     "assets/meshopt_decoder.module.js": {
       "bytes": 26491,
@@ -179,7 +179,7 @@
     },
     "assets/TextureInputResolvers.js": {
       "bytes": 3306,
-      "gzip": 1369
+      "gzip": 1370
     },
     "assets/three.core.js": {
       "bytes": 199218,
@@ -187,7 +187,7 @@
     },
     "assets/three.module.js": {
       "bytes": 219,
-      "gzip": 182
+      "gzip": 181
     },
     "assets/three.module.js@AssetsWorker": {
       "bytes": 218,
@@ -199,7 +199,7 @@
     },
     "assets/uiKit.embed.js": {
       "bytes": 981764,
-      "gzip": 275097
+      "gzip": 275095
     },
     "assets/uiKitEmbed.css": {
       "bytes": 17865,
@@ -231,18 +231,18 @@
     },
     "assets/uiKitEmbedGame.js": {
       "bytes": 23085,
-      "gzip": 8626
+      "gzip": 8627
     },
     "uiKit.embed.js": {
       "bytes": 249,
-      "gzip": 211
+      "gzip": 210
     }
   },
   "main": {
     "chunk": "assets/uiKit.embed.js",
     "modules": 71,
     "minified": 1006189,
-    "gzip": 281335
+    "gzip": 281332
   },
   "mainGroups": {
     "_engine/kernel/assets": {
@@ -258,7 +258,7 @@
     "_engine/kernel/config": {
       "modules": 1,
       "minified": 2434,
-      "gzip": 1085
+      "gzip": 1082
     },
     "_engine/kernel/ecs": {
       "modules": 6,
