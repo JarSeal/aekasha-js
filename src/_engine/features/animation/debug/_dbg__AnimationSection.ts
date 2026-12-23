@@ -39,7 +39,9 @@ import {
   formatActionEvents,
   formatActionWaits,
   formatCurrentState,
+  formatAnimationLod,
   formatDrift,
+  formatLodStatus,
   formatLastRow,
   formatLayerWeight,
   formatModifier,
@@ -126,7 +128,7 @@ const getPlaybackItems = (
           ? 'skipped while hidden (settles when shown)'
           : view.paused
             ? 'paused'
-            : 'posed every frame'
+            : formatLodStatus(view)
     ),
     {
       label: 'Paused',
@@ -441,6 +443,16 @@ export const buildAnimationSection = (
   let shownAttachments: { name: string; socket: string; bone: number }[] = [];
   const disposers: (() => void)[] = [notifies.dispose, actionEvents.dispose];
   const items = options.isPlaybackHidden ? [] : getPlaybackItems(ctx, data, view);
+  // Its animation LOD (p388): the level, the rate, on screen
+  if (!data.isSimulated) {
+    items.push(
+      monitor(
+        'LOD',
+        () => formatAnimationLod(view),
+        "Its animation LOD (setAnimationLod, AppConfig.animation.lod): its level by screen size, how often it's evaluated, and whether it's on screen (off screen its graph only advances)"
+      )
+    );
+  }
   if (view.graph) {
     const graph = view.graph;
     items.push(

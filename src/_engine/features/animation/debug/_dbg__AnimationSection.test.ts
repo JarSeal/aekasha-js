@@ -34,9 +34,12 @@ import { animationSection } from './_dbg__AnimationSection';
 import {
   formatActionEvents,
   formatActionWaits,
+  formatAnimationLod,
   formatAttachments,
   formatCurrentState,
   formatLayerWeight,
+  formatLodRate,
+  formatLodStatus,
   formatNotifies,
   type AnimationLayerView,
   type AnimationView,
@@ -435,4 +438,40 @@ describe('the animated instance window', () => {
       toggle: () => undefined,
     });
   });
+});
+
+// p388 Phase 4
+test("an instance's animation LOD: its level, rate and on screen, or why it has none", () => {
+  expect([1, 2, 3, 4, 11, 12, 21, 22].map(formatLodRate)).toEqual([
+    'every frame',
+    'every 2nd frame',
+    'every 3rd frame',
+    'every 4th frame',
+    'every 11th frame',
+    'every 12th frame',
+    'every 21st frame',
+    'every 22nd frame',
+  ]);
+  const view = {
+    lodKind: 'app',
+    lodLevel: 1,
+    lodLevels: 3,
+    lodRate: 2,
+    lodOnScreen: true,
+    lodSize: 0.18,
+  } as AnimationView;
+  expect(formatAnimationLod(view)).toBe(
+    "level 1 of 3 · every 2nd frame · on screen · size 0.180 (the app's)"
+  );
+  expect(formatLodStatus(view)).toBe('posed every 2nd frame');
+  Object.assign(view, { lodKind: 'own', lodOnScreen: false, lodRate: 4, lodLevel: 2 });
+  expect(formatAnimationLod(view)).toBe(
+    'off screen · every 4th frame · level 2 · size 0.180 (its own)'
+  );
+  expect(formatLodStatus(view)).toBe('advanced off screen every 4th frame');
+  Object.assign(view, { lodKind: 'NONE' });
+  expect(formatAnimationLod(view)).toBe("'NONE': every frame");
+  expect(formatLodStatus(view)).toBe('posed every frame');
+  Object.assign(view, { lodKind: 'none' });
+  expect(formatAnimationLod(view)).toBe('none: every frame');
 });

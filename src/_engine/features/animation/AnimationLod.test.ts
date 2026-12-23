@@ -17,15 +17,36 @@ vi.mock(import('../../kernel/loop/MainLoop'), async (importOriginal) => ({
   getMainLoopFrame: () => state.frame,
 }));
 import { loadConfig } from '../../kernel/config/Config';
-import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../kernel/ecs/ECS';
+import { DEFAULT_ECS_WORLD_ID, deleteECSWorld, ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { LOD_LEVEL_NONE } from '../../utils/LodRules';
 import { CharacterAssetSchema } from '../character/CharacterSchema';
+import { getEventChannel, onEvent } from '../../kernel/events/EventChannel';
 import { LOD_NUMBER, resetAnimationLodConfig, type AnimationLodState } from './AnimationLod';
 import { ANIMATION_LOD_PRESET, getAnimationLodProblem, setAnimationLod } from './AnimationLodApi';
+import {
+  onAnimationNotify,
+  registerClipNotifies,
+  unregisterClipNotifies,
+} from './AnimationNotifies';
+import { playClip } from './AnimationPlayer';
+import { acquireAnimationStats, readAnimationStats, releaseAnimationStats } from './AnimationStats';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from './AnimationSystem';
 import type { AnimationData, AnimationLodDef } from './AnimationTypes';
-import { createGraphTestInstance, graphTestRuntime } from './graph/AnimGraphTestRig';
+import {
+  defineAnimGraph,
+  getAnimState,
+  requestAnimationAction,
+  setAnimationFact,
+  setAnimationGraphAsync,
+} from './graph/AnimGraphApi';
+import { LAYER_VALUE } from './graph/AnimGraphSeam';
+import {
+  createGraphTestInstance,
+  GRAPH_TEST_CLIPS,
+  graphTestRuntime,
+} from './graph/AnimGraphTestRig';
+import { isInertializing } from './graph/Inertialization';
 
 const DEF: AnimationLodDef = {
   levels: [
@@ -263,5 +284,247 @@ describe('setAnimationLod', () => {
     expect(problem({ levels: [{ screenSize: 0, rate: 1 }], hysteresis: 1 })).toContain(
       'hysteresis'
     );
+  });
+});
+
+// --- Section 2: the gate ---
+
+/** Every frame on screen at rate 2 (no camera: level 0, on screen) */
+const HALF_RATE: AnimationLodDef = { levels: [{ screenSize: 0, rate: 2 }] };
+/** Every frame on screen and off it: off screen, the graph's advance alone */
+const OFF_SCREEN_EVERY_FRAME: AnimationLodDef = {
+  levels: [{ screenSize: 0, rate: 1 }],
+  offScreen: { rate: 1 },
+};
+/** A frame's advance, exact in binary: summed advances are the same floats */
+const DT = 1 / 64;
+
+/** The walk blended with the run by `speed`, an `INERTIALIZE` switch into the jump on `go`, and a
+ * wave (an action) from the walk */
+const GATED = defineAnimGraph({
+  facts: {
+    speed: { type: 'NUMBER' },
+    go: { type: 'BOOL' },
+    wave: { type: 'TRIGGER' },
+  },
+  layers: [
+    {
+      name: 'base',
+      entry: 'walk',
+      states: [
+        {
+          name: 'walk',
+          motion: {
+            blend1D: {
+              x: 'speed',
+              points: [
+                { slot: 'walk', at: 0 },
+                { slot: 'run', at: 1 },
+              ],
+            },
+          },
+        },
+        { name: 'jump', motion: { slot: 'jump' } },
+        { name: 'waving', action: 'wave', loop: 'ONCE', motion: { slot: 'wave' } },
+      ],
+      transitions: [
+        { from: 'walk', to: 'jump', when: 'go', duration: 0.5, kind: 'INERTIALIZE' },
+        { from: 'walk', to: 'waving', when: 'wave', duration: 0 },
+        { from: 'waving', to: 'walk', exitPhase: 1, duration: 0 },
+      ],
+    },
+  ],
+});
+
+/** The largest difference between two poses */
+const poseDiff = (a: Float32Array, b: Float32Array) => {
+  let most = 0;
+  for (let i = 0; i < a.length; i++) most = Math.max(most, Math.abs(a[i] - b[i]));
+  return most;
+};
+
+const attachGated = async (id: number) => {
+  expect(await setAnimationGraphAsync(id, GATED, { clips: GRAPH_TEST_CLIPS })).toBe(true);
+  setAnimationFact(id, 'speed', 0.4);
+};
+
+describe("the gate's rates", () => {
+  test("a rate-2 graph's pose on its frames is a full-rate one's at the same time; held between", async () => {
+    state.camera = undefined;
+    const full = createInstance();
+    const half = createInstance();
+    await attachGated(full.id);
+    await attachGated(half.id);
+    setAnimationLod(half.id, HALF_RATE);
+    let evaluated = 0;
+    for (let frame = 0; frame < 24; frame++) {
+      const before = half.instance.pose.slice();
+      animationSystem(world, DT);
+      const lod = lodOf(half.instance);
+      expect(lod.rate).toBe(2);
+      if (lod.numbers[LOD_NUMBER.PENDING] === 0) {
+        evaluated++;
+        expect(poseDiff(half.instance.pose, full.instance.pose)).toBeLessThan(1e-6);
+      } else {
+        expect(half.instance.pose).toEqual(before);
+        expect(lod.numbers[LOD_NUMBER.PENDING]).toBe(DT);
+      }
+    }
+    expect(evaluated).toBe(12);
+  });
+
+  test("a clip player's too, and each instance on its own frames", () => {
+    state.camera = undefined;
+    const full = createInstance();
+    const a = createInstance();
+    const b = createInstance();
+    for (const { id } of [full, a, b]) playClip(id, 'walk', { world });
+    setAnimationLod(a.id, HALF_RATE);
+    setAnimationLod(b.id, HALF_RATE);
+    let both = 0;
+    for (let frame = 0; frame < 16; frame++) {
+      animationSystem(world, DT);
+      const isA = lodOf(a.instance).numbers[LOD_NUMBER.PENDING] === 0;
+      const isB = lodOf(b.instance).numbers[LOD_NUMBER.PENDING] === 0;
+      if (isA) expect(poseDiff(a.instance.pose, full.instance.pose)).toBeLessThan(1e-6);
+      if (isA === isB) both++;
+    }
+    // The phases differ by one: never on the same frame (the first frame resolves both)
+    expect(lodOf(a.instance).phase % 2).not.toBe(lodOf(b.instance).phase % 2);
+    expect(both).toBe(0);
+  });
+
+  test('the figures count the posed, the held and the advanced', () => {
+    state.camera = undefined;
+    const full = createInstance();
+    const half = createInstance();
+    const off = createInstance();
+    for (const { id } of [full, half, off]) playClip(id, 'walk', { world });
+    setAnimationLod(half.id, HALF_RATE);
+    setAnimationLod(off.id, OFF_SCREEN_EVERY_FRAME);
+    animationSystem(world, DT);
+    state.camera = camera;
+    placeAhead(full.root, 5);
+    placeAhead(half.root, 5);
+    placeAhead(off.root, -5);
+    acquireAnimationStats();
+    for (let frame = 0; frame < 4; frame++) animationSystem(world, DT);
+    expect(readAnimationStats()).toMatchObject({ posed: 1.5, held: 0.5, advanced: 1, idle: 0 });
+    releaseAnimationStats();
+  });
+
+  test('notifies are told once over a held span, as at full rate', () => {
+    state.camera = undefined;
+    const full = createInstance();
+    const slow = createInstance();
+    registerClipNotifies({ importId: 'character', name: 'walk' }, [{ name: 'step', time: 0.5 }]);
+    const told: number[] = [];
+    const remove = onAnimationNotify((event) => told.push(event.entityId));
+    for (const { id } of [full, slow]) playClip(id, 'walk', { world });
+    setAnimationLod(slow.id, { levels: [{ screenSize: 0, rate: 4 }] });
+    // 2.8 s at 1/64 s, past the third (2.5 s) by more than the 3 frames a held one is late
+    for (let frame = 0; frame < 180; frame++) animationSystem(world, DT);
+    remove();
+    unregisterClipNotifies({ importId: 'character', name: 'walk' });
+    expect(told.filter((id) => id === full.id)).toHaveLength(3);
+    expect(told.filter((id) => id === slow.id)).toHaveLength(3);
+  });
+});
+
+describe('off screen', () => {
+  /** On screen, then behind the camera */
+  const goOffScreen = (root: THREE.Object3D) => placeAhead(root, -5);
+
+  test("a graph advances without a pose: its AnimStates and actions go on; back on screen it's sampled fresh", async () => {
+    state.camera = camera;
+    const seen = createInstance();
+    const off = createInstance();
+    placeAhead(seen.root, 5);
+    placeAhead(off.root, 5);
+    await attachGated(seen.id);
+    await attachGated(off.id);
+    setAnimationLod(off.id, OFF_SCREEN_EVERY_FRAME);
+    const actions: string[] = [];
+    const remove = onEvent(getEventChannel('animation.action'), (event) => {
+      if (event.entityId === off.id) actions.push(`${event.type} ${event.action}`);
+    });
+    for (let frame = 0; frame < 4; frame++) animationSystem(world, DT);
+    goOffScreen(off.root);
+    animationSystem(world, DT);
+    expect(lodOf(off.instance).isOnScreen).toBe(false);
+    const held = off.instance.pose.slice();
+    // An action, then the INERTIALIZE switch, while it's off screen
+    for (const { id } of [seen, off]) requestAnimationAction(id, 'wave');
+    for (let frame = 0; frame < 80; frame++) animationSystem(world, DT);
+    expect(actions).toEqual(['START wave', 'END wave']);
+    expect(getAnimState(off.id, 'base')).toBe('walk');
+    for (const { id } of [seen, off]) setAnimationFact(id, 'go', true);
+    animationSystem(world, DT);
+    expect(getAnimState(off.id, 'base')).toBe('jump');
+    expect(getAnimState(seen.id, 'base')).toBe('jump');
+    // Not posed, no switch history kept
+    expect(off.instance.pose).toEqual(held);
+    const base = off.instance.graph!.layers[0];
+    expect(base.values[LAYER_VALUE.HISTORY]).toBe(0);
+    expect(base.values[LAYER_VALUE.INERTIALIZE]).toBe(0);
+    // Past the on-screen one's 0.5 s switch: back on screen, the same jump, not a switch's blend
+    for (let frame = 0; frame < 40; frame++) animationSystem(world, DT);
+    placeAhead(off.root, 5);
+    animationSystem(world, DT);
+    expect(lodOf(off.instance).isOnScreen).toBe(true);
+    expect(isInertializing(base.inertia)).toBe(false);
+    expect(poseDiff(off.instance.pose, seen.instance.pose)).toBeLessThan(1e-6);
+    remove();
+  });
+
+  test("a clip player's playbacks advance alone; posed again on screen", () => {
+    state.camera = camera;
+    const seen = createInstance();
+    const off = createInstance();
+    placeAhead(seen.root, 5);
+    placeAhead(off.root, -5);
+    for (const { id } of [seen, off]) playClip(id, 'walk', { world });
+    setAnimationLod(off.id, OFF_SCREEN_EVERY_FRAME);
+    animationSystem(world, DT);
+    const held = off.instance.pose.slice();
+    for (let frame = 0; frame < 20; frame++) animationSystem(world, DT);
+    expect(off.instance.pose).toEqual(held);
+    placeAhead(off.root, 5);
+    animationSystem(world, DT);
+    expect(poseDiff(off.instance.pose, seen.instance.pose)).toBeLessThan(1e-6);
+  });
+});
+
+describe('without a def', () => {
+  test('nothing is held or advanced: every instance posed every frame', () => {
+    state.camera = camera;
+    const behind = createInstance();
+    placeAhead(behind.root, -5);
+    playClip(behind.id, 'walk', { world });
+    acquireAnimationStats();
+    for (let frame = 0; frame < 3; frame++) animationSystem(world, DT);
+    expect(readAnimationStats()).toMatchObject({ posed: 1, held: 0, advanced: 0 });
+    releaseAnimationStats();
+    expect(lodOf(behind.instance).lod).toBeNull();
+  });
+
+  test("the app's def is the default world's alone (not the animation editor's)", () => {
+    loadConfig({ animation: { lod: HALF_RATE } });
+    resetAnimationLodConfig();
+    const other = new ECSWorld({ id: 'animationLodOther', maxEntities: 8 });
+    const { id, instance, root } = createGraphTestInstance(other);
+    const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
+    root.add(mesh);
+    const meshId = other.createEntity();
+    other.addComponent(meshId, ComponentType.OBJECT3D, { value: mesh, _lastVersion: 0 });
+    (instance.meshEntityIds as number[]).push(meshId);
+    animationSystem(other, DT);
+    expect(lodOf(instance).lod).toBeNull();
+    // Its own def applies there
+    setAnimationLod(id, HALF_RATE, other);
+    animationSystem(other, DT);
+    expect(lodOf(instance).lod?.def).toBe(HALF_RATE);
+    deleteECSWorld(other.id);
   });
 });

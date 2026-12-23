@@ -40,12 +40,16 @@ export const ANIMATION_STATS_SOURCE_ID = 'animation';
 const formatCount = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
 
 /**
- * The Overview's text: "12 posed · 3 idle of 15 · 0.21 ms", the steps after it when a simulated
- * instance was posed at them.
+ * The Overview's text: "12 posed · 3 idle of 15 · 0.21 ms", the instances an animation LOD held
+ * and advanced off screen after the posed ones when there were any ("12 posed · 30 held · 8
+ * advanced · …"), the steps at the end when a simulated instance was posed at them.
  * @internal
  */
 export const formatAnimationStats = (stats: Readonly<AnimationStats>) => {
-  let text = `${formatCount(stats.posed)} posed · ${formatCount(stats.idle)} idle of ${formatCount(stats.instances)} · ${stats.frameMs.toFixed(2)} ms`;
+  let text = `${formatCount(stats.posed)} posed`;
+  if (stats.held > 0) text += ` · ${formatCount(stats.held)} held`;
+  if (stats.advanced > 0) text += ` · ${formatCount(stats.advanced)} advanced`;
+  text += ` · ${formatCount(stats.idle)} idle of ${formatCount(stats.instances)} · ${stats.frameMs.toFixed(2)} ms`;
   if (stats.steps > 0) {
     text += ` · ${formatCount(stats.steps)} steps ${stats.stepMs.toFixed(2)} ms`;
   }

@@ -2,20 +2,26 @@
 // level (`utils/LodRules.ts`' selection and hysteresis, so no `lod()`) and whether it's on screen,
 // from the main camera, each frame before it's evaluated. In the evaluator's lazy chunk.
 // - The def in force: the instance's (`setAnimationLod`), `'NONE'`, or the app's
-//   (`AppConfig.animation.lod`), resolved at its first evaluation and when `setAnimationLod`
-//   changes it, each def object once (`WeakMap`).
+//   (`AppConfig.animation.lod`, in the default world only: another world's instances, the
+//   animation editor's preview, aren't seen by the main camera), resolved at its first evaluation
+//   and when `setAnimationLod` changes it, each def object once (`WeakMap`).
 // - Its bounding sphere: its skinned meshes' spawn spheres, which are in the meshes' space (they
 //   all sit at the presentation's transform in the root), merged once at the resolve and placed
 //   each frame by the first one's world matrix (`skinFrame`).
 // - On screen: the sphere in the main camera's frustum this frame, or one of its skinned meshes
 //   drawn last frame in any pass (a shadow's): an `onBeforeRender` stamp of the main loop's frame,
 //   put on its meshes only once a def applies, so an app that doesn't opt in pays nothing.
+// - The gate (D9, D10; `gateAnimationLod`): at rate N an instance is evaluated on the frames
+//   where the world's animation frame + its phase is a multiple of N, so each frame does about
+//   1/N of their work; the frames between hold its pose (the evaluator sums their advance into
+//   `PENDING`). On screen it's posed at its level's rate; off screen its graph only advances
+//   (its clip player's playbacks) at the off-screen rate.
 // Nothing allocates a frame: the numbers are a `Float64Array` on the state, the level and the
 // phase integers, the camera's terms and frustum this module's, made once per evaluation.
 import * as THREE from 'three/webgpu';
 import { getConfig } from '../../kernel/config/Config';
 import { getMainCamera } from '../../kernel/camera/Camera';
-import type { ECSWorld } from '../../kernel/ecs/ECS';
+import { DEFAULT_ECS_WORLD_ID, type ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { getMainLoopFrame } from '../../kernel/loop/MainLoop';
 import { lwarn } from '../../utils/Logger';
@@ -40,7 +46,8 @@ export type ResolvedAnimationLod = {
 
 /**
  * `AnimationLodState.numbers`' slots: the screen size, the main loop's frame a skinned mesh was
- * last drawn in (any pass), and the bounding sphere in the skinned meshes' space.
+ * last drawn in (any pass), the bounding sphere in the skinned meshes' space, and the advance the
+ * frames its rate held summed (seconds), added to its next evaluation's.
  * @internal
  */
 export const LOD_NUMBER = {
@@ -50,7 +57,15 @@ export const LOD_NUMBER = {
   CENTER_Y: 3,
   CENTER_Z: 4,
   RADIUS: 5,
+  PENDING: 6,
 } as const;
+
+/**
+ * What the gate (`gateAnimationLod`) lets an instance do this frame: be evaluated, be held (its
+ * pose kept, its advance summed), or advance without a pose (off screen).
+ * @internal
+ */
+export const LOD_GATE = { EVALUATE: 0, HOLD: 1, ADVANCE: 2 } as const;
 
 /**
  * An instance's animation LOD (`AnimationData.lod`).
@@ -65,6 +80,8 @@ export type AnimationLodState = {
   level: number;
   /** On screen at the last measure. */
   isOnScreen: boolean;
+  /** The rate it was gated at last (1 without a def). */
+  rate: number;
   /** Its own offset into the rates' frames, so instances at one rate share its frames' work. */
   readonly phase: number;
   /** {@link LOD_NUMBER}'s slots. */
@@ -176,13 +193,14 @@ const stampMeshes = (meshes: readonly THREE.SkinnedMesh[], numbers: Float64Array
 
 /** A new instance's state, its def resolved */
 const createState = (): AnimationLodState => {
-  const numbers = new Float64Array(6);
+  const numbers = new Float64Array(7);
   numbers[LOD_NUMBER.DRAWN_FRAME] = -Infinity;
   return {
     source: undefined,
     lod: null,
     level: LOD_LEVEL_NONE,
     isOnScreen: true,
+    rate: 1,
     phase: nextPhase++,
     numbers,
   };
@@ -196,8 +214,10 @@ const resolveInstanceLod = (data: AnimationData, world: ECSWorld) => {
   state.source = source;
   state.level = LOD_LEVEL_NONE;
   state.isOnScreen = true;
+  state.rate = 1;
   state.numbers[LOD_NUMBER.SCREEN_SIZE] = Infinity;
-  const def = source === 'NONE' ? null : source ?? getAppDef();
+  const def =
+    source === 'NONE' ? null : source ?? (world.id === DEFAULT_ECS_WORLD_ID ? getAppDef() : null);
   state.lod = null;
   if (!def) return state;
   const meshes = getSkinnedMeshes(data, world);
@@ -300,4 +320,20 @@ export const updateAnimationLod = (data: AnimationData, world: ECSWorld) => {
   const { lod } = state;
   if (lod) measureInstance(data, state, lod);
   return state;
+};
+
+/**
+ * The gate (D9, D10): what an instance does this frame by its state (`updateAnimationLod`'s) and
+ * the world's animation frame. Without a def, `EVALUATE`; with one, at its rate (its level's on
+ * screen, the off-screen rate off it), `EVALUATE` or `ADVANCE` (off screen) on its frames, `HOLD`
+ * between.
+ * @internal
+ */
+export const gateAnimationLod = (state: AnimationLodState, frame: number) => {
+  const { lod } = state;
+  if (!lod) return LOD_GATE.EVALUATE;
+  const rate = state.isOnScreen ? lod.rates[state.level] : lod.offScreenRate;
+  state.rate = rate;
+  if ((frame + state.phase) % rate !== 0) return LOD_GATE.HOLD;
+  return state.isOnScreen ? LOD_GATE.EVALUATE : LOD_GATE.ADVANCE;
 };

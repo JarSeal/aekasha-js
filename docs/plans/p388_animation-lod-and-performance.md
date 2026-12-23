@@ -964,6 +964,62 @@ As built (section 1, 2026-12-23):
 - **Checks:** `yarn test`, `yarn sbp`, `yarn verify:scenes --only animationShowcase` (unchanged:
   opt-in). Stop.
 
+As built (section 2, 2026-12-23):
+
+- **The stagger:** `AnimationClock.frame`, counted by `animationSystem` per world (a module counter
+  would count twice a frame with two worlds). An instance is evaluated where `frame + phase` is a
+  multiple of its rate (`gateAnimationLod`, `AnimationLod.ts`: `EVALUATE`, `HOLD` or `ADVANCE`),
+  its rate kept as `AnimationLodState.rate`. A change of rate takes effect at once (a faster one
+  may evaluate on the next frame; a slower one waits up to N-1).
+- **Held** (`holdInstance`, `AnimationEvaluate.ts`): nothing written, the frame's `stepDelta`
+  summed into `LOD_NUMBER.PENDING`, world-space pieces posed again when the root moved; the next
+  evaluation adds the pending advance (`takePendingAdvance`). Not gated while the player is
+  paused (the debugger's step and a dirty pose go through), and the pending advance then waits.
+  A clip player's idle instance (nothing playing, not dirty) counts as idle, not held.
+- **Off screen** (D10 as amended: on the off-screen rate's frames):
+  - A graph: the seam's `evaluate` takes `isAdvanceOnly` and returns an `ANIM_EVALUATED`
+    (`HIDDEN`, `POSED`, `ADVANCED`; it returned a boolean). It runs the Facts, triggers, timers,
+    values, each layer's weight and advance (notifies, events) and rows, the drift's yaw and the
+    travel (rows read `yawDrift` and the distance), and the actions; after each layer's rows
+    `clearSwitches` (so a row's `INERTIALIZE` or `FROZEN` switch there doesn't start from a stale
+    pose); no sampling, tilt, height, combine or modifiers. `AnimGraphInstance.wasAdvanced` makes
+    the first pose back reset the modifiers' state (a `FOOT_LOCK`'s holds are world positions)
+    and put the tilt and height at once, as a settle does.
+  - A clip player's instance: its playbacks advance (events, notifies), no pose, and it's left
+    `dirty`, so it's posed when next on screen even if nothing plays then.
+- **The app's def only in the default world** (found here): the animation editor's preview runs
+  the same evaluator in a world of its own, where the main camera (the suspended scene's) would
+  have gated it. An instance's own def applies in any world, measured against the main camera.
+- **`AnimationStats`:** `ANIMATION_COUNT.HELD` and `ADVANCED`, `held` and `advanced` a frame; the
+  profiler's Overview row "12 posed · 30 held · 8 advanced · 0 idle of 50 · 0.21 ms" (each only
+  when above 0).
+- **The debugger:** the Animation section's Status ("posed every 2nd frame", "advanced off
+  screen every 4th frame") and a LOD row ("level 1 of 3 · every 2nd frame · on screen · size
+  0.180 (the app's)", "'NONE': every frame", "none: every frame"), read into the section's view
+  for a frozen window; the Animation tab's row "LOD 1, 1/2 · " or "off screen, 1/4 · ".
+- **Tests** (`AnimationLod.test.ts`, at a 1/64 s frame so summed advances are the same floats):
+  a rate-2 graph's pose on its frames equal to a full-rate one's (within 1e-6; 12 of 24 frames),
+  held between, its pending advance; a clip player's too, two instances at rate 2 never on the
+  same frame; the figures (posed 1.5, held 0.5, advanced 1 of three instances); notifies told
+  three times over 2.8 s at rate 4 as at full rate; off screen a graph's action (`START`, `END`)
+  and its rows going on, its pose held, no switch history, and after a 0.5 s `INERTIALIZE`
+  switch made off screen, its first pose back equal to the on-screen instance's (a mutation check
+  without `clearSwitches` fails it); a clip player off screen posed again on screen; nothing held
+  or advanced without a def; the app's def not in another world, an instance's own there. The
+  debug texts in `_dbg__AnimationSection.test.ts` and `_dbg__AnimationTab.test.ts`.
+- **Checks:**
+  - `yarn test`: 7,944 passed. Lint, `tsc` (both) and the docs ratchet are clean.
+  - `yarn sbp`: 64 budgets within; animation's first download 1.2 kB, unchanged. Against the
+    committed baseline `AnimationEvaluate.js` is +2.1 kB gzip (Phases 2-3's 0.6, this phase's
+    LOD code the rest), `AnimationSpawn.js` +0.2 (Phase 3's), and `AnimationLodApi.js` a new
+    0.6 kB chunk: the evaluator's chunk and the scene spawn share `getAnimationLodProblem` with
+    the entry's `setAnimationLod`, so the first animated spawn loads one small file more.
+  - `yarn verify:scenes --only animationShowcase` (opt-in: nothing changes): 68 of 70 passed. The
+    failures are the worker targets': `player workerMsg` at Phases 2-3's identical figure (mean
+    0.647, 1.07 %, which `main` fails too), and `horse workerSab` (0.50 %), whose configuration
+    passed whole on a rerun (14 of 14), the flake Phase 3 saw on `tentacle workerMsg`.
+  - The logs: `.cache/runs/p388-p4s2-*.log`.
+
 **Section 3: the view mode, the look and the figures.**
 
 - The bench's `?animBenchView=true`: a camera dolly through the `crowd` spread on the test

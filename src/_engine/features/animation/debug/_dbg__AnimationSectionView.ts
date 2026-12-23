@@ -2,6 +2,7 @@
 // window's update (`updateAnimationView`) into arrays made at the build, so a frozen window keeps
 // the last read and a refresh reads no live data. The rows format it (`formatX`) on the grid's
 // refresh. No DOM: the section (`_dbg__AnimationSection.ts`) and its tests read it.
+import { LOD_NUMBER } from '../AnimationLod';
 import { PLAYBACK } from '../AnimationPlayer';
 import type { AnimationData } from '../AnimationTypes';
 import {
@@ -73,6 +74,15 @@ export type AnimationView = {
   timeScale: number;
   /** The graph skipped hidden (it settles when shown) */
   isHidden: boolean;
+  /** Its animation LOD: whose def (`own`: `setAnimationLod`'s; `app`: the app's;
+   * `NONE`; `none`: no def, or nothing to measure), its level of how many, its rate, on screen and
+   * its screen size */
+  lodKind: 'own' | 'app' | 'NONE' | 'none';
+  lodLevel: number;
+  lodLevels: number;
+  lodRate: number;
+  lodOnScreen: boolean;
+  lodSize: number;
   /** The graph's Facts, Vars and built-ins */
   readonly values: Float64Array;
   readonly layers: AnimationLayerView[];
@@ -133,6 +143,12 @@ export const createAnimationView = (data: AnimationData): AnimationView => {
     paused: false,
     timeScale: 1,
     isHidden: false,
+    lodKind: 'none',
+    lodLevel: 0,
+    lodLevels: 0,
+    lodRate: 1,
+    lodOnScreen: true,
+    lodSize: Infinity,
     values: new Float64Array(graph?.values.length ?? 0),
     layers: graph ? graph.layers.map(createLayerView) : [],
     modifierValues: new Float64Array((graph?.modifiers.length ?? 0) * MODIFIER_VALUE_COUNT),
@@ -193,6 +209,24 @@ const readLayer = (
 const growTo = (array: Float64Array, length: number) =>
   array.length >= length ? array : new Float64Array(Math.max(length, array.length * 2));
 
+/** The instance's animation LOD into the view */
+const readLod = (view: AnimationView, data: AnimationData) => {
+  const state = data.lod;
+  const lod = state?.lod;
+  view.lodKind = !lod
+    ? data.lodSource === 'NONE'
+      ? 'NONE'
+      : 'none'
+    : lod.def === data.lodSource
+      ? 'own'
+      : 'app';
+  view.lodLevel = state ? state.level : 0;
+  view.lodLevels = lod ? lod.rates.length : 0;
+  view.lodRate = state ? state.rate : 1;
+  view.lodOnScreen = state ? state.isOnScreen : true;
+  view.lodSize = state ? state.numbers[LOD_NUMBER.SCREEN_SIZE] : Infinity;
+};
+
 /**
  * Reads the instance into the view (the window's update while it isn't frozen). Allocates only
  * when the clip player plays more clips than ever before.
@@ -202,6 +236,7 @@ export const updateAnimationView = (view: AnimationView) => {
   const { data, graph } = view;
   view.paused = data.player.paused;
   view.timeScale = data.player.timeScale;
+  readLod(view, data);
   if (graph) {
     view.isHidden = graph.needsSettle;
     view.values.set(graph.values);
@@ -228,6 +263,42 @@ export const updateAnimationView = (view: AnimationView) => {
 };
 
 // --- The rows' texts ---
+
+/**
+ * How often a rate evaluates: "every frame", "every 2nd frame", "every 4th frame".
+ * @internal
+ */
+export const formatLodRate = (rate: number) => {
+  if (rate === 1) return 'every frame';
+  const tens = rate % 100;
+  const suffix = tens >= 11 && tens <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][rate % 10] ?? 'th';
+  return `every ${rate}${suffix} frame`;
+};
+
+/**
+ * The status of an instance that isn't paused nor hidden: "posed every frame", "posed every 2nd
+ * frame", "advanced off screen every 4th frame".
+ * @internal
+ */
+export const formatLodStatus = (view: AnimationView) =>
+  view.lodKind === 'own' || view.lodKind === 'app'
+    ? `${view.lodOnScreen ? 'posed' : 'advanced off screen'} ${formatLodRate(view.lodRate)}`
+    : 'posed every frame';
+
+/**
+ * Its animation LOD: "level 1 of 3 · every 2nd frame · on screen · size 0.18 (the app's)", "off
+ * screen · every 4th frame · size 0.05 (its own)", or why there's none.
+ * @internal
+ */
+export const formatAnimationLod = (view: AnimationView) => {
+  if (view.lodKind === 'NONE') return "'NONE': every frame";
+  if (view.lodKind === 'none') return 'none: every frame';
+  const where = view.lodOnScreen
+    ? `level ${view.lodLevel} of ${view.lodLevels} · ${formatLodRate(view.lodRate)} · on screen`
+    : `off screen · ${formatLodRate(view.lodRate)} · level ${view.lodLevel}`;
+  const size = Number.isFinite(view.lodSize) ? ` · size ${view.lodSize.toFixed(3)}` : '';
+  return `${where}${size} (${view.lodKind === 'own' ? 'its own' : "the app's"})`;
+};
 
 /** An AnimState's name, a Phrase's part after it ("walk · stop:1") */
 export const formatStateName = (layer: CompiledAnimLayer, state: number) => {

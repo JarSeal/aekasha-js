@@ -18,6 +18,9 @@
 //    its start, end or cut, p386 U19); the triggers clear, read or not.
 // 5. The layers go over the base by their masks and weights (`PoseLayers.ts`).
 // 6. The pose modifiers run on the result (`PoseModifiers.ts`, p385 L12).
+// Off screen under an animation LOD (`isAdvanceOnly`, p388 D10) it runs 1-4 without sampling:
+// each layer's switches dropped after its rows (no pose to switch from), no combine, no
+// modifiers; the first pose back starts its modifiers, tilt and height afresh (`wasAdvanced`).
 // A distance-matched AnimState's phase comes from the root's path (`DistanceMatch.ts`, p385 L19),
 // and a phase-matched one's from its value (`PhaseMatch.ts`, p385 L30), in its layer's advance.
 // The drift's tilt and height (`RootTilt.ts`, `RootHeight.ts`, p385 L26, L35) follow the base
@@ -87,6 +90,7 @@ import {
 import {
   ANIM_MODIFIER,
   ACTIVE_STATES,
+  ANIM_EVALUATED,
   DISTANCE_MATCH_COUNT,
   DRIFT,
   DRIFT_COUNT,
@@ -311,6 +315,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     visualScale: data.presentation ? data.presentation.values[PRESENTATION.SCALE] : 1,
     mount,
     needsSettle: true,
+    wasAdvanced: false,
     drift: new Float64Array(DRIFT_COUNT),
     travel: new Float64Array(TRAVEL_COUNT),
   };
@@ -926,12 +931,13 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
   data,
   entityId,
   isListening,
-  isNotifying
+  isNotifying,
+  isAdvanceOnly
 ) => {
   const instance = data.graph!;
   if (!isShown(data.root)) {
     instance.needsSettle = true;
-    return false;
+    return ANIM_EVALUATED.HIDDEN;
   }
   const { player } = data;
   const dt = player.paused && !(player.stepSeconds > 0) ? 0 : stepDelta[0];
@@ -959,6 +965,14 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
   instance.needsSettle = false;
   if (isSettling && graph.usesDrift) resetDrift(data, instance);
   if (isSettling) resetPoseModifiers(instance);
+  // Posed again after an animation LOD's off-screen advance (p388 D10): what follows the pose
+  // starts afresh, as at a settle (its modifiers' holds, the tilt and the height at once)
+  if (instance.wasAdvanced && !isAdvanceOnly) {
+    instance.wasAdvanced = false;
+    resetPoseModifiers(instance);
+    instance.drift[DRIFT.TILT_RATE] = Infinity;
+    instance.drift[DRIFT.HAS_HEIGHT] = 0;
+  }
   if (graph.usesDistance) {
     if (isSettling) resetTravel(instance);
     updateTravel(data, instance);
@@ -975,6 +989,11 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
       updateDrift(data, instance, isAdvanced ? phasesBefore : layer.activePhases);
     }
     runRows(instance, layer, isSettling ? SETTLE_ROWS : 1, isSettling);
+    if (isAdvanceOnly) {
+      // Off screen (p388 D10): no pose, so no switch from one; the first pose back is as sampled
+      if (layer.values[LAYER_VALUE.HISTORY] > 0) clearSwitches(layer);
+      continue;
+    }
     if (l === 0 || getLayerWeight(layer) > 0) {
       sampleLayer(data, instance, layer, l === 0);
       finishLayerPose(layer, isSettling);
@@ -989,6 +1008,10 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
   }
   resolveActionRequests(instance);
   for (let i = 0; i < triggerSlots.length; i++) values[triggerSlots[i]] = 0;
+  if (isAdvanceOnly) {
+    instance.wasAdvanced = true;
+    return ANIM_EVALUATED.ADVANCED;
+  }
 
   const { parents } = data.rig;
   for (let l = 1; l < layers.length; l++) {
@@ -1016,7 +1039,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
     );
   }
   if (instance.modifierMesh) applyPoseModifiers(data, instance);
-  return true;
+  return ANIM_EVALUATED.POSED;
 };
 
 // --- Clip sets ---
