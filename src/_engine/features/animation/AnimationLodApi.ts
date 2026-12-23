@@ -5,14 +5,37 @@
 import { getECSWorld, type ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import { lwarn } from '../../utils/Logger';
-import type { AnimationLodDef } from './AnimationTypes';
+import type { AnimationLodDef, AnimationLodDropEntry } from './AnimationTypes';
 
 /** Whether a value is a whole number, 1 or more */
 const isRate = (rate: unknown) => typeof rate === 'number' && Number.isInteger(rate) && rate >= 1;
 
+/** What's wrong with a level's `drop`, null for nothing (its roles are checked at the resolve) */
+const getDropProblem = (drop: unknown): string | null => {
+  if (!Array.isArray(drop)) return "isn't a list";
+  for (let i = 0; i < drop.length; i++) {
+    const entry = drop[i] as Partial<AnimationLodDropEntry> | null;
+    if (typeof entry !== 'object' || entry === null) return `entry ${i} isn't an object`;
+    const { role, bone, children, weight } = entry;
+    const isRole = typeof role === 'string' && role.length > 0;
+    const isBone = typeof bone === 'string' && bone.length > 0;
+    if (isRole === isBone || (role !== undefined && !isRole) || (bone !== undefined && !isBone)) {
+      return `entry ${i} doesn't name one role or bone`;
+    }
+    if (children !== undefined && typeof children !== 'boolean') {
+      return `entry ${i}'s children isn't a boolean`;
+    }
+    if (weight !== undefined && !(typeof weight === 'number' && weight >= 0 && weight <= 1)) {
+      return `entry ${i}'s weight isn't in [0, 1]`;
+    }
+  }
+  return null;
+};
+
 /**
  * What's wrong with an animation LOD def, null for nothing: levels, each a finite `screenSize` 0
- * or more, strictly descending, and a whole-number `rate`, 1 or more; `offScreen.rate` the same;
+ * or more, strictly descending, a whole-number `rate`, 1 or more, and a `drop` of entries each
+ * naming one role or bone (a `children` boolean, a `weight` in [0, 1]); `offScreen.rate` the same;
  * `hysteresis` in [0, 1).
  * @internal
  */
@@ -29,6 +52,8 @@ export const getAnimationLodProblem = (def: AnimationLodDef): string | null => {
       return `level ${i}'s screenSize isn't below level ${i - 1}'s`;
     }
     if (!isRate(rate)) return `level ${i}'s rate isn't a whole number, 1 or more`;
+    const dropProblem = level.drop === undefined ? null : getDropProblem(level.drop);
+    if (dropProblem) return `level ${i}'s drop ${dropProblem}`;
   }
   if (offScreen !== undefined && !isRate(offScreen?.rate)) {
     return "offScreen's rate isn't a whole number, 1 or more";
@@ -44,11 +69,37 @@ export const getAnimationLodProblem = (def: AnimationLodDef): string | null => {
 // UAL mannequins within 60 m, a third-person view at 50°): every 2nd frame down to 0.08 rather
 // than 0.12 cost 1.5 evaluations a frame more (0.755 against 0.795 ms, within the page bench's
 // noise), and every 4th frame then starts about 37 m out there, a human under about 55 px of 1080.
-// A human's sphere is about 1.4 m round with the bounds' margin.
+// A human's sphere is about 1.4 m round with the bounds' margin. p388 D11: from 10 m the fingers,
+// the twist bones and the face hold their last pose.
+const PRESET_DROP: readonly AnimationLodDropEntry[] = [
+  { role: 'LEFT_THUMB_1' },
+  { role: 'LEFT_INDEX_1' },
+  { role: 'LEFT_MIDDLE_1' },
+  { role: 'LEFT_RING_1' },
+  { role: 'LEFT_PINKY_1' },
+  { role: 'RIGHT_THUMB_1' },
+  { role: 'RIGHT_INDEX_1' },
+  { role: 'RIGHT_MIDDLE_1' },
+  { role: 'RIGHT_RING_1' },
+  { role: 'RIGHT_PINKY_1' },
+  { role: 'LEFT_UPPER_ARM_TWIST', children: false },
+  { role: 'LEFT_LOWER_ARM_TWIST', children: false },
+  { role: 'LEFT_UPPER_LEG_TWIST', children: false },
+  { role: 'LEFT_LOWER_LEG_TWIST', children: false },
+  { role: 'RIGHT_UPPER_ARM_TWIST', children: false },
+  { role: 'RIGHT_LOWER_ARM_TWIST', children: false },
+  { role: 'RIGHT_UPPER_LEG_TWIST', children: false },
+  { role: 'RIGHT_LOWER_LEG_TWIST', children: false },
+  { role: 'HEAD' },
+  { role: 'HEAD', children: false, weight: 0 },
+];
+
 /**
  * The engine's animation LOD: every frame from a screen size of 0.25 (a human about 10 m away at
  * a 60° field of view), every 2nd frame down to 0.08 (about 30 m), every 4th further away, and
- * every 4th off screen (the graph's advance alone).
+ * every 4th off screen (the graph's advance alone). Below 0.25 a graph's instance also stops
+ * posing the fingers, the twist bones and the head's children (its face): they hold their last
+ * pose.
  * @example
  * ```ts
  * import type { AppConfig } from 'aekasha';
@@ -60,8 +111,8 @@ export const getAnimationLodProblem = (def: AnimationLodDef): string | null => {
 export const ANIMATION_LOD_PRESET: AnimationLodDef = {
   levels: [
     { screenSize: 0.25, rate: 1 },
-    { screenSize: 0.08, rate: 2 },
-    { screenSize: 0, rate: 4 },
+    { screenSize: 0.08, rate: 2, drop: PRESET_DROP },
+    { screenSize: 0, rate: 4, drop: PRESET_DROP },
   ],
   offScreen: { rate: 4 },
   hysteresis: 0.1,

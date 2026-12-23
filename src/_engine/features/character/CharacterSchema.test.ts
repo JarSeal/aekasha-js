@@ -311,6 +311,27 @@ describe("a character asset's animation LOD", () => {
     expect(isValid('NONE')).toBe(true);
   });
 
+  it("takes a level's drop in a Bone mask's syntax", () => {
+    const drop = (entries: unknown[]) =>
+      isValid({ levels: [{ screenSize: 0, rate: 1, drop: entries }] });
+    expect(drop([])).toBe(true);
+    expect(
+      drop([
+        { role: 'LEFT_INDEX_1' },
+        { role: 'LEFT_UPPER_ARM_TWIST', children: false },
+        { bone: 'jaw', weight: 1 },
+        { role: 'HEAD', children: false, weight: 0 },
+      ])
+    ).toBe(true);
+    expect(getIssues(withLod({ levels: [{ screenSize: 0, rate: 1, drop: [{}] }] }))).toEqual([
+      'animation.lod.levels.0.drop.0: Give the bone by role or by bone, one.',
+    ]);
+    expect(drop([{ role: 'HEAD', bone: 'head' }])).toBe(false);
+    expect(drop([{ role: 'HEAD', weight: 2 }])).toBe(false);
+    expect(drop([{ role: 'HEAD', children: 'yes' }])).toBe(false);
+    expect(drop([{ role: 'HEAD', keep: true }])).toBe(false);
+  });
+
   it("refuses what setAnimationLod refuses, and keys it doesn't know", () => {
     expect(getIssues(withLod({ levels: [] }))).toEqual([
       'animation.lod.levels: Too small: expected array to have >=1 items',
@@ -330,7 +351,6 @@ describe("a character asset's animation LOD", () => {
     expect(isValid({ levels: [{ screenSize: -0.1, rate: 1 }] })).toBe(false);
     expect(isValid({ levels: [{ screenSize: 0, rate: 1 }], offScreen: { rate: 0 } })).toBe(false);
     expect(isValid({ levels: [{ screenSize: 0, rate: 1 }], hysteresis: 1 })).toBe(false);
-    expect(isValid({ levels: [{ screenSize: 0, rate: 1, drop: [] }] })).toBe(false);
     expect(isValid('FULL')).toBe(false);
   });
 });

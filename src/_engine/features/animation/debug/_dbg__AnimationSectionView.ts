@@ -75,14 +75,16 @@ export type AnimationView = {
   /** The graph skipped hidden (it settles when shown) */
   isHidden: boolean;
   /** Its animation LOD: whose def (`own`: `setAnimationLod`'s; `app`: the app's;
-   * `NONE`; `none`: no def, or nothing to measure), its level of how many, its rate, on screen and
-   * its screen size */
+   * `NONE`; `none`: no def, or nothing to measure), its level of how many, its rate, on screen,
+   * its screen size and the bones its level's drop holds (a graph's base list against its full
+   * one) */
   lodKind: 'own' | 'app' | 'NONE' | 'none';
   lodLevel: number;
   lodLevels: number;
   lodRate: number;
   lodOnScreen: boolean;
   lodSize: number;
+  lodHeld: number;
   /** The graph's Facts, Vars and built-ins */
   readonly values: Float64Array;
   readonly layers: AnimationLayerView[];
@@ -149,6 +151,7 @@ export const createAnimationView = (data: AnimationData): AnimationView => {
     lodRate: 1,
     lodOnScreen: true,
     lodSize: Infinity,
+    lodHeld: 0,
     values: new Float64Array(graph?.values.length ?? 0),
     layers: graph ? graph.layers.map(createLayerView) : [],
     modifierValues: new Float64Array((graph?.modifiers.length ?? 0) * MODIFIER_VALUE_COUNT),
@@ -225,6 +228,9 @@ const readLod = (view: AnimationView, data: AnimationData) => {
   view.lodRate = state ? state.rate : 1;
   view.lodOnScreen = state ? state.isOnScreen : true;
   view.lodSize = state ? state.numbers[LOD_NUMBER.SCREEN_SIZE] : Infinity;
+  const full = data.graph?.fullBones[0];
+  const bones = data.graph?.layers[0].bones;
+  view.lodHeld = full && bones ? full.indices.length - bones.indices.length : 0;
 };
 
 /**
@@ -286,8 +292,8 @@ export const formatLodStatus = (view: AnimationView) =>
     : 'posed every frame';
 
 /**
- * Its animation LOD: "level 1 of 3 · every 2nd frame · on screen · size 0.18 (the app's)", "off
- * screen · every 4th frame · size 0.05 (its own)", or why there's none.
+ * Its animation LOD: "level 1 of 3 · every 2nd frame · on screen · size 0.18 · 30 bones held (the
+ * app's)", "off screen · every 4th frame · size 0.05 (its own)", or why there's none.
  * @internal
  */
 export const formatAnimationLod = (view: AnimationView) => {
@@ -297,7 +303,9 @@ export const formatAnimationLod = (view: AnimationView) => {
     ? `level ${view.lodLevel} of ${view.lodLevels} · ${formatLodRate(view.lodRate)} · on screen`
     : `off screen · ${formatLodRate(view.lodRate)} · level ${view.lodLevel}`;
   const size = Number.isFinite(view.lodSize) ? ` · size ${view.lodSize.toFixed(3)}` : '';
-  return `${where}${size} (${view.lodKind === 'own' ? 'its own' : "the app's"})`;
+  const held =
+    view.lodHeld > 0 ? ` · ${view.lodHeld} bone${view.lodHeld === 1 ? '' : 's'} held` : '';
+  return `${where}${size}${held} (${view.lodKind === 'own' ? 'its own' : "the app's"})`;
 };
 
 /** An AnimState's name, a Phrase's part after it ("walk · stop:1") */

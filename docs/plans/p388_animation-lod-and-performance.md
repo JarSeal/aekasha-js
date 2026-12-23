@@ -1153,6 +1153,117 @@ As built (section 3, 2026-12-23; the M2):
 - **Checks:** `yarn test`, the bench (`crowd`, `mpfb` and `ual`), `yarn sbp`,
   `yarn verify:scenes --only animationShowcase`. Stop.
 
+As built (section 1, 2026-12-23; the M2):
+
+- **The def:** `AnimationLodLevel.drop?: readonly AnimationLodDropEntry[]` (public, on the entry).
+  An entry is a Bone mask entry with `weight` optional: over 0, the default 1, drops; 0 keeps
+  what an earlier entry dropped. That's how the face is written: `[{ role: 'HEAD' }, { role:
+  'HEAD', children: false, weight: 0 }]`. `getAnimationLodProblem` checks each entry's shape. The
+  schema (`CharacterSchema.ts`) takes `role` as a string, since character's schema can't take
+  animation's role list. A name that isn't a role is warned at the resolve, and
+  `AnimationSceneSpawn.ts` casts the asset's def.
+- **The preset:** levels 1 and 2 share one `drop`: the ten fingers' first bones with their
+  children, the eight twist roles without children, and the head's children.
+- **The resolve:** `AnimationLod.ts`' `ResolvedAnimationLod.drops` holds each level's drop as a
+  mask, one object per `drop` array, with `hasDrops`. `BoneLists.ts` resolves them on the
+  instance's roles when a def with drops first applies (`createLodBones`, cached per rig, role map
+  and drop).
+  - A role the role map lacks drops nothing and isn't warned, so the preset serves UAL, which has
+    no twist roles. A name that isn't a role, or a bone the rig lacks, is warned once.
+  - Kept whatever the drop says: every bone of a pose modifier's chain (a modifier writes the pose
+    in place, so a held bone would take its turn again each frame), and every ancestor of a bone a
+    `MESH` layer still poses.
+  - `AnimGraphInstance` gained `fullBones` (the lists without a drop), `lodBones` (per level;
+    levels sharing a drop share the lists; a list the drop leaves whole is kept as it is),
+    `lodBonesFor` and `needsFullBones`.
+- **The swap:** `updateLodBones`, at the start of each posing `evaluate` (not an off-screen
+  advance), puts the level's lists on the layers.
+  - **Every bone is posed once** (`needsFullBones`) at a settle, at the first pose after an
+    off-screen advance and after a clip set's swap. So a dropped bone holds a pose of now: never
+    the rest pose for an instance spawned far away, never one from before it went off screen.
+  - `updateBoneLists` (the attach, the swap) first puts the full lists back, so its "taken in"
+    history fill doesn't see a LOD-dropped bone as new. It then makes `fullBones` again and drops
+    `lodBones`.
+  - **No history copy for a bone taken back:** a layer's `previous` and `beforePrevious` are
+    copied whole each frame, so they already hold its held pose, and a `FROZEN` switch copies
+    `previous` whole. A copy written first was removed as redundant.
+  - A clip player's instance ignores `drop`: it has no lists.
+- **The debugger:** the Animation section's LOD row adds "· 30 bones held" (the base list against
+  its full one).
+- **The lists on the toolkit graph at levels 1-2** (bones; whole → dropped):
+
+  | Layer | UAL (65) | MPFB (164) |
+  | --- | ---: | ---: |
+  | `base`, `impact` | 53 → 23 | 75 → 45, 63 → 33 |
+  | `upper`, `aim` | 45 → 15 | 63 → 33 |
+  | `upperOneHand`, `gesture` | 26 → 11 | 37 → 22 |
+  | `breath`, `hit` | 7 → 7 | 11 → 11 |
+
+  The 30 bones are the fingers on both models. MPFB's twist bones stay: its leg twists are in the
+  foot modifiers' chains and its arm twists are ancestors of the `MESH` upper layers' arms. Its
+  face is in no list already (Phase 2: no clip tracks it). So the preset's twist and face drops
+  serve other rigs.
+- **Tests:** `graph/BoneListsLod.test.ts` (11):
+  - a dropped bone holds its pose while the whole twin's goes back to rest, its world matrix its
+    parent's × its held local one, and the other bones the twin's exactly;
+  - back at level 0, the pose equals the twin's from the first frame;
+  - full detail when new far away, at a settle, at the first pose after an off-screen advance and
+    after a clip set's swap;
+  - a stride warp's chain and a `MESH` layer's ancestor kept;
+  - a weight-0 entry; levels sharing a drop sharing their lists;
+  - the warnings; no drop, no lists; `getAnimationLodProblem`'s refusals; the preset.
+
+  A mutation check fails each rule's tests (no full detail: 4 tests; no chain kept: 1; no
+  ancestor kept: 1). Also `CharacterSchema.test.ts` (the drop's schema; the Phase 4 case refusing
+  `drop` removed) and `_dbg__AnimationSection.test.ts` (the held row).
+- **The figures:**
+  - **The evaluation in Node** (`.cache/p388/boneLodTime.ab.test.ts`: Phase 2's timing script,
+    both worlds with a one-level full-rate def, one dropping the preset's bones, 12 alternating
+    rounds; `.cache/runs/p388-p5s1-nodeAB.log`): UAL 25.7 → 21.4 µs a character (−17 %), MPFB
+    33.8 → 27.6 (−18 %). Every round agrees.
+  - **The page bench** (the bench build, the crowd at 100, three runs; `custom` is the preset's
+    bands without the drop; `.cache/p388/p5s1Bench.sh`, `.cache/runs/p388-p5s1-crowd.log`):
+
+    | 100 in the crowd | Anim ms | Skeletons ms | CPU frame ms | Render submit ms | GPU ms |
+    | --- | ---: | ---: | ---: | ---: | ---: |
+    | UAL, none | 2.44 | 0.044 | 3.27 | 0.64 | 1.69 |
+    | UAL, the preset (drops) | 0.843 | 0.032 | 1.80 | 0.73 | 1.68 |
+    | UAL, the preset's bands, no drop | 1.007 (runs 7.7-15.8 µs a character) | 0.043 | 1.88 | 0.69 | 1.76 |
+    | MPFB, none | 3.22 | 0.114 | 5.34 | 1.95 | 2.45 |
+    | MPFB, the preset (drops) | 0.995 | 0.086 | 3.84 | 2.61 | 2.50 |
+    | MPFB, the preset's bands, no drop | 1.013 | 0.085 | 3.81 | 2.57 | 2.50 |
+
+  - **The page bench can't resolve it, and shouldn't be able to:** with the rates, only 6.5
+    instances a frame are posed at levels 1-2 on UAL (9 every 2nd frame, 8 every 4th) and 7.5 on
+    MPFB; the 73 off screen don't sample. At Node's saving (4.3 and 6.2 µs), that's 0.03 ms on
+    UAL and 0.05 on MPFB, of the crowd's 0.8-1.0 ms.
+    UAL's 0.16 ms gap is the noise of one `custom` run (15.8 µs).
+  - Bone LOD pays where many characters are posed at levels 1-2: a denser mid-distance crowd, or
+    a def with drops at rate 1.
+  - **Allocation** (the dev server, the preset, warm-up 1200): 88 B a frame at 100, all cold code
+    (`requestSwitch`, a clip's first `getFilteredClip` per list, the typed arrays' constructors).
+    Phase 4 measured 115 B at this warm-up.
+- **Checks:**
+  - `yarn test`: 7,960 passed. Lint, `tsc` (both) and the docs ratchet are clean. The gather
+    regenerated `.schemas/character.schema.json` and `scene.schema.json` (the `drop`).
+  - `yarn sbp`: 64 budgets within; animation's first download 1.2 kB, unchanged. Against Phase
+    4's run: `AnimGraphRuntime.js` 36.3 → 36.9 kB gzip (the drop's resolve and the swap),
+    `AnimationLodApi.js` 0.6 → 0.8 (the drop's check and the preset's list),
+    `AnimationEvaluate.js` 9.2 → 9.3.
+  - `yarn verify:scenes --only animationShowcase`: 67 of 70 passed, every `MAIN_THREAD` run with
+    `main`'s character path hash. All the failures are worker targets':
+    - `player workerMsg` at its known figure (`main` fails it too).
+    - **`mpfbHuman workerSab` failed in 3 of 3 branch runs at one figure (mean 0.679, 1.07 %),
+      and passed on HEAD with the changes stashed (1 run).** The diff is whole poses shifted on
+      nearly every clip-player character of its row and the horse row: a time offset, not a few
+      bones. Those rows play clips through the clip player, whose path this section doesn't
+      touch (`AnimationEvaluate.ts` unchanged; no instance has a LOD def). Read as the worker
+      snapshot landing a frame off, the way `player workerMsg` fails at one figure every time.
+      Not proven: HEAD was run once.
+    - Others moved from run to run (`horse workerMsg`, `arm workerMsg`, `aekashaMannequin
+      workerSab`, `player workerSab`): the worker targets' flake Phases 2-4 saw.
+  - The logs: `.cache/runs/p388-p5s1-*.log`.
+
 **Section 2: the look.**
 
 - The view mode on `mpfbHuman` and `ualMannequin` at each level's switch distance: no snap, no

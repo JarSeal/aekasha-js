@@ -214,6 +214,30 @@ export type AnimationLodLevel = {
   /** Evaluated once every this many frames (1: every frame), the frames between holding the
    * pose, the time they missed added at the next. A whole number, 1 or more. */
   readonly rate: number;
+  /** The bones a graph's instance stops posing at this level (bone LOD): each holds its last
+   * pose and follows its parent. Never a bone a pose modifier reads, nor one a `MESH` layer needs
+   * to place a bone it still poses. Default none. */
+  readonly drop?: readonly AnimationLodDropEntry[];
+};
+
+// p388 D11
+/**
+ * A bone an animation LOD level drops, in a Bone mask's syntax: by its `role` (through the rig's
+ * roles) or its `bone` name, one of them, and with `children` (default true) every bone below it.
+ * A later entry overrides an earlier one: `weight` 0 keeps what an earlier entry dropped (default
+ * 1: dropped), so `[{ role: 'HEAD' }, { role: 'HEAD', children: false, weight: 0 }]` drops the
+ * head's children (its face) and keeps the head. A role the rig doesn't map drops nothing, so a
+ * def serves rigs with and without twist bones.
+ */
+export type AnimationLodDropEntry = {
+  /** The bone's role (the rig's role map names its bone). */
+  readonly role?: BoneRole;
+  /** The bone's name in the rig. */
+  readonly bone?: string;
+  /** Whether the bones below it go with it (default true). */
+  readonly children?: boolean;
+  /** Over 0 (the default, 1) drops it; 0 keeps it. */
+  readonly weight?: number;
 };
 
 /**
@@ -221,7 +245,8 @@ export type AnimationLodLevel = {
  * `setAnimationLod`, a character asset's `animation.lod`): by levels of their screen size while on
  * screen, and at the off-screen rate while not (their graphs advance without a pose then). An
  * instance is on screen while its bounding sphere is in the main camera's frustum, or its skinned
- * meshes were drawn last frame in any pass (a shadow's).
+ * meshes were drawn last frame in any pass (a shadow's). A level may also drop bones (`drop`):
+ * a graph's instance stops posing them there.
  */
 export type AnimationLodDef = {
   /** The levels, level 0 first, their `screenSize` strictly descending: the finest whose

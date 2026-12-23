@@ -10,6 +10,7 @@ import type {
   ClipPlayback,
 } from '../AnimationTypes';
 import type { BoneList } from '../ClipBinding';
+import type { ResolvedAnimationLod } from '../AnimationLod';
 import type { CompiledAnimGraph, CompiledAnimLayer } from './AnimGraphCompile';
 import type { CharacterObject } from '../../character/CharacterTypes';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
@@ -192,7 +193,8 @@ export type AnimLayerInstance = {
   readonly frozen: Float32Array | null;
   /** The bones it samples, resolves, inertializes and combines (`BoneLists.ts`: its mask's that
    * the instance animates, in `MESH` with their ancestors; the base's every bone a clip tracks or a
-   * list holds), null for every bone. Made at the attach and at a clip set's swap. */
+   * list holds; less an animation LOD level's drop), null for every bone. Made at the attach and
+   * at a clip set's swap; a LOD level's swapped in at a pose. */
   bones: BoneList | null;
 };
 
@@ -331,6 +333,16 @@ export type AnimGraphInstance = {
   /** Advanced off screen without a pose (an animation LOD's off-screen frames) since its last
    * pose: the next one starts its pose modifiers, tilt and height afresh. */
   wasAdvanced: boolean;
+  /** Each layer's bone list with no bone dropped (`BoneLists.ts`), by layer. */
+  fullBones: readonly (BoneList | null)[];
+  /** Per level of `lodBonesFor`, each layer's list less the level's drop (a level dropping
+   * nothing: `fullBones`), null until a def with drops applies. */
+  lodBones: readonly (readonly (BoneList | null)[])[] | null;
+  /** The animation LOD def `lodBones` were made for. */
+  lodBonesFor: ResolvedAnimationLod | null;
+  /** Pose every bone at the next pose (a settle, the first pose after an off-screen advance, a
+   * clip set's swap), so the bones a LOD level drops hold a pose of now. */
+  needsFullBones: boolean;
   /** The visual's yaw against its root's ({@link DRIFT}'s slots). */
   readonly drift: Float64Array;
   /** Its root's ground path ({@link TRAVEL}'s slots). */

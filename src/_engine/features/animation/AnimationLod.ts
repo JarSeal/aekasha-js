@@ -16,6 +16,8 @@
 //   1/N of their work; the frames between hold its pose (the evaluator sums their advance into
 //   `PENDING`). On screen it's posed at its level's rate; off screen its graph only advances
 //   (its clip player's playbacks) at the off-screen rate.
+// - Bone LOD (D11): each level's `drop` as a Bone mask (`ResolvedAnimationLod.drops`), which a
+//   graph's runtime resolves on the instance's roles into its layers' lists (`BoneLists.ts`).
 // Nothing allocates a frame: the numbers are a `Float64Array` on the state, the level and the
 // phase integers, the camera's terms and frustum this module's, made once per evaluation.
 import * as THREE from 'three/webgpu';
@@ -27,7 +29,8 @@ import { getMainLoopFrame } from '../../kernel/loop/MainLoop';
 import { lwarn } from '../../utils/Logger';
 import { DEFAULT_LOD_HYSTERESIS, LOD_LEVEL_NONE } from '../../utils/LodRules';
 import { getAnimationLodProblem } from './AnimationLodApi';
-import type { AnimationData, AnimationLodDef } from './AnimationTypes';
+import type { AnimationData, AnimationLodDef, AnimationLodDropEntry } from './AnimationTypes';
+import type { BoneMaskDef } from './graph/AnimGraphTypes';
 
 /**
  * A def as the gate reads it, shared by the instances it applies to.
@@ -44,6 +47,11 @@ export type ResolvedAnimationLod = {
   readonly offScreenRate: number;
   /** The hysteresis. */
   readonly hysteresis: number;
+  /** Each level's `drop` as a Bone mask (a bone over 0 dropped), null for none; one object for
+   * levels sharing a `drop`, so their bone lists are made once (`BoneLists.ts`). */
+  readonly drops: readonly (BoneMaskDef | null)[];
+  /** Whether a level drops anything. */
+  readonly hasDrops: boolean;
 };
 
 /**
@@ -92,16 +100,38 @@ export type AnimationLodState = {
 
 const resolved = new WeakMap<AnimationLodDef, ResolvedAnimationLod>();
 
+/** Each level's `drop` as a mask (its weight 1 by default), shared by the levels sharing one */
+const resolveDrops = (def: AnimationLodDef) => {
+  const masks = new Map<readonly AnimationLodDropEntry[], BoneMaskDef>();
+  return def.levels.map(({ drop }) => {
+    if (!drop?.length) return null;
+    let mask = masks.get(drop);
+    if (!mask) {
+      mask = drop.map(({ role, bone, children, weight }) => ({
+        role,
+        bone,
+        children,
+        weight: weight ?? 1,
+      }));
+      masks.set(drop, mask);
+    }
+    return mask;
+  });
+};
+
 /** A def as the gate reads it (checked first: an invalid one is null) */
 const resolveDef = (def: AnimationLodDef): ResolvedAnimationLod => {
   let lod = resolved.get(def);
   if (lod) return lod;
+  const drops = resolveDrops(def);
   lod = {
     def,
     rates: Int32Array.from(def.levels, (level) => level.rate),
     screenSizes: Float64Array.from(def.levels, (level) => level.screenSize),
     offScreenRate: def.offScreen?.rate ?? 1,
     hysteresis: def.hysteresis ?? DEFAULT_LOD_HYSTERESIS,
+    drops,
+    hasDrops: drops.some((drop) => drop !== null),
   };
   resolved.set(def, lod);
   return lod;

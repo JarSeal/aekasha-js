@@ -40,7 +40,8 @@
 // The debugger's force (`forceState`, p384 G21) enters an AnimState as a row does, a held layer's
 // rows not run. Each layer samples, resolves, inertializes and combines its bone list alone
 // (`BoneLists.ts`, p388 D6, D7: its mask's bones the instance animates; the base's every bone a
-// clip tracks), each playback's clip filtered to it. Over 800 lines: the machine, the frame, the clip set swap and the force share the
+// clip tracks), each playback's clip filtered to it; an animation LOD level's drop takes bones
+// out of them at a pose (`updateLodBones`, p388 D11). Over 800 lines: the machine, the frame, the clip set swap and the force share the
 // module's switches and scratch (`enterState`, `requestSwitch`, `switchSeconds`), which a split
 // would export across a cycle.
 import { NOTIFY_SPAN } from '../AnimationNotifies';
@@ -103,7 +104,7 @@ import {
 } from './AnimGraphSeam';
 import { writeBlend1DWeights, writeBlend2DWeights } from './BlendSpace';
 import { getBoneMaskWeights } from './BoneMask';
-import { updateBoneLists } from './BoneLists';
+import { updateBoneLists, updateLodBones } from './BoneLists';
 import {
   bindRootCharacter,
   CHARACTER_FACT_NUMBER,
@@ -316,6 +317,10 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     mount,
     needsSettle: true,
     wasAdvanced: false,
+    fullBones: [],
+    lodBones: null,
+    lodBonesFor: null,
+    needsFullBones: true,
     drift: new Float64Array(DRIFT_COUNT),
     travel: new Float64Array(TRAVEL_COUNT),
   };
@@ -963,6 +968,12 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
   }
 
   instance.needsSettle = false;
+  // Its animation LOD level's bone lists (p388 D11); a settle and the first pose after an
+  // off-screen advance pose every bone, so a dropped one holds a pose of now
+  if (!isAdvanceOnly) {
+    if (isSettling || instance.wasAdvanced) instance.needsFullBones = true;
+    updateLodBones(data, instance);
+  }
   if (isSettling && graph.usesDrift) resetDrift(data, instance);
   if (isSettling) resetPoseModifiers(instance);
   // Posed again after an animation LOD's off-screen advance (p388 D10): what follows the pose

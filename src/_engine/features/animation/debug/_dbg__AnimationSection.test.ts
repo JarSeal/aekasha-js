@@ -464,6 +464,14 @@ test("an instance's animation LOD: its level, rate and on screen, or why it has 
     "level 1 of 3 · every 2nd frame · on screen · size 0.180 (the app's)"
   );
   expect(formatLodStatus(view)).toBe('posed every 2nd frame');
+  // Bone LOD's held bones
+  Object.assign(view, { lodHeld: 30 });
+  expect(formatAnimationLod(view)).toBe(
+    "level 1 of 3 · every 2nd frame · on screen · size 0.180 · 30 bones held (the app's)"
+  );
+  Object.assign(view, { lodHeld: 1 });
+  expect(formatAnimationLod(view)).toContain(' · 1 bone held (');
+  Object.assign(view, { lodHeld: 0 });
   Object.assign(view, { lodKind: 'own', lodOnScreen: false, lodRate: 4, lodLevel: 2 });
   expect(formatAnimationLod(view)).toBe(
     'off screen · every 4th frame · level 2 · size 0.180 (its own)'

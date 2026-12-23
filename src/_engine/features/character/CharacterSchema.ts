@@ -9,7 +9,11 @@ import {
   SourcePathSchema,
 } from '../../schemas/_SaveDataSchema';
 import { EntityWorldBoundsDataSchema } from '../physics/PhysicsSchema';
-import type { AnimationLodDef, AnimationLodLevel } from '../animation/AnimationTypes';
+import type {
+  AnimationLodDef,
+  AnimationLodDropEntry,
+  AnimationLodLevel,
+} from '../animation/AnimationTypes';
 import { Vector3Schema, type CoreEntityOpts } from '../../schemas/_HelperSchemas';
 import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import type { MeshProps } from '../../kernel/mesh/Mesh';
@@ -393,6 +397,44 @@ export const CharacterVisualSchema = z
 // schema may take only its types
 const lodRate = (description: string) => z.number().int().min(1).describe(description);
 
+const LOD_DROP_SHAPE = {
+  /** The bone's role. */
+  role: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "The bone's role (the rig's *.rig.json names its bone; a role it doesn't map drops nothing). Give role or bone."
+    ),
+  /** The bone's name in the rig. */
+  bone: z.string().min(1).optional().describe("The bone's name in the rig. Give role or bone."),
+  /** Whether the bones below it go with it. */
+  children: z
+    .boolean()
+    .optional()
+    .describe('Whether the bones below it go with it (default true).'),
+  /** Over 0 drops it, 0 keeps it. */
+  weight: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe('Over 0 (default 1) drops it; 0 keeps what an earlier entry dropped.'),
+} satisfies Record<keyof AnimationLodDropEntry, z.ZodType>;
+
+/** A bone a level drops, in a Bone mask's syntax (the role checked at the resolve: character's
+ * schema can't take animation's role list) */
+const LodDropEntrySchema = z
+  .strictObject(LOD_DROP_SHAPE)
+  .superRefine((entry, ctx) => {
+    if ((entry.role === undefined) === (entry.bone === undefined)) {
+      ctx.addIssue({ code: 'custom', path: [], message: 'Give the bone by role or by bone, one.' });
+    }
+  })
+  .describe(
+    'A bone the level stops posing (it holds its last pose), by its role or its name, with its children by default; a later entry overrides an earlier one.'
+  );
+
 const LOD_LEVEL_SHAPE = {
   /** The screen size it starts at. */
   screenSize: z
@@ -404,6 +446,13 @@ const LOD_LEVEL_SHAPE = {
     ),
   /** Evaluated once every this many frames. */
   rate: lodRate('Evaluated once every this many frames (1: every frame), the pose held between.'),
+  /** The bones a graph's instance stops posing at this level. */
+  drop: z
+    .array(LodDropEntrySchema)
+    .optional()
+    .describe(
+      "The bones a graph's instance stops posing at this level (bone LOD): each holds its last pose. Never a bone a pose modifier reads."
+    ),
 } satisfies Record<keyof AnimationLodLevel, z.ZodType>;
 
 const LOD_SHAPE = {

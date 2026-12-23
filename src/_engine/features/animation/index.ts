@@ -31,6 +31,7 @@ export type {
   AnimationClipRef,
   AnimationData,
   AnimationLodDef,
+  AnimationLodDropEntry,
   AnimationLodLevel,
   AnimationLoop,
   AnimationMount,
