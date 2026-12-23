@@ -1163,7 +1163,8 @@ As built (section 1, 2026-12-23; the M2):
   animation's role list. A name that isn't a role is warned at the resolve, and
   `AnimationSceneSpawn.ts` casts the asset's def.
 - **The preset:** levels 1 and 2 share one `drop`: the ten fingers' first bones with their
-  children, the eight twist roles without children, and the head's children.
+  children, the eight twist roles without children, and the head's children. (Section 2 moved it
+  to level 2 alone.)
 - **The resolve:** `AnimationLod.ts`' `ResolvedAnimationLod.drops` holds each level's drop as a
   mask, one object per `drop` array, with `hasDrops`. `BoneLists.ts` resolves them on the
   instance's roles when a def with drops first applies (`createLodBones`, cached per rig, role map
@@ -1253,13 +1254,11 @@ As built (section 1, 2026-12-23; the M2):
   - `yarn verify:scenes --only animationShowcase`: 67 of 70 passed, every `MAIN_THREAD` run with
     `main`'s character path hash. All the failures are worker targets':
     - `player workerMsg` at its known figure (`main` fails it too).
-    - **`mpfbHuman workerSab` failed in 3 of 3 branch runs at one figure (mean 0.679, 1.07 %),
-      and passed on HEAD with the changes stashed (1 run).** The diff is whole poses shifted on
-      nearly every clip-player character of its row and the horse row: a time offset, not a few
-      bones. Those rows play clips through the clip player, whose path this section doesn't
-      touch (`AnimationEvaluate.ts` unchanged; no instance has a LOD def). Read as the worker
-      snapshot landing a frame off, the way `player workerMsg` fails at one figure every time.
-      Not proven: HEAD was run once.
+    - `mpfbHuman workerSab` failed in the first 3 branch runs at one figure (mean 0.679,
+      1.07 %), then passed in the next 2 (the section's commit, 3c56a97c), and passed on the
+      commit before with the changes stashed: the worker targets' flake. The diff was whole poses
+      shifted on nearly every clip-player character of its row and the horse row (a frame's time
+      offset), on the clip player's path, which this section doesn't touch.
     - Others moved from run to run (`horse workerMsg`, `arm workerMsg`, `aekashaMannequin
       workerSab`, `player workerSab`): the worker targets' flake Phases 2-4 saw.
   - The logs: `.cache/runs/p388-p5s1-*.log`.
@@ -1269,6 +1268,54 @@ As built (section 1, 2026-12-23; the M2):
 - The view mode on `mpfbHuman` and `ualMannequin` at each level's switch distance: no snap, no
   visible hold.
 - **Checks:** screenshots. Stop.
+
+As built (section 2, 2026-12-23; the M2):
+
+- **The screenshots can't be compared page to page.** The view mode's dolly was shot five times
+  (`.cache/p388/p5s2Look.sh`; `.cache/p388/p5-<ual|mpfb>-<drop|whole>/`, a shot every 60 frames
+  and 8-frame bursts, no console error or warning). The control, the no-drop run shot twice,
+  differed on every character in every shot: the frames a page runs before the bench's probe
+  takes over vary, so its animation time does too. A pixel A/B of the drops was meaningless.
+- **So the look was measured on the poses** (`.cache/p388/boneLodLook.ab.test.ts`; the log
+  `.cache/runs/p388-p5s2-poseAB.log`):
+  - Two worlds of the real models on the toolkit graph, 30 instances, 40 s, driven alike: the
+    bench's groups, each instance changing group every 6 s (stance changes at every distance),
+    the hits.
+  - Each instance walks out from a 50° main camera, 4 m to 50 m and back over 20 s, crossing both
+    switches.
+  - One world on the preset's bands with its drops, the other without; both at rate 1, so the
+    drops' look alone.
+  - Each frame, a dropped bone's world gap to its twin: the hold. The gap the frame before it's
+    posed again: the snap. Both in px of a 1080p view at the distance.
+  - The bones the drop keeps (not a dropped one nor one under it) were the same in both, exactly.
+- **The figures** (UAL / MPFB):
+
+  | Drops from | Hold p95 | Hold p99 | Hold max | Snap max |
+  | --- | ---: | ---: | ---: | ---: |
+  | level 1 (about 12 m, section 1's preset) | 6.2 / 5.2 px | 9.3 / 7.8 | 11.8 / 10.0 | 11.9 / 10.1 |
+  | level 1, every bone every 4th pose | 0 / 0 | 0.5 / 0.4 | 4.1 / 3.0 | — |
+  | level 1, every 8th pose | 0 / 0 | 1.1 / 0.9 | 8.0 / 5.7 (a refresh's step) | 0.02 |
+  | level 1, every 16th pose | 0 / 0 | 2.2 / 1.7 | 8.3 / 6.3 (a refresh's step) | 0.6 / 0.5 |
+  | **level 2 (about 37 m)** | 2.6 / 2.2 | 2.9 / 2.4 | 3.0 / 2.6 | 3.0 / 2.6 |
+  | level 2, every 8th pose | 0 / 0 | 0.8 / 0.7 | 2.8 / 2.0 | 2.8 / 2.0 |
+
+  - Half the frames a held finger is exact: the clips' finger tracks are constant holds. The gap
+    comes from a change made while far, a stance change above all: a pistol drawn at 12 m left an
+    open hand against the grip, 9.6 cm at a fingertip. At 12 m a character is about 160 px tall:
+    a 10-12 px snap at the switch back is visible to someone watching hands. That failed "no
+    snap, no visible hold".
+  - A refresh (every bone every Nth pose) cuts the tail but leaves the worst case as steps of
+    several px unless frequent.
+  - At 37 m (a character about 50 px tall) the worst is 3 px.
+- **Proposed at this stop, and applied (the user decides): the preset drops at level 2 alone, no
+  refresh.** `ANIMATION_LOD_PRESET`'s level 1 has no `drop`; D11's hold is unchanged. An app whose
+  crowd is dense at middle distance can drop at level 1 in its own def, at the cost above. The
+  refresh was measured with a temporary knob, since removed.
+- **What bone LOD saves with the preset now:** in the bench's crowd, level 2's 8 instances at
+  rate 4 are 2 poses a frame, about 0.01 ms. Its value is a def's that drops nearer, or a game
+  with many characters far away and posed every frame.
+- **Checks:** `yarn test` (the preset's test moved to the last level), lint, `tsc`; the shots
+  above; the pose A/B.
 
 **Section 3: the MPFB human's distant level** (in at Phase 1's stop, the user's call: its 7
 draws a character cost the render submit 65 µs, 120 with the shadow, against its 39 µs of

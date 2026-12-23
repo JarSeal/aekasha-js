@@ -324,8 +324,9 @@ describe('bone LOD', () => {
 
   test("a role the rig doesn't map drops nothing, unwarned; a name not a role or a missing bone is warned", async () => {
     // The preset on the test character, which has no role map
-    const { instance } = await createAsync(ARM_WAVE, ANIMATION_LOD_PRESET, FAR);
+    const { instance } = await createAsync(ARM_WAVE, ANIMATION_LOD_PRESET, 50);
     run(2);
+    expect(instance.lod?.level).toBe(2);
     expect(listOf(instance, 0)).toEqual([SPINE, ARM, LEG]);
     expect(warn).not.toHaveBeenCalled();
 
@@ -368,14 +369,14 @@ describe("a level's drop in setAnimationLod", () => {
     );
   });
 
-  test('the preset drops the fingers, the twist bones and the face below its first level', () => {
+  test('the preset drops the fingers, the twist bones and the face at its last level', () => {
     const [near, mid, far] = ANIMATION_LOD_PRESET.levels;
     expect(near.drop).toBe(undefined);
-    expect(mid.drop).toBe(far.drop);
-    const roles = mid.drop!.map((entry) => entry.role);
+    expect(mid.drop).toBe(undefined);
+    const roles = far.drop!.map((entry) => entry.role);
     expect(roles).toContain('LEFT_PINKY_1');
     expect(roles).toContain('RIGHT_LOWER_LEG_TWIST');
-    expect(mid.drop!.slice(-2)).toEqual([
+    expect(far.drop!.slice(-2)).toEqual([
       { role: 'HEAD' },
       { role: 'HEAD', children: false, weight: 0 },
     ]);

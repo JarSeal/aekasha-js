@@ -69,8 +69,11 @@ export const getAnimationLodProblem = (def: AnimationLodDef): string | null => {
 // UAL mannequins within 60 m, a third-person view at 50°): every 2nd frame down to 0.08 rather
 // than 0.12 cost 1.5 evaluations a frame more (0.755 against 0.795 ms, within the page bench's
 // noise), and every 4th frame then starts about 37 m out there, a human under about 55 px of 1080.
-// A human's sphere is about 1.4 m round with the bounds' margin. p388 D11: from 10 m the fingers,
-// the twist bones and the face hold their last pose.
+// A human's sphere is about 1.4 m round with the bounds' margin. p388 D11: the fingers, the twist
+// bones and the face hold their last pose at the last level only. Phase 5 section 2 measured the
+// look (the real models on the toolkit graph, a stance change every 6 s, 1080p at 50°): dropped from
+// level 1 (about 12 m) a held finger was up to 10-12 px off at the switch (a pistol drawn while
+// far: an open hand against the grip; p95 5-6 px), dropped from level 2 (about 37 m) up to 3 px.
 const PRESET_DROP: readonly AnimationLodDropEntry[] = [
   { role: 'LEFT_THUMB_1' },
   { role: 'LEFT_INDEX_1' },
@@ -97,7 +100,7 @@ const PRESET_DROP: readonly AnimationLodDropEntry[] = [
 /**
  * The engine's animation LOD: every frame from a screen size of 0.25 (a human about 10 m away at
  * a 60° field of view), every 2nd frame down to 0.08 (about 30 m), every 4th further away, and
- * every 4th off screen (the graph's advance alone). Below 0.25 a graph's instance also stops
+ * every 4th off screen (the graph's advance alone). Below 0.08 a graph's instance also stops
  * posing the fingers, the twist bones and the head's children (its face): they hold their last
  * pose.
  * @example
@@ -111,7 +114,7 @@ const PRESET_DROP: readonly AnimationLodDropEntry[] = [
 export const ANIMATION_LOD_PRESET: AnimationLodDef = {
   levels: [
     { screenSize: 0.25, rate: 1 },
-    { screenSize: 0.08, rate: 2, drop: PRESET_DROP },
+    { screenSize: 0.08, rate: 2 },
     { screenSize: 0, rate: 4, drop: PRESET_DROP },
   ],
   offScreen: { rate: 4 },
