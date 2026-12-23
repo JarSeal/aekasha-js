@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: in progress | Phases 1-6 implemented
 Category: Animation, Performance
 Epic: p380_animation-epic.md
 Related: _DONE_p385_humanoid-locomotion-set.md and _DONE_p386_upper-body-overlays.md (the graph to measure: `humanoidLocomotion`; p386 Phase 5 section 4's masked layer figures), _DONE_p382_skinned-import-and-pose-evaluator.md (E7 amended: the bones outside the scene graph, in the root's space; Phase 0's bench), p420_npc-simulation-tiers.md (animation per tier; vertex animation textures for `CROWD`), p389_animation-showcase-and-handbook.md (the handbook's performance figures), `src/_engine/features/animation/CLAUDE.md` (The frame, No allocation a frame, the two Measured), `src/_engine/features/lod/CLAUDE.md` (the screen size measure; LOD chains refuse skinned geometry; skinned meshes don't cross-fade), `src/_engine/features/instancing/CLAUDE.md` (`instanceStress`' `--build` pattern), `devTools/bench/animationBench.ts`, the `perf-auditor` agent
@@ -1500,7 +1500,7 @@ As built (section 4, 2026-12-23; the M2):
       Expected; the local baselines need `--update` for that shot.
   - The logs: `.cache/runs/p388-p5s4-*.log`.
 
-### Phase 6: The worker spike
+### Phase 6: The worker spike — done
 
 **Section 1:** the spike (D14), a bench path `worker-spike` with its worker module in the bench
 scene's folder: N instances' bindings and graphs built in the worker from the same data, Facts
@@ -1607,6 +1607,41 @@ As built (section 1, 2026-12-23; the M2):
 **Section 2:** the verdict written here, and, if it holds, a stub plan (`p42x` or under p420) with
 the figures. Stop.
 
+As built (section 2, 2026-12-23): **the verdict: no plan now.**
+
+- **The bar isn't met:** at 200 UAL mannequins in the crowd after the rates, the worker saves the
+  main thread 1.78-1.82 ms a frame (2.10 → 0.28-0.31 ms), against D14's 2 ms. It's close, and the
+  spike's saving is its best case. Everything it leaves out would add main-thread work or a
+  frame's delay:
+  - the character fact source's Facts posted from the bodies;
+  - `FOOT_IK`'s floor ray, a physics query the worker can't make;
+  - the events, notifies and actions told back a frame late;
+  - bone sockets and `getBoneWorldMatrix` reading a frame-old pose.
+- **The rates do most of it without those costs:** the preset and bone LOD take 200 in the
+  crowd from 5.64 to 2.10 ms on the main thread (−63 %), with no latency, every event in its
+  frame and one copy of the scene's data. The worker would take the last 1.8 ms, at the price of
+  a frame of latency on every pose and a second runtime with its own instances.
+- **Where it would pay:** it scales. The main thread keeps about 0.14 ms per 100 characters (the
+  Facts, the read-back), and the worker evaluates as fast as the main thread with no frame
+  skipped up to 200 (5.9 ms of its 16.7). So the bar is crossed once the animation after the rates
+  passes about 2.3 ms on the M2:
+  - a denser crowd near the camera (more characters at full rate than the bench's 12);
+  - the MPFB human at 200 (its crowd at 100 was 1.01 ms with the preset);
+  - an app that can't use the rates (every character on screen and near: grid 100 saves 2.8 ms).
+- **What a plan would have to solve first, found by the spike:**
+  - The evaluator's import chain reaches the debugger and the UI kit: `AnimationEvaluate` →
+    `AnimGraphSceneData` → `kernel/scene/Scene.ts` → `debug/DebuggerGUI.ts` → `Toaster.ts` and
+    its stylesheet. A worker can't load it on the dev server without a stand-in `document`.
+  - The rates in the worker: the significance is measured on the main thread and posted.
+  - Bodies: the fact source's inputs posted each step, and `FOOT_IK`'s ray answered.
+  - Events, notifies and actions told back, a frame late, in the `FRAME` domain.
+  - The M2's clocks: a shorter main-thread frame runs slower (the render submit +50 % unpadded),
+    so a worker's saving is read at the same CPU frame.
+- **Kept:** the `worker-spike` path, as `eval-direct` is (D14: bench code, not shipped), so the
+  question can be measured again on a heavier crowd or another device.
+- **Phase 7** writes the follow-up above into `p990_follow-ups-from-done-plans.md` (the condition,
+  the figures and the list), and p420's hand-off names it for the `CROWD` tier's alternative.
+
 ### Phase 7: Hub, docs and versions
 
 - **The Hub's Animation page:** "What it costs" becomes Performance, with the M2's tables, the
@@ -1619,8 +1654,10 @@ the figures. Stop.
   - The Hub: the mesh levels (the spawn's `lod`, `setMeshLod` on an instance's root, a level's
     material by `meshProps`) on the Animation page's Performance section, and the asset
     optimization guide's Skins and animations (a skinned `<mesh>__lod<n>` from Blender).
-  - A follow-up into `p990_follow-ups-from-done-plans.md`: a JSON route for an instance's mesh
-    LOD (a character asset's visual or a scene spawn's `lod`).
+  - Follow-ups into `p990_follow-ups-from-done-plans.md`: a JSON route for an instance's mesh
+    LOD (a character asset's visual or a scene spawn's `lod`); the worker evaluation (Phase 6
+    section 2's verdict: when it would pay, its figures, and what a plan solves first).
+  - The root `CLAUDE.md`'s bench line: `--paths worker-spike` too.
   - The root `CLAUDE.md`: the bench's new flags (`--lod`, `--lod-def`, `--pad-ms`,
     `--mesh-levels`), and `animation()`'s line.
   - `readme.md`, if its Features list names animation's performance.
