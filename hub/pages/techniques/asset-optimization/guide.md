@@ -142,6 +142,20 @@ A GLB with clips or skins goes through two more steps, and gets a description of
 
 **Skin weights**: a quantized mesh keeps 8 bits per weight; `"mesh": { "weightBits": 16 }` keeps 16 (meshopt, or `none` with `quantize`; Draco keeps 12). Before quantizing, the pipeline rounds each vertex's weights to the bits' steps so they sum to exactly one: each influence moves less than a step (0.39 % at 8 bits). Left to gltf-transform's own rounding, a vertex with many influences could have a small weight wrap to the top of its range and its weights sum to about 2 ([the issue](hub:issues/gltf-transform-weight-renormalization-wrap)). The pipeline then checks the result and warns for a mesh whose influences move more than 1 %, naming the fix (`weightBits: 16`, or `quantize: false`).
 
+**A distant level of a skinned mesh**: the `lodChain` simplifier refuses skinned geometry, so a
+character's lower-detail mesh is made in Blender and exported in the same GLB: a copy of the mesh
+on the same armature (its Armature modifier, so the exporter writes it on the same joints in the
+same order), named `<mesh>__lod1` after the mesh it stands in for (`MpfbHuman__lod1` for
+`MpfbHuman`), decimated and, best, with its materials baked or packed into one atlas, so it's one
+draw. The engine pairs it with its base at the import and shows it in the base's place when a LOD
+on the instance's root asks ([A distant mesh level](hub:features/animation#a-distant-mesh-level)).
+The pipeline treats it like any skinned mesh: quantized, it gets a skin of its own on the same
+joints, which the engine accepts; a level on other joints, or another order, is refused with a
+warning. The toolkit's MPFB human is made this way (`devTools/blender/buildMpfbHuman.py`'s
+`make_level`): its seven meshes' base colours packed into tiles of one atlas (the UVs moved into
+their tiles, no bake), decimated to 6,000 triangles with the vertices on UV seams, open edges and
+the eyes kept, the lash and brow cards left out. With its atlas it added 164 kB to the asset.
+
 **The animation manifest**: each encoded GLB with skins or animations gets one, in its lock entry and, in development data, as the import's `__animation`:
 
 - **`nodes`**: the skin joints, the animated nodes and their ancestors, in the file's order, each with its name, its index in the output file's `nodes`, its parent in the list and its rest translation, rotation and scale. Map by the index: three's GLTFLoader renames nodes.

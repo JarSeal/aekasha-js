@@ -59,6 +59,9 @@ by a scene JSON's `characters`. The app's `beakedRunner`:
   the graph, and the character fills its Facts (its speed, the landings): see
   [A character on a graph](hub:features/animation#a-character-on-a-graph). The gather adds the
   graph and the sets to the scene's lists, and fails when a slot the graph plays has no clip.
+  Its `lod` (optional) is the visual's [animation LOD](hub:features/animation#animation-lod): a
+  def of its own, or `"NONE"` to pose it every frame whatever the app's (the player's character,
+  which the camera follows, when `AppConfig.animation.lod` slows the crowd down).
 
 A scene places them in its `characters`:
 
@@ -472,6 +475,9 @@ with the humanoid roles.
 - **In code:** spawn the model as a group, make it the character's visual, then
   [`setAnimationGraphAsync`](api:setAnimationGraphAsync) on the character's entity with its
   `character` (see [A character on a graph](hub:features/animation#a-character-on-a-graph)).
+- **The player at full rate:** with an app-wide animation LOD, give the player's visual
+  `'NONE'` ([`setAnimationLod`](api:setAnimationLod), or its asset's `animation.lod`), so the
+  character the camera follows is never posed at a lower rate.
 - **Two looks on one body:** the [Character example](hub:examples/character#the-second-look) keeps its capsule
   and the mannequin in one visual root and shows one at a time; the hidden one costs nothing.
 - **What it does with its hands:** an item on a

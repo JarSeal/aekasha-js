@@ -1669,6 +1669,32 @@ As built (section 2, 2026-12-23): **the verdict: no plan now.**
 - **Checks:** `yarn hub:build`, `yarn test`, `yarn verify:baselines`. The PR: this branch into
   `main` (p380's Branches and PRs).
 
+As built (2026-12-23; the phase split into three sections at its start: 1 the animation notes and
+the Animation page, 2 the other docs and the plans, 3 versions and marking the plan done):
+
+- **Section 1** (commit 904f022a): `animation/CLAUDE.md`'s `## Animation LOD` (the bullet under
+  The evaluator and the clip player moved into a section of its own: the def and where it's set,
+  the preset, the significance, the gate, held and advanced, bone LOD, the debugger, the tests, the
+  crowd's Measured table, Not a worker, the bench), The frame's gate line, What loads when's sizes
+  (2026-12-23's `yarn sbp`), No allocation's LOD measure, the graph's Measured on the M2. The Hub's
+  Animation page: What it costs became `## Performance` (What a character costs, Animation LOD, A
+  distant mesh level, On a fast desktop: the PC's older tables kept, labelled with their machine;
+  a dev-only Measuring it yourself), `aek:covers` with Animation LOD, the intro's line, the
+  Debugging LOD row and the profiler's counts, Key APIs' Performance line. The Node table of the
+  toolkit graph by pose (p386 Phase 5) is gone: the bone lists made it stale. The per-character
+  table takes UAL from Phase 6's grid run, the skin matrices from Phase 3 and MPFB from Phase 5
+  section 4 (Phase 3's page bench read MPFB faster than UAL, the noise).
+- **Section 2:** the Characters page (a character asset's `animation.lod`, the player at
+  `'NONE'`), the asset optimization guide's Skins and animations (a skinned distant level from
+  Blender, the MPFB human's `make_level`), the root `CLAUDE.md` (the bench's line with every p388
+  path and flag, `animation()`'s line), `readme.md` (the Animation feature's crowd sentence, the
+  performance table's M2 figures), p420 (the measured limits, Animation per tier: D17's hand-off),
+  p428 (Phase 1's physics figures on both targets, as Phase 1 section 3 promised), p389 (the
+  figures' pointer), p380 (risk 6 settled, the branch row), p990 (`## Animation`: the JSON route
+  for an instance's mesh LOD, the worker evaluation with Phase 6's verdict and figures, and "Not in
+  this plan"'s interpolation, device levels and the compute pre-skin; the `CROWD` tier's vertex
+  animation textures stay p420's).
+
 ## Not in this plan
 
 - Interpolating between rate frames (D9: only if the look asks).

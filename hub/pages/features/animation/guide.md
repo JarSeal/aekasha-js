@@ -1862,14 +1862,14 @@ on the toolkit's [locomotion graph](#humanoid-locomotion) with its upper body la
 gives them a mix: standing, walking, jogging, aiming a pistol, breathing hard, and a hit now and
 then.
 
-|                                                | 65-bone mannequin | 164-bone human | The human at its distant level |
-| ---------------------------------------------- | ----------------: | -------------: | -----------------------------: |
-| Triangles, draws a character                   |          13.7k, 2 |   about 32k, 7 |                          6k, 1 |
-| The animation, a character a frame             |           28.5 µs |        32.7 µs |                        31.8 µs |
-| Its skin matrices, a character a frame         |            2.1 µs |         3.2 µs |                                |
-| The render's submit (the CPU's draw calls)     |           1.62 ms |        6.15 ms |                        1.63 ms |
-| The whole CPU frame                            |           4.60 ms |        9.72 ms |                        5.21 ms |
-| The GPU frame                                  |           3.39 ms |        5.90 ms |                        2.40 ms |
+|                                            | 65-bone mannequin | 164-bone human | The human at its distant level |
+| ------------------------------------------ | ----------------: | -------------: | -----------------------------: |
+| Triangles, draws a character               |          13.7k, 2 |   about 32k, 7 |                          6k, 1 |
+| The animation, a character a frame         |           28.5 µs |        32.7 µs |                        31.8 µs |
+| Its skin matrices, a character a frame     |            2.1 µs |         3.2 µs |                                |
+| The render's submit (the CPU's draw calls) |           1.62 ms |        6.15 ms |                        1.63 ms |
+| The whole CPU frame                        |           4.60 ms |        9.72 ms |                        5.21 ms |
+| The GPU frame                              |           3.39 ms |        5.90 ms |                        2.40 ms |
 
 Where a character's animation time goes, from a CPU profile of the same scene: the graph's own
 logic (its rows, conditions, phases and sync) is about 8-10 µs whatever the rig, and the rest
@@ -1970,12 +1970,12 @@ What it saved, measured on the M2 as above but in a crowd: 10 characters 3-8 m i
 third-person camera, the rest within 60 m around it, behind it too. The time is the animation and
 its skin matrices, a frame:
 
-| In the crowd                                  |  No LOD | The preset | Evaluated a frame |
-| --------------------------------------------- | ------: | ---------: | ----------------: |
-| 100 65-bone mannequins                        | 2.73 ms |    0.78 ms |         35 of 100 |
-| 100 164-bone humans                           | 3.18 ms |    1.09 ms |         32 of 100 |
-| 100 65-bone mannequins, the sun casting       | 3.04 ms |    1.49 ms |         37 of 100 |
-| 200 65-bone mannequins                        | 5.55 ms |    2.02 ms |                   |
+| In the crowd                            |  No LOD | The preset | Evaluated a frame |
+| --------------------------------------- | ------: | ---------: | ----------------: |
+| 100 65-bone mannequins                  | 2.73 ms |    0.78 ms |         35 of 100 |
+| 100 164-bone humans                     | 3.18 ms |    1.09 ms |         32 of 100 |
+| 100 65-bone mannequins, the sun casting | 3.04 ms |    1.49 ms |         37 of 100 |
+| 200 65-bone mannequins                  | 5.55 ms |    2.02 ms |                   |
 
 With the sun casting more characters are on screen, since their shadows are. Opting in costs about
 0.1 µs an instance a frame. The GPU frame doesn't change: a held pose is still drawn and skinned.

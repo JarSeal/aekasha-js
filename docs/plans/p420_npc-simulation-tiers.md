@@ -62,6 +62,14 @@ Each tier needs:
 - About 100–150 active `DynamicCharacter`s in `MAIN_THREAD` mode, and somewhat fewer in
   `WORKER_THREAD` mode. Animation and rendering likely limit you first, at around 50–100
   animated characters on screen.
+- **Measured by p388** (2026-12-22/23, the MacBook Air M2, the bench build,
+  `devTools/bench/animationBench.ts`): 100 UAL mannequins on dynamic bodies walking circles on the
+  toolkit graph cost physics 0.70-0.77 ms of the main thread a frame on `MAIN_THREAD` and 0.84-0.91
+  on `WORKER_THREAD` (p428's Grounding), the animation 28.8 µs a character on either. In a
+  third-person crowd of 100 (10 near, the rest within 60 m) the animation and skin matrices take
+  2.73 ms a frame, 0.78 with `ANIMATION_LOD_PRESET`; 200 take 5.55 and 2.02. The 164-bone MPFB
+  human's 7 draws a character are its largest cost (the render submit 6.15 ms at 100, 1.63 at its
+  distant level). Phase 0 starts from these and measures the controllers' own share.
 - Hot spots in the dynamic controller (`src/_engine/features/character/controllers/dynamic/`):
   - A floor ray every tick, also while idle (`Floor.ts`' `refreshFloorNormal`; a skip at rest
     changes the gym's and `topDownTestScene`'s path hashes, so it's a deliberate baseline update).
@@ -74,6 +82,31 @@ Each tier needs:
 - `features/character/Character.ts`' two systems (`characterBrainSystem`, `characterControllerSystem`)
   run every brain and tick every controller every sub-step. There is no way to tick a character
   less often.
+
+## Animation per tier (p388's hand-off, D17)
+
+What each tier gets from p388 (`src/_engine/features/animation/CLAUDE.md`'s Animation LOD and
+Animated imports' A distant level; the Hub's Animation page, Performance):
+
+- **`FULL`:** the app's animation LOD (`AppConfig.animation.lod`, `ANIMATION_LOD_PRESET`: every
+  frame from a screen size of 0.25, every 2nd down to 0.08, every 4th beyond and off screen, the
+  last level holding the fingers, twist bones and face). The player's character `'NONE'`.
+- **`REDUCED`:** its tier change sets the instance's own def with `setAnimationLod(entityId, def)`:
+  a lower rate whatever its screen size, a larger off-screen rate, and a `drop` (bone LOD: the
+  bones it names hold their last pose and follow their parents; a pose modifier's chain is never
+  dropped). A simpler graph through `setAnimationGraphAsync` (fewer layers and modifiers: a graph's
+  logic is about 8 µs a character whatever the rig, the rest grows with the bones posed), and the
+  distant mesh level through `setMeshLod` on the instance's root (a skinned `<mesh>__lod<n>` in the
+  GLB: one draw for the MPFB human's seven). Promoting back sets null (the app's def) or the
+  `FULL` def; the first pose after a rate change or an off-screen advance poses every bone, so no
+  stale or rest pose shows.
+- **`CROWD`:** a vertex animation texture bake reads, per frame of a clip, the evaluator's
+  `worldMatrices` times each skin's inverse bind matrices, the input three's `skeleton.update`
+  made and the engine's `computeSkinMatrices` (`RigMatrices.ts`) now makes: `samplePose` plus
+  `computeRigWorldMatrices` on a clip player's instance, run offline in a dev tool or the editor.
+  The alternative for a crowd that stays skinned is the worker evaluation p388's spike measured
+  (`p990_follow-ups-from-done-plans.md`'s Animation: it pays past about 2.3 ms of animation after
+  the rates on the M2).
 
 ## Rough phases (to be refined)
 

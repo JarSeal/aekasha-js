@@ -46,6 +46,8 @@ replay the local player there.
   (`features/physics/worker/PhysicsWorker.test.ts`), and a worker can't be handed code: it
   `import()`s a module by name, as the assets worker does with its jobs.
 
+**Measured** (p388 Phase 1 section 3, 2026-12-22, the MacBook Air M2, the bench build: 100 UAL mannequins on dynamic character bodies walking circles on the toolkit graph, `animationBench.ts --paths characters --worker main,worker`): physics' main-thread share is 0.70-0.77 ms a frame on `MAIN_THREAD` (the whole step) and 0.84-0.91 ms on `WORKER_THREAD` (the messages, the snapshot and the characters' async casts), so the worker target costs the main thread more than `MAIN_THREAD`'s whole step at that count. The animation is the same on both (28.8 µs a character). Either direction changes this: the first takes the ticks and their casts off the main thread, the second keeps them there.
+
 ## The two directions (p610 D1; the transport fits both)
 
 1. **The controller in the worker:** the worker loads the controller's module by its registered

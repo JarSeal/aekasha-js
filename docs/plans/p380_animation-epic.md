@@ -254,7 +254,7 @@ raw files redistributed, which a template repo does. A developer can still use M
 | `p379_engine-events` | p379 | `main` | done; after p384, before p385-p386 (its notifies' `bone` and the footstep notifies go into p385's clip sets) |
 | `p385-p386_locomotion-and-upper-body` | p385, p386 | `main` | p386 done (one toolkit graph) |
 | `p387_animation-graph-editing` | p387 | `main` | done |
-| `p388_animation-lod-and-performance` | p388 | `main` | done |
+| `p388_animation-lod-and-performance` | p388 | `main` | done (2026-12-23); next p389 |
 | `p389_animation-showcase-and-handbook` | p389 | `main` | done; closes the epic |
 
 **The order after p381-p382 (decided 2026-12-10, at p382's PR): p384 before p383.** p384 is on
@@ -281,7 +281,14 @@ Each merge bumps the engine, toolkit and app minors it touches (D12).
    in steps, `charRotation` snaps. D6 and p385's foot locking and foot IK.
 5. **Medium: download size.** The library is one large GLB; p381's clip keep-list and track
    cleanup, budgets per profile.
-6. **Medium: the cost at 50-100 characters** (p388): three's `updateMatrixWorld` visits every bone.
+6. ~~**Medium: the cost at 50-100 characters** (p388): three's `updateMatrixWorld` visits every bone.~~
+   Settled by p382 and p388. The bones are out of the scene graph (p382 E7, amended), so the three
+   cost left was `skeleton.update`, which p388 replaced with the engine's own skin write (3-6× faster,
+   nothing written for a held pose). On the MacBook Air M2, 100 UAL mannequins on the toolkit graph
+   cost 28.5 µs each a frame on screen. In a third-person crowd the opt-in animation LOD
+   (`ANIMATION_LOD_PRESET`) takes them from 2.73 to 0.78 ms a frame: the update rates, the off-screen
+   advance and bone LOD. The MPFB human's distant mesh level takes its seven draws to one. A worker
+   evaluation was spiked and left as a follow-up (p990).
 7. **Medium: verify determinism** (D4).
 8. **Medium: two UI kit components** (a timeline, p383; a node graph, p387) with their demos and
    checks.
