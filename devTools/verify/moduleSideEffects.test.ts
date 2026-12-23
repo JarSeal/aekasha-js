@@ -16,6 +16,8 @@ const EXEMPT = [
   /(^|\/)_dbg__[^/]*\.ts$/,
   /^src\/_engine\/(features\/physics\/worker\/PhysicsWorker|kernel\/assets\/worker\/AssetsWorker)\.ts$/,
   /^src\/toolkit\/geometry\/generate\/terrain\/TerrainWorker\.ts$/,
+  // p388 Phase 6: the animation bench's worker spike (a debug scene's)
+  /^src\/app\/scenes\/animationBench\/animationBenchSpikeWorker\.ts$/,
   /^src\/index\.ts$/,
 ];
 

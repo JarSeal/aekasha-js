@@ -85,7 +85,7 @@ export const getCrowdPositions = (count: number, minGap = 0) => {
 };
 
 /** Times every call of `skeletons`' `update` into `sum[0]` (ms), and counts them in `sum[1]` */
-const timeSkeletons = (skeletons: Set<THREE.Skeleton>, sum: Float64Array) => {
+export const timeSkeletons = (skeletons: Set<THREE.Skeleton>, sum: Float64Array) => {
   for (const skeleton of skeletons) {
     const update = skeleton.update;
     skeleton.update = function timedUpdate(this: THREE.Skeleton) {

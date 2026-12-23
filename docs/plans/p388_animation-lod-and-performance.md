@@ -1507,6 +1507,103 @@ scene's folder: N instances' bindings and graphs built in the worker from the sa
 posted each frame, poses in a `SharedArrayBuffer` copied into `worldMatrices`. Its figures at 100
 and 200 on `ual`. Stop.
 
+As built (section 1, 2026-12-23; the M2):
+
+- **The worker** (`animationBenchSpikeWorker.ts`, the entry; `animationBenchSpikeWorkerRun.ts`,
+  its work, `import()`ed with the first message):
+  - It builds the `toolkit` path's characters headless, as p388's Node A/Bs do. The GLBs come
+    from the dev data's URLs through three's loader (KTX2 stood in) and the engine's extraction.
+    It makes one instance per character with no mesh in an `ECSWorld` of its own.
+  - It attaches the toolkit graph from the gathered definitions the main thread posts: the
+    graph, the locomotion and pistol sets, and the rig's roles. Then the script's steady Facts.
+  - Each request: the Facts set (the `toolkit` driver's calls), `animationSystem` (the whole
+    evaluation, the bones' matrices included), every `worldMatrices` and presentation written
+    into a triple buffer's back slot, published.
+  - It waits with `Atomics.waitAsync`, so its event loop turns between frames. A request found
+    passed is skipped and counted: it evaluates the newest, by the clock's difference.
+- **The main thread** (`animationBenchWorkerSpike.ts`):
+  - It spawns the same characters with no graph, so to the engine they're idle clip player
+    instances, each with a presentation at the root's origin for the drift.
+  - **Drive** (the `toolkit` driver's slot): the script's Facts as values into the shared memory
+    (`writeToolkitFactValues`, beside `writeToolkitFacts`), the clock, the request counted up and
+    notified.
+  - **Read-back** (right after, before the engine's system): the newest published slot's
+    matrices copied into each instance, `matricesVersion` counted up (the skin write at the
+    draw), a changed presentation marked dirty.
+  - The shared memory's layout is `animationBenchSpikeLayout.ts`.
+  - The worker evaluates every character every frame: no animation LOD (the significance would
+    be the main thread's to measure and post).
+- **Found, worked around in the bench:**
+  - **The engine's evaluator can't load in a worker on the dev server:** `AnimationEvaluate` →
+    `AnimGraphSceneData` → `kernel/scene/Scene.ts` → `debug/DebuggerGUI.ts` → the UI kit's
+    `Toaster.ts`, whose stylesheet the dev server injects through `document`.
+  - The worker's entry puts a stand-in `document` (what Vite's `updateStyle` calls) before its
+    `import()`. Moving evaluation into a worker for real needs that chain cut: the evaluator
+    reaches the debugger's toaster through the scene module.
+- **The rules bent, both scoped to the bench:**
+  - The work module imports the engine's internals: a file-level `eslint-disable
+    import/no-restricted-paths` with its reason. A debug scene's code: no production data has it.
+  - The entry is the fourth worker entry `moduleSideEffects.test.ts` exempts (and
+    `devTools/verify/CLAUDE.md` says so).
+- **The tool:**
+  - `--paths worker-spike` (in `TOOLKIT_PATHS`, never a LOD case).
+  - The probe's figures: `workerMs`, `workerAnimMs`, `latencyFrames`, `freshPoses`,
+    `workerSkips`.
+  - `formatWorkerSpikeTable`: each toolkit case's main-thread animation (drive + evaluation or
+    read-back + skeletons) beside the worker's frame.
+  - Tests in both test files (66).
+- **The look** (`.cache/p388/spikeShots.ts`, 12 on the grid, shots after 60, 240 and 480 frames;
+  `.cache/p388/spike/pair-*.png`): the same groups do the same things on both paths. No console
+  error or warning.
+- **Allocation** (the dev server, 100, warm-up 1200): the engine's animation 9 B a frame, the
+  spike's own driver about 13. The read-back's first version made a view per character per frame
+  (`subarray`); the views are made once now.
+- **The figures** (the bench build, three runs, the medians; ms a frame; "main-thread animation"
+  is drive + anim + read-back + skeletons; `.cache/p388/p6s1Bench.sh`,
+  `.cache/runs/p388-p6s1-*.log`, `.cache/bench/p388-p6s1-*.json`):
+
+  | UAL | Drive | Anim | Read-back | Skeletons | Main-thread animation | Worker frame mean / p90 | CPU frame | Render submit | GPU |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 100, crowd, main, none | 0.047 | 2.497 | | 0.046 | 2.589 | | 3.38 | 0.68 | 1.73 |
+  | 100, crowd, main, preset | 0.045 | 0.785 | | 0.030 | 0.860 | | 1.65 | 0.65 | 1.69 |
+  | 100, crowd, worker | 0.016 | 0.012 | 0.105 | 0.092 | 0.225 | 4.28 / 4.80 | 1.23 | 0.95 | 1.72 |
+  | 200, crowd, main, none | 0.093 | 5.456 | | 0.089 | 5.638 | | 6.94 | 1.18 | 2.16 |
+  | **200, crowd, main, preset** | 0.075 | 1.934 | | 0.086 | **2.095** | | 3.50 | 1.33 | 2.34 |
+  | **200, crowd, worker** | 0.015 | 0.016 | 0.132 | 0.111 | **0.275** | 5.85 / 6.15 | 1.43 | 1.13 | 2.15 |
+  | 200, crowd, worker, pad 2.1 | 0.020 | 0.027 | 0.173 | 0.093 | 0.313 | 7.78 / 10.57 | 3.75 | 1.21 | 2.16 |
+  | 100, grid, main | 0.033 | 2.850 | | 0.211 | 3.093 | | 4.60 | 1.62 | 3.39 |
+  | 100, grid, worker | 0.016 | 0.012 | 0.082 | 0.328 | 0.439 | 4.17 / 4.64 | 2.67 | 2.42 | 3.39 |
+  | 100, grid, worker, pad 1.9 | 0.013 | 0.016 | 0.088 | 0.183 | 0.299 | 2.87 / 3.22 | 3.83 | 1.65 | 3.32 |
+  | 200, grid, main | 0.050 | 4.199 | | 0.298 | 4.547 | | 6.60 | 2.24 | 5.35 |
+  | 200, grid, worker | 0.016 | 0.020 | 0.130 | 0.407 | 0.572 | 5.55 / 5.91 | 3.43 | 3.12 | 5.24 |
+
+  - **The worker keeps up at every case:** a frame of latency, new poses every frame (0.99 at the
+    padded 200), no request skipped.
+  - **It evaluates as fast as the main thread:** 27-29 µs a character at full rate against the
+    main thread's 21-28.
+  - **D14's case, 200 in the crowd after the rates:** the main thread's animation goes from 2.10
+    to 0.28 ms (0.31 at the same CPU frame), **a saving of 1.78-1.82 ms against the 2 ms bar**.
+    The CPU frame falls 3.50 → 1.43 ms (2.07), but part of that is the M2's clocks (below).
+    At 100 in the crowd the saving is 0.64 ms. Without the rates it's 2.8 ms (grid 100, at the
+    same clocks) to 5.4 (crowd 200).
+  - **The worker path's render submit and skin writes read slower (grid 100: 1.62 → 2.42 ms,
+    0.21 → 0.33), and it's the M2's clocks:** padded back to the main path's CPU frame they're
+    the main path's (1.65, 0.18). Phase 4's finding again, here on the CPU: a shorter main-thread
+    frame runs slower. So the savings are read at the same CPU frame, or on the animation bracket
+    alone.
+  - **The worker's own frame swings with the main thread's load:** at 200 in the crowd 5.85 ms
+    unpadded, 7.78 (p90 10.57) with the main thread busy-waiting. Where macOS puts the worker
+    moves it by a third.
+  - What the spike leaves out, for section 2's verdict:
+    - the rates in the worker (with them its frame would be about a third);
+    - bodies (the character fact source runs on the main thread; its Facts would be posted);
+    - `FOOT_IK`'s floor ray (a physics query);
+    - events, notifies and actions told back to the main thread a frame late;
+    - bone sockets and `getBoneWorldMatrix` reading a frame-old pose;
+    - the scene module chain above.
+- **Checks:** `yarn test` (7,975 passed), `tsc` (both), lint. No shipping code changed (`yarn sbp`
+  and `verify:scenes` not run: the bench scene is debug data, and the engine is untouched).
+
 **Section 2:** the verdict written here, and, if it holds, a stub plan (`p42x` or under p420) with
 the figures. Stop.
 

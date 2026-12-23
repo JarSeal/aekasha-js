@@ -48,7 +48,8 @@ export type BenchPath =
   | 'ENGINE'
   | 'GRAPH'
   | 'TOOLKIT'
-  | 'CHARACTERS';
+  | 'CHARACTERS'
+  | 'WORKER_SPIKE';
 
 /** What every instance shares: bound once from the two GLTFs */
 export type BenchData = {

@@ -52,6 +52,12 @@
  * forced (a LOD on its root whose every screen size picks that level: the MPFB human's
  * `MpfbHuman__lod1` at 1), a case each; 0 is the base, the default.
  *
+ * p388 Phase 6: `--paths worker-spike` (D14's spike) runs the toolkit graph's cases with the
+ * evaluation in a module worker (`animationBenchSpikeWorker.ts`): the main thread posts the Facts
+ * and reads the poses back through shared memory, a frame late. A table of its own sets each toolkit
+ * case's main-thread animation (drive, evaluation or read-back, skeletons) beside the worker's
+ * frame, the latency and the frames it fell behind. No `--lod` (the worker evaluates every frame).
+ *
  * Output: `.cache/bench/progress.log` too.
  */
 import fs from 'node:fs';
@@ -95,6 +101,7 @@ import {
   formatSplitTable,
   listAnimationFunctions,
   formatToolkitTable,
+  formatWorkerSpikeTable,
   isSplitCovering,
   splitCpuProfile,
   sumAnimationCategories,
@@ -340,6 +347,13 @@ const runCaseAsync = async (
               `GPU panel ${r.panelGpuMs.toFixed(2)} ms`
           );
         }
+        if (c.path === 'worker-spike') {
+          out(
+            `    the worker ${f.workerMs.mean.toFixed(3)} ms a frame (p90 ${f.workerMs.p90.toFixed(3)}; ` +
+              `its animation ${f.workerAnimMs.mean.toFixed(3)}), latency ${f.latencyFrames.mean.toFixed(2)} frames, ` +
+              `new poses ${f.freshPoses.mean.toFixed(2)} a frame, skipped ${f.workerSkips.mean.toFixed(2)} a frame`
+          );
+        }
         if (r.profile) {
           const profiled = sumAnimationCategories(r.profile);
           const isCovering = isSplitCovering(r.profile, r.profileBracketMs);
@@ -458,6 +472,11 @@ const main = async () => {
     if (lodLines.length) {
       out("\nThe animation LOD (instances a frame by level, the runs' medians):\n");
       for (const line of lodLines) out(line);
+    }
+    const spikeLines = formatWorkerSpikeTable(toolkit);
+    if (spikeLines.length) {
+      out("\nThe worker spike (p388 D14: the main thread's animation, the worker's frame):\n");
+      for (const line of spikeLines) out(line);
     }
     if (args.profile) {
       out('\nWhere the animation goes (µs a character a frame, the profile):\n');

@@ -60,6 +60,11 @@ const run = (
       notifies: figure(0),
       skeletonMs: figure(0),
       skeletonCalls: figure(0),
+      workerMs: figure(0),
+      workerAnimMs: figure(0),
+      latencyFrames: figure(0),
+      freshPoses: figure(0),
+      workerSkips: figure(0),
     },
     path: 'EVAL',
     workload: 'FULL',
@@ -351,6 +356,33 @@ describe('cases and URLs', () => {
     ]) {
       expect(parseAnimationBenchArgs(argv)).toHaveProperty('error');
     }
+  });
+
+  it('gives the worker spike a case per count and model, never with a LOD (p388 Phase 6)', () => {
+    const args = parse([
+      '--paths',
+      'toolkit,worker-spike',
+      '--counts',
+      '100,200',
+      '--spread',
+      'crowd',
+      '--lod',
+      'none,preset',
+    ]);
+    const cases = listAnimationBenchCases(args);
+    expect(cases.map((c) => `${c.path} ${c.count} ${c.lod ?? 'none'}`)).toEqual([
+      'toolkit 100 none',
+      'toolkit 100 preset',
+      'toolkit 200 none',
+      'toolkit 200 preset',
+      'worker-spike 100 none',
+      'worker-spike 200 none',
+    ]);
+    const url = new URL(buildAnimationBenchUrl('http://localhost:8092', cases[4]));
+    expect(url.searchParams.get('animBenchPath')).toBe('worker-spike');
+    expect(url.searchParams.get('animBenchModel')).toBe('ual');
+    expect(url.searchParams.get('animBenchSpread')).toBe('crowd');
+    expect(url.searchParams.get('animBenchLod')).toBeNull();
   });
 
   it("opens the scene in the debug env with the test bridge and the case's flags", () => {

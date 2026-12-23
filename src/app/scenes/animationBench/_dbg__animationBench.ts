@@ -7,6 +7,7 @@ import {
   onAnimationBenchExit,
 } from './animationBench';
 import { POSE_CHECK_LIMITS } from './animationBenchCharacters';
+import { SPIKE_FIGURE } from './animationBenchWorkerSpike';
 
 // The animation bench's measuring (p382 Phase 0, debug env): systems at the stages' far ends
 // bracket the CPU frame (the first MAIN system to the first LATE_MAIN one: the update and the
@@ -37,6 +38,15 @@ type Frame = {
   skeletonMs: number;
   /** ...and how many */
   skeletonCalls: number;
+  /** WORKER_SPIKE (p388 Phase 6; 0 on the other paths): the worker's frame and its animation
+   * system for the poses read this frame (ms), the frames between this frame's request and the
+   * one those poses answer, whether new poses came (1) or the last were held (0), and the
+   * requests the worker skipped */
+  workerMs: number;
+  workerAnimMs: number;
+  latencyFrames: number;
+  freshPoses: number;
+  workerSkips: number;
 };
 const KEYS: (keyof Frame)[] = [
   'animMs',
@@ -49,6 +59,11 @@ const KEYS: (keyof Frame)[] = [
   'notifies',
   'skeletonMs',
   'skeletonCalls',
+  'workerMs',
+  'workerAnimMs',
+  'latencyFrames',
+  'freshPoses',
+  'workerSkips',
 ];
 
 /** A figure over the frames measured */
@@ -126,6 +141,11 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
     notifies: 0,
     skeletonMs: 0,
     skeletonCalls: 0,
+    workerMs: 0,
+    workerAnimMs: 0,
+    latencyFrames: 0,
+    freshPoses: 0,
+    workerSkips: 0,
   };
   const marks = { frameStart: 0, renderStart: 0 };
   /** The measurement under way: a column of values per figure, filled up to `frames` */
@@ -205,6 +225,12 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
         frame.skeletonCalls = animationBenchState.skeletonMs[1];
         animationBenchState.skeletonMs[0] = 0;
         animationBenchState.skeletonMs[1] = 0;
+        const spike = animationBenchState.spike;
+        frame.workerMs = spike[SPIKE_FIGURE.WORKER_MS];
+        frame.workerAnimMs = spike[SPIKE_FIGURE.WORKER_ANIM_MS];
+        frame.latencyFrames = spike[SPIKE_FIGURE.LATENCY];
+        frame.freshPoses = spike[SPIKE_FIGURE.FRESH];
+        frame.workerSkips = spike[SPIKE_FIGURE.SKIPPED];
         frame.drawCalls = getRenderer()?.info.render.drawCalls ?? 0;
         if (!pending) return;
         for (const key of KEYS) pending.columns[key][pending.at] = frame[key];

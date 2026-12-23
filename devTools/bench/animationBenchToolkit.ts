@@ -282,6 +282,7 @@ const table = (header: string[], rows: string[][], rightFrom: number) => [
 
 const caseLabel = (r: AnimationBenchResult) =>
   `${r.model ?? 'ual'}${r.path === 'characters' ? `, bodies (${r.worker ?? 'worker'})` : ''}` +
+  `${r.path === 'worker-spike' ? ', in a worker' : ''}` +
   `${r.shadow ? ', shadow' : ''}${r.spread === 'crowd' ? ', crowd' : ''}` +
   `${r.lod && r.lod !== 'none' ? `, LOD ${r.lod}` : ''}${r.padMs ? `, pad ${r.padMs} ms` : ''}` +
   `${r.meshLevel ? `, mesh level ${r.meshLevel}` : ''}`;
@@ -435,6 +436,69 @@ export const formatLodTable = (results: AnimationBenchResult[]) => {
       'Anim ms',
       'Skeletons ms',
       'Anim + skeletons ms',
+    ],
+    rows,
+    2
+  );
+};
+
+/** A figure's median over a case's runs (each run's mean, or its `p90`) */
+const figureOf = (
+  r: AnimationBenchResult,
+  key: keyof AnimationBenchResult['runs'][number]['summary']['figures'],
+  of: 'mean' | 'p90' = 'mean'
+) => medianOf(r.runs.map((run) => run.summary.figures[key][of]));
+
+/**
+ * The worker spike's table (p388 Phase 6, D14), as Markdown: each toolkit graph case's main-thread
+ * animation (the Facts written, the evaluation or, `worker-spike`, the poses read back, and the
+ * skeletons' skin writes), and on `worker-spike` the worker's frame and its animation system, the
+ * frames of latency, the frames with new poses and the requests the worker skipped. Only when a
+ * `worker-spike` case ran.
+ */
+export const formatWorkerSpikeTable = (results: AnimationBenchResult[]) => {
+  if (!results.some((r) => r.path === 'worker-spike')) return [];
+  const rows = results.map((r) => {
+    const f = combineRuns(r.runs);
+    if (!f) return [String(r.count), caseLabel(r), `failed: ${r.failure ?? 'no runs'}`];
+    const isSpike = r.path === 'worker-spike';
+    const skeletonMs = skeletonMsOf(r);
+    const spike = (text: string) => (isSpike ? text : '—');
+    return [
+      String(r.count),
+      caseLabel(r),
+      fixed(f.driveMs, 3),
+      fixed(f.animMs, 3),
+      isSpike ? fixed(f.matricesMs, 3) : '—',
+      fixed(skeletonMs, 3),
+      fixed(f.driveMs + f.animMs + f.matricesMs + skeletonMs, 3),
+      spike(`${fixed(figureOf(r, 'workerMs'), 2)} / ${fixed(figureOf(r, 'workerMs', 'p90'), 2)}`),
+      spike(fixed(figureOf(r, 'workerAnimMs'), 2)),
+      spike(
+        `${fixed(figureOf(r, 'latencyFrames'), 2)} / ${fixed(figureOf(r, 'latencyFrames', 'p90'), 0)}`
+      ),
+      spike(fixed(figureOf(r, 'freshPoses'), 2)),
+      spike(fixed(figureOf(r, 'workerSkips'), 2)),
+      `${fixed(f.cpuMs)} / ${fixed(f.cpuP90Ms)}`,
+      fixed(f.panelGpuMs),
+    ];
+  });
+  return table(
+    [
+      'Count',
+      'Model',
+      'Drive ms',
+      'Anim ms',
+      'Read-back ms',
+      'Skeletons ms',
+      'Main-thread animation ms',
+      'Worker frame mean / p90 ms',
+      'Worker anim ms',
+      'Latency mean / p90 frames',
+      'New poses a frame',
+      'Skipped a frame',
+      'CPU frame mean / p90 ms',
+      'GPU panel ms',
     ],
     rows,
     2

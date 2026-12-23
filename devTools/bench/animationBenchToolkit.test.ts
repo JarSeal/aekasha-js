@@ -10,6 +10,7 @@ import {
   formatLodTable,
   formatSplitTable,
   formatToolkitTable,
+  formatWorkerSpikeTable,
   isSplitCovering,
   listAnimationFunctions,
   splitCpuProfile,
@@ -151,6 +152,11 @@ const run = (count: number, animMs: number, skeletonMs: number, profile: CostSpl
         notifies: figure(0),
         skeletonMs: figure(skeletonMs),
         skeletonCalls: figure(count),
+        workerMs: figure(0),
+        workerAnimMs: figure(0),
+        latencyFrames: figure(0),
+        freshPoses: figure(0),
+        workerSkips: figure(0),
       },
       path: 'TOOLKIT',
       workload: 'FULL',
@@ -236,6 +242,47 @@ describe('the toolkit tables', () => {
       '| 100 | mpfb, shadow, LOD preset | 11.0 | 19.0 | 0.0 | 70.0 | 31.0 | 1.000 | 0.200 | 1.200 |'
     );
     expect(formatLodTable([result(100, [run(100, 2, 0.5, null)])])).toEqual([]);
+  });
+
+  it("sets the main thread's animation beside the worker's frame (p388 Phase 6)", () => {
+    const spikeRun = (copyMs: number, workerMs: number) => {
+      const r = run(100, 0.1, 0.2, null);
+      const { figures } = r.summary;
+      return {
+        ...r,
+        summary: {
+          ...r.summary,
+          path: 'WORKER_SPIKE',
+          figures: {
+            ...figures,
+            driveMs: figure(0.02),
+            matricesMs: figure(copyMs),
+            workerMs: figure(workerMs),
+            workerAnimMs: figure(workerMs - 0.5),
+            latencyFrames: { mean: 1, median: 1, p90: 2 },
+            freshPoses: figure(1),
+            workerSkips: figure(0),
+          },
+        },
+      };
+    };
+    const onMain = result(100, [run(100, 2, 0.5, null)]);
+    const spike: AnimationBenchResult = {
+      ...result(100, [spikeRun(0.3, 3), spikeRun(0.4, 4), spikeRun(0.5, 5)]),
+      path: 'worker-spike',
+    };
+    expect(formatWorkerSpikeTable([onMain])).toEqual([]);
+    const lines = formatWorkerSpikeTable([onMain, spike]);
+    expect(lines[0]).toContain('| Main-thread animation ms |');
+    // On the main thread: the driver 0.05, the evaluation 2, the skeletons 0.5
+    expect(lines[2]).toMatch(
+      /^\| 100 \| mpfb, shadow \| 0\.050 \| 2\.000 \| — \| 0\.500 \| 2\.550 \| — \|/
+    );
+    // In the worker: the driver 0.02, the idle system 0.1, the read-back's median 0.4, the
+    // skeletons 0.2; the worker's frame 4 (p90 4.8), its animation 3.5, a frame late (p90 2)
+    expect(lines[3]).toMatch(
+      /^\| 100 \| mpfb, in a worker, shadow \| 0\.020 \| 0\.100 \| 0\.400 \| 0\.200 \| 0\.720 \| 4\.00 \/ 4\.80 \| 3\.50 \| 1\.00 \/ 2 \| 1\.00 \| 0\.00 \|/
+    );
   });
 
   it("checks the profile's animation against the bracket within a tenth", () => {

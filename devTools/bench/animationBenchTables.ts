@@ -18,7 +18,8 @@ export type AnimationBenchPath =
   | 'engine'
   | 'graph'
   | 'toolkit'
-  | 'characters';
+  | 'characters'
+  | 'worker-spike';
 const PATHS: readonly string[] = [
   'static',
   'mixer',
@@ -28,11 +29,17 @@ const PATHS: readonly string[] = [
   'graph',
   'toolkit',
   'characters',
+  'worker-spike',
 ];
 
 /** The paths on the toolkit graph: a case per model (and, `characters`, per worker target), no
- * workload */
-export const TOOLKIT_PATHS: readonly AnimationBenchPath[] = ['toolkit', 'characters'];
+ * workload; `worker-spike` (p388 Phase 6, D14) the toolkit graph evaluated in a module worker,
+ * never with an animation LOD */
+export const TOOLKIT_PATHS: readonly AnimationBenchPath[] = [
+  'toolkit',
+  'characters',
+  'worker-spike',
+];
 
 /** The `characters` path's physics worker targets (`--worker`) */
 export type AnimationBenchWorker = 'main' | 'worker';
@@ -287,7 +294,7 @@ export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenc
     args.counts.flatMap((count) =>
       args.models.flatMap((model) =>
         (path === 'characters' ? args.workers : [undefined]).flatMap((worker) =>
-          args.lods.flatMap((lod) =>
+          (path === 'worker-spike' ? (['none'] as const) : args.lods).flatMap((lod) =>
             args.meshLevels.map(
               (meshLevel): AnimationBenchCase => ({
                 count,
@@ -347,7 +354,12 @@ type FrameKey =
   | 'drawCalls'
   | 'notifies'
   | 'skeletonMs'
-  | 'skeletonCalls';
+  | 'skeletonCalls'
+  | 'workerMs'
+  | 'workerAnimMs'
+  | 'latencyFrames'
+  | 'freshPoses'
+  | 'workerSkips';
 
 /** A path's largest gap from the mixer's bones (metres; the engine's workload part from eval's,
  * null where it isn't measured: another path, or the full workload) */

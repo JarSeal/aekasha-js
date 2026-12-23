@@ -58,6 +58,11 @@ import {
 } from './animationBenchToolkit';
 import { startBenchView } from './animationBenchView';
 import {
+  spawnSpikeCharactersAsync,
+  SPIKE_FIGURE,
+  startSpikeAnimating,
+} from './animationBenchWorkerSpike';
+import {
   BENCH_CLIP_NAMES,
   computeBenchWeights,
   createBenchWeights,
@@ -84,7 +89,9 @@ import {
 // (`animationBenchView.ts`: a dolly through the crowd, the characters tinted by their rates), and
 // `?animBenchPadMs=` busy-waits that long in each frame's update (does the GPU figure follow the
 // CPU frame?).
-// `?animBenchPath=static|mixer|eval|eval-direct|engine|graph`,
+// p388 Phase 6: WORKER_SPIKE (D14's spike, `animationBenchWorkerSpike.ts`): TOOLKIT's characters
+// evaluated in a module worker, the Facts posted and the poses read back through shared memory.
+// `?animBenchPath=static|mixer|eval|eval-direct|engine|graph|toolkit|characters|worker-spike`,
 // `?animBenchCount=` (1-400), `?animBenchWorkload=full|blend|single`, `?animBenchNotifies=true`
 // (ENGINE and GRAPH, p379 Phase 2: footstep notifies on the walk and jog clips, one listener).
 //
@@ -118,6 +125,7 @@ const BENCH_PATHS: Record<string, BenchPath> = {
   graph: 'GRAPH',
   toolkit: 'TOOLKIT',
   characters: 'CHARACTERS',
+  'worker-spike': 'WORKER_SPIKE',
 };
 const BENCH_MODELS: Record<string, ToolkitModel> = {
   aekasha: 'AEKASHA',
@@ -159,9 +167,11 @@ export const animationBenchSettings = {
   meshLevel: 0,
 };
 
-/** Whether the path is on the toolkit graph (TOOLKIT, CHARACTERS) */
+/** Whether the path is on the toolkit graph (TOOLKIT, CHARACTERS, WORKER_SPIKE) */
 const isToolkitPath = () =>
-  animationBenchSettings.path === 'TOOLKIT' || animationBenchSettings.path === 'CHARACTERS';
+  animationBenchSettings.path === 'TOOLKIT' ||
+  animationBenchSettings.path === 'CHARACTERS' ||
+  animationBenchSettings.path === 'WORKER_SPIKE';
 
 /** The grid's spacing (m): the characters' circles apart on CHARACTERS */
 const getSpacing = () => (animationBenchSettings.path === 'CHARACTERS' ? BODY_SPACING : SPACING);
@@ -196,6 +206,8 @@ export const animationBenchState = {
   skeletonMs: new Float64Array(3),
   /** What the notifies' listener read (`?animBenchNotifies=true`), kept so the read stays */
   notifyRead: 0,
+  /** WORKER_SPIKE's figures this frame (`SPIKE_FIGURE`; zeros on the other paths) */
+  spike: new Float64Array(SPIKE_FIGURE.LENGTH),
 };
 
 const exitTasks: (() => void)[] = [];
@@ -534,6 +546,30 @@ const startCharactersAsync = async (world: ECSWorld, positions: THREE.Vector3[])
   await installProbeAsync(world);
 };
 
+/** WORKER_SPIKE: spawns TOOLKIT's characters without a graph, starts the worker evaluating them,
+ * the Facts' posting and the poses' read-back in TOOLKIT's brackets, and installs the probe */
+const startWorkerSpikeAsync = async (world: ECSWorld, positions: THREE.Vector3[]) => {
+  if (animationBenchSettings.lod) {
+    throw new Error('Animation bench: the worker spike evaluates every frame (no --lod).');
+  }
+  const visit = { isCurrent: true };
+  onAnimationBenchExit(() => (visit.isCurrent = false));
+  const state = animationBenchState;
+  const spike = await spawnSpikeCharactersAsync(world, positions, animationBenchSettings, {
+    isCurrent: () => visit.isCurrent,
+    skeletonMs: state.skeletonMs,
+  });
+  if (!spike) return;
+  if (animationBenchSettings.shadow) {
+    enterTasks.push(() => castSun(world, getEntityIdByAppId(SUN_APP_ID, world), spike.reach + 2));
+  }
+  state.engineCharacters = spike.characters;
+  onAnimationBenchExit(() => (state.engineCharacters = []));
+  startLodExtras(world, spike.characters);
+  onAnimationBenchExit(startSpikeAnimating(world, spike, state.frame, state.spike));
+  await installProbeAsync(world);
+};
+
 /** The characters' places: the grid, centred on the origin, or the crowd */
 const getPositions = (count: number) => {
   const spacing = getSpacing();
@@ -599,6 +635,7 @@ export const scene = async () => {
   state.data = null;
   state.poseCheck = null;
   state.skeletonMs.fill(0);
+  state.spike.fill(0);
   if (animationBenchSettings.path === 'TOOLKIT') {
     addGround();
     await startToolkitAsync(world, getPositions(animationBenchSettings.count));
@@ -607,6 +644,11 @@ export const scene = async () => {
   if (animationBenchSettings.path === 'CHARACTERS') {
     addGround();
     await startCharactersAsync(world, getPositions(animationBenchSettings.count));
+    return;
+  }
+  if (animationBenchSettings.path === 'WORKER_SPIKE') {
+    addGround();
+    await startWorkerSpikeAsync(world, getPositions(animationBenchSettings.count));
     return;
   }
 
