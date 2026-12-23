@@ -10,6 +10,10 @@ picks and blends them itself from what the game knows (a speed, a landing, a sta
 layers, state machines, blend spaces, feet kept in step and switches that react at once,
 written as JSON or in code.
 
+A crowd costs less with the opt-in [animation LOD](#animation-lod): distant characters are posed
+every 2nd or 4th frame and stop posing their fingers and faces, off-screen ones only advance, and
+a model can bring a [distant mesh level](#a-distant-mesh-level) with fewer triangles and draws.
+
 The debugger's [animation editor](#the-animation-editor) plays any clip on any model it fits, on a
 timeline with its skeleton, root motion and footsteps, runs a graph by hand, and makes and edits
 the data: a rig's roles and sockets, a clip set's slots and times, and a graph's layers,
