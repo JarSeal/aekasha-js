@@ -75,9 +75,14 @@
       "params": { "width": 90, "height": 0.2, "depth": 125 }
     },
     {
+      "id": "animationShowcaseCrowdGroundGeo",
+      "type": "BOX",
+      "params": { "width": 110, "height": 0.2, "depth": 110 }
+    },
+    {
       "id": "animationShowcaseFrontGroundGeo",
       "type": "BOX",
-      "params": { "width": 30, "height": 0.2, "depth": 64 }
+      "params": { "width": 30, "height": 0.2, "depth": 89 }
     },
     {
       "id": "animationShowcaseLedgeGeo",
@@ -212,11 +217,20 @@
     },
     {
       "props": {
+        "appId": "animationShowcaseCrowdGround",
+        "geo": "animationShowcaseCrowdGroundGeo",
+        "mat": "triplanarGrid",
+        "receiveShadow": true,
+        "position": { "x": 0, "y": -0.1, "z": 184 }
+      }
+    },
+    {
+      "props": {
         "appId": "animationShowcaseFrontGround",
         "geo": "animationShowcaseFrontGroundGeo",
         "mat": "triplanarGrid",
         "receiveShadow": true,
-        "position": { "x": 0, "y": -0.1, "z": 72 }
+        "position": { "x": 0, "y": -0.1, "z": 84.5 }
       }
     },
     {

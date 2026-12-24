@@ -28,9 +28,9 @@ test('the rows: unique ids, the stage’s front to back then the front stage’s
   expect(Object.keys(keys.actions)).toEqual(['overview', ...ids].map((_id, i) => `view${i}`));
 });
 
-test('a row’s preset frames every copy of it at the camera’s aspect', () => {
+test('a row’s preset frames every copy of it at the camera’s aspect (not a row with its own)', () => {
   for (const aspect of [16 / 9, 4 / 3]) {
-    for (const row of SHOWCASE_ROWS) {
+    for (const row of SHOWCASE_ROWS.filter(({ pose }) => !pose)) {
       const { pos, look } = getRowPose(row, 50, aspect);
       const camera = new THREE.PerspectiveCamera(50, aspect, 0.1, 300);
       camera.position.set(pos.x, pos.y, pos.z);

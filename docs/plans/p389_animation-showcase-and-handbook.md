@@ -277,6 +277,41 @@ As built with why):
    snapshot the same on every run (the rates' phases come from a counter: the spawn order must be
    the same), the debugger's Animation tab shot listing the held and advanced counts, `yarn test`;
    a look. Stop.
+   As built:
+   - **The row** (`crowd`, key `c`): sixty copies round a camera of its own (`ShowcaseRow.pose`, a
+     row's own preset in place of a framing one: a third-person camera at 2.2 m, z 184, looking
+     -z), outward of the landings row (whose preset's camera stands at z 114), on a ground of its
+     own (`animationShowcaseCrowdGround`, 110 m square; the front ground reaches it now, z 40-129).
+     Two Ækasha and two UAL mannequins to each MPFB human (`ShowcaseCopy.importId`), a gait per five
+     (standing, walking, jogging, jogging out of breath: every model with every gait), a plain
+     material (`animationShowcaseMannequin`).
+   - **The places** (`animationShowcaseCrowdLayout.ts`, pure, seeded 389): ten 5-10 m ahead across 7
+     m, the rest within 50 m, two in three within 60° of ahead and the third anywhere (behind the
+     camera too), 1.2 m apart. All round the camera at first (the bench's), half the crowd was
+     behind it and few far copies showed.
+   - **The copies** (`animationShowcaseCrowd.ts`): spawned in turn (the LOD's stagger the same
+     every visit), on `humanoidLocomotion` with their rig's locomotion set, the bench's TOOLKIT
+     Facts (a mover's velocity turning round the blend space at 0.25 rad/s, in place; `groundGap`
+     1), `setAnimationLod(…, ANIMATION_LOD_PRESET)` each, the MPFB humans `setMeshLod` with the
+     Hub's levels (level 1 under 0.2), each tinted by the gate's verdict on a material of its own.
+     The tints run in the scene's frame system (`APP_LOGIC`: a system of their own would change
+     every run's system order), so they show the last frame's verdict. A title and a legend in the
+     tints' colours on the ground at the view's bottom edge.
+   - **The tints** moved from the bench's view to `src/app/shared/animationLodTints.ts`
+     (`VIEW_TINTS`, `TINT_LIST`, `getTintIndex`, `LodRead`): two scenes use them. They read
+     `AnimationData.lod` through a cast, as the bench does (no public reader of an instance's LOD
+     state).
+   - **The look** (the dev server, frozen at steps 120 and 400): the near copies cream (every
+     frame), the middle blue (every 2nd), the far orange (every 4th); at the probe, read through
+     the app's `aekasha` instance: 10 every frame, 11 every 2nd, 12 every 4th, 27 off screen; the
+     two near MPFB humans at mesh level 0 (screen size about 0.4), the other ten at level 1
+     (0.05-0.12). No console or page error.
+   - **The runner** (against main's baselines): 40 passed, 15 new (the three front-stage runs), 30
+     failed as in section 3 (the paths hash, the crowd adding no character; the `debugger` shots,
+     146 instances) and two `workerSab` snapshots out of phase again, other runs than section 3's
+     (`player` 0.41 %, `aekashaMannequin` 0.88 %). The flake came with section 3's six characters on
+     the worker (three runs before them, and main's, had none): section 5 settles it. The runs' times
+     barely moved (5.4-6.5 s a page: the crowd's sixty spawns in the load).
 5. **The verify configurations** (M4). `SceneVariant.probeSteps` (the runner, its type and
    `sceneSelect.ts`' target, tested), so a run can probe later than the scene's; a run reaching into
    the locomotion script's legs (a moving snapshot, its paths on `MAIN_THREAD`); `events` on the

@@ -1,4 +1,5 @@
 import type { AnimationClipRef } from 'aekasha/animation';
+import { CROWD_CAMERA, CROWD_COPIES } from './animationShowcaseCrowdLayout';
 import { LANDING_COPIES, LANDING_ROW_CHARACTERS } from './animationShowcaseLandingLegs';
 
 // animationShowcase's stage: a row per model, front to back, each its copies side by side facing
@@ -28,8 +29,14 @@ const HUMAN_GAP_CLIPS = ['Tumble_Loop', 'Walk_Stop_L'];
 export const FRONT_STAGE_Z = 40;
 
 /** A copy of a row: its label, and the clip it loops (none: the player and graph rows' own setup,
- * or at rest), or the scene JSON's character it is (made by the scene load, not spawned here) */
-export type ShowcaseCopy = { label: string; clip?: AnimationClipRef; character?: string };
+ * or at rest), or the scene JSON's character it is (made by the scene load, not spawned here), and
+ * its model when it isn't the row's (the crowd's) */
+export type ShowcaseCopy = {
+  label: string;
+  clip?: AnimationClipRef;
+  character?: string;
+  importId?: string;
+};
 
 /** A row: its id (the camera preset's, `?animationShowcaseView=`), title, model, material, copies
  * and place */
@@ -50,6 +57,8 @@ export type ShowcaseRow = {
   height: number;
   /** The ground its copies move over, when they run (the preset frames it, not their width) */
   area?: ShowcaseArea;
+  /** Its own preset, in place of one framing it (the crowd's third-person camera inside it) */
+  pose?: ShowcasePose;
 };
 
 /** A row's ground on x and z, m */
@@ -270,6 +279,21 @@ export const SHOWCASE_ROWS: ShowcaseRow[] = [
     // (`animationShowcaseLandingLegs.ts`), the title at its front edge
     area: { minX: -12, maxX: 12, minZ: 85, maxZ: 101 },
   },
+  {
+    id: 'crowd',
+    title: 'Animation LOD: a crowd',
+    importId: 'aekashaMannequin',
+    material: 'animationShowcaseMannequin',
+    copies: CROWD_COPIES.map(({ importId, gait }) => ({ label: gait, importId })),
+    // Placed by `getCrowdPlaces` (seeded, round its camera), not in a line
+    spacing: 0,
+    z: CROWD_CAMERA.z,
+    height: 1.9,
+    pose: {
+      pos: { x: 0, y: CROWD_CAMERA.height, z: CROWD_CAMERA.z },
+      look: { x: 0, y: CROWD_CAMERA.lookHeight, z: CROWD_CAMERA.z - CROWD_CAMERA.lookAhead },
+    },
+  },
 ];
 
 /** A copy's x: the row (a block's lines) centred on x 0 */
@@ -357,9 +381,10 @@ const getAreaPose = (row: ShowcaseRow, area: ShowcaseArea, tanV: number, tanH: n
 /**
  * A row's camera preset: in front of it and above, at `PRESET_PITCH`, as far as framing its width
  * (and height) needs at the camera's vertical field of view and aspect; a row with an `area`, as
- * far as framing that.
+ * far as framing that; a row with its own `pose`, that.
  */
 export const getRowPose = (row: ShowcaseRow, fovDegrees: number, aspect: number): ShowcasePose => {
+  if (row.pose) return row.pose;
   const tanV = Math.tan((fovDegrees * Math.PI) / 360);
   const tanH = tanV * aspect;
   if (row.area) return getAreaPose(row, row.area, tanV, tanH);

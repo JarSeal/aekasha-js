@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { ComponentType, ECSSystemStage, getEntityIdByAppId, llog } from 'aekasha';
 import type { ECSWorld } from 'aekasha';
+import { getTintIndex, TINT_LIST, VIEW_TINTS, type LodRead } from '../../shared/animationLodTints';
 import type { EngineCharacter } from './animationBenchEngine';
 
 // The animation bench's view mode (p388 Phase 4 section 3, D15: the visual check of the animation
@@ -38,35 +39,6 @@ export const writeDollyPose = (
   const yaw = DOLLY.swing * Math.sin((2 * Math.PI * t) / DOLLY.swingSeconds);
   out.position.set(0, DOLLY.height, z);
   out.target.set(-Math.sin(yaw) * 8, 1, z - Math.cos(yaw) * 8);
-};
-
-/** A tint per gate verdict: every frame, every 2nd, every 4th, another rate, off screen (seen in
- * a shadow or at the frustum's edge) */
-export const VIEW_TINTS = {
-  full: '#ece6da',
-  half: '#4a9eff',
-  quarter: '#ffb03a',
-  other: '#ff5a5a',
-  offScreen: '#c05cff',
-} as const;
-
-/** The instance's LOD state as the view reads it (`AnimationData.lod`, the engine's) */
-type LodRead = { lod: unknown; rate: number; isOnScreen: boolean } | null | undefined;
-
-/** A tint's index in `TINT_LIST` for a LOD state */
-const TINT_LIST = [
-  VIEW_TINTS.full,
-  VIEW_TINTS.half,
-  VIEW_TINTS.quarter,
-  VIEW_TINTS.other,
-  VIEW_TINTS.offScreen,
-];
-
-/** Its tint's index in `TINT_LIST`: off screen, else by its rate (no LOD: every frame) */
-export const getTintIndex = (state: LodRead) => {
-  if (!state?.lod) return 0;
-  if (!state.isOnScreen) return 4;
-  return state.rate === 1 ? 0 : state.rate === 2 ? 1 : state.rate === 4 ? 2 : 3;
 };
 
 /**

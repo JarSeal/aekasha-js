@@ -51,6 +51,7 @@ import {
   updateCopyStance,
   type CopyItems,
 } from './animationShowcaseItems';
+import { spawnCrowdRowAsync } from './animationShowcaseCrowd';
 import { getLandingRunners, showLandingsRow } from './animationShowcaseLandings';
 import { startLocomotionScript, type LocomotionRunner } from './animationShowcaseLocomotion';
 import { startShowcaseRunner } from './animationShowcaseRunner';
@@ -94,8 +95,10 @@ import {
 // (p389): the upper body block, every stance of the toolkit graph over every gait,
 // `animationShowcaseUpperBody.ts`, and the landings row, six characters dropped from 1, 3 and 5.5 m
 // standing and at a jog, landing together, `animationShowcaseLandings.ts` (its legs run by the
-// locomotion row's script, one step system for both). Keys 1-9 and - move the camera to a stage
-// row's preset, u and l to the front stage's, 0 back to the overview;
+// locomotion row's script, one step system for both), and a crowd of sixty on the animation LOD's
+// preset, tinted by how often each is posed, round a third-person camera,
+// `animationShowcaseCrowd.ts`. Keys 1-9 and - move the camera to a stage row's preset, u, l and c to
+// the front stage's, 0 back to the overview;
 // `?animationShowcaseView=<row id>|overview` starts it there (the scene runner's variants).
 // Everything runs on the animation clock and the frame clock, which the test bridge's fixed frames
 // make the same on every run, or on the physics steps.
@@ -148,7 +151,7 @@ type Visit = {
   onClipEvent: Map<number, (event: Readonly<AnimationClipEvent>) => void>;
   graphRow: ReturnType<typeof createGraphRow>;
   /** The rows' frame updates (the locomotion row's copies and labels, the upper body block's, the
-   * landings row's labels), by the frame's delta (the frame system's) */
+   * landings row's labels, the crowd's Facts and tints), by the frame's delta (the frame system's) */
   rowUpdates: ((dt: number) => void)[];
   /** The locomotion script, running the locomotion and landings rows' characters (started before
    * the rows spawn) */
@@ -236,6 +239,15 @@ const createCopyLabel = (text: string, position: THREE.Vector3Like, size: number
 
 /** Spawns a row's copies (one after another) with their labels, and starts their clips */
 const spawnRowAsync = async (row: ShowcaseRow, visit: Visit, schedule: Schedule) => {
+  // The crowd's title stands in front of its camera, inside the crowd: its own
+  if (row.id === 'crowd') {
+    await spawnCrowdRowAsync(row, {
+      isCurrent: () => visit.isCurrent,
+      addUpdate: (update) => visit.rowUpdates.push(() => update(visit.time)),
+      addRemover: (remove) => visit.removers.push(remove),
+    });
+    return;
+  }
   // The row's title centred in front of its labels (an area's front edge), inside its camera
   // preset's frame
   const title = createText({
@@ -622,6 +634,7 @@ const VIEW_ACTION_IDS = [
   'view10',
   'view11',
   'view12',
+  'view13',
 ] as const;
 
 export const scene = async () => {
