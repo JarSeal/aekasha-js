@@ -11,7 +11,10 @@ import {
   VERIFY_CONFIG_SETS,
   VERIFY_CONFIGS,
   type PageShotSettings,
+  type SceneEventsSetting,
+  type SceneVariant,
   type SceneVerifyConfig,
+  type SnapshotSetting,
   type VerifyBrowser,
   type VerifyConfigDef,
   type VerifyConfigName,
@@ -93,6 +96,17 @@ export const parseSceneRunArgs = (argv: string[]): { args: SceneRunArgs } | { er
   return { args };
 };
 
+/** A run's snapshot setting in a configuration: the scene's `snapshot` when it applies there
+ * (every configuration, or one of its `configs`), else none (the default tolerance) */
+export const getSnapshotSetting = (
+  runId: string,
+  config: VerifyConfigName,
+  getSetting = (id: string) => getSceneVerifyConfig(id)?.snapshot
+): SnapshotSetting | undefined => {
+  const setting = getSetting(runId);
+  return setting && (!setting.configs || setting.configs.includes(config)) ? setting : undefined;
+};
+
 /** Whether a config entry (`skip`, `unstableHash`, an allowed error) applies to this run; a null
  * `config` matches only entries without `configs` */
 export const appliesTo = (
@@ -121,6 +135,23 @@ export type SceneTarget = {
   params: Record<string, string>;
   /** Its page shot: the variant's, else the scene's */
   pageShot?: PageShotSettings;
+  /** Its probe's steps: the variant's, else the scene's (else the runner's default) */
+  probeSteps?: number;
+  /** The event channels it counts: the variant's, else the scene's */
+  events?: SceneEventsSetting;
+};
+
+/** A run's own settings, which a variant's replace: the page shot, the probe's steps and the
+ * event channels (an unset one left out) */
+const getRunSettings = (scene: SceneVerifyConfig | undefined, variant?: SceneVariant) => {
+  const settings: Pick<SceneTarget, 'pageShot' | 'probeSteps' | 'events'> = {};
+  const pageShot = variant?.pageShot ?? scene?.pageShot;
+  const probeSteps = variant?.probeSteps ?? scene?.probeSteps;
+  const events = variant?.events ?? scene?.events;
+  if (pageShot) settings.pageShot = pageShot;
+  if (probeSteps !== undefined) settings.probeSteps = probeSteps;
+  if (events) settings.events = events;
+  return settings;
 };
 
 /** The scene a run's name (`RunResult.sceneId`) is of */
@@ -144,22 +175,22 @@ export const getSceneTargets = (
             `scenes.config.ts: ${sceneId}'s variant id "${variant.id}" isn't [\\w-]+`
           );
         }
-        const pageShot = variant.pageShot ?? sceneConfig?.pageShot;
+        if (
+          variant.probeSteps !== undefined &&
+          !(Number.isInteger(variant.probeSteps) && variant.probeSteps > 0)
+        ) {
+          throw new Error(
+            `scenes.config.ts: ${sceneId}'s variant "${variant.id}" probes at ${variant.probeSteps} steps (a whole number over 0)`
+          );
+        }
         return {
           id: `${sceneId}${VARIANT_SEPARATOR}${variant.id}`,
           sceneId,
           params: { ...base, ...variant.params },
-          ...(pageShot ? { pageShot } : {}),
+          ...getRunSettings(sceneConfig, variant),
         };
       })
-    : [
-        {
-          id: sceneId,
-          sceneId,
-          params: { ...base },
-          ...(sceneConfig?.pageShot ? { pageShot: sceneConfig.pageShot } : {}),
-        },
-      ];
+    : [{ id: sceneId, sceneId, params: { ...base }, ...getRunSettings(sceneConfig) }];
   const ids = new Set(targets.map((t) => t.id));
   if (ids.size !== targets.length)
     throw new Error(`scenes.config.ts: ${sceneId} repeats a variant id`);

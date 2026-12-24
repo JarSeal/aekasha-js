@@ -319,6 +319,47 @@ As built with why):
    configurations, compared on `MAIN_THREAD`); `devTools/verify/CLAUDE.md`'s scene runner line.
    Checks: `yarn verify:scenes --only animationShowcase` twice with no change between (the new runs
    stable), `yarn test`. Stop.
+   As built:
+   - **A variant's own settings** (`scenes.config.ts`' `SceneVariant`): `probeSteps` (a whole number
+     over 0, else `getSceneTargets` throws) and `events` (`SceneEventsSetting`, the channels in place
+     of the scene's: a channel only some runs tell would warn "told nothing" in the rest), beside
+     `pageShot`. `sceneSelect.ts`' `getRunSettings` resolves the three onto the run's `SceneTarget`
+     (the variant's, else the scene's), and `sceneRun.ts` reads them from the target. Tested
+     (`sceneSelect.test.ts`: a variant's over the scene's, the scene's steps for a variant without
+     its own, the refused steps).
+   - **The moving run** `locomotionMoving`: the locomotion preset at 540 steps (9 s, 6 s into the
+     legs: the walk ring's star, both copies in `move · loop` at 1.06 m/s, forward-right and
+     forward-left, the unarmed turn's `no` playing over the walk), its MAIN_THREAD paths hash
+     `d64d6126` (the nine characters: the landings' drops, tumbles and get-ups, the locomotion pair
+     and the runner walking). Its snapshot was the same in every run on every target but one
+     workerMsg page (0.05 %, inside the default): the walking copies move little in a few frames.
+   - **Events** on the scene: `animation.notify` and `animation.clipEvent` in every run (every row
+     spawns whatever the view: 247 notifies and 244 clip events at 120 steps on MAIN_THREAD), and
+     `animation.action` too on `locomotionActions`, `locomotionHits` and `locomotionMoving` (2, 2
+     and 24). The moving run's 2,966 records sit under the bridge's 4,096. Recording them changed
+     no snapshot or hash.
+   - **The worker targets' snapshot flake, settled:** the event counts at the freeze show it. On
+     MAIN_THREAD the page freezes in the probe report's frame (247 notifies); on the worker
+     targets the report comes back from the worker 3-11 frames after its step, a different number
+     each run (253-270 notifies), so the frame clock's clips are a few frames out of phase. A row
+     of fast clips in view (the tentacle, the arm, the mannequins, the MPFB human, the player row)
+     then differs by up to 1.07 % of the pixels (`mpfbHuman` on workerMsg, mean 0.68). It came with
+     section 3's six characters (their async casts, more work between the step and its report).
+     **A snapshot tolerance on the worker targets only**: the scene's `snapshot` setting takes
+     `configs` now (`SnapshotSetting`, `sceneSelect.ts`' `getSnapshotSetting`, tested), and
+     `animationShowcase`'s is `maxMeanDelta` 1, `maxChangedRatio` 1.5 % on `workerSab` and
+     `workerMsg`; MAIN_THREAD and `debugger` keep the default, and the hashes and paths stay exact.
+     The engine-side fix (freezing the frame clock at the frame that asked for the probe's step,
+     not the one its report reaches) is the test bridge's and every scene's: not this plan's.
+   - `devTools/verify/CLAUDE.md`'s scene runner line: a variant's `probeSteps` and `events`, the
+     snapshot setting's `configs`, the showcase's events.
+   - **The runner** (against main's baselines, twice on the final config, 564 and 593 s): 14
+     passed, 48 new (the four front-stage runs, and every run's event counts, which main's
+     baselines lack), 28 failed in both, as section 4: the 14 MAIN_THREAD runs' and the 14
+     `debugger` runs' paths hash (68d43990, the landing characters) and the `debugger` runs' shot
+     of the Animation tab. No worker snapshot failed (the tolerance took `aekashaMannequin` 0.62 %,
+     `tentacle` 0.52 % and 0.34 %, `mpfbHuman` 0.35 %); every MAIN_THREAD and `debugger` count and
+     hash the same in both runs. `yarn test` passes (797 files).
 6. **The Hub image and the texts** (M5, M6). The new overview (S4) framing
    the rows, the image saved from the debugger's snapshot window (`Hub image`, `CARD`), the keys'
    descriptions and the new keys, the Animation page's scene panel, the scene file's header, the
