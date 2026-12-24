@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import {
   getCopyX,
   getCopyZ,
+  getRowPose,
   isInRowView,
   SHOWCASE_ROWS,
   UPPER_BODY_GAIT_LABELS,
@@ -14,6 +15,7 @@ import {
   getUpperBodyCopy,
   getUpperBodyHeaders,
   HEADER_SIZE,
+  UPPER_BODY_LABEL_FADE,
   UPPER_BODY_GAITS,
   UPPER_BODY_STANCES,
 } from './animationShowcaseUpperBody';
@@ -99,5 +101,17 @@ test('the headers: a gait’s over each column in front, a stance’s left of ea
       );
       expect(isInRowView(row, 50, 16 / 9, px, 0.3, z), text).toBe(true);
     }
+  }
+});
+
+test('the labels whole within the preset, gone from the landings row’s', () => {
+  const own = getRowPose(row, 50, 16 / 9).pos;
+  const landings = getRowPose(SHOWCASE_ROWS.find(({ id }) => id === 'landings')!, 50, 16 / 9).pos;
+  for (let i = 0; i < row.copies.length; i++) {
+    const [x, y, z] = [getCopyX(row, i), 2.1, getCopyZ(row, i)];
+    const distance = (pos: { x: number; y: number; z: number }) =>
+      Math.hypot(x - pos.x, y - pos.y, z - pos.z);
+    expect(distance(own), `copy ${i}`).toBeLessThan(UPPER_BODY_LABEL_FADE.near);
+    expect(distance(landings), `copy ${i}`).toBeGreaterThan(UPPER_BODY_LABEL_FADE.far);
   }
 });

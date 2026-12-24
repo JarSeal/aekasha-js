@@ -1,4 +1,5 @@
 import type { AnimationClipRef } from 'aekasha/animation';
+import { LANDING_COPIES, LANDING_ROW_CHARACTERS } from './animationShowcaseLandingLegs';
 
 // animationShowcase's stage: a row per model, front to back, each its copies side by side facing
 // the camera (+z). The narrow rows are in front and the wide ones behind, so a row's camera preset
@@ -8,7 +9,7 @@ import type { AnimationClipRef } from 'aekasha/animation';
 // ground of its own behind every other camera, its preset framing the ground its characters run
 // over. In front of that ground, the front stage (p389, past `FRONT_STAGE_Z`): its rows behind every
 // camera of the stage's rows, so they show in their own presets only, and their keys come after the
-// stage's. Pure: the scene file spawns from it, the presets are worked out from it.
+// stage's; each one in front of the last (behind its camera too). Pure: the scene file spawns from it, the presets are worked out from it.
 
 /** The p381 humans' clips, by name in their clip library and its gap clips */
 const HUMAN_CLIPS = [
@@ -251,6 +252,23 @@ export const SHOWCASE_ROWS: ShowcaseRow[] = [
     // The block, its labels and headers (the stances' left of it), the pistols' targets and the
     // gaits' headers in front of it, the title at its front edge (the preset looks at x 0)
     area: { minX: -9.8, maxX: 9.8, minZ: 50, maxZ: 64.5 },
+  },
+  {
+    id: 'landings',
+    title: 'Landings from heights',
+    importId: 'aekashaMannequin',
+    material: 'animationShowcaseVertexColors',
+    copies: LANDING_COPIES.map(({ label }, i) => ({
+      label,
+      character: LANDING_ROW_CHARACTERS[i],
+    })),
+    spacing: 4,
+    z: 92,
+    // A body lifted 5.5 m, its top and its label
+    height: 7.5,
+    // The copies and their tumbles, the jogs' run-ups and run-outs
+    // (`animationShowcaseLandingLegs.ts`), the title at its front edge
+    area: { minX: -12, maxX: 12, minZ: 85, maxZ: 101 },
   },
 ];
 

@@ -103,6 +103,8 @@ const SIMULATION_FILES = [
   'src/app/scenes/animationShowcase/animationShowcaseRunner.ts',
   'src/app/scenes/animationShowcase/animationShowcaseLocomotion.ts',
   'src/app/scenes/animationShowcase/animationShowcaseLocomotionLegs.ts',
+  // p389: the landings row's legs, run by the locomotion script
+  'src/app/scenes/animationShowcase/animationShowcaseLandingLegs.ts',
   'src/app/examples/events/exampleEventsWalker.ts',
   // Its turn toward the target (a step system)
   'src/app/examples/armedCharacter/exampleArmedCharacter.ts',

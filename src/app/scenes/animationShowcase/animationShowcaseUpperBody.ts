@@ -104,6 +104,9 @@ const aimAngles: AimAngles = { yaw: 0, pitch: 0 };
  * 1024 px view) */
 const LABEL_Y = 2.1;
 const LABEL_SIZE = 10;
+/** The labels' distance fade (m, from the camera): whole within the block's preset (its farthest,
+ * the back line's, about 29 m), gone from the landings row's in front of it (42 m and more) */
+export const UPPER_BODY_LABEL_FADE = { near: 32, far: 38 };
 const FONT = 'plexSans';
 /** The headers' size, m, and colour (the other rows' copy labels') */
 export const HEADER_SIZE = 0.35;
@@ -248,6 +251,7 @@ export const spawnUpperBodyRowAsync = async (row: ShowcaseRow, opts: UpperBodyRo
       id: `${id}:label`,
       font: FONT,
       size: LABEL_SIZE,
+      fade: UPPER_BODY_LABEL_FADE,
       target: entityId,
       offset: { x: 0, y: LABEL_Y, z: 0 },
     });

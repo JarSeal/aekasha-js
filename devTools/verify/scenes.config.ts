@@ -741,6 +741,10 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         // p389 Phase 1 section 2: the front stage's upper body block, every stance in its idle
         // over every gait at the probe (the pistol's draw takes 1 s)
         'upperBody',
+        // p389 Phase 1 section 3: the front stage's landings row, its six characters touching down
+        // together at 1.85 s, so the probe (2 s) sees each landing 0.15 s in (their paths on
+        // MAIN_THREAD)
+        'landings',
       ].map((id) => ({
         id,
         params: { animationShowcaseView: id },

@@ -77,7 +77,7 @@
     {
       "id": "animationShowcaseFrontGroundGeo",
       "type": "BOX",
-      "params": { "width": 30, "height": 0.2, "depth": 26 }
+      "params": { "width": 30, "height": 0.2, "depth": 64 }
     },
     {
       "id": "animationShowcaseLedgeGeo",
@@ -216,7 +216,7 @@
         "geo": "animationShowcaseFrontGroundGeo",
         "mat": "triplanarGrid",
         "receiveShadow": true,
-        "position": { "x": 0, "y": -0.1, "z": 53 }
+        "position": { "x": 0, "y": -0.1, "z": 72 }
       }
     },
     {
@@ -491,6 +491,12 @@
       "name": "The locomotion row's ground",
       "position": { "x": 0, "y": -0.1, "z": 25 },
       "colliders": [{ "type": "BOX", "hx": 16, "hy": 0.1, "hz": 15 }]
+    },
+    {
+      "id": "animationShowcaseLandingGround",
+      "name": "The landings row's ground",
+      "position": { "x": 0, "y": -0.1, "z": 93 },
+      "colliders": [{ "type": "BOX", "hx": 14, "hy": 0.1, "hz": 10 }]
     }
   ],
   "characters": [
@@ -509,6 +515,42 @@
       "id": "animationShowcaseLocomotionMpfb",
       "character": "animationShowcaseLocomotionMpfb",
       "position": { "x": 4, "y": 0.9, "z": 22 },
+      "rotation": { "x": 0, "y": -1.5707963267948966, "z": 0 }
+    },
+    {
+      "id": "animationShowcaseLanding0",
+      "character": "animationShowcaseLocomotion",
+      "position": { "x": -10, "y": 0.9, "z": 92 },
+      "rotation": { "x": 0, "y": -1.5707963267948966, "z": 0 }
+    },
+    {
+      "id": "animationShowcaseLanding1",
+      "character": "animationShowcaseLocomotion",
+      "position": { "x": -6, "y": 0.9, "z": 92 },
+      "rotation": { "x": 0, "y": -1.5707963267948966, "z": 0 }
+    },
+    {
+      "id": "animationShowcaseLanding2",
+      "character": "animationShowcaseLocomotion",
+      "position": { "x": -2, "y": 0.9, "z": 92 },
+      "rotation": { "x": 0, "y": -1.5707963267948966, "z": 0 }
+    },
+    {
+      "id": "animationShowcaseLanding3",
+      "character": "animationShowcaseLocomotion",
+      "position": { "x": 2, "y": 0.9, "z": 86 },
+      "rotation": { "x": 0, "y": -1.5707963267948966, "z": 0 }
+    },
+    {
+      "id": "animationShowcaseLanding4",
+      "character": "animationShowcaseLocomotion",
+      "position": { "x": 6, "y": 0.9, "z": 86 },
+      "rotation": { "x": 0, "y": -1.5707963267948966, "z": 0 }
+    },
+    {
+      "id": "animationShowcaseLanding5",
+      "character": "animationShowcaseLocomotion",
+      "position": { "x": 10, "y": 0.9, "z": 86 },
       "rotation": { "x": 0, "y": -1.5707963267948966, "z": 0 }
     }
   ]

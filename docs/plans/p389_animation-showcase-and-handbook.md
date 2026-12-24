@@ -233,6 +233,43 @@ As built with why):
    other rows' views), the new run recorded, every run's `MAIN_THREAD` character paths changed by the
    new characters (named; the probe hash stays `811c9dc5`, the empty hash: the scene's grounds are
    fixed and characters are never in it), `yarn test`; a look. Stop.
+   As built:
+   - **The row** (`landings`, z 92, on the front stage outward of the block, whose preset's camera
+     stands at z 77.6; key `l`): six JSON characters on the locomotion row's asset
+     (`animationShowcaseLanding0`-`5`, one asset named six times: its config is the drops' already),
+     4 m apart, a fixed ground body of their own (`animationShowcaseLandingGround`, x ±14, z
+     83-103), the front ground 30 × 64 m now (z 40-104). Its preset frames 7.5 m up (a body lifted
+     5.5 m and its label).
+   - **The legs** (`animationShowcaseLandingLegs.ts`, pure, on the simulation lint): the first three
+     dropped standing from 1, 3 and 5.5 m, the last three at a jog (run up from 6 m behind, out to 7
+     m ahead), each lifted at `LANDING_CONTACT - getFallSeconds(height)` into the round, so all six
+     touch down at 1.85 s, every 12 s round (`LANDING_ROUND`); the 5.5 m tumbles laid on the back
+     standing and the front at a jog, as the locomotion script's drops.
+   - **The script** (`animationShowcaseLocomotion.ts`): a wait's `until` (seconds into the round,
+     the legs' first leg's start), a leg start's `startAt` (the lift timed into a move), a runner's
+     own `legs` and `isHeld`, `getLegLabel` by character id. **One script, one step system, for both
+     rows**: a second system would have changed every run's system order (the runner fails on it).
+     The scene starts it before the rows spawn (the locomotion row's start moved there, in the same
+     tick before its first step: its paths unchanged).
+   - `animationShowcaseLandings.ts`: the runners and a label over each copy (its drop, its base
+     AnimState and part, `dip` while the impact layer dips, its body's locomotion state, its leg when
+     it isn't the drop), fading over 40-46 m. The block's labels fade over 32-38 m now
+     (`UPPER_BODY_LABEL_FADE`), gone from the landings preset.
+   - **The look** (the dev server, the bridge's probe frozen at steps 60, 105, 120, 140, 180, 300):
+     at 105 all six in the air (`landReach`, the 5.5 m drops `tumbleBrace`); at 120, the runner's
+     probe, landed together: `idle · dip`, `landHard`, `tumble` standing, `move · loop · dip`, `roll`,
+     `tumble` at a jog (every landing the graph has, in one frame); at 300 the get-ups
+     (`getUpBack`, `getUpFront`) and the jogs coming back. No console or page error.
+   - **The runner** (against main's baselines): 40 passed, 10 new (the `upperBody` and `landings`
+     runs), 30 failed: the 14 `MAIN_THREAD` runs' and the 14 `debugger` runs' paths hash (68d43990
+     for 72b6c6c9: the six landing characters named new, the other three unchanged), the 14
+     `debugger` shots of the Animation tab (86 instances; the six JSON characters listed after the
+     locomotion row's, so the rows below them move), and two worker snapshots (`tentacle` on
+     `workerSab`, 0.34 %, and `ualMannequin` on `workerMsg`, 0.64 %: the clips' poses a little out of
+     phase). Those two passed in both of two re-runs (tentacle, ualMannequin and graph on both worker
+     targets): flaky, the worker targets' presentation clock at the frozen frame; the scene's
+     snapshots passed on the worker targets in every earlier run of this phase. Section 5's check
+     (the showcase twice in a row) says whether it needs a tolerance on the worker targets.
 4. **The crowd row** (M3, S1): Ækasha and UAL mannequins and MPFB humans on the toolkit graph without bodies, scripted Facts as the bench's `toolkit` path,
    spread far behind the rows, each with `setAnimationLod(…, ANIMATION_LOD_PRESET)` (an instance's
    own: the other rows stay posed every frame) and the MPFB humans with their distant mesh level,

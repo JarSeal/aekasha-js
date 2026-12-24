@@ -13,7 +13,7 @@ import {
   SHOWCASE_ROWS,
 } from './animationShowcaseRows';
 
-test('the rows: unique ids, the stage’s front to back then the front stage’s, a key each after the overview', () => {
+test('the rows: unique ids, the stage’s front to back then the front stage’s outward, a key each after the overview', () => {
   const ids = SHOWCASE_ROWS.map((row) => row.id);
   expect(new Set(ids).size).toBe(ids.length);
   const front = SHOWCASE_ROWS.findIndex(({ z }) => z > FRONT_STAGE_Z);
@@ -21,7 +21,9 @@ test('the rows: unique ids, the stage’s front to back then the front stage’s
   for (let i = 1; i < SHOWCASE_ROWS.length; i++) {
     const isFrontStage = SHOWCASE_ROWS[i].z > FRONT_STAGE_Z;
     expect(isFrontStage, SHOWCASE_ROWS[i].id).toBe(i >= front);
-    if (i !== front) expect(SHOWCASE_ROWS[i].z).toBeLessThan(SHOWCASE_ROWS[i - 1].z);
+    // The stage's front to back; the front stage's each in front of the last (behind its camera)
+    if (i < front) expect(SHOWCASE_ROWS[i].z).toBeLessThan(SHOWCASE_ROWS[i - 1].z);
+    if (i > front) expect(SHOWCASE_ROWS[i].z).toBeGreaterThan(SHOWCASE_ROWS[i - 1].z);
   }
   expect(Object.keys(keys.actions)).toEqual(['overview', ...ids].map((_id, i) => `view${i}`));
 });
@@ -47,7 +49,7 @@ test('a row’s preset frames every copy of it at the camera’s aspect', () => 
 
 test('an area’s preset frames its corners, and neither the overview nor a row behind it sees it', () => {
   const rows = SHOWCASE_ROWS.filter(({ area }) => area);
-  expect(rows.map(({ id }) => id)).toEqual(['locomotion', 'upperBody']);
+  expect(rows.map(({ id }) => id)).toEqual(['locomotion', 'upperBody', 'landings']);
   for (const aspect of [16 / 9, 4 / 3]) {
     for (const row of rows) {
       const area = row.area!;

@@ -39,16 +39,27 @@ const LIE_STEPS = 90;
  * (turning with the body in a tumble) rolls over rather than jumping there */
 const LIE_TURN_PER_STEP = Math.PI / 24;
 
-/** A character the script runs: its id and its place (the legs' origin, world x and z) */
-export type LocomotionRunner = { characterId: string; x: number; z: number; isMirrored: boolean };
+/** A character the script runs: its id, its place (the legs' origin, world x and z), whether it
+ * runs its legs mirrored, its legs (default the locomotion row's, `LOCOMOTION_LEGS`; p389: the
+ * landings row's its own) and whether it's held in its first leg (`?animationShowcaseLegs=hold`,
+ * p386 Phase 4: the locomotion row's) */
+export type LocomotionRunner = {
+  characterId: string;
+  x: number;
+  z: number;
+  isMirrored: boolean;
+  legs?: LocomotionLeg[];
+  isHeld?: boolean;
+};
 
 /** What a runner's system keeps: its legs and where it is in them */
 type RunnerState = {
   runner: LocomotionRunner;
   legs: LocomotionLeg[];
   leg: number;
-  /** The step its leg started at (-1: not yet) */
+  /** The step its leg started at (-1: not yet), and its round (its first leg) */
   legStart: number;
+  roundStart: number;
   /** Whether its leg's start (`LegStart`) is done */
   hasStarted: boolean;
   /** The side a leg's tumble is to be laid on (`lieOn`), until it lies there, and its steps so
@@ -134,10 +145,11 @@ const updateLie = (world: ECSWorld, state: RunnerState, character: CharacterObje
   if (layBody(world, character.entityId, state.lieOn)) state.lieOn = null;
 };
 
-/** Moves to the next leg (round to the first after the last) from `step` */
+/** Moves to the next leg (round to the first after the last: a new round) from `step` */
 const nextLeg = (state: RunnerState, step: number) => {
   state.leg = (state.leg + 1) % state.legs.length;
   state.legStart = step;
+  if (state.leg === 0) state.roundStart = step;
   state.hasStarted = false;
 };
 
@@ -184,14 +196,17 @@ const faceLeg = (character: CharacterObject, leg: LocomotionLeg) => {
 
 /** The leg's move this step, written into the intent (none at its end: the next leg's then); held,
  * the first leg (a wait) for ever */
-const driveRunner = (world: ECSWorld, state: RunnerState, step: number, isHeld: boolean) => {
+const driveRunner = (world: ECSWorld, state: RunnerState, step: number) => {
   const character = getCharacterById(state.runner.characterId);
   const position = (character?.controller?.state as Readonly<DynamicCharacterState> | undefined)
     ?.position;
   if (!character || !position) return;
-  if (state.legStart < 0) state.legStart = step;
+  if (state.legStart < 0) {
+    state.legStart = step;
+    state.roundStart = step;
+  }
   updateLie(world, state, character);
-  if (isHeld) {
+  if (state.runner.isHeld) {
     faceLeg(character, state.legs[0]);
     return;
   }
@@ -199,9 +214,16 @@ const driveRunner = (world: ECSWorld, state: RunnerState, step: number, isHeld: 
   // A step's legs: a wait or a move that ends here hands the step to the next one
   for (let tries = 0; tries < state.legs.length; tries++) {
     const leg = state.legs[state.leg];
-    if (!state.hasStarted) startLeg(world, state, character, position);
+    const roundSeconds = (step - state.roundStart) * STEP_SECONDS;
+    if (!state.hasStarted && (leg.startAt === undefined || roundSeconds >= leg.startAt)) {
+      startLeg(world, state, character, position);
+    }
     if (leg.kind === 'WAIT') {
-      if ((step - state.legStart) * STEP_SECONDS < leg.seconds) {
+      const isWaiting =
+        leg.until === undefined
+          ? (step - state.legStart) * STEP_SECONDS < (leg.seconds ?? 0)
+          : roundSeconds < leg.until;
+      if (isWaiting) {
         faceLeg(character, leg);
         return;
       }
@@ -235,33 +257,33 @@ const driveRunner = (world: ECSWorld, state: RunnerState, step: number, isHeld: 
 };
 
 /**
- * Starts the script for `runners` in `world`'s steps (an `APP_PHYSICS_STEP` system, before the
- * characters' controllers), each from its first step with a controller; `isHeld`
- * (`?animationShowcaseLegs=hold`, p386 Phase 4) keeps them in its first leg, standing.
- * @returns its stop, and each runner's leg's label (by index) for the row's labels
+ * Starts the script for `runners` in `world`'s steps (one `APP_PHYSICS_STEP` system for every row
+ * it runs, before the characters' controllers), each from its first step with a controller, a held
+ * one in its first leg, standing.
+ * @returns its stop, and a runner's leg's label (by its character's id) for the rows' labels
  */
-export const startLocomotionScript = (
-  world: ECSWorld,
-  runners: LocomotionRunner[],
-  { isHeld = false }: { isHeld?: boolean } = {}
-) => {
+export const startLocomotionScript = (world: ECSWorld, runners: LocomotionRunner[]) => {
   const states: RunnerState[] = runners.map((runner) => ({
     runner,
-    legs: runner.isMirrored ? mirrorLegs(LOCOMOTION_LEGS) : LOCOMOTION_LEGS,
+    legs: runner.isMirrored
+      ? mirrorLegs(runner.legs ?? LOCOMOTION_LEGS)
+      : runner.legs ?? LOCOMOTION_LEGS,
     leg: 0,
     legStart: -1,
+    roundStart: -1,
     hasStarted: false,
     lieOn: null,
     tumbleSteps: 0,
   }));
+  const byCharacter = new Map(states.map((state) => [state.runner.characterId, state]));
   world.addSystem(ECSSystemStage.APP_PHYSICS_STEP, SYSTEM_ID, () => {
     const step = getPhysicsSubStepIndex();
-    for (const state of states) driveRunner(world, state, step, isHeld);
+    for (const state of states) driveRunner(world, state, step);
   });
   return {
     stop: () => world.removeSystem(SYSTEM_ID),
-    getLegLabel: (index: number) => {
-      const state = states[index];
+    getLegLabel: (characterId: string) => {
+      const state = byCharacter.get(characterId);
       return state ? state.legs[state.leg].label : '';
     },
   };
