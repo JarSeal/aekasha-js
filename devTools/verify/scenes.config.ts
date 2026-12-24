@@ -738,6 +738,9 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         'aekashaMannequin',
         'mpfbHuman',
         'horse',
+        // p389 Phase 1 section 2: the front stage's upper body block, every stance in its idle
+        // over every gait at the probe (the pistol's draw takes 1 s)
+        'upperBody',
       ].map((id) => ({
         id,
         params: { animationShowcaseView: id },

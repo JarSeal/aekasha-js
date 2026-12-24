@@ -53,6 +53,7 @@ import {
 } from './animationShowcaseItems';
 import { startLocomotionScript } from './animationShowcaseLocomotion';
 import { startShowcaseRunner } from './animationShowcaseRunner';
+import { spawnUpperBodyRowAsync } from './animationShowcaseUpperBody';
 import {
   getLocomotionTurn,
   LOCOMOTION_STANCE_LABELS,
@@ -87,8 +88,11 @@ import {
 // `animationShowcaseActions.ts`, `animationShowcaseItems.ts`; `?animationShowcaseLegs=hold` keeps
 // the bodies standing, `?animationShowcaseClock=<s>` starts the stances' clock there; p386 Phase 5:
 // hits from every side on the same clock, each marked by a dart, and a breath that follows the
-// sprints, `animationShowcaseHits.ts`, `?animationShowcaseExertion=<0-1>` holds it). Keys 1-9
-// and - move the camera to a row's preset, 0 back to the overview;
+// sprints, `animationShowcaseHits.ts`, `?animationShowcaseExertion=<0-1>` holds it). On the front
+// stage, in front of the locomotion row's ground and behind every camera of the stage's rows
+// (p389): the upper body block, every stance of the toolkit graph over every gait,
+// `animationShowcaseUpperBody.ts`. Keys 1-9 and - move the camera to a stage row's preset, u to the
+// upper body block's, 0 back to the overview;
 // `?animationShowcaseView=<row id>|overview` starts it there (the scene runner's variants).
 // Everything runs on the animation clock and the frame clock, which the test bridge's fixed frames
 // make the same on every run, or on the physics steps.
@@ -140,9 +144,9 @@ type Visit = {
   /** The clip events the scene acts on, by entity */
   onClipEvent: Map<number, (event: Readonly<AnimationClipEvent>) => void>;
   graphRow: ReturnType<typeof createGraphRow>;
-  /** The locomotion row's copies' updates and their labels', by the frame's delta (the frame
-   * system's) */
-  locomotionLabels: ((dt: number) => void)[];
+  /** The rows' frame updates (the locomotion row's copies and labels, the upper body block's), by
+   * the frame's delta (the frame system's) */
+  rowUpdates: ((dt: number) => void)[];
   /** Whether the locomotion row's stances start at the pistol rather than unarmed */
   isArmedFirst: boolean;
   /** The locomotion row's stance held for the visit, null: by the clock */
@@ -241,6 +245,14 @@ const spawnRowAsync = async (row: ShowcaseRow, visit: Visit, schedule: Schedule)
     showLocomotionRow(row, visit);
     return;
   }
+  if (row.id === 'upperBody') {
+    await spawnUpperBodyRowAsync(row, {
+      isCurrent: () => visit.isCurrent,
+      addUpdate: (update) => visit.rowUpdates.push(() => update(visit.time)),
+      addRemover: (remove) => visit.removers.push(remove),
+    });
+    return;
+  }
   for (let i = 0; i < row.copies.length; i++) {
     const copy = row.copies[i];
     const x = getCopyX(row, i);
@@ -301,6 +313,10 @@ const showSceneCharacter = (row: ShowcaseRow, index: number, visit: Visit) => {
 
 /** How high over its character's place a locomotion label stands, m */
 const LOCOMOTION_LABEL_Y = 2.1;
+/** The locomotion labels' distance fade (m, from the camera): whole within the row's own preset
+ * (its camera to the area's far corners and the ledges, about 29 m), gone from the front stage's
+ * presets (36 m and more), where a screen-sized label would cover the top of their frames */
+const LOCOMOTION_LABEL_FADE = { near: 31, far: 35 };
 
 /** A locomotion copy's AnimState, its Phrase part, its drift and its tilt (whole degrees, so a
  * label is set again only when they change): `move · start:walkStart90L · drift 12° left`,
@@ -434,6 +450,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       target: entityId,
       offset: { x: 0, y: LOCOMOTION_LABEL_Y, z: 0 },
       align: 'LEFT',
+      fade: LOCOMOTION_LABEL_FADE,
     });
     const items = createCopyItems(character!, entityId, () => visit.isCurrent);
     itemsByInstance.set(entityId, items);
@@ -444,7 +461,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
     /** The stance turn the actions were last requested in, and how far into it */
     let turn = -1;
     let into = -1;
-    visit.locomotionLabels.push((dt) => {
+    visit.rowUpdates.push((dt) => {
       // Once its graph is on (`getAnimState` answers), its stance sets, then its stance by the clock
       if (!hasSets && getAnimState(entityId, 'base') !== undefined) {
         hasSets = true;
@@ -578,8 +595,8 @@ const createCameraMover = () => {
   };
 };
 
-/** The keys' actions (`animationShowcaseKeys.inputMap.json`): the overview, then the rows front
- * to back (`SHOWCASE_ROWS`' order) */
+/** The keys' actions (`animationShowcaseKeys.inputMap.json`): the overview, then the rows
+ * (`SHOWCASE_ROWS`' order: the stage's front to back, then the front stage's) */
 const VIEW_ACTION_IDS = [
   'view0',
   'view1',
@@ -592,6 +609,7 @@ const VIEW_ACTION_IDS = [
   'view8',
   'view9',
   'view10',
+  'view11',
 ] as const;
 
 export const scene = async () => {
@@ -603,7 +621,7 @@ export const scene = async () => {
     removers: [],
     onClipEvent: new Map(),
     graphRow: createGraphRow(),
-    locomotionLabels: [],
+    rowUpdates: [],
     isArmedFirst: new URLSearchParams(window.location.search).get(ARMED_PARAM) === 'true',
     heldStance: parseHeldStance(new URLSearchParams(window.location.search).get(STANCE_PARAM)),
     isLegsHeld: new URLSearchParams(window.location.search).get(LEGS_PARAM) === 'hold',
@@ -640,13 +658,13 @@ export const scene = async () => {
     onAnimationClipEvent((event) => visit.onClipEvent.get(event.entityId)?.(event))
   );
 
-  // The frame clock: the camera's move, the graph row's script, the locomotion row's labels and
-  // the scheduled calls (a look, not a simulation)
+  // The frame clock: the camera's move, the graph row's script, the rows' updates (the locomotion
+  // row's labels, the upper body block's aims) and the scheduled calls (a look, not a simulation)
   world.addSystem(ECSSystemStage.APP_LOGIC, SYSTEM_ID, (_world, dt) => {
     visit.time += dt;
     camera.step(dt);
     visit.graphRow.step(dt);
-    for (const update of visit.locomotionLabels) update(dt);
+    for (const update of visit.rowUpdates) update(dt);
     const { scheduled } = visit;
     for (let i = scheduled.length - 1; i >= 0; i--) {
       if (scheduled[i].at > visit.time) continue;

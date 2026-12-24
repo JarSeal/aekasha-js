@@ -42315,6 +42315,15 @@
           }
         },
         {
+          "id": "animationShowcaseFrontGroundGeo",
+          "type": "BOX",
+          "params": {
+            "width": 30,
+            "height": 0.2,
+            "depth": 26
+          }
+        },
+        {
           "id": "animationShowcaseLedgeGeo",
           "type": "BOX",
           "params": {
@@ -42579,6 +42588,19 @@
               "z": -22.5
             },
             "appId": "animationShowcaseGround"
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseFrontGroundGeo",
+            "mat": "triplanarGrid",
+            "receiveShadow": true,
+            "position": {
+              "x": 0,
+              "y": -0.1,
+              "z": 53
+            },
+            "appId": "animationShowcaseFrontGround"
           }
         },
         {
@@ -65918,6 +65940,11 @@
               "type": "BUTTON",
               "name": "Horse row",
               "description": "The horse's clips."
+            },
+            "view11": {
+              "type": "BUTTON",
+              "name": "Upper body block",
+              "description": "The upper body block, on the front stage: the toolkit's humanoidLocomotion graph with the pistol aimed, the crate and the lantern, each over idle, a walk, a jog and a crouch walk."
             }
           },
           "bindings": {
@@ -66006,6 +66033,14 @@
                 "device": "KEYBOARD",
                 "keys": [
                   "-"
+                ]
+              }
+            ],
+            "view11": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "u"
                 ]
               }
             ]

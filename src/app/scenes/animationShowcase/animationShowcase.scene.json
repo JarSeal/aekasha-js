@@ -75,6 +75,11 @@
       "params": { "width": 90, "height": 0.2, "depth": 125 }
     },
     {
+      "id": "animationShowcaseFrontGroundGeo",
+      "type": "BOX",
+      "params": { "width": 30, "height": 0.2, "depth": 26 }
+    },
+    {
       "id": "animationShowcaseLedgeGeo",
       "type": "BOX",
       "params": { "width": 3, "height": 1.5, "depth": 3 }
@@ -203,6 +208,15 @@
         "mat": "triplanarGrid",
         "receiveShadow": true,
         "position": { "x": 0, "y": -0.1, "z": -22.5 }
+      }
+    },
+    {
+      "props": {
+        "appId": "animationShowcaseFrontGround",
+        "geo": "animationShowcaseFrontGroundGeo",
+        "mat": "triplanarGrid",
+        "receiveShadow": true,
+        "position": { "x": 0, "y": -0.1, "z": 53 }
       }
     },
     {

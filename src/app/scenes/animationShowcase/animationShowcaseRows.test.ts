@@ -3,7 +3,9 @@ import { expect, test } from 'vitest';
 import keys from './animationShowcaseKeys.inputMap.json';
 import scene from './animationShowcase.scene.json';
 import {
+  FRONT_STAGE_Z,
   getCopyX,
+  getCopyZ,
   getRowPose,
   GRAPH_ROW_CHARACTER,
   LOCOMOTION_ROW_CHARACTERS,
@@ -11,11 +13,15 @@ import {
   SHOWCASE_ROWS,
 } from './animationShowcaseRows';
 
-test('the rows: unique ids, front to back, a key each after the overview', () => {
+test('the rows: unique ids, the stage’s front to back then the front stage’s, a key each after the overview', () => {
   const ids = SHOWCASE_ROWS.map((row) => row.id);
   expect(new Set(ids).size).toBe(ids.length);
+  const front = SHOWCASE_ROWS.findIndex(({ z }) => z > FRONT_STAGE_Z);
+  expect(front).toBeGreaterThan(0);
   for (let i = 1; i < SHOWCASE_ROWS.length; i++) {
-    expect(SHOWCASE_ROWS[i].z).toBeLessThan(SHOWCASE_ROWS[i - 1].z);
+    const isFrontStage = SHOWCASE_ROWS[i].z > FRONT_STAGE_Z;
+    expect(isFrontStage, SHOWCASE_ROWS[i].id).toBe(i >= front);
+    if (i !== front) expect(SHOWCASE_ROWS[i].z).toBeLessThan(SHOWCASE_ROWS[i - 1].z);
   }
   expect(Object.keys(keys.actions)).toEqual(['overview', ...ids].map((_id, i) => `view${i}`));
 });
@@ -28,9 +34,9 @@ test('a row’s preset frames every copy of it at the camera’s aspect', () => 
       camera.position.set(pos.x, pos.y, pos.z);
       camera.lookAt(look.x, look.y, look.z);
       camera.updateMatrixWorld();
-      for (const i of [0, row.copies.length - 1]) {
+      for (let i = 0; i < row.copies.length; i++) {
         for (const y of [0, row.height]) {
-          const ndc = new THREE.Vector3(getCopyX(row, i), y, row.z).project(camera);
+          const ndc = new THREE.Vector3(getCopyX(row, i), y, getCopyZ(row, i)).project(camera);
           expect(Math.abs(ndc.x), `${row.id} copy ${i}`).toBeLessThan(1);
           expect(Math.abs(ndc.y), `${row.id} copy ${i}`).toBeLessThan(1);
         }
@@ -39,9 +45,9 @@ test('a row’s preset frames every copy of it at the camera’s aspect', () => 
   }
 });
 
-test('an area’s preset frames its corners, and no other camera sees it', () => {
+test('an area’s preset frames its corners, and neither the overview nor a row behind it sees it', () => {
   const rows = SHOWCASE_ROWS.filter(({ area }) => area);
-  expect(rows.map(({ id }) => id)).toEqual(['locomotion']);
+  expect(rows.map(({ id }) => id)).toEqual(['locomotion', 'upperBody']);
   for (const aspect of [16 / 9, 4 / 3]) {
     for (const row of rows) {
       const area = row.area!;
@@ -57,11 +63,12 @@ test('an area’s preset frames its corners, and no other camera sees it', () =>
           expect(Math.abs(ndc.y), `${row.id} ${x}, ${z}`).toBeLessThan(1);
         }
       }
-      // The overview and the other rows' presets: no point of the area (a metre's grid, on the
-      // ground and at the row's height) in their views
+      // The overview and the presets of the rows behind it: no point of the area (a metre's grid,
+      // on the ground and at the row's height) in their views. A row in front of it looks back over
+      // it (the front stage's over the whole stage)
       const others = [
         OVERVIEW_POSE,
-        ...SHOWCASE_ROWS.filter((other) => other !== row).map((other) =>
+        ...SHOWCASE_ROWS.filter((other) => other.z < row.z).map((other) =>
           getRowPose(other, 50, aspect)
         ),
       ];

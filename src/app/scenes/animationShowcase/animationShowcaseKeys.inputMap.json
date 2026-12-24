@@ -12,7 +12,8 @@
     "view7": { "type": "BUTTON", "name": "ualMannequin row", "description": "ualMannequin playing ualHumanoid's clips." },
     "view8": { "type": "BUTTON", "name": "aekashaMannequin row", "description": "aekashaMannequin playing ualHumanoid's clips." },
     "view9": { "type": "BUTTON", "name": "mpfbHuman row", "description": "mpfbHuman playing its retargeted clips." },
-    "view10": { "type": "BUTTON", "name": "Horse row", "description": "The horse's clips." }
+    "view10": { "type": "BUTTON", "name": "Horse row", "description": "The horse's clips." },
+    "view11": { "type": "BUTTON", "name": "Upper body block", "description": "The upper body block, on the front stage: the toolkit's humanoidLocomotion graph with the pistol aimed, the crate and the lantern, each over idle, a walk, a jog and a crouch walk." }
   },
   "bindings": {
     "view0": [{ "device": "KEYBOARD", "keys": ["0"] }],
@@ -25,6 +26,7 @@
     "view7": [{ "device": "KEYBOARD", "keys": ["7"] }],
     "view8": [{ "device": "KEYBOARD", "keys": ["8"] }],
     "view9": [{ "device": "KEYBOARD", "keys": ["9"] }],
-    "view10": [{ "device": "KEYBOARD", "keys": ["-"] }]
+    "view10": [{ "device": "KEYBOARD", "keys": ["-"] }],
+    "view11": [{ "device": "KEYBOARD", "keys": ["u"] }]
   }
 }

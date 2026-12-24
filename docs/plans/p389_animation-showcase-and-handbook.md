@@ -182,6 +182,49 @@ As built with why):
    Facts against the graph's points, the block in its preset's view and out of the others'), the new
    run's snapshot recorded, the other runs unchanged but the overview (the new row in its frame),
    `yarn test`; a look in the browser. Stop.
+   As built:
+   - **The front stage** (a decision of this section): the new rows stand past `FRONT_STAGE_Z` (40,
+     the main ground's front edge), in front of the locomotion row's ground, on a ground of their
+     own (`animationShowcaseFrontGround`, visual, 30 × 26 m at z 53 for now). Every camera of the
+     stage's rows (the overview's z 18, the locomotion preset's 42.7) looks toward -z, so nothing
+     there is in their views and the 14 runs keep main's baselines through sections 2-5; behind the
+     horse row the new rows would have been in the upper frame of most row presets (their top edge
+     runs 7° under the horizon, to about 90 m). Their keys come after the stage's (`u` the block's)
+     rather than renumbering 1-9 and -. **Not shadowed:** the sun's shadow box is the main stage's
+     (±40 m about z -25), so the front stage's copies cast and catch none; section 6 decides
+     (widening the box moves every snapshot once, when they're all recorded again anyway).
+   - **S4's overview** will look over the front stage before the locomotion row (the row "in
+     front" of the stage's), not behind it.
+   - `animationShowcaseRows.ts`: `lines` (a block: its copies in lines of `columns`, from the front
+     line back) and `getCopyZ`; `upperBody` the last row (z 58, the front line; lines 3.5 m apart,
+     columns 2.8), its preset an `area` (x ±9.8, z 50-64.5: the headers, the targets, the title). The rows
+     test: the stage's rows front to back then the front stage's, every copy of a row framed, an
+     area unseen by the overview and the rows behind it (a row in front looks back over it).
+   - `animationShowcaseUpperBody.ts`: the gaits (idle, walk 1.012, jog 5.357, crouch walk 0.75 m/s:
+     `RING_VELOCITIES`' forward points) × the stances (front to back: pistol, one-hand carry, carry:
+     the crate's idle has the shortest name, at the back where the columns are narrowest), each copy
+     spawned in turn, `humanoidLocomotion` attached in code with the UAL sets, its Facts written once
+     (`groundGap` held at 1: a gait played in place slides a planted foot back, which `FOOT_LOCK`
+     would hold and let go of at its reach), the carry's item held at once (`holdCarryAtOnce`, new
+     in `animationShowcaseItems.ts`), the pistol drawn from the holster (the items' `grip` notify)
+     and aimed at a target 4 m ahead, 1.3 m up, from the right hand; the gaits' names over the columns
+     in front and the stances' left of the lines (0.35 m texts on the ground), and a 10 px label over
+     each copy with its upper layers' AnimState alone: at the runner's 1024 px view a label of both
+     AnimStates, or the 14 px default, ran into its neighbours. The scene file's `locomotionLabels`
+     became `rowUpdates`.
+   - **The locomotion row's labels fade** over 31-35 m (`LOCOMOTION_LABEL_FADE`): screen-sized, they
+     covered the top of the block's preset from 36-47 m away; within its own preset they're 29 m
+     away at most.
+   - **The look** (2026-12-24, the dev server at 1600 × 1000, the preset and the camera moved beside
+     and in front of the block through the app's `aekasha` instance): every copy in its stance's idle
+     over its gait, the pistols aimed at their targets over idle, walk, jog and crouch walk (the
+     preset's 32° foreshortens the arms), the lanterns in the right hands, the crates at the chests,
+     the carries' pistols holstered; no console or page error.
+   - **The runner** (`--only animationShowcase`, against main's baselines): 56 passed, 5 new (the
+     `upperBody` run's), 14 failed, all the `debugger` configuration's shot of the Animation tab,
+     whose instance count reads 80 for 68 (the block's 12) and whose list's scrollbar is shorter;
+     every other snapshot, probe hash and `MAIN_THREAD` paths hash as main's (the locomotion labels'
+     fade moved none). Recorded with the rest in section 6.
 3. **The landings row** (M2, S3): copies on bodies (JSON characters like the locomotion row's, a fixed ground of their own), each running a short leg list through
    `startLocomotionScript` (the drops' legs: 1, 3 and 5.5 m standing and at a jog, so the dip, the
    hard landing, the roll, the tumble and both get-ups), lifted on the same step so they land

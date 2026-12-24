@@ -11,6 +11,7 @@ import {
 } from 'aekasha/animation';
 import {
   CARRY_FLOOR_PLACES,
+  CARRY_WAYS,
   describeActionEvent,
   getCarryHangShare,
   getCarryWay,
@@ -253,6 +254,14 @@ const holdItem = (items: CopyItems, way: CarryWay) => {
   attachItem(items, way.item, way.holdSocket, 1);
   setStance(items, way.stance);
   items.phase = 'HELD';
+};
+
+/** A carry's item held from the start, without its pick-up (the upper body block's copies,
+ * `animationShowcaseUpperBody.ts`): at its socket in the carry's idle, the stance the carry's */
+export const holdCarryAtOnce = (items: CopyItems, stance: 'CARRY' | 'CARRY_ONE_HAND') => {
+  const way = CARRY_WAYS[stance];
+  items.way = way;
+  holdItem(items, way);
 };
 
 /** The item let go of (a put-down's release, or its end when the release went untold): on the floor,
