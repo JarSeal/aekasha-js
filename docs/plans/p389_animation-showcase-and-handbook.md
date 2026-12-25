@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-3 implemented
+Status: implemented (Phases 1-4)
 Category: Animation, Hub
 Epic: p380_animation-epic.md
 Related: _DONE_p383_animation-editor-view.md (the editor the guides use), _DONE_p387_animation-graph-editing.md (the editing the guides walk through: the Hub's Animation page's editor section, from Making animation data to The machine view), _DONE_p385_humanoid-locomotion-set.md (the locomotion graph the showcase and the guides show), _DONE_p386_upper-body-overlays.md (its upper body), `hub/CLAUDE.md` (feature pages and `aek:covers`, Techniques pages), `hub/pages/techniques/blender-prop/guide.md` (the tutorial the rigging guide follows; its last line promises rigging and animation), `devTools/verify/CLAUDE.md` (`scenes.config.ts`)
@@ -779,7 +779,7 @@ page's intro already names the Animation group (Phase 2 section 2): nothing to d
      comment reflowed).
    - **Checks:** Prettier, every relative link's file exists (a scratch script).
 
-### Phase 4: Versions, the changelog and the epic closed
+### Phase 4: Versions, the changelog and the epic closed — done
 
 The branch's bumps and its `CHANGELOG.md` entry, then the epic closed as `docs/plans/CLAUDE.md`
 says (and as p840's closing commit did, 6c0b16dd): its plans' open follow-ups into the open plan
@@ -900,3 +900,12 @@ stays).
    Project line; `yarn hub:build` (the roadmaps lose the epic: no warning), `yarn test`, lint,
    `tsc`, `yarn checkVersions --against main`. Stop: time for the PR (`p389_animation-showcase-and-handbook`
    into `main`, closing the epic).
+   As built:
+   - **Two commits** (the user's choice, 2026-12-26), so the history keeps each plan's last text:
+     first this text (this plan `implemented (Phases 1-4)`, Phase 4 done; the epic `implemented`,
+     closed 2026-12-26) with section 3; then the removal of p379, p380 and p381-p389 (`git rm`),
+     p990's opening paragraph naming it, the changelog's Project line, and the checks, in that
+     commit's message and the PR.
+   - **The PR:** `p389_animation-showcase-and-handbook` into `main` (the epic's Branches and PRs:
+     "closes the epic"), opened when asked; after the merge, `yarn tagRelease` (engine-v6.52.1,
+     toolkit-v3.13.1, app-v1.55.0).
