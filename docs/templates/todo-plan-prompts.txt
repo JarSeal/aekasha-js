@@ -126,6 +126,8 @@ What it should cover (study each, suggest what is in and what is a later plan):
 - Ragdoll: the character's PHYSICS_ONLY control mode plus jointed bodies (p250's multibody joints), a ragdoll body plan per rig made from the rig's roles, the blend from animation into ragdoll and back through GET_UP (get-up clips chosen by the body's facing).
 - Powered ragdoll / physical animation and physical hit reactions (motors following the animated pose with a strength), and what it costs per character. p386's hits are one additive clip turned to the hit's side, so a hit from behind is the front's mirrored.
 - Secondary motion: jiggle bones and tail/tentacle chains (p381's tentacle) as springs in the pose modifiers.
+- What p385 left for this epic: a limb clamp modifier (hands, feet and head kept over the floor plane, if the landings and tumbles show them through it), and a ragdoll for the visual only (in its own collision group, never the capsule's, so the physics path hashes hold).
+- Death clips with the ragdoll: the animation epic left death for this epic (and swimming, climbing, ladders, vaults and ledges for the kinematic controller, p421).
 - Root motion that drives an intent (an NPC's exact steps, a cutscene; p380 D8 kept it off bodies), deterministic on the step clock, with the headless runtime (p510) in mind.
 - The kinematic character controller (p421) stays with the gameplay stubs (p420-p428); say where the two meet (ragdoll on a KCC character, foot placement with the KCC's ground).
 - Debugging: the IK targets, chains and limits drawn in the Character state window's gizmos and the animation editor (p383); its Hub content and Techniques guide.
@@ -287,6 +289,8 @@ Character animation
       Output
 
 The animation system shouldn't know anything about audio. It simply emits a gameplay event. The audio system subscribes to it, interprets the event and decides what sound to play.
+
+What exists to build on (p379): the kernel's typed event channels (getEventChannel, onEvent and emitEvent on aekasha; src/_engine/kernel/events/CLAUDE.md). The channel animation.notify carries a notify's name, its clip's weight (a footstep's loudness) and its bone (where it happened). The events example (src/app/examples/events/) plays a WebAudio blip from it as a stand-in, every part the sound feature replaces marked "// SOUND SYSTEM:". Open from p379: whether a channel's position (debug-only today, registerEventChannelDebug's, for the Events tab's world marks) becomes public, so the sound feature can place any channel's events without knowing each one's payload.
 
 We should use the native Web Audio API and create the whole system from scratch. We can borrow concepts from the Three.js's Audio features but we need much more. We need the Audio sources to eb ECS components and have the audio feature independently manage their Web Audio nodes. It could be something like this (of course with more features than this, but here is an example):
 ```typescript

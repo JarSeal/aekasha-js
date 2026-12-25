@@ -830,6 +830,45 @@ stays).
    p389's own (the worker targets' frame clock at the probe, no public reader of an instance's LOD
    state, the Hub's check of a page's own `#…` links). Checks: each item's file paths and names
    exist. Stop.
+   As built:
+   - **Already moved by their plans:** p386's (its Phase 7 section 2: p990's Characters and
+     Assets items, the p400 prompt's hand IK, the issues) and p388's (p990's Animation section:
+     the mesh LOD's JSON route, the worker evaluation, interpolation, device levels, the compute
+     pre-skin; the `CROWD` tier's vertex animation textures p420's). p381's guide notes were this
+     plan's (Phase 2's guides 1 and 2).
+   - **Into `p990_follow-ups-from-done-plans.md`**, each checked open in the code first:
+     - Assets: a clip GLB mostly glTF JSON (p381: per-channel key times; `shareSamplerAccessors`
+       shares byte-equal accessors only), a long root translation's 12-bit steps (p381), imports
+       on demand (p385 Phase 5).
+     - Debugger: the worker targets' frozen frame a few frames late (this plan's Phase 1 section
+       5: the test bridge's fix, every scene's).
+     - Editor views: the animation editor's next steps (p383's and p387's: side by side, an onion
+       skin, a socket gizmo, the Clip set tab while a graph runs).
+     - UI kit: the timeline's edits left out (p383 Phase 2).
+     - **A new section, Engine events** (after ECS): p379's open questions 1, 2 and 4 (entities
+       across worlds, the wrappers' future, a deferred `FRAME` emit) and its non-goal (the other
+       listeners on channels).
+     - Animation: bounds that follow the pose (p382 open question 2), allocation-free Facts (p384
+       open question 4), a public read of an instance's LOD state (this plan's Phase 1 section
+       4), the distance match counting a platform's carry and `ORIENTATION_WARP`'s unease at an
+       inertialized switch (p385).
+     - Ækasha Hub: the build doesn't check a page's own `#…` links (p387 Phase 5, this plan's
+       Phase 3).
+   - **Into the prompts** (`docs/templates/todo-plan-prompts.txt`): p400's (IK and ragdoll) takes
+     p385's limb clamp and visual-only ragdoll and the epic's death clips; p600's (audio) takes
+     what p379 built for it (the channels, `animation.notify`'s weight and bone, the events
+     example's `// SOUND SYSTEM:` stand-in) and its open question 3 (a channel's `position`
+     public).
+   - **Into p421:** open question 8, traversal (swimming, climbing, ladders, vaults, ledges: the
+     epic's "Later" clips left to the kinematic controller; none of the library's are kept).
+   - **Not moved, decided or done:** p379's questions 5 and 6 (E12, E13), p381's 1-3, p382's 1
+     and 3, p383's 1-4 and its editor notes' file and `debugger` configuration (p387 Phases 1-2),
+     p384's 1-3, p385's 1-7, p387's 1-4 and its delete route (p990's "Dev files: saving without
+     a reload, and delete / rename" has it) and the dev files' JSON formatting (p990's Creating
+     assets has it); p385's `KipUp`, `Sprint_Enter` / `_Exit` and the hits left for a game or
+     p386 (built), the crouch's stand-up under 1 m/s (built, `animation/CLAUDE.md`).
+   - `src/_engine/features/animation/CLAUDE.md` still names "p382's open question 2" and a
+     removed plan's As built: section 3 points them at p990.
 3. **The open plans, prompts and issues self-contained.** Each one citing a plan of the epic by
    file name or for a decision it relies on (p420's Related and Animation per tier, p421, p425's
    channel, p428's figures, the p400 IK prompt's "read the epic, p382, p384 and p385 first", the

@@ -87,3 +87,9 @@ can use; `DynamicCharacter` stays for the player who wants physical movement and
    for `KINEMATIC_CHARACTER` in that union), the character Create form's hand-written fields
    (`_dbg__CharacterCreateForm.ts`) and the "Character config" save source
    (`_dbg__CharacterSave.ts`, which calls another kind unsaveable).
+8. **Traversal and its animation** (the animation epic p380's clip list, "Later"): swimming,
+   climbing, ladders, vaults and ledges were left to this controller. Whether they're its states
+   (and so new `LocomotionState`s the animation graph reads, as `SLIDE` and `GET_UP` are), or a plan
+   of their own on top of it; the toolkit's `humanoidLocomotion` graph has no AnimStates for them,
+   and the clip library's `Swim_*`, `Climb_*`, `ClimbLedge`, `SafetyVault` and `WallRun_*` clips
+   weren't kept (`src/toolkit/animations/ualHumanoid/`'s import JSON `keep`).
