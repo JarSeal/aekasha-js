@@ -518,6 +518,12 @@ const graph = defineAnimGraph({
   bone for each role (the toolkit's mannequins have one), and an instance takes its import's rig
   from the scene's data, which carries the rigs only when one of the scene's graphs names a role.
   Code can pass `roles` instead.
+- **A rig JSON** holds `importedAsset` (the import whose skeleton it describes: one rig per
+  import), `roles` (its bone's name per role, a role it lacks left out) and `sockets` (see
+  [Bones: sockets and attachments](#bones-sockets-and-attachments)). The animation editor's
+  [New rig…](#making-animation-data) finds the roles by the bones' names; a model on the toolkit's
+  skeleton copies a mannequin's
+  ([The rig JSON](hub:techniques/animation-importing-clips#the-rig-json)).
 - **`weightBlendTime`:** the seconds the weight takes from 0 to 1, or back, when its value changes,
   linearly (default 0: the layer comes and goes in one frame). Give it to a layer that a `BOOL` or
   a stance switches. An instance that's new, or shown again after it was hidden, starts at the
@@ -2188,40 +2194,57 @@ starts from the question and leads to the tool, the cause and the fix.
 
 - [`animation`](api:animation) and [`spawnImportedAsset`](api:spawnImportedAsset)'s
   `animationEntityId`.
-- [`playClip`](api:playClip) with [`PlayClipOptions`](api:PlayClipOptions),
-  [`crossFadeTo`](api:crossFadeTo), [`stopClip`](api:stopClip),
+- [`playClip`](api:playClip) with [`PlayClipOptions`](api:PlayClipOptions) and
+  [`AnimationLoop`](api:AnimationLoop), [`crossFadeTo`](api:crossFadeTo) with
+  [`CrossFadeOptions`](api:CrossFadeOptions), [`stopClip`](api:stopClip) with
+  [`StopClipOptions`](api:StopClipOptions),
   [`setClipWeight`](api:setClipWeight), [`setClipTime`](api:setClipTime) /
   [`getClipTime`](api:getClipTime), [`pauseAnimation`](api:pauseAnimation) /
   [`resumeAnimation`](api:resumeAnimation) / [`isAnimationPaused`](api:isAnimationPaused).
-- [`onAnimationClipEvent`](api:onAnimationClipEvent),
-  [`registerClipNotifies`](api:registerClipNotifies) /
+- [`onAnimationClipEvent`](api:onAnimationClipEvent) with
+  [`AnimationClipEvent`](api:AnimationClipEvent),
+  [`registerClipNotifies`](api:registerClipNotifies) with [`ClipNotify`](api:ClipNotify) /
   [`unregisterClipNotifies`](api:unregisterClipNotifies),
   [`onAnimationNotify`](api:onAnimationNotify) with
   [`AnimationNotifyEvent`](api:AnimationNotifyEvent), and
   [`getAnimationNotifyId`](api:getAnimationNotifyId); the channels on [Events](hub:features/events).
-- The animation graph: [`setAnimationGraphAsync`](api:setAnimationGraphAsync) with
+- The animation graph on an instance: [`setAnimationGraphAsync`](api:setAnimationGraphAsync) with
   [`SetAnimationGraphOptions`](api:SetAnimationGraphOptions),
   [`clearAnimationGraph`](api:clearAnimationGraph), [`setAnimationFact`](api:setAnimationFact),
   [`getAnimState`](api:getAnimState), [`getAnimStatePart`](api:getAnimStatePart),
   [`getAnimYawDrift`](api:getAnimYawDrift), [`getAnimTilt`](api:getAnimTilt),
-  [`setAnimationClipSet`](api:setAnimationClipSet), [`getSceneAnimGraph`](api:getSceneAnimGraph);
-  [`defineAnimGraph`](api:defineAnimGraph) with [`AnimGraphDef`](api:AnimGraphDef),
-  [`AnimLayerDef`](api:AnimLayerDef), [`AnimStateDef`](api:AnimStateDef),
-  [`AnimPhraseDef`](api:AnimPhraseDef) and [`AnimTransitionDef`](api:AnimTransitionDef);
-  the matches [`AnimSpeedMatchDef`](api:AnimSpeedMatchDef),
-  [`AnimDistanceMatchDef`](api:AnimDistanceMatchDef) and
+  [`getAnimFootLock`](api:getAnimFootLock), [`getSceneAnimGraph`](api:getSceneAnimGraph);
+  [`getAimAngles`](api:getAimAngles) with [`AimAngles`](api:AimAngles) and
+  [`GetAimAnglesOptions`](api:GetAimAnglesOptions); [`setAnimationMount`](api:setAnimationMount)
+  with [`AnimationMount`](api:AnimationMount).
+- The graph's definition: [`defineAnimGraph`](api:defineAnimGraph) with
+  [`AnimGraphDef`](api:AnimGraphDef) and [`CheckedAnimLayers`](api:CheckedAnimLayers); the Facts
+  and Vars [`AnimFactDef`](api:AnimFactDef) and [`AnimVarDef`](api:AnimVarDef);
+  [`AnimLayerDef`](api:AnimLayerDef) with [`BoneMaskDef`](api:BoneMaskDef) and
+  [`BoneMaskEntry`](api:BoneMaskEntry); [`AnimStateDef`](api:AnimStateDef) and what it plays,
+  [`AnimMotionDef`](api:AnimMotionDef) and [`AnimClipMotionDef`](api:AnimClipMotionDef) (the blend
+  spaces' [`AnimBlend1DPoint`](api:AnimBlend1DPoint) and
+  [`AnimBlend2DPoint`](api:AnimBlend2DPoint)); [`AnimPhraseDef`](api:AnimPhraseDef) with
+  [`AnimPhraseStartDef`](api:AnimPhraseStartDef) and [`AnimPhraseStopDef`](api:AnimPhraseStopDef);
+  [`AnimTransitionDef`](api:AnimTransitionDef) with [`AnimTransitionKind`](api:AnimTransitionKind);
+  [`AnimSyncGroupDef`](api:AnimSyncGroupDef); the matches
+  [`AnimSpeedMatchDef`](api:AnimSpeedMatchDef),
+  [`AnimDistanceMatchDef`](api:AnimDistanceMatchDef) with
+  [`AnimDistanceMatchKind`](api:AnimDistanceMatchKind), and
   [`AnimPhaseMatchDef`](api:AnimPhaseMatchDef); the visual against the body
   [`AnimYawMode`](api:AnimYawMode), [`AnimTiltMode`](api:AnimTiltMode),
   [`AnimHeightMode`](api:AnimHeightMode) and [`AnimDriftDef`](api:AnimDriftDef); the pose
-  modifiers [`AnimModifierDef`](api:AnimModifierDef) (`STRIDE_WARP`
-  [`AnimStrideWarpDef`](api:AnimStrideWarpDef), `ORIENTATION_WARP`
+  modifiers [`AnimModifierDef`](api:AnimModifierDef) by [`AnimModifierType`](api:AnimModifierType)
+  (`STRIDE_WARP` [`AnimStrideWarpDef`](api:AnimStrideWarpDef), `ORIENTATION_WARP`
   [`AnimOrientationWarpDef`](api:AnimOrientationWarpDef), `AIM_YAW`
   [`AnimAimYawDef`](api:AnimAimYawDef), `FOOT_LOCK` [`AnimFootLockDef`](api:AnimFootLockDef),
-  `FOOT_IK` [`AnimFootIkDef`](api:AnimFootIkDef)), [`ClipContact`](api:ClipContact) and
-  [`getAnimFootLock`](api:getAnimFootLock); [`getAimAngles`](api:getAimAngles) with
-  [`AimAngles`](api:AimAngles) and [`GetAimAnglesOptions`](api:GetAimAnglesOptions);
-  [`defineClipSet`](api:defineClipSet) with [`ClipSetDef`](api:ClipSetDef);
-  [`BONE_ROLES`](api:BONE_ROLES).
+  `FOOT_IK` [`AnimFootIkDef`](api:AnimFootIkDef)).
+- Clip sets and rigs: [`defineClipSet`](api:defineClipSet) with [`ClipSetDef`](api:ClipSetDef),
+  its slots [`ClipSlotDef`](api:ClipSlotDef) (a [`ClipDef`](api:ClipDef) or
+  [`ClipVariantDef`](api:ClipVariantDef)s), a clip's [`ClipMarker`](api:ClipMarker)s and
+  [`ClipContact`](api:ClipContact)s; [`setAnimationClipSet`](api:setAnimationClipSet) with
+  [`SetAnimationClipSetOptions`](api:SetAnimationClipSetOptions); [`BONE_ROLES`](api:BONE_ROLES)
+  with [`BoneRole`](api:BoneRole) and [`BoneRoleMap`](api:BoneRoleMap), a rig JSON's `roles`.
 - Performance: [`setAnimationLod`](api:setAnimationLod), [`ANIMATION_LOD_PRESET`](api:ANIMATION_LOD_PRESET),
   [`AnimationLodDef`](api:AnimationLodDef), [`AnimationLodLevel`](api:AnimationLodLevel) and
   [`AnimationLodDropEntry`](api:AnimationLodDropEntry); `AppConfig`'s `animation.lod`; a distant
@@ -2232,7 +2255,8 @@ starts from the question and leads to the tool, the cause and the fix.
   [`AnimationActionEvent`](api:AnimationActionEvent) on the channel `animation.action`.
 - [`attachToBone`](api:attachToBone) with [`AttachToBoneOptions`](api:AttachToBoneOptions) and
   [`BoneSocketOffset`](api:BoneSocketOffset), [`detachFromBone`](api:detachFromBone), and
-  [`RigSocketDef`](api:RigSocketDef), a rig JSON's socket;
+  [`RigSocketDef`](api:RigSocketDef), a rig JSON's socket; [`BoneSocketData`](api:BoneSocketData),
+  an attached entity's `BONE_SOCKET` component;
   [`getBoneIndex`](api:getBoneIndex) and [`getBoneWorldMatrix`](api:getBoneWorldMatrix);
   [`AnimationData`](api:AnimationData) and [`AnimationRig`](api:AnimationRig), the instance as
   the `ANIMATION` component holds it.

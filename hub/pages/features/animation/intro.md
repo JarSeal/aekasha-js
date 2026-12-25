@@ -19,6 +19,10 @@ timeline with its skeleton, root motion and footsteps, runs a graph by hand, and
 the data: a rig's roles and sockets, a clip set's slots and times, and a graph's layers,
 AnimStates, Bone masks and Transition tables, as tables or as a state machine, live as you type.
 
+This page is the reference. The [Animation guides](hub:techniques#animation) in Techniques are
+the workflow: a character rigged and animated in Blender, its clips imported, a locomotion graph
+built a step at a time, a weapon stance over it, and what to do when it looks wrong.
+
 ::: scene animationShowcase
 Every test model in a row of its own, each copy playing one clip, and a row showing the clip
 player: a crossfade cycle, ping-pong, reverse, half and double speed, a 50/50 blend, a chain of

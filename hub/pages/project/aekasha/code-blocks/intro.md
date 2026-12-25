@@ -21,8 +21,8 @@ from what the copy button copies.
 | `collapse`                         | Shows the first 15 lines and a "Show all" button (on by itself from 31 lines) |
 
 The languages are `ts`, `tsx`, `js`, `json`, `jsonc`, `bash` (`sh`, `shell`), `scss`, `css`,
-`html`, `wgsl`, `glsl`, `diff`, `yaml`, `python` (`py`) and `md`. A fence without one, or with `text`, is plain. An
-unknown language is plain too, with a warning in the build.
+`html`, `wgsl`, `glsl`, `diff`, `yaml`, `python` (`py`) and `md`. A fence without one, or with
+`text`, is plain. An unknown language is plain too, with a warning in the build.
 
 ## Notation comments
 

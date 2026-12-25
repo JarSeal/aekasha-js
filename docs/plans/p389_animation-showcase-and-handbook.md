@@ -733,6 +733,32 @@ page's intro already names the Animation group (Phase 2 section 2): nothing to d
    `*.clipSet.json`, `*.rig.json`, a character asset's `animation`) each with the section that
    shows its keys; the intro's paragraphs naming the guides (one line); stale texts found on the
    way (a figure, a name the code renamed). Checks: as section 1. Stop.
+   As built:
+   - **The entry against the page** (a scratch script over `features/animation/index.ts`' export
+     lists and the page's `api:` links): 102 names, 29 without a link, all types the sections
+     describe in prose. Key APIs takes them: the clip player's `AnimationLoop`, `CrossFadeOptions`,
+     `StopClipOptions`, `AnimationClipEvent`, `ClipNotify`; the graph's bullet split in three: on
+     an instance (`setAnimationMount` and `AnimationMount` there, which the page's text linked but
+     Key APIs didn't), the definition (`CheckedAnimLayers`, `AnimFactDef`, `AnimVarDef`,
+     `BoneMaskDef`, `BoneMaskEntry`, `AnimMotionDef`, `AnimClipMotionDef`, `AnimBlend1DPoint`,
+     `AnimBlend2DPoint`, `AnimPhraseStartDef`, `AnimPhraseStopDef`, `AnimTransitionKind`,
+     `AnimSyncGroupDef`, `AnimDistanceMatchKind`, `AnimModifierType`), clip sets and rigs
+     (`ClipSlotDef`, `ClipDef`, `ClipVariantDef`, `ClipMarker`, `SetAnimationClipSetOptions`,
+     `BoneRole`, `BoneRoleMap`); the bones' `BoneSocketData`. Every export linked now.
+   - **The data assets:** the graph, the clip set and the character asset each had a section with
+     an example; the rig JSON's keys were in two places (roles under Layers and Bone masks,
+     sockets under Bones). A bullet under the roles names its three keys (`importedAsset`, `roles`,
+     `sockets`), the editor's New rig… (Making animation data, where Find its roles is) and guide
+     2's The rig JSON.
+   - The intro: a paragraph before the scene panel, the page the reference and the Animation
+     guides the workflow. The code blocks page's line from section 1 rewrapped (Prettier had
+     also aligned its three tables in section 1's commit).
+   - **Stale texts:** none found. The "not yet"s still hold (a cast per foot, the weapon's left
+     hand, a mesh level's JSON route, the worker); the clip libraries' sizes match the lock file
+     (1.23 + 0.61 MB, 1.37 + 0.69 MB). The page's other lines over 100 columns predate the
+     branch: left.
+   - **Checks:** `yarn hub:build` (no page warning or error; the same 21 API warnings), Prettier,
+     every in-page link of the page and its intro against the built ids.
 3. **`readme.md`.** The Animation feature's line (the guides; anything the branch added: the
    aim's offset Var is the toolkit graph's detail, not the readme's), an animation highlight
    beside the terrain one (`### Animation, from Blender to a crowd`: the showcase's Hub image,
