@@ -13,7 +13,13 @@ import {
 } from './animationShowcaseLandingLegs';
 import { getLandingRunners, LANDING_LABEL_FADE } from './animationShowcaseLandings';
 import { LOCOMOTION_HEIGHT } from './animationShowcaseLocomotionLegs';
-import { getCopyX, getRowPose, isInRowView, SHOWCASE_ROWS } from './animationShowcaseRows';
+import {
+  getCopyX,
+  getRowPose,
+  isInRowView,
+  OVERVIEW_POSE,
+  SHOWCASE_ROWS,
+} from './animationShowcaseRows';
 
 const row = SHOWCASE_ROWS.find(({ id }) => id === 'landings')!;
 /** The scene runner's probe, s (120 steps at 60 Hz) */
@@ -54,7 +60,7 @@ test('every copy is lifted once a round, landing at the same time, before the pr
   }
 });
 
-test("the copies' paths, their lifts and their labels in the preset's view, over the ground body", () => {
+test("the copies' paths, their lifts and their labels in the preset's view (not the overview's labels), over the ground body", () => {
   const ground = scene.physicsBodies.find(({ id }) => id === 'animationShowcaseLandingGround')!;
   const [box] = ground.colliders;
   const pose = getRowPose(row, 50, 16 / 9);
@@ -72,6 +78,12 @@ test("the copies' paths, their lifts and their labels in the preset's view, over
         // A label whole within the preset (its fade starts past it)
         const distance = Math.hypot(x - pose.pos.x, y + 2 - pose.pos.y, z - pose.pos.z);
         expect(distance, `${copy.label} label`).toBeLessThan(LANDING_LABEL_FADE.near);
+        // And gone from the overview, which looks over the row (its fade ends before it)
+        const { pos } = OVERVIEW_POSE;
+        const fromOverview = Math.hypot(x - pos.x, y + 2 - pos.y, z - pos.z);
+        expect(fromOverview, `${copy.label} label from the overview`).toBeGreaterThan(
+          LANDING_LABEL_FADE.far
+        );
       }
     }
   });

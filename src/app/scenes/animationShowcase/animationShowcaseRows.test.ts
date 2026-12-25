@@ -47,7 +47,7 @@ test('a row’s preset frames every copy of it at the camera’s aspect (not a r
   }
 });
 
-test('an area’s preset frames its corners, and neither the overview nor a row behind it sees it', () => {
+test('an area’s preset frames its corners, and no row behind it sees it', () => {
   const rows = SHOWCASE_ROWS.filter(({ area }) => area);
   expect(rows.map(({ id }) => id)).toEqual(['locomotion', 'upperBody', 'landings']);
   for (const aspect of [16 / 9, 4 / 3]) {
@@ -65,15 +65,12 @@ test('an area’s preset frames its corners, and neither the overview nor a row 
           expect(Math.abs(ndc.y), `${row.id} ${x}, ${z}`).toBeLessThan(1);
         }
       }
-      // The overview and the presets of the rows behind it: no point of the area (a metre's grid,
-      // on the ground and at the row's height) in their views. A row in front of it looks back over
-      // it (the front stage's over the whole stage)
-      const others = [
-        OVERVIEW_POSE,
-        ...SHOWCASE_ROWS.filter((other) => other.z < row.z).map((other) =>
-          getRowPose(other, 50, aspect)
-        ),
-      ];
+      // The presets of the rows behind it: no point of the area (a metre's grid, on the ground and
+      // at the row's height) in their views. A row in front of it looks back over it (the front
+      // stage's over the whole stage), and so does the overview
+      const others = SHOWCASE_ROWS.filter((other) => other.z < row.z).map((other) =>
+        getRowPose(other, 50, aspect)
+      );
       for (const other of others) {
         const view = new THREE.PerspectiveCamera(50, aspect, 0.1, 300);
         view.position.set(other.pos.x, other.pos.y, other.pos.z);
@@ -89,6 +86,36 @@ test('an area’s preset frames its corners, and neither the overview nor a row 
           }
         }
       }
+    }
+  }
+});
+
+test('the overview frames every row but the crowd (its copies, the areas, the titles) at the camera’s aspect and the Hub card’s, and is the scene camera’s pose', () => {
+  const camera = scene.cameras[0].camProps;
+  expect(camera.position).toEqual(OVERVIEW_POSE.pos);
+  expect(camera.lookAtPoint).toEqual(OVERVIEW_POSE.look);
+  const points: [number, number, number][] = [];
+  for (const row of SHOWCASE_ROWS.filter(({ id }) => id !== 'crowd')) {
+    for (let i = 0; i < row.copies.length; i++) {
+      for (const y of [0, row.height]) points.push([getCopyX(row, i), y, getCopyZ(row, i)]);
+    }
+    if (row.area) {
+      for (const x of [row.area.minX, row.area.maxX]) {
+        for (const z of [row.area.minZ, row.area.maxZ]) points.push([x, 0, z]);
+      }
+    } else points.push([0, 0, row.z + 1.6]);
+  }
+  // 16:9, the runner's and a common canvas; 1.6, the Hub image's card (1600 × 1000)
+  for (const aspect of [16 / 9, 1.6]) {
+    const view = new THREE.PerspectiveCamera(camera.fov, aspect, 0.1, camera.far);
+    view.position.set(OVERVIEW_POSE.pos.x, OVERVIEW_POSE.pos.y, OVERVIEW_POSE.pos.z);
+    view.lookAt(OVERVIEW_POSE.look.x, OVERVIEW_POSE.look.y, OVERVIEW_POSE.look.z);
+    view.updateMatrixWorld();
+    for (const [x, y, z] of points) {
+      const ndc = new THREE.Vector3(x, y, z).project(view);
+      expect(Math.abs(ndc.x), `${x}, ${y}, ${z} at ${aspect}`).toBeLessThan(0.95);
+      expect(Math.abs(ndc.y), `${x}, ${y}, ${z} at ${aspect}`).toBeLessThan(0.95);
+      expect(Math.abs(ndc.z), `${x}, ${y}, ${z} at ${aspect}`).toBeLessThan(1);
     }
   }
 });

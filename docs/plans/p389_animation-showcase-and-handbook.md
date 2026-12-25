@@ -1,4 +1,4 @@
-Status: draft | not-implemented (refined as the other plans land)
+Status: in progress | Phase 1 implemented
 Category: Animation, Hub
 Epic: p380_animation-epic.md
 Related: _DONE_p383_animation-editor-view.md (the editor the guides use), _DONE_p387_animation-graph-editing.md (the editing the guides walk through: the Hub's Animation page's editor section, from Making animation data to The machine view), _DONE_p385_humanoid-locomotion-set.md (the locomotion graph the showcase and the guides show), _DONE_p386_upper-body-overlays.md (its upper body), `hub/CLAUDE.md` (feature pages and `aek:covers`, Techniques pages), `hub/pages/techniques/blender-prop/guide.md` (the tutorial the rigging guide follows; its last line promises rigging and animation), `devTools/verify/CLAUDE.md` (`scenes.config.ts`)
@@ -121,7 +121,7 @@ Blender, with the scripts as the worked examples.
 
 ## Phases
 
-### Phase 1: The showcase's last rows and its verify configurations
+### Phase 1: The showcase's last rows and its verify configurations — done
 
 **What's there** (2026-12-24, main at 272ff329): the model rows (`ualMannequin`, `aekashaMannequin`,
 `mpfbHuman` on their libraries, the horse, the robotic arm, the tentacle, the chest), the clip
@@ -367,6 +367,50 @@ As built with why):
    (`--update`, once all runs pass but those named). Checks: `yarn verify:scenes --only
    animationShowcase`, `yarn hub:build`, `yarn test`. Stop, and say whether Phase 2 starts in a new
    session.
+   As built:
+   - **The overview** (`OVERVIEW_POSE`, the scene camera's pose in its JSON): at (0, 33, 129) looking
+     at (0, 0, 72), about 30° down, over the front stage looking back over every row but the crowd
+     (the landings and the block in front, then the locomotion row and the stage's, the horses at
+     the top). The crowd stands round its own camera 60-130 m past the landings, behind this one:
+     framing it with the stage would put about 190 m of depth in one frame. One frame from the
+     horses (z -50) to the landings (z 101) is deep: a figure is 12-35 px tall in the 1000 px card
+     (searched over pitches 16-55° and look points: a lower camera grows the front rows, not the
+     far ones). The rows test checks it frames every copy, area and title at 16:9 and 1.6 (the
+     card) and matches the JSON; the areas' test no longer counts the overview among the views
+     that mustn't see them (S4 reverses that).
+   - **The landings' labels fade over 35-38 m** (`LANDING_LABEL_FADE`, was 40-46): from the overview
+     a label stands 39.6 m away at the nearest (a jog's run-out, a lift), within the preset 33 m at
+     most at 16:9 (at 4:3 the farthest fade a little, 38 m). At 40-46 they showed half faded and
+     screen-sized over the overview. The landings test checks both.
+   - **Shadows over both stages** (section 2's open question): the sun's target at z 24 (was -25),
+     its position along the same direction 80 m back (-29.1, 48.5, 80.6), its box `[-53, 53, 55,
+     -49]` (was ±40) and its far plane 160, so every row of both stages casts and catches (the
+     landings' bodies over their shadows show their height). `HIGH` kept: 5.2 cm a texel against
+     3.9 (the main stage's shadows still crisp in its presets; `ULTRA`'s 4096² wasn't worth its
+     cost here). The crowd's ground stays unshadowed (the box would double).
+   - **The front ground** is 90 m wide (was 30), the main ground's width: in the overview's wide
+     view a 30 m strip read as a pier.
+   - **The Hub image** (2026-12-25): the snapshot window's Hub image at `CARD` (1600 × 1000), the
+     overview frozen by the test bridge's probe at step 105 (the six landing bodies in the air over
+     their shadows, the block in its stances, the locomotion pair standing), the dev server, the
+     system Chrome on WebGPU (`.cache/look/p389s6.mjs`); no console error or warning.
+   - **The texts:** the keys' `view0` and `view1` descriptions; the camera's and the sun's
+     `debugData`; the scene JSON's description (the front stage, the overview, the keys u, l and
+     c); the scene file's header; the Animation page's `::: scene` panel and the toolkit page's
+     line on the scene; `scenes.config.ts`' comment and the overview variant's reason;
+     `animation/CLAUDE.md`'s The check (a paragraph on the front stage, the overview and the runner)
+     and its line on the verification scenes.
+   - **The runner**, three runs (each about 580 s): against main's baselines 14 passed, 46 new
+     (the four front-stage runs and the event counts), 30 failed, each by this branch's design:
+     section 5's 28 (the 14 MAIN_THREAD and 14 `debugger` paths hashes, 68d43990 for 72b6c6c9: the
+     six landing characters; the 14 `debugger` shots of the Animation tab) and the overview's
+     snapshot on all four targets (the new view, 23.8 % of the pixels). The widened shadow box
+     moved every other snapshot within the default tolerance (mean 0.04-0.31, at most 0.08 % of the
+     pixels). Then `--update`: 90 recorded (18 runs × 5 configurations). Then against them: 90
+     passed, every MAIN_THREAD and `debugger` snapshot exact (mean 0.000), the worker targets 0.57 %
+     at most (`arm` on workerMsg; the tolerance 1.5 %). These are the branch's baselines now (local,
+     `.cache/verify/scenes/webgpu/`, the M2).
+   - `yarn test` (797 files), `yarn hub:build` (no warning), lint and `tsc` pass.
 
 The toolkit graph's aim offset (`p990_follow-ups-from-done-plans.md`, Characters: the pistol's
 0.115 rad in every stance) is Phase 2's first section, before guide 4: it changes
@@ -376,5 +420,6 @@ outside the pistol's stance in the showcase (no run snapshots one).
 ### Later phases (an outline)
 
 2. The guides (five, or fewer merged where short).
-3. The feature page's pass, `readme.md`, `yarn hub:build`.
+3. The feature page's pass (its Animation LOD section to point at the showcase's crowd row, key
+   `c`; the guide's line on the locomotion row to name the front stage), `readme.md`, `yarn hub:build`.
 4. Versions; mark the epic done (p380 and its children `_DONE_`, their follow-ups to `p990`).

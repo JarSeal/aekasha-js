@@ -25,7 +25,11 @@ player: a crossfade cycle, ping-pong, reverse, half and double speed, a 50/50 bl
 one-shot clips and notifies. In front, the animation graph's row: mannequins on one walk and run
 graph, given the same speed, switching by crossfade, inertialization and a frozen pose, one out
 of step, one swapping its clips, and a character running its own circle on the graph; in front
-of it, two humans on the toolkit's locomotion graph running every direction while their upper
-bodies draw, aim and fire a pistol, carry a crate and take hits. Keys 1-9 and -
-move the camera to a row (1 the locomotion row, 2 the graph's), 0 back to the overview.
+of it, two humans on the toolkit's locomotion graph running every direction, jumping, dropping,
+sliding and crouching while their upper bodies draw, aim and fire a pistol, carry a crate and take
+hits. Nearer still: every stance over every gait side by side, six characters dropped from 1, 3
+and 5.5 m landing together, and a crowd of sixty on the animation LOD, each tinted by how often
+it's posed. The image is the overview, from over the landings. Keys 1-9 and - move the camera
+to a row (1 the locomotion row, 2 the graph's), u, l and c to the stances, the landings and the
+crowd, 0 back to the overview.
 :::

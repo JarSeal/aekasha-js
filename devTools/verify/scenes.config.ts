@@ -747,7 +747,13 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   // on the toolkit's humanoidLocomotion graph, their ground a fixed body, not hashed; their paths
   // on MAIN_THREAD): their script waits 3 s on the step clock, so at the probe they stand in their
   // idle where they were made. Phase 3 added a ledge and a ramp (JSON meshes with BOX colliders)
-  // at each copy's outer side, at the area's far side, in its preset's view
+  // at each copy's outer side, at the area's far side, in its preset's view. p389 Phase 1 added the
+  // front stage in front of the locomotion row's ground, behind every camera of the stage's rows:
+  // the upper body block (section 2), the landings row (section 3: six more JSON characters, their
+  // paths on MAIN_THREAD) and the crowd round its own camera (section 4: sixty copies on the
+  // animation LOD's preset, spawned in turn), each its own run; the moving run and the events
+  // (section 5); and the overview over the front stage, looking back over every row but the crowd,
+  // the sun's shadow box widened over both stages' rows (section 6)
   animationShowcase: {
     // p389 Phase 1 section 5: every run counts the clips' notifies and events (the clip player's
     // notifies and its chain of ONCE clips, every loop's wrap, the graphs' footsteps); the runs
@@ -772,7 +778,11 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         "the worker targets freeze 3-11 frames after the probe's step, a different number each run, so the clips are a few frames out of phase (up to 1.07 % of the pixels)",
     },
     variants: [
-      { id: 'overview', params: {}, reason: 'Every row from the scene camera' },
+      {
+        id: 'overview',
+        params: {},
+        reason: 'Every row but the crowd from the scene camera, over the front stage',
+      },
       ...[
         'locomotion',
         'graph',

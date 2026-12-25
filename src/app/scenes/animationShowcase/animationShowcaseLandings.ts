@@ -15,9 +15,11 @@ import { getCopyX, type ShowcaseRow } from './animationShowcaseRows';
 const FONT = 'plexSans';
 /** How high over its character a label stands, m (the locomotion row's) */
 const LABEL_Y = 2.1;
-/** The labels' distance fade (m, from the camera): whole within the row's preset, gone from the
- * overview and the presets in front of it (the locomotion row's labels' reason) */
-export const LANDING_LABEL_FADE = { near: 40, far: 46 };
+/** The labels' distance fade (m, from the camera): whole within the row's preset at 16:9 (33 m at
+ * most: a body lifted 5.5 m at a jog's run-up; at 4:3 the farthest fade a little), gone from the
+ * overview (38 m and more: a jog's run-out, a lift) and the presets in front of it (the locomotion
+ * row's labels' reason) */
+export const LANDING_LABEL_FADE = { near: 35, far: 38 };
 
 /** The row's copies as the locomotion script's runners (each at its copy's place, its own legs) */
 export const getLandingRunners = (row: ShowcaseRow): LocomotionRunner[] =>

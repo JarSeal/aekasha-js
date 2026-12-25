@@ -10,7 +10,9 @@ import { LANDING_COPIES, LANDING_ROW_CHARACTERS } from './animationShowcaseLandi
 // ground of its own behind every other camera, its preset framing the ground its characters run
 // over. In front of that ground, the front stage (p389, past `FRONT_STAGE_Z`): its rows behind every
 // camera of the stage's rows, so they show in their own presets only, and their keys come after the
-// stage's; each one in front of the last (behind its camera too). Pure: the scene file spawns from it, the presets are worked out from it.
+// stage's; each one in front of the last (behind its camera too). The overview stands over the
+// front stage and frames every row but the crowd (p389 S4). Pure: the scene file spawns from it,
+// the presets are worked out from it.
 
 /** The p381 humans' clips, by name in their clip library and its gap clips */
 const HUMAN_CLIPS = [
@@ -312,10 +314,12 @@ export type ShowcasePose = {
   look: { x: number; y: number; z: number };
 };
 
-/** The overview: the scene camera's pose in its JSON */
+/** The overview: the scene camera's pose in its JSON, over the front stage looking back over
+ * every row but the crowd (round its own camera, behind this one), the front stage's in front,
+ * then the locomotion row and the stage's (p389 S4; the Hub image's view) */
 export const OVERVIEW_POSE: ShowcasePose = {
-  pos: { x: 0, y: 16, z: 18 },
-  look: { x: 0, y: 0, z: -22 },
+  pos: { x: 0, y: 33, z: 129 },
+  look: { x: 0, y: 0, z: 72 },
 };
 
 /** The presets look down at this angle */

@@ -97,8 +97,10 @@ import {
 // standing and at a jog, landing together, `animationShowcaseLandings.ts` (its legs run by the
 // locomotion row's script, one step system for both), and a crowd of sixty on the animation LOD's
 // preset, tinted by how often each is posed, round a third-person camera,
-// `animationShowcaseCrowd.ts`. Keys 1-9 and - move the camera to a stage row's preset, u, l and c to
-// the front stage's, 0 back to the overview;
+// `animationShowcaseCrowd.ts`. The overview (the scene camera, `OVERVIEW_POSE`) stands over the
+// front stage looking back over every row but the crowd, the Hub image's view; the sun's shadow box
+// covers both stages' rows, not the crowd's ground (p389 Phase 1 section 6). Keys 1-9 and - move
+// the camera to a stage row's preset, u, l and c to the front stage's, 0 back to the overview;
 // `?animationShowcaseView=<row id>|overview` starts it there (the scene runner's variants).
 // Everything runs on the animation clock and the frame clock, which the test bridge's fixed frames
 // make the same on every run, or on the physics steps.

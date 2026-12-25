@@ -4,7 +4,7 @@
   "sceneFile": "./scenes/animationShowcase/animationShowcase.ts",
   "name": "Animation showcase",
   "backgroundColor": "#2b3440",
-  "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. In front, out of this overview, the humanoid locomotion row: the toolkit's humanoidLocomotion graph on the Ækasha mannequin and the MPFB human, two characters from this file's characters run by a script on the physics steps through the eight directions with the facing held (a star of legs at the walk ring's, the jog ring's and the sprint's speeds), a dash past the sprint and a step under the walk; then the starts, stops, pivots and turns in place; then the jumps (standing, at a walk, a jog and the sprint's speed), a walk off a ledge, drops from 1, 3 and 5.5 m standing and at a jog (a dip, a hard landing or a roll, a tumble and its get-up) and a slide down a 48° ramp (the ledges and ramps at the copies' outer sides), each labelled with its AnimState, its tilt and its leg; their stance on the graph's upper layers changing every 12 s (unarmed 21 s), unarmed, pistol (its draw and holster moving the toolkit's pistol between the rigs' holsterR and weaponR sockets on the grip notifies), a two-hand carry (a crate at carryFront) and a one-hand carry (a lantern box at carryR, the free arm the legs'), round again (the stance Fact, the clip sets humanoidPistol, humanoidCarry and humanoidCarryOneHand and their Mpfb copies; ?animationShowcaseArmed=true from the pistol, ?animationShowcaseStance=PISTOL (or another stance) one stance held); armed, each aims at a red sphere sweeping round it 4 m out, 70° either way and from 18° down to 42° up, its aimYaw and aimPitch Facts from getAimAngles at its right hand (the graph's aim layer and AIM_YAW). Each stance turn requests the graph's actions on the clock (requestAnimationAction, its label's line the last animation.action event): unarmed (21 s) interact, yes, no, take, a throw letting go of a ball, interactLow and a dance stopped by stopAction; with the pistol shots, a reload and an interact; under the crate an interact refused; with the lantern a yes; the carries got by their pick-ups (the crate and the lantern on the floor ahead, into the hands at grip, the stance set there) and left by their put-downs (back on the floor at release), refused or cut on the moving legs (the stance then set straight); ?animationShowcaseLegs=hold keeps the bodies standing so every action plays, ?animationShowcaseClock=<s> starts the stance and action clock there. On the same clock each stance turn lands hits on the copies (the graph's additive hit layer): on the chest, the head, the stomach and the shoulders, from every side, over the gestures, the aim, the shots and the carried items, some over one another, each marked for 0.3 s by an orange dart on the side it comes from (hitYaw from getAimAngles to it); and each copy's exertion rises while it sprints and falls over 8 s after, deepening its breath (?animationShowcaseExertion=<0-1> holds it). Behind it, the animation graph's row: aekashaMannequin copies on one graph, animationShowcaseWalkRun.animGraph.json with its clips in animationShowcaseBase.clipSet.json (idle with its variants, a walk Phrase with its start and its stops by the planted foot, a run blending the walk, jog and sprint loops in step) driven by one scripted speed, switched by CROSSFADE, INERTIALIZE and FROZEN, a crossfade unsynced, and a tired clip set swapped in and out; and a character from this file's characters on the same graph by its animation, running the script's speed on a circle behind the row (its graph's speed its body's). Then, front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. Keys 1-9 and - move the camera to a row (1 the locomotion row, 2 the graph's), 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
+  "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. In front of them, the humanoid locomotion row: the toolkit's humanoidLocomotion graph on the Ækasha mannequin and the MPFB human, two characters from this file's characters run by a script on the physics steps through the eight directions with the facing held (a star of legs at the walk ring's, the jog ring's and the sprint's speeds), a dash past the sprint and a step under the walk; then the starts, stops, pivots and turns in place; then the jumps (standing, at a walk, a jog and the sprint's speed), a walk off a ledge, drops from 1, 3 and 5.5 m standing and at a jog (a dip, a hard landing or a roll, a tumble and its get-up) and a slide down a 48° ramp (the ledges and ramps at the copies' outer sides), each labelled with its AnimState, its tilt and its leg; their stance on the graph's upper layers changing every 12 s (unarmed 21 s), unarmed, pistol (its draw and holster moving the toolkit's pistol between the rigs' holsterR and weaponR sockets on the grip notifies), a two-hand carry (a crate at carryFront) and a one-hand carry (a lantern box at carryR, the free arm the legs'), round again (the stance Fact, the clip sets humanoidPistol, humanoidCarry and humanoidCarryOneHand and their Mpfb copies; ?animationShowcaseArmed=true from the pistol, ?animationShowcaseStance=PISTOL (or another stance) one stance held); armed, each aims at a red sphere sweeping round it 4 m out, 70° either way and from 18° down to 42° up, its aimYaw and aimPitch Facts from getAimAngles at its right hand (the graph's aim layer and AIM_YAW). Each stance turn requests the graph's actions on the clock (requestAnimationAction, its label's line the last animation.action event): unarmed (21 s) interact, yes, no, take, a throw letting go of a ball, interactLow and a dance stopped by stopAction; with the pistol shots, a reload and an interact; under the crate an interact refused; with the lantern a yes; the carries got by their pick-ups (the crate and the lantern on the floor ahead, into the hands at grip, the stance set there) and left by their put-downs (back on the floor at release), refused or cut on the moving legs (the stance then set straight); ?animationShowcaseLegs=hold keeps the bodies standing so every action plays, ?animationShowcaseClock=<s> starts the stance and action clock there. On the same clock each stance turn lands hits on the copies (the graph's additive hit layer): on the chest, the head, the stomach and the shoulders, from every side, over the gestures, the aim, the shots and the carried items, some over one another, each marked for 0.3 s by an orange dart on the side it comes from (hitYaw from getAimAngles to it); and each copy's exertion rises while it sprints and falls over 8 s after, deepening its breath (?animationShowcaseExertion=<0-1> holds it). Behind it, the animation graph's row: aekashaMannequin copies on one graph, animationShowcaseWalkRun.animGraph.json with its clips in animationShowcaseBase.clipSet.json (idle with its variants, a walk Phrase with its start and its stops by the planted foot, a run blending the walk, jog and sprint loops in step) driven by one scripted speed, switched by CROSSFADE, INERTIALIZE and FROZEN, a crossfade unsynced, and a tired clip set swapped in and out; and a character from this file's characters on the same graph by its animation, running the script's speed on a circle behind the row (its graph's speed its body's). Then, front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. On the front stage, in front of the locomotion row's ground and behind every camera of the rows above: the upper body block (every stance of the toolkit graph, the pistol aimed at a target, the one-hand carry and the carry, over idle, a walk, a jog and a crouch walk, without bodies), the landings row (six characters dropped from 1, 3 and 5.5 m, standing and at a jog, landing together every 12 s: the dip, the hard landing, the roll, the tumbles and their get-ups) and a crowd of sixty round a third-person camera of its own on the animation LOD's preset, each tinted by how often it's posed (every frame, every 2nd, every 4th), the MPFB humans switching to their distant mesh level. This overview stands over the front stage and looks back over every row but the crowd (the Hub image's view). Keys 1-9 and - move the camera to a stage row (1 the locomotion row, 2 the graph's), u, l and c to the upper body block, the landings and the crowd, 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
   "cameras": [
     {
       "camProps": {
@@ -12,15 +12,15 @@
         "fov": 50,
         "near": 0.1,
         "far": 300,
-        "position": { "x": 0, "y": 16, "z": 18 },
-        "lookAtPoint": { "x": 0, "y": 0, "z": -22 },
+        "position": { "x": 0, "y": 33, "z": 129 },
+        "lookAtPoint": { "x": 0, "y": 0, "z": 72 },
         "active": true
       },
       "entityOpts": {
         "appId": "animationShowcaseCamera",
         "debugData": {
           "name": "Animation showcase camera",
-          "description": "The overview; keys 1-9 and - move it to a row's preset, 0 back here."
+          "description": "The overview, over the front stage looking back over every row but the crowd; keys 1-9 and - move it to a stage row's preset, u, l and c to the front stage's, 0 back here."
         }
       }
     }
@@ -35,19 +35,19 @@
         "type": "DIRECTIONAL",
         "color": "#fff2d9",
         "intensity": 3,
-        "position": { "x": -18, "y": 30, "z": 10 },
-        "targetPos": { "x": 0, "y": 0, "z": -25 },
+        "position": { "x": -29.1, "y": 48.5, "z": 80.6 },
+        "targetPos": { "x": 0, "y": 0, "z": 24 },
         "castShadow": true,
         "shadowPreset": "HIGH",
-        "shadowCameraNearFar": [1, 120],
-        "shadowCameraFrustum": [-40, 40, 40, -40],
+        "shadowCameraNearFar": [1, 160],
+        "shadowCameraFrustum": [-53, 53, 55, -49],
         "shadowIntensity": 0.8
       },
       "entityOpts": {
         "appId": "animationShowcaseSun",
         "debugData": {
           "name": "Animation showcase sun",
-          "description": "From the front left, over the whole stage."
+          "description": "From the front left, over both stages' rows (not the crowd's ground)."
         }
       }
     }
@@ -82,7 +82,7 @@
     {
       "id": "animationShowcaseFrontGroundGeo",
       "type": "BOX",
-      "params": { "width": 30, "height": 0.2, "depth": 89 }
+      "params": { "width": 90, "height": 0.2, "depth": 89 }
     },
     {
       "id": "animationShowcaseLedgeGeo",

@@ -2,8 +2,8 @@
   "$schema": "../../../../.schemas/inputMap.schema.json",
   "name": "Animation showcase",
   "actions": {
-    "view0": { "type": "BUTTON", "name": "Overview", "description": "The camera over the whole stage." },
-    "view1": { "type": "BUTTON", "name": "Locomotion row", "description": "The humanoid locomotion row: the toolkit's humanoidLocomotion graph on the Ækasha mannequin and the MPFB human, run by a script through the eight directions at walk, jog and sprint speeds with the facing held, past the sprint and under the walk." },
+    "view0": { "type": "BUTTON", "name": "Overview", "description": "The camera over the front stage, looking back over every row but the crowd (the Hub image's view)." },
+    "view1": { "type": "BUTTON", "name": "Locomotion row", "description": "The humanoid locomotion row: the toolkit's humanoidLocomotion graph on the Ækasha mannequin and the MPFB human, run by a script through the eight directions at walk, jog and sprint speeds, the starts, stops, pivots and turns, the jumps, a ledge, drops from 1, 3 and 5.5 m, a slide, the crouch, a hill and a roof; their upper bodies through the stances (unarmed, pistol, carry, one-hand carry) with the actions, an aim and hits." },
     "view2": { "type": "BUTTON", "name": "Graph row", "description": "The animation graph's row: one scripted speed through idle, a walk Phrase and a synced run blend, switched by crossfade, inertialization and a frozen pose, unsynced, and with a clip set swap." },
     "view3": { "type": "BUTTON", "name": "Chest row", "description": "The treasure chest's row: node animation." },
     "view4": { "type": "BUTTON", "name": "Tentacle row", "description": "The tentacle's row: soft skinning and a morph target." },
