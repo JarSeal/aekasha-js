@@ -602,6 +602,44 @@ scripts or a measurement before it goes in):
    engine, as the pistol's were: `getBoneWorldMatrix`), the idle's yaw against the visual's forward
    and section 1's Var, the clip set and `setAnimationClipSet`, a mask of your own (the editor's
    weights), checked on the showcase's block or the editor's sandbox. Checks: as section 2. Stop.
+   As built:
+   - `techniques/animation-upper-body/` ("Add a weapon stance to the upper body", menu "Upper
+     body", order 40): How the upper body plays (the two layers, the mask, `MESH`, the aim's two
+     halves; the eight slots in a table, each one's join and notify), seven numbered steps (1 the
+     rifle model, its origin at the grip, Blender's −Y the barrel; 2 the clips keyed against the
+     rifle in `hand_r`, `Rifle_Idle` first and aimed ahead, its first frame pasted (Pose → Copy /
+     Paste Pose) as every join, the draw against two copies of the rifle, the grip frame, the aim's
+     three still poses; 3 the clip set (`grip`, `shot`, `magIn`), the notifies placed in the
+     editor; 4 the sockets `rifleR` (not the pistol's `weaponR`: its clips were made against it)
+     and `rifleBack` on `SPINE_3`, fitted in the editor with Item at a socket, the handover checked
+     at the grip frame by switching the socket; 5 the code: the set under `'rifle'`, the Fact, the
+     rifle moved at `grip` by its own clips' names, the rest as the Armed character example; 6 the
+     sandbox; 7 the measure: a `LATE_MAIN` system reading `getAimAngles` from the right hand to a
+     point 1 km down the rifle's +z, the pitch's points read pose by pose and moved out by the
+     middle's overshoot, the yaw's offset read at `aimYaw` 0, both into a copy of the graph), A
+     mask of your own (painting it, what the spine's weights do, `upperBody` shared with the aim, a
+     layer of its own as `upperOneHand`), When it looks wrong, a dev-only In this repo, Read next.
+     Guide 3's Read next links it. No `::: scene`, no image.
+   - **The measure run in the engine** (`.cache/look/p389p2s5.mjs`, `p389p2s5-rifle.mjs`,
+     `p389p2s5.page.js`; Chrome headless on WebGPU on the Mac, the dev server on 8096, 2026-12-25):
+     the guide's snippet as a page script in `exampleArmedCharacter` with its aim system removed
+     and the Facts held, the barrel read at the flash's socket (`weaponR`, the pistol's frame).
+     The pistol: at `aimYaw` 0 the barrel 0.0° to 0.1° (its 6.6° less the Var's 0.115); its pitch
+     within 0.5° of `aimPitch` from −60° to 60°, 0.9° at ±80°, and the poses' own at the points
+     (−81.0° at −82.8°, 83.4° at 88.8°: the ends were moved out for the middle); the yaw within
+     0.1° from −60° to 30°, 45.3° at 60° (the drift −51°, from the turn to the target in a `HOLD`
+     idle, puts 60° past `maxAngle`); near vertical the yaw reads nothing. **A stand-in rifle
+     set** (the pistol's clips in the eight `RIFLE` slots, a `ClipSetDef` in code through
+     `setAnimationClipSet(hero, 'rifle', …)`, `stance` `RIFLE`): the draw, then `rifleIdle`; the
+     barrel's yaw at `aimYaw` 0 reads 6.6° (the rifle's Var is 0: the offset to write), its pitch
+     at the nominal points −81.0° / 4.7° / 83.4° (up to 9° off, 5.4° at the neutral's band). No
+     console error or failed request.
+   - Both code blocks type-checked in a scratch file under `src/app/` (removed). The pistol's
+     shot kick (15° by frame 3, back by 13), the draw's and holster's grip frames and lengths, the
+     handover's 1.3 mm and the 6.8 % / 2 % from p386's As built.
+   - **Checks:** `yarn hub:build` (no warning), Prettier, the page and the Techniques page in
+     Chrome on the dev Hub (`.cache/look/p389p2s5-hub.mjs`): no console error, no sideways scroll
+     at 390 px (the pitch table made rows: twelve columns were cut off).
 6. **Guide 5, debugging animation.** The tools by question (the Animation tab, the instance's and
    the Character state window's Animation section, the freeze and step, Force and Hold, the
    skeleton overlay, the Transition table, the editor from a running scene, the profiler's row);

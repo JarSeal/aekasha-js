@@ -541,6 +541,8 @@ When the toolkit's graph is close to what you need, start from it rather than fr
 
 ## Read next
 
+- [Add a weapon stance to the upper body](hub:techniques/animation-upper-body): the layers over
+  this graph's legs, with a rifle of your own.
 - [Import clips and retarget a library](hub:techniques/animation-importing-clips): the manifest's
   root speeds and the rig's roles this guide reads.
 - The Animation feature's [Phrases](hub:features/animation#phrases),
