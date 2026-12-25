@@ -559,6 +559,41 @@ scripts or a measurement before it goes in):
    the pivots, the air and landings, the crouch, the ground, the layers), linking the reference;
    copying it (`humanoidLocomotionGraph.test.ts` with it). Checks: the scratch compile of every
    block, `yarn hub:build`. Stop.
+   As built:
+   - `techniques/animation-locomotion-graph/` ("Build a locomotion graph", menu "Locomotion graph",
+     order 30): What a graph reads, seven numbered steps on one graph `myLocomotion` (1 the files:
+     the editor's Minimal starter, its clip set, the rigging guide's character naming them; 2 a 1D
+     blend space of the walk, jog and sprint at their manifest root speeds 1.012 / 5.357 / 8.25, a
+     speed match, the sync group `feet`, rows on `targetSpeed`; 3 the Phrase: walk and jog starts
+     by `targetSpeed` under 2.5, stops by `after` foot, distance matched; 4 the idle's `HOLD`, two
+     90° turns `CLIP` on `yawDrift` past 60° and `abs(yawRate) < 0.5`; 5 `height: GROUND`,
+     `STRIDE_WARP`, `FOOT_LOCK` and `FOOT_IK` on `isGrounded`, contacts; 6 `*` → jump on `takeOff`
+     at `startPhase` 0.075, air, landings on `land`, falls on `groundGap > 0.8`; 7 the loop as a 2D
+     blend space of nine points with an `ORIENTATION_WARP`, the forward starts and stops gated by
+     the angle and `velocityForward`, a row back to idle), then In the animation editor, The
+     toolkit's graph grown from this (a table), Copying the toolkit's graph, Read next. The slots
+     are the toolkit's names (a tip: its `humanoidLocomotion` set fills them). No `::: scene`, no
+     image; no link to guide 4 yet (section 5 adds it). Guide 2's Read next links it.
+   - **The scratch check, not committed:** each step's graph and clip set (built from one final
+     graph by a script in the session's scratchpad) written into `src/app/animations/` with a
+     character asset on `aekashaMannequin` naming them, run through `yarn gatherAppData`: all seven
+     clean; a misspelt Fact and a missing slot refused with the messages the guide quotes; the
+     final and step 7 graphs on the toolkit's `humanoidLocomotion` set clean too. Then removed and
+     gathered again (the tree as committed).
+   - **Run in the editor's sandbox** (`.cache/look/p389p2s4.mjs`, `p389p2s4-strafe.mjs`, the dev
+     server on 8096 with `VITE_APP_ENV=development`): W → `start:walkStartFwd` → loop, let go →
+     `stop:walkStopL` (or R) → idle; Q and E → `turnLeft` / `turnRight` after the key's release
+     (the `yawRate` gate) → idle; J → `jump` → idle; W then J → `jump` → `move · loop`; at the
+     Body's Speed 3 m/s, `jogStartFwd` and `jogStopL` / `R`. The Body's Speed is the walk (1.4 by
+     default) and Shift × the character's run (1.5), so at the default both play the walk start:
+     the guide says so. Step 7 with Turns to its move off: A and S straight into the loop and back
+     by the row, W still with its start and stop. No console error or warning.
+   - **The feature page:** the Facts table gained `velocityForward`, `velocityLeft`,
+     `intentForward` and `intentLeft` (the character fills them, `CharacterFacts.ts`; the table
+     lacked them). Its other Prettier drift is left for Phase 3's pass (Prettier's rewrite breaks a
+     code span across lines in What it plays).
+   - **Checks:** `yarn hub:build` (no warning), Prettier on the page, the page and the Techniques
+     page in Chrome on the dev Hub (`.cache/look/p389p2s4-hub.mjs`): no console error.
 5. **Guide 4, upper body over locomotion.** What the Animation page and the Armed character example
    leave out: a stance of your own from start to end on the `RIFLE` slots: the eight clips made
    (each starting or ending on the idle's first frame, the aim's three poses), the rig's sockets

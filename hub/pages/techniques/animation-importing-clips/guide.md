@@ -276,6 +276,8 @@ library's clip set and its MPFB copy agree within two frames.
 
 ## Read next
 
+- [Build a locomotion graph](hub:techniques/animation-locomotion-graph): the clips on a
+  character, a graph of your own from nothing.
 - [Rig and animate a character in Blender](hub:techniques/animation-blender-rigging): a character
   and clips on the toolkit's skeleton, no retarget needed.
 - [Skins and animations](hub:techniques/asset-optimization#skins-and-animations): every option, the

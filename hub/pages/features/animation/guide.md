@@ -682,6 +682,8 @@ the Facts the graph declares under these names, with these types, each frame:
 | `speedRatio`                             | `NUMBER`  | `speed` over the controller's `maxVelocity`.                                                           |
 | `moveAngle`                              | `NUMBER`  | The velocity's direction against the facing, radians, positive to the left (0 forward, ±π backward).   |
 | `intentAngle`, `intentAmount`            | `NUMBER`  | The move input's direction the same way, and its length (0-1): a start reads it before the body moves. |
+| `velocityForward`, `velocityLeft`        | `NUMBER`  | The velocity in the facing's frame, m/s: a 2D blend space's axes (`moveAngle` jumps at ±π).            |
+| `intentForward`, `intentLeft`            | `NUMBER`  | The move input the same way, its length up to 1.                                                       |
 | `yawRate`                                | `NUMBER`  | The character's own turn, rad/s, positive to the left.                                                 |
 | `isGrounded`, `isRunning`, `isCrouching` | `BOOL`    | As the controller's state has them.                                                                    |
 | `crouchBlend`                            | `NUMBER`  | How far the crouch has gone, 0 standing to 1.                                                          |
