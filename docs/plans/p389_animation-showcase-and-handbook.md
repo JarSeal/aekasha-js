@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-2 implemented
+Status: in progress | Phases 1-3 implemented
 Category: Animation, Hub
 Epic: p380_animation-epic.md
 Related: _DONE_p383_animation-editor-view.md (the editor the guides use), _DONE_p387_animation-graph-editing.md (the editing the guides walk through: the Hub's Animation page's editor section, from Making animation data to The machine view), _DONE_p385_humanoid-locomotion-set.md (the locomotion graph the showcase and the guides show), _DONE_p386_upper-body-overlays.md (its upper body), `hub/CLAUDE.md` (feature pages and `aek:covers`, Techniques pages), `hub/pages/techniques/blender-prop/guide.md` (the tutorial the rigging guide follows; its last line promises rigging and animation), `devTools/verify/CLAUDE.md` (`scenes.config.ts`)
@@ -681,7 +681,7 @@ scripts or a measurement before it goes in):
      tests), `tsc` and `tsc -p hub` clean, `yarn lint` 0 errors (the 4 warnings are the generated
      code's decal material ids, as before).
 
-### Phase 3: The feature page's pass and the readme
+### Phase 3: The feature page's pass and the readme — done
 
 The Animation page as the reference the five guides lean on, linking each where it extends a
 section, and `readme.md`'s animation in its features, highlights and guides. The Techniques
@@ -766,6 +766,18 @@ page's intro already names the Animation group (Phase 2 section 2): nothing to d
    Guides line naming the animation guides, Why Ækasha's data-driven list (graphs, clip sets,
    rigs). Checks: Prettier on the readme, the links' files exist. Stop, and say whether Phase 4
    starts in a new session.
+   As built:
+   - Why Ækasha's data-driven line names characters, rigs, clip sets and animation graphs.
+   - The Features' Animation line ends on the Hub's page and the five guides (by what each does).
+   - **`### Animation, from Blender to a crowd`** after the terrain highlight: the showcase's Hub
+     image, its rows (the MPFB human on the library's retargeted copy), the M2's 28.5 µs a
+     mannequin on the full graph and the crowd's 2.7 → 0.8 ms (the feature page's Performance),
+     the five guides linked by their sources.
+   - The other scenes' paragraph names the animation showcase; the Documentation's Guides line
+     the animation guides (the first and the last linked).
+   - **Found on the way:** the Project structure's feature folders lacked `animation` (the tree's
+     comment reflowed).
+   - **Checks:** Prettier, every relative link's file exists (a scratch script).
 
 ### Later phases (an outline)
 
