@@ -50,6 +50,8 @@ The animation epic's closing plan (p380's child p389): the verification scene fi
 - `humanoidLocomotionGraph.test.ts` checks the aim's Var: its writes, the AIM_YAW and the hits' turns.
 - The readme: the Animation feature's line names the guides; a new highlight, "Animation, from Blender to a crowd" (the showcase's image, its rows, the M2's figures, the five guides); the data-driven list names characters, rigs, clip sets and graphs; the project structure lists the `animation` feature folder.
 - `devTools/verify/CLAUDE.md`'s scene runner line: a variant's `probeSteps` and `events`, and the snapshot setting's `configs`.
+- `devTools/verify/baselines/bundle.json` recorded for the branch: `animationShowcase.js` 13.0 → 16.0 kB gzip (the three rows), `AnimationLodApi.js` 0.8 → 1.0 kB (the crowd is the first production scene to call `setAnimationLod`), and the first download's app data +0.7 kB (the showcase's scene JSON).
+- **The animation epic is closed** (p380: p379, p381-p389). Its plans are removed; their text is in git history. Their open items went into `docs/plans/p990_follow-ups-from-done-plans.md` (a new Engine events section; Assets, Debugger, Editor views, UI kit, Animation and Ækasha Hub), into p421 (traversal) and into the IK and audio prompts (`docs/templates/todo-plan-prompts.txt`). The open plans, the prompts and the `CLAUDE.md` files that pointed at them point at the nested notes and the Hub instead.
 
 ## 2026-12-23 — p388_animation-lod-and-performance (p388 Phases 1-7)
 
