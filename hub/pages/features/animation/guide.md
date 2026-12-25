@@ -1337,8 +1337,11 @@ model's rig JSON.
   `rifleAimNeutral` should be that frame.
 - **The pitch:** the three aim poses are taken as straight down, level and straight up. If yours reach
   less, move the points of `rifleAim` in a copy of the graph.
-- **The yaw:** the graph takes 6.6° off `aimYaw`, how far left the pistol's idle points. If your
-  rifle's idle points straight ahead, add 0.115 to the Fact.
+- **The yaw:** the rifle's idle is taken as pointing straight ahead. The graph takes how far a
+  gun's idle points off the visual's forward from `aimYaw`: the Var `aimYawOffset`, 0.115 rad
+  (6.6° left) in the pistol's AnimStates and 0 in the rifle's (`rifleIdle`, `rifleFire`,
+  `rifleReload` write it). If your rifle's idle points elsewhere, set those three in a copy of the
+  graph.
 - The left hand is where the clips put it: nothing fits it to the weapon yet, so make the clips with
   your rifle in the hands.
 

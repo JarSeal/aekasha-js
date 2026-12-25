@@ -412,14 +412,117 @@ As built with why):
      `.cache/verify/scenes/webgpu/`, the M2).
    - `yarn test` (797 files), `yarn hub:build` (no warning), lint and `tsc` pass.
 
-The toolkit graph's aim offset (`p990_follow-ups-from-done-plans.md`, Characters: the pistol's
-0.115 rad in every stance) is Phase 2's first section, before guide 4: it changes
-`humanoidLocomotion.animGraph.json` and its test, a toolkit patch, and moves only the hits' turns
-outside the pistol's stance in the showcase (no run snapshots one).
+### Phase 2: The guides
+
+The aim offset first (it changes what guide 4 says), then the five guides in the Goal's order, a
+section each. Every guide is a public Techniques page (`hub/CLAUDE.md`'s Techniques): no plan
+references, a measurement with its date and setup, a dev-only aside in `::: dev-only`; it shows the
+reader's path and links the Animation page's reference (`hub:features/animation#…`), the asset
+pipeline's Skins and animations (`hub/pages/techniques/asset-optimization/guide.md`) and the Armed character example rather than copying them. The
+scripts in `devTools/blender/` are its worked examples (`repo:` links).
+
+**Decided** (the user, 2026-12-25):
+
+- **G1. Guide 1's path is the reader's own mesh on the library's rig:** the `ualHumanoid` skeleton
+  into Blender, their mesh skinned to it, a character GLB with no clips, so every library clip and
+  `humanoidLocomotion` play on it at once; then a clip of their own keyed on that skeleton (one in
+  place, one with root motion) exported as a clip GLB. A rig of their own is a short part at the end
+  (what changes; guide 2's retarget). No new `.blend` is committed.
+- **G2. Guide 3 builds a small graph from nothing, then tours the toolkit's:** idle, a walk/jog blend
+  space with a speed match, a Phrase with a start and a stop, sync markers, its clip set, each JSON
+  block compiled while writing (a scratch check, not committed); then how `humanoidLocomotion` grows
+  from it (the air, the crouch, the layers).
+- **G3. One new group, Animation** (`aek:group` `Animation`; `all-techniques.md`'s `## Animation`
+  after Assets, `intro.md`'s sentence), the slugs `animation-blender-rigging`,
+  `animation-importing-clips`, `animation-locomotion-graph`, `animation-upper-body`,
+  `animation-debugging` (`aek:order` 10-50). Five pages: none is short enough to merge.
+
+**Sections** (each its checks, then a stop for review; every claim checked against the code, the
+scripts or a measurement before it goes in):
+
+1. **The aim offset** (`p990_follow-ups-from-done-plans.md`, Characters). `humanoidLocomotion`'s
+   `AIM_YAW` (`aimYaw - 0.115`) and its five hits' `turn`s (`aimYaw - 0.115 - yawDrift`) take the
+   pistol idle's 6.6° in every stance, so a rifle set pointing straight ahead had to add 0.115 to
+   the Fact. A `NUMBER` Var `aimYawOffset` (initial 0) in its place, written in `onEnter` by the
+   AnimStates that write `aimOn` true: 0.115 by `pistolIdle`, `pistolFire`, `pistolReload`, 0 by
+   `rifleIdle`, `rifleFire`, `rifleReload` (a latch: through a holster, whose `aimOn` is false, it
+   keeps the gun's value while the aim layer eases out, so nothing jumps). `onEnter` takes literals
+   only, so a rifle idle pointing elsewhere changes its three values in a copy of the graph (guide 4
+   says how to measure it). `humanoidLocomotionGraph.test.ts` (the AIM_YAW and the hits' turn on
+   the Var, each gun's states writing it), the Animation page's A rifle of your own, `animation/
+   CLAUDE.md`'s graph line, p990's item removed. Moves only the `RIFLE` stance's aim and hit turns
+   (the showcase and the Armed character example have no rifle). Checks: `yarn test`, the gather,
+   `yarn verify:scenes --only animationShowcase` against the branch's baselines (all 90 pass),
+   `yarn hub:build`. Stop.
+   As built:
+   - The Var and its six writes as above; the AIM_YAW's `yaw` `aimYaw - aimYawOffset` and the five
+     hits' `turn`s `… aimYaw - aimYawOffset - yawDrift …`. The graph's `description` says it (its
+     AIM_YAW sentence).
+   - The test: the yaw without the Var is `aimYaw`; the pistol's value 6.6° and the rifle's 0
+     through the AIM_YAW; every AnimState of every layer writes the Var only where the table says
+     (the six); the hits' turn with the pistol's offset as before and the rifle's without.
+   - The Animation page's A rifle of your own: the rifle taken as straight ahead, the Var and its
+     three rifle writes to change in a copy for one pointing elsewhere. `animation/CLAUDE.md`'s
+     AIM_YAW line names the Var.
+   - **Checks:** `yarn test` (797 files), the gather, `yarn hub:build` (no warning), and the runner
+     against the branch's baselines: 90 passed (577 s), every snapshot, hash and paths as section 6
+     recorded them.
+2. **The group and guide 1, rigging and animating in Blender** (G1, G3; the notes from p381 for
+   guide 1). The group's files; `blender-prop/guide.md`'s last line to the guide. The guide: what the
+   engine expects (Blender 5.1, metres, −Y front, one armature, 4 influences, deform bones only);
+   the library's skeleton into Blender (the import of `ualHumanoid.glb`, its `root` and hips, the
+   rest pose); the mesh fitted and skinned (automatic weights, then the limit to 4 and a normalize,
+   rigid parts against smooth ones, `horse.py`'s fit, `weightBits`); the character's export
+   (`exportGlb.py`'s settings in the exporter's own labels, no actions), its import JSON
+   (`importTextures`, `downloadMB`) and rig JSON (copied from `ualMannequin.rig.json`: the same
+   bones), `yarn assets`, and the toolkit graph on it (a character asset's `animation`, or the
+   animation editor's model list); a clip of its own (an action on the armature, keys, `LINEAR`
+   where curves move together, a loop's last frame its first; root motion on `root`: travel along
+   −Y, a turn as its yaw, a jump's height in the hips), exported as a clip GLB (the traps: every
+   action the armature reaches, a shape key's action, the frame range), its import with `keep`,
+   played with `playClip` and in the editor; a rig of your own (what changes, guide 2's retarget);
+   when it looks wrong (a table). Checks: `yarn hub:build`, the page read in the dev Hub. Stop.
+3. **Guide 2, importing clips** (the notes from p381 for guide 2). A clip library's import JSON
+   (`optimize.animation`: `keep`, `stripConstantTracks` and what it does to another body's
+   proportions, `resample`, `cubicToLinear`; the sizes and meshopt's steps; `downloadMB`), `yarn
+   assets`' line and the manifest (`__animation`: where to read a clip's root motion; the root's
+   speed isn't the feet's in the sideways and backward clips), matching by bone name, the rig JSON's
+   roles (the animation editor's Skeleton tab); retargeting a library onto another rig offline
+   (`retarget.py`'s `RetargetMap`: the bone map, the rest correction, world-space rotations, the
+   shares, two translations; `buildMpfbHuman.py`'s `retarget_map()` the worked example; what it
+   leaves and what foot IK fixes at runtime, with the MPFB figures). Checks: as section 2. Stop.
+4. **Guide 3, building a locomotion graph** (G2). A character on a graph (the Facts from the
+   character); a small graph from nothing: `idle` and `move` on a speed, a 2D blend space with a
+   speed match, a Phrase's start and stop (distance matched), a sync group on the feet's markers
+   (`findSyncMarkers.ts`, the editor's Find the plants), its clip set, the rows in a Transition
+   table, each JSON block compiled by a scratch check; built in the animation editor too (its graph
+   form, the Graph data tab, the sandbox); then the toolkit's graph as it grows (the turns in place,
+   the pivots, the air and landings, the crouch, the ground, the layers), linking the reference;
+   copying it (`humanoidLocomotionGraph.test.ts` with it). Checks: the scratch compile of every
+   block, `yarn hub:build`. Stop.
+5. **Guide 4, upper body over locomotion.** What the Animation page and the Armed character example
+   leave out: a stance of your own from start to end on the `RIFLE` slots: the eight clips made
+   (each starting or ending on the idle's first frame, the aim's three poses), the rig's sockets
+   (`weaponR`, a holster, the item's grip at its origin), the `grip` and `shot` notifies placed in
+   the editor, the aim's points by measure (the barrel's pitch at each pose from the socket in the
+   engine, as the pistol's were: `getBoneWorldMatrix`), the idle's yaw against the visual's forward
+   and section 1's Var, the clip set and `setAnimationClipSet`, a mask of your own (the editor's
+   weights), checked on the showcase's block or the editor's sandbox. Checks: as section 2. Stop.
+6. **Guide 5, debugging animation.** The tools by question (the Animation tab, the instance's and
+   the Character state window's Animation section, the freeze and step, Force and Hold, the
+   skeleton overlay, the Transition table, the editor from a running scene, the profiler's row);
+   the common failures, each its cause and fix: feet sliding (a speed match, the root's speed
+   against the feet's, `FOOT_LOCK`, a stride warp), popping (a loop that doesn't close, a missing
+   slot playing the idle, a crossfade between unsynced clips, inertialization), the mesh outside the
+   capsule (the drift, the visual's mount, `GROUND` height), a frozen or T-posed instance, a clip
+   that plays in Blender and not in the engine (bone names, nlerp), each pointing at the showcase row
+   that shows it right. Checks: `yarn hub:build`; then the whole phase: `yarn test`, lint, `tsc`.
+   Stop, and say whether Phase 3 starts in a new session.
 
 ### Later phases (an outline)
 
-2. The guides (five, or fewer merged where short).
 3. The feature page's pass (its Animation LOD section to point at the showcase's crowd row, key
-   `c`; the guide's line on the locomotion row to name the front stage), `readme.md`, `yarn hub:build`.
-4. Versions; mark the epic done (p380 and its children `_DONE_`, their follow-ups to `p990`).
+   `c`; the guide's line on the locomotion row to name the front stage; its Read more and the
+   sections each guide extends linking the guides), `readme.md`, `yarn hub:build`.
+4. Versions (the toolkit's patch for the aim offset; the app's and the engine's for the branch);
+   mark the epic done (p380 and its children `_DONE_`, their follow-ups to `p990`).
