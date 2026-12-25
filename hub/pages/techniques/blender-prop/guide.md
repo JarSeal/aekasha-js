@@ -190,5 +190,5 @@ skill (`.claude/skills/blender-assets/SKILL.md`) has the setup and the rules, an
   bodies, every shape, heightfields.
 - [Mesh merging](hub:features/mesh-merging#imported-models): the `merge` property, `AUTO`, baked
   and batched groups.
-
-Tutorials on rigging and animation come once the engine plays skinned animation.
+- [Rig and animate a character in Blender](hub:techniques/animation-blender-rigging): a character
+  of your own on the toolkit's humanoid skeleton, and clips of your own.

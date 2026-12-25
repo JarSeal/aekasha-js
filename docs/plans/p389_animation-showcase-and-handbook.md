@@ -482,6 +482,40 @@ scripts or a measurement before it goes in):
    action the armature reaches, a shape key's action, the frame range), its import with `keep`,
    played with `playClip` and in the editor; a rig of your own (what changes, guide 2's retarget);
    when it looks wrong (a table). Checks: `yarn hub:build`, the page read in the dev Hub. Stop.
+   As built:
+   - `techniques/animation-blender-rigging/` ("Rig and animate a character in Blender", menu
+     "Rigging in Blender", order 10, no image: only the tutorial's card has one); the group in
+     `all-techniques.md` and `intro.md`; the crate tutorial's Read next links it in place of its
+     last line. Seven numbered steps (the crate's shape), then A skeleton of your own, When it
+     looks wrong, a dev-only In this repo (the scripts, the gap clips' hand edits, the skill) and
+     Read next.
+   - **Tested in a background Blender 5.3** (`~/Applications/Blender 5.3.app`; the Mac's
+     `/Applications` one is 3.4) by scratch scripts, not committed:
+     - the round trip the guide rests on: `ualHumanoid.glb` imported with the defaults (Bone Dir
+       Blender), a box skinned to `pelvis`, exported with `exportGlb.py`'s settings: all 65 joints
+       back within 6e-7 of their rest translation, rotation and scale, the same parents, the same
+       skin order;
+     - the import: the 73 clips as actions, the first (`Chest_Open`) assigned, the others on NLA
+       tracks, no fake users; an `Icosphere` (the importer's bone shape); the scene's 24 fps puts
+       the 30 fps clips' keys between frames (`Walk_Fwd_Loop` 0-32), so the guide sets 30 first;
+     - directions in Blender's world: `Walk_Fwd_Loop` moves `root` 1.35 m along −Y, `Turn90_L`
+       turns it +90° about Z, `Jump_Start`'s height is in `pelvis`;
+     - a clip export of the armature alone: 75 animations with the library's actions in the file,
+       2 once they're deleted (Outliner, Blender File); a skin and no mesh either way.
+   - **The exporter's labels** from Blender 5.3's `io_scene_gltf2/__init__.py`: `exportGlb.py`'s
+     settings are the defaults but Selected Objects, Apply Modifiers and Export Deformation Bones
+     Only, so the guide names those three, Animation off for the character and on for the clips.
+   - Weights: automatic weights weigh `root` and the twelve `*_leaf` bones, so their groups are
+     removed (the bones stay: the clips key `root`), then Limit Total 4, Normalize All, no
+     ungrouped vertex. A shape key's clip goes in the character's own GLB (morph targets need the
+     mesh), as the tentacle's (`expose_actions`).
+   - The rig JSON is a copy of `ualMannequin.rig.json` (the Ækasha mannequin's roles and sockets
+     are the same); the check is the animation editor (the model's card, the library's clips
+     listed by the 80 % fit, Run the graph), then a copy of `mannequinRunner.character.json`.
+   - **Not yet linked:** guide 2 (A skeleton of your own names the retarget in words); section 3
+     links it.
+   - **Checks:** `yarn hub:build` (no warning), Prettier on the page, the dev Hub's page and the
+     Techniques page in Chrome (`.cache/look/p389p2s2.mjs`): no console error.
 3. **Guide 2, importing clips** (the notes from p381 for guide 2). A clip library's import JSON
    (`optimize.animation`: `keep`, `stripConstantTracks` and what it does to another body's
    proportions, `resample`, `cubicToLinear`; the sizes and meshopt's steps; `downloadMB`), `yarn
