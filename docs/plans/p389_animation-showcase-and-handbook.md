@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 implemented
+Status: in progress | Phases 1-2 implemented
 Category: Animation, Hub
 Epic: p380_animation-epic.md
 Related: _DONE_p383_animation-editor-view.md (the editor the guides use), _DONE_p387_animation-graph-editing.md (the editing the guides walk through: the Hub's Animation page's editor section, from Making animation data to The machine view), _DONE_p385_humanoid-locomotion-set.md (the locomotion graph the showcase and the guides show), _DONE_p386_upper-body-overlays.md (its upper body), `hub/CLAUDE.md` (feature pages and `aek:covers`, Techniques pages), `hub/pages/techniques/blender-prop/guide.md` (the tutorial the rigging guide follows; its last line promises rigging and animation), `devTools/verify/CLAUDE.md` (`scenes.config.ts`)
@@ -412,7 +412,7 @@ As built with why):
      `.cache/verify/scenes/webgpu/`, the M2).
    - `yarn test` (797 files), `yarn hub:build` (no warning), lint and `tsc` pass.
 
-### Phase 2: The guides
+### Phase 2: The guides — done
 
 The aim offset first (it changes what guide 4 says), then the five guides in the Goal's order, a
 section each. Every guide is a public Techniques page (`hub/CLAUDE.md`'s Techniques): no plan
@@ -650,11 +650,47 @@ scripts or a measurement before it goes in):
    that plays in Blender and not in the engine (bone names, nlerp), each pointing at the showcase row
    that shows it right. Checks: `yarn hub:build`; then the whole phase: `yarn test`, lint, `tsc`.
    Stop, and say whether Phase 3 starts in a new session.
+   As built:
+   - `techniques/animation-debugging/` ("Debug animation", menu "Debugging animation", order 50):
+     The tools, by question (a table of seven questions, then a subsection each: the Animation tab
+     and the instance's window, the Character state window beside it; the Transition table, the
+     Facts, Force and Hold; `F7`, the section's pause, slow and step (they stay on the instance:
+     the row's "held", Reset the controls), the window's freeze, the editor from a running scene;
+     the skeleton overlay and Attached; the last 8 notifies, the actions, the Events tab; the Drift
+     row and the state window's Gizmos; the profiler's Animation row and the LOD row), When it
+     looks wrong (the feet slide, it pops, the mesh leaves the capsule, frozen or in its rest pose
+     (a table quoting the engine's warnings: `playClip: no clip … (is the import loaded?)`,
+     `setAnimationGraphAsync: entity …`, the clip's missing bones), a clip that plays in Blender
+     and not in the engine, and the rest: notifies, refused actions, a held item a frame behind,
+     the upper body's guide), each failure ending on the showcase rows that show it right, then
+     The showcase's rows (a table: key, row id for `?animationShowcaseView=`, what it shows), a
+     dev-only In this repo (the scene runner's configurations, the test bridge), Read next. Guide
+     4's Read next links it. No `::: scene`, no image.
+   - **Checked on the live showcase** (`.cache/look/p389p2s6.mjs`, `p389p2s6-state.mjs`, the dev
+     server on 8096, Chrome on WebGPU, 2026-12-26): the keys' rows (`SHOWCASE_ROWS`' order, the
+     input map's `view0`-`view13`), the Animation tab's first row a character whose click opens
+     its edit window with Open character state window, and that window's Animation section with
+     every label the guide names (Status, Paused, Speed, Step one frame, Reset the controls,
+     Skeleton, LOD, Transition table…, the layer's AnimState, time and phase, Clips, Sync, Last
+     row, Force, Hold, Facts, Vars, Attached, Last notifies, Open in animation editor). The notify
+     line's format (`name (clip) N s ago`) and the profiler row's milliseconds (the animation's time
+     a frame, averaged) from the code; the warnings' texts from `AnimationPlayer.ts`,
+     `AnimGraphApi.ts` and `AnimationEvaluate.ts`; the root against the feet (35-60 %) from guide 2.
+   - **Checks:** `yarn hub:build` (no warning), Prettier, the page in Chrome on the dev Hub: no
+     console error, no sideways scroll at 390 px. **The phase:** `yarn test` (797 files, 7992
+     tests), `tsc` and `tsc -p hub` clean, `yarn lint` 0 errors (the 4 warnings are the generated
+     code's decal material ids, as before).
 
 ### Later phases (an outline)
 
 3. The feature page's pass (its Animation LOD section to point at the showcase's crowd row, key
    `c`; the guide's line on the locomotion row to name the front stage; its Read more and the
-   sections each guide extends linking the guides), `readme.md`, `yarn hub:build`.
+   sections each guide extends linking the guides), `readme.md`, `yarn hub:build`. The links
+   Phase 2 left for it: the feature page's Models and clips or In place to guide 1, A graph in JSON
+   and Clip sets to guide 2, The animation graph and What it plays to guide 3, The upper body and
+   A rifle of your own to guide 4, Debugging to guide 5; the Armed character example's last
+   paragraph ("For a rifle, …") to guide 4; the Techniques page's intro if it names the groups.
+   The feature page's Prettier drift (section 4's As built: Prettier's rewrite breaks a code span
+   across lines in What it plays: fix that span by hand, then run it).
 4. Versions (the toolkit's patch for the aim offset; the app's and the engine's for the branch);
    mark the epic done (p380 and its children `_DONE_`, their follow-ups to `p990`).

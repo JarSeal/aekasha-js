@@ -449,3 +449,4 @@ scratch browser scripts on the dev server, not committed.
 - [Layers and Bone masks](hub:features/animation#layers-and-bone-masks) and
   [Additive layers](hub:features/animation#additive-layers): every option of the two layers.
 - [Build a locomotion graph](hub:techniques/animation-locomotion-graph): the legs under it.
+- [Debug animation](hub:techniques/animation-debugging): the tools, and the common failures.
