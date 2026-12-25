@@ -681,16 +681,67 @@ scripts or a measurement before it goes in):
      tests), `tsc` and `tsc -p hub` clean, `yarn lint` 0 errors (the 4 warnings are the generated
      code's decal material ids, as before).
 
+### Phase 3: The feature page's pass and the readme
+
+The Animation page as the reference the five guides lean on, linking each where it extends a
+section, and `readme.md`'s animation in its features, highlights and guides. The Techniques
+page's intro already names the Animation group (Phase 2 section 2): nothing to do there.
+
+**Sections** (each its checks, then a stop for review):
+
+1. **The links and the showcase's rows on the feature page.** The links Phase 2 left: Models and
+   clips and In place to guide 1 (rigging), A graph in JSON and Clip sets to guide 2 (importing:
+   the gather's check, the clips' import) and guide 3 (locomotion graph), The animation graph's
+   opening to guide 3, What it plays to guide 3's grown-from table, The upper body and A rifle of
+   your own to guide 4, Debugging to guide 5; Read more listing the five guides (the Animation
+   group). Animation LOD's crowd row (key `c`, `?animationShowcaseView=crowd`: sixty copies, each
+   tinted by its rate); Making it yours' showcase line naming the front stage's rows (the block
+   `u`, the landings `l`, the crowd `c`) and guide 5's table of every row. The Armed character
+   example's last paragraph ("For a rifle, …") to guide 4. The Prettier drift (What it plays' two
+   code spans broken over lines: rewrapped by hand, then Prettier). Checks: `yarn hub:build` (no
+   warning), Prettier, the page in Chrome on the dev Hub (no console error). Stop.
+   As built:
+   - **The feature page's links:** Models and clips a paragraph naming guides 1 and 2; In place
+     guide 1's Root motion; The animation graph's opening guide 3 (the sections the reference, the
+     guide the order); A graph in JSON guide 3's step 1; Clip sets a bullet (the libraries: guide 2;
+     markers and contacts: guide 3's steps 2 and 5); What it plays a paragraph to guide 3's
+     grown-from table; The upper body's opening and A rifle of your own's end guide 4 (its step 7
+     too); Debugging an opening paragraph to guide 5; Read more the five guides in order (and
+     `hub:techniques#animation`) and Characters. Animation LOD a paragraph on the crowd row (its
+     tints from `animationLodTints.ts`, the purple off-screen one included; the MPFB humans' mesh
+     level); Making it yours' showcase bullet the front stage's three rows and guide 5's table.
+   - The Armed character example's last paragraph split: the carries to The upper body, the rifle
+     to guide 4.
+   - **The Prettier drift:** What it plays' two code spans rewrapped; Prettier then only added a
+     blank line before four nested lists (Matching the body, The visual against the body, Bones).
+   - **Found on the way, fixed:** the Hub's slugs turn an apostrophe into a hyphen
+     (`#2-move-at-the-body-s-speed`), and the build doesn't check a page's own `#…` links: guide
+     3's step list and guide 5's question table each had one dead (checked every in-page link of
+     the six pages against the built ids by a scratch script). Guide 1's manifest link now goes to
+     guide 2's The animation manifest (it was written before guide 2). Guide 2's code span broken
+     over a line rewrapped. Guide 2's Python block rendered plain with a warning (no `python` in
+     the Hub's languages; Phase 2's "no warning" missed it): `python` added to `code.ts`'
+     `LANGUAGES` (shiki's `py` alias with it) and `.py` to `snippets.ts`' extensions, the
+     authoring page's and the code blocks page's language lists.
+   - **Checks:** `yarn hub:build` (no page warning; the 21 API warnings are in files this branch
+     doesn't touch: `BrowserBehavior.ts`, the terrain toolkit, the collider types), Prettier,
+     `yarn test` (797 files), the page on the dev Hub in Chrome (`.cache/look/p389p3s1-hub.mjs`):
+     each of the 13 new link targets has its heading, the Python block highlighted, no console
+     error.
+2. **The page against the entry.** Every public export of `aekasha/animation` (the entry file)
+   named on the page or in Key APIs, an `api:` link each; the data assets (`*.animGraph.json`,
+   `*.clipSet.json`, `*.rig.json`, a character asset's `animation`) each with the section that
+   shows its keys; the intro's paragraphs naming the guides (one line); stale texts found on the
+   way (a figure, a name the code renamed). Checks: as section 1. Stop.
+3. **`readme.md`.** The Animation feature's line (the guides; anything the branch added: the
+   aim's offset Var is the toolkit graph's detail, not the readme's), an animation highlight
+   beside the terrain one (`### Animation, from Blender to a crowd`: the showcase's Hub image,
+   what its rows show, the M2's figures from the page, the five guides), the Documentation's
+   Guides line naming the animation guides, Why Ækasha's data-driven list (graphs, clip sets,
+   rigs). Checks: Prettier on the readme, the links' files exist. Stop, and say whether Phase 4
+   starts in a new session.
+
 ### Later phases (an outline)
 
-3. The feature page's pass (its Animation LOD section to point at the showcase's crowd row, key
-   `c`; the guide's line on the locomotion row to name the front stage; its Read more and the
-   sections each guide extends linking the guides), `readme.md`, `yarn hub:build`. The links
-   Phase 2 left for it: the feature page's Models and clips or In place to guide 1, A graph in JSON
-   and Clip sets to guide 2, The animation graph and What it plays to guide 3, The upper body and
-   A rifle of your own to guide 4, Debugging to guide 5; the Armed character example's last
-   paragraph ("For a rifle, …") to guide 4; the Techniques page's intro if it names the groups.
-   The feature page's Prettier drift (section 4's As built: Prettier's rewrite breaks a code span
-   across lines in What it plays: fix that span by hand, then run it).
 4. Versions (the toolkit's patch for the aim offset; the app's and the engine's for the branch);
    mark the epic done (p380 and its children `_DONE_`, their follow-ups to `p990`).

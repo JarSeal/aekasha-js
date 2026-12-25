@@ -225,7 +225,7 @@ A clip that travels or turns keys it on `root`, and only there:
 - `root` itself is on nothing: never weight a vertex to it (step 3).
 
 The engine reads each clip's travel, speed and turn from `root` when the file is encoded (the
-[animation manifest](hub:techniques/asset-optimization#skins-and-animations)): the animation
+[animation manifest](hub:techniques/animation-importing-clips#the-animation-manifest)): the animation
 editor's Clips tab shows each clip's root speed, and a graph times a clip to the body's own speed
 and distance ([Matching the body](hub:features/animation#matching-the-body)). Played with
 [`playClip`](api:playClip), the travel is left out: the character's controller moves it.

@@ -6,7 +6,7 @@ before you change a copy of it. Each step adds a part to one graph and runs as i
 reference for every key; this guide is the order to put them in.
 
 1. [The files](#1-the-files): a graph, a clip set and the character on them.
-2. [Move at the body's speed](#2-move-at-the-bodys-speed): a blend space, a speed match, a sync group.
+2. [Move at the body's speed](#2-move-at-the-body-s-speed): a blend space, a speed match, a sync group.
 3. [Starts and stops](#3-starts-and-stops): a Phrase matched to the body's distance.
 4. [Turn in place](#4-turn-in-place): the visual held while the body turns.
 5. [Feet on the floor](#5-feet-on-the-floor): the pose modifiers.

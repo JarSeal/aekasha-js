@@ -32,6 +32,13 @@ redundant keys, cubic curves baked): see
 engine plays `LINEAR` and `STEP` tracks; a `CUBICSPLINE` one it's given plays linearly on its
 keys, with a warning.
 
+Making them is a Techniques guide each:
+[Rig and animate a character in Blender](hub:techniques/animation-blender-rigging) (your mesh on
+the toolkit's skeleton, so the library plays on it, then clips of your own) and
+[Import clips and retarget a library](hub:techniques/animation-importing-clips) (what to keep of a
+large library, what the encode tells you about each clip, and a library made for another
+skeleton).
+
 ## Playing a clip
 
 [`spawnImportedAsset`](api:spawnImportedAsset) returns the instance's entity as
@@ -126,7 +133,9 @@ character with its controller or its transform. This is the default for a model 
 travel by default: a chest hopping as it rattles is its clip.
 
 The travel left out isn't lost: an animation graph reads it to time its clips to the body that
-moves the character (see [Matching the body](#matching-the-body)).
+moves the character (see [Matching the body](#matching-the-body)). The rigging guide's
+[Root motion](hub:techniques/animation-blender-rigging#root-motion) keys it in Blender: the travel
+and a turn on the root bone, a jump's height in the hips.
 
 ## Clip events and notifies
 
@@ -209,6 +218,10 @@ starts and stops on the right foot. A graph is data (a `*.animGraph.json`, its c
 The graph names **slots**, never clips: a clip set fills them, so one graph serves every
 character whose clips fit it.
 
+The sections below are the reference for each part. To build one a step at a time, from an idle
+to a character moving in every direction with its starts, stops, turns and jumps, follow
+[Build a locomotion graph](hub:techniques/animation-locomotion-graph).
+
 ### A graph in JSON
 
 The showcase's graph row runs this one: an idle, a walk that starts, loops and stops on the foot
@@ -236,7 +249,9 @@ The gather checks a graph as it will run: an unknown AnimState, Fact, Var, mask 
 condition that doesn't parse, a name given twice, each listed with its path
 (`layers[0].transitions[3].when: …`), and fails on any. A scene names the graphs its code uses in
 its `animGraphs` and their clip sets in its `clipSets`; the sets' imports are added to its
-`importedAssets`.
+`importedAssets`. The locomotion graph guide's
+[first step](hub:techniques/animation-locomotion-graph#1-the-files) starts a graph, its clip set
+and a character on them, and each later step's JSON gathers as it is.
 
 The scene's data holds only their ids. The definitions are in the app's data once each (the
 graphs, the clip sets, and the rigs a graph's roles need), whichever scenes list them, so a
@@ -265,6 +280,12 @@ A clip set fills a graph's slots. The showcase's:
   set of a scene naming a clip gives it them, and a later set giving it others is warned and
   ignored. They last until that scene exits, so each scene's sets give their own, whichever scene
   was visited first; notifies registered by code stay until the code unregisters them.
+- **The clips it names** come from clip libraries
+  ([Import clips and retarget a library](hub:techniques/animation-importing-clips): what each
+  keeps, the manifest's root speeds a `speed` reads), and their markers and contacts from the
+  feet's plants (the locomotion graph guide's
+  [step 2](hub:techniques/animation-locomotion-graph#2-move-at-the-body-s-speed) and
+  [step 5](hub:techniques/animation-locomotion-graph#5-feet-on-the-floor)).
 
 An instance takes its clip sets by name, the last over the others.
 [`setAnimationClipSet`](api:setAnimationClipSet) puts one on top (a mood, a weapon) or takes it
@@ -797,6 +818,7 @@ const graph = defineAnimGraph({
 - **A distance match**, `{ distance, remaining?, clamp? }`
   ([`AnimDistanceMatchDef`](api:AnimDistanceMatchDef)), one clip (`{ slot }`) played `ONCE`: its
   time is the point of its root's path that has gone as far as the body:
+
   - `'START'`: as far as the body since the AnimState's entry. A body that starts quickly takes the
     clip's push-off with it.
   - `'STOP'`: the path its clip has left is `remaining` (a numeric Fact or Var, default
@@ -810,6 +832,7 @@ const graph = defineAnimGraph({
   doesn't freeze the clip and one much faster than the clip leaves its feet behind. A Phrase's
   starts and stops take a `match` of their own over the Phrase's: the loop matches the speed,
   they the distance.
+
 - **A phase match**, `{ phase }` ([`AnimPhaseMatchDef`](api:AnimPhaseMatchDef)), one clip played
   `ONCE` and not synced: its phase is the value (a numeric Fact or Var, or an expression:
   `'1 - crouchBlend'`), clamped to 0-1, each frame, forward or back. A transition clip follows a
@@ -840,6 +863,7 @@ a base layer's AnimState let it part from the body for a while, and the body nev
     ground velocity, whichever way the body faces: a slide down a slope, a roll. It holds under
     0.5 m/s, and without a character it's `'BODY'`.
 - **`tilt`** ([`AnimTiltMode`](api:AnimTiltMode)), how the visual tilts against the body:
+
   - `'BODY'` (the default): with the body (a tumble rolls it).
   - `'UPRIGHT'`: upright on the ground under the body, facing the way the body will face once it's
     righted, its clip's root path played into its place so the clip's end lands on the body: a
@@ -849,7 +873,9 @@ a base layer's AnimState let it part from the body for a while, and the body nev
 
   The tilt blends in over the row's `duration` into the AnimState, and out over the one out of it.
   [`getAnimTilt`](api:getAnimTilt) reads the angle it's turned by.
+
 - **`height`** ([`AnimHeightMode`](api:AnimHeightMode)), where the visual stands:
+
   - `'BODY'` (the default): on its body, the capsule's bottom.
   - `'GROUND'`: on the floor the character's floor ray sees under the body. A dynamic character's
     capsule bounces up to 0.3 m going up steps, and hops up to 0.45 m walking and 0.8 m running
@@ -1148,10 +1174,10 @@ the [Armed character example](hub:examples/armed-character) has a pistol over it
 - **Landings:** under 6.5 m/s back to the ground's AnimStates, an additive layer dipping the body
   by the landing's speed (after a real flight only, not a hop's landing); past it a hard landing,
   or a roll turned to the travel when moving.
-- **Slides, tumbles and getting up:** a slide laid on the slope and turned to its travel (`tilt:
-  'GROUND'`, `yaw: 'TRAVEL'`); a tumble rolling with the body, a log roll inside the capsule; a
-  get-up chosen by the side the body lies on (`faceUp`), upright where the body will stand (`tilt:
-  'UPRIGHT'`), at 1.5×, which a move cuts once the body is up.
+- **Slides, tumbles and getting up:** a slide laid on the slope and turned to its travel
+  (`tilt: 'GROUND'`, `yaw: 'TRAVEL'`); a tumble rolling with the body, a log roll inside the
+  capsule; a get-up chosen by the side the body lies on (`faceUp`), upright where the body will
+  stand (`tilt: 'UPRIGHT'`), at 1.5×, which a move cuts once the body is up.
 - **The visual on the floor:** the ground's AnimStates are `height: 'GROUND'`, so a body bouncing
   over steps or hopping down a slope doesn't carry the mesh with it.
 - **Its pose modifiers**, in this order: a `STRIDE_WARP`, an `ORIENTATION_WARP` over the body's
@@ -1162,11 +1188,17 @@ the [Armed character example](hub:examples/armed-character) has a pistol over it
 It reads the Facts a character fills (the table in
 [A character on a graph](#a-character-on-a-graph)); on another instance, your code sets them.
 
+The locomotion graph guide builds its core from nothing (the idle, the move's blend space, starts
+and stops, turns, the feet, jumps) and then
+[shows what each part above adds](hub:techniques/animation-locomotion-graph#the-toolkit-s-graph-grown-from-this).
+
 ### The upper body
 
 The [Armed character example](hub:examples/armed-character) is a pistol on this graph, start to
-end. Seven layers go over the legs' `base`, in this order. All but the landing's dip wait for the Facts
-your code sets: until then they're at weight 0 and aren't sampled.
+end, and [Add a weapon stance to the upper body](hub:techniques/animation-upper-body) makes a
+stance of your own, from its clips in Blender to its aim measured in the engine. Seven layers go
+over the legs' `base`, in this order. All but the landing's dip wait for the Facts your code sets:
+until then they're at weight 0 and aren't sampled.
 
 | Layer          | What it plays                                                                                      |
 | -------------- | -------------------------------------------------------------------------------------------------- |
@@ -1347,6 +1379,11 @@ model's rig JSON.
 - The left hand is where the clips put it: nothing fits it to the weapon yet, so make the clips with
   your rifle in the hands.
 
+[Add a weapon stance to the upper body](hub:techniques/animation-upper-body) does all of it from
+start to end: the eight clips keyed in Blender against the rifle, the notifies placed, the sockets
+fitted, and [the aim measured](hub:techniques/animation-upper-body#7-measure-the-aim) in the engine
+for the copy of the graph.
+
 ### Its clip sets
 
 - `humanoidLocomotion`: the `ualHumanoid` library (73 clips of Quaternius' Universal Animation
@@ -1388,7 +1425,12 @@ set's, 1.4 MB and 0.7 MB for the MPFB human's. The graph's code is the [lazy chu
   the actions, a moving target to aim at and hits from every side. Open it with
   `?isDebug=true&startScene=animationShowcase`, and add `&animationShowcaseStance=PISTOL` (or
   `UNARMED`, `CARRY`, `CARRY_ONE_HAND`) to hold one stance, `&animationShowcaseLegs=hold` to keep
-  them standing, or `&animationShowcaseExertion=1` to tire them.
+  them standing, or `&animationShowcaseExertion=1` to tire them. In front of that row, on the
+  scene's front stage: every stance over the idle, the walk, the jog and the crouch walk side by
+  side (key `u`), six characters dropped from 1, 3 and 5.5 m landing together (`l`), and a crowd on
+  the [animation LOD](#animation-lod) (`c`). The debugging guide's
+  [table of the rows](hub:techniques/animation-debugging#the-showcase-s-rows) lists each with its
+  key and what it shows done right.
 
 ## Bones: sockets and attachments
 
@@ -1427,6 +1469,7 @@ Where on the rig is one of three:
 
   The bone is by `role` or by `bone` name, `position` is in metres and `rotation` in degrees, in the
   bone's space; `scale` is uniform. A scene that lists the model carries its sockets.
+
 - **`role`**, a bone by what it is (`'HEAD'`), on a model with a rig JSON.
 - **`bone`**, a bone by its name in the file, or its index ([`getBoneIndex`](api:getBoneIndex)).
 
@@ -1985,6 +2028,14 @@ its skin matrices, a frame:
 With the sun casting more characters are on screen, since their shadows are. Opting in costs about
 0.1 µs an instance a frame. The GPU frame doesn't change: a held pose is still drawn and skinned.
 
+To see it, the app's `animationShowcase` scene has a crowd row (key `c` in debug mode, or
+`?animationShowcaseView=crowd`): sixty Ækasha and UAL mannequins and MPFB humans on the locomotion
+graph round a third-person camera, each with the preset through `setAnimationLod` and tinted by how
+often it's posed (cream every frame, blue every 2nd, orange every 4th, purple advanced off screen,
+at the view's edge), the MPFB humans switching to their
+[distant mesh level](#a-distant-mesh-level) as they shrink. The rest of the scene is posed every
+frame.
+
 ::: note Where the preset stops posing bones
 Dropping the fingers nearer, at the every-2nd-frame level (from about 10 m), saves about a sixth of a
 posed character's time, but a hand held through a change (a pistol drawn while far: an open hand
@@ -2073,6 +2124,10 @@ characters or more, the same case back to back, and GPU figures at the same CPU 
 :::
 
 ## Debugging
+
+The tools below, in full. When something looks wrong (the feet slide, a pose pops, the mesh leaves
+its capsule, a model stands in its rest pose), [Debug animation](hub:techniques/animation-debugging)
+starts from the question and leads to the tool, the cause and the fix.
 
 - **The Animation tab** in the debug drawer lists the scene's animated instances, each with its
   bones (or nodes), the clips playing and their weights (or, on a graph, each layer's AnimStates
@@ -2187,6 +2242,13 @@ characters or more, the same case back to back, and GPU figures at the same CPU 
 - The API reference: [`aekasha/animation`](hub:documentation/aekasha/animation).
 - The clips in the asset pipeline:
   [Skins and animations](hub:techniques/asset-optimization#skins-and-animations).
+- The Techniques section's [Animation guides](hub:techniques#animation), in order:
+  [Rig and animate a character in Blender](hub:techniques/animation-blender-rigging),
+  [Import clips and retarget a library](hub:techniques/animation-importing-clips),
+  [Build a locomotion graph](hub:techniques/animation-locomotion-graph),
+  [Add a weapon stance to the upper body](hub:techniques/animation-upper-body) and
+  [Debug animation](hub:techniques/animation-debugging).
+- [Characters](hub:features/characters): the body the graph plays on.
 
 ::: claude-md
 :::

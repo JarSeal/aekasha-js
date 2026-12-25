@@ -11,7 +11,7 @@ reference for each tool is the Animation feature's [Debugging](hub:features/anim
 | The question                          | Where to look                                                                  |
 | ------------------------------------- | ------------------------------------------------------------------------------ |
 | What is it playing?                   | [The Animation tab](#what-is-it-playing), and the instance's window            |
-| Why didn't it switch, or why did it?  | [The Transition table](#why-didnt-it-switch), Force and Hold                   |
+| Why didn't it switch, or why did it?  | [The Transition table](#why-didn-t-it-switch), Force and Hold                  |
 | What happened in that one frame?      | [The pause, the step and the freeze](#what-happened-in-that-frame), the editor |
 | Where are the bones and the sockets?  | [The skeleton overlay](#where-are-the-bones)                                   |
 | Did the notify or the action come?    | [The notifies, the actions and the Events tab](#did-the-notify-come)           |

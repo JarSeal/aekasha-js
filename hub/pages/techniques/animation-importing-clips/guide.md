@@ -96,8 +96,9 @@ data has none.
 ## Which model plays which clips
 
 - **By bone name.** A clip plays on any model with its bones' names: a model and a library are
-  listed together in the scene's `importedAssets`, and `playClip(hero, { importId: 'myLibrary',
-name: 'Walk_Fwd_Loop' })` plays it ([Playing a clip](hub:features/animation#playing-a-clip)). A
+  listed together in the scene's `importedAssets`, and
+  `playClip(hero, { importId: 'myLibrary', name: 'Walk_Fwd_Loop' })` plays it
+  ([Playing a clip](hub:features/animation#playing-a-clip)). A
   bone of the library the model lacks is warned once and left out; a bone of the model the clip
   doesn't move stays at its rest.
 - **The animation editor** lists a library on a model's Clips tab when the model has at least 80 % of
