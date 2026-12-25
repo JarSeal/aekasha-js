@@ -525,6 +525,31 @@ scripts or a measurement before it goes in):
    (`retarget.py`'s `RetargetMap`: the bone map, the rest correction, world-space rotations, the
    shares, two translations; `buildMpfbHuman.py`'s `retarget_map()` the worked example; what it
    leaves and what foot IK fixes at runtime, with the MPFB figures). Checks: as section 2. Stop.
+   As built:
+   - `techniques/animation-importing-clips/` ("Import clips and retarget a library", menu
+     "Importing clips", order 20): The import JSON, What the encode does, The animation manifest,
+     Which model plays which clips, The rig JSON, Retargeting a library onto your skeleton (The
+     map, The script, After the bake, What it leaves), a dev-only In this repo, Read next. Guide
+     1's A skeleton of your own and Read next link it.
+   - **The figures from the lock file** (`assets.lock.json`, `ualHumanoid`'s entry): 73 clips,
+     channels 14,235 → 3,734 (10,501 constant), the output 1,230,200 B (298,885 gzipped, 292 KiB),
+     its glTF JSON 71 % of the file; the source GLB 4.39 MB (the exporter's optimizer, from 11.3 MB
+     at every frame); `Walk_Fwd_Loop`'s manifest entry quoted as it is. `mpfbHumanClips` 1.37 MB
+     against its 1.4 budget.
+   - **The script tested** in a background Blender 5.3 (scratch, not committed): the guide's
+     script, its map `buildMpfbHuman.py`'s `retarget_map()` copied in, run with the MPFB human
+     imported from its GLB as the reader's armature, three clips: its `Walk_Fwd_Loop` within 0.004
+     mm of the shipped `mpfbHumanClips.glb` (feet, hands, head, every 5th frame), the export 3
+     clips on the 164 joints, no mesh. The guide's own map is an excerpt (`# … every bone`), the
+     rest of the script as tested; the library is imported with `guess_original_bind_pose=False`,
+     as the build does.
+   - The twist roles: what they're for is the animation LOD preset's drop (the code), not masks,
+     so the guide says that. `downloadMB`: `yarn assets` exits 1 and a production build fails, the
+     dev server only warns (the asset page's Budgets).
+   - The MPFB feet figures dated 2026-12-07 (p381's Phase 3 step 2 report); the root against the
+     feet from p381's library survey (10 % forward, 35-60 % backward and sideways).
+   - **Checks:** `yarn hub:build` (no warning), Prettier, the page in Chrome on the dev Hub
+     (`.cache/look/p389p2s3.mjs`): no console error.
 4. **Guide 3, building a locomotion graph** (G2). A character on a graph (the Facts from the
    character); a small graph from nothing: `idle` and `move` on a speed, a 2D blend space with a
    speed match, a Phrase's start and stop (distance matched), a sync group on the feet's markers

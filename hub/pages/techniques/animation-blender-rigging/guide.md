@@ -290,8 +290,9 @@ in place of the library's:
   finds each role by its bone's name: the library's names, MPFB's, Mixamo's (`mixamorig:`) and
   Blender's (`.L`, `_l`) ([Making animation data](hub:features/animation#making-animation-data)).
 - **The clips:** your own, keyed on it as in step 6, or the library's retargeted onto it offline in
-  Blender and baked into a clip GLB of its own. The toolkit's MPFB human, an A-pose rig of 164
-  bones, plays the library that way.
+  Blender and baked into a clip GLB of its own
+  ([Retargeting a library](hub:techniques/animation-importing-clips#retargeting-a-library-onto-your-skeleton)).
+  The toolkit's MPFB human, an A-pose rig of 164 bones, plays the library that way.
 
 ## When it looks wrong
 
@@ -323,6 +324,8 @@ worked examples of every step here: [`buildUalHumanoid.py`](repo:devTools/blende
 
 - The [Animation feature](hub:features/animation): playing clips, the animation graph and the
   editor.
+- [Import clips and retarget a library](hub:techniques/animation-importing-clips): a clip
+  library's import, the manifest, the rig JSON, and clips for a skeleton of your own.
 - [Asset optimization](hub:techniques/asset-optimization#skins-and-animations): what the pipeline
   does to skins and clips.
 - [Characters](hub:features/characters#an-animated-character): an animated model as a character's
