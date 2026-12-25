@@ -141,17 +141,22 @@ export const PIVOT_SPEED = 4.5;
  * forward, its centre's height, m). `lieOn`: 1.5 s into its tumble, the body is rolled about its
  * long axis over 0.4 s to lie on its back or its front, its spin stopped (which a tumble leaves it
  * on is a toss-up: the capsule is round about its axis), so both get-ups play; the visual rolls
- * with it. The lift, the place and the roll are physics writes at the step.
+ * with it. The lift, the place and the roll are physics writes at the step. `startAt` (p389, the
+ * landings row's): all that at the first step `startAt` s into the round (the legs' first leg's
+ * start) instead, if the leg is still on then (a lift timed while a move runs up to it).
  */
 type LegStart = {
   jump?: boolean;
   lift?: number;
   place?: [number, number, number];
   lieOn?: 'BACK' | 'FRONT';
+  startAt?: number;
 };
 
 /**
- * A leg of the script: a wait standing, or a move to a point (from the copy's place, in the
+ * A leg of the script: a wait standing (`seconds` long, or until `until` s into the round: the legs'
+ * first leg's start, so a round of legs keeps its length whatever its moves take; p389), or a move
+ * to a point (from the copy's place, in the
  * camera facing's frame: left, forward, m) at a velocity (its direction the leg's line, its length
  * the speed, m/s), each with what it does at its start (`LegStart`). `label` names it for the
  * row's title. The body faces the camera unless the leg says otherwise: `face` (a wait's: degrees
@@ -163,7 +168,8 @@ type LegStart = {
 export type LocomotionLeg = LegStart & { crouch?: boolean } & (
     | {
         kind: 'WAIT';
-        seconds: number;
+        seconds?: number;
+        until?: number;
         label: string;
         face?: number;
         turn?: number;

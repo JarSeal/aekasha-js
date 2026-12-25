@@ -681,7 +681,7 @@ describe('the humanoid locomotion graph', () => {
       }
     });
 
-    it("turns the chest to aimYaw by the aim layer's weight, less the idle barrel's yaw", () => {
+    it("turns the chest to aimYaw by the aim layer's weight, less the gun idle's own yaw", () => {
       const turn = modifierOf('AIM_YAW');
       expect(graph.modifiers.indexOf(turn)).toBe(
         graph.modifiers.indexOf(modifierOf('ORIENTATION_WARP')) + 1
@@ -689,9 +689,34 @@ describe('the humanoid locomotion graph', () => {
       expect(graph.layers[turn.layer]).toBe(aim);
       expect(turn.maxAngle).toBeCloseTo(Math.PI / 2);
       const yaw = graph.expressions.find(({ slot }) => slot === turn.yawSlot)!;
-      evaluateAnimValue(yaw.program, valuesOf({ aimYaw: 0.5 }), stack);
-      // The idle's barrel runs 6.6° left of the visual's forward
-      expect(stack[0]).toBeCloseTo(0.5 - (6.6 * Math.PI) / 180, 3);
+      const yawAt = (set: Values) => {
+        evaluateAnimValue(yaw.program, valuesOf(set), stack);
+        return stack[0];
+      };
+      expect(yawAt({ aimYaw: 0.5 })).toBeCloseTo(0.5);
+      // The pistol idle's barrel runs 6.6° left of the visual's forward, the rifle's straight
+      const offsetOf = (state: string) => writesVar(upper, state, 'aimYawOffset')!;
+      expect(offsetOf('pistolIdle')).toBeCloseTo((6.6 * Math.PI) / 180, 3);
+      expect(yawAt({ aimYaw: 0.5, aimYawOffset: offsetOf('pistolIdle') })).toBeCloseTo(0.385);
+      expect(yawAt({ aimYaw: 0.5, aimYawOffset: offsetOf('rifleIdle') })).toBeCloseTo(0.5);
+      // Written where aimOn is turned on, a gun's value each, and nowhere else: a holster keeps it
+      // while the aim layer fades out
+      const offsets: Record<string, number> = {
+        pistolIdle: 0.115,
+        pistolFire: 0.115,
+        pistolReload: 0.115,
+        rifleIdle: 0,
+        rifleFire: 0,
+        rifleReload: 0,
+      };
+      for (const layer of graph.layers) {
+        for (const state of layer.states) {
+          const name = layer === upper ? state.name : `${layer.name} ${state.name}`;
+          const written = writesVar(layer, state.name, 'aimYawOffset');
+          if (offsets[name] === undefined) expect(written, name).toBeNull();
+          else expect(written, name).toBeCloseTo(offsets[name], 6);
+        }
+      }
       // Every rig on the graph maps its spine
       for (const [rig, roles] of RIG_ROLES) {
         for (const role of ['SPINE_1', 'SPINE_2', 'SPINE_3']) {
@@ -1091,9 +1116,12 @@ describe('the humanoid locomotion graph', () => {
       // An aim at 60° with its gun out: AIM_YAW turns the chest, the hit's lean with it
       const aimYaw = 60 * DEGREES;
       expect(turnOf({ hitYaw: 1, aimYaw })).toBeCloseTo(1);
-      expect(turnOf({ hitYaw: 1, aimYaw, aimOn: true })).toBeCloseTo(1 - (aimYaw - 0.115));
+      const pistol = { aimOn: true, aimYawOffset: 0.115 };
+      expect(turnOf({ hitYaw: 1, aimYaw, ...pistol })).toBeCloseTo(1 - (aimYaw - 0.115));
+      // The rifle's idle points straight ahead
+      expect(turnOf({ hitYaw: 1, aimYaw, aimOn: true })).toBeCloseTo(1 - aimYaw);
       // The lag is in both: it cancels
-      expect(turnOf({ hitYaw: 1, aimYaw, aimOn: true, yawDrift: 0.4 })).toBeCloseTo(
+      expect(turnOf({ hitYaw: 1, aimYaw, ...pistol, yawDrift: 0.4 })).toBeCloseTo(
         1 - (aimYaw - 0.115)
       );
       // Clamped as the AIM_YAW is

@@ -51,8 +51,11 @@ import {
   updateCopyStance,
   type CopyItems,
 } from './animationShowcaseItems';
-import { startLocomotionScript } from './animationShowcaseLocomotion';
+import { spawnCrowdRowAsync } from './animationShowcaseCrowd';
+import { getLandingRunners, showLandingsRow } from './animationShowcaseLandings';
+import { startLocomotionScript, type LocomotionRunner } from './animationShowcaseLocomotion';
 import { startShowcaseRunner } from './animationShowcaseRunner';
+import { spawnUpperBodyRowAsync } from './animationShowcaseUpperBody';
 import {
   getLocomotionTurn,
   LOCOMOTION_STANCE_LABELS,
@@ -87,8 +90,17 @@ import {
 // `animationShowcaseActions.ts`, `animationShowcaseItems.ts`; `?animationShowcaseLegs=hold` keeps
 // the bodies standing, `?animationShowcaseClock=<s>` starts the stances' clock there; p386 Phase 5:
 // hits from every side on the same clock, each marked by a dart, and a breath that follows the
-// sprints, `animationShowcaseHits.ts`, `?animationShowcaseExertion=<0-1>` holds it). Keys 1-9
-// and - move the camera to a row's preset, 0 back to the overview;
+// sprints, `animationShowcaseHits.ts`, `?animationShowcaseExertion=<0-1>` holds it). On the front
+// stage, in front of the locomotion row's ground and behind every camera of the stage's rows
+// (p389): the upper body block, every stance of the toolkit graph over every gait,
+// `animationShowcaseUpperBody.ts`, and the landings row, six characters dropped from 1, 3 and 5.5 m
+// standing and at a jog, landing together, `animationShowcaseLandings.ts` (its legs run by the
+// locomotion row's script, one step system for both), and a crowd of sixty on the animation LOD's
+// preset, tinted by how often each is posed, round a third-person camera,
+// `animationShowcaseCrowd.ts`. The overview (the scene camera, `OVERVIEW_POSE`) stands over the
+// front stage looking back over every row but the crowd, the Hub image's view; the sun's shadow box
+// covers both stages' rows, not the crowd's ground (p389 Phase 1 section 6). Keys 1-9 and - move
+// the camera to a stage row's preset, u, l and c to the front stage's, 0 back to the overview;
 // `?animationShowcaseView=<row id>|overview` starts it there (the scene runner's variants).
 // Everything runs on the animation clock and the frame clock, which the test bridge's fixed frames
 // make the same on every run, or on the physics steps.
@@ -140,9 +152,12 @@ type Visit = {
   /** The clip events the scene acts on, by entity */
   onClipEvent: Map<number, (event: Readonly<AnimationClipEvent>) => void>;
   graphRow: ReturnType<typeof createGraphRow>;
-  /** The locomotion row's copies' updates and their labels', by the frame's delta (the frame
-   * system's) */
-  locomotionLabels: ((dt: number) => void)[];
+  /** The rows' frame updates (the locomotion row's copies and labels, the upper body block's, the
+   * landings row's labels, the crowd's Facts and tints), by the frame's delta (the frame system's) */
+  rowUpdates: ((dt: number) => void)[];
+  /** The locomotion script, running the locomotion and landings rows' characters (started before
+   * the rows spawn) */
+  script: ReturnType<typeof startLocomotionScript> | null;
   /** Whether the locomotion row's stances start at the pistol rather than unarmed */
   isArmedFirst: boolean;
   /** The locomotion row's stance held for the visit, null: by the clock */
@@ -226,6 +241,15 @@ const createCopyLabel = (text: string, position: THREE.Vector3Like, size: number
 
 /** Spawns a row's copies (one after another) with their labels, and starts their clips */
 const spawnRowAsync = async (row: ShowcaseRow, visit: Visit, schedule: Schedule) => {
+  // The crowd's title stands in front of its camera, inside the crowd: its own
+  if (row.id === 'crowd') {
+    await spawnCrowdRowAsync(row, {
+      isCurrent: () => visit.isCurrent,
+      addUpdate: (update) => visit.rowUpdates.push(() => update(visit.time)),
+      addRemover: (remove) => visit.removers.push(remove),
+    });
+    return;
+  }
   // The row's title centred in front of its labels (an area's front edge), inside its camera
   // preset's frame
   const title = createText({
@@ -239,6 +263,21 @@ const spawnRowAsync = async (row: ShowcaseRow, visit: Visit, schedule: Schedule)
   if (row.id === 'graph') visit.graphRow.setTitle(title);
   if (row.id === 'locomotion') {
     showLocomotionRow(row, visit);
+    return;
+  }
+  if (row.id === 'landings') {
+    showLandingsRow(row, {
+      getLegLabel: (characterId) => visit.script?.getLegLabel(characterId) ?? '',
+      addUpdate: (update) => visit.rowUpdates.push(update),
+    });
+    return;
+  }
+  if (row.id === 'upperBody') {
+    await spawnUpperBodyRowAsync(row, {
+      isCurrent: () => visit.isCurrent,
+      addUpdate: (update) => visit.rowUpdates.push(() => update(visit.time)),
+      addRemover: (remove) => visit.removers.push(remove),
+    });
     return;
   }
   for (let i = 0; i < row.copies.length; i++) {
@@ -301,6 +340,10 @@ const showSceneCharacter = (row: ShowcaseRow, index: number, visit: Visit) => {
 
 /** How high over its character's place a locomotion label stands, m */
 const LOCOMOTION_LABEL_Y = 2.1;
+/** The locomotion labels' distance fade (m, from the camera): whole within the row's own preset
+ * (its camera to the area's far corners and the ledges, about 29 m), gone from the front stage's
+ * presets (36 m and more), where a screen-sized label would cover the top of their frames */
+const LOCOMOTION_LABEL_FADE = { near: 31, far: 35 };
 
 /** A locomotion copy's AnimState, its Phrase part, its drift and its tilt (whole degrees, so a
  * label is set again only when they change): `move · start:walkStart90L · drift 12° left`,
@@ -396,16 +439,6 @@ const describeUpperState = (upper: string | undefined, oneHand: string | undefin
  * items, `animationShowcaseItems.ts` */
 const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
   const world = getECSWorld();
-  const script = startLocomotionScript(
-    world,
-    row.copies.map(({ character }, i) => {
-      const x = getCopyX(row, i);
-      // The copy on the left runs it mirrored, so the two stars spread outward
-      return { characterId: character!, x, z: row.z, isMirrored: x < 0 };
-    }),
-    { isHeld: visit.isLegsHeld }
-  );
-  visit.removers.push(script.stop);
   const itemsByInstance = new Map<number, CopyItems>();
   // The pistol between its sockets at the draw's and the holster's grip, an item into the hands
   // and out at a carry's grip and release, the ball at a throw's release
@@ -434,6 +467,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       target: entityId,
       offset: { x: 0, y: LOCOMOTION_LABEL_Y, z: 0 },
       align: 'LEFT',
+      fade: LOCOMOTION_LABEL_FADE,
     });
     const items = createCopyItems(character!, entityId, () => visit.isCurrent);
     itemsByInstance.set(entityId, items);
@@ -444,7 +478,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
     /** The stance turn the actions were last requested in, and how far into it */
     let turn = -1;
     let into = -1;
-    visit.locomotionLabels.push((dt) => {
+    visit.rowUpdates.push((dt) => {
       // Once its graph is on (`getAnimState` answers), its stance sets, then its stance by the clock
       if (!hasSets && getAnimState(entityId, 'base') !== undefined) {
         hasSets = true;
@@ -511,7 +545,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       const hits = [items.lastHit, exertion].filter(Boolean).join(' · ');
       const hitLine = `${hits ? `${hits}\n` : ''}${items.lastHit ? `${items.hitWords}\n` : ''}`;
       const feet = `feet ${describeFootLock(entityId, 'LEFT')} · ${describeFootLock(entityId, 'RIGHT')}`;
-      const text = `${name}: ${describeLocomotionState(entityId)}\n${stanceLine}${aimLine}${actionLine}${hitLine}${feet}\n${script.getLegLabel(i)}`;
+      const text = `${name}: ${describeLocomotionState(entityId)}\n${stanceLine}${aimLine}${actionLine}${hitLine}${feet}\n${visit.script?.getLegLabel(character!) ?? ''}`;
       if (text === shown) return;
       shown = text;
       label.setText(text);
@@ -578,8 +612,16 @@ const createCameraMover = () => {
   };
 };
 
-/** The keys' actions (`animationShowcaseKeys.inputMap.json`): the overview, then the rows front
- * to back (`SHOWCASE_ROWS`' order) */
+/** The locomotion row's copies as the locomotion script's runners: the copy on the left runs it
+ * mirrored, so the two stars spread outward; held standing with `?animationShowcaseLegs=hold` */
+const getLocomotionRunners = (row: ShowcaseRow, isHeld: boolean): LocomotionRunner[] =>
+  row.copies.map(({ character }, i) => {
+    const x = getCopyX(row, i);
+    return { characterId: character!, x, z: row.z, isMirrored: x < 0, isHeld };
+  });
+
+/** The keys' actions (`animationShowcaseKeys.inputMap.json`): the overview, then the rows
+ * (`SHOWCASE_ROWS`' order: the stage's front to back, then the front stage's) */
 const VIEW_ACTION_IDS = [
   'view0',
   'view1',
@@ -592,6 +634,9 @@ const VIEW_ACTION_IDS = [
   'view8',
   'view9',
   'view10',
+  'view11',
+  'view12',
+  'view13',
 ] as const;
 
 export const scene = async () => {
@@ -603,7 +648,8 @@ export const scene = async () => {
     removers: [],
     onClipEvent: new Map(),
     graphRow: createGraphRow(),
-    locomotionLabels: [],
+    rowUpdates: [],
+    script: null,
     isArmedFirst: new URLSearchParams(window.location.search).get(ARMED_PARAM) === 'true',
     heldStance: parseHeldStance(new URLSearchParams(window.location.search).get(STANCE_PARAM)),
     isLegsHeld: new URLSearchParams(window.location.search).get(LEGS_PARAM) === 'hold',
@@ -640,13 +686,13 @@ export const scene = async () => {
     onAnimationClipEvent((event) => visit.onClipEvent.get(event.entityId)?.(event))
   );
 
-  // The frame clock: the camera's move, the graph row's script, the locomotion row's labels and
-  // the scheduled calls (a look, not a simulation)
+  // The frame clock: the camera's move, the graph row's script, the rows' updates (the locomotion
+  // row's labels, the upper body block's aims) and the scheduled calls (a look, not a simulation)
   world.addSystem(ECSSystemStage.APP_LOGIC, SYSTEM_ID, (_world, dt) => {
     visit.time += dt;
     camera.step(dt);
     visit.graphRow.step(dt);
-    for (const update of visit.locomotionLabels) update(dt);
+    for (const update of visit.rowUpdates) update(dt);
     const { scheduled } = visit;
     for (let i = scheduled.length - 1; i >= 0; i--) {
       if (scheduled[i].at > visit.time) continue;
@@ -661,6 +707,16 @@ export const scene = async () => {
     world.removeSystem(SYSTEM_ID);
     for (const remove of visit.removers) remove();
   });
+
+  // The locomotion and landings rows' characters (the scene JSON's, made by the load) on one
+  // script, from their first step
+  const runners: LocomotionRunner[] = [];
+  for (const row of SHOWCASE_ROWS) {
+    if (row.id === 'locomotion') runners.push(...getLocomotionRunners(row, visit.isLegsHeld));
+    else if (row.id === 'landings') runners.push(...getLandingRunners(row));
+  }
+  visit.script = startLocomotionScript(world, runners);
+  visit.removers.push(visit.script.stop);
 
   for (const row of SHOWCASE_ROWS) {
     await spawnRowAsync(row, visit, schedule);

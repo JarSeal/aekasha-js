@@ -7,11 +7,17 @@ import {
   checkSameHashes,
   getSceneConfigs,
   getSceneTargets,
+  getSnapshotSetting,
   getTargetSceneId,
   parseSceneRunArgs,
   selectTargets,
 } from './sceneSelect';
-import { SCENE_VERIFY_CONFIG, VERIFY_CONFIGS } from './scenes.config';
+import {
+  SCENE_VERIFY_CONFIG,
+  VERIFY_CONFIGS,
+  type SnapshotSetting,
+  type VerifyConfigName,
+} from './scenes.config';
 
 // p619 V1: the scene runner's pure parts, apart from its CLI
 
@@ -112,6 +118,29 @@ describe('selectTargets', () => {
   });
 });
 
+describe('getSnapshotSetting', () => {
+  it("is the scene's setting in every configuration, or only in its configs", () => {
+    const everywhere = { tolerance: { maxChangedRatio: 0.006 }, reason: 'a' };
+    const workers = {
+      tolerance: { maxChangedRatio: 0.015 },
+      configs: ['workerSab', 'workerMsg'] as VerifyConfigName[],
+      reason: 'b',
+    };
+    const settings: Record<string, SnapshotSetting> = { everywhere, workers };
+    const get = (id: string) => settings[getTargetSceneId(id)];
+    expect(getSnapshotSetting('everywhere', 'mainThread', get)).toBe(everywhere);
+    expect(getSnapshotSetting('workers@moving', 'workerMsg', get)).toBe(workers);
+    expect(getSnapshotSetting('workers@moving', 'mainThread', get)).toBeUndefined();
+    expect(getSnapshotSetting('workers', 'debugger', get)).toBeUndefined();
+    expect(getSnapshotSetting('none', 'workerSab', get)).toBeUndefined();
+  });
+
+  it("gives animationShowcase's tolerance on the worker targets only", () => {
+    expect(getSnapshotSetting('animationShowcase@tentacle', 'workerSab')).toBeDefined();
+    expect(getSnapshotSetting('animationShowcase@tentacle', 'mainThread')).toBeUndefined();
+  });
+});
+
 describe('getSceneTargets', () => {
   it('is one run of the scene, with its params, without variants', () => {
     expect(getSceneTargets('space', undefined)).toEqual([
@@ -160,6 +189,43 @@ describe('getSceneTargets', () => {
       ],
     });
     expect(withScene.map((t) => t.pageShot)).toEqual([scene, own]);
+  });
+
+  it("gives a run its variant's probe steps and event channels, else the scene's", () => {
+    const scene = { channels: ['animation.notify'], reason: 'the scene' };
+    const own = { channels: ['animation.notify', 'animation.action'], reason: 'its own' };
+    expect(getSceneTargets('walk', { probeSteps: 300, events: scene })).toEqual([
+      { id: 'walk', sceneId: 'walk', params: {}, probeSteps: 300, events: scene },
+    ]);
+    const targets = getSceneTargets('show', {
+      events: scene,
+      variants: [
+        { id: 'a', params: {}, reason: 'a' },
+        { id: 'b', params: {}, reason: 'b', probeSteps: 600, events: own },
+      ],
+    });
+    expect(targets.map((t) => [t.probeSteps, t.events])).toEqual([
+      [undefined, scene],
+      [600, own],
+    ]);
+    // The scene's steps for a variant without its own
+    const later = getSceneTargets('show', {
+      probeSteps: 240,
+      variants: [
+        { id: 'a', params: {}, reason: 'a' },
+        { id: 'b', params: {}, reason: 'b', probeSteps: 600 },
+      ],
+    });
+    expect(later.map((t) => t.probeSteps)).toEqual([240, 600]);
+    expect(later[0]).not.toHaveProperty('events');
+  });
+
+  it("refuses a variant's probe steps that aren't a whole number over 0", () => {
+    for (const probeSteps of [0, -60, 1.5, Number.NaN]) {
+      expect(() =>
+        getSceneTargets('s', { variants: [{ id: 'a', params: {}, reason: 'a', probeSteps }] })
+      ).toThrow('probes at');
+    }
   });
 
   it("refuses a bad or repeated variant id, and the runner's own parameters", () => {

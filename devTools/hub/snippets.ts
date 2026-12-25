@@ -34,6 +34,7 @@ const LANGUAGE_BY_EXTENSION: Record<string, string> = {
   '.diff': 'diff',
   '.yaml': 'yaml',
   '.yml': 'yaml',
+  '.py': 'python',
   '.md': 'md',
   '.txt': 'text',
 };

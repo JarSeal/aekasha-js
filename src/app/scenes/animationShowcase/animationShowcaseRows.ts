@@ -1,4 +1,6 @@
 import type { AnimationClipRef } from 'aekasha/animation';
+import { CROWD_CAMERA, CROWD_COPIES } from './animationShowcaseCrowdLayout';
+import { LANDING_COPIES, LANDING_ROW_CHARACTERS } from './animationShowcaseLandingLegs';
 
 // animationShowcase's stage: a row per model, front to back, each its copies side by side facing
 // the camera (+z). The narrow rows are in front and the wide ones behind, so a row's camera preset
@@ -6,7 +8,11 @@ import type { AnimationClipRef } from 'aekasha/animation';
 // (p384) is in front of them, below the overview's frame and behind every other row's preset
 // camera, so it shows in its own preset only; the locomotion row (p385) in front of it all, on a
 // ground of its own behind every other camera, its preset framing the ground its characters run
-// over. Pure: the scene file spawns from it, the presets are worked out from it.
+// over. In front of that ground, the front stage (p389, past `FRONT_STAGE_Z`): its rows behind every
+// camera of the stage's rows, so they show in their own presets only, and their keys come after the
+// stage's; each one in front of the last (behind its camera too). The overview stands over the
+// front stage and frames every row but the crowd (p389 S4). Pure: the scene file spawns from it,
+// the presets are worked out from it.
 
 /** The p381 humans' clips, by name in their clip library and its gap clips */
 const HUMAN_CLIPS = [
@@ -21,9 +27,18 @@ const HUMAN_CLIPS = [
 ];
 const HUMAN_GAP_CLIPS = ['Tumble_Loop', 'Walk_Stop_L'];
 
+/** Where the main stage's ground ends toward the camera (z, m); the front stage's rows are past it */
+export const FRONT_STAGE_Z = 40;
+
 /** A copy of a row: its label, and the clip it loops (none: the player and graph rows' own setup,
- * or at rest), or the scene JSON's character it is (made by the scene load, not spawned here) */
-export type ShowcaseCopy = { label: string; clip?: AnimationClipRef; character?: string };
+ * or at rest), or the scene JSON's character it is (made by the scene load, not spawned here), and
+ * its model when it isn't the row's (the crowd's) */
+export type ShowcaseCopy = {
+  label: string;
+  clip?: AnimationClipRef;
+  character?: string;
+  importId?: string;
+};
 
 /** A row: its id (the camera preset's, `?animationShowcaseView=`), title, model, material, copies
  * and place */
@@ -35,12 +50,17 @@ export type ShowcaseRow = {
   copies: ShowcaseCopy[];
   /** The copies' distance apart, m */
   spacing: number;
-  /** The row's depth on the stage (its copies' z) */
+  /** The row's depth on the stage (its copies' z; a block's front line's) */
   z: number;
+  /** A block: its copies in lines of `columns` (in order, from the front line back), `spacing` m
+   * apart */
+  lines?: { columns: number; spacing: number };
   /** About how tall the model stands, m (the preset frames it) */
   height: number;
   /** The ground its copies move over, when they run (the preset frames it, not their width) */
   area?: ShowcaseArea;
+  /** Its own preset, in place of one framing it (the crowd's third-person camera inside it) */
+  pose?: ShowcasePose;
 };
 
 /** A row's ground on x and z, m */
@@ -53,6 +73,12 @@ const libraryCopies = (library: string, gapLibrary: string): ShowcaseCopy[] => [
 
 const ownCopies = (names: string[]): ShowcaseCopy[] =>
   names.map((name) => ({ label: name, clip: name }));
+
+/** The upper body block's gaits (its columns, left to right) and stances (its lines, front to
+ * back): every stance over every gait, on the toolkit graph without bodies
+ * (`animationShowcaseUpperBody.ts`) */
+export const UPPER_BODY_GAIT_LABELS = ['idle', 'walk', 'jog', 'crouch walk'];
+export const UPPER_BODY_STANCE_LABELS = ['pistol', 'one-hand carry', 'carry'];
 
 /** The player row's copies: each one's behaviour is the scene file's (`PLAYER_BEHAVIOURS`, by
  * index) */
@@ -220,11 +246,67 @@ export const SHOWCASE_ROWS: ShowcaseRow[] = [
     z: -50,
     height: 1.7,
   },
+  // The front stage (p389), its rows' keys after the stage's
+  {
+    id: 'upperBody',
+    title: 'Upper body over each gait',
+    importId: 'aekashaMannequin',
+    material: 'animationShowcaseVertexColors',
+    copies: UPPER_BODY_STANCE_LABELS.flatMap((stance) =>
+      UPPER_BODY_GAIT_LABELS.map((gait) => ({ label: `${gait} · ${stance}` }))
+    ),
+    spacing: 2.8,
+    z: 58,
+    lines: { columns: UPPER_BODY_GAIT_LABELS.length, spacing: 3.5 },
+    // Its labels over the heads
+    height: 2.6,
+    // The block, its labels and headers (the stances' left of it), the pistols' targets and the
+    // gaits' headers in front of it, the title at its front edge (the preset looks at x 0)
+    area: { minX: -9.8, maxX: 9.8, minZ: 50, maxZ: 64.5 },
+  },
+  {
+    id: 'landings',
+    title: 'Landings from heights',
+    importId: 'aekashaMannequin',
+    material: 'animationShowcaseVertexColors',
+    copies: LANDING_COPIES.map(({ label }, i) => ({
+      label,
+      character: LANDING_ROW_CHARACTERS[i],
+    })),
+    spacing: 4,
+    z: 92,
+    // A body lifted 5.5 m, its top and its label
+    height: 7.5,
+    // The copies and their tumbles, the jogs' run-ups and run-outs
+    // (`animationShowcaseLandingLegs.ts`), the title at its front edge
+    area: { minX: -12, maxX: 12, minZ: 85, maxZ: 101 },
+  },
+  {
+    id: 'crowd',
+    title: 'Animation LOD: a crowd',
+    importId: 'aekashaMannequin',
+    material: 'animationShowcaseMannequin',
+    copies: CROWD_COPIES.map(({ importId, gait }) => ({ label: gait, importId })),
+    // Placed by `getCrowdPlaces` (seeded, round its camera), not in a line
+    spacing: 0,
+    z: CROWD_CAMERA.z,
+    height: 1.9,
+    pose: {
+      pos: { x: 0, y: CROWD_CAMERA.height, z: CROWD_CAMERA.z },
+      look: { x: 0, y: CROWD_CAMERA.lookHeight, z: CROWD_CAMERA.z - CROWD_CAMERA.lookAhead },
+    },
+  },
 ];
 
-/** A copy's x: the row centred on x 0 */
-export const getCopyX = (row: ShowcaseRow, index: number) =>
-  (index - (row.copies.length - 1) / 2) * row.spacing;
+/** A copy's x: the row (a block's lines) centred on x 0 */
+export const getCopyX = (row: ShowcaseRow, index: number) => {
+  const columns = row.lines?.columns ?? row.copies.length;
+  return ((index % columns) - (columns - 1) / 2) * row.spacing;
+};
+
+/** A copy's z: the row's, or its line's in a block (`lines`, from the front line back) */
+export const getCopyZ = (row: ShowcaseRow, index: number) =>
+  row.lines ? row.z - Math.floor(index / row.lines.columns) * row.lines.spacing : row.z;
 
 /** A camera pose: where it stands and the point it looks at */
 export type ShowcasePose = {
@@ -232,10 +314,12 @@ export type ShowcasePose = {
   look: { x: number; y: number; z: number };
 };
 
-/** The overview: the scene camera's pose in its JSON */
+/** The overview: the scene camera's pose in its JSON, over the front stage looking back over
+ * every row but the crowd (round its own camera, behind this one), the front stage's in front,
+ * then the locomotion row and the stage's (p389 S4; the Hub image's view) */
 export const OVERVIEW_POSE: ShowcasePose = {
-  pos: { x: 0, y: 16, z: 18 },
-  look: { x: 0, y: 0, z: -22 },
+  pos: { x: 0, y: 33, z: 129 },
+  look: { x: 0, y: 0, z: 72 },
 };
 
 /** The presets look down at this angle */
@@ -301,9 +385,10 @@ const getAreaPose = (row: ShowcaseRow, area: ShowcaseArea, tanV: number, tanH: n
 /**
  * A row's camera preset: in front of it and above, at `PRESET_PITCH`, as far as framing its width
  * (and height) needs at the camera's vertical field of view and aspect; a row with an `area`, as
- * far as framing that.
+ * far as framing that; a row with its own `pose`, that.
  */
 export const getRowPose = (row: ShowcaseRow, fovDegrees: number, aspect: number): ShowcasePose => {
+  if (row.pose) return row.pose;
   const tanV = Math.tan((fovDegrees * Math.PI) / 360);
   const tanH = tanV * aspect;
   if (row.area) return getAreaPose(row, row.area, tanV, tanH);

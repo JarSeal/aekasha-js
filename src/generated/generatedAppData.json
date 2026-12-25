@@ -42225,7 +42225,7 @@
     },
     "animationShowcase": {
       "name": "Animation showcase",
-      "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. In front, out of this overview, the humanoid locomotion row: the toolkit's humanoidLocomotion graph on the Ækasha mannequin and the MPFB human, two characters from this file's characters run by a script on the physics steps through the eight directions with the facing held (a star of legs at the walk ring's, the jog ring's and the sprint's speeds), a dash past the sprint and a step under the walk; then the starts, stops, pivots and turns in place; then the jumps (standing, at a walk, a jog and the sprint's speed), a walk off a ledge, drops from 1, 3 and 5.5 m standing and at a jog (a dip, a hard landing or a roll, a tumble and its get-up) and a slide down a 48° ramp (the ledges and ramps at the copies' outer sides), each labelled with its AnimState, its tilt and its leg; their stance on the graph's upper layers changing every 12 s (unarmed 21 s), unarmed, pistol (its draw and holster moving the toolkit's pistol between the rigs' holsterR and weaponR sockets on the grip notifies), a two-hand carry (a crate at carryFront) and a one-hand carry (a lantern box at carryR, the free arm the legs'), round again (the stance Fact, the clip sets humanoidPistol, humanoidCarry and humanoidCarryOneHand and their Mpfb copies; ?animationShowcaseArmed=true from the pistol, ?animationShowcaseStance=PISTOL (or another stance) one stance held); armed, each aims at a red sphere sweeping round it 4 m out, 70° either way and from 18° down to 42° up, its aimYaw and aimPitch Facts from getAimAngles at its right hand (the graph's aim layer and AIM_YAW). Each stance turn requests the graph's actions on the clock (requestAnimationAction, its label's line the last animation.action event): unarmed (21 s) interact, yes, no, take, a throw letting go of a ball, interactLow and a dance stopped by stopAction; with the pistol shots, a reload and an interact; under the crate an interact refused; with the lantern a yes; the carries got by their pick-ups (the crate and the lantern on the floor ahead, into the hands at grip, the stance set there) and left by their put-downs (back on the floor at release), refused or cut on the moving legs (the stance then set straight); ?animationShowcaseLegs=hold keeps the bodies standing so every action plays, ?animationShowcaseClock=<s> starts the stance and action clock there. On the same clock each stance turn lands hits on the copies (the graph's additive hit layer): on the chest, the head, the stomach and the shoulders, from every side, over the gestures, the aim, the shots and the carried items, some over one another, each marked for 0.3 s by an orange dart on the side it comes from (hitYaw from getAimAngles to it); and each copy's exertion rises while it sprints and falls over 8 s after, deepening its breath (?animationShowcaseExertion=<0-1> holds it). Behind it, the animation graph's row: aekashaMannequin copies on one graph, animationShowcaseWalkRun.animGraph.json with its clips in animationShowcaseBase.clipSet.json (idle with its variants, a walk Phrase with its start and its stops by the planted foot, a run blending the walk, jog and sprint loops in step) driven by one scripted speed, switched by CROSSFADE, INERTIALIZE and FROZEN, a crossfade unsynced, and a tired clip set swapped in and out; and a character from this file's characters on the same graph by its animation, running the script's speed on a circle behind the row (its graph's speed its body's). Then, front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. Keys 1-9 and - move the camera to a row (1 the locomotion row, 2 the graph's), 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
+      "description": "The animation feature's showcase: p381's models on a row each, every copy looping one of its clips in place with the clip's name under it. In front of them, the humanoid locomotion row: the toolkit's humanoidLocomotion graph on the Ækasha mannequin and the MPFB human, two characters from this file's characters run by a script on the physics steps through the eight directions with the facing held (a star of legs at the walk ring's, the jog ring's and the sprint's speeds), a dash past the sprint and a step under the walk; then the starts, stops, pivots and turns in place; then the jumps (standing, at a walk, a jog and the sprint's speed), a walk off a ledge, drops from 1, 3 and 5.5 m standing and at a jog (a dip, a hard landing or a roll, a tumble and its get-up) and a slide down a 48° ramp (the ledges and ramps at the copies' outer sides), each labelled with its AnimState, its tilt and its leg; their stance on the graph's upper layers changing every 12 s (unarmed 21 s), unarmed, pistol (its draw and holster moving the toolkit's pistol between the rigs' holsterR and weaponR sockets on the grip notifies), a two-hand carry (a crate at carryFront) and a one-hand carry (a lantern box at carryR, the free arm the legs'), round again (the stance Fact, the clip sets humanoidPistol, humanoidCarry and humanoidCarryOneHand and their Mpfb copies; ?animationShowcaseArmed=true from the pistol, ?animationShowcaseStance=PISTOL (or another stance) one stance held); armed, each aims at a red sphere sweeping round it 4 m out, 70° either way and from 18° down to 42° up, its aimYaw and aimPitch Facts from getAimAngles at its right hand (the graph's aim layer and AIM_YAW). Each stance turn requests the graph's actions on the clock (requestAnimationAction, its label's line the last animation.action event): unarmed (21 s) interact, yes, no, take, a throw letting go of a ball, interactLow and a dance stopped by stopAction; with the pistol shots, a reload and an interact; under the crate an interact refused; with the lantern a yes; the carries got by their pick-ups (the crate and the lantern on the floor ahead, into the hands at grip, the stance set there) and left by their put-downs (back on the floor at release), refused or cut on the moving legs (the stance then set straight); ?animationShowcaseLegs=hold keeps the bodies standing so every action plays, ?animationShowcaseClock=<s> starts the stance and action clock there. On the same clock each stance turn lands hits on the copies (the graph's additive hit layer): on the chest, the head, the stomach and the shoulders, from every side, over the gestures, the aim, the shots and the carried items, some over one another, each marked for 0.3 s by an orange dart on the side it comes from (hitYaw from getAimAngles to it); and each copy's exertion rises while it sprints and falls over 8 s after, deepening its breath (?animationShowcaseExertion=<0-1> holds it). Behind it, the animation graph's row: aekashaMannequin copies on one graph, animationShowcaseWalkRun.animGraph.json with its clips in animationShowcaseBase.clipSet.json (idle with its variants, a walk Phrase with its start and its stops by the planted foot, a run blending the walk, jog and sprint loops in step) driven by one scripted speed, switched by CROSSFADE, INERTIALIZE and FROZEN, a crossfade unsynced, and a tired clip set swapped in and out; and a character from this file's characters on the same graph by its animation, running the script's speed on a circle behind the row (its graph's speed its body's). Then, front to back: the treasure chest (node animation: Rattle, and Open / Close in turn on their END events), the tentacle (soft skinning and its morph target's pulse), the robotic arm (rigid skinning), the clip player (a crossfade every 2 s, PING_PONG, speed -1, 0.5 and 2, two clips weighed 50/50, a chain of ONCE clips on their END events, and a clip's notifies flashing its label), ualMannequin and aekashaMannequin playing the ualHumanoid library and its gap clips, mpfbHuman playing its retargeted copies of them, and the horse's 13 clips. On the front stage, in front of the locomotion row's ground and behind every camera of the rows above: the upper body block (every stance of the toolkit graph, the pistol aimed at a target, the one-hand carry and the carry, over idle, a walk, a jog and a crouch walk, without bodies), the landings row (six characters dropped from 1, 3 and 5.5 m, standing and at a jog, landing together every 12 s: the dip, the hard landing, the roll, the tumbles and their get-ups) and a crowd of sixty round a third-person camera of its own on the animation LOD's preset, each tinted by how often it's posed (every frame, every 2nd, every 4th), the MPFB humans switching to their distant mesh level. This overview stands over the front stage and looks back over every row but the crowd (the Hub image's view). Keys 1-9 and - move the camera to a stage row (1 the locomotion row, 2 the graph's), u, l and c to the upper body block, the landings and the crowd, 0 back to this overview; ?animationShowcaseView=<row id>|overview starts it there. In the debug env the Animation tab lists the instances and draws their skeletons.",
       "backgroundColor": "#2b3440",
       "cameras": [
         {
@@ -42235,13 +42235,13 @@
             "far": 300,
             "position": {
               "x": 0,
-              "y": 16,
-              "z": 18
+              "y": 33,
+              "z": 129
             },
             "lookAtPoint": {
               "x": 0,
               "y": 0,
-              "z": -22
+              "z": 72
             },
             "type": "PERSPECTIVE",
             "fov": 50
@@ -42250,7 +42250,7 @@
             "appId": "animationShowcaseCamera",
             "debugData": {
               "name": "Animation showcase camera",
-              "description": "The overview; keys 1-9 and - move it to a row's preset, 0 back here."
+              "description": "The overview, over the front stage looking back over every row but the crowd; keys 1-9 and - move it to a stage row's preset, u, l and c to the front stage's, 0 back here."
             }
           }
         }
@@ -42272,26 +42272,26 @@
             "color": "#fff2d9",
             "intensity": 3,
             "position": {
-              "x": -18,
-              "y": 30,
-              "z": 10
+              "x": -29.1,
+              "y": 48.5,
+              "z": 80.6
             },
             "targetPos": {
               "x": 0,
               "y": 0,
-              "z": -25
+              "z": 24
             },
             "castShadow": true,
             "shadowPreset": "HIGH",
             "shadowCameraNearFar": [
               1,
-              120
+              160
             ],
             "shadowCameraFrustum": [
-              -40,
-              40,
-              40,
-              -40
+              -53,
+              53,
+              55,
+              -49
             ],
             "shadowIntensity": 0.8
           },
@@ -42299,7 +42299,7 @@
             "appId": "animationShowcaseSun",
             "debugData": {
               "name": "Animation showcase sun",
-              "description": "From the front left, over the whole stage."
+              "description": "From the front left, over both stages' rows (not the crowd's ground)."
             }
           }
         }
@@ -42312,6 +42312,24 @@
             "width": 90,
             "height": 0.2,
             "depth": 125
+          }
+        },
+        {
+          "id": "animationShowcaseCrowdGroundGeo",
+          "type": "BOX",
+          "params": {
+            "width": 110,
+            "height": 0.2,
+            "depth": 110
+          }
+        },
+        {
+          "id": "animationShowcaseFrontGroundGeo",
+          "type": "BOX",
+          "params": {
+            "width": 90,
+            "height": 0.2,
+            "depth": 89
           }
         },
         {
@@ -42579,6 +42597,32 @@
               "z": -22.5
             },
             "appId": "animationShowcaseGround"
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseCrowdGroundGeo",
+            "mat": "triplanarGrid",
+            "receiveShadow": true,
+            "position": {
+              "x": 0,
+              "y": -0.1,
+              "z": 184
+            },
+            "appId": "animationShowcaseCrowdGround"
+          }
+        },
+        {
+          "props": {
+            "geo": "animationShowcaseFrontGroundGeo",
+            "mat": "triplanarGrid",
+            "receiveShadow": true,
+            "position": {
+              "x": 0,
+              "y": -0.1,
+              "z": 84.5
+            },
+            "appId": "animationShowcaseFrontGround"
           }
         },
         {
@@ -65867,12 +65911,12 @@
             "view0": {
               "type": "BUTTON",
               "name": "Overview",
-              "description": "The camera over the whole stage."
+              "description": "The camera over the front stage, looking back over every row but the crowd (the Hub image's view)."
             },
             "view1": {
               "type": "BUTTON",
               "name": "Locomotion row",
-              "description": "The humanoid locomotion row: the toolkit's humanoidLocomotion graph on the Ækasha mannequin and the MPFB human, run by a script through the eight directions at walk, jog and sprint speeds with the facing held, past the sprint and under the walk."
+              "description": "The humanoid locomotion row: the toolkit's humanoidLocomotion graph on the Ækasha mannequin and the MPFB human, run by a script through the eight directions at walk, jog and sprint speeds, the starts, stops, pivots and turns, the jumps, a ledge, drops from 1, 3 and 5.5 m, a slide, the crouch, a hill and a roof; their upper bodies through the stances (unarmed, pistol, carry, one-hand carry) with the actions, an aim and hits."
             },
             "view2": {
               "type": "BUTTON",
@@ -65918,6 +65962,21 @@
               "type": "BUTTON",
               "name": "Horse row",
               "description": "The horse's clips."
+            },
+            "view11": {
+              "type": "BUTTON",
+              "name": "Upper body block",
+              "description": "The upper body block, on the front stage: the toolkit's humanoidLocomotion graph with the pistol aimed, the crate and the lantern, each over idle, a walk, a jog and a crouch walk."
+            },
+            "view12": {
+              "type": "BUTTON",
+              "name": "Landings row",
+              "description": "The landings row, on the front stage: the toolkit's humanoidLocomotion graph on six characters dropped from 1, 3 and 5.5 m, standing and at a jog, landing together every 12 s: the dip, the hard landing, the roll and the tumbles with their get-ups."
+            },
+            "view13": {
+              "type": "BUTTON",
+              "name": "Crowd",
+              "description": "The crowd, on the front stage: sixty characters on the toolkit's humanoidLocomotion graph with the animation LOD's preset, round a third-person camera, each tinted by how often it's posed (every frame, every 2nd, every 4th); the MPFB humans switch to their distant mesh level."
             }
           },
           "bindings": {
@@ -66008,6 +66067,30 @@
                   "-"
                 ]
               }
+            ],
+            "view11": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "u"
+                ]
+              }
+            ],
+            "view12": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "l"
+                ]
+              }
+            ],
+            "view13": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "c"
+                ]
+              }
             ]
           },
           "id": "animationShowcaseKeys",
@@ -66046,6 +66129,23 @@
               "hx": 16,
               "hy": 0.1,
               "hz": 15
+            }
+          ]
+        },
+        {
+          "id": "animationShowcaseLandingGround",
+          "name": "The landings row's ground",
+          "position": {
+            "x": 0,
+            "y": -0.1,
+            "z": 93
+          },
+          "colliders": [
+            {
+              "type": "BOX",
+              "hx": 14,
+              "hy": 0.1,
+              "hz": 10
             }
           ]
         }
@@ -66184,6 +66284,270 @@
             "x": 4,
             "y": 0.9,
             "z": 22
+          },
+          "rotation": {
+            "x": 0,
+            "y": -1.5707963267948966,
+            "z": 0
+          }
+        },
+        {
+          "name": "Animation showcase: locomotion (Ækasha mannequin)",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.8,
+                "radius": 0.3,
+                "groundDetectorOffset": 0.18,
+                "tumblingGroundSpeedThreshold": 10,
+                "tumblingWallSpeedThreshold": 13,
+                "maxVelocity": 12,
+                "jumpAmount": 2.3,
+                "runningMultiplier": 1
+              }
+            }
+          },
+          "visual": {
+            "mesh": "aekashaMannequin",
+            "material": "animationShowcaseVertexColors",
+            "__imported": true
+          },
+          "animation": {
+            "graph": "humanoidLocomotion",
+            "clipSets": [
+              "humanoidLocomotion"
+            ],
+            "mount": {
+              "scale": 1
+            }
+          },
+          "id": "animationShowcaseLanding0",
+          "character": "animationShowcaseLocomotion",
+          "position": {
+            "x": -10,
+            "y": 0.9,
+            "z": 92
+          },
+          "rotation": {
+            "x": 0,
+            "y": -1.5707963267948966,
+            "z": 0
+          }
+        },
+        {
+          "name": "Animation showcase: locomotion (Ækasha mannequin)",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.8,
+                "radius": 0.3,
+                "groundDetectorOffset": 0.18,
+                "tumblingGroundSpeedThreshold": 10,
+                "tumblingWallSpeedThreshold": 13,
+                "maxVelocity": 12,
+                "jumpAmount": 2.3,
+                "runningMultiplier": 1
+              }
+            }
+          },
+          "visual": {
+            "mesh": "aekashaMannequin",
+            "material": "animationShowcaseVertexColors",
+            "__imported": true
+          },
+          "animation": {
+            "graph": "humanoidLocomotion",
+            "clipSets": [
+              "humanoidLocomotion"
+            ],
+            "mount": {
+              "scale": 1
+            }
+          },
+          "id": "animationShowcaseLanding1",
+          "character": "animationShowcaseLocomotion",
+          "position": {
+            "x": -6,
+            "y": 0.9,
+            "z": 92
+          },
+          "rotation": {
+            "x": 0,
+            "y": -1.5707963267948966,
+            "z": 0
+          }
+        },
+        {
+          "name": "Animation showcase: locomotion (Ækasha mannequin)",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.8,
+                "radius": 0.3,
+                "groundDetectorOffset": 0.18,
+                "tumblingGroundSpeedThreshold": 10,
+                "tumblingWallSpeedThreshold": 13,
+                "maxVelocity": 12,
+                "jumpAmount": 2.3,
+                "runningMultiplier": 1
+              }
+            }
+          },
+          "visual": {
+            "mesh": "aekashaMannequin",
+            "material": "animationShowcaseVertexColors",
+            "__imported": true
+          },
+          "animation": {
+            "graph": "humanoidLocomotion",
+            "clipSets": [
+              "humanoidLocomotion"
+            ],
+            "mount": {
+              "scale": 1
+            }
+          },
+          "id": "animationShowcaseLanding2",
+          "character": "animationShowcaseLocomotion",
+          "position": {
+            "x": -2,
+            "y": 0.9,
+            "z": 92
+          },
+          "rotation": {
+            "x": 0,
+            "y": -1.5707963267948966,
+            "z": 0
+          }
+        },
+        {
+          "name": "Animation showcase: locomotion (Ækasha mannequin)",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.8,
+                "radius": 0.3,
+                "groundDetectorOffset": 0.18,
+                "tumblingGroundSpeedThreshold": 10,
+                "tumblingWallSpeedThreshold": 13,
+                "maxVelocity": 12,
+                "jumpAmount": 2.3,
+                "runningMultiplier": 1
+              }
+            }
+          },
+          "visual": {
+            "mesh": "aekashaMannequin",
+            "material": "animationShowcaseVertexColors",
+            "__imported": true
+          },
+          "animation": {
+            "graph": "humanoidLocomotion",
+            "clipSets": [
+              "humanoidLocomotion"
+            ],
+            "mount": {
+              "scale": 1
+            }
+          },
+          "id": "animationShowcaseLanding3",
+          "character": "animationShowcaseLocomotion",
+          "position": {
+            "x": 2,
+            "y": 0.9,
+            "z": 86
+          },
+          "rotation": {
+            "x": 0,
+            "y": -1.5707963267948966,
+            "z": 0
+          }
+        },
+        {
+          "name": "Animation showcase: locomotion (Ækasha mannequin)",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.8,
+                "radius": 0.3,
+                "groundDetectorOffset": 0.18,
+                "tumblingGroundSpeedThreshold": 10,
+                "tumblingWallSpeedThreshold": 13,
+                "maxVelocity": 12,
+                "jumpAmount": 2.3,
+                "runningMultiplier": 1
+              }
+            }
+          },
+          "visual": {
+            "mesh": "aekashaMannequin",
+            "material": "animationShowcaseVertexColors",
+            "__imported": true
+          },
+          "animation": {
+            "graph": "humanoidLocomotion",
+            "clipSets": [
+              "humanoidLocomotion"
+            ],
+            "mount": {
+              "scale": 1
+            }
+          },
+          "id": "animationShowcaseLanding4",
+          "character": "animationShowcaseLocomotion",
+          "position": {
+            "x": 6,
+            "y": 0.9,
+            "z": 86
+          },
+          "rotation": {
+            "x": 0,
+            "y": -1.5707963267948966,
+            "z": 0
+          }
+        },
+        {
+          "name": "Animation showcase: locomotion (Ækasha mannequin)",
+          "controller": {
+            "kind": "DYNAMIC_CHARACTER",
+            "params": {
+              "config": {
+                "height": 1.8,
+                "radius": 0.3,
+                "groundDetectorOffset": 0.18,
+                "tumblingGroundSpeedThreshold": 10,
+                "tumblingWallSpeedThreshold": 13,
+                "maxVelocity": 12,
+                "jumpAmount": 2.3,
+                "runningMultiplier": 1
+              }
+            }
+          },
+          "visual": {
+            "mesh": "aekashaMannequin",
+            "material": "animationShowcaseVertexColors",
+            "__imported": true
+          },
+          "animation": {
+            "graph": "humanoidLocomotion",
+            "clipSets": [
+              "humanoidLocomotion"
+            ],
+            "mount": {
+              "scale": 1
+            }
+          },
+          "id": "animationShowcaseLanding5",
+          "character": "animationShowcaseLocomotion",
+          "position": {
+            "x": 10,
+            "y": 0.9,
+            "z": 86
           },
           "rotation": {
             "x": 0,
@@ -161978,7 +162342,7 @@
     },
     "humanoidLocomotion": {
       "name": "Humanoid locomotion",
-      "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters once the floor is over 0.8 m under the capsule (groundGap): a hop down a slope or off a step stays on the ground, its visual on the floor. Once a fall is under 0.15 s from the floor the body's floor ray sees (timeToGround), the air reaches for the ground (Jump_Land up to its contact by a phase match), or braces for a tumble (Tumble_Start, from the air pose into the log roll) when the speed it will land at is past the controller's tumble speed (impactSpeed, tumbleSpeed), so the tumble starts before the impact. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed, after a real flight only (the Var airborne: a hop's landing doesn't dip); under the upper layers, so a stance's chest and arms keep their pose in the model's space through it (a held pistol stays on its aim, the legs and the lower spine taking the landing); past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body (a log roll inside the capsule), and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). A crouch standing still plays Crouch_Enter at the body's crouchBlend (a phase match: the mesh crouches as fast as the capsule, and back if the crouch is let go), then the crouched idle, which holds its yaw and turns in place as idle does (Crouch_Turn90, Crouch_Turn180); standing up plays Crouch_Exit at 1 - crouchBlend (back into the crouch when a stand-up is blocked). Moving crouched is a 2D blend space like move's with the crouch ring and the crouched idle at its centre, crossed to and from move over 0.25 s by wantsCrouch (the crouch's way: isCrouching lasts until the body stands). The ground's AnimStates stand the visual on the floor the body's floor ray sees (height GROUND): the body's bounce over steps and its hops down slopes don't reach the visual. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual); an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing; a FOOT_LOCK holds a foot its clip has down (the sets' contacts) where it went down; and a FOOT_IK puts the feet on the floor (on the ground or hopping, not in the air AnimStates' flight, nor sliding, tumbling or getting up) (never under it: an air pose's hanging foot at a landing), the pelvis lowered as the legs need and the planted feet turned to the floor's slope. Over it, the upper layer plays the stance (the Fact stance: UNARMED, PISTOL, RIFLE, CARRY, CARRY_ONE_HAND) on the spine and above in the model's space (MESH: the chest keeps its direction while the hips turn with the legs), the lower spine taking 0.3 and 0.6 of it: from holstered (the layer off, not sampled) a stance's draw (pistolEquip, rifleEquip) into its idle, its holster back into holstered when the stance changes (a draw let go of before the hand takes the item goes straight back), the two-hand carry's idle (carryIdle) without either; a switch from one stance to another is the holster, then the draw. The layer's weight is the Var upperOn, which its AnimStates write (false in holstered), faded in and out over 0.25 s, and the full-body AnimStates (the hard landing, the roll, the slide, the tumble and its brace, the get-ups) fade it out (the Var fullBody, which every base AnimState writes). The upperOneHand layer, over it, plays the one-hand carry (CARRY_ONE_HAND, carryOneHandIdle) the same way without the left arm (the mask upperOneHand: the left shoulder down at 0), which swings with the legs. The aim layer, over them all, adds the pistol's aim: in pistolIdle (the Var aimOn; rifleIdle turns it on too, for an app's rifle: rifleAim blends that set's own three poses at -90°, 0° and 90°, against its own neutral) the library's three aim poses blended over the Fact aimPitch (radians, positive up; their barrels at -81.1°, 4.7° and 83.4°, the blend's points at -82.8°, 4.7° and 88.8°: a blend of the bones' rotations turns the barrel past the poses' own, 6.8 % above the neutral and 2 % below, so the barrel's pitch follows the Fact), added in the model's space against the neutral (the idle's first frame) on the upper body, faded in and out over 0.25 s and by the full-body gate; an AIM_YAW turns the spine toward the Fact aimYaw (radians, positive left, against the body's facing: the visual's lag taken out) by the aim layer's weight, less the idle barrel's 6.6° left, up to 90°. The app sets both (getAimAngles from a point) and turns the body toward its aim past that: the graph never turns the body, and the idle's turns in place follow the body. Its actions (requestAnimationAction, told on the channel animation.action) are TRIGGER Facts, each played by the AnimState that names it. On the upper layer, fire and reload from a gun's idle (pistolFire, pistolReload; rifleFire, rifleReload for an app's rifle set): a shot during a shot restarts it, a reload follows a shot, each goes back to the idle at its end with the aim kept on (both write aimOn), and a holster cuts either. On the gesture layer (the mask gesture: the neck and the left arm, in the model's space, over the aim, so a reach goes where the chest faces), interact, take, yes and no, over any stance but the two-hand carry and whatever the legs do, faded in and out over 0.2 s (the Var gestureOn). On the base, from idle alone (the clips stand), with the upper layers off and no gesture playing: interactLow, throw and dance (full body: they write fullBody), and the carries' ways in and out, pickUpCarry and putDownCarry (two hands) and pickUpCarryOneHand and putDownCarryOneHand, each one clip played in the base and in its stance's layer, which enters it in the same frame (carryEquip and carryUnequip on upper, carryOneHandEquip and carryOneHandUnequip on upperOneHand), so the upper body never kneels over walking legs. A pick-up goes on into the carry's idle when the app has set the stance by its end (at its grip notify, attaching the item), else back to holstered; a put-down starts from the carry's idle (the Var carryOn, or oneHandOn) and ends holstered, the app detaching the item at its release notify and setting UNARMED. Each base action writes the Var bodyAction (every other base AnimState clears it), which the stance layers read in the same frame; a move, a crouch or a fall cuts it, and the trigger stopAction (the dance's way out; a gesture's too), and the stance layer's half goes with it, back to the carry's idle or holstered by the stance. The animation never holds the body: a game holds its character's intent from an action's START to its END or CUT. The pick-ups' grip and the put-downs' release are told by both layers playing the clip. Two additive layers go over everything, in the model's space on the mask torso (the spine, the neck and the head; the arms follow the chest, so a pistol's or a crate's hold stays, and the legs are the locomotion's). The breath layer adds a heavy breath (breathHeavy, about the middle of its swing) by the Fact exertion (0 to 1, the app's: its stamina; default 0, not sampled), faster with it and at 0.4 of it while a gun aims. The hit layer plays a hit's reaction: the app sets hitYaw (where the hit came from against the body's facing, radians, positive left, 0 ahead; getAimAngles from a point on its way), hitArea (CHEST, HEAD, STOMACH, LEFT_SHOULDER, RIGHT_SHOULDER) and hitStrength (0 to 1, default 1), then requests the action hit. Each clip starts struck and ends on the idle's first frame, so it's taken from its own end, and the layer's weight comes in over 0.06 s (the Var hitOn). The clips are hits from ahead: each is turned to the hit's direction (from the left the chest leans right), less the turn AIM_YAW gives the chest after it. A stomach's is for a hit within 60° of ahead, a shoulder's too, the other shoulder's within 60° of behind (a left shoulder pushed from behind turns the chest right); any other hit is the chest's. A hit during a hit starts over from what's shown; a tumble, a roll, a hard landing and a slide refuse one, a throw or a dance takes it. A hit never cuts an action nor moves the body: a stagger, a knockback or a broken reload is the game's. Each stance's clips are its slots (pistolIdle, pistolEquip, pistolUnequip, pistolAimUp, pistolFire, carryPickUp, …), which the library's set fills with the idle and a stance's set fills with its own, put on once with setAnimationClipSet under the stance's name (the toolkit's humanoidPistol, humanoidCarry, humanoidCarryOneHand and their Mpfb copies; the draw's and the holster's notify grip at the frame the hand takes or leaves the pistol). Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
+      "description": "The toolkit's locomotion for a character with the humanoid roles, driven by its body. idle (its variants) holds the visual's yaw while the body turns (yaw HOLD) and turns in place past 60° of drift once the body has stopped turning (Turn90; past 135° Turn180 at once; their root turn played into the drift, yaw CLIP). move is a Phrase: a start from standing chosen by the move's angle to the visual and the speed asked (forward, 90° and 180° each side, walk or jog; the angled ones only when the body turns to its move), distance matched to the body's path; its loop a 2D blend space over the body's velocity in its facing's frame (velocityLeft, velocityForward) with the walk ring, the jog ring and the sprint at their clips' root velocities, in the sync group feet and speed matched; a stop by the planted foot and the speed when the move asks for under 0.3 m/s (targetSpeed: m/s, so the same for any maxVelocity) and the body goes mostly forward, distance matched to the body's stopDistance (a body going backward or sideways goes on in the loop, then to idle once under 0.5 m/s). A pivot (the move reversed above 2.5 m/s, the body turning to it) plays a jog pivot distance matched to the reversal. A jump starts at its take-off (running over 2.5 m/s) and runs into the air pose, which a walk-off (FALL) enters once the floor is over 0.8 m under the capsule (groundGap): a hop down a slope or off a step stays on the ground, its visual on the floor. Once a fall is under 0.15 s from the floor the body's floor ray sees (timeToGround), the air reaches for the ground (Jump_Land up to its contact by a phase match), or braces for a tumble (Tumble_Start, from the air pose into the log roll) when the speed it will land at is past the controller's tumble speed (impactSpeed, tumbleSpeed), so the tumble starts before the impact. A landing under 6.5 m/s goes back to the ground's AnimStates while the impact layer adds Jump_Land's dip from its contact, weighted by the landing's speed, after a real flight only (the Var airborne: a hop's landing doesn't dip); under the upper layers, so a stance's chest and arms keep their pose in the model's space through it (a held pistol stays on its aim, the legs and the lower spine taking the landing); past 6.5 m/s it's a full hard landing, or a roll turned to the body's travel when moving. A slide (SLIDE past 0.05 s) is a Phrase laid on the ground's normal and turned to the travel, riding out the body's short falls and steps off it, then gets up (Slide_Exit, an AnimState of its own: a stop of the Phrase would play its start again at any change of the body's state); a tumble rolls with the body (a log roll inside the capsule), and the get-up, by the side it lies on (faceUp), stands the visual upright where the body will stand (tilt UPRIGHT), at 1.5× (a move cuts it once the body is up). A crouch standing still plays Crouch_Enter at the body's crouchBlend (a phase match: the mesh crouches as fast as the capsule, and back if the crouch is let go), then the crouched idle, which holds its yaw and turns in place as idle does (Crouch_Turn90, Crouch_Turn180); standing up plays Crouch_Exit at 1 - crouchBlend (back into the crouch when a stand-up is blocked). Moving crouched is a 2D blend space like move's with the crouch ring and the crouched idle at its centre, crossed to and from move over 0.25 s by wantsCrouch (the crouch's way: isCrouching lasts until the body stands). The ground's AnimStates stand the visual on the floor the body's floor ray sees (height GROUND): the body's bounce over steps and its hops down slopes don't reach the visual. Its pose modifiers: a STRIDE_WARP takes up the speed the match's clamp leaves (past the walk, under it, a scaled visual); an ORIENTATION_WARP turns the hips and legs toward the body's move where the blend's clips travel another way, the chest keeping the facing; a FOOT_LOCK holds a foot its clip has down (the sets' contacts) where it went down; and a FOOT_IK puts the feet on the floor (on the ground or hopping, not in the air AnimStates' flight, nor sliding, tumbling or getting up) (never under it: an air pose's hanging foot at a landing), the pelvis lowered as the legs need and the planted feet turned to the floor's slope. Over it, the upper layer plays the stance (the Fact stance: UNARMED, PISTOL, RIFLE, CARRY, CARRY_ONE_HAND) on the spine and above in the model's space (MESH: the chest keeps its direction while the hips turn with the legs), the lower spine taking 0.3 and 0.6 of it: from holstered (the layer off, not sampled) a stance's draw (pistolEquip, rifleEquip) into its idle, its holster back into holstered when the stance changes (a draw let go of before the hand takes the item goes straight back), the two-hand carry's idle (carryIdle) without either; a switch from one stance to another is the holster, then the draw. The layer's weight is the Var upperOn, which its AnimStates write (false in holstered), faded in and out over 0.25 s, and the full-body AnimStates (the hard landing, the roll, the slide, the tumble and its brace, the get-ups) fade it out (the Var fullBody, which every base AnimState writes). The upperOneHand layer, over it, plays the one-hand carry (CARRY_ONE_HAND, carryOneHandIdle) the same way without the left arm (the mask upperOneHand: the left shoulder down at 0), which swings with the legs. The aim layer, over them all, adds the pistol's aim: in pistolIdle (the Var aimOn; rifleIdle turns it on too, for an app's rifle: rifleAim blends that set's own three poses at -90°, 0° and 90°, against its own neutral) the library's three aim poses blended over the Fact aimPitch (radians, positive up; their barrels at -81.1°, 4.7° and 83.4°, the blend's points at -82.8°, 4.7° and 88.8°: a blend of the bones' rotations turns the barrel past the poses' own, 6.8 % above the neutral and 2 % below, so the barrel's pitch follows the Fact), added in the model's space against the neutral (the idle's first frame) on the upper body, faded in and out over 0.25 s and by the full-body gate; an AIM_YAW turns the spine toward the Fact aimYaw (radians, positive left, against the body's facing: the visual's lag taken out) by the aim layer's weight, less how far the gun's idle points off the visual's forward (the Var aimYawOffset, which the guns' aiming AnimStates write: 0.115, 6.6° left, for the pistol; 0 for the rifle, whose app set's idle points straight ahead; held through a holster while the layer fades out), up to 90°. The app sets both (getAimAngles from a point) and turns the body toward its aim past that: the graph never turns the body, and the idle's turns in place follow the body. Its actions (requestAnimationAction, told on the channel animation.action) are TRIGGER Facts, each played by the AnimState that names it. On the upper layer, fire and reload from a gun's idle (pistolFire, pistolReload; rifleFire, rifleReload for an app's rifle set): a shot during a shot restarts it, a reload follows a shot, each goes back to the idle at its end with the aim kept on (both write aimOn), and a holster cuts either. On the gesture layer (the mask gesture: the neck and the left arm, in the model's space, over the aim, so a reach goes where the chest faces), interact, take, yes and no, over any stance but the two-hand carry and whatever the legs do, faded in and out over 0.2 s (the Var gestureOn). On the base, from idle alone (the clips stand), with the upper layers off and no gesture playing: interactLow, throw and dance (full body: they write fullBody), and the carries' ways in and out, pickUpCarry and putDownCarry (two hands) and pickUpCarryOneHand and putDownCarryOneHand, each one clip played in the base and in its stance's layer, which enters it in the same frame (carryEquip and carryUnequip on upper, carryOneHandEquip and carryOneHandUnequip on upperOneHand), so the upper body never kneels over walking legs. A pick-up goes on into the carry's idle when the app has set the stance by its end (at its grip notify, attaching the item), else back to holstered; a put-down starts from the carry's idle (the Var carryOn, or oneHandOn) and ends holstered, the app detaching the item at its release notify and setting UNARMED. Each base action writes the Var bodyAction (every other base AnimState clears it), which the stance layers read in the same frame; a move, a crouch or a fall cuts it, and the trigger stopAction (the dance's way out; a gesture's too), and the stance layer's half goes with it, back to the carry's idle or holstered by the stance. The animation never holds the body: a game holds its character's intent from an action's START to its END or CUT. The pick-ups' grip and the put-downs' release are told by both layers playing the clip. Two additive layers go over everything, in the model's space on the mask torso (the spine, the neck and the head; the arms follow the chest, so a pistol's or a crate's hold stays, and the legs are the locomotion's). The breath layer adds a heavy breath (breathHeavy, about the middle of its swing) by the Fact exertion (0 to 1, the app's: its stamina; default 0, not sampled), faster with it and at 0.4 of it while a gun aims. The hit layer plays a hit's reaction: the app sets hitYaw (where the hit came from against the body's facing, radians, positive left, 0 ahead; getAimAngles from a point on its way), hitArea (CHEST, HEAD, STOMACH, LEFT_SHOULDER, RIGHT_SHOULDER) and hitStrength (0 to 1, default 1), then requests the action hit. Each clip starts struck and ends on the idle's first frame, so it's taken from its own end, and the layer's weight comes in over 0.06 s (the Var hitOn). The clips are hits from ahead: each is turned to the hit's direction (from the left the chest leans right), less the turn AIM_YAW gives the chest after it. A stomach's is for a hit within 60° of ahead, a shoulder's too, the other shoulder's within 60° of behind (a left shoulder pushed from behind turns the chest right); any other hit is the chest's. A hit during a hit starts over from what's shown; a tumble, a roll, a hard landing and a slide refuse one, a throw or a dance takes it. A hit never cuts an action nor moves the body: a stagger, a knockback or a broken reload is the game's. Each stance's clips are its slots (pistolIdle, pistolEquip, pistolUnequip, pistolAimUp, pistolFire, carryPickUp, …), which the library's set fills with the idle and a stance's set fills with its own, put on once with setAnimationClipSet under the stance's name (the toolkit's humanoidPistol, humanoidCarry, humanoidCarryOneHand and their Mpfb copies; the draw's and the holster's notify grip at the frame the hand takes or leaves the pistol). Its clip sets are humanoidLocomotion (the UAL library: the Ækasha and UAL mannequins) and humanoidLocomotionMpfb (the MPFB human), whose foot plants are sync markers and notifies at the feet's roles (footL, footR) for footstep sounds and decals.",
       "facts": {
         "speed": {
           "type": "NUMBER"
@@ -162168,6 +162532,9 @@
         },
         "aimOn": {
           "type": "BOOL"
+        },
+        "aimYawOffset": {
+          "type": "NUMBER"
         },
         "bodyAction": {
           "type": "BOOL"
@@ -164408,6 +164775,7 @@
               "onEnter": {
                 "upperOn": true,
                 "aimOn": true,
+                "aimYawOffset": 0.115,
                 "carryOn": false
               }
             },
@@ -164432,6 +164800,7 @@
               "onEnter": {
                 "upperOn": true,
                 "aimOn": true,
+                "aimYawOffset": 0.115,
                 "carryOn": false
               },
               "action": "fire"
@@ -164445,6 +164814,7 @@
               "onEnter": {
                 "upperOn": true,
                 "aimOn": true,
+                "aimYawOffset": 0.115,
                 "carryOn": false
               },
               "action": "reload"
@@ -164469,6 +164839,7 @@
               "onEnter": {
                 "upperOn": true,
                 "aimOn": true,
+                "aimYawOffset": 0,
                 "carryOn": false
               }
             },
@@ -164493,6 +164864,7 @@
               "onEnter": {
                 "upperOn": true,
                 "aimOn": true,
+                "aimYawOffset": 0,
                 "carryOn": false
               },
               "action": "fire"
@@ -164506,6 +164878,7 @@
               "onEnter": {
                 "upperOn": true,
                 "aimOn": true,
+                "aimYawOffset": 0,
                 "carryOn": false
               },
               "action": "reload"
@@ -165255,7 +165628,7 @@
               },
               "action": "hit",
               "reference": "END",
-              "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - 0.115 - yawDrift), -1.571, 1.571)"
+              "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - aimYawOffset - yawDrift), -1.571, 1.571)"
             },
             {
               "name": "hitStomach",
@@ -165268,7 +165641,7 @@
               },
               "action": "hit",
               "reference": "END",
-              "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - 0.115 - yawDrift), -1.571, 1.571)"
+              "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - aimYawOffset - yawDrift), -1.571, 1.571)"
             },
             {
               "name": "hitShoulderLeft",
@@ -165281,7 +165654,7 @@
               },
               "action": "hit",
               "reference": "END",
-              "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - 0.115 - yawDrift), -1.571, 1.571)"
+              "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - aimYawOffset - yawDrift), -1.571, 1.571)"
             },
             {
               "name": "hitShoulderRight",
@@ -165294,7 +165667,7 @@
               },
               "action": "hit",
               "reference": "END",
-              "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - 0.115 - yawDrift), -1.571, 1.571)"
+              "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - aimYawOffset - yawDrift), -1.571, 1.571)"
             },
             {
               "name": "hitChest",
@@ -165307,7 +165680,7 @@
               },
               "action": "hit",
               "reference": "END",
-              "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - 0.115 - yawDrift), -1.571, 1.571)"
+              "turn": "hitYaw - yawDrift - aimOn * clamp(wrapAngle(aimYaw - aimYawOffset - yawDrift), -1.571, 1.571)"
             }
           ],
           "transitions": [
@@ -165404,7 +165777,7 @@
         {
           "type": "AIM_YAW",
           "layer": "aim",
-          "yaw": "aimYaw - 0.115"
+          "yaw": "aimYaw - aimYawOffset"
         },
         {
           "type": "FOOT_LOCK",

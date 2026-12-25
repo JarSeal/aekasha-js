@@ -239,11 +239,10 @@ export type SceneVerifyConfig = {
    * entry. A changed count fails on `MAIN_THREAD` and is noted in the worker targets (their
    * characters aren't deterministic, p428); a channel that told nothing warns (a misspelled
    * name records nothing) */
-  events?: { channels: string[]; reason: string };
-  /** No snapshot comparison, or a looser tolerance (eg. characters, which aren't deterministic) */
-  snapshot?:
-    | { skip: true; reason: string }
-    | { tolerance: Partial<SnapshotTolerance>; reason: string };
+  events?: SceneEventsSetting;
+  /** No snapshot comparison, or a looser tolerance (eg. characters, which aren't deterministic),
+   * in every configuration or only in `configs` (the others keep the default) */
+  snapshot?: SnapshotSetting;
   /** The `debugger` configuration runs only on the scenes that have these */
   debugger?: SceneDebuggerConfig;
   /** The page shot too, on every run of the scene (a variant's own takes its place) */
@@ -268,7 +267,24 @@ export type SceneVariant = {
   reason: string;
   /** The page shot too, for this run only */
   pageShot?: PageShotSettings;
+  /** Fixed steps before the probe freezes physics, for this run only (in place of the scene's
+   * `probeSteps`): a run that looks later into the scene than its other runs */
+  probeSteps?: number;
+  /** The event channels this run counts, in place of the scene's `events` (a channel only some
+   * runs tell) */
+  events?: SceneEventsSetting;
 };
+
+/** A scene's snapshot setting (`SceneVerifyConfig.snapshot`): no comparison, or a looser tolerance
+ * over the default's, in every configuration or only in `configs` */
+export type SnapshotSetting = (
+  | { skip: true; reason: string }
+  | { tolerance: Partial<SnapshotTolerance>; reason: string }
+) & { configs?: VerifyConfigName[] };
+
+/** Engine event channels a run's debug configurations count (`SceneVerifyConfig.events`), and
+ * why */
+export type SceneEventsSetting = { channels: string[]; reason: string };
 
 /**
  * A page shot: on the debug configurations' frozen page, after the snapshot, a screenshot of the
@@ -279,6 +295,14 @@ export type SceneVariant = {
  * live figures) is hidden. Chromium only
  */
 export type PageShotSettings = { reason: string; hide?: string[] };
+
+/** animationShowcase's runs that reach the locomotion row's actions: the clips' notifies and
+ * events, and the actions' starts, ends, cuts and refusals */
+const SHOWCASE_ACTION_EVENTS: SceneEventsSetting = {
+  channels: ['animation.notify', 'animation.clipEvent', 'animation.action'],
+  reason:
+    "the clips' notifies and events, and the locomotion row's actions (started, ended, cut or refused)",
+};
 
 /** By scene id. A scene that isn't listed runs with the defaults */
 export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
@@ -723,10 +747,42 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
   // on the toolkit's humanoidLocomotion graph, their ground a fixed body, not hashed; their paths
   // on MAIN_THREAD): their script waits 3 s on the step clock, so at the probe they stand in their
   // idle where they were made. Phase 3 added a ledge and a ramp (JSON meshes with BOX colliders)
-  // at each copy's outer side, at the area's far side, in its preset's view
+  // at each copy's outer side, at the area's far side, in its preset's view. p389 Phase 1 added the
+  // front stage in front of the locomotion row's ground, behind every camera of the stage's rows:
+  // the upper body block (section 2), the landings row (section 3: six more JSON characters, their
+  // paths on MAIN_THREAD) and the crowd round its own camera (section 4: sixty copies on the
+  // animation LOD's preset, spawned in turn), each its own run; the moving run and the events
+  // (section 5); and the overview over the front stage, looking back over every row but the crowd,
+  // the sun's shadow box widened over both stages' rows (section 6)
   animationShowcase: {
+    // p389 Phase 1 section 5: every run counts the clips' notifies and events (the clip player's
+    // notifies and its chain of ONCE clips, every loop's wrap, the graphs' footsteps); the runs
+    // reaching the locomotion row's actions count those too (their own `events`)
+    events: {
+      channels: ['animation.notify', 'animation.clipEvent'],
+      reason:
+        "the clips' notifies (the clip player's, the items' grip and release, the graphs' footsteps) and their loops' wraps and ONCE ends",
+    },
+    // p389 Phase 1 section 5: on the worker targets the probe's report comes back from the worker
+    // 3-11 frames after its step, a different number each run (the event counts at the freeze:
+    // 253-270 notifies against MAIN_THREAD's 247), so the frame clock's clips are a few frames out
+    // of phase: since section 3's six characters (their async casts), a row full of fast clips
+    // differed by up to 1.07 % of the pixels (mpfbHuman on workerMsg, mean 0.68; tentacle, arm,
+    // player, aekashaMannequin and ualMannequin 0.21-0.88 %) in two of every 36 worker runs. The
+    // hashes, the paths and MAIN_THREAD's snapshots stay exact; locomotionMoving's walking copies
+    // moved 0.05 % at most
+    snapshot: {
+      tolerance: { maxMeanDelta: 1, maxChangedRatio: 0.015 },
+      configs: ['workerSab', 'workerMsg'],
+      reason:
+        "the worker targets freeze 3-11 frames after the probe's step, a different number each run, so the clips are a few frames out of phase (up to 1.07 % of the pixels)",
+    },
     variants: [
-      { id: 'overview', params: {}, reason: 'Every row from the scene camera' },
+      {
+        id: 'overview',
+        params: {},
+        reason: 'Every row but the crowd from the scene camera, over the front stage',
+      },
       ...[
         'locomotion',
         'graph',
@@ -738,6 +794,17 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         'aekashaMannequin',
         'mpfbHuman',
         'horse',
+        // p389 Phase 1 section 2: the front stage's upper body block, every stance in its idle
+        // over every gait at the probe (the pistol's draw takes 1 s)
+        'upperBody',
+        // p389 Phase 1 section 3: the front stage's landings row, its six characters touching down
+        // together at 1.85 s, so the probe (2 s) sees each landing 0.15 s in (their paths on
+        // MAIN_THREAD)
+        'landings',
+        // p389 Phase 1 section 4: the crowd on the animation LOD's preset, from its camera inside
+        // it, each copy tinted by how often it's posed (spawned in turn: the LOD's stagger the
+        // same every run)
+        'crowd',
       ].map((id) => ({
         id,
         params: { animationShowcaseView: id },
@@ -762,6 +829,7 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
           animationShowcaseClock: '11',
         },
         reason: 'The locomotion row standing, mid-throw on the action clock',
+        events: SHOWCASE_ACTION_EVENTS,
       },
       // p386 Phase 5: armed and held standing, the clock started 9.35 s into the pistol's turn, so
       // the probe at 2 s is 0.25 s into the stomach hit of 11.1 s (the longest reaction, 0.67 s, so a
@@ -775,6 +843,18 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
           animationShowcaseClock: '9.35',
         },
         reason: 'The locomotion row standing with the pistol, bent by a hit',
+        events: SHOWCASE_ACTION_EVENTS,
+      },
+      // p389 Phase 1 section 5: the locomotion row 9 s in, 6 s into its script's legs (the walk
+      // ring's star, the copies moving), so its snapshot is a gait and the MAIN_THREAD paths hash
+      // covers the legs and the landings row's first round (the drops, the get-ups); the unarmed
+      // turn's first actions asked on the moving legs (refused or cut)
+      {
+        id: 'locomotionMoving',
+        params: { animationShowcaseView: 'locomotion' },
+        reason: "The locomotion row moving, 6 s into its script's legs",
+        probeSteps: 540,
+        events: SHOWCASE_ACTION_EVENTS,
       },
     ],
     debugger: { tabs: ['animationControls'] },

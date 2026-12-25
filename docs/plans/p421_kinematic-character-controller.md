@@ -1,7 +1,7 @@
 Status: stub — not-implemented
 Category: Characters, Physics
 Blocks: p420_npc-simulation-tiers.md (soft: the NPC default controller)
-Related: `src/_engine/features/character/CLAUDE.md` (the controller contract and `registerControllerKind` in code; the dynamic controller it sits next to), p420_npc-simulation-tiers.md (The gameplay contracts: C2, which this second implementation makes firm), p510_headless-simulation-runtime.md (The multiplayer path: step-index time, no async casts in the tick), p512_client-prediction-and-reconciliation.md (predicts the local player with this controller), p428_character-determinism-in-worker-targets.md (where a controller's in-step queries run in the worker targets: open question 1, decided together), the shared movement config and the tilting crouch, which apply here too (p072 D3 and D10, both in `src/_engine/features/character/CLAUDE.md`: `CharacterMovementConfig` on `aekasha/character`, the keys every controller takes by these names, `jumpGraceTime`, `airControl`, `crouchHeight`, `crouchTransitionTime`; and the crouch, `Crouch.ts`, whose `getCrouchPose` on the body plan gives the crouched shape), p380_animation-epic.md (the animation epic: the facts a controller reports, D7)
+Related: `src/_engine/features/character/CLAUDE.md` (the controller contract and `registerControllerKind` in code; the dynamic controller it sits next to), p420_npc-simulation-tiers.md (The gameplay contracts: C2, which this second implementation makes firm), p510_headless-simulation-runtime.md (The multiplayer path: step-index time, no async casts in the tick), p512_client-prediction-and-reconciliation.md (predicts the local player with this controller), p428_character-determinism-in-worker-targets.md (where a controller's in-step queries run in the worker targets: open question 1, decided together), the shared movement config and the tilting crouch, which apply here too (p072 D3 and D10, both in `src/_engine/features/character/CLAUDE.md`: `CharacterMovementConfig` on `aekasha/character`, the keys every controller takes by these names, `jumpGraceTime`, `airControl`, `crouchHeight`, `crouchTransitionTime`; and the crouch, `Crouch.ts`, whose `getCrouchPose` on the body plan gives the crouched shape), `src/_engine/features/character/CLAUDE.md`'s Motion facts (the facts a controller reports for the animation graph: the animation epic p380's D7)
 
 # Kinematic Character Controller — Stub
 
@@ -87,3 +87,9 @@ can use; `DynamicCharacter` stays for the player who wants physical movement and
    for `KINEMATIC_CHARACTER` in that union), the character Create form's hand-written fields
    (`_dbg__CharacterCreateForm.ts`) and the "Character config" save source
    (`_dbg__CharacterSave.ts`, which calls another kind unsaveable).
+8. **Traversal and its animation** (the animation epic p380's clip list, "Later"): swimming,
+   climbing, ladders, vaults and ledges were left to this controller. Whether they're its states
+   (and so new `LocomotionState`s the animation graph reads, as `SLIDE` and `GET_UP` are), or a plan
+   of their own on top of it; the toolkit's `humanoidLocomotion` graph has no AnimStates for them,
+   and the clip library's `Swim_*`, `Climb_*`, `ClimbLedge`, `SafetyVault` and `WallRun_*` clips
+   weren't kept (`src/toolkit/animations/ualHumanoid/`'s import JSON `keep`).

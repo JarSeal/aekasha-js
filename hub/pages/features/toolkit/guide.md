@@ -497,8 +497,8 @@ in place of `../TriplanarProjection`.
   `thirdPersonGymScene`: moving platforms and the follow camera.
 
 - The app's `animationShowcase` scene: every animated model, the clip player, the animation
-  graph and the locomotion graph on the mannequins (see
-  [Animation](hub:features/animation)). Open it with
+  graph and the locomotion graph on the mannequins, with every stance over every gait, landings
+  from heights and a crowd on the animation LOD (see [Animation](hub:features/animation)). Open it with
   `?isDebug=true&startScene=animationShowcase`.
 
 ## Read more

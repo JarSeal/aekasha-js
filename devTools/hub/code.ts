@@ -42,6 +42,7 @@ const LANGUAGES = [
   'glsl',
   'diff',
   'yaml',
+  'python',
   'markdown',
 ];
 

@@ -39,15 +39,15 @@
     },
     "assets/banner.embed.js": {
       "bytes": 983323,
-      "gzip": 275651
+      "gzip": 275649
     },
     "assets/banner.js": {
       "bytes": 483,
-      "gzip": 343
+      "gzip": 339
     },
     "assets/bannerAether.tsl.js": {
       "bytes": 407,
-      "gzip": 289
+      "gzip": 290
     },
     "assets/basis_transcoder.js": {
       "bytes": 57529,
@@ -67,7 +67,7 @@
     },
     "assets/DeviceBenchmark.js": {
       "bytes": 13838,
-      "gzip": 5870
+      "gzip": 5871
     },
     "assets/DeviceCapabilities.js": {
       "bytes": 18922,
@@ -99,7 +99,7 @@
     },
     "assets/DRACOLoader.js": {
       "bytes": 7637,
-      "gzip": 3100
+      "gzip": 3099
     },
     "assets/Fullscreen.js": {
       "bytes": 880,
@@ -107,11 +107,11 @@
     },
     "assets/GeometryMerge.js": {
       "bytes": 8253,
-      "gzip": 3429
+      "gzip": 3428
     },
     "assets/GeometryTransfer.js": {
       "bytes": 1934,
-      "gzip": 862
+      "gzip": 861
     },
     "assets/GeometryTransfer.js@AssetsWorker": {
       "bytes": 2051,
@@ -119,15 +119,15 @@
     },
     "assets/GLTFLoader.js": {
       "bytes": 47082,
-      "gzip": 14022
+      "gzip": 14023
     },
     "assets/HDRLoader.js": {
       "bytes": 3407,
-      "gzip": 1634
+      "gzip": 1633
     },
     "assets/ImportRegistry.js": {
       "bytes": 20843,
-      "gzip": 8347
+      "gzip": 8350
     },
     "assets/InputMapLoad.js": {
       "bytes": 21668,
@@ -135,7 +135,7 @@
     },
     "assets/KTX2Loader.js": {
       "bytes": 60312,
-      "gzip": 24506
+      "gzip": 24505
     },
     "assets/LodChainGLTF.js": {
       "bytes": 2210,
@@ -163,7 +163,7 @@
     },
     "assets/three.module.js": {
       "bytes": 220,
-      "gzip": 183
+      "gzip": 182
     },
     "assets/three.module.js@AssetsWorker": {
       "bytes": 218,
@@ -178,7 +178,7 @@
     "chunk": "assets/banner.embed.js",
     "modules": 70,
     "minified": 1008018,
-    "gzip": 281990
+    "gzip": 281991
   },
   "mainGroups": {
     "_engine/kernel/assets": {
@@ -194,7 +194,7 @@
     "_engine/kernel/config": {
       "modules": 1,
       "minified": 2429,
-      "gzip": 1078
+      "gzip": 1079
     },
     "_engine/kernel/ecs": {
       "modules": 6,

@@ -17,7 +17,7 @@ implements them. This plan decides their shapes.
 
 ## The channel it builds on (p379)
 
-p379 (`_DONE_p379_engine-events.md`) puts a typed event channel in the kernel: `getEventChannel`,
+p379 (built: `src/_engine/kernel/events/CLAUDE.md`) put a typed event channel in the kernel: `getEventChannel`,
 `onEvent`, `emitEvent`, `hasEventListeners` on `aekasha`, channels by declaration merging
 (`EngineEventMap`), per-entity listeners, and its debugging (the Events tab, the recorder, the test
 bridge's recorder). It builds only the `FRAME` domain (presentation, synchronous) and fixes the

@@ -129,7 +129,9 @@ game does its counting here: the ammunition goes in at `reload END`, not at a `C
   90° and stays there.
 - Change `'CHEST'` to `'HEAD'` or `'STOMACH'` in `takeHit`.
 
-For a rifle, a crate in both arms or a lantern in one, the graph has the stances: see
-[The upper body](hub:features/animation#the-upper-body).
+For a crate in both arms or a lantern in one, the graph has the stances: see
+[The upper body](hub:features/animation#the-upper-body). For a rifle, it has the stance and no
+clips: [Add a weapon stance to the upper body](hub:techniques/animation-upper-body) makes them and
+puts the rifle in the hands.
 
 Back to the [examples](hub:examples).

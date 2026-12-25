@@ -282,7 +282,7 @@ Write a fence with a language, and put options after the language (the fence's _
 
 An unknown meta word is a warning.
 
-- **Languages:** `ts`, `tsx`, `js`, `json`, `jsonc`, `bash` (and `sh`, `shell`), `scss`, `css`, `html`, `wgsl`, `glsl`, `diff`, `yaml` and `md`. A fence without a language, or with `text`, `txt` or `plain`, is plain. An unknown language is plain too, with a warning.
+- **Languages:** `ts`, `tsx`, `js`, `json`, `jsonc`, `bash` (and `sh`, `shell`), `scss`, `css`, `html`, `wgsl`, `glsl`, `diff`, `yaml`, `python` (and `py`) and `md`. A fence without a language, or with `text`, `txt` or `plain`, is plain. An unknown language is plain too, with a warning.
 - **Inline code** with a language after it is highlighted: `` `createMeshEntity(props)`{ts} ``. Plain inline code stays as it is.
 - **Copy** copies the code as a reader would type it. The line numbers, the notation comments and the `--` lines aren't in it.
 - **Without JS**, every line shows, and the copy buttons and the code group tabs are hidden.

@@ -28,6 +28,7 @@ import {
   SNAPSHOT_SIZE,
   VERIFY_CONFIGS,
   type PageShotSettings,
+  type SceneEventsSetting,
   type SceneVerifyConfig,
   type VerifyBrowser,
   type VerifyConfigDef,
@@ -53,6 +54,7 @@ import {
   appliesTo,
   buildSceneUrl,
   getSceneVerifyConfig,
+  getSnapshotSetting,
   getTargetSceneId,
   type SceneTarget,
 } from './sceneSelect';
@@ -245,7 +247,7 @@ const handleSnapshot = async (
     result.notes.push(`no baseline ${label}`);
     return;
   }
-  const sceneSnapshot = getSceneVerifyConfig(result.sceneId)?.snapshot;
+  const sceneSnapshot = getSnapshotSetting(result.sceneId, result.config);
   const tolerance = {
     ...DEFAULT_SNAPSHOT_TOLERANCE,
     ...(sceneSnapshot && 'tolerance' in sceneSnapshot ? sceneSnapshot.tolerance : {}),
@@ -269,6 +271,7 @@ const openPage = async (
   ctx: LoadContext,
   def: VerifyConfigDef,
   sceneConfig: SceneVerifyConfig,
+  events: SceneEventsSetting | undefined,
   result: RunResult
 ) => {
   const input = sceneConfig.inputScript ? readInputScript(sceneConfig.inputScript) : null;
@@ -286,7 +289,7 @@ const openPage = async (
       boot: def.physicsBoot ?? null,
       input,
       // Counted after the probe: prod test mode has none, so its counts would be the settle's
-      events: def.mode === 'DEBUG' ? sceneConfig.events?.channels ?? null : null,
+      events: def.mode === 'DEBUG' ? events?.channels ?? null : null,
     }
   );
   const page: Page = await context.newPage();
@@ -372,6 +375,7 @@ const runProbe = async (
   def: VerifyConfigDef,
   sceneConfig: SceneVerifyConfig,
   pageShot: PageShotSettings | undefined,
+  events: SceneEventsSetting | undefined,
   steps: number,
   result: RunResult
 ) => {
@@ -418,14 +422,15 @@ const runProbe = async (
   if (probe.characterCount && !result.pathHash && !sceneConfig.unstableHash) {
     result.notes.push(`${probe.characterCount} character(s), not in the probe hash`);
   }
-  if (sceneConfig.events) {
-    await compareEventCountsAsync(ctx, page, baseline, sceneConfig.events.channels, result);
+  if (events) {
+    await compareEventCountsAsync(ctx, page, baseline, events.channels, result);
   }
 
+  const snapshotSetting = getSnapshotSetting(result.sceneId, result.config);
   if (ctx.browserName === 'firefox') {
     // Hashes only: Firefox rasterizes differently, and has no baseline of its own
-  } else if (sceneConfig.snapshot && 'skip' in sceneConfig.snapshot) {
-    result.notes.push(`snapshot skipped: ${sceneConfig.snapshot.reason}`);
+  } else if (snapshotSetting && 'skip' in snapshotSetting) {
+    result.notes.push(`snapshot skipped: ${snapshotSetting.reason}`);
   } else {
     const shot: TestBridgeSnapshot = await withTimeout(
       page.evaluate((size) => window.__AEK_TEST__!.snapshot(size), SNAPSHOT_SIZE),
@@ -483,7 +488,8 @@ const runAttempt = async (
   const def: VerifyConfigDef = VERIFY_CONFIGS[config];
   const sceneId = target.id;
   const sceneConfig = getSceneVerifyConfig(sceneId) ?? {};
-  const steps = sceneConfig.probeSteps ?? DEFAULT_PROBE_STEPS;
+  // The target's: a variant's own, else the scene's
+  const steps = target.probeSteps ?? DEFAULT_PROBE_STEPS;
   const result: RunResult = {
     sceneId,
     config,
@@ -515,7 +521,7 @@ const runAttempt = async (
 
   let context: BrowserContext | null = null;
   try {
-    const opened = await openPage(ctx, def, sceneConfig, result);
+    const opened = await openPage(ctx, def, sceneConfig, target.events, result);
     context = opened.context;
     loads = opened.loads;
     const { page, warnings } = opened;
@@ -533,6 +539,7 @@ const runAttempt = async (
         def,
         sceneConfig,
         target.pageShot,
+        target.events,
         steps,
         result
       );

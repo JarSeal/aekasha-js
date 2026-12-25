@@ -11,29 +11,29 @@ from what the copy button copies.
 ```
 ````
 
-| Meta | What it does |
-| --- | --- |
-| `title="…"` | A header with the file name |
-| `{3,5-7}` | Highlights those lines (counted from the block's first line) |
-| `showLineNumbers`, `noLineNumbers` | Line numbers are on from 4 lines; these override it |
-| `startLine=40` | Numbers the lines from 40, for an excerpt |
-| `wrap` | Wraps long lines instead of scrolling them |
-| `collapse` | Shows the first 15 lines and a "Show all" button (on by itself from 31 lines) |
+| Meta                               | What it does                                                                  |
+| ---------------------------------- | ----------------------------------------------------------------------------- |
+| `title="…"`                        | A header with the file name                                                   |
+| `{3,5-7}`                          | Highlights those lines (counted from the block's first line)                  |
+| `showLineNumbers`, `noLineNumbers` | Line numbers are on from 4 lines; these override it                           |
+| `startLine=40`                     | Numbers the lines from 40, for an excerpt                                     |
+| `wrap`                             | Wraps long lines instead of scrolling them                                    |
+| `collapse`                         | Shows the first 15 lines and a "Show all" button (on by itself from 31 lines) |
 
 The languages are `ts`, `tsx`, `js`, `json`, `jsonc`, `bash` (`sh`, `shell`), `scss`, `css`,
-`html`, `wgsl`, `glsl`, `diff`, `yaml` and `md`. A fence without one, or with `text`, is plain. An
-unknown language is plain too, with a warning in the build.
+`html`, `wgsl`, `glsl`, `diff`, `yaml`, `python` (`py`) and `md`. A fence without one, or with
+`text`, is plain. An unknown language is plain too, with a warning in the build.
 
 ## Notation comments
 
 A comment at the end of a line marks that line. On a line of its own, it marks the next one.
 
-| Comment | Marks the line as |
-| --- | --- |
-| `// [!code highlight]` | highlighted |
-| `// [!code ++]`, `// [!code --]` | added or removed, with a + or − gutter. Copy leaves the removed lines out |
-| `// [!code focus]` | focused: the other lines are dimmed until you point at the block |
-| `// [!code error]`, `// [!code warning]` | an error or a warning |
+| Comment                                  | Marks the line as                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------------- |
+| `// [!code highlight]`                   | highlighted                                                               |
+| `// [!code ++]`, `// [!code --]`         | added or removed, with a + or − gutter. Copy leaves the removed lines out |
+| `// [!code focus]`                       | focused: the other lines are dimmed until you point at the block          |
+| `// [!code error]`, `// [!code warning]` | an error or a warning                                                     |
 
 Use the language's own comment: `/* [!code ++] */` in CSS, `# [!code ++]` in bash and YAML.
 
@@ -136,10 +136,10 @@ Show the real code instead of a copy of it: `<<<` on a line of its own includes 
 of it, as a code block. The page can't drift from the code, and while `yarn dev` runs, an edit to
 the file refreshes the page.
 
-| Include | What it shows |
-| --- | --- |
-| `<<< path/from/repo/root.ts` | The whole file |
-| `<<< path/from/repo/root.ts#name` | The region `name` |
+| Include                                | What it shows                           |
+| -------------------------------------- | --------------------------------------- |
+| `<<< path/from/repo/root.ts`           | The whole file                          |
+| `<<< path/from/repo/root.ts#name`      | The region `name`                       |
 | `<<< path/from/repo/root.json#L10-L24` | Lines 10 to 24, numbered as in the file |
 
 The path is from the repo root and stays inside it, and the file is a text file. The language
@@ -187,7 +187,8 @@ export const scene = async () => {
 
   // Attach a dynamic rigid body. Its transform syncs back to the mesh every frame, at APP_POST_PHYSICS, after the physics step.
   const ballId = createMeshEntity({ geo, mat, position, castShadow: true }, { appId: 'ball' });
-  await createPhysicsEntity({ // [!code focus:5]
+  await createPhysicsEntity({
+    // [!code focus:5]
     colliders: { type: 'BALL', radius: 0.4, restitution: 0.2 }, // [!code --]
     colliders: { type: 'BALL', radius: 0.4, restitution: 0.6 }, // [!code ++]
     body: { rigidType: 'DYNAMIC', translation: position },
