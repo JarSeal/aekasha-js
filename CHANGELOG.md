@@ -4,6 +4,53 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-26 — p389_animation-showcase-and-handbook (p389 Phases 1-4)
+
+The animation epic's closing plan (p380's child p389): the verification scene finished, and the handbook. `animationShowcase` gains a front stage with three new rows: the toolkit graph's upper body over each gait, six bodies landing together from 1, 3 and 5.5 m, and a crowd of sixty on the animation LOD, each copy tinted by its rate. It also gets a new overview and Hub image, and runs that reach into the locomotion script's legs and count its events. The Hub's Techniques section has a new Animation group of five guides: rigging and animating a character in Blender, importing clips and retargeting a library, building a locomotion graph, adding a weapon stance to the upper body, and debugging animation. The Animation feature page links them and lists every export of `aekasha/animation`. The toolkit graph's aim offset is now a Var, so a rifle stance points where its own clips do. The animation epic (p380: p379, p381-p389) is done.
+
+### Engine 6.52.1 (Sunset)
+
+**Changed**
+
+- The docs: the Hub's Animation page is now the reference the guides lean on. It links the five guides where they extend a section and lists them in Read more. Key APIs takes the 29 exports the page described without a link, so every export of `aekasha/animation` is linked. The Facts table gains `velocityForward`, `velocityLeft`, `intentForward` and `intentLeft`, which the character fills. The rig JSON's keys are in one place, Animation LOD describes the showcase's crowd row, and Making it yours names the front stage's rows. Animation's `CLAUDE.md` describes the AIM_YAW's Var and the showcase's front stage, overview and runs.
+
+### Toolkit 3.13.1 (Gibbous)
+
+**Fixed**
+
+- `humanoidLocomotion`'s aim took the pistol idle's 6.6° in every stance: its `AIM_YAW` and its five hits' `turn`s subtracted 0.115 from `aimYaw`, so a rifle set aimed straight ahead pointed 6.6° off. A `NUMBER` Var `aimYawOffset` replaces the constant. `pistolIdle`, `pistolFire` and `pistolReload` write 0.115 in their `onEnter`, and `rifleIdle`, `rifleFire` and `rifleReload` write 0. Through a holster the Var keeps the gun's value while the aim eases out. The pistol aims as before. A rifle that points elsewhere changes the rifle's three values in a copy of the graph.
+
+### App 1.55.0 (Preschooler)
+
+**Added**
+
+- `animationShowcase`'s front stage, past the main ground's front edge and out of every earlier preset's view, on a ground of its own. It has three rows, each with a camera preset, a key and a scene runner run:
+  - **The upper body block** (`u`): `humanoidLocomotion` on Ækasha mannequins without bodies, each gait (idle, walk, jog, crouch walk) under each stance (the pistol aimed at a target, the one-hand carry, the carry). The items sit on their sockets, and each copy's label shows its upper layer's AnimState.
+  - **The landings** (`l`): six JSON characters on a fixed ground, dropped from 1, 3 and 5.5 m standing and at a jog (`animationShowcaseLandingLegs.ts`, on the simulation lint). They're lifted so all six touch down together every 12 s, and the frame at 2 s shows every landing the graph has: the dip, the hard landing, the roll and the tumbles, then the get-ups.
+  - **The crowd** (`c`): sixty Ækasha and UAL mannequins and MPFB humans round a third-person camera of its own, standing, walking and jogging, each on `ANIMATION_LOD_PRESET` with `setAnimationLod`. The MPFB humans also use their distant mesh level. Each copy is tinted by its rate (every frame, every 2nd, every 4th, off screen), with a legend on the ground.
+- The locomotion script runs a second row's legs: a wait's `until`, a leg's `startAt` and a runner's own legs, one script and one step system for both rows.
+
+**Changed**
+
+- The overview frames every row but the crowd from over the front stage (`OVERVIEW_POSE`), and the Hub image is a new shot of it: the landing bodies in the air over their shadows, the block in its stances.
+- The sun's shadow box covers both stages (its target at z 24, the box 106 × 104 m, `HIGH` kept).
+- The locomotion row's labels fade with distance, and the keys' and the views' descriptions, the scene's description and its file's header name the new rows.
+- The LOD tints (`VIEW_TINTS`, `getTintIndex`) moved from `animationBench`'s view to `src/app/shared/animationLodTints.ts`, shared by the bench and the showcase.
+
+### Project
+
+**Added**
+
+- The Hub's Animation guides, a new group in the Techniques section after Assets: "Rig and animate a character in Blender" (`techniques/animation-blender-rigging/`), "Import clips and retarget a library" (`animation-importing-clips/`), "Build a locomotion graph" (`animation-locomotion-graph/`), "Add a weapon stance to the upper body" (`animation-upper-body/`) and "Debug animation" (`animation-debugging/`). Each was checked against the code, a background Blender 5.3 or the running engine: the library's round trip through Blender, the retarget script against the shipped MPFB clips, every graph block through the gather, the sandbox's AnimStates, and the aim measured on WebGPU. The Blender prop tutorial's Read next and the Armed character example link them.
+- The scene runner: a variant's own `probeSteps` and `events` (`SceneVariant`, resolved by `sceneSelect.ts`' `getRunSettings`, tested), and a snapshot tolerance per configuration (`SnapshotSetting.configs`, `getSnapshotSetting`). `animationShowcase` has four new runs (`upperBody`, `landings`, `crowd`, and `locomotionMoving` at 540 steps, in the walk ring's star) and counts `animation.notify`, `animation.clipEvent` and `animation.action` in every run. Its worker targets allow 1 mean and 1.5 % of the pixels, because their probe report reaches the main thread 3-11 frames after its step, so the frame clock's clips are a few frames out of phase; the hashes and paths stay exact. 90 runs recorded (18 × 5 configurations).
+- `python` among the Hub's code block languages (shiki's `py` alias with it) and `.py` among the snippets' extensions.
+
+**Changed**
+
+- `humanoidLocomotionGraph.test.ts` checks the aim's Var: its writes, the AIM_YAW and the hits' turns.
+- The readme: the Animation feature's line names the guides; a new highlight, "Animation, from Blender to a crowd" (the showcase's image, its rows, the M2's figures, the five guides); the data-driven list names characters, rigs, clip sets and graphs; the project structure lists the `animation` feature folder.
+- `devTools/verify/CLAUDE.md`'s scene runner line: a variant's `probeSteps` and `events`, and the snapshot setting's `configs`.
+
 ## 2026-12-23 — p388_animation-lod-and-performance (p388 Phases 1-7)
 
 The animation epic's performance plan (p380's child p388): what an animated character costs on the toolkit's locomotion graph, measured on a MacBook Air M2 at 10 to 200 characters, and those costs cut where the figures showed they matter. The per-frame allocations are gone, each layer poses only the bones it uses, the engine writes the skin matrices itself, an opt-in animation LOD evaluates distant and off-screen characters less often and stops posing their small bones, and the MPFB human has a distant mesh level. 100 mannequins in a third-person crowd went from 2.73 to 0.78 ms of animation a frame with the LOD's preset. A worker evaluation was spiked and left as a follow-up.

@@ -779,7 +779,65 @@ page's intro already names the Animation group (Phase 2 section 2): nothing to d
      comment reflowed).
    - **Checks:** Prettier, every relative link's file exists (a scratch script).
 
-### Later phases (an outline)
+### Phase 4: Versions, the changelog and the epic closed
 
-4. Versions (the toolkit's patch for the aim offset; the app's and the engine's for the branch);
-   mark the epic done (p380 and its children `_DONE_`, their follow-ups to `p990`).
+The branch's bumps and its `CHANGELOG.md` entry, then the epic closed as `docs/plans/CLAUDE.md`
+says (and as p840's closing commit did, 6c0b16dd): its plans' open follow-ups into the open plan
+they belong to or `p990_follow-ups-from-done-plans.md`, the open plans citing them made
+self-contained, then the done plans removed (p379, p381-p389 and the epic p380; `_DONE_p050`
+stays).
+
+**The bumps** (the diff against main at 272ff329):
+
+- **Engine 6.52.1, a patch:** `src/_engine/` changed only in `features/animation/CLAUDE.md` (the
+  AIM_YAW's Var, The check's front stage); the Hub's Animation page's pass goes with it.
+- **Toolkit 3.13.1, a patch:** `humanoidLocomotion`'s `aimYawOffset` (Phase 2 section 1), a fix: the
+  rifle's aim and hit turns took the pistol's 6.6°.
+- **App 1.55.0, a minor:** the showcase's front stage (the upper body block, the landings, the
+  crowd), the overview and its Hub image, the shadow box, the shared LOD tints.
+- **Project:** the scene runner's variant settings and per-configuration snapshot tolerance, the
+  five Techniques guides and their group, `python` in the Hub's code languages, the readme.
+
+**Sections** (each its checks, then a stop for review):
+
+1. **The bumps and the changelog.** `package.json`'s three versions (the project's with the
+   engine's; the codenames kept), the branch's `CHANGELOG.md` entry (a section per part, Project
+   too), `devTools/verify/baselines/` recorded for the branch if `yarn verify:baselines` finds the
+   showcase's chunk grown. Checks: `yarn checkVersions --against main`, `yarn verify:baselines`.
+   Stop.
+   As built:
+   - `package.json`: 6.52.1 (the project's and the engine's), 3.13.1, 1.55.0; the codenames kept.
+   - `CHANGELOG.md`'s entry (2026-12-26, "p389 Phases 1-4"): Engine (Changed: the Animation page's
+     pass, animation's `CLAUDE.md`), Toolkit (Fixed: the aim's Var), App (Added: the front stage's
+     three rows, the script's second runner; Changed: the overview and its image, the shadow box,
+     the labels' fades and texts, the shared tints), Project (Added: the five guides, the scene
+     runner's variant settings and per-configuration tolerance, `python` in the Hub; Changed: the
+     graph test, the readme, `devTools/verify/CLAUDE.md`). Its intro says the epic is done: true
+     once section 4 removes the plans.
+   - **`yarn verify:baselines`:** two changes, both by the branch's design, recorded (`--update
+     --no-build`): `animationShowcase.js` 13.0 → 16.0 kB gzip (the three rows), and
+     `AnimationLodApi.js` 0.8 → 1.0 kB with no engine change: on main only `animationBench`, a
+     debug scene out of production builds, called `setAnimationLod` and named
+     `ANIMATION_LOD_PRESET`, so the build shook them out; the crowd keeps them. The main app group
+     52.8 → 53.5 kB (the showcase's scene JSON, in the first download: p990's Smallest build). The
+     embeds unchanged (a few gzip bytes each, the version strings); the API and docs baselines
+     unchanged, no debug code in any build.
+   - `yarn checkVersions --against main` passes.
+2. **The follow-ups into p990.** Every plan of the epic read for what it left open (non-goals,
+   open questions still open, Follow-ups (not here), items left out in an As built), each checked
+   against the code and against p990's items (p386's and p388's are there already), then moved
+   into the open plan that owns it or a p990 section (Animation, Characters, Editor views, …);
+   p389's own (the worker targets' frame clock at the probe, no public reader of an instance's LOD
+   state, the Hub's check of a page's own `#…` links). Checks: each item's file paths and names
+   exist. Stop.
+3. **The open plans, prompts and issues self-contained.** Each one citing a plan of the epic by
+   file name or for a decision it relies on (p420's Related and Animation per tier, p421, p425's
+   channel, p428's figures, the p400 IK prompt's "read the epic, p382, p384 and p385 first", the
+   issues), pointed at the nested `CLAUDE.md` or Hub page that holds it or the decision stated; a
+   bare tag stays as provenance. The `CLAUDE.md` files, code and Hub pages naming a plan's file.
+   Checks: no file outside git history names a removed plan's file. Stop.
+4. **The plans removed.** This plan's Status `implemented (Phases 1-4)` and the epic's, then the
+   eleven files removed (`git rm`), p990's opening paragraph naming the removal, the changelog's
+   Project line; `yarn hub:build` (the roadmaps lose the epic: no warning), `yarn test`, lint,
+   `tsc`, `yarn checkVersions --against main`. Stop: time for the PR (`p389_animation-showcase-and-handbook`
+   into `main`, closing the epic).
