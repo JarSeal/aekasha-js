@@ -875,6 +875,26 @@ stays).
    issues), pointed at the nested `CLAUDE.md` or Hub page that holds it or the decision stated; a
    bare tag stays as provenance. The `CLAUDE.md` files, code and Hub pages naming a plan's file.
    Checks: no file outside git history names a removed plan's file. Stop.
+   As built:
+   - **By file name** (five places): p420's Related (the epic and p388 → `animation/CLAUDE.md`'s
+     Animation LOD and the two Measured; p388's hand-off is p420's own Animation per tier), p421's
+     Related (the epic's D7 → `character/CLAUDE.md`'s Motion facts), p425's channel section (p379's
+     file → `kernel/events/CLAUDE.md`, which states the `STEP` domain's shape p425 relies on, as
+     p425 does itself), the p400 prompt (its "read the epic, p382, p384 and p385 first" →
+     `animation/CLAUDE.md` and the Hub's Animation page, the epic named done with its plans in git
+     history; "the rig profile's roles" → each rig's `*.rig.json`), and `animation/CLAUDE.md`'s
+     The check (p385's Phase 4 As built "in git history").
+   - **By content** (a pointer to a plan's text, not a tag): `animation/CLAUDE.md`'s Bounds (p382's
+     open question 2 → p990's Animation) and the clip player's Measured ("The runs: p382's Phase 5,
+     in git history"); `kernel/events/CLAUDE.md`'s three (p379's open questions 1, 2 and 4 → p990's
+     Engine events); the root `CLAUDE.md`'s animation bench line (the verdicts in
+     `animation/CLAUDE.md`, the runs' phases in git history). p420's C6 states the epic's D3, D7 and
+     D8 and now names where they're built.
+   - **Left as provenance:** every other `p379`-`p389` and `p380 D…` tag in the code, the notes, the
+     Hub and the issues (each states what it tags: a Found line, a decision's content, a test
+     model). No Hub page names a plan of the epic; no plan's `Blocks` or `Blocked by` does but the
+     epic's own.
+   - **Check:** `git grep` for the eleven files' names outside them and `CHANGELOG.md`: none.
 4. **The plans removed.** This plan's Status `implemented (Phases 1-4)` and the epic's, then the
    eleven files removed (`git rm`), p990's opening paragraph naming the removal, the changelog's
    Project line; `yarn hub:build` (the roadmaps lose the epic: no warning), `yarn test`, lint,
