@@ -197,8 +197,10 @@ detail `src/_engine/features/character/CLAUDE.md` and `src/_engine/kernel/input/
   at its own `ANIMATION` order between `POSE_PRODUCERS` and `POSE_CONSUMERS`, p380 D3): it reads
   the simulation and never writes it, and the controller gives it its facts (`lastIntent`, a
   step-stamped event ring, `yawRate`; p380 D7). No root motion on bodies in that epic (p380 D8,
-  risk 2). Ragdoll is a control mode (`PHYSICS_ONLY`) plus jointed bodies (p250), in the IK epic
-  (p400, a prompt in `docs/templates/todo-plan-prompts.txt`).
+  risk 2). Ragdoll is a control mode (`PHYSICS_ONLY`) plus jointed bodies, in the procedural
+  animation epic (p400_procedural-animation-ik-and-ragdoll.md: impulse joints with axis limits and
+  motors, not p250's multibodies, which have neither in Rapier JS 0.21, p400 D6; a `VISUAL` and a
+  `SIMULATED` mode, D7; root motion that drives an intent, p408).
 - **C7. World systems (direction; randomness firm and built).** Game events, missions and save
   games (p425), the sequencer and splines (p426), weather and mood with the time-of-day clock
   (p427). Randomness is named seeded streams (`getRandomStream(name)`, `utils/RandomStreams.ts`,
