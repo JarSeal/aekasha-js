@@ -35,6 +35,7 @@ import {
 import { ANIMATION_COUNT, animationFrameCounts } from './AnimationStats';
 import {
   getAnimationClock,
+  type AnimationClock,
   type AnimationInstances,
   type AnimationRuntime,
 } from './AnimationSystem';
@@ -648,94 +649,120 @@ const takePendingAdvance = (lod: AnimationLodState) => {
   lod.numbers[LOD_NUMBER.PENDING] = 0;
 };
 
+/** One instance's advance and pose for the frame (`evaluateAnimation`'s), its frame's advance
+ * from the world's clock */
+const evaluateInstance = (
+  world: ECSWorld,
+  clock: AnimationClock,
+  entityId: number,
+  instance: AnimationData,
+  isListening: boolean,
+  isNotifying: boolean
+) => {
+  if (instance.presentation?.dirty) writePresentation(instance, world);
+  // Posed at the steps (AnimationStep.ts)
+  if (instance.isSimulated) return;
+  // Its significance (p388 D8), after its presentation: its sphere is its skinned meshes'
+  const lod = updateAnimationLod(instance, world);
+  const { player } = instance;
+  // The debugger's slow motion and step (p384 G21): the instance's own advance
+  const isStepping = player.paused && player.stepSeconds > 0;
+  stepDelta[0] = isStepping ? player.stepSeconds : clock.delta * player.timeScale;
+  // Its animation LOD's gate (p388 D9, D10); the debugger's pause and step aren't gated
+  let gate = player.paused ? LOD_GATE.EVALUATE : gateAnimationLod(lod, clock.frame);
+  // On screen, a pose it must show now whatever its rate: a graph's first (its settle: new, or
+  // shown again), or one changed or advanced off screen since (D8: no stale pose shows)
+  if (
+    gate === LOD_GATE.HOLD &&
+    lod.isOnScreen &&
+    (player.dirty || (instance.graph?.needsSettle ?? false))
+  ) {
+    gate = LOD_GATE.EVALUATE;
+  }
+  // A graph's instance: its graph runs every frame unless paused (its playbacks are the graph's)
+  if (instance.graph) {
+    const wantsPose = !player.paused || player.dirty || isStepping;
+    if (wantsPose && gate === LOD_GATE.HOLD) {
+      holdInstance(instance, lod, world);
+      return;
+    }
+    if (!player.paused) takePendingAdvance(lod);
+    const result = wantsPose
+      ? poseGraphInstance(
+          instance,
+          entityId,
+          world,
+          isListening,
+          isNotifying,
+          gate === LOD_GATE.ADVANCE
+        )
+      : ANIM_EVALUATED.HIDDEN;
+    // The graph's drift (p385 L18) shows in the frame it was evaluated
+    if (instance.presentation?.dirty) writePresentation(instance, world);
+    // An advance without a pose leaves it dirty: posed when next on screen, whatever plays
+    player.dirty = result === ANIM_EVALUATED.ADVANCED;
+    player.stepSeconds = 0;
+    animationFrameCounts[GRAPH_COUNTS[result]]++;
+    return;
+  }
+  player.stepSeconds = 0;
+  const isMoving = (!player.paused || isStepping) && player.playbacks.length > 0;
+  if (!isMoving && !player.dirty) {
+    if (hasPieceRootMoved(instance)) writePieces(instance, world);
+    animationFrameCounts[ANIMATION_COUNT.IDLE]++;
+    return;
+  }
+  if (gate === LOD_GATE.HOLD) {
+    holdInstance(instance, lod, world);
+    return;
+  }
+  if (!player.paused) takePendingAdvance(lod);
+  if (isMoving) advancePlaybacks(instance, entityId, isListening, isNotifying);
+  if (gate === LOD_GATE.ADVANCE) {
+    // Off screen (p388 D10): its playbacks alone; posed when next on screen
+    if (hasPieceRootMoved(instance)) writePieces(instance, world);
+    player.dirty = true;
+    animationFrameCounts[ANIMATION_COUNT.ADVANCED]++;
+    return;
+  }
+  samplePose(instance);
+  writePose(instance, world);
+  player.dirty = false;
+  animationFrameCounts[ANIMATION_COUNT.POSED]++;
+};
+
+// p401 D3
+/** Whether an instance's graph has an IK target reading another entity: it's posed after the
+ * others, so it reads their poses of this frame */
+const isLate = (instance: AnimationData) => (instance.graph?.lateTargets ?? 0) > 0;
+
 /**
  * Advances every instance's clips by the world's animation clock and poses it (the animation
  * system, through the runtime). An instance with nothing playing, or paused, is skipped unless a
  * change wants it posed (`player.dirty`), or only its pieces are posed again when its root moved.
- * A simulated instance is left to the steps. The clip events, notifies and graphs' action events
+ * A simulated instance is left to the steps. An instance whose graph has an IK target on another
+ * entity is posed after the rest. The clip events, notifies and graphs' action events
  * go out after the last instance (a simulated instance's queued at its steps too).
  * @internal
  */
 export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: AnimationInstances) => {
   const clock = getAnimationClock(world);
-  const frameDelta = clock.delta;
   const isListening = hasAnimationClipListeners();
   const isNotifying = hasAnimationNotifyListeners();
   const graphRuntime = getAnimGraphRuntime();
   graphRuntime?.beginActionFrame();
   beginAnimationLodFrame();
+  let late = 0;
   for (let i = 0; i < data.length; i++) {
-    const instance = data[i];
-    if (instance.presentation?.dirty) writePresentation(instance, world);
-    // Posed at the steps (AnimationStep.ts)
-    if (instance.isSimulated) continue;
-    // Its significance (p388 D8), after its presentation: its sphere is its skinned meshes'
-    const lod = updateAnimationLod(instance, world);
-    const { player } = instance;
-    // The debugger's slow motion and step (p384 G21): the instance's own advance
-    const isStepping = player.paused && player.stepSeconds > 0;
-    stepDelta[0] = isStepping ? player.stepSeconds : frameDelta * player.timeScale;
-    // Its animation LOD's gate (p388 D9, D10); the debugger's pause and step aren't gated
-    let gate = player.paused ? LOD_GATE.EVALUATE : gateAnimationLod(lod, clock.frame);
-    // On screen, a pose it must show now whatever its rate: a graph's first (its settle: new, or
-    // shown again), or one changed or advanced off screen since (D8: no stale pose shows)
-    if (
-      gate === LOD_GATE.HOLD &&
-      lod.isOnScreen &&
-      (player.dirty || (instance.graph?.needsSettle ?? false))
-    ) {
-      gate = LOD_GATE.EVALUATE;
-    }
-    // A graph's instance: its graph runs every frame unless paused (its playbacks are the graph's)
-    if (instance.graph) {
-      const wantsPose = !player.paused || player.dirty || isStepping;
-      if (wantsPose && gate === LOD_GATE.HOLD) {
-        holdInstance(instance, lod, world);
-        continue;
+    if (isLate(data[i])) late++;
+    else evaluateInstance(world, clock, entityIds[i], data[i], isListening, isNotifying);
+  }
+  if (late) {
+    for (let i = 0; i < data.length; i++) {
+      if (isLate(data[i])) {
+        evaluateInstance(world, clock, entityIds[i], data[i], isListening, isNotifying);
       }
-      if (!player.paused) takePendingAdvance(lod);
-      const result = wantsPose
-        ? poseGraphInstance(
-            instance,
-            entityIds[i],
-            world,
-            isListening,
-            isNotifying,
-            gate === LOD_GATE.ADVANCE
-          )
-        : ANIM_EVALUATED.HIDDEN;
-      // The graph's drift (p385 L18) shows in the frame it was evaluated
-      if (instance.presentation?.dirty) writePresentation(instance, world);
-      // An advance without a pose leaves it dirty: posed when next on screen, whatever plays
-      player.dirty = result === ANIM_EVALUATED.ADVANCED;
-      player.stepSeconds = 0;
-      animationFrameCounts[GRAPH_COUNTS[result]]++;
-      continue;
     }
-    player.stepSeconds = 0;
-    const isMoving = (!player.paused || isStepping) && player.playbacks.length > 0;
-    if (!isMoving && !player.dirty) {
-      if (hasPieceRootMoved(instance)) writePieces(instance, world);
-      animationFrameCounts[ANIMATION_COUNT.IDLE]++;
-      continue;
-    }
-    if (gate === LOD_GATE.HOLD) {
-      holdInstance(instance, lod, world);
-      continue;
-    }
-    if (!player.paused) takePendingAdvance(lod);
-    if (isMoving) advancePlaybacks(instance, entityIds[i], isListening, isNotifying);
-    if (gate === LOD_GATE.ADVANCE) {
-      // Off screen (p388 D10): its playbacks alone; posed when next on screen
-      if (hasPieceRootMoved(instance)) writePieces(instance, world);
-      player.dirty = true;
-      animationFrameCounts[ANIMATION_COUNT.ADVANCED]++;
-      continue;
-    }
-    samplePose(instance);
-    writePose(instance, world);
-    player.dirty = false;
-    animationFrameCounts[ANIMATION_COUNT.POSED]++;
   }
   if (eventCount) emitEvents();
   if (notifyCount) emitNotifies();

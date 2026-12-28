@@ -1,7 +1,10 @@
 import * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
+import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
+import { playClip } from '../AnimationPlayer';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
+import { attachToBone } from '../BoneSockets';
 import type { AnimationData } from '../AnimationTypes';
 import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
 import { MODIFIER_VALUE } from './AnimGraphSeam';
@@ -34,8 +37,12 @@ let entityId = -1;
 let data: AnimationData;
 let root: THREE.Group;
 
+/** The entities a test made beside the instance, deleted after it */
+const extras: number[] = [];
+
 afterEach(() => {
   world.deleteEntity(entityId);
+  for (const id of extras.splice(0)) if (world.isAlive(id)) world.deleteEntity(id);
   getAnimationInstances(world).entityIds.length = 0;
   getAnimationInstances(world).data.length = 0;
 });
@@ -217,6 +224,147 @@ describe('TWO_BONE_IK', () => {
     expect(setAnimationTarget(entityId, 'nope', point(0, 0, 0))).toBe(false);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("the graph doesn't declare it"));
     expect(setAnimationTarget(entityId, 'reach', point(NaN, 0, 0))).toBe(false);
+  });
+});
+
+describe('targets on entities and bones', () => {
+  beforeEach(() => {
+    setAnimationRuntime(graphTestRuntime);
+    ({
+      id: entityId,
+      instance: data,
+      root,
+    } = createGraphTestInstance(world, undefined, 'humanoid'));
+    warn.mockClear();
+  });
+
+  const LEG: AnimModifierDef = {
+    type: 'TWO_BONE_IK',
+    root: 'LEFT_UPPER_LEG',
+    mid: 'LEFT_LOWER_LEG',
+    end: 'LEFT_FOOT',
+    target: 'reach',
+  };
+  const attach = async () =>
+    setAnimationGraphAsync(entityId, holdingGraph('walk', [LEG]), {
+      clips: { walk: 'walk' },
+      roles: HUMANOID_ROLES,
+    });
+  /** An entity with an Object3D at a world position */
+  const createObject = (x: number, y: number, z: number) => {
+    const id = world.createEntity();
+    extras.push(id);
+    const object = new THREE.Group();
+    object.position.set(x, y, z);
+    world.addComponent(id, ComponentType.OBJECT3D, { value: object, _lastVersion: 0 });
+    return { id, object };
+  };
+  const offset = { position: { x: 0, y: 0.1, z: 0 } };
+
+  test('an entity: its Object3D × the offset, followed as it moves; deleted, unset', async () => {
+    expect(await attach()).toBe(true);
+    const { id, object } = createObject(0.1, 0.2, 0.2);
+    expect(setAnimationTarget(entityId, 'reach', { entity: id, offset })).toBe(true);
+    expect(data.graph!.lateTargets).toBe(1);
+    frame();
+    expect(
+      worldPositionOf(HUMANOID.footL).distanceTo(new THREE.Vector3(0.1, 0.3, 0.2))
+    ).toBeLessThan(1e-4);
+    // Turned: the offset turns with it
+    object.position.set(0.1, 0.4, 0);
+    object.rotation.x = Math.PI / 2;
+    frame();
+    expect(
+      worldPositionOf(HUMANOID.footL).distanceTo(new THREE.Vector3(0.1, 0.4, 0.1))
+    ).toBeLessThan(1e-4);
+    const at = { x: 0, y: 0, z: 0 };
+    expect(getAnimationTarget(entityId, 'reach', at)).toBe(true);
+    expect(
+      new THREE.Vector3(at.x, at.y, at.z).distanceTo(new THREE.Vector3(0.1, 0.4, 0.1))
+    ).toBeLessThan(1e-9);
+
+    world.deleteEntity(id);
+    frame();
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBe(0);
+    // Back to the world: no longer late
+    setAnimationTarget(entityId, 'reach', point(0, 0.3, 0));
+    expect(data.graph!.lateTargets).toBe(0);
+    // Refused: an entity without an Object3D
+    const bare = world.createEntity();
+    extras.push(bare);
+    expect(setAnimationTarget(entityId, 'reach', { entity: bare })).toBe(false);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("isn't alive or has no Object3D"));
+  });
+
+  test('a bone of this instance: its pose of this frame × the offset', async () => {
+    expect(await attach()).toBe(true);
+    root.position.set(0.5, 0, 0.5);
+    root.rotation.y = 0.7;
+    expect(
+      setAnimationTarget(entityId, 'reach', {
+        role: 'RIGHT_FOOT',
+        offset: { position: { x: 0.2, y: 0.25, z: 0 } },
+      })
+    ).toBe(true);
+    expect(data.graph!.lateTargets).toBe(0);
+    frame();
+    const expected = new THREE.Vector3(0.2, 0.25, 0)
+      .applyMatrix4(matrixOf(HUMANOID.footR))
+      .applyMatrix4(rootMatrix());
+    expect(worldPositionOf(HUMANOID.footL).distanceTo(expected)).toBeLessThan(1e-4);
+    expect(setAnimationTarget(entityId, 'reach', { role: 'LEFT_HAND' })).toBe(false);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('the role LEFT_HAND'));
+  });
+
+  test("another instance's bone: its pose of this frame, posed after it", async () => {
+    expect(await attach()).toBe(true);
+    // Made after this one, so first in no pass: the second pass reads its pose of this frame
+    const other = createGraphTestInstance(world, undefined, 'character');
+    extras.push(other.id);
+    other.root.position.set(0, 0.3, 0.2);
+    expect(playClip(other.id, 'walk', { loop: 'LOOP' })).toBe(true);
+    // The leg's end (it turns 0-90° over a second): it moves every frame
+    const legEnd = { position: { x: 0, y: -0.5, z: 0 } };
+    expect(
+      setAnimationTarget(entityId, 'reach', { instance: other.id, bone: 'leg', offset: legEnd })
+    ).toBe(true);
+    expect(data.graph!.lateTargets).toBe(1);
+    for (let i = 0; i < 3; i++) {
+      frame();
+      other.root.updateWorldMatrix(true, false);
+      const expected = new THREE.Vector3(0, -0.5, 0)
+        .applyMatrix4(new THREE.Matrix4().fromArray(other.instance.worldMatrices, 3 * 16))
+        .applyMatrix4(other.root.matrixWorld);
+      expect(worldPositionOf(HUMANOID.footL).distanceTo(expected)).toBeLessThan(1e-4);
+    }
+    // The other instance deleted: unset
+    world.deleteEntity(other.id);
+    getAnimationInstances(world).entityIds.splice(1);
+    getAnimationInstances(world).data.splice(1);
+    frame();
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBe(0);
+    expect(setAnimationTarget(entityId, 'reach', { instance: other.id, bone: 'leg' })).toBe(false);
+  });
+
+  test('an item held on a bone of this instance: read at its socket in this frame’s pose', async () => {
+    expect(await attach()).toBe(true);
+    const { id, object } = createObject(0, 0, 0);
+    expect(
+      attachToBone(id, {
+        instance: entityId,
+        role: 'RIGHT_FOOT',
+        offset: { position: { x: 0.2, y: 0, z: 0 } },
+      })
+    ).toBe(true);
+    expect(setAnimationTarget(entityId, 'reach', { entity: id, offset })).toBe(true);
+    root.position.set(-0.4, 0, 0.2);
+    // Its Object3D holds where the socket writer last put it: not what the target reads
+    object.position.set(9, 9, 9);
+    frame();
+    const expected = new THREE.Vector3(0.2, 0.1, 0)
+      .applyMatrix4(matrixOf(HUMANOID.footR))
+      .applyMatrix4(rootMatrix());
+    expect(worldPositionOf(HUMANOID.footL).distanceTo(expected)).toBeLessThan(1e-4);
   });
 });
 

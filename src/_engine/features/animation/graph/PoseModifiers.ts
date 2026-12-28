@@ -21,6 +21,7 @@
 // The direction a `STRIDE_WARP` scales along is the clips' turned by the `ORIENTATION_WARP`s before
 // it, so the two go in either order. Nothing allocates, and no double crosses a call (each
 // modifier's weight and results go through its `values`).
+import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import type { AnimationData, AnimationRig } from '../AnimationTypes';
 import { ANIM_YAW } from './AnimGraphCompile';
 import {
@@ -436,7 +437,11 @@ export const resetPoseModifiers = (instance: AnimGraphInstance) => {
  * dropped), into `values` what each did.
  * @internal
  */
-export const applyPoseModifiers = (data: AnimationData, instance: AnimGraphInstance) => {
+export const applyPoseModifiers = (
+  world: ECSWorld,
+  data: AnimationData,
+  instance: AnimGraphInstance
+) => {
   const mesh = instance.modifierMesh;
   if (!mesh) return;
   const { pose } = data;
@@ -465,9 +470,9 @@ export const applyPoseModifiers = (data: AnimationData, instance: AnimGraphInsta
     } else if (type === ANIM_MODIFIER.AIM_YAW) {
       applyAimYaw(instance, modifier, pose, parents, mesh);
     } else if (type === ANIM_MODIFIER.TWO_BONE_IK) {
-      applyTwoBoneIk(data, instance, modifier, mesh);
+      applyTwoBoneIk(world, data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.CHAIN_IK) {
-      applyChainIk(data, instance, modifier, mesh);
+      applyChainIk(world, data, instance, modifier, mesh);
     }
   }
 };

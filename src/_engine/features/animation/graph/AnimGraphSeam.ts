@@ -355,6 +355,9 @@ export type AnimGraphInstance = {
   /** Its IK targets' slots ({@link TARGET}'s, `TARGET_FLOATS` each, in the graph's `targets`
    * order), every one unset at the attach. */
   readonly targets: Float64Array;
+  /** How many of its targets read another entity (an entity's, or a bone of another instance):
+   * the frame's evaluator poses it after the instances without, so they read this frame's poses. */
+  lateTargets: number;
   /** The modifiers' bones' transforms in the root's space (`PoseMath.ts`' `MESH_FLOATS` a bone of
    * the rig), null without modifiers. */
   readonly modifierMesh: Float64Array | null;

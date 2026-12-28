@@ -59,6 +59,8 @@ export {
 } from './graph/AnimGraphApi';
 export { getAnimationTarget, setAnimationTarget } from './graph/AnimTargetApi';
 export type {
+  AnimationBoneTarget,
+  AnimationEntityTarget,
   AnimationTarget,
   AnimationTargetPoint,
   AnimationWorldTarget,

@@ -12,6 +12,7 @@
 //   swing a two-bone limb all the way to its pole at the smallest weight. The weight is the
 //   modifier's × its layer's applied weight (an aim's or a hands layer's, as `AIM_YAW`'s).
 // Nothing allocates a frame; no double crosses a call (`values`, the solve arrays, `ikTarget`).
+import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import type {
   AnimationData,
   AnimationRig,
@@ -189,6 +190,7 @@ export const createIkModifierParts = (
 /** The modifier's weight × its layer's applied weight into `values`; false (its results reset)
  * at 0 or while its target is unset (its target read into `ikTarget` then) */
 const readIk = (
+  world: ECSWorld,
   data: AnimationData,
   instance: AnimGraphInstance,
   modifier: AnimModifierInstance
@@ -201,7 +203,7 @@ const readIk = (
   const weight =
     values[MODIFIER_VALUE.WEIGHT] * (layerWeight > 1 ? 1 : layerWeight > 0 ? layerWeight : 0);
   values[MODIFIER_VALUE.WEIGHT] = weight;
-  if (!(weight > 0) || !readIkTarget(data, instance, compiled.target)) {
+  if (!(weight > 0) || !readIkTarget(world, data, instance, compiled.target)) {
     values[MODIFIER_VALUE.WEIGHT] = 0;
     return false;
   }
@@ -255,12 +257,13 @@ const blendRotations = (pose: Float32Array, bones: Int16Array, values: Float64Ar
  * @internal
  */
 export const applyTwoBoneIk = (
+  world: ECSWorld,
   data: AnimationData,
   instance: AnimGraphInstance,
   modifier: AnimModifierInstance,
   mesh: Float64Array
 ) => {
-  if (!readIk(data, instance, modifier)) return;
+  if (!readIk(world, data, instance, modifier)) return;
   const { pose } = data;
   const { parents } = data.rig;
   const { bones, chain, values } = modifier;
@@ -274,7 +277,7 @@ export const applyTwoBoneIk = (
   solve[TWO_BONE.END_QZ] = ikTarget[IK_TARGET.QZ];
   solve[TWO_BONE.END_QW] = ikTarget[IK_TARGET.QW];
   if (compiled.poleKind === IK_POLE.POINT) {
-    const hasPole = readIkTarget(data, instance, compiled.poleTarget);
+    const hasPole = readIkTarget(world, data, instance, compiled.poleTarget);
     solve[TWO_BONE.POLE] = hasPole ? IK_POLE.POINT : IK_POLE.NONE;
     if (hasPole) {
       solve[TWO_BONE.POLE_X] = ikTarget[IK_TARGET.X];
@@ -296,12 +299,13 @@ export const applyTwoBoneIk = (
  * @internal
  */
 export const applyChainIk = (
+  world: ECSWorld,
   data: AnimationData,
   instance: AnimGraphInstance,
   modifier: AnimModifierInstance,
   mesh: Float64Array
 ) => {
-  if (!readIk(data, instance, modifier)) return;
+  if (!readIk(world, data, instance, modifier)) return;
   const { pose, rig } = data;
   const { bones, chain, values } = modifier;
   const solve = modifier.solve!;

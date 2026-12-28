@@ -319,6 +319,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     layers: layers as AnimLayerInstance[],
     modifiers: modifiers.modifiers,
     targets: createTargetSlots(graph),
+    lateTargets: 0,
     modifierMesh: modifiers.mesh,
     morphScratch: new Float32Array(rig.restWeights.length),
     inPlace,
@@ -1065,7 +1066,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
       layer.bones
     );
   }
-  if (instance.modifierMesh) applyPoseModifiers(data, instance);
+  if (instance.modifierMesh) applyPoseModifiers(world, data, instance);
   return ANIM_EVALUATED.POSED;
 };
 
