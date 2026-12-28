@@ -1,3 +1,4 @@
+import * as THREE from 'three/webgpu';
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { stubKitDomAsync } from '../../../ui/testing/KitDom';
 import type { CMPHandle } from '../../../ui/core/CMPTypes';
@@ -22,6 +23,7 @@ import {
   setAnimationGraphAsync,
 } from '../graph/AnimGraphApi';
 import { clearClipSetMetadata } from '../graph/ClipSets';
+import { setAnimationTarget } from '../graph/AnimTargetApi';
 import { LAYER_VALUE } from '../graph/AnimGraphSeam';
 import {
   createGraphTestInstance,
@@ -30,7 +32,7 @@ import {
   graphTestRuntime,
 } from '../graph/AnimGraphTestRig';
 import { registerAnimationInstanceWindow } from './_dbg__AnimationInstanceWindow';
-import { animationSection } from './_dbg__AnimationSection';
+import { animationSection, buildAnimationSection } from './_dbg__AnimationSection';
 import {
   formatActionEvents,
   formatActionWaits,
@@ -416,6 +418,102 @@ describe('the Animation section', () => {
     expect(channel.entityListeners.get(entityId)).toHaveLength(1);
     for (const cmp of built.splice(0)) cmp.remove();
     expect(hasEventListeners(channel)).toBe(false);
+  });
+});
+
+describe('the IK modifiers (p401 Phase 4)', () => {
+  const useChain = async () => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+    ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, 'chain'));
+    const graph = defineAnimGraph({
+      facts: {},
+      targets: { reach: { type: 'POINT' }, held: { type: 'POINT' } },
+      layers: [
+        { name: 'base', entry: 'hold', states: [{ name: 'hold', motion: { slot: 'still' } }] },
+      ],
+      modifiers: [
+        {
+          type: 'CHAIN_IK',
+          from: 'link1',
+          to: 'link4',
+          solver: 'CCD',
+          target: 'reach',
+          iterations: 1,
+        },
+        { type: 'TWO_BONE_IK', root: 'link1', mid: 'link2', end: 'link3', target: 'held' },
+      ],
+    });
+    expect(await setAnimationGraphAsync(entityId, graph, { clips: { still: 'still' } })).toBe(true);
+    run(1);
+  };
+
+  test("each one's weight, miss and iterations, or its target unset; each target's source and place", async () => {
+    await useChain();
+    const { root, update } = openSections();
+    expect(getText(root, '1. CHAIN_IK')).toBe('its target reach is unset');
+    expect(getText(root, 'reach')).toBe('unset');
+    setAnimationTarget(entityId, 'reach', { position: { x: 0, y: 3, z: 0 } });
+    // A bone of its own: link1, read where the modifiers before it left it
+    setAnimationTarget(entityId, 'held', { bone: 'link1' });
+    run(1);
+    update();
+    // Past the reach: 2 m short, its one iteration
+    expect(getText(root, '1. CHAIN_IK')).toBe('weight 1.00 · miss 200.0 cm · 1 iteration');
+    expect(getText(root, 'reach')).toBe('world at (0.00, 3.00, 0.00)');
+    expect(getText(root, 'held')).toBe('bone link1 at (0.00, 0.25, 0.00)');
+    expect(getText(root, '2. TWO_BONE_IK')).toMatch(/^weight 1\.00 · miss \d+\.\d cm$/);
+    // Another entity: by its debug name
+    const item = world.createEntity();
+    world.addComponent(item, ComponentType.OBJECT3D, {
+      value: new THREE.Object3D(),
+      _lastVersion: 0,
+    });
+    world.addComponent(item, ComponentType.DEBUG_DATA, { name: 'crate' } as never);
+    setAnimationTarget(entityId, 'held', { entity: item });
+    run(1);
+    update();
+    expect(getText(root, 'held')).toBe(`entity crate (#${item}) at (0.00, 0.00, 0.00)`);
+    world.deleteEntity(item);
+  });
+
+  test("the Draw toggles: a host's controls, held while its window is frozen", async () => {
+    await useChain();
+    const drawn = new Set<number>();
+    const frozen: boolean[] = [];
+    const section = buildAnimationSection(
+      { world, entityId, windowId: 'test', isFrozen: () => false, requestRebuild: () => undefined },
+      {
+        modifierDraw: {
+          canDraw: () => true,
+          isDrawn: (m) => drawn.has(m),
+          setDrawn: (m, isDrawn) => (isDrawn ? drawn.add(m) : drawn.delete(m)),
+          setFrozen: (isFrozen) => frozen.push(isFrozen),
+        },
+      }
+    );
+    const grid = createDebugWindowGrid({ items: section.items });
+    built.push(grid.cmp);
+    document.body.append(grid.cmp.elem);
+    const toggles = [...grid.cmp.elem.querySelectorAll<HTMLElement>('.aekField')]
+      .filter((field) => field.querySelector('.aekField__label')?.textContent === 'Draw')
+      .map((field) => field.querySelector('input')!);
+    expect(toggles).toHaveLength(2);
+    toggles[1].click();
+    expect([...drawn]).toEqual([1]);
+    toggles[1].click();
+    expect([...drawn]).toEqual([]);
+    section.onFreezeChange?.(true);
+    section.dispose?.();
+    expect(frozen).toEqual([true, false]);
+  });
+
+  test('without lines(), the Draw toggles are off and say why', async () => {
+    await useChain();
+    const { root } = openSections();
+    const field = getField(root, 'Draw');
+    expect(field.querySelector('input')!.disabled).toBe(true);
   });
 });
 
