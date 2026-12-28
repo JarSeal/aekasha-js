@@ -64,6 +64,11 @@ const build = (setup: SandboxSetup | null) => {
         getWeights: () => null,
         canDraw: () => true,
       },
+      targets: {
+        ik: { getTarget: () => undefined, setOn: vi.fn(), setTarget: vi.fn(), putAtEnd: vi.fn() },
+        isRunning: () => false,
+      },
+      modifierDraw: { canDraw: () => false, isDrawn: () => false, setDrawn: vi.fn() },
       solo: {
         solo: createSandboxSolo({
           getGraphDef: () => null,

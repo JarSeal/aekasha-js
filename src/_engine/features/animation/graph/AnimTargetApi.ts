@@ -162,9 +162,12 @@ const writeBoneTarget = (
   return null;
 };
 
-/** How many of an instance's targets read another entity: an entity's, a bone of another
- * instance */
-const countLateTargets = (instance: AnimGraphInstance) => {
+/**
+ * How many of an instance's targets read another entity (an entity's, a bone of another instance):
+ * its `lateTargets`.
+ * @internal
+ */
+export const countLateTargets = (instance: Pick<AnimGraphInstance, 'targets'>) => {
   const { targets } = instance;
   let count = 0;
   for (let o = 0; o < targets.length; o += TARGET_FLOATS) {

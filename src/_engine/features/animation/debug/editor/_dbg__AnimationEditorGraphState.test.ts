@@ -94,6 +94,11 @@ test("shows the running graph's state in its own world, its events the sink's", 
         getWeights: () => null,
         canDraw: () => true,
       },
+      targets: {
+        ik: { getTarget: () => undefined, setOn: vi.fn(), setTarget: vi.fn(), putAtEnd: vi.fn() },
+        isRunning: () => false,
+      },
+      modifierDraw: { canDraw: () => false, isDrawn: () => false, setDrawn: vi.fn() },
       solo: {
         solo: createSandboxSolo({
           getGraphDef: () => GRAPH,

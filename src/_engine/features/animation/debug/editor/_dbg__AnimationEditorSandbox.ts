@@ -11,7 +11,8 @@
  *   phase): no AnimState restarts.
  * - Its variants are drawn from a stream of its own (`anim:animationEditor`), so the scene's streams
  *   don't move.
- * - Its graph's draft edited (or the rig's roles, which place its masks and modifiers) is attached
+ * - Its graph's draft edited (or the rig's roles, which place its masks and modifiers, or its limits
+ *   and sockets, which an IK modifier reads) is attached
  *   again at the moment it was at, carried over by names (`_dbg__CarryMoment.ts`), on the same body:
  *   tuning a duration while it walks, it walks on. A draft that doesn't compile, or that the attach
  *   refuses, leaves the last one running, and `getStaleReason` says why.
@@ -99,6 +100,8 @@ export type EditorSandboxDeps = {
   writeInput: (input: BodyInput, body: SandboxBody) => void;
   /** Puts the model where its body is (every frame); null: no body has it any more */
   placeBody: (place: BodyPlace | null) => void;
+  /** Right before each evaluation, the body moved: the IK targets held on the stage written */
+  beforeEvaluate?: () => void;
 };
 
 export type EditorSandbox = {
@@ -236,8 +239,8 @@ const getDraftProblem = (def: AnimGraphDef) => {
 };
 
 /** What a running graph was attached from: its definition (an AnimState alone runs one derived
- * from it) and the rig's roles as JSON */
-type RunningGraph = { def: AnimGraphDef; roles: string };
+ * from it) and the rig's roles, limits and sockets as JSON */
+type RunningGraph = { def: AnimGraphDef; rig: string };
 
 /** Creates the graph sandbox (see the file comment). */
 export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
@@ -287,8 +290,11 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
     return getSandboxBody(deps.getData(), modelId, setup.graph, characterId, restHeight);
   };
   const getGraphDef = () => deps.getData().animGraphs?.[getSetup()?.graph ?? ''] ?? null;
-  const getRolesKey = (modelId: string) =>
-    JSON.stringify(getModelRig(deps.getData(), modelId)?.roles ?? {});
+  /** What of the rig an attach reads (the IK modifiers' limits and tip sockets too), as JSON: an edit of it attaches the graph again */
+  const getRigKey = (modelId: string) => {
+    const rig = getModelRig(deps.getData(), modelId);
+    return JSON.stringify([rig?.roles ?? {}, rig?.limits ?? {}, rig?.sockets ?? {}]);
+  };
   const getFacts = (): FactValues | undefined => deps.getState().facts[getSetup()?.graph ?? ''];
 
   const writeFact = (name: string, value: FactValues[string]) => {
@@ -319,6 +325,7 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
       deps.placeBody(body.motion.place);
     }
     solo.beforeUpdate();
+    deps.beforeEvaluate?.();
     deps.getPreview()?.update(delta);
     solo.afterUpdate();
   };
@@ -360,10 +367,14 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
    * the body (a new one when there's none) */
   const createAttach = ({ graph, clipSets }: ResolvedSetup, modelId: string) => {
     const project = deps.getData();
+    const rig = getModelRig(project, modelId);
     const opts = {
       id: INSTANCE_ID,
       clipSets: Object.fromEntries(clipSets.map(({ name, set }) => [name, set])),
-      roles: getModelRig(project, modelId)?.roles,
+      roles: rig?.roles,
+      // A CHAIN_IK's joint limits and its tip's socket (p401)
+      limits: rig?.limits,
+      sockets: rig?.sockets,
       metadata: createClipMetadata((message) => conflicts.push(message)),
     };
     if (solo.isAlone()) {
@@ -392,7 +403,7 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
       deps.onStatusChange();
       return;
     }
-    running = { def: resolved.graph, roles: getRolesKey(modelId) };
+    running = { def: resolved.graph, rig: getRigKey(modelId) };
     staleProblem = swapProblem = null;
     syncWarnings = [];
     // The settle reads them, as a start's does
@@ -426,7 +437,7 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
       return;
     }
     staleProblem = getDraftProblem(resolved.graph);
-    const isSame = resolved.graph === running.def && getRolesKey(modelId) === running.roles;
+    const isSame = resolved.graph === running.def && getRigKey(modelId) === running.rig;
     if (staleProblem || isSame) {
       deps.onStatusChange();
       return;
@@ -506,7 +517,7 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
           // Again once they're loaded: the drafts may have changed meanwhile
           getAttach: () => {
             const resolved = resolve();
-            attached = { def: resolved.graph, roles: getRolesKey(modelId) };
+            attached = { def: resolved.graph, rig: getRigKey(modelId) };
             // A body of its own
             body = null;
             return createAttach(resolved, modelId);
@@ -565,7 +576,7 @@ export const createEditorSandbox = (deps: EditorSandboxDeps): EditorSandbox => {
     getStaleReason: () => {
       const modelId = deps.getModelId();
       if (!isRunning() || !running || !modelId) return null;
-      if (getGraphDef() === running.def && getRolesKey(modelId) === running.roles) return null;
+      if (getGraphDef() === running.def && getRigKey(modelId) === running.rig) return null;
       return staleProblem ?? 'its clips are loading';
     },
     getCarryNote: () => carryNote,

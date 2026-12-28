@@ -1,4 +1,4 @@
-// p383 Phase 5 (section 6)
+// p383 Phase 5 (section 6); p401 Phase 4 (the IK targets)
 /**
  * A running instance's graph at one moment, as the link takes it into the animation editor's
  * sandbox: the project's graph and clip sets it runs, the Facts its game set, how its body moves,
@@ -8,6 +8,11 @@
  * held: no rows run and no character fills the Facts, so the pose is the instance's, its feet where
  * they were locked (a switch's inertialization and the floor under the feet aside, which it's
  * without), until the graph plays on from there on the sandbox's own body.
+ *
+ * Its IK targets come as they were read: a world place where it was against the
+ * visual, as the locks are; an entity's or another instance's bone (neither is in the editor's
+ * world) as a world place where it was last read, without its rotation; a bone of its own as it
+ * is.
  */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 import { type AnimationData, PRESENTATION } from '../../AnimationTypes';
@@ -16,8 +21,12 @@ import {
   ANIM_VALUE_KIND,
   DRIFT,
   LAYER_VALUE,
+  TARGET,
+  TARGET_FLOATS,
+  TARGET_SOURCE,
   TRAVEL,
 } from '../../graph/AnimGraphSeam';
+import { countLateTargets } from '../../graph/AnimTargetApi';
 import type { CompiledAnimGraph } from '../../graph/AnimGraphCompile';
 import { LOCK } from '../../graph/FootModifiers';
 import { formatStateName } from '../_dbg__AnimationSectionView';
@@ -50,6 +59,9 @@ export type InstanceMoment = {
   /** Per pose modifier a `FOOT_LOCK`'s state, its locks against where the visual is mounted; null
    * for the others */
   locks: (Float64Array | null)[];
+  /** The IK targets' slots, each a world place against where the visual is mounted, a bone of its
+   * own, or unset */
+  targets: Float64Array;
 };
 
 /** An instance's graph as the sandbox can run it. */
@@ -89,9 +101,49 @@ const moveLocks = (state: Float64Array, matrix: Matrix4) => {
   return moved;
 };
 
+const turn = new Quaternion();
+const scale = new Vector3();
+/** The targets' world places (`WORLD` slots: their positions, rotations and last reads) taken
+ * through a matrix, in a copy */
+const moveTargets = (targets: Float64Array, matrix: Matrix4) => {
+  const moved = targets.slice();
+  matrix.decompose(point, turn, scale);
+  for (let o = 0; o < moved.length; o += TARGET_FLOATS) {
+    if (moved[o + TARGET.SOURCE] !== TARGET_SOURCE.WORLD) continue;
+    point.fromArray(moved, o + TARGET.X).applyMatrix4(matrix);
+    point.toArray(moved, o + TARGET.X);
+    point.toArray(moved, o + TARGET.READ_X);
+    const q = new Quaternion().fromArray(moved, o + TARGET.QX).premultiply(turn);
+    q.toArray(moved, o + TARGET.QX);
+  }
+  return moved;
+};
+
+/** The targets as the editor's world can hold them: an entity's or another instance's bone as a
+ * world place where it was last read (unset when never read), the rest as they are */
+const readWorldTargets = (targets: Float64Array) => {
+  const read = targets.slice();
+  for (let o = 0; o < read.length; o += TARGET_FLOATS) {
+    const source = read[o + TARGET.SOURCE];
+    const isOther =
+      source === TARGET_SOURCE.ENTITY ||
+      (source === TARGET_SOURCE.BONE && read[o + TARGET.ENTITY] >= 0);
+    if (!isOther) continue;
+    if (Number.isNaN(read[o + TARGET.READ_X])) {
+      read[o + TARGET.SOURCE] = TARGET_SOURCE.NONE;
+      continue;
+    }
+    read.copyWithin(o + TARGET.X, o + TARGET.READ_X, o + TARGET.READ_X + 3);
+    read.set([0, 0, 0, 1], o + TARGET.QX);
+    read[o + TARGET.HAS_ROTATION] = read[o + TARGET.HAS_OFFSET] = 0;
+    read[o + TARGET.SOURCE] = TARGET_SOURCE.WORLD;
+  }
+  return read;
+};
+
 const copyMoment = (
   data: AnimationData,
-  { graph, values, layers, drift, travel, modifiers }: NonNullable<AnimationData['graph']>
+  { graph, values, layers, drift, travel, modifiers, targets }: NonNullable<AnimationData['graph']>
 ) => ({
   graph,
   values: values.slice(),
@@ -116,6 +168,9 @@ const copyMoment = (
     if (!state || modifier.type !== ANIM_MODIFIER.FOOT_LOCK) return null;
     return moveLocks(state, getVisualFrame(data).invert());
   }),
+  targets: targets.length
+    ? moveTargets(readWorldTargets(targets), getVisualFrame(data).invert())
+    : targets.slice(),
 });
 
 /** Where a definition is in the project's data: a copy made in code (`{ ...graph }`) isn't it,
@@ -269,6 +324,8 @@ export const holdInstanceMoment = (
     const locks = moment.locks[m];
     if (locks) state?.set(moveLocks(locks, getVisualFrame(data)));
   });
+  instance.targets.set(moveTargets(moment.targets, getVisualFrame(data)));
+  instance.lateTargets = countLateTargets(instance);
   instance.drift[DRIFT.YAW] = moment.driftYaw;
   // The evaluation writes it into the visual only as it changes
   if (data.presentation) {

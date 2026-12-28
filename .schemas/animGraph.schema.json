@@ -32,14 +32,17 @@
     "modifiers": {
       "$ref": "#/definitions/__schema102"
     },
+    "targets": {
+      "$ref": "#/definitions/__schema171"
+    },
     "drift": {
-      "$ref": "#/definitions/__schema139"
+      "$ref": "#/definitions/__schema174"
     },
     "__layout": {
-      "$ref": "#/definitions/__schema145"
+      "$ref": "#/definitions/__schema180"
     },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema149"
+      "$ref": "#/definitions/__schema184"
     }
   },
   "required": [
@@ -1526,7 +1529,7 @@
       "minimum": 0
     },
     "__schema102": {
-      "description": "The pose modifiers, in the order they run on the layers' pose (bones by role).",
+      "description": "The pose modifiers, in the order they run on the layers' pose (bones by role; the IK modifiers' by role or bone name).",
       "allOf": [
         {
           "$ref": "#/definitions/__schema103"
@@ -1551,6 +1554,12 @@
           },
           {
             "$ref": "#/definitions/__schema133"
+          },
+          {
+            "$ref": "#/definitions/__schema139"
+          },
+          {
+            "$ref": "#/definitions/__schema155"
           }
         ],
         "description": "A pose modifier, run on the layers' pose before the bones are written."
@@ -1877,21 +1886,367 @@
       "maximum": 180
     },
     "__schema139": {
-      "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema140"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema106"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema141"
+        },
+        "root": {
+          "$ref": "#/definitions/__schema142"
+        },
+        "mid": {
+          "$ref": "#/definitions/__schema143"
+        },
+        "end": {
+          "$ref": "#/definitions/__schema144"
+        },
+        "target": {
+          "$ref": "#/definitions/__schema145"
+        },
+        "pole": {
+          "$ref": "#/definitions/__schema146"
+        },
+        "matchRotation": {
+          "$ref": "#/definitions/__schema151"
+        },
+        "softReach": {
+          "$ref": "#/definitions/__schema153"
+        }
+      },
+      "required": [
+        "type",
+        "root",
+        "mid",
+        "end",
+        "target"
+      ],
+      "additionalProperties": false,
+      "description": "TWO_BONE_IK: a limb of three bones (root, mid, end: roles or bone names) bent analytically so its end reaches a target, its middle joint toward the pole, its end matching the target's rotation or keeping its own."
+    },
+    "__schema140": {
+      "type": "string",
+      "const": "TWO_BONE_IK"
+    },
+    "__schema141": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose applied weight it's scaled by (default the base): a hands layer's, so it eases with it."
+    },
+    "__schema142": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The limb's top bone (an upper leg, an upper arm): a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
+    },
+    "__schema143": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Its middle bone (a lower leg, a forearm), below root: a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
+    },
+    "__schema144": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Its end (a foot, a hand), below mid: a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
+    },
+    "__schema145": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The target it reaches: one of the graph's targets."
+    },
+    "__schema146": {
+      "description": "The side the middle joint (a knee, an elbow) points to: { direction } or { target } (default: where it points now).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema140"
+          "$ref": "#/definitions/__schema147"
         }
       ]
     },
-    "__schema140": {
+    "__schema147": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "direction": {
+              "type": "array",
+              "items": [
+                {
+                  "$ref": "#/definitions/__schema148"
+                },
+                {
+                  "$ref": "#/definitions/__schema149"
+                },
+                {
+                  "$ref": "#/definitions/__schema150"
+                }
+              ],
+              "description": "A direction in the visual's frame (+z forward, +y up, +x left).",
+              "minItems": 3,
+              "maxItems": 3,
+              "additionalItems": false
+            }
+          },
+          "required": [
+            "direction"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A target's name (one of the graph's targets): its position."
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema148": {
+      "type": "number"
+    },
+    "__schema149": {
+      "type": "number"
+    },
+    "__schema150": {
+      "type": "number"
+    },
+    "__schema151": {
+      "description": "Whether the end takes the target's rotation (a TRANSFORM target's; default false: it keeps its own).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema152"
+        }
+      ]
+    },
+    "__schema152": {
+      "type": "boolean"
+    },
+    "__schema153": {
+      "description": "The share of the limb's length over which the reach eases toward full extension, 0 to under 1 (default 0: exact).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema154"
+        }
+      ]
+    },
+    "__schema154": {
+      "type": "number",
+      "minimum": 0,
+      "exclusiveMaximum": 1
+    },
+    "__schema155": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema156"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema106"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema141"
+        },
+        "from": {
+          "$ref": "#/definitions/__schema157"
+        },
+        "to": {
+          "$ref": "#/definitions/__schema158"
+        },
+        "solver": {
+          "$ref": "#/definitions/__schema159"
+        },
+        "target": {
+          "$ref": "#/definitions/__schema145"
+        },
+        "tip": {
+          "$ref": "#/definitions/__schema160"
+        },
+        "iterations": {
+          "$ref": "#/definitions/__schema165"
+        },
+        "tolerance": {
+          "$ref": "#/definitions/__schema167"
+        },
+        "maxStep": {
+          "$ref": "#/definitions/__schema169"
+        }
+      },
+      "required": [
+        "type",
+        "from",
+        "to",
+        "solver",
+        "target"
+      ],
+      "additionalProperties": false,
+      "description": "CHAIN_IK: a line of bones (from down to to: roles or bone names) turned by FABRIK or CCD so its tip reaches a target, each joint within the rig's limits."
+    },
+    "__schema156": {
+      "type": "string",
+      "const": "CHAIN_IK"
+    },
+    "__schema157": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The chain's top bone (it turns; its parent doesn't): a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
+    },
+    "__schema158": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The chain's end, from or below it: a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
+    },
+    "__schema159": {
+      "type": "string",
+      "enum": [
+        "FABRIK",
+        "CCD"
+      ],
+      "description": "FABRIK for free chains (a tentacle, a tail), CCD for hinged ones (a robot arm)."
+    },
+    "__schema160": {
+      "description": "The tip that reaches the target: a point in the end bone's frame, [x, y, z], or the name of a rig socket on it (default the end's origin).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema161"
+        }
+      ]
+    },
+    "__schema161": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": [
+            {
+              "$ref": "#/definitions/__schema162"
+            },
+            {
+              "$ref": "#/definitions/__schema163"
+            },
+            {
+              "$ref": "#/definitions/__schema164"
+            }
+          ],
+          "description": "A point in the end bone's own frame.",
+          "minItems": 3,
+          "maxItems": 3,
+          "additionalItems": false
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "description": "A socket of the rig (its *.rig.json's sockets) on the end bone."
+        }
+      ]
+    },
+    "__schema162": {
+      "type": "number"
+    },
+    "__schema163": {
+      "type": "number"
+    },
+    "__schema164": {
+      "type": "number"
+    },
+    "__schema165": {
+      "description": "The most iterations a frame, 1-100 (default 10).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema166"
+        }
+      ]
+    },
+    "__schema166": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "__schema167": {
+      "description": "Done when the tip is this near the target, metres (default 0.001).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema168"
+        }
+      ]
+    },
+    "__schema168": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema169": {
+      "description": "The largest turn a joint takes in one step, degrees (default 0: any): CCD's damping.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema170"
+        }
+      ]
+    },
+    "__schema170": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 180
+    },
+    "__schema171": {
+      "description": "The IK targets by name, which the game sets and the IK modifiers reach for.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema172"
+        }
+      ]
+    },
+    "__schema172": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/definitions/__schema173"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false,
+        "description": "An IK target: the game sets it on an instance (setAnimationTarget)."
+      }
+    },
+    "__schema173": {
+      "type": "string",
+      "enum": [
+        "POINT",
+        "TRANSFORM"
+      ],
+      "description": "POINT: a position; TRANSFORM: a position and a rotation (matchRotation reads it)."
+    },
+    "__schema174": {
+      "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema175"
+        }
+      ]
+    },
+    "__schema175": {
       "type": "object",
       "properties": {
         "yawRate": {
           "description": "Degrees a second a BODY AnimState's drift eases back at (default 180).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema141"
+              "$ref": "#/definitions/__schema176"
             }
           ]
         },
@@ -1899,7 +2254,7 @@
           "description": "The most a HOLD AnimState lets the visual lag the body, degrees (default 120).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema142"
+              "$ref": "#/definitions/__schema177"
             }
           ]
         },
@@ -1907,7 +2262,7 @@
           "description": "The seconds the visual's height takes to go half the way to its target (a step's edge, a switch between BODY and GROUND; default 0.05).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema143"
+              "$ref": "#/definitions/__schema178"
             }
           ]
         },
@@ -1915,39 +2270,39 @@
           "description": "How far the floor may be under the capsule's bottom, metres, for a GROUND AnimState to stand the visual on it (default 0.8: a hop, not a fall).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema144"
+              "$ref": "#/definitions/__schema179"
             }
           ]
         }
       },
       "additionalProperties": false
     },
-    "__schema141": {
+    "__schema176": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema142": {
+    "__schema177": {
       "type": "number",
       "minimum": 0,
       "maximum": 180
     },
-    "__schema143": {
+    "__schema178": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema144": {
+    "__schema179": {
       "type": "number",
       "minimum": 0
     },
-    "__schema145": {
+    "__schema180": {
       "description": "The animation editor's machine view: each layer's AnimStates' places by layer name (editor-only, left out of a production build).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema146"
+          "$ref": "#/definitions/__schema181"
         }
       ]
     },
-    "__schema146": {
+    "__schema181": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -1955,18 +2310,18 @@
       "additionalProperties": {
         "type": "object",
         "propertyNames": {
-          "$ref": "#/definitions/__schema147"
+          "$ref": "#/definitions/__schema182"
         },
         "additionalProperties": {
-          "$ref": "#/definitions/__schema148"
+          "$ref": "#/definitions/__schema183"
         },
         "description": "An AnimState's place by its name ('*' the any-state node): [x, y], px."
       }
     },
-    "__schema147": {
+    "__schema182": {
       "type": "string"
     },
-    "__schema148": {
+    "__schema183": {
       "type": "array",
       "items": [
         {
@@ -1980,7 +2335,7 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema149": {
+    "__schema184": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

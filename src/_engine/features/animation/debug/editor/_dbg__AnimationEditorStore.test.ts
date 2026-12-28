@@ -37,7 +37,14 @@ const DEFAULTS = {
   clips: {},
   drafts: {},
   assetDrafts: { rigs: {}, clipSets: {}, animGraphs: {} },
-  sandbox: { isOn: false, speed: 1, models: {}, body: createBodyControls(), facts: {} },
+  sandbox: {
+    isOn: false,
+    speed: 1,
+    models: {},
+    body: createBodyControls(),
+    facts: {},
+    targets: {},
+  },
   selector: {},
   drawer: { scrollPos: {} },
 };
@@ -113,6 +120,15 @@ test('what is written is read back', () => {
         isCrouching: true,
       },
       facts: { locomotion: { stance: 'PISTOL', aimYaw: 0.5 } },
+      targets: {
+        armReach: {
+          reach: {
+            isOn: true,
+            position: { x: 0.4, y: 1.2, z: 0.6 },
+            rotation: { x: 0, y: 90, z: 0 },
+          },
+        },
+      },
     },
     selector: { isOpen: false, filterText: 'he', scrollTop: 10, height: 200 },
     drawer: { isOpen: true, currentTabId: 'animEditorStage', scrollPos: { a: 5 }, width: 500 },
@@ -147,6 +163,12 @@ test('values of another type are left out, the others kept', () => {
       },
       horse: 'fast',
     },
+    sandbox: {
+      targets: {
+        arm: { reach: { position: 'here' }, grip: { isOn: 1, position: { x: 1, y: 2, z: 3 } } },
+        empty: { reach: 3 },
+      },
+    },
     selector: { isOpen: 'no', height: 120 },
     drawer: { isOpen: true, scrollPos: { a: 'x', b: 2 } },
   });
@@ -164,6 +186,14 @@ test('values of another type are left out, the others kept', () => {
           speed: 2,
           // What's missing or wrong of a crossfade is the default's
           crossfade: { ...createSavedCrossfade(), start: 0.5 },
+        },
+      },
+    },
+    sandbox: {
+      ...DEFAULTS.sandbox,
+      targets: {
+        arm: {
+          grip: { isOn: false, position: { x: 1, y: 2, z: 3 }, rotation: { x: 0, y: 0, z: 0 } },
         },
       },
     },

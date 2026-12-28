@@ -80,6 +80,7 @@ import {
 } from './_dbg__AnimationEditorGraphDataTab';
 import { createEditorMasks } from './_dbg__EditorMasks';
 import type { SandboxInstance } from './_dbg__AnimationEditorGraphState';
+import { createEditorIk, type EditorIk } from './_dbg__AnimationEditorIk';
 import {
   closeEditorGraphTable,
   registerEditorGraphTable,
@@ -169,6 +170,7 @@ let ui: {
   rootMotion: EditorRootMotion;
   metadata: EditorMetadata;
   edits: MetadataEdits;
+  ik: EditorIk;
 } | null = null;
 /** The clip preview's clock */
 const transport = createTransport();
@@ -226,6 +228,7 @@ const sandbox = createEditorSandbox({
     if (place) holdTurntable();
     ui?.rootMotion.placeBody(place);
   },
+  beforeEvaluate: () => ui?.ik.writeTargets(),
 });
 
 // p383 Phase 5 (section 4), p387 Phase 3 (section 4)
@@ -256,6 +259,24 @@ const getGraphInstance = (): SandboxInstance | null => {
   return preview && data?.graph && entityId !== undefined
     ? { world: preview.world, entityId, data }
     : null;
+};
+
+// p401 Phase 4
+/** The IK's controls for the Graph tab, through the UI (made at the first enter, after the tabs'
+ * context) */
+const ikControls: Pick<
+  EditorIk,
+  'getTarget' | 'setOn' | 'setTarget' | 'putAtEnd' | 'modifierDraw'
+> = {
+  getTarget: (name) => ui?.ik.getTarget(name),
+  setOn: (name, isOn) => ui?.ik.setOn(name, isOn),
+  setTarget: (name, changes, last) => ui?.ik.setTarget(name, changes, last),
+  putAtEnd: (name) => ui?.ik.putAtEnd(name),
+  modifierDraw: {
+    canDraw: () => ui?.ik.modifierDraw.canDraw() ?? false,
+    isDrawn: (m) => ui?.ik.modifierDraw.isDrawn(m) ?? false,
+    setDrawn: (m, isDrawn) => ui?.ik.modifierDraw.setDrawn(m, isDrawn),
+  },
 };
 
 /** The keys that move the graph's body while it runs */
@@ -576,9 +597,6 @@ const takeThumbnailAsync = async (current: AnimationPreview, { importId, restBox
   }
 };
 
-/** The roles the skeleton was last given, as JSON: an edit of them attaches a graph again */
-let shownRoles = '';
-
 /** Gives the stage's skeleton the shown model, the bone kept when it has one of that name */
 const showSkeleton = () => {
   const data = preview?.getInstance();
@@ -586,7 +604,6 @@ const showSkeleton = () => {
   if (!ui) return;
   const { skeleton } = ui;
   const rig = model && getModelRig(getData(), model.id);
-  shownRoles = JSON.stringify(rig?.roles ?? {});
   skeleton.setModel(data && model ? { data, rig, isSkeletonOnly: isSkeletonOnly(model) } : null);
   skeleton.setSelected(skeleton.getBones().findIndex(({ name }) => name === state.bone));
   skeleton.setMaskWeights(masks.getWeights());
@@ -594,13 +611,13 @@ const showSkeleton = () => {
 
 // p387 Phase 2 (section 2), Phase 3 (section 5), N4
 /** The model's rig was edited: its roles and sockets drawn again, the item at its socket as it is
- * now, and a running graph attached again when the roles changed (they place its masks and
- * modifiers), at the moment it was at */
+ * now, and a running graph attached again when what its attach reads changed (the roles place its
+ * masks and modifiers; an IK modifier reads the limits and a tip's socket: the sandbox compares
+ * them), at the moment it was at */
 const onRigChange = () => {
-  const before = shownRoles;
   showSkeleton();
   void showSocketItemAsync();
-  if (shownRoles !== before && sandbox.isActive()) sandbox.refreshGraph();
+  if (sandbox.isActive()) sandbox.refreshGraph();
 };
 
 /** Why the Transition table window's graph isn't the one the sandbox runs (one runs) */
@@ -853,6 +870,8 @@ const getDrawerTabs = () =>
           isRunning: sandbox.isRunning,
         },
         masks: { ...masks.graphTab, canDraw: canDrawSkeleton },
+        targets: { ik: ikControls, isRunning: sandbox.isRunning },
+        modifierDraw: ikControls.modifierDraw,
         solo: {
           solo: sandbox.solo,
           pick: (key) => {
@@ -989,7 +1008,19 @@ const createUI = () => {
     getTitle: () => (state.modelId ? getModelName(state.modelId) : 'No model selected'),
     getTabs: getDrawerTabs,
   });
-  return { selector, drawer, bar, skeleton, rootMotion, metadata, edits };
+  const ik = createEditorIk({
+    group: stage.overlay,
+    canvas: getCanvasElem(),
+    getCamera: () => getViewCam()?.camera ?? null,
+    getInstance: getGraphInstance,
+    getGraphId: () => sandbox.getSetup()?.graph ?? null,
+    getTargets: () => state.sandbox.targets,
+    onChange: (last) => {
+      if (last) persist();
+      ui?.drawer.refresh();
+    },
+  });
+  return { selector, drawer, bar, skeleton, rootMotion, metadata, edits, ik };
 };
 
 /** The preview of this visit, null outside the view (the checks'). */
@@ -1165,6 +1196,7 @@ const onEnter = () => {
   window.addEventListener('keyup', bodyKeys.release);
   window.addEventListener('blur', bodyKeys.clear);
   ui.skeleton.setActive(true);
+  ui.ik.setActive(true);
   startPreview();
 };
 
@@ -1181,6 +1213,7 @@ const onExit = () => {
   preview = null;
   showSkeleton();
   ui?.skeleton.setActive(false);
+  ui?.ik.setActive(false);
   // The stage as it was, for the next visit and the thumbnails
   ui?.rootMotion.setClip(null, null);
   ui?.rootMotion.follow();
@@ -1305,6 +1338,7 @@ export const _registerAnimationEditorView = () => {
         sandbox.update(transport.isPlaying() ? step * transport.getSettings().speed : 0);
       } else preview?.update(step);
       ui?.skeleton.update();
+      ui?.ik.update();
       ui?.bar.update();
     },
     toggleDrawer: () => ui?.drawer.toggle(),

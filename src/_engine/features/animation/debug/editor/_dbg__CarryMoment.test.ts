@@ -8,7 +8,10 @@ import {
   loadAnimGraphRuntimeAsync,
   setAnimationFact,
 } from '../../graph/AnimGraphApi';
-import { LAYER_VALUE } from '../../graph/AnimGraphSeam';
+import { Group } from 'three/webgpu';
+import { ComponentType } from '../../../../kernel/ecs/ECSCoreComponents';
+import { LAYER_VALUE, TARGET, TARGET_FLOATS, TARGET_SOURCE } from '../../graph/AnimGraphSeam';
+import { getAnimationTarget, setAnimationTarget } from '../../graph/AnimTargetApi';
 import {
   createGraphTestInstance,
   GRAPH_TEST_CLIPS,
@@ -237,4 +240,29 @@ test("a Phrase's part by its slot: a start added before it, the playing one kept
   await reattachAsync(phrase([{ slot: 'lean', when: 'false' }, { slot: 'jump' }]));
   expect(getAnimStatePart(entityId, 'base')).toBe('start:jump');
   expect(readLayer('base').slice(-1)).toEqual([playing]);
+});
+
+test('the IK targets by name: a target added before keeps nothing, the others where they were set', async () => {
+  const targeted = { ...GRAPH, targets: { reach: { type: 'POINT' }, hand: { type: 'POINT' } } };
+  await startAsync(targeted as AnimGraphDef);
+  const other = world.createEntity();
+  world.addComponent(other, ComponentType.OBJECT3D, { value: new Group(), _lastVersion: 0 });
+  setAnimationTarget(entityId, 'reach', { position: { x: 1, y: 2, z: 3 } });
+  setAnimationTarget(entityId, 'hand', { entity: other });
+  const edited = {
+    ...targeted,
+    targets: { aim: { type: 'POINT' }, hand: { type: 'POINT' }, reach: { type: 'POINT' } },
+  };
+  await reattachAsync(edited as AnimGraphDef);
+  const at = { x: 0, y: 0, z: 0 };
+  expect(getAnimationTarget(entityId, 'aim', at)).toBe(false);
+  expect(getAnimationTarget(entityId, 'reach', at)).toBe(true);
+  expect(at).toEqual({ x: 1, y: 2, z: 3 });
+  const { graph } = data;
+  const hand = graph!.graph.targetIndex.get('hand')! * TARGET_FLOATS;
+  expect(graph!.targets[hand + TARGET.SOURCE]).toBe(TARGET_SOURCE.ENTITY);
+  expect(graph!.targets[hand + TARGET.ENTITY]).toBe(other);
+  // An entity's: posed after the others
+  expect(graph!.lateTargets).toBe(1);
+  world.deleteEntity(other);
 });

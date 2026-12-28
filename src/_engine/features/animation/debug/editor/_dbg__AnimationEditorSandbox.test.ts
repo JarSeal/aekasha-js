@@ -181,7 +181,14 @@ const createSandbox = () =>
 beforeEach(() => {
   setAnimationRuntime(graphTestRuntime);
   ({ id: entityId, instance: data } = createGraphTestInstance(world));
-  state = { isOn: true, speed: 1, models: {}, body: createBodyControls(), facts: {} };
+  state = {
+    isOn: true,
+    speed: 1,
+    models: {},
+    body: createBodyControls(),
+    facts: {},
+    targets: {},
+  };
   input = {};
   place = null;
   drafts = {};

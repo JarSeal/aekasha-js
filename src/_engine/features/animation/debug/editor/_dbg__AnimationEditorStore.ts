@@ -36,6 +36,7 @@ import { type ClipDrafts, parseClipDrafts } from './_dbg__ClipDraft';
 import { type AssetDrafts, parseAssetDrafts } from './_dbg__AssetDraft';
 import { parseFactValues } from './_dbg__SandboxFacts';
 import { parseSetups, type SandboxState } from './_dbg__SandboxData';
+import { parseSandboxTargets } from './_dbg__SandboxTargets';
 import { parseBodyControls } from './_dbg__BodyControls';
 
 export const ANIMATION_EDITOR_LS_KEY = 'AEK_debugAnimEditor';
@@ -124,7 +125,7 @@ export type AnimationEditorState = {
   /** The rigs', clip sets' and graphs' edits not yet saved: each a document draft, by type and id */
   assetDrafts: AssetDrafts;
   /** The graph sandbox: whether it runs, its speed, each model's graph and clip sets, what moves
-   * its character, and the Facts set by graph */
+   * its character, and the Facts set and the IK targets held by graph */
   sandbox: SandboxState;
   selector: Partial<EditorSelectorState>;
   drawer: Partial<EditorDrawerState>;
@@ -304,6 +305,7 @@ export const readAnimationEditorState = (): AnimationEditorState => {
       models: parseSetups(sandbox.models),
       body: parseBodyControls(sandbox.body),
       facts: parseFactValues(sandbox.facts),
+      targets: parseSandboxTargets(sandbox.targets),
     },
     selector: parseEditorSelectorState(saved.selector),
     drawer: parseEditorDrawerState(saved.drawer),
