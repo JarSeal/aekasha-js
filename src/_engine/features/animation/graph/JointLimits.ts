@@ -375,3 +375,29 @@ export const createRigJointLimits = (
   });
   return records;
 };
+
+/** A missing role map's or limits' key in the cache */
+const NONE = {};
+/** The records by rig, role map and limits (each object's identity: the scene's data's) */
+const recordsCache = new WeakMap<JointLimitRig, WeakMap<object, WeakMap<object, Float64Array>>>();
+
+// p401 Phase 3
+/**
+ * {@link createRigJointLimits} with the humanoid defaults, made once per rig, role map and limits
+ * (by their identity: the scene's data gives the same objects on every visit) and shared by every
+ * instance on them: the solvers only read them.
+ * @internal
+ */
+export const getRigJointLimits = (
+  rig: JointLimitRig,
+  roles: BoneRoleMap | undefined,
+  limits: Readonly<Record<string, Readonly<RigJointLimitDef>>> | undefined
+) => {
+  let byRoles = recordsCache.get(rig);
+  if (!byRoles) recordsCache.set(rig, (byRoles = new WeakMap()));
+  let byLimits = byRoles.get(roles ?? NONE);
+  if (!byLimits) byRoles.set(roles ?? NONE, (byLimits = new WeakMap()));
+  let records = byLimits.get(limits ?? NONE);
+  if (!records) byLimits.set(limits ?? NONE, (records = createRigJointLimits(rig, roles, limits)));
+  return records;
+};

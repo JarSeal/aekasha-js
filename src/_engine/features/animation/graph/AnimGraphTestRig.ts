@@ -1,7 +1,8 @@
 // The generated character the graph's runtime tests share (`AnimGraphRuntime.test.ts`,
 // `ClipSets.test.ts`; p384 Phases 2-3): its rig and clips, an instance of it in a world, and the
 // clip lookup the tests set as the animation runtime's; and a small humanoid with legs and a spine
-// for the pose modifiers' (`PoseModifiers.test.ts`, p385 L12). Imported by tests only.
+// for the pose modifiers' (`PoseModifiers.test.ts`, p385 L12), and a chain of five bones for the
+// IK modifiers' (p401). Imported by tests only.
 import * as THREE from 'three/webgpu';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
@@ -299,15 +300,51 @@ export const GRAPH_TEST_HUMANOID: TransferableAnimation = {
   warnings: [],
 };
 
+// p401 Phase 3
+/**
+ * The test chain's bones' indices, by name.
+ * @internal
+ */
+export const CHAIN = { base: 0, link1: 1, link2: 2, link3: 3, link4: 4 } as const;
+
+/**
+ * A chain (import `chain`, no roles): base at the root's origin, then link1 to link4, each 0.25 m
+ * up (+y) from the one before, straight at rest (link4's origin 1 m up). Its clip `still` holds
+ * the rest pose.
+ * @internal
+ */
+export const GRAPH_TEST_CHAIN: TransferableAnimation = {
+  rig: {
+    names: Object.keys(CHAIN),
+    nodeIndices: Int32Array.from(Object.values(CHAIN), (bone) => bone + 1),
+    parents: Int16Array.of(-1, 0, 1, 2, 3),
+    restTRS: Float32Array.of(
+      ...[0, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 0.25, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 0.25, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 0.25, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 0.25, 0, 0, 0, 0, 1, 1, 1, 1]
+    ),
+    morphOffsets: new Uint16Array(6),
+    restWeights: new Float32Array(0),
+  },
+  skins: [],
+  primitiveNodes: new Int16Array(0),
+  primitiveAnchors: new Int16Array(0),
+  clips: [{ name: 'still', buffer: writeClipBuffer([holding(CHAIN.base, 0)]) }],
+  warnings: [],
+};
+
 /** The test animations by import */
 const TEST_IMPORTS: Record<string, TransferableAnimation> = {
   character: GRAPH_TEST_CHARACTER,
   humanoid: GRAPH_TEST_HUMANOID,
+  chain: GRAPH_TEST_CHAIN,
 };
 
 /**
- * The animation runtime with the test character's clips as the import `character`'s and the test
- * humanoid's as `humanoid`'s.
+ * The animation runtime with the test character's clips as the import `character`'s, the test
+ * humanoid's as `humanoid`'s and the test chain's as `chain`'s.
  * @internal
  */
 export const graphTestRuntime: AnimationRuntime = {
@@ -320,7 +357,8 @@ export const graphTestRuntime: AnimationRuntime = {
 };
 
 /**
- * An instance of the test character (import `character`, or `importId`'s: `humanoid`) in `world`,
+ * An instance of the test character (import `character`, or `importId`'s: `humanoid`, `chain`) in
+ * `world`,
  * tracked by its animation system: on a new entity, or on `entityId`, its object the root (an
  * import's group).
  * @internal
@@ -328,7 +366,7 @@ export const graphTestRuntime: AnimationRuntime = {
 export const createGraphTestInstance = (
   world: ECSWorld,
   entityId?: number,
-  importId: 'character' | 'humanoid' = 'character'
+  importId: 'character' | 'humanoid' | 'chain' = 'character'
 ) => {
   const id = entityId ?? world.createEntity();
   const existing =

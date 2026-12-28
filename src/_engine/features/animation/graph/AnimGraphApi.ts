@@ -9,6 +9,8 @@ import {
   type AnimationClipRef,
   type AnimationData,
   type AnimationMount,
+  type RigJointLimitDef,
+  type RigSocketDef,
 } from '../AnimationTypes';
 import type { CharacterObject } from '../../character/CharacterTypes';
 import {
@@ -20,7 +22,13 @@ import {
   setAnimGraphRuntime,
   type AnimGraphRuntime,
 } from './AnimGraphSeam';
-import { findSceneAnimGraph, findSceneClipSet, findSceneRigRoles } from './AnimGraphSceneData';
+import {
+  findSceneAnimGraph,
+  findSceneClipSet,
+  findSceneRigLimits,
+  findSceneRigRoles,
+  findSceneRigSockets,
+} from './AnimGraphSceneData';
 import type {
   AnimClipMotionDef,
   AnimGraphDef,
@@ -165,6 +173,13 @@ export type SetAnimationGraphOptions = {
   /** The rig's bone name per role, for the Bone masks' roles (default: the `roles` of the
    * instance's import's `*.rig.json` in the scene's data). */
   roles?: BoneRoleMap;
+  /** The rig's joint limits by role or bone name, over the humanoid defaults, which a `CHAIN_IK`
+   * holds its joints within (default: the `limits` of the instance's import's `*.rig.json` in the
+   * scene's data). */
+  limits?: Readonly<Record<string, Readonly<RigJointLimitDef>>>;
+  /** The rig's named sockets, for a `CHAIN_IK`'s `tip` by name (default: the `sockets` of the
+   * instance's import's `*.rig.json` in the scene's data). */
+  sockets?: Readonly<Record<string, RigSocketDef>>;
   /** A character whose controller's state fills the graph's Facts each frame, those it declares
    * under the character source's names (with their types): `speed` and `speedRatio`,
    * `moveAngle`, `intentAngle` and `intentAmount`, `velocityForward` and `velocityLeft`,
@@ -304,6 +319,8 @@ export const attachAnimationGraphAsync = async (
     return false;
   }
   const roles = opts.roles ?? findSceneRigRoles(data.importId);
+  const limits = opts.limits ?? findSceneRigLimits(data.importId);
+  const sockets = opts.sockets ?? findSceneRigSockets(data.importId);
   const runtime = await loadAnimGraphRuntimeAsync();
   if (latestCalls.get(data) !== call) return false;
   if (world.getComponent(entityId, ComponentType.ANIMATION) !== data) return false;
@@ -312,6 +329,8 @@ export const attachAnimationGraphAsync = async (
     entityId,
     clipSets: resolved.clipSets,
     roles,
+    limits,
+    sockets,
     characterRoot,
   });
   if (problem) {

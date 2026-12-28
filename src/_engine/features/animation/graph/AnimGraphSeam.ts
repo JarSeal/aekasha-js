@@ -8,6 +8,8 @@ import type {
   AnimationData,
   AnimationMount,
   ClipPlayback,
+  RigJointLimitDef,
+  RigSocketDef,
 } from '../AnimationTypes';
 import type { BoneList } from '../ClipBinding';
 import type { ResolvedAnimationLod } from '../AnimationLod';
@@ -257,6 +259,47 @@ export const MODIFIER_VALUE = {
  */
 export const MODIFIER_VALUE_COUNT = 8;
 
+// p401 D3
+/**
+ * Where an IK target's place comes from (`TARGET.SOURCE`): unset, a world transform, an entity's
+ * Object3D, or a bone of an animated instance (this one or another).
+ * @internal
+ */
+export const TARGET_SOURCE = { NONE: 0, WORLD: 1, ENTITY: 2, BONE: 3 } as const;
+
+/**
+ * An IK target's slots in `AnimGraphInstance.targets` (`TARGET_FLOATS` a target, in the graph's
+ * `targets` order): its `TARGET_SOURCE`; an entity target's entity, a bone target's instance (-1
+ * this one) and bone; whether a world target gave a rotation (1); a world target's position and
+ * rotation; where the target was last read, in the world (`getAnimationTarget`'s; NaN before);
+ * whether it has an offset (1) and the offset (16 floats, column-major: a socket's × the call's).
+ * @internal
+ */
+export const TARGET = {
+  SOURCE: 0,
+  ENTITY: 1,
+  BONE: 2,
+  HAS_ROTATION: 3,
+  X: 4,
+  Y: 5,
+  Z: 6,
+  QX: 7,
+  QY: 8,
+  QZ: 9,
+  QW: 10,
+  READ_X: 11,
+  READ_Y: 12,
+  READ_Z: 13,
+  HAS_OFFSET: 14,
+  OFFSET: 15,
+} as const;
+
+/**
+ * How many slots each target has in `AnimGraphInstance.targets`.
+ * @internal
+ */
+export const TARGET_FLOATS = 31;
+
 /**
  * A pose modifier on an instance: its bones by role, the bones whose mesh transforms it reads,
  * and what it did last.
@@ -277,6 +320,13 @@ export type AnimModifierInstance = {
   /** What it measured on the rig's rest pose at the attach (a `FOOT_IK`'s feet's and toes'
    * heights), null for none. */
   readonly rest: Float64Array | null;
+  /** An IK modifier's solve array, its settings written at the attach (`PoseIK.ts`' `TWO_BONE`
+   * for a `TWO_BONE_IK`, `IK_SOLVE` for a `CHAIN_IK`: its tip, iterations, tolerance, step), null
+   * for another type. */
+  readonly solve: Float64Array | null;
+  /** A `CHAIN_IK`'s joint limit records in its path's order (`PoseIK.ts`' `JOINT_LIMIT_FLOATS` a
+   * bone: the rig's `limits` over the humanoid defaults), null for another type. */
+  readonly limits: Float64Array | null;
 };
 
 /**
@@ -302,6 +352,9 @@ export type AnimGraphInstance = {
   readonly layers: readonly AnimLayerInstance[];
   /** Its pose modifiers, in their order. */
   readonly modifiers: readonly AnimModifierInstance[];
+  /** Its IK targets' slots ({@link TARGET}'s, `TARGET_FLOATS` each, in the graph's `targets`
+   * order), every one unset at the attach. */
+  readonly targets: Float64Array;
   /** The modifiers' bones' transforms in the root's space (`PoseMath.ts`' `MESH_FLOATS` a bone of
    * the rig), null without modifiers. */
   readonly modifierMesh: Float64Array | null;
@@ -371,6 +424,11 @@ export type AnimGraphAttachOptions = {
   id?: string;
   /** The rig's bone per role, for the Bone masks' roles. */
   roles?: BoneRoleMap;
+  /** The rig's joint limits by role or bone name (its `*.rig.json`'s), over the humanoid
+   * defaults: a `CHAIN_IK`'s. */
+  limits?: Readonly<Record<string, Readonly<RigJointLimitDef>>>;
+  /** The rig's named sockets (its `*.rig.json`'s): a `CHAIN_IK`'s `tip` by name. */
+  sockets?: Readonly<Record<string, RigSocketDef>>;
   /** The character whose controller's state fills the Facts named as its source's. */
   character?: CharacterObject;
   /** Without `character`: the entity whose `CHARACTER` fills them once it's there (-1: none). */

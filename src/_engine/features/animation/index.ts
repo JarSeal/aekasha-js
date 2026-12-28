@@ -57,6 +57,12 @@ export {
   setAnimationFact,
   setAnimationGraphAsync,
 } from './graph/AnimGraphApi';
+export { getAnimationTarget, setAnimationTarget } from './graph/AnimTargetApi';
+export type {
+  AnimationTarget,
+  AnimationTargetPoint,
+  AnimationWorldTarget,
+} from './graph/AnimTargetApi';
 export type {
   AimAngles,
   CheckedAnimLayers,
