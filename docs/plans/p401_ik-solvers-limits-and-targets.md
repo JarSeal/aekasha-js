@@ -158,6 +158,16 @@ Full-body IK (p400's Later). Feet, look-at, hands, springs and ragdolls are the 
 - The arm's graph, rig and grab; the example scene `src/app/examples/ikReach/` (the target moved by the pointer or the keys, an item to grab and set down, the debug draw on a key); its scene runner entry.
 - From Phase 2: the arm's rig JSON is in (limits and the `grip` socket); Phase 5 adds what the grab needs to it.
 
+**As built** (2026-12-28, in progress):
+- **Section 1, the arm's graph** (`roboticArm.animGraph.json` and `roboticArm.clipSet.json` beside the model; slots `idle` → `Idle_Loop`, `grab` → `Reach_Grab`). **The claw points straight down** (the clips' own style, `roboticArm.py`'s `solve`), by **three CCD `CHAIN_IK`s by bone name**, not Phase 0's one `turret → wrist`:
+  - `turret → turret`, `tip: [0, 0, 1]` (a point ahead of it in its reach plane), target `wrist`, 1 iteration: the turret turns its reach plane to the target. **In one chain with the pitches, a target square to the idle's reach plane (straight to the side) gave arm1 and arm2 nothing to turn toward** (the target on their hinge axis' line), and missed by up to 1 m.
+  - `arm1 → wrist`, no tip, target `wrist`, 20 iterations, 1 mm: the wrist's pivot to the target (the wrist, the end, doesn't turn; arm3's roll is on its own axis, so neither does it).
+  - `arm3 → wrist`, `tip: 'grip'`, target `grip`, 10 iterations: the claw pointed at the grip point. The app sets `wrist` 0.24 m (the socket's offset) straight over `grip`, so the claw points down; arm3's roll puts the wrist's pitch plane back on the reach plane (the idle's ±3° drift), so the fingers pinch across the reach (the turret's x): an item stood with its thin side that way is held square, and one set down keeps that.
+  - Measured (`devTools/animation/roboticArmReach.test.ts`, on the GLB's rig and the rig JSON's limits, each solve from `Idle_Loop`'s first frame, as `applyChainIk` runs; 480 points at 0.06-0.5 m up, 0.45-1.1 m out, every 15°): worst miss 0.85 mm, the claw at most 0.52° off down, the pinch axis exact, 11.5 iterations a frame for the three on average. **The example's reach is 0.45-1.1 m:** past it the arm is nearly straight, where CCD converges slowly (at 1.2 m, 0.5 m up: 6 mm and 4° at 20 iterations; 60 iterations made it, not worth it).
+  - **The fingers' close (open question 2, decided):** a second layer `claw` masked to `finger_l` and `finger_r` holds `Reach_Grab` at a phase by a constant phase match: `open` at 0.5 (−15°), `closed` at 1 (+5°: the hooks about 2 cm apart, the part the build script sized them for), crossfaded over 0.3 s on the Fact `isGripping`. No IK (a finger is one bone) and no new clip; the clip has no trim, hence the two held phases.
+  - **Open question 1 (decided):** the arm's graph is two layers, three modifiers, two targets and a Fact: a one-layer-plus graph is enough; no `setAnimationModifiers`.
+  - The rig JSON needed nothing more. The import's description names the graph.
+
 ### Phase 6: Hub
 - The Animation page's Pose modifiers (`TWO_BONE_IK`, `CHAIN_IK`, targets, limits), the `ikReach` example page, the Key APIs, the Toolkit page (the arm's graph); the bench's figures (µs a solve) in the page's Performance.
 - From Phase 3: the targets' sources and when each is read (an attached item at its socket, another instance's bone posed first, two instances reading each other a frame behind), the weight's blend of rotations, bones by role or name, the pole's frame; `setAnimationTarget`'s and `getAnimationTarget`'s Key APIs.
@@ -176,5 +186,5 @@ Full-body IK (p400's Later). Feet, look-at, hands, springs and ragdolls are the 
 
 ## Open questions
 
-1. Modifiers without a graph (the clip player's instances): worth a `setAnimationModifiers` for props, or is a one-layer graph enough? Decided in Phase 5 from the arm's graph's size.
-2. The fingers' close on the arm: an additive clip, or IK per finger (two-bone on each of `finger_l` / `finger_r`)? Phase 0 found a third option: `Reach_Grab`'s finger channels (closed 15° about z) on a layer masked to the fingers. Note that a finger is one bone below the wrist, so a two-bone solve has nothing to bend.
+1. Modifiers without a graph (the clip player's instances): worth a `setAnimationModifiers` for props, or is a one-layer graph enough? Decided in Phase 5 from the arm's graph's size. **Decided (Phase 5):** a graph is enough (the arm's is two small layers and three modifiers).
+2. The fingers' close on the arm: an additive clip, or IK per finger (two-bone on each of `finger_l` / `finger_r`)? Phase 0 found a third option: `Reach_Grab`'s finger channels (closed 15° about z) on a layer masked to the fingers. Note that a finger is one bone below the wrist, so a two-bone solve has nothing to bend. **Decided (Phase 5):** the third, its open and closed poses held by phase matches and crossfaded on a Fact.

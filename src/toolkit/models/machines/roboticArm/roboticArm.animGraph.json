@@ -1,0 +1,115 @@
+{
+  "$schema": "../../../../../.schemas/animGraph.schema.json",
+  "name": "Robotic arm reach",
+  "description": "The robotic arm reaching with its claw pointing straight down, for a pick and place: its clip set is roboticArm. The base layer plays the servo's idle drift; two CHAIN_IKs by bone name (the arm has no roles) take the arm over it once the app sets their targets: the first (CCD, turret to wrist, no tip: the wrist's origin) puts the wrist's pivot at the target wrist, the second (CCD, arm3's roll and the wrist, the tip at the rig's grip socket, 0.24 m along the wrist between the hooks) points the claw at the target grip. With wrist 0.24 m straight above grip, the claw points down, its fingers pinching across the arm's reach (the turret's x): an item stood with its thin side that way is held square. The limits are the rig's (roboticArm.rig.json). A target unset leaves its chain at weight 0, so the idle shows. The claw layer (the fingers only) holds Reach_Grab's open pose until the Fact isGripping, then its closed one (the hooks about 2 cm apart), crossfaded over 0.3 s either way.",
+  "facts": {
+    "isGripping": {
+      "type": "BOOL"
+    }
+  },
+  "targets": {
+    "wrist": {
+      "type": "POINT"
+    },
+    "grip": {
+      "type": "POINT"
+    }
+  },
+  "masks": {
+    "claw": [
+      {
+        "bone": "finger_l",
+        "weight": 1
+      },
+      {
+        "bone": "finger_r",
+        "weight": 1
+      }
+    ]
+  },
+  "modifiers": [
+    {
+      "type": "CHAIN_IK",
+      "from": "turret",
+      "to": "turret",
+      "solver": "CCD",
+      "target": "wrist",
+      "tip": [0, 0, 1],
+      "iterations": 1
+    },
+    {
+      "type": "CHAIN_IK",
+      "from": "arm1",
+      "to": "wrist",
+      "solver": "CCD",
+      "target": "wrist",
+      "iterations": 20,
+      "tolerance": 0.001
+    },
+    {
+      "type": "CHAIN_IK",
+      "from": "arm3",
+      "to": "wrist",
+      "solver": "CCD",
+      "target": "grip",
+      "tip": "grip",
+      "iterations": 10,
+      "tolerance": 0.001
+    }
+  ],
+  "layers": [
+    {
+      "name": "base",
+      "entry": "idle",
+      "states": [
+        {
+          "name": "idle",
+          "motion": {
+            "slot": "idle"
+          }
+        }
+      ]
+    },
+    {
+      "name": "claw",
+      "mask": "claw",
+      "entry": "open",
+      "states": [
+        {
+          "name": "open",
+          "motion": {
+            "slot": "grab"
+          },
+          "loop": "ONCE",
+          "match": {
+            "phase": "0.5"
+          }
+        },
+        {
+          "name": "closed",
+          "motion": {
+            "slot": "grab"
+          },
+          "loop": "ONCE",
+          "match": {
+            "phase": "1"
+          }
+        }
+      ],
+      "transitions": [
+        {
+          "from": "open",
+          "to": "closed",
+          "when": "isGripping",
+          "duration": 0.3
+        },
+        {
+          "from": "closed",
+          "to": "open",
+          "when": "!isGripping",
+          "duration": 0.3
+        }
+      ]
+    }
+  ]
+}
