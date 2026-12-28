@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { JsonSchemaRefSchema, SourcePathSchema } from '../../schemas/_SaveDataSchema';
-import type { RigSocketDef } from './AnimationTypes';
+import type { RigJointLimitDef, RigSocketDef } from './AnimationTypes';
 import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import {
   BONE_ROLES,
@@ -987,10 +987,52 @@ const RigSocketSchema = z
     "A named socket: its bone by role or name, and where on it (an item's place on the rig)."
   );
 
+/** A swing's half-angle, degrees */
+const swingAngle = z.number().min(0).max(180);
+
+/** A twist's or a hinge's end, degrees */
+const turnAngle = z.number().min(-180).max(180);
+
+// p401 Phase 2, p400 D4
+/** A joint's limit: a swing-twist joint, a hinge or (empty) a free one; degrees in the bone's rest
+ * frame. */
+const RigJointLimitSchema = z
+  .strictObject({
+    /** The largest swing: one half-angle, or about the bone's x and about its z. */
+    swing: z
+      .union([swingAngle, z.tuple([swingAngle, swingAngle])])
+      .optional()
+      .describe(
+        "The largest swing of the bone's length from its rest direction, degrees 0-180: one half-angle (a cone), or [about the bone's x, about its z] (an ellipse). Default any; not with hinge."
+      ),
+    /** The twist's or the hinge's range, [min, max]. */
+    twist: z
+      .tuple([turnAngle, turnAngle])
+      .refine(([min, max]) => min <= max, { message: 'The range is [min, max]: min ≤ max.' })
+      .optional()
+      .describe(
+        "The twist's range about the bone's length, or with hinge the hinge's: [min, max], degrees -180 to 180. Default any."
+      ),
+    /** A hinge's axis in the bone's own frame. */
+    hinge: z
+      .enum(['X', 'Y', 'Z'])
+      .optional()
+      .describe(
+        "A hinge: the axis of the bone's own frame it turns about (a right-hand turn), within twist, and no other."
+      ),
+  } satisfies Record<keyof RigJointLimitDef, z.ZodType>)
+  .refine((limit) => limit.hinge === undefined || limit.swing === undefined, {
+    message: 'A hinge turns about its axis alone: give swing or hinge, not both.',
+  })
+  .describe(
+    "A joint's limit from the bone's rest local rotation, degrees in its own frame: swing and twist, or a hinge within twist; empty, a free joint (over a default)."
+  );
+
 /**
  * The rig asset (`*.rig.json`): an imported asset's bone name per humanoid role, so a graph's
- * Bone masks by role work on its skeleton, and its named sockets, where items attach
- * (`attachToBone`'s `socket`). One per import; an instance of it takes its roles and sockets.
+ * Bone masks by role work on its skeleton, its named sockets, where items attach
+ * (`attachToBone`'s `socket`), and its joints' limits, which the IK solvers read. One per import;
+ * an instance of it takes its roles, sockets and limits.
  */
 export const RigAssetSchema = z
   .strictObject({
@@ -1013,11 +1055,18 @@ export const RigAssetSchema = z
       .record(z.string().min(1), RigSocketSchema)
       .optional()
       .describe("Its named sockets, where items attach (attachToBone's socket): weaponR, …"),
+    /** Its joints' limits by role (a `BONE_ROLES` name) or bone name, over the humanoid defaults. */
+    limits: z
+      .record(z.string().min(1), RigJointLimitSchema)
+      .optional()
+      .describe(
+        "Its joints' limits, which the IK solvers read: by role (LEFT_LOWER_LEG, …) or bone name, a role first. A role's default limit applies unless it's named here."
+      ),
     /** Set by the gatherer: the file it came from. */
     __sourcePath: SourcePathSchema.optional(),
   })
   .describe(
-    "A rig: an imported asset's bone name per humanoid role, for Bone masks by role, and its named sockets."
+    "A rig: an imported asset's bone name per humanoid role, for Bone masks by role, its named sockets and its joints' limits."
   );
 
 /** A rig asset JSON ({@link RigAssetSchema}). */

@@ -8,7 +8,7 @@ import {
   RigAssetSchema,
 } from './AnimationSchema';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './graph/AnimGraphTypes';
-import type { RigSocketDef } from './AnimationTypes';
+import type { RigJointLimitDef, RigSocketDef } from './AnimationTypes';
 
 // p384 Phase 4: the animation assets' schemas. The gather's own tests are
 // devTools/gather/animation.test.ts.
@@ -339,6 +339,47 @@ describe('RigAssetSchema', () => {
     ).toEqual([
       'sockets.hip: A socket names its bone: give role or bone.',
       'sockets.big.scale: Too small: expected number to be >0',
+    ]);
+  });
+
+  // p401 Phase 2
+  it('takes joint limits by role or bone: a cone, an ellipse, a twist, a hinge and a free joint', () => {
+    const rig = { importedAsset: 'aekashaMannequin', roles: { LEFT_LOWER_LEG: 'calf_l' } };
+    const limits = {
+      LEFT_LOWER_LEG: { hinge: 'X', twist: [-5, 150] },
+      LEFT_UPPER_LEG: { swing: [120, 70], twist: [-45, 45] },
+      'clavicle.L': { swing: 60 },
+      turret: { hinge: 'Y' },
+      HIPS: {},
+    };
+    expect(getIssues(RigAssetSchema, { ...rig, limits })).toEqual([]);
+    expectTypeOf<z.output<typeof RigAssetSchema>['limits']>().toExtend<
+      Record<string, RigJointLimitDef> | undefined
+    >();
+  });
+
+  it('refuses a hinge with a swing, a range the wrong way round, an angle out of range and an axis it doesn’t know', () => {
+    const rig = { importedAsset: 'aekashaMannequin', roles: {} };
+    expect(
+      getIssues(RigAssetSchema, {
+        ...rig,
+        limits: {
+          knee: { hinge: 'X', swing: 30 },
+          elbow: { hinge: 'X', twist: [150, 0] },
+          hip: { swing: [200, 30], twist: [-190, 0] },
+          wrist: { swing: -10 },
+          toe: { hinge: 'W' },
+          ankle: { bend: 30 },
+        },
+      })
+    ).toEqual([
+      'limits.knee: A hinge turns about its axis alone: give swing or hinge, not both.',
+      'limits.elbow.twist: The range is [min, max]: min ≤ max.',
+      'limits.hip.swing.0: Too big: expected number to be <=180',
+      'limits.hip.twist.0: Too small: expected number to be >=-180',
+      'limits.wrist.swing: Too small: expected number to be >=0',
+      'limits.toe.hinge: Invalid option: expected one of "X"|"Y"|"Z"',
+      'limits.ankle: Unrecognized key: "bend"',
     ]);
   });
 });

@@ -38,6 +38,7 @@ export type {
   AnimationRig,
   BoneSocketData,
   BoneSocketOffset,
+  RigJointLimitDef,
   RigSocketDef,
 } from './AnimationTypes';
 export {
