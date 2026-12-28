@@ -66576,6 +66576,7 @@
       "sceneFile": "./scenes/animationShowcase/animationShowcase.ts",
       "__sourcePath": "src/app/scenes/animationShowcase/animationShowcase.scene.json",
       "rigs": [
+        "roboticArm",
         "ualMannequin",
         "aekashaMannequin",
         "mpfbHuman"
@@ -90258,7 +90259,8 @@
       "sceneFile": "./scenes/skinnedBounds/skinnedBounds.ts",
       "__sourcePath": "src/app/scenes/skinnedBounds/skinnedBounds.scene.json",
       "rigs": [
-        "ualMannequin"
+        "ualMannequin",
+        "roboticArm"
       ],
       "__inlineAssets": {
         "cameras": [
@@ -172455,6 +172457,22 @@
           }
         }
       },
+      "limits": {
+        "LEFT_LOWER_ARM": {
+          "twist": [
+            -60,
+            110
+          ],
+          "hinge": "X"
+        },
+        "RIGHT_LOWER_ARM": {
+          "twist": [
+            -60,
+            110
+          ],
+          "hinge": "X"
+        }
+      },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHuman.rig.json"
     },
     "ualMannequin": {
@@ -172583,6 +172601,64 @@
         }
       },
       "__sourcePath": "src/toolkit/models/characters/ualMannequin/ualMannequin.rig.json"
+    },
+    "roboticArm": {
+      "id": "roboticArm",
+      "importedAsset": "roboticArm",
+      "roles": {},
+      "sockets": {
+        "grip": {
+          "bone": "wrist",
+          "position": {
+            "x": 0,
+            "y": 0.24,
+            "z": 0
+          }
+        }
+      },
+      "limits": {
+        "turret": {
+          "hinge": "Y"
+        },
+        "arm1": {
+          "twist": [
+            -100,
+            100
+          ],
+          "hinge": "X"
+        },
+        "arm2": {
+          "twist": [
+            -150,
+            150
+          ],
+          "hinge": "X"
+        },
+        "arm3": {
+          "hinge": "Y"
+        },
+        "wrist": {
+          "swing": [
+            120,
+            0
+          ]
+        },
+        "finger_l": {
+          "twist": [
+            -20,
+            10
+          ],
+          "hinge": "Z"
+        },
+        "finger_r": {
+          "twist": [
+            -10,
+            20
+          ],
+          "hinge": "Z"
+        }
+      },
+      "__sourcePath": "src/toolkit/models/machines/roboticArm/roboticArm.rig.json"
     }
   },
   "__index": [
@@ -176341,6 +176417,11 @@
       "type": "rig",
       "id": "ualMannequin",
       "sourcePath": "src/toolkit/models/characters/ualMannequin/ualMannequin.rig.json"
+    },
+    {
+      "type": "rig",
+      "id": "roboticArm",
+      "sourcePath": "src/toolkit/models/machines/roboticArm/roboticArm.rig.json"
     },
     {
       "type": "clipSet",

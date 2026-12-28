@@ -1,11 +1,12 @@
 /* eslint-disable no-console -- a command's own output */
 /**
- * p401 Phase 2's joint limits report: how far a humanoid's resolved joint limits (the engine's
- * `HUMANOID_JOINT_LIMITS` under its `*.rig.json`'s `limits`) move its clips' keys, per bone, for
- * tuning the defaults and a rig's own. A limit should leave a clip's pose alone: a solver starts
+ * p401 Phase 2's joint limits report: how far a toolkit rig's resolved joint limits (the engine's
+ * `HUMANOID_JOINT_LIMITS` under its `*.rig.json`'s `limits`; the robotic arm's its own, by bone
+ * name) move its clips' keys, per bone, for tuning the defaults and a rig's own. A limit should leave a clip's pose alone: a solver starts
  * from it, and a joint it turns snaps into its limit.
  *
- *   npx tsx devTools/animation/jointLimitsReport.ts [--rigs ualMannequin,aekashaMannequin,mpfbHuman]
+ *   npx tsx devTools/animation/jointLimitsReport.ts
+ *     [--rigs ualMannequin,aekashaMannequin,mpfbHuman,roboticArm]
  *     [--threshold 2] [--all]
  *
  * For each bone with a limit, over every rotation key of the rig's clip libraries (the keys as
@@ -44,8 +45,10 @@ const UAL_CLIPS = ['ualHumanoid/ualHumanoid.glb', 'ualHumanoid/ualHumanoid_gapCl
   (file) => path.join(TOOLKIT, 'animations', file)
 );
 const MPFB = path.join(TOOLKIT, 'models/characters/mpfbHuman');
+const ARM = path.join(TOOLKIT, 'models/machines/roboticArm');
 
-/** The toolkit's humanoids: each rig JSON, its GLB and the clip GLBs it plays */
+/** The toolkit's rigs with limits: each rig JSON, its GLB and the clip GLBs it plays (the robotic
+ * arm's its own) */
 const RIGS: Record<string, { rig: string; glb: string; clips: string[] }> = {
   ualMannequin: {
     rig: path.join(TOOLKIT, 'models/characters/ualMannequin/ualMannequin.rig.json'),
@@ -61,6 +64,11 @@ const RIGS: Record<string, { rig: string; glb: string; clips: string[] }> = {
     rig: path.join(MPFB, 'mpfbHuman.rig.json'),
     glb: path.join(MPFB, 'mpfbHuman.glb'),
     clips: [path.join(MPFB, 'mpfbHumanClips.glb'), path.join(MPFB, 'mpfbHumanGapClips.glb')],
+  },
+  roboticArm: {
+    rig: path.join(ARM, 'roboticArm.rig.json'),
+    glb: path.join(ARM, 'roboticArm.glb'),
+    clips: [path.join(ARM, 'roboticArm.glb')],
   },
 };
 
@@ -236,7 +244,7 @@ const main = async () => {
   const threshold = Number(readOption(args, '--threshold') ?? 2);
   const isAll = args.includes('--all');
   const unknown = rigs.filter((id) => !RIGS[id]);
-  if (unknown.length) throw new Error(`No toolkit humanoid ${unknown.join(', ')}`);
+  if (unknown.length) throw new Error(`No toolkit rig ${unknown.join(', ')}`);
   await MeshoptDecoder.ready;
   const io = new NodeIO()
     .registerExtensions(ALL_EXTENSIONS)

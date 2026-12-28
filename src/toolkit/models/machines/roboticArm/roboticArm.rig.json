@@ -1,0 +1,43 @@
+{
+  "$schema": "../../../../../.schemas/rig.schema.json",
+  "id": "roboticArm",
+  "importedAsset": "roboticArm",
+  "roles": {},
+  "sockets": {
+    "grip": {
+      "bone": "wrist",
+      "position": {
+        "x": 0,
+        "y": 0.24,
+        "z": 0
+      }
+    }
+  },
+  "limits": {
+    "turret": {
+      "hinge": "Y"
+    },
+    "arm1": {
+      "hinge": "X",
+      "twist": [-100, 100]
+    },
+    "arm2": {
+      "hinge": "X",
+      "twist": [-150, 150]
+    },
+    "arm3": {
+      "hinge": "Y"
+    },
+    "wrist": {
+      "swing": [120, 0]
+    },
+    "finger_l": {
+      "hinge": "Z",
+      "twist": [-20, 10]
+    },
+    "finger_r": {
+      "hinge": "Z",
+      "twist": [-10, 20]
+    }
+  }
+}

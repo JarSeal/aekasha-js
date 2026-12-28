@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-1 implemented
+Status: in progress | Phases 0-2 implemented
 Category: Animation
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Blocks: p402_foot-placement-and-limb-clamp.md, p403_look-at-and-aim-ik.md, p404_hand-ik-grips-and-rifle-stance.md, p405_secondary-motion-springs-and-lean.md, p406_ragdoll.md, p408_root-motion-intents.md (soft: the debug draw hook)
@@ -110,23 +110,37 @@ Full-body IK (p400's Later). Feet, look-at, hands, springs and ragdolls are the 
 
   Rotations are compared by components: `angleTo`'s `acos` reads a float32 rounding as about 1e-4 rad.
 
-### Phase 2: Joint limits
+### Phase 2: Joint limits — done
 - The schema, the gather's checks, the defaults, the toolkit rigs' limits (`ualMannequin`, `aekashaMannequin`, `mpfbHuman`; the arm's new rig JSON), and the tests (`AnimationSchema.test.ts`, the gather's).
+
+**As built** (2026-12-28):
+- **The schema** (`AnimationSchema.ts`, the type `RigJointLimitDef` in `AnimationTypes.ts`, public on `aekasha/animation`): the rig's `limits: { [role or bone]: { swing?, twist?, hinge? } }`, degrees against the bone's rest local rotation. `swing` one half-angle (a cone) or `[about the bone's x, about its z]` (the x made square to its length), 0-180; `twist` `[min, max]`, ±180, min ≤ max (with `hinge`, the hinge's range); `hinge` `'X' | 'Y' | 'Z'`, not with `swing`. **A key is a role when it's one of `BONE_ROLES`, else a bone name** (a notify's `bone` is the other way round; role-first lets the gather name a role the rig lacks without a manifest). **An empty limit `{}` is a free joint**, which takes a default off.
+- **The gather** (`AnimationAssetChecks.ts`' `getRigErrors`, which the animation editor's rig saves run too): a limit's role the rig lacks, a bone two keys name (a role's and its bone's, two roles on one bone), and with the manifest a bone the import lacks. The limits stay in the rig's data.
+- **The bone's length** (the twist axis; `graph/JointLimits.ts`' `writeBoneLengthAxis`), measured from the rest pose, so it holds whichever axis a rig's bones lie along: the direction to its next role's bone (`getNextRoles`: the spine up to the neck, the lower leg to the foot through a twist bone, the hand to the middle finger, …); for a role ending a chain (the head, the toes, a finger's tip) the line from its parent continued; else the direction to its child, to its children's mean, the line from its parent, else +y. Phase 1 planned "the child's rest translation": the probe found it 30° off on UAL's `SPINE_3` (its first child is a clavicle), and MPFB's head pointing at its eyes and jaw.
+- **`HUMANOID_JOINT_LIMITS`** (`graph/JointLimits.ts`, public): hinges about +X for the knees `[-10, 160]` and elbows `[-15, 155]`; swing-twist for the rest (the spine, neck, head, shoulders, upper limbs, hands, fingers, feet, toes); the twist bones twist only (`swing: 0`); the hips and root free. Made for Blender-made rigs (each bone along its +y; the probe: on all three humanoids the knees and elbows bend about local +x, positive) whose limbs are straight at rest.
+- **The resolver:** `resolveRigJointLimits(rig, roles, limits, defaults?)` (each bone's limit, its key and whether it's the default: Phase 4's Skeleton tab shows it) and `createRigJointLimits(rig, roles, limits, defaults?)` → a `Float64Array` of `JOINT_LIMIT` records, a bone's index × `JOINT_LIMIT_FLOATS` (free joints kind 0), through Phase 1's `writeJointLimit`. **Phase 3's attach calls it** once per rig and role map (a key naming no bone is skipped: the gather refuses it in a JSON).
+- **Measured on the clips** (`devTools/animation/jointLimitsReport.ts [--rigs …] [--threshold 2] [--all]`, about 15 s: how far the resolved limits move each bone's clip keys, and each swing-twist joint's swing and twist spread on its own axes): every swing-twist default moves at most 1.6 % of the humanoids' keys more than 2° (the hands and thighs the most). The fingers and toes are swing-twist, not hinges as first drafted: their curls are up to 25° off any one axis on both libraries. **The knees and elbows stay hinges (decided):** they move 70-100 % of the keys, a median 11-21°, up to 178°, all off their axis: the UAL clips (and MPFB's, made from them) never twist the thighs or upper arms, so the limb's twist is on the calf and forearm, which a hinge drops when CCD or FABRIK turns them. The legs and arms are two-bone, which limits nothing; p406's ragdoll start may show it (a hinge that keeps a twist about the bone's length would be a new joint kind in `PoseIK.ts`).
+- **The toolkit rigs:** UAL and Ækasha take the defaults (measured on their clips). `mpfbHuman.rig.json`'s elbows `{ hinge: 'X', twist: [-60, 110] }` (its rest bends them about 47°; the defaults clamped 9-17 % of the keys, this none). **`roboticArm.rig.json`** (new; `roles: {}`): the `grip` socket at `wrist` `(0, 0.24, 0)` (the build script's `GRIP`, between the hooks; the fingers' roots are at 0.10, not the 0.1 m tip Phase 0 guessed), and by bone name: `turret` and `arm3` hinges about Y (any angle), `arm1` X `[-100, 100]`, `arm2` X `[-150, 150]`, the fingers Z (`finger_l` `[-20, 10]`, `finger_r` `[-10, 20]`), and **the wrist a swing-twist joint `{ swing: [120, 0] }`** (a ±120° pitch about x, none about z, any roll about its length): its clips pose it roll then pitch (Blender's `YXZ`), exactly swing × twist, and as a hinge it dropped `PickPlace_Loop`'s 90° claw roll on a third of the keys. Every bone's limit leaves the arm's three clips alone. A rig with a socket is written for every scene listing its import, so `animationShowcase` and `skinnedBounds` now list `roboticArm`'s rig (its empty role map reads as no rig).
+- **Tests:** `AnimationSchema.test.ts` (the shapes, the output type, each refusal's message), `devTools/gather/animation.test.ts` (`getRigErrors` with and without a manifest; a gather writing a rig's limits and one failing on a role), `graph/JointLimits.test.ts` (the resolution, the length rule through a turned and scaled twist bone and a head with an eye, the records, poses clamped through `applyHingeLimit` / `applySwingTwistLimit`). The report reads 25 MB of GLBs, so it's a tool, not a test.
 
 ### Phase 3: Targets and the two modifiers
 - `targets`, `setAnimationTarget`, the target slots; `TWO_BONE_IK` and `CHAIN_IK` in the compile, the runtime, the JSON schema and the gather's role count; bones by name. Tests in `PoseModifiers.test.ts` on the test humanoid and a generated chain: a moving target followed, the weight, a target set to null, an entity target, a socket on another instance.
+- From Phase 2: the attach makes the instance's limit records with `createRigJointLimits` (the rig, the instance's roles, its import's rig's `limits` from the scene data: `AnimGraphSceneData.ts` has the roles' and sockets' lookups, a limits' one goes beside them), once per rig and role map. `CHAIN_IK`'s optional `tip` (a point in the end bone's frame, or a rig socket's name: the arm's `tip: 'grip'`). Check CCD on the arm with the wrist a swing-twist link (Phase 0's figures had the wrist's origin as the tip, so the wrist wasn't a link): if it converges much slower than a hinge would, record it (the shortest turn, then the swing about z dropped).
 
 ### Phase 4: Debugging
 - The draw hook for every modifier type, the windows' toggles, and the Skeleton tab's limits with the sandbox's target.
+- From Phase 2: the Skeleton tab shows a bone's limit from `resolveRigJointLimits` (its key and whether it's the default), edits it into the rig's draft (an empty limit frees a default) and draws it at the bone's length axis (`writeBoneLengthAxis`).
 
 ### Phase 5: The robot arm and `ikReach`
 - The arm's graph, rig and grab; the example scene `src/app/examples/ikReach/` (the target moved by the pointer or the keys, an item to grab and set down, the debug draw on a key); its scene runner entry.
+- From Phase 2: the arm's rig JSON is in (limits and the `grip` socket); Phase 5 adds what the grab needs to it.
 
 ### Phase 6: Hub
 - The Animation page's Pose modifiers (`TWO_BONE_IK`, `CHAIN_IK`, targets, limits), the `ikReach` example page, the Key APIs, the Toolkit page (the arm's graph); the bench's figures (µs a solve) in the page's Performance.
 
 ### Phase 7: Versions, changelog, done
 - The engine and toolkit minors and the app's (p400 D14), `CHANGELOG.md`, `features/animation/CLAUDE.md` and its editor's `CLAUDE.md`, `readme.md` (IK in Features), `yarn checkVersions --against main`.
+- From Phase 2: the root `CLAUDE.md`'s commands list `devTools/animation/jointLimitsReport.ts`; `features/animation/CLAUDE.md` gets the rig's limits (the schema, the length rule, the defaults and the report's figures, the resolver), the toolkit's CLAUDE.md lines on the arm's rig JSON.
 
 ## Verification
 
