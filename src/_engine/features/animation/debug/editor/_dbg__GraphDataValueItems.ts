@@ -13,6 +13,7 @@ import type {
   AnimFactDef,
   AnimGraphDef,
   AnimSyncGroupDef,
+  AnimTargetDef,
   AnimVarDef,
 } from '../../graph/AnimGraphTypes';
 import type { Json } from './_dbg__AssetDraft';
@@ -34,6 +35,7 @@ import {
   renameEnumName,
   renameMask,
   renameSyncGroup,
+  renameTarget,
   renameValue,
   VAR_TYPES,
   type GraphDoc,
@@ -50,8 +52,12 @@ export const GRAPH_LABELS = {
   syncGroups: 'Sync groups',
   layers: 'Layers',
   modifiers: 'Pose modifiers',
+  targets: 'IK targets',
   drift: 'Drift',
 } satisfies Record<keyof AnimGraphDef, string>;
+
+// p401
+export const TARGET_LABELS = { type: 'Target type' } satisfies Record<keyof AnimTargetDef, string>;
 
 export const FACT_LABELS = {
   type: 'Type',
@@ -81,11 +87,14 @@ const moveKey = (record: Readonly<Record<string, unknown>>, from: number, to: nu
   Object.fromEntries(moveItem(Object.entries(record), from, to));
 
 /** The record of the graph a named list holds, `{}` without one */
-const getRecord = (doc: GraphDoc | null, key: 'facts' | 'vars' | 'syncGroups' | 'masks') =>
+/** The graph's records a list edits */
+type RecordKey = 'facts' | 'vars' | 'syncGroups' | 'masks' | 'targets';
+
+const getRecord = (doc: GraphDoc | null, key: RecordKey) =>
   (doc?.[key] ?? {}) as Readonly<Record<string, unknown>>;
 
 /** A named list's selected entry's name when the record has it */
-const getSelectedName = (host: GraphDataHost, key: 'facts' | 'vars' | 'syncGroups' | 'masks') => {
+const getSelectedName = (host: GraphDataHost, key: RecordKey) => {
   const name = host.getSelected(key);
   return name !== null && name in getRecord(host.getDoc(), key) ? name : null;
 };
@@ -93,7 +102,7 @@ const getSelectedName = (host: GraphDataHost, key: 'facts' | 'vars' | 'syncGroup
 /** A named list's rows, its add and remove buttons, its move: a part's frame */
 const getRecordList = (
   host: GraphDataHost,
-  key: 'facts' | 'vars' | 'syncGroups' | 'masks',
+  key: RecordKey,
   props: {
     one: string;
     describe: (value: unknown) => string;
@@ -387,6 +396,52 @@ const getSyncGroupItems = (host: GraphDataHost): DebuggerPaneItem[] => {
   ];
 };
 
+// p401
+const getTargetItems = (host: GraphDataHost): DebuggerPaneItem[] => {
+  const getPath = () => {
+    const name = getSelectedName(host, 'targets');
+    return name === null ? null : ['targets', name];
+  };
+  const specs: FieldSpec[] = [
+    {
+      key: '__name',
+      label: 'Name',
+      hint: 'A rename goes through the IK modifiers reaching for it',
+      kind: 'text',
+      read: () => getSelectedName(host, 'targets'),
+      write: renameWith(
+        host,
+        'targets',
+        (doc, to, from) => getNameError(Object.keys(doc.targets ?? {}), to, from, 'a target'),
+        renameTarget
+      ),
+    },
+    {
+      key: 'type',
+      label: TARGET_LABELS.type,
+      hint: 'POINT: a position; TRANSFORM: a position and a rotation (matchRotation reads it)',
+      kind: 'select',
+      isRequired: true,
+      options: () => ['POINT', 'TRANSFORM'].map((value) => ({ label: value, value })),
+    },
+  ];
+  return [
+    ...getRecordList(host, 'targets', {
+      one: 'target',
+      describe: (value) => (value as AnimTargetDef).type,
+      create: (doc) => ({
+        name: getFreeName('target', (n) => n in (doc.targets ?? {})),
+        value: { type: 'POINT' },
+      }),
+    }),
+    {
+      type: 'folder',
+      title: 'Selected target',
+      content: getSpecItems(host, getPath, specs, () => getSelectedName(host, 'targets') ?? ''),
+    },
+  ];
+};
+
 const getMaskItems = (host: GraphDataHost): DebuggerPaneItem[] => {
   const getPath = () => {
     const name = getSelectedName(host, 'masks');
@@ -500,5 +555,6 @@ export const getGraphValueItems = (host: GraphDataHost): DebuggerPaneItem[] => [
   { type: 'folder', title: GRAPH_LABELS.vars, content: getVarItems(host) },
   { type: 'folder', title: GRAPH_LABELS.syncGroups, content: getSyncGroupItems(host) },
   { type: 'folder', title: GRAPH_LABELS.masks, content: getMaskItems(host) },
+  { type: 'folder', title: GRAPH_LABELS.targets, content: getTargetItems(host) },
   { type: 'folder', title: GRAPH_LABELS.drift, expanded: false, content: getDriftItems(host) },
 ];

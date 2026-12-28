@@ -6,6 +6,7 @@ import {
   convertFact,
   convertMotion,
   createModifier,
+  renameTarget,
   duplicateState,
   formatOnEnter,
   getEditRoot,
@@ -309,6 +310,32 @@ describe('the edits', () => {
     });
     expect(convertFact({ type: 'NUMBER' }, 'ENUM')).toEqual({ type: 'ENUM', names: ['A', 'B'] });
     expect(createModifier('AIM_YAW')).toEqual({ type: 'AIM_YAW', yaw: 'aimYaw' });
+    expect(createModifier('CHAIN_IK')).toMatchObject({ solver: 'FABRIK', target: 'target' });
+    // p401: a target's rename reaches the IK modifiers' targets and poles
+    const renamed = renameTarget(
+      {
+        id: 'g',
+        facts: {},
+        layers: [],
+        targets: { hand: { type: 'POINT' }, other: { type: 'POINT' } },
+        modifiers: [
+          {
+            type: 'TWO_BONE_IK',
+            root: 'a',
+            mid: 'b',
+            end: 'c',
+            target: 'hand',
+            pole: { target: 'hand' },
+          },
+          { type: 'CHAIN_IK', from: 'a', to: 'c', solver: 'CCD', target: 'other' },
+        ],
+      },
+      'hand',
+      'grip'
+    );
+    expect(Object.keys(renamed.targets ?? {})).toEqual(['grip', 'other']);
+    expect(renamed.modifiers?.[0]).toMatchObject({ target: 'grip', pole: { target: 'grip' } });
+    expect(renamed.modifiers?.[1]).toMatchObject({ target: 'other' });
     expect(getFreeName('idle', (n) => ['idle', 'idle2'].includes(n))).toBe('idle3');
     expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
     expect(parseOnEnter('airborne = false, dip=0.5')).toEqual({

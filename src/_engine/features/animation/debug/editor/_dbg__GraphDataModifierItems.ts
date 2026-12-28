@@ -29,6 +29,20 @@ export const MODIFIER_LABELS = {
   maxDrop: 'Max drop',
   dropHalfLife: 'Drop half-life',
   yaw: 'Yaw',
+  root: 'Root bone',
+  mid: 'Middle bone',
+  end: 'End bone',
+  target: 'Target',
+  pole: 'Pole',
+  matchRotation: 'Match rotation',
+  softReach: 'Soft reach',
+  from: 'From bone',
+  to: 'To bone',
+  solver: 'Solver',
+  tip: 'Tip',
+  iterations: 'Iterations',
+  tolerance: 'Tolerance',
+  maxStep: 'Max step',
 } satisfies Record<KeysOfUnion<AnimModifierDef>, string>;
 
 /** The direction's own keys' labels */
@@ -43,6 +57,8 @@ const MODIFIER_HINTS: Record<AnimModifierType, string> = {
   FOOT_LOCK: 'A planted foot held in the world through its clip’s contacts',
   FOOT_IK: 'The feet on the floor the character’s ray sees, the pelvis lowered to reach it',
   AIM_YAW: 'The spine turned to the aim against the visual',
+  TWO_BONE_IK: 'A limb of three bones bent so its end reaches a target',
+  CHAIN_IK: 'A line of bones turned so its tip reaches a target, within the rig’s limits',
 };
 
 const getModifiers = (host: GraphDataHost) =>
@@ -61,8 +77,66 @@ export const getModifierShape = (host: GraphDataHost) => {
 const writeModifiers = (host: GraphDataHost, modifiers: AnimModifierDef[], label: string) =>
   host.edit(['modifiers'], modifiers.length ? modifiers : undefined, label);
 
+// p401
+/** A point or direction's text, `x, y, z`, as its three numbers; null for another text */
+const parseVector3 = (text: string): [number, number, number] | null => {
+  const parts = text.split(',').map((part) => Number(part.trim()));
+  return parts.length === 3 && parts.every(Number.isFinite)
+    ? (parts as [number, number, number])
+    : null;
+};
+
+/** The IK modifiers' bone fields: a role or a bone name */
+const getBoneSpecs = (keys: readonly ('root' | 'mid' | 'end' | 'from' | 'to')[]): FieldSpec[] =>
+  keys.map((key) => ({
+    key,
+    label: MODIFIER_LABELS[key],
+    hint: 'A role (LEFT_UPPER_ARM, …), else a bone’s name in the import',
+    kind: 'text',
+    isRequired: true,
+  }));
+
+/** An IK modifier's target: a select of the graph's targets */
+const getTargetSpec = (host: GraphDataHost): FieldSpec => ({
+  key: 'target',
+  label: MODIFIER_LABELS.target,
+  hint: 'One of the graph’s IK targets (its IK targets folder)',
+  kind: 'select',
+  isRequired: true,
+  options: () =>
+    Object.keys(host.getDoc()?.targets ?? {}).map((name) => ({ label: name, value: name })),
+});
+
+/** A key written as a text of `x, y, z` or a name (a `TWO_BONE_IK`'s pole, a `CHAIN_IK`'s tip):
+ * read as that text, written by `toValue` (undefined takes the key out) at the selected
+ * modifier */
+const getVectorOrNameSpec = (
+  host: GraphDataHost,
+  spec: { key: 'pole' | 'tip'; hint: string },
+  read: (value: unknown) => string,
+  toValue: (vector: [number, number, number] | null, text: string) => unknown
+): FieldSpec => ({
+  key: spec.key,
+  label: MODIFIER_LABELS[spec.key],
+  hint: spec.hint,
+  kind: 'text',
+  read: () => {
+    const index = getModifierIndex(host);
+    const modifier = getModifiers(host)[index] as Record<string, unknown> | undefined;
+    return modifier ? read(modifier[spec.key]) : '';
+  },
+  write: (value) => {
+    const index = getModifierIndex(host);
+    if (index < 0) return null;
+    const text = String(value).trim();
+    const next = text ? toValue(parseVector3(text), text) : undefined;
+    host.edit(['modifiers', index, spec.key], next, `modifier ${index + 1} ${spec.key}`);
+    return null;
+  },
+});
+
 /** The specs of a type's own keys, after the weight and the layer */
-const getTypeSpecs = (type: AnimModifierType): FieldSpec[] => {
+const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): FieldSpec[] => {
   switch (type) {
     case 'STRIDE_WARP':
       return [
@@ -151,6 +225,91 @@ const getTypeSpecs = (type: AnimModifierType): FieldSpec[] => {
           default: 90,
         },
       ];
+    case 'TWO_BONE_IK':
+      return [
+        ...getBoneSpecs(['root', 'mid', 'end']),
+        getTargetSpec(host),
+        getVectorOrNameSpec(
+          host,
+          {
+            key: 'pole',
+            hint: 'Where the middle joint points: x, y, z in the visual’s frame (+z forward), or a target’s name',
+          },
+          (pole) => {
+            const value = pole as { direction?: readonly number[]; target?: string } | undefined;
+            return value?.direction?.join(', ') ?? value?.target ?? '';
+          },
+          (vector, text) => (vector ? { direction: vector } : { target: text })
+        ),
+        {
+          key: 'matchRotation',
+          label: MODIFIER_LABELS.matchRotation,
+          hint: 'The end takes a TRANSFORM target’s rotation',
+          kind: 'switch',
+          default: false,
+        },
+        {
+          key: 'softReach',
+          label: MODIFIER_LABELS.softReach,
+          hint: 'The share of the limb’s length its reach eases over near full extension',
+          kind: 'number',
+          min: 0,
+          max: 0.99,
+          step: 0.01,
+          default: 0,
+        },
+      ];
+    case 'CHAIN_IK':
+      return [
+        ...getBoneSpecs(['from', 'to']),
+        {
+          key: 'solver',
+          label: MODIFIER_LABELS.solver,
+          hint: 'FABRIK for free chains, CCD for hinged ones',
+          kind: 'select',
+          isRequired: true,
+          options: () => ['FABRIK', 'CCD'].map((value) => ({ label: value, value })),
+        },
+        getTargetSpec(host),
+        getVectorOrNameSpec(
+          host,
+          {
+            key: 'tip',
+            hint: 'What reaches the target: x, y, z in the end bone’s frame, or a rig socket’s name on it',
+          },
+          (tip) => (Array.isArray(tip) ? tip.join(', ') : typeof tip === 'string' ? tip : ''),
+          (vector, text) => vector ?? text
+        ),
+        {
+          key: 'iterations',
+          label: MODIFIER_LABELS.iterations,
+          kind: 'number',
+          min: 1,
+          max: 100,
+          step: 1,
+          default: 10,
+        },
+        {
+          key: 'tolerance',
+          label: MODIFIER_LABELS.tolerance,
+          hint: 'Done when the tip is this near the target',
+          kind: 'number',
+          min: 0,
+          step: 0.001,
+          unit: 'm',
+          default: 0.001,
+        },
+        {
+          key: 'maxStep',
+          label: MODIFIER_LABELS.maxStep,
+          hint: 'The largest turn a joint takes a step: CCD’s damping (0 any)',
+          kind: 'number',
+          min: 0,
+          max: 180,
+          unit: '°',
+          default: 0,
+        },
+      ];
   }
 };
 
@@ -204,7 +363,7 @@ const getSelectedModifierItems = (host: GraphDataHost): DebuggerPaneItem[] => {
         ...(host.getDoc()?.layers ?? []).slice(1).map(({ name }) => ({ label: name, value: name })),
       ],
     },
-    ...getTypeSpecs(type),
+    ...getTypeSpecs(host, type),
   ];
   const items = getSpecItems(host, getPath, specs, what);
   if (type === 'ORIENTATION_WARP') {

@@ -136,7 +136,40 @@ const GRAPH = {
     { type: 'FOOT_LOCK', weight: 'lean', maxDistance: 0.25, blendTime: 0.2 },
     { type: 'FOOT_IK', weight: 'lean', maxDrop: 0.2, dropHalfLife: 0.1 },
     { type: 'AIM_YAW', weight: 'lean', layer: 'lean', yaw: 'speed - yawDrift', maxAngle: 75 },
+    {
+      type: 'TWO_BONE_IK',
+      weight: 'lean',
+      layer: 'lean',
+      root: 'LEFT_UPPER_ARM',
+      mid: 'forearm.L',
+      end: 'LEFT_HAND',
+      target: 'grip',
+      pole: { direction: [0, -1, -1] },
+      matchRotation: true,
+      softReach: 0.05,
+    },
+    {
+      type: 'TWO_BONE_IK',
+      root: 'a',
+      mid: 'b',
+      end: 'c',
+      target: 'grip',
+      pole: { target: 'elbow' },
+    },
+    {
+      type: 'CHAIN_IK',
+      from: 'turret',
+      to: 'wrist',
+      solver: 'CCD',
+      target: 'reach',
+      tip: 'grip',
+      iterations: 20,
+      tolerance: 0.002,
+      maxStep: 20,
+    },
+    { type: 'CHAIN_IK', from: 'a', to: 'b', solver: 'FABRIK', target: 'reach', tip: [0, 0.1, 0] },
   ],
+  targets: { grip: { type: 'TRANSFORM' }, elbow: { type: 'POINT' }, reach: { type: 'POINT' } },
 };
 
 describe('AnimGraphAssetSchema', () => {
@@ -249,6 +282,29 @@ describe('AnimGraphAssetSchema', () => {
       'modifiers.2.maxDistance: Too small: expected number to be >0',
       'modifiers.3.yaw: Invalid input: expected string, received undefined',
       'modifiers.3.maxAngle: Too big: expected number to be <=180',
+    ]);
+    // p401: the IK modifiers and the targets
+    expect(
+      getIssues(AnimGraphAssetSchema, {
+        ...GRAPH,
+        targets: { a: { type: 'PLANE' }, b: {} },
+        modifiers: [
+          { type: 'TWO_BONE_IK', root: 'a', mid: 'b', target: 't', softReach: 1 },
+          { type: 'TWO_BONE_IK', root: 'a', mid: 'b', end: 'c', target: 't', pole: { up: 1 } },
+          { type: 'CHAIN_IK', from: 'a', to: '', solver: 'SPRING', target: 't', tip: [0, 1] },
+          { type: 'CHAIN_IK', from: 'a', to: 'b', solver: 'CCD', target: 't', iterations: 1.5 },
+        ],
+      })
+    ).toEqual([
+      'modifiers.0.end: Invalid input: expected string, received undefined',
+      'modifiers.0.softReach: Too big: expected number to be <1',
+      'modifiers.1.pole: Invalid input',
+      'modifiers.2.to: Too small: expected string to have >=1 characters',
+      'modifiers.2.solver: Invalid option: expected one of "FABRIK"|"CCD"',
+      'modifiers.2.tip: Too small: expected array to have >=3 items',
+      'modifiers.3.iterations: Invalid input: expected int, received number',
+      'targets.a.type: Invalid option: expected one of "POINT"|"TRANSFORM"',
+      'targets.b.type: Invalid option: expected one of "POINT"|"TRANSFORM"',
     ]);
     expect(getIssues(AnimGraphAssetSchema, { ...GRAPH, layers: [] })).toEqual([
       'layers: Too small: expected array to have >=1 items',

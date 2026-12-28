@@ -13,6 +13,7 @@ import {
   getAnimGraphProblems,
 } from './AnimGraphCompile';
 import { ANIM_MODIFIER, ANIM_VALUE_KIND } from './AnimGraphSeam';
+import { IK_POLE, IK_SOLVER } from './PoseModifierCompile';
 import type { AnimGraphDef, AnimLayerDef, AnimStateDef } from './AnimGraphTypes';
 
 /** A base layer of idle, a walk-run blend and a jump, and an upper-body layer */
@@ -852,6 +853,170 @@ describe('compileAnimGraph', () => {
       "- modifiers[7].yaw: 'mode' isn't a number",
       '- modifiers[7].maxAngle: an angle is 0-180°',
       "- modifiers[8].yaw: 'phase + 1' at 1: no Fact, Var or built-in 'phase'",
+    ]);
+  });
+
+  // p401 D2, D3
+  test('the IK modifiers and the targets: their bones, target, pole, tip and settings, their problems', () => {
+    const layer = { name: 'base', entry: 'a', states: [{ name: 'a', motion: { slot: 'a' } }] };
+    const graph = compileAnimGraph({
+      facts: { reach: { type: 'NUMBER' } },
+      targets: { hand: { type: 'TRANSFORM' }, elbow: { type: 'POINT' } },
+      layers: [layer],
+      modifiers: [
+        {
+          type: 'TWO_BONE_IK',
+          weight: 'reach',
+          root: 'LEFT_UPPER_ARM',
+          mid: 'forearm.L',
+          end: 'LEFT_HAND',
+          target: 'hand',
+          pole: { target: 'elbow' },
+          matchRotation: true,
+          softReach: 0.05,
+        },
+        {
+          type: 'TWO_BONE_IK',
+          root: 'a',
+          mid: 'b',
+          end: 'c',
+          target: 'elbow',
+          pole: { direction: [0, 0, -1] },
+        },
+        {
+          type: 'CHAIN_IK',
+          from: 'turret',
+          to: 'wrist',
+          solver: 'CCD',
+          target: 'elbow',
+          tip: 'grip',
+        },
+        {
+          type: 'CHAIN_IK',
+          from: 'tentacle_01',
+          to: 'tentacle_12',
+          solver: 'FABRIK',
+          target: 'hand',
+          tip: [0, 0.125, 0],
+          iterations: 4,
+          tolerance: 0,
+          maxStep: 30,
+        },
+      ],
+    });
+    expect(graph.targets).toEqual([
+      { name: 'hand', isTransform: true },
+      { name: 'elbow', isTransform: false },
+    ]);
+    expect([...graph.targetIndex]).toEqual([
+      ['hand', 0],
+      ['elbow', 1],
+    ]);
+    expect(graph.modifiers[0]).toMatchObject({
+      type: ANIM_MODIFIER.TWO_BONE_IK,
+      typeName: 'TWO_BONE_IK',
+      weightSlot: graph.valueSlots.get('reach'),
+      boneNames: ['LEFT_UPPER_ARM', 'forearm.L', 'LEFT_HAND'],
+      target: 0,
+      poleKind: IK_POLE.POINT,
+      poleTarget: 1,
+      matchRotation: true,
+      softReach: 0.05,
+    });
+    expect(graph.modifiers[1]).toMatchObject({
+      target: 1,
+      poleKind: IK_POLE.DIRECTION,
+      poleTarget: -1,
+      poleDirection: [0, 0, -1],
+      matchRotation: false,
+      softReach: 0,
+    });
+    expect(graph.modifiers[2]).toMatchObject({
+      type: ANIM_MODIFIER.CHAIN_IK,
+      boneNames: ['turret', 'wrist'],
+      solver: IK_SOLVER.CCD,
+      target: 1,
+      tip: [0, 0, 0],
+      tipSocket: 'grip',
+      iterations: 10,
+      tolerance: 0.001,
+      maxStep: 0,
+    });
+    expect(graph.modifiers[3]).toMatchObject({
+      solver: IK_SOLVER.FABRIK,
+      target: 0,
+      tip: [0, 0.125, 0],
+      tipSocket: null,
+      iterations: 4,
+      tolerance: 0,
+    });
+    expect(graph.modifiers[3].maxStep).toBeCloseTo(Math.PI / 6);
+    // Another type's IK fields at their defaults
+    expect(
+      compileAnimGraph({ facts: {}, layers: [layer], modifiers: [{ type: 'FOOT_IK' }] })
+        .modifiers[0]
+    ).toMatchObject({ boneNames: [], target: -1, poleKind: IK_POLE.NONE });
+
+    expect(
+      problemsOf({
+        facts: {},
+        targets: { point: { type: 'POINT' }, odd: { type: 'PLANE' as 'POINT' } },
+        layers: [layer],
+        modifiers: [
+          {
+            type: 'TWO_BONE_IK',
+            root: 'a',
+            mid: 'a',
+            end: '',
+            target: 'hand',
+            pole: { target: 'knee' },
+          },
+          {
+            type: 'TWO_BONE_IK',
+            root: 'a',
+            mid: 'b',
+            end: 'c',
+            target: 'point',
+            pole: { direction: [0, 0, 0] },
+            matchRotation: true,
+            softReach: 1,
+          },
+          {
+            type: 'CHAIN_IK',
+            from: 'a',
+            to: 'a',
+            solver: 'JACOBIAN' as 'CCD',
+            target: 'point',
+            tip: '',
+            iterations: 0.5,
+            tolerance: -1,
+            maxStep: 200,
+          },
+          {
+            type: 'CHAIN_IK',
+            from: 'a',
+            to: 'b',
+            solver: 'CCD',
+            target: 'point',
+            tip: [0, NaN, 0],
+          },
+        ],
+      })
+    ).toEqual([
+      "- targets.odd.type: unknown target type 'PLANE'",
+      "- modifiers[0].mid: 'a' is the root already",
+      '- modifiers[0].end: a bone is a role or a bone name',
+      "- modifiers[0].target: no target 'hand' (the graph's targets)",
+      "- modifiers[0].pole.target: no target 'knee' (the graph's targets)",
+      '- modifiers[1].pole.direction: a direction has a length',
+      "- modifiers[1].matchRotation: the target 'point' is a POINT: a rotation to match is a TRANSFORM's",
+      '- modifiers[1].softReach: a soft reach is 0 to under 1',
+      "- modifiers[2].solver: unknown solver 'JACOBIAN'",
+      "- modifiers[2].tip: a tip is a point or a socket's name",
+      '- modifiers[2].iterations: iterations are a whole number, 1-100',
+      '- modifiers[2].tolerance: a distance is 0 or more',
+      '- modifiers[2].maxStep: an angle is 0-180°',
+      '- modifiers[3].tip: a point is 3 numbers',
     ]);
   });
 

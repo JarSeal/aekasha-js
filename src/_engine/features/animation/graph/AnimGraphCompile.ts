@@ -29,7 +29,11 @@ import type {
 import { BONE_ROLES } from './AnimGraphTypes';
 import { ANIM_VALUE_KIND } from './AnimGraphSeam';
 import { createBlend1D, createBlend2D, type Blend1D, type Blend2D } from './BlendSpace';
-import { compileAnimModifiers, type CompiledAnimModifier } from './PoseModifierCompile';
+import {
+  compileAnimModifiers,
+  type CompiledAnimModifier,
+  type CompiledAnimTarget,
+} from './PoseModifierCompile';
 import {
   listPhraseParts,
   listPhraseRows,
@@ -276,6 +280,10 @@ export type CompiledAnimGraph = {
   readonly layers: readonly CompiledAnimLayer[];
   /** The pose modifiers, in their order. */
   readonly modifiers: readonly CompiledAnimModifier[];
+  /** The IK targets, in the definition's order (an instance's target slots' order), and each one's
+   * index by name. */
+  readonly targets: readonly CompiledAnimTarget[];
+  readonly targetIndex: ReadonlyMap<string, number>;
   /** The values' expressions, each into its own slot, worked out in order once a frame. */
   readonly expressions: readonly CompiledAnimExpression[];
   /** The deepest condition's or expression's stack. */
@@ -893,7 +901,11 @@ const compileGraph = (def: AnimGraphDef): CompileResult => {
   };
 
   // The pose modifiers (before the layers: a layer keeps its STRIDE_WARP)
-  const { modifiers, strideWarps } = compileAnimModifiers(def, numericValue, problem);
+  const { modifiers, strideWarps, targets, targetIndex } = compileAnimModifiers(
+    def,
+    numericValue,
+    problem
+  );
 
   const compileLayer = (layer: AnimLayerDef, l: number): CompiledAnimLayer => {
     const path = ['layers', l];
@@ -1160,6 +1172,8 @@ const compileGraph = (def: AnimGraphDef): CompileResult => {
     slots,
     layers,
     modifiers,
+    targets,
+    targetIndex,
     expressions,
     stackSize,
     actions,

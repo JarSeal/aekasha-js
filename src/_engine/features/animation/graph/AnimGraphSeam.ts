@@ -209,6 +209,8 @@ export const ANIM_MODIFIER = {
   FOOT_LOCK: 2,
   FOOT_IK: 3,
   AIM_YAW: 4,
+  TWO_BONE_IK: 5,
+  CHAIN_IK: 6,
 } as const;
 
 /**
@@ -222,7 +224,10 @@ export const ANIM_MODIFIER = {
  * foot its planted share, its lift (metres in the world from the pose's foot to its target, NaN
  * without a floor) and its tilt (radians toward the floor's normal), and its pelvis drop (metres in
  * the world, eased); an `AIM_YAW`'s turn and the aim against the visual's facing before its clamp
- * (radians, positive left).
+ * (radians, positive left); a `TWO_BONE_IK`'s or a `CHAIN_IK`'s miss (the solve's, before the
+ * weight's blend: rig units from the end or the tip to the target; NaN while its target is unset)
+ * and the iterations it took (a chain's; 0 for two bones). An IK modifier's weight is the applied
+ * one: × its layer's, 0 while its target is unset.
  * @internal
  */
 export const MODIFIER_VALUE = {
@@ -242,6 +247,8 @@ export const MODIFIER_VALUE = {
   IK_DROP: 7,
   AIM_TURN: 1,
   AIM_ANGLE: 2,
+  IK_MISS: 1,
+  IK_ITERATIONS: 2,
 } as const;
 
 /**
