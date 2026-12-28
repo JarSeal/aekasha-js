@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManifestSchema';
+import type { RigAsset } from '../../src/_engine/schemas';
 import { gatherSceneData } from '../gatherAppData';
 import {
   getAnimGraphErrors,
@@ -152,6 +153,39 @@ describe('the checks against an import’s animation manifest', () => {
     expect(
       getRigErrors(reg, { importedAsset: 'noManifest', roles: { HIPS: 'pelvis' }, sockets })
     ).toEqual(['sockets.weaponR.role: the rig has no role RIGHT_HAND']);
+  });
+
+  // p401 Phase 2
+  it('refuses a limit’s role the rig lacks, a bone its skeleton lacks and a bone two limits name', () => {
+    const limits: NonNullable<RigAsset['limits']> = {
+      HIPS: { swing: 30 },
+      SPINE_1: { swing: 45, twist: [-30, 30] },
+      LEFT_LOWER_LEG: { hinge: 'X', twist: [0, 150] },
+      ['spine_01']: { swing: 20 },
+      pelvis: {},
+      ['tail_01']: { swing: 60 },
+    };
+    const roles = { HIPS: 'pelvis', SPINE_1: 'spine_01' };
+    expect(getRigErrors(reg, { importedAsset: 'mannequin', roles, limits })).toEqual([
+      'limits.LEFT_LOWER_LEG: the rig has no role LEFT_LOWER_LEG',
+      'limits.spine_01: the bone "spine_01" has a limit already (limits.SPINE_1)',
+      'limits.pelvis: the bone "pelvis" has a limit already (limits.HIPS)',
+      'limits.tail_01: the import "mannequin" has no bone "tail_01"',
+    ]);
+    // Two roles on one bone name it twice too
+    expect(
+      getRigErrors(reg, {
+        importedAsset: 'mannequin',
+        roles: { HIPS: 'pelvis', ROOT: 'pelvis' },
+        limits: { ROOT: {}, HIPS: { swing: 30 } },
+      })
+    ).toEqual(['limits.HIPS: the bone "pelvis" has a limit already (limits.ROOT)']);
+    // Without a manifest, everything but a bone's name
+    expect(getRigErrors(reg, { importedAsset: 'noManifest', roles, limits })).toEqual([
+      'limits.LEFT_LOWER_LEG: the rig has no role LEFT_LOWER_LEG',
+      'limits.spine_01: the bone "spine_01" has a limit already (limits.SPINE_1)',
+      'limits.pelvis: the bone "pelvis" has a limit already (limits.HIPS)',
+    ]);
   });
 
   it('refuses a clip set’s unknown import, a clip the import lacks and a time past its end', () => {
@@ -325,6 +359,28 @@ describe('the gather', () => {
     expect(json!.rigs!.mannequin).toMatchObject({
       sockets: { holster: { role: 'HIPS', rotation: { x: 0, y: 90, z: 0 } } },
     });
+  });
+
+  // p401 Phase 2
+  it('writes a rig’s limits into the data, and fails on a limit’s role the rig lacks', () => {
+    const limits = {
+      HIPS: { swing: [30, 20], twist: [-15, 15] },
+      ['spine_01']: { hinge: 'X', twist: [-10, 60] },
+    };
+    const rig = { importedAsset: 'mannequin', roles: { HIPS: 'pelvis', SPINE_1: 'spine_01' } };
+    const { json, errors } = gather({
+      ...FILES,
+      'toolkit/mannequin/mannequin.rig.json': { ...rig, limits },
+    });
+    expect(errors).toBe('');
+    expect(json!.scenes.a.rigs).toEqual(['mannequin']);
+    expect(json!.rigs!.mannequin).toMatchObject({ limits });
+    const failed = gather({
+      ...FILES,
+      'toolkit/mannequin/mannequin.rig.json': { ...rig, limits: { HEAD: { swing: 60 } } },
+    });
+    expect(failed.isGathered).toBe(false);
+    expect(failed.errors).toContain('mannequin.rig.json: limits.HEAD: the rig has no role HEAD');
   });
 
   it("writes the rigs for a scene whose sets' notifies name a bone by role", () => {
