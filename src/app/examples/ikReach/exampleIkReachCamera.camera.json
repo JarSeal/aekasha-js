@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../.schemas/camera.schema.json",
+  "camProps": {
+    "type": "PERSPECTIVE",
+    "fov": 45,
+    "near": 0.1,
+    "far": 60,
+    "position": { "x": 0, "y": 1.9, "z": 2.6 },
+    "lookAtPoint": { "x": 0, "y": 0.2, "z": 0.3 },
+    "active": true
+  },
+  "entityOpts": {
+    "appId": "exampleIkReachCamera",
+    "debugData": {
+      "name": "IK reach example camera",
+      "description": "Fixed, south of the arm and above it, so the floor's reach band fills the view and North (-Z) is screen-up: the keys move the ring that way."
+    }
+  }
+}

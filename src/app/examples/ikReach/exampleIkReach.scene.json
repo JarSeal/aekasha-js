@@ -1,0 +1,107 @@
+{
+  "$schema": "../../../../.schemas/scene.schema.json",
+  "id": "exampleIkReach",
+  "sceneFile": "./examples/ikReach/exampleIkReach.ts",
+  "name": "Example: IK reach",
+  "description": "The toolkit's robot arm on its reach graph (roboticArm.animGraph.json): three CCD CHAIN_IKs by bone name point its claw straight down at a point the code eases toward the ring on the floor, which the pointer, W A S D, the arrows or a stick move within the arm's reach (the lighter band). A click, a tap, Space or a pad's bottom button picks up the block under the ring (over it, down, the claw closed by the graph's Fact isGripping, the block attached to the rig's grip socket with attachToBone, up), and sets the one held down at the ring.",
+  "backgroundColor": "#1c212b",
+  "cameras": ["exampleIkReachCamera"],
+  "lights": ["exampleIkReachAmbient", "exampleIkReachSun"],
+  "geometries": [
+    {
+      "id": "exampleIkReachFloorGeo",
+      "type": "BOX",
+      "params": { "width": 8, "height": 0.1, "depth": 8 }
+    },
+    {
+      "id": "exampleIkReachBandGeo",
+      "type": "CYLINDER",
+      "params": { "radiusTop": 1.1, "radiusBottom": 1.1, "height": 0.004, "radialSegments": 96 }
+    },
+    {
+      "id": "exampleIkReachInsideGeo",
+      "type": "CYLINDER",
+      "params": { "radiusTop": 0.45, "radiusBottom": 0.45, "height": 0.004, "radialSegments": 64 }
+    },
+    {
+      "id": "exampleIkReachRingGeo",
+      "type": "CYLINDER",
+      "params": { "radiusTop": 0.07, "radiusBottom": 0.07, "height": 0.004, "radialSegments": 32 }
+    },
+    {
+      "id": "exampleIkReachBlockGeo",
+      "type": "BOX",
+      "params": { "width": 0.022, "height": 0.12, "depth": 0.06 }
+    }
+  ],
+  "materials": [
+    {
+      "id": "exampleIkReachArm",
+      "type": "STANDARD",
+      "params": { "vertexColors": true, "roughness": 0.6 }
+    },
+    {
+      "id": "exampleIkReachFloor",
+      "type": "STANDARD",
+      "params": { "color": "#4a505c", "roughness": 0.95 }
+    },
+    {
+      "id": "exampleIkReachBand",
+      "type": "STANDARD",
+      "params": { "color": "#5f6878", "roughness": 0.95 }
+    },
+    {
+      "id": "exampleIkReachRing",
+      "type": "BASIC",
+      "params": { "color": "#f2c14e" }
+    },
+    {
+      "id": "exampleIkReachBlockOrange",
+      "type": "STANDARD",
+      "params": { "color": "#e8833a", "roughness": 0.6 }
+    },
+    {
+      "id": "exampleIkReachBlockTeal",
+      "type": "STANDARD",
+      "params": { "color": "#3ab5a8", "roughness": 0.6 }
+    },
+    {
+      "id": "exampleIkReachBlockRed",
+      "type": "STANDARD",
+      "params": { "color": "#d9534f", "roughness": 0.6 }
+    }
+  ],
+  "meshes": [
+    {
+      "props": {
+        "appId": "exampleIkReachFloor",
+        "geo": "exampleIkReachFloorGeo",
+        "mat": "exampleIkReachFloor",
+        "receiveShadow": true,
+        "position": { "x": 0, "y": -0.05, "z": 0 }
+      }
+    },
+    {
+      "props": {
+        "appId": "exampleIkReachBand",
+        "geo": "exampleIkReachBandGeo",
+        "mat": "exampleIkReachBand",
+        "receiveShadow": true,
+        "position": { "x": 0, "y": 0.002, "z": 0 }
+      }
+    },
+    {
+      "props": {
+        "appId": "exampleIkReachInside",
+        "geo": "exampleIkReachInsideGeo",
+        "mat": "exampleIkReachFloor",
+        "receiveShadow": true,
+        "position": { "x": 0, "y": 0.003, "z": 0 }
+      }
+    }
+  ],
+  "importedAssets": ["roboticArm"],
+  "animGraphs": ["roboticArm"],
+  "clipSets": ["roboticArm"],
+  "inputMaps": ["exampleIkReach"]
+}

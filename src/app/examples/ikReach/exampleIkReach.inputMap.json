@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../../.schemas/inputMap.schema.json",
+  "name": "IK reach",
+  "description": "Moves the ring on the floor the robot arm reaches for, and picks up or sets down a block there.",
+  "actions": {
+    "move": {
+      "type": "AXIS_2D",
+      "name": "Move the ring",
+      "description": "North, West, South and East; the pointer moves it too."
+    },
+    "grab": {
+      "type": "BUTTON",
+      "name": "Pick up or set down",
+      "description": "Picks up the block under the ring, or sets the one held down there."
+    }
+  },
+  "bindings": {
+    "move": [
+      { "device": "KEYBOARD", "up": ["w"], "down": ["s"], "left": ["a"], "right": ["d"] },
+      {
+        "device": "KEYBOARD",
+        "up": ["ArrowUp"],
+        "down": ["ArrowDown"],
+        "left": ["ArrowLeft"],
+        "right": ["ArrowRight"]
+      },
+      { "device": "GAMEPAD", "stick": "LEFT" }
+    ],
+    "grab": [
+      { "device": "MOUSE", "button": "LEFT" },
+      { "device": "TOUCH", "gesture": "TAP" },
+      { "device": "KEYBOARD", "keys": [" "] },
+      { "device": "GAMEPAD", "button": "SOUTH" }
+    ]
+  }
+}

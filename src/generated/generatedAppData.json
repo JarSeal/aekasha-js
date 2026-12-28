@@ -19346,6 +19346,617 @@
         "postfx"
       ]
     },
+    "exampleIkReach": {
+      "name": "Example: IK reach",
+      "description": "The toolkit's robot arm on its reach graph (roboticArm.animGraph.json): three CCD CHAIN_IKs by bone name point its claw straight down at a point the code eases toward the ring on the floor, which the pointer, W A S D, the arrows or a stick move within the arm's reach (the lighter band). A click, a tap, Space or a pad's bottom button picks up the block under the ring (over it, down, the claw closed by the graph's Fact isGripping, the block attached to the rig's grip socket with attachToBone, up), and sets the one held down at the ring.",
+      "backgroundColor": "#1c212b",
+      "cameras": [
+        {
+          "camProps": {
+            "active": true,
+            "near": 0.1,
+            "far": 60,
+            "position": {
+              "x": 0,
+              "y": 1.9,
+              "z": 2.6
+            },
+            "lookAtPoint": {
+              "x": 0,
+              "y": 0.2,
+              "z": 0.3
+            },
+            "type": "PERSPECTIVE",
+            "fov": 45,
+            "appId": "exampleIkReachCamera"
+          },
+          "entityOpts": {
+            "appId": "exampleIkReachCamera",
+            "debugData": {
+              "name": "IK reach example camera",
+              "description": "Fixed, south of the arm and above it, so the floor's reach band fills the view and North (-Z) is screen-up: the keys move the ring that way."
+            }
+          }
+        }
+      ],
+      "lights": [
+        {
+          "lightProps": {
+            "type": "AMBIENT",
+            "color": "#ffffff",
+            "intensity": 0.7,
+            "appId": "exampleIkReachAmbient"
+          },
+          "entityOpts": {
+            "appId": "exampleIkReachAmbient",
+            "debugData": {
+              "name": "IK reach example ambient light"
+            }
+          }
+        },
+        {
+          "lightProps": {
+            "type": "DIRECTIONAL",
+            "color": "#fff2d9",
+            "intensity": 3,
+            "position": {
+              "x": 3,
+              "y": 8,
+              "z": 4
+            },
+            "targetPos": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "castShadow": true,
+            "shadowCameraNearFar": [
+              1,
+              20
+            ],
+            "shadowCameraFrustum": [
+              -3,
+              3,
+              3,
+              -3
+            ],
+            "appId": "exampleIkReachSun"
+          },
+          "entityOpts": {
+            "appId": "exampleIkReachSun",
+            "debugData": {
+              "name": "IK reach example sun"
+            }
+          }
+        }
+      ],
+      "geometries": [
+        {
+          "id": "exampleIkReachFloorGeo",
+          "type": "BOX",
+          "params": {
+            "width": 8,
+            "height": 0.1,
+            "depth": 8
+          }
+        },
+        {
+          "id": "exampleIkReachBandGeo",
+          "type": "CYLINDER",
+          "params": {
+            "radiusTop": 1.1,
+            "radiusBottom": 1.1,
+            "height": 0.004,
+            "radialSegments": 96
+          }
+        },
+        {
+          "id": "exampleIkReachInsideGeo",
+          "type": "CYLINDER",
+          "params": {
+            "radiusTop": 0.45,
+            "radiusBottom": 0.45,
+            "height": 0.004,
+            "radialSegments": 64
+          }
+        },
+        {
+          "id": "exampleIkReachRingGeo",
+          "type": "CYLINDER",
+          "params": {
+            "radiusTop": 0.07,
+            "radiusBottom": 0.07,
+            "height": 0.004,
+            "radialSegments": 32
+          }
+        },
+        {
+          "id": "exampleIkReachBlockGeo",
+          "type": "BOX",
+          "params": {
+            "width": 0.022,
+            "height": 0.12,
+            "depth": 0.06
+          }
+        }
+      ],
+      "materials": [
+        {
+          "id": "exampleIkReachArm",
+          "params": {
+            "vertexColors": true,
+            "roughness": 0.6
+          },
+          "type": "STANDARD"
+        },
+        {
+          "id": "exampleIkReachFloor",
+          "params": {
+            "color": "#4a505c",
+            "roughness": 0.95
+          },
+          "type": "STANDARD"
+        },
+        {
+          "id": "exampleIkReachBand",
+          "params": {
+            "color": "#5f6878",
+            "roughness": 0.95
+          },
+          "type": "STANDARD"
+        },
+        {
+          "id": "exampleIkReachRing",
+          "params": {
+            "color": "#f2c14e"
+          },
+          "type": "BASIC"
+        },
+        {
+          "id": "exampleIkReachBlockOrange",
+          "params": {
+            "color": "#e8833a",
+            "roughness": 0.6
+          },
+          "type": "STANDARD"
+        },
+        {
+          "id": "exampleIkReachBlockTeal",
+          "params": {
+            "color": "#3ab5a8",
+            "roughness": 0.6
+          },
+          "type": "STANDARD"
+        },
+        {
+          "id": "exampleIkReachBlockRed",
+          "params": {
+            "color": "#d9534f",
+            "roughness": 0.6
+          },
+          "type": "STANDARD"
+        }
+      ],
+      "meshes": [
+        {
+          "props": {
+            "geo": "exampleIkReachFloorGeo",
+            "mat": "exampleIkReachFloor",
+            "receiveShadow": true,
+            "position": {
+              "x": 0,
+              "y": -0.05,
+              "z": 0
+            },
+            "appId": "exampleIkReachFloor"
+          }
+        },
+        {
+          "props": {
+            "geo": "exampleIkReachBandGeo",
+            "mat": "exampleIkReachBand",
+            "receiveShadow": true,
+            "position": {
+              "x": 0,
+              "y": 0.002,
+              "z": 0
+            },
+            "appId": "exampleIkReachBand"
+          }
+        },
+        {
+          "props": {
+            "geo": "exampleIkReachInsideGeo",
+            "mat": "exampleIkReachFloor",
+            "receiveShadow": true,
+            "position": {
+              "x": 0,
+              "y": 0.003,
+              "z": 0
+            },
+            "appId": "exampleIkReachInside"
+          }
+        }
+      ],
+      "importedAssets": [
+        {
+          "id": "roboticArm",
+          "fileName": "./roboticArm.glb",
+          "debugData": {
+            "name": "Robotic arm",
+            "description": "A robotic arm with a two-finger claw (our own, CC0), the rigid skinning test: 584 triangles, 1.86 m standing straight up at rest (its zero pose), facing +z (the cyan lamp on the turret). One mesh, one material whose colour is the vertex colours, every vertex weighted wholly to its part's bone. 8 bones: base -> turret (yaw) -> arm1, arm2 (pitch) -> arm3 (roll) -> wrist (pitch, roll) -> finger_l, finger_r; its reach graph roboticArm.animGraph.json (with roboticArm.clipSet.json) points the claw down at a target by three CHAIN_IKs over the rig JSON's limits. Clips: Idle_Loop, Reach_Grab, PickPlace_Loop. Built by devTools/blender/buildAnimationTests.py (arm; the rig, mesh and clips in roboticArm.py)."
+          },
+          "__fileSize": 103188,
+          "__sourceUrl": "/toolkit/models/machines/roboticArm/roboticArm.glb",
+          "__url": "/aek-assets/toolkit/models/machines/roboticArm/roboticArm.6e689d39.glb",
+          "__bytes": {
+            "in": 103188,
+            "out": 19944
+          },
+          "__vramBytes": {
+            "in": 43040,
+            "out": 23978
+          },
+          "__animation": {
+            "version": 2,
+            "nodes": [
+              {
+                "name": "finger_l",
+                "index": 0,
+                "parent": 2,
+                "translation": [
+                  0.05,
+                  0.1,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "finger_r",
+                "index": 1,
+                "parent": 2,
+                "translation": [
+                  -0.05,
+                  0.1,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "wrist",
+                "index": 2,
+                "parent": 3,
+                "translation": [
+                  0,
+                  0.12,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "arm3",
+                "index": 3,
+                "parent": 4,
+                "translation": [
+                  0,
+                  0.55,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "arm2",
+                "index": 4,
+                "parent": 5,
+                "translation": [
+                  0,
+                  0.65,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "arm1",
+                "index": 5,
+                "parent": 6,
+                "translation": [
+                  0,
+                  0.18,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "turret",
+                "index": 6,
+                "parent": 7,
+                "translation": [
+                  0,
+                  0.12,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "base",
+                "index": 7,
+                "parent": 8,
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "Armature",
+                "index": 9,
+                "parent": -1,
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ],
+            "skins": [
+              {
+                "name": "Armature",
+                "joints": [
+                  7,
+                  6,
+                  5,
+                  4,
+                  3,
+                  2,
+                  0,
+                  1
+                ],
+                "root": 7
+              }
+            ],
+            "root": 7,
+            "clips": [
+              {
+                "name": "Idle_Loop",
+                "duration": 4,
+                "frameRate": 30,
+                "frames": 120,
+                "tracks": 7,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "PickPlace_Loop",
+                "duration": 8,
+                "frameRate": 30,
+                "frames": 240,
+                "tracks": 6,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Reach_Grab",
+                "duration": 2.5,
+                "frameRate": 30,
+                "frames": 75,
+                "tracks": 5,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "inputMaps": [
+        {
+          "name": "IK reach",
+          "description": "Moves the ring on the floor the robot arm reaches for, and picks up or sets down a block there.",
+          "actions": {
+            "move": {
+              "type": "AXIS_2D",
+              "name": "Move the ring",
+              "description": "North, West, South and East; the pointer moves it too."
+            },
+            "grab": {
+              "type": "BUTTON",
+              "name": "Pick up or set down",
+              "description": "Picks up the block under the ring, or sets the one held down there."
+            }
+          },
+          "bindings": {
+            "move": [
+              {
+                "device": "KEYBOARD",
+                "up": [
+                  "w"
+                ],
+                "down": [
+                  "s"
+                ],
+                "left": [
+                  "a"
+                ],
+                "right": [
+                  "d"
+                ]
+              },
+              {
+                "device": "KEYBOARD",
+                "up": [
+                  "ArrowUp"
+                ],
+                "down": [
+                  "ArrowDown"
+                ],
+                "left": [
+                  "ArrowLeft"
+                ],
+                "right": [
+                  "ArrowRight"
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "stick": "LEFT"
+              }
+            ],
+            "grab": [
+              {
+                "device": "MOUSE",
+                "button": "LEFT"
+              },
+              {
+                "device": "TOUCH",
+                "gesture": "TAP"
+              },
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  " "
+                ]
+              },
+              {
+                "device": "GAMEPAD",
+                "button": "SOUTH"
+              }
+            ]
+          },
+          "id": "exampleIkReach",
+          "__sourcePath": "src/app/examples/ikReach/exampleIkReach.inputMap.json"
+        }
+      ],
+      "animGraphs": [
+        "roboticArm"
+      ],
+      "clipSets": [
+        "roboticArm"
+      ],
+      "id": "exampleIkReach",
+      "sceneFile": "./examples/ikReach/exampleIkReach.ts",
+      "__sourcePath": "src/app/examples/ikReach/exampleIkReach.scene.json",
+      "rigs": [
+        "roboticArm"
+      ],
+      "__features": [
+        "animation"
+      ]
+    },
     "exampleInputHelp": {
       "name": "Example: Input help & rebinding",
       "description": "Two input maps declared as data, a walker's and a menu's: C (or the gamepad's START) opens a help page built from them (getInputHelp, createInputHelpPage), where every action can be rebound. The rebinds are saved in the browser as each map's differences from its JSON (getBindingOverrides) and applied on the next visit, and the HUD's prompts follow them. R puts the walker back at the start: an action that's listed: false, so it works but isn't on the page.",
@@ -119194,6 +119805,34 @@
       },
       "__sourcePath": "src/app/examples/hubHero/exampleHubHeroCamera.camera.json"
     },
+    "exampleIkReachCamera": {
+      "camProps": {
+        "active": true,
+        "near": 0.1,
+        "far": 60,
+        "position": {
+          "x": 0,
+          "y": 1.9,
+          "z": 2.6
+        },
+        "lookAtPoint": {
+          "x": 0,
+          "y": 0.2,
+          "z": 0.3
+        },
+        "type": "PERSPECTIVE",
+        "fov": 45,
+        "appId": "exampleIkReachCamera"
+      },
+      "entityOpts": {
+        "appId": "exampleIkReachCamera",
+        "debugData": {
+          "name": "IK reach example camera",
+          "description": "Fixed, south of the arm and above it, so the floor's reach band fills the view and North (-Z) is screen-up: the keys move the ring that way."
+        }
+      },
+      "__sourcePath": "src/app/examples/ikReach/exampleIkReachCamera.camera.json"
+    },
     "exampleInputHelpCamera": {
       "camProps": {
         "active": true,
@@ -120375,6 +121014,57 @@
         }
       },
       "__sourcePath": "src/app/examples/gameHud/exampleGameHudSun.light.json"
+    },
+    "exampleIkReachAmbient": {
+      "lightProps": {
+        "type": "AMBIENT",
+        "color": "#ffffff",
+        "intensity": 0.7,
+        "appId": "exampleIkReachAmbient"
+      },
+      "entityOpts": {
+        "appId": "exampleIkReachAmbient",
+        "debugData": {
+          "name": "IK reach example ambient light"
+        }
+      },
+      "__sourcePath": "src/app/examples/ikReach/exampleIkReachAmbient.light.json"
+    },
+    "exampleIkReachSun": {
+      "lightProps": {
+        "type": "DIRECTIONAL",
+        "color": "#fff2d9",
+        "intensity": 3,
+        "position": {
+          "x": 3,
+          "y": 8,
+          "z": 4
+        },
+        "targetPos": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "castShadow": true,
+        "shadowCameraNearFar": [
+          1,
+          20
+        ],
+        "shadowCameraFrustum": [
+          -3,
+          3,
+          3,
+          -3
+        ],
+        "appId": "exampleIkReachSun"
+      },
+      "entityOpts": {
+        "appId": "exampleIkReachSun",
+        "debugData": {
+          "name": "IK reach example sun"
+        }
+      },
+      "__sourcePath": "src/app/examples/ikReach/exampleIkReachSun.light.json"
     },
     "exampleInputHelpAmbient": {
       "lightProps": {
@@ -172960,6 +173650,33 @@
     },
     {
       "type": "scene",
+      "id": "exampleIkReach",
+      "name": "Example: IK reach",
+      "sourcePath": "src/app/examples/ikReach/exampleIkReach.scene.json",
+      "sceneLists": {
+        "cameras": [
+          "exampleIkReachCamera"
+        ],
+        "lights": [
+          "exampleIkReachAmbient",
+          "exampleIkReachSun"
+        ],
+        "importedAssets": [
+          "roboticArm"
+        ],
+        "inputMaps": [
+          "exampleIkReach"
+        ],
+        "animGraphs": [
+          "roboticArm"
+        ],
+        "clipSets": [
+          "roboticArm"
+        ]
+      }
+    },
+    {
+      "type": "scene",
       "id": "exampleInputHelp",
       "name": "Example: Input help & rebinding",
       "sourcePath": "src/app/examples/inputHelp/exampleInputHelp.scene.json",
@@ -174024,6 +174741,12 @@
     },
     {
       "type": "camera",
+      "id": "exampleIkReachCamera",
+      "name": "IK reach example camera",
+      "sourcePath": "src/app/examples/ikReach/exampleIkReachCamera.camera.json"
+    },
+    {
+      "type": "camera",
       "id": "exampleInputHelpCamera",
       "name": "Input help example camera",
       "sourcePath": "src/app/examples/inputHelp/exampleInputHelpCamera.camera.json"
@@ -174285,6 +175008,18 @@
       "id": "exampleGameHudSun",
       "name": "Game HUD example sun",
       "sourcePath": "src/app/examples/gameHud/exampleGameHudSun.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleIkReachAmbient",
+      "name": "IK reach example ambient light",
+      "sourcePath": "src/app/examples/ikReach/exampleIkReachAmbient.light.json"
+    },
+    {
+      "type": "light",
+      "id": "exampleIkReachSun",
+      "name": "IK reach example sun",
+      "sourcePath": "src/app/examples/ikReach/exampleIkReachSun.light.json"
     },
     {
       "type": "light",
@@ -176377,6 +177112,12 @@
       "id": "exampleGameHudPlayer",
       "name": "Character",
       "sourcePath": "src/app/examples/gameHud/exampleGameHudPlayer.inputMap.json"
+    },
+    {
+      "type": "inputMap",
+      "id": "exampleIkReach",
+      "name": "IK reach",
+      "sourcePath": "src/app/examples/ikReach/exampleIkReach.inputMap.json"
     },
     {
       "type": "inputMap",

@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../.schemas/light.schema.json",
+  "lightProps": {
+    "type": "DIRECTIONAL",
+    "color": "#fff2d9",
+    "intensity": 3,
+    "position": { "x": 3, "y": 8, "z": 4 },
+    "targetPos": { "x": 0, "y": 0, "z": 0 },
+    "castShadow": true,
+    "shadowCameraNearFar": [1, 20],
+    "shadowCameraFrustum": [-3, 3, 3, -3]
+  },
+  "entityOpts": {
+    "appId": "exampleIkReachSun",
+    "debugData": { "name": "IK reach example sun" }
+  }
+}

@@ -72,6 +72,14 @@ export const sceneFileObjects: {
       }
     ).scene({ sceneData, assets });
   },
+  exampleIkReach: async ({ sceneData, assets }) => {
+    const module = await import('../app/./examples/ikReach/exampleIkReach.ts');
+    await (
+      module as {
+        scene: (sceneData: { sceneData: SceneData; assets: ScenePrimitiveAssets }) => Promise<void>;
+      }
+    ).scene({ sceneData, assets });
+  },
   exampleInputHelp: async ({ sceneData, assets }) => {
     const module = await import('../app/./examples/inputHelp/exampleInputHelp.ts');
     await (

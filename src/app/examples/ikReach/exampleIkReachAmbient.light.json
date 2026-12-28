@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../../.schemas/light.schema.json",
+  "lightProps": { "type": "AMBIENT", "color": "#ffffff", "intensity": 0.7 },
+  "entityOpts": {
+    "appId": "exampleIkReachAmbient",
+    "debugData": { "name": "IK reach example ambient light" }
+  }
+}

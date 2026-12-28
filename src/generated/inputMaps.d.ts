@@ -86,6 +86,10 @@ declare module 'aekasha' {
       run: { type: 'BUTTON' };
       crouch: { type: 'BUTTON' };
     };
+    exampleIkReach: {
+      move: { type: 'AXIS_2D' };
+      grab: { type: 'BUTTON' };
+    };
     exampleInputHelpMenu: {
       controls: { type: 'BUTTON' };
     };
