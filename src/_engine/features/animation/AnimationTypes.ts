@@ -527,10 +527,12 @@ export type RigSocketDef = BoneSocketOffset & {
  * (`swing`, `twist`) splits the turn into a swing of the bone's length away from its rest
  * direction and a twist about it; a hinge (`hinge`) turns about one axis of its frame alone, within
  * `twist`. An empty limit is a free joint (over a default).
- * @remarks The bone's length is the direction to its next role's bone (a humanoid's chain: the
- * lower leg's to the foot), else to its child, else the mean of its children's, else its +y. A
- * hinge's angle is a right-hand turn about its axis: on Blender-made rigs (each bone along its +y)
- * a knee and an elbow bend about +X, positive.
+ * @remarks The bone's length is measured from the rest pose: the direction to its next role's bone
+ * (a humanoid's chain: the lower leg's to the foot), the line from its parent continued for a role
+ * ending a chain (the head, the toes, a finger's tip), else the direction to its child, to the mean
+ * of its children, the line from its parent, else its +y. A hinge's angle is a right-hand turn
+ * about its axis: on Blender-made rigs (each bone along its +y) a knee and an elbow bend about +X,
+ * positive.
  */
 export type RigJointLimitDef = {
   /**

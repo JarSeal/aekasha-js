@@ -66,6 +66,7 @@ export type {
   SetAnimationGraphOptions,
 } from './graph/AnimGraphApi';
 export { BONE_ROLES } from './graph/AnimGraphTypes';
+export { HUMANOID_JOINT_LIMITS } from './graph/JointLimits';
 export type {
   AnimAimYawDef,
   AnimBlend1DPoint,

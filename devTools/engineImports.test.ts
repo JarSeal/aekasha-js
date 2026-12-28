@@ -157,6 +157,10 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'the IK solvers, which the IK spike bench (`devTools/bench/ikSpike.ts`) runs against three’s `CCDIKSolver` in Node and in a page (p401 Phase 0); it imports only `PoseMath.ts`',
   },
+  'src/_engine/features/animation/graph/JointLimits.ts': {
+    reason:
+      'a rig’s joint limits (the humanoid defaults under its rig JSON’s) into the solvers’ records, which the joint limits report (`devTools/animation/jointLimitsReport.ts`) measures the toolkit’s clips against (p401 Phase 2); it imports `PoseIK.ts` and the graph’s types',
+  },
   'src/_engine/features/animation/graph/PoseMath.ts': {
     reason:
       'the pose modifiers’ maths (the chain’s transforms in the root’s space), which the IK spike bench builds its solves on (p401 Phase 0); import-free',
