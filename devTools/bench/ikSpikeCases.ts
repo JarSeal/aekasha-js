@@ -9,12 +9,11 @@
 import { Bone, BufferGeometry, MeshBasicMaterial, Skeleton, SkinnedMesh, Vector3 } from 'three';
 import { CCDIKSolver, type IK } from 'three/addons/animation/CCDIKSolver.js';
 import {
-  CCD_LINK,
-  CCD_LINK_FLOATS,
   IK_SOLVE,
   IK_SOLVE_FLOATS,
-  JOINT_KIND,
+  JOINT_LIMIT_FLOATS,
   solveCcd,
+  writeJointLimit,
 } from '../../src/_engine/features/animation/graph/PoseIK';
 import { MESH_FLOATS, writeChainMesh } from '../../src/_engine/features/animation/graph/PoseMath';
 
@@ -117,16 +116,14 @@ export const createOurSolver = (rig: IkSpikeRig) => {
   // The path and its ancestors, parents first
   const chain = Int16Array.from([rig.names.indexOf('base'), ...path]);
   const mesh = new Float64Array(rig.names.length * MESH_FLOATS);
-  const links = new Float64Array(HINGES.length * CCD_LINK_FLOATS);
-  HINGES.forEach((hinge, i) => {
-    const l = i * CCD_LINK_FLOATS;
-    links[l + CCD_LINK.KIND] = JOINT_KIND.HINGE;
-    links[l + CCD_LINK.AXIS_X] = hinge.axis[0];
-    links[l + CCD_LINK.AXIS_Y] = hinge.axis[1];
-    links[l + CCD_LINK.AXIS_Z] = hinge.axis[2];
-    links[l + CCD_LINK.MIN] = hinge.min;
-    links[l + CCD_LINK.MAX] = hinge.max;
-  });
+  const links = new Float64Array(HINGES.length * JOINT_LIMIT_FLOATS);
+  HINGES.forEach((hinge, i) =>
+    writeJointLimit(links, i * JOINT_LIMIT_FLOATS, {
+      kind: 'HINGE',
+      axis: hinge.axis,
+      twist: [hinge.min, hinge.max],
+    })
+  );
   const solve = new Float64Array(IK_SOLVE_FLOATS);
   /** Solves toward the target at `targets[to..]` from the start pose; the miss in `solve` */
   const run = (targets: Float64Array, to: number, iterations: number, tolerance: number) => {
