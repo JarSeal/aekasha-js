@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 0 implemented
 Category: Animation
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Blocks: p402_foot-placement-and-limb-clamp.md, p403_look-at-and-aim-ik.md, p404_hand-ik-grips-and-rifle-stance.md, p405_secondary-motion-springs-and-lean.md, p406_ragdoll.md, p408_root-motion-intents.md (soft: the debug draw hook)
@@ -55,9 +55,40 @@ Full-body IK (p400's Later). Feet, look-at, hands, springs and ragdolls are the 
 
 ## Phases
 
-### Phase 0: The spike
+### Phase 0: The spike — done
 - Run three's `CCDIKSolver` on a copy of the arm's bones (the TRS copied in and out) against a first `solveCcd`, on the same targets: the result (the end's miss, the joints' angles) and the cost per solve in Node (Vitest bench) and in the browser. Record both. The verdict is expected to be our own (p400 D1); a surprise goes back to the epic.
 - Pick each rig's chain for the solvers and record them in the plan: the arm by CCD; the tentacle by FABRIK; the legs and arms by two-bone.
+
+**As built** (2026-12-28):
+- `graph/PoseIK.ts` holds a first `solveCcd(pose, parents, rest, mesh, path, links, target, to, solve)`: a path of bones top first, a link for **every** path bone (`CCD_LINK_FLOATS`: `JOINT_KIND.FREE` or `HINGE`, its axis in the bone's own frame, its range in radians from the rest pose's local rotation), the settings and results in one `Float64Array` (`IK_SOLVE`: `ITERATIONS`, `TOLERANCE`, `MAX_STEP` (the damping: the largest turn a link takes a step), `TIP_X`-`Z`, out `MISS`, `ITERATIONS_USED`). The **tip** is a point in the end bone's own frame (its origin by default), so the end is a link too: it turns only when the tip is off its origin. The mesh stays current for the path (a link's turn is carried to the bones below it in place, no rebuild). A hinge flattens the tip's and the target's directions onto its plane, takes the signed angle, and sets its local rotation to the rest's turned about the axis (its other turns dropped). The wanted angle is taken round to within half a turn of the range's centre before the clamp, as three does: without it, a hinge folded against one limit stays stuck there (the first run's worst misses, 87 cm). The cost is that a hinge can jump from one limit to the other across its forbidden arc, so a moving target near a limit can pop. Phase 1 decides whether that stays. `PoseIK.test.ts` has its first cases: free links, hinges on their axis, a range held, past the reach, the tip.
+- The spike: `devTools/bench/ikSpike.ts` (the CLI: Node, then the same cases bundled by esbuild into a blank headless Chromium page, no dev server), `ikSpikeCases.ts` (the cases, browser-safe), `ikSpikeRig.ts` (the arm's rig and the start pose, `Idle_Loop`'s first keys, from its GLB) and `ikSpike.bench.ts` (`npx vitest bench --run --reporter=verbose devTools/bench/ikSpike.bench.ts`; Vitest 5's bench is `test(…, ({ bench }) => bench.compare(…))`, its tables shown only by the verbose reporter). `PoseIK.ts` and `PoseMath.ts` are on `devTools/engineImports.test.ts`' list for it.
+- The case: the arm's path `turret → arm1 → arm2 → arm3 → wrist` with the wrist's origin as the tip (three's effector), the turret a hinge about y (±180°), arm1 about x (±100°), arm2 about x (±150°), arm3 about y (its roll, ±180°); 200 seeded targets around arm1's joint (10 % past the reach, 1.32 m), each solve from the start pose, no tolerance in the comparison (three has none).
+- **Results** (the M2, Node 22.13.0 and headless Chromium 159; the miss over the 180 targets within reach, µs a solve):
+
+  | Iterations | Solver | Miss mean | p95 | Within 1 mm | Past the reach: miss over the gap | µs (Node) | µs (Chromium) |
+  |---|---|---|---|---|---|---|---|
+  | 4 | ours | 4.11 cm | 15.2 cm | 14 % | 8.8 cm | 1.8 | 1.8 |
+  | 4 | three | 8.18 cm | 29.0 cm | 5 % | 8.5 cm | 8.0 | 8.2 |
+  | 10 | ours | 0.69 cm | 3.4 cm | 65 % | 1.0 cm | 4.1 | 3.9 |
+  | 10 | three | 4.40 cm | 24.9 cm | 38 % | 1.6 cm | 17.9 | 18.5 |
+  | 20 | ours | 0.33 cm | 0.8 cm | 88 % | 0.06 cm | 7.3 | 7.0 |
+  | 20 | three | 3.71 cm | 22.8 cm | 64 % | 0.5 cm | 31.6 | 32.6 |
+
+  Ours with a 1 mm tolerance (at most 100 iterations): 23 iterations on average, 98 % within 1 mm, 8 µs a solve. Vitest's bench agrees (means 2.1 / 4.7 / 8.3 µs ours, 8.0 / 18.0 / 31.6 µs three's). Where both solve a target within 1 mm they find the same pose (the yaw and the pitches within 1°) for 89-100 % of the targets, 0.003-0.016° apart on average. Ours converges faster because a hinge takes its exact best turn on its plane, where three turns the shortest arc and then projects the quaternion onto the axis. Three's cost is about a third the copy in and out and `updateMatrixWorld`, the rest its `Vector3` and `Matrix4` maths.
+- **Verdict:** our own, as p400 D1 expected: 4-5× faster, a smaller miss at every iteration count, no allocation, and no three in the evaluator. Nothing goes back to the epic.
+- **CCD's local minimum:** 2 of the 180 targets within reach (at shoulder height to the arm's side) end 20 cm off in both solvers, the turret turned the wrong way and arm1 against its −100° limit. It's CCD's, not ours. For the arm example a target eased from where the gripper is keeps away from it. Phase 1 notes it in `PoseIK.ts`' header, Phase 6 on the Hub's Animation page.
+- **The code moved since the plan** (found by the spike):
+  - The arm has a third clip, `Reach_Grab` (arm1 and the wrist pitched, the fingers closed 15° about z), besides `Idle_Loop` and `PickPlace_Loop` (the epic's Grounding lists two). Its finger channels are a third answer to open question 2.
+  - The arm's joints (from its clips): the turret yaws about y, arm1 and arm2 pitch about x, **arm3 rolls** about y (its own length, so the epic's "a yaw joint and three hinges" is a yaw, two pitches, a roll and the wrist's pitch), the wrist pitches about x (and rolls in `PickPlace_Loop`), the fingers open about z.
+  - With `to: 'wrist'`, the tip is the wrist's origin: the gripper doesn't reach the target, its wrist does, and arm3's roll and the wrist's pitch move nothing. The grab needs the tip at the grip point between the fingers (about 0.1 m along the wrist's +y). `solveCcd` has the tip already; **Phase 3 adds an optional `tip`** to `CHAIN_IK` (a point in the end bone's frame, or the name of a rig socket on it: `tip: 'grip'`) unless the review decides otherwise. The tentacle needs the same, since `tentacle_12` has no child.
+
+**The chains** (the second step):
+
+| Rig | Modifier and solver | Bones | Joints |
+|---|---|---|---|
+| `roboticArm` | `CHAIN_IK`, `CCD`, by bone names | `turret → arm1 → arm2 → arm3 → wrist`, the tip at the rig's `grip` socket | hinges: turret y (full turn), arm1 x, arm2 x, arm3 y (the roll), wrist x; the ranges in its new rig JSON (Phase 2) |
+| `tentacle` | `CHAIN_IK`, `FABRIK`, by bone names | `tentacle_01 → … → tentacle_12` (`root` fixed: 0.25 m, then 0.125 m a bone), the tip 0.125 m along `tentacle_12`'s +y | swing cones per joint (Phase 2's limits by bone name) |
+| `ualMannequin`, `aekashaMannequin`, `mpfbHuman` | `TWO_BONE_IK`, by role | legs `*_UPPER_LEG → *_LOWER_LEG → *_FOOT`, arms `*_UPPER_ARM → *_LOWER_ARM → *_HAND`; the pole a knee's forward, an elbow's back and down | hinges at the knees and elbows (`HUMANOID_JOINT_LIMITS`, Phase 2). On MPFB a twist bone sits between each pair (`upperarm02.L` between the upper and lower arm, `lowerleg02.L` between the lower leg and the foot); the two-bone solve works in the root's space and leaves a twist bone's local rotation as it is, as `FOOT_IK` does on MPFB today. Phase 1's tests cover a chain with a bone between |
 
 ### Phase 1: The solvers
 - `PoseIK.ts` with its tests: known poses solved within a tolerance; reach past the chain's length (straight toward the target); the pole; the limits held; the soft reach; no allocation (a test over many solves with a heap check where Vitest allows, and the bench in Phase 6).
@@ -91,4 +122,4 @@ Full-body IK (p400's Later). Feet, look-at, hands, springs and ragdolls are the 
 ## Open questions
 
 1. Modifiers without a graph (the clip player's instances): worth a `setAnimationModifiers` for props, or is a one-layer graph enough? Decided in Phase 5 from the arm's graph's size.
-2. The fingers' close on the arm: an additive clip, or IK per finger (two-bone on each of `finger_l` / `finger_r`)?
+2. The fingers' close on the arm: an additive clip, or IK per finger (two-bone on each of `finger_l` / `finger_r`)? Phase 0 found a third option: `Reach_Grab`'s finger channels (closed 15° about z) on a layer masked to the fingers. Note that a finger is one bone below the wrist, so a two-bone solve has nothing to bend.

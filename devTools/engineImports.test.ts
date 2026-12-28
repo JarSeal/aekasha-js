@@ -153,6 +153,14 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'the texture refs, texture array layers and atlas cells in a TSL material’s inputs, which the gather’s texture closure and streaming manifest read as the runtime’s resolvers do (p302 D6, p299 D5)',
   },
+  'src/_engine/features/animation/graph/PoseIK.ts': {
+    reason:
+      'the IK solvers, which the IK spike bench (`devTools/bench/ikSpike.ts`) runs against three’s `CCDIKSolver` in Node and in a page (p401 Phase 0); it imports only `PoseMath.ts`',
+  },
+  'src/_engine/features/animation/graph/PoseMath.ts': {
+    reason:
+      'the pose modifiers’ maths (the chain’s transforms in the root’s space), which the IK spike bench builds its solves on (p401 Phase 0); import-free',
+  },
   'src/_engine/features/texturesets/TextureSetRefs.ts': {
     reason:
       'the texture set inputs of a TSL material and the textures they need, which the gather’s texture closure and streaming manifest read as the feature’s resolver does (p303 D1)',
