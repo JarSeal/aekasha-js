@@ -893,17 +893,27 @@ a base layer's AnimState let it part from the body for a while, and the body nev
   default 0.05), so a step's edge rises over a few frames, and so does a switch between the two.
   It's for the upright AnimStates: a `'GROUND'` tilt places the visual itself.
 
+  Which floor is the graph's `drift.ground`: `'RAY'` (the default) the floor ray's under the
+  body, or `'FEET'` the lower of the feet's floors from a [`FOOT_IK`](#pose-modifiers) with
+  `floor: 'CASTS'` (the ray's while neither foot has one). On stairs `'FEET'` stands the visual on
+  the lower step and the other leg bends up to the higher. On a slope it stands it on the downhill
+  foot's floor, half a stride's rise under the ray's, and over rocks it follows each plant. The
+  toolkit's graph keeps `'RAY'`: along a ramp over steps the ray's floor is smooth, the pelvis'
+  drop gives the lower foot its reach, and `'FEET'` put the feet farther from the ground
+  ([measured](#feet-on-stairs-and-rocks)).
+
 A Phrase's start and stop take their own `yaw`; its loop, and all of them for `tilt` and
 `height`, the Phrase's. The settings are the base layer's only (an error on another layer), and a
 graph that uses none of them costs nothing for them. The graph's `drift`
-([`AnimDriftDef`](api:AnimDriftDef)) holds the four rates and limits.
+([`AnimDriftDef`](api:AnimDriftDef)) holds the rates, the limits and the floor.
 
 ### Pose modifiers
 
 The layers make a pose from clips; **pose modifiers** then bend it to fit the body, the ground
 and the game: legs that stride further than their clip, hips turned toward the move, a chest
-turned to an aim, feet held where they landed and stood on the floor, a hand or a claw reaching for
-a point ([Reaching with IK](#reaching-with-ik)). They're the graph's `modifiers`
+turned to an aim, feet held where they landed and stood on the ground under each, hands and a head
+kept out of the floor in a tumble, a hand or a claw reaching for a point
+([Reaching with IK](#reaching-with-ik)). They're the graph's `modifiers`
 ([`AnimModifierDef`](api:AnimModifierDef)), run in their order on the layers' pose before the
 bones are written:
 
@@ -922,9 +932,9 @@ const graph = defineAnimGraph({
     { type: 'STRIDE_WARP' },
     // The hips and legs toward the move, the chest keeping the facing
     { type: 'ORIENTATION_WARP', direction: { left: 'velocityLeft', forward: 'velocityForward' } },
-    // On the ground only: a planted foot held, then the feet on the floor
+    // On the ground only: a planted foot held, then each foot on the ground under it
     { type: 'FOOT_LOCK', weight: 'isGrounded' },
-    { type: 'FOOT_IK', weight: 'isGrounded' },
+    { type: 'FOOT_IK', weight: 'isGrounded', floor: 'CASTS' },
   ],
   layers: [
     // A base layer whose loop matches the speed (Matching the body above)
@@ -982,8 +992,8 @@ seconds; a loop's may run across its end). The toolkit's walk:
 
 `npx tsx devTools/animation/findSyncMarkers.ts <file.glb> --rig <file.rig.json> --contacts --roles`
 prints them for a GLB's clips, as it prints the markers; check them on the model, as the markers.
-A clip without contacts locks nothing, and the gather checks their times against the clip's
-length.
+A clip without contacts locks nothing, tilts no foot and predicts no landing, and the gather checks
+their times against the clip's length.
 
 **`FOOT_LOCK`** ([`AnimFootLockDef`](api:AnimFootLockDef)): a foot its clips have down stays where
 it landed in the world while the body moves on and the visual turns, so it doesn't slide.
@@ -1002,22 +1012,109 @@ it landed in the world while the body moves on and the visual turns, so it doesn
 - [`getAnimFootLock`](api:getAnimFootLock)`(entityId, 'LEFT' | 'RIGHT')` reads how firmly a foot
   is held: 1 held, falling to 0 as it blends back, undefined without a `FOOT_LOCK`.
 
-**`FOOT_IK`** ([`AnimFootIkDef`](api:AnimFootIkDef)): stands the feet on the floor a character's
-floor ray sees, a plane through its last hit along the ground's normal.
+**`FOOT_IK`** ([`AnimFootIkDef`](api:AnimFootIkDef)): stands the feet on the floor. Its `floor`
+says which: `'RAY'` (the default) is the plane a character's floor ray sees, through its last hit
+along the ground's normal, one plane for both feet; `'CASTS'` gives each foot its own, from rays
+of its own (below).
 
 - Each foot keeps its height over the visual's ground in the pose, measured from the plane under
   it, so on a slope the uphill foot rises and the downhill one drops; never under its height in the
   rig's rest pose (the ankle over the sole, and the toes when the rig maps them), so a pose that
   sinks a foot (an air pose's hanging toe at a landing) is lifted onto the floor.
 - The pelvis lowers as far as the lower foot's leg needs, at most `maxDrop` (metres, default
-  0.25), easing there with `dropHalfLife` (default 0.08 s), so an edge doesn't snap it.
-- Each foot turns from upright toward the floor's normal by its planted share (its clips'
+  0.25), easing there with `dropHalfLife` (default 0.08 s), so an edge doesn't snap it. It never
+  rises over the pose.
+- Each foot turns from upright toward its floor's normal by its planted share (its clips'
   contacts), so a foot in the air keeps its swing.
 - After a `FOOT_LOCK`, a held foot keeps its place and takes the floor's height.
-- One plane under the body serves both feet: on steps (a ramp collider under them) the feet follow
-  the ramp, not each tread. A cast per foot isn't there yet.
 - Without a character, or with no floor in the ray's reach, it does nothing (the pelvis eases
   back).
+
+**Each foot on its own ground** (`floor: 'CASTS'`): one plane under the body's centre doesn't know
+the ground under each foot. On stairs whose body walks a ramp, the feet follow the ramp and the
+toes go into the next riser; on rocks, a foot stands in the air beside a rock or inside it. With
+casts:
+
+```ts
+{ type: 'FOOT_IK', weight: 'isGrounded', floor: 'CASTS' }
+```
+
+- **Three rays a foot,** straight down from over its heel, its ball and its toe tip: from `castUp`
+  over them (metres, default 0.5: the highest step a foot finds over where the pose has it) to
+  `castDown` under them (default the leg's length). The highest hit is the foot's support, so a
+  toe over the next step finds it. A rig without toe roles casts at the ankle alone.
+- **Its own floor:** a plane through the support along its normal, then everything above on it:
+  the foot's height, its tilt by its own normal, the pelvis as low as the lower foot's leg needs.
+  A normal steeper than 60° (a ray grazing a step's side) counts as level at the hit's height.
+- **Eased:** a foot's floor goes half the way to a new one in `floorHalfLife` (seconds, default
+  0.05), so a step's edge rises over a few frames and a frame's miss doesn't pop. The plane is
+  eased, not the height: on an even slope a moving foot doesn't lag.
+- **The plant predicted:** a foot in the air, in the last half of its swing toward its next
+  contact, is also cast where its clip will put it down (the foot's place at the contact's start,
+  moved along the clip's root path to then), and the higher hit wins. Up a step, the foot comes
+  down onto it instead of through its edge; down a step, it keeps the step it's leaving until its
+  own rays are past the edge. It reads the clip's [contacts](#pose-modifiers), so a clip without
+  them isn't predicted, nor one turning 1° or more, played ping-pong or reversed.
+- **A held foot,** after a `FOOT_LOCK`, is cast where it's held: it takes the ground's height and
+  normal there.
+- **What the rays see:** what a character's body touches, but no character (its own colliders or
+  another's) and no sensor. Physics' [reserved groups](hub:features/physics#reserved-groups) part
+  the two: a `BODY_ONLY` collider is walked on by the bodies and not seen by the feet (a ramp over
+  stairs), a `FEET_ONLY` one is stood on by the feet and not touched by a character (the steps
+  under the ramp).
+- **Where they miss:** a foot whose rays find nothing takes the floor ray's plane (a hole under one
+  foot: no lift), then none (its pose's place). A character that isn't a physics object (the
+  animation editor's sandbox) uses the floor ray's plane.
+- **With physics on a worker** (the default), the feet of every character go to it in one request a
+  frame and each foot uses the last answer, a frame late: exact for a held foot, which doesn't
+  move; a foot crossing an edge takes the new height a frame after. On the main thread they're
+  cast in the frame.
+
+How close they put the feet on stairs and rocks, against the floor ray:
+[Feet on stairs and rocks](#feet-on-stairs-and-rocks).
+
+::: warning A foot over a step's edge floats
+A foot planted across a step's nosing finds the upper step under its heel or its toe tip and stands
+on it level, so the rest of its sole hangs over the lower tread, by up to a riser. On a flight of
+steps without a ramp the toolkit's mannequin floated about 8 cm on average going down, 6 cm going
+up 0.20 m steps (the floor ray's plane floats there too). The fix it needs, the foot pitched onto the
+edge or the plant moved off it, is [an open issue](hub:issues/foot-over-a-step-edge-floats).
+:::
+
+**`LIMB_CLAMP`** ([`AnimLimbClampDef`](api:AnimLimbClampDef)): keeps the head, the hands and the
+feet over the floor. A landing, a roll, a tumble or a get-up was made on flat ground; on a slope or
+by a step its hands, its head or its feet go through the floor. Put it last, after the feet:
+
+```ts
+{
+  type: 'LIMB_CLAMP',
+  // Only while these play: its weight is their share of the layer's blend
+  states: ['landHard', 'roll', 'tumble', 'getUpFront', 'getUpBack'],
+  floor: 'CASTS',
+}
+```
+
+- **`states`:** the AnimStates of its `layer` it applies in (default every one). Its weight is ×
+  their share of the layer's blend, so it fades in and out with their crossfades, and at 0 it
+  costs nothing and casts nothing. A [Phrase](#phrases) named covers each of its parts.
+- **`bones`** ([`AnimLimbClampBone`](api:AnimLimbClampBone)): the ends it keeps up, `HEAD`,
+  `LEFT_HAND`, `RIGHT_HAND`, `LEFT_FOOT` and `RIGHT_FOOT` (default all five). Each by its roles:
+  a limb is clamped only when the rig maps its upper bone, its lower one and its end (the neck and
+  the head for the head), and none is required.
+- **`margin`:** the height kept between the floor and an end, metres: one number for all, or
+  `{ head, hands, feet }` (defaults 0.1 from the head bone's origin, the skull's base; 0.04 from
+  the wrist; the feet 0 over their rest heights, as `FOOT_IK` keeps them).
+- **How it lifts:** a hand or a foot under its margin is lifted straight up by a two-bone solve
+  (the upper arm or leg turned, the elbow or knee bent, the end keeping its rotation), its x and z
+  kept, or pulled in toward its shoulder or hip at the height wanted when the limb can't reach.
+  The head is lifted by turning the neck toward the up, at most 60°.
+- **The floor:** `'RAY'` (the default) the floor ray's plane; `'CASTS'` a ray straight down from
+  each end, from `castUp` over it (default 0.5 m: the deepest an end can be through the floor and
+  still find it) to `castDown` under it (default 1 m: an end higher than that over any floor isn't
+  clamped), a foot's at its heel, ball and toe tip. A ray that misses means no floor in reach: no
+  lift. A foot already standing on a casting `FOOT_IK`'s floor takes that one. The floors aren't
+  eased: a clamp is a limit, and an end crossing a step's edge takes the new height at once (a
+  frame late with physics on a worker).
 
 ### Aiming
 
@@ -2406,15 +2503,19 @@ starts from the question and leads to the tool, the cause and the fix.
     stride and the pelvis' drop, an `ORIENTATION_WARP`'s turn with the move's and the clips'
     angles, a `FOOT_LOCK`'s feet ("L held 0.80 · 3.2 cm · R free 0.20": the planted share, how
     far a held foot's pose has pulled from its lock, the weight blending back), a `FOOT_IK`'s feet
-    ("L +3.2 cm 25.0° · R -1.0 cm": the lift and the tilt) and the pelvis' drop, or "no floor". An
+    ("L +3.2 cm 25.0° · R -1.0 cm": the lift and the tilt) and the pelvis' drop, or "no floor". A
+    `LIMB_CLAMP`'s lifts ("L hand +4.2 cm · head +1.0 cm": the ends it lifted), "every end over its
+    margin" or "no floor"; outside its `states` it reads "skipped (weight 0)". An
     `AIM_YAW`'s turn and the aim it follows ("chest 57.3° left (aim 57.3° left)"), "clamped" past
     its `maxAngle`. A `TWO_BONE_IK`'s or `CHAIN_IK`'s weight, its miss and the iterations its solve
     took ("weight 1.00 · miss 0.1 cm · 7 iterations"), or "its target grip is unset".
     **Draw**, under each row, draws the modifier in the scene, through the model: an IK chain's
     bones to its tip, its target (a cross, with its axes for a `matchRotation`), the miss from the
     tip to the target and each joint's limit; a two-bone limb's pole; a `FOOT_LOCK`'s holds; a
-    `FOOT_IK`'s floor under each foot; the warps' and the aim's angles. It needs
-    [lines](hub:features/lines).
+    `FOOT_IK`'s floor under each foot (a square on the plane, with casts each foot's own, its
+    support a cross and a predicted landing another) and the gap to it; a `LIMB_CLAMP`'s ends, each
+    one's floor and support, and its lift down to where the pose had it; the warps' and the aim's
+    angles. It needs [lines](hub:features/lines).
   - **IK targets**, for a graph that declares some: each one's source and where it was last read
     ("world at (0.41, 0.06, 0.62)", "entity crate at (…)", "bone hand_l of hero at (…) · offset",
     "unset").
@@ -2506,7 +2607,9 @@ isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, 
   [`AnimAimYawDef`](api:AnimAimYawDef), `FOOT_LOCK` [`AnimFootLockDef`](api:AnimFootLockDef),
   `FOOT_IK` [`AnimFootIkDef`](api:AnimFootIkDef), `TWO_BONE_IK`
   [`AnimTwoBoneIkDef`](api:AnimTwoBoneIkDef) with [`AnimTwoBonePoleDef`](api:AnimTwoBonePoleDef),
-  `CHAIN_IK` [`AnimChainIkDef`](api:AnimChainIkDef)); the IK targets
+  `CHAIN_IK` [`AnimChainIkDef`](api:AnimChainIkDef), `LIMB_CLAMP`
+  [`AnimLimbClampDef`](api:AnimLimbClampDef) with [`AnimLimbClampBone`](api:AnimLimbClampBone));
+  the IK targets
   [`AnimTargetDef`](api:AnimTargetDef).
 - IK targets on an instance: [`setAnimationTarget`](api:setAnimationTarget) with
   [`AnimationTarget`](api:AnimationTarget) ([`AnimationWorldTarget`](api:AnimationWorldTarget),
