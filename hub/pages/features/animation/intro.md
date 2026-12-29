@@ -8,7 +8,9 @@ the same way, and its colliders can follow the clip as kinematic bodies a charac
 Your code can play the clips one by one, or hand an instance to an **animation graph**, which
 picks and blends them itself from what the game knows (a speed, a landing, a stance): body
 layers, state machines, blend spaces, feet kept in step and switches that react at once,
-written as JSON or in code.
+written as JSON or in code. Its [IK](#reaching-with-ik) bends the pose to reach for what the game
+points at: a limb by an exact two-bone solve, a chain of any length by FABRIK or CCD within the
+rig's joint limits.
 
 A crowd costs less with the opt-in [animation LOD](#animation-lod): distant characters are posed
 every 2nd or 4th frame and stop posing their fingers and faces, off-screen ones only advance, and
