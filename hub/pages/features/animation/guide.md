@@ -2353,8 +2353,9 @@ predicted:
 - **On the main thread** they're cast in the animation, about 8.5 µs a character, and Rapier's
   answer to each ray is an object of its own: about 3.7 KB allocated a character a frame (375 KB a
   frame for the 100, against 3 KB with the floor ray), and 7 garbage collections over the 300
-  frames against 3. With many characters and physics on the main thread, a graph on `'RAY'` for
-  those far from the camera saves both.
+  frames against 3 ([an open issue](hub:issues/main-thread-foot-casts-allocate-in-rapier)). With
+  many characters and physics on the main thread, a graph on `'RAY'` for those far from the camera
+  saves both.
 - A `LIMB_CLAMP` casts only in its `states` (none in this walk), a ray an end.
 
 ::: dev-only Measuring it yourself
