@@ -2,6 +2,7 @@
   "$schema": "../../../../.schemas/inputMap.schema.json",
   "name": "Second player",
   "description": "Moves along the follow camera's view and turns toward where it goes.",
+  "enabledInDebugCam": "ENABLED_IN_DEBUG",
   "actions": {
     "move": { "type": "AXIS_2D", "name": "Move" },
     "jump": { "type": "BUTTON", "name": "Jump" }

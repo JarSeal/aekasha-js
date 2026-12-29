@@ -2,6 +2,7 @@
   "$schema": "../../../.schemas/inputMap.schema.json",
   "name": "Player",
   "description": "Tank controls: turn, and move along the facing.",
+  "enabledInDebugCam": "ENABLED_IN_DEBUG",
   "actions": {
     "turn": { "type": "AXIS_1D", "name": "Turn left / right" },
     "forward": { "type": "AXIS_1D", "name": "Move forward / back" },

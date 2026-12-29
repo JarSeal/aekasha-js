@@ -24,11 +24,17 @@ export type {
 export type { EventQueue, TempContactForceEvent } from './types/PhysicsEventTypes';
 export type {
   PhysRay,
+  RayBatchFilter,
   RayColliderHitAPI,
   RayColliderIntersectionAPI,
   ShapeCastHitAPI,
 } from './types/PhysicsQueryTypes';
-export { FeatureType, QueryFilterFlags } from './types/PhysicsQueryTypes';
+export {
+  FeatureType,
+  QueryFilterFlags,
+  RAY_BATCH_IN_STRIDE,
+  RAY_BATCH_OUT_STRIDE,
+} from './types/PhysicsQueryTypes';
 export type {
   PhysicsBackgroundBehavior,
   PhysicsEngine,

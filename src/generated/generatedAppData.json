@@ -103960,6 +103960,7 @@
         {
           "name": "Player",
           "description": "Tank controls: turn, and move along the facing.",
+          "enabledInDebugCam": "ENABLED_IN_DEBUG",
           "actions": {
             "turn": {
               "type": "AXIS_1D",
@@ -109031,6 +109032,7 @@
         {
           "name": "Player",
           "description": "Tank controls: turn, and move along the facing.",
+          "enabledInDebugCam": "ENABLED_IN_DEBUG",
           "actions": {
             "turn": {
               "type": "AXIS_1D",
@@ -119018,6 +119020,7 @@
         {
           "name": "Player",
           "description": "Tank controls: turn, and move along the facing.",
+          "enabledInDebugCam": "ENABLED_IN_DEBUG",
           "actions": {
             "turn": {
               "type": "AXIS_1D",
@@ -119117,6 +119120,7 @@
         {
           "name": "Second player",
           "description": "Moves along the follow camera's view and turns toward where it goes.",
+          "enabledInDebugCam": "ENABLED_IN_DEBUG",
           "actions": {
             "move": {
               "type": "AXIS_2D",

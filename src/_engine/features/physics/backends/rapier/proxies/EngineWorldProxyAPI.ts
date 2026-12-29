@@ -16,12 +16,15 @@ import type {
   MultibodyJointAPI,
   MultibodyJointParams,
 } from '../../../types/PhysicsJointTypes';
-import type {
-  PhysRay,
-  QueryFilterFlags,
-  RayColliderHitAPI,
-  RayColliderIntersectionAPI,
-  ShapeCastHitAPI,
+import {
+  RAY_BATCH_IN_STRIDE,
+  RAY_BATCH_OUT_STRIDE,
+  type PhysRay,
+  type QueryFilterFlags,
+  type RayBatchFilter,
+  type RayColliderHitAPI,
+  type RayColliderIntersectionAPI,
+  type ShapeCastHitAPI,
 } from '../../../types/PhysicsQueryTypes';
 import type {
   PhysicsSnapshot,
@@ -466,6 +469,68 @@ export class EngineWorldProxyAPI implements WorldAPI {
       filterExcludeRigidBody,
       filterPredicate,
       debug
+    );
+  }
+
+  // p402 Phase 1
+  castRayBatchSync(
+    rays: Float32Array,
+    count: number,
+    out: Float32Array,
+    filter?: RayBatchFilter
+  ): Float32Array {
+    const observer = backend.queryObserver;
+    const solid = filter?.solid ?? false;
+    const flags = filter?.filterFlags;
+    const groups = filter?.filterGroups;
+    const rapierRay = (scratchRay ??= new backend.RAPIER.Ray(
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 0, z: 0 }
+    ));
+    const { origin, dir } = rapierRay;
+    for (let i = 0; i < count; i++) {
+      const r = i * RAY_BATCH_IN_STRIDE;
+      origin.x = rays[r];
+      origin.y = rays[r + 1];
+      origin.z = rays[r + 2];
+      dir.x = rays[r + 3];
+      dir.y = rays[r + 4];
+      dir.z = rays[r + 5];
+      const maxToi = rays[r + 6];
+      // The observer (debug stats and helpers) sees each ray as a cast of its own
+      const token = observer
+        ? observer.onQuery('CAST_RAY_AND_GET_NORMAL', origin, dir, maxToi, undefined)
+        : 0;
+      const inter = backend.world.castRayAndGetNormal(rapierRay, maxToi, solid, flags, groups);
+      const colliderAPI = inter ? getColliderAPI(inter.collider.handle) : undefined;
+      const o = i * RAY_BATCH_OUT_STRIDE;
+      if (inter && colliderAPI) {
+        out[o] = inter.timeOfImpact;
+        out[o + 1] = inter.normal.x;
+        out[o + 2] = inter.normal.y;
+        out[o + 3] = inter.normal.z;
+        out[o + 4] = colliderAPI.id;
+      } else {
+        out[o] = -1;
+        out[o + 1] = 0;
+        out[o + 2] = 0;
+        out[o + 3] = 0;
+        out[o + 4] = -1;
+      }
+      if (observer) observer.onResult(token, out[o] >= 0 ? out[o] : null, out[o] >= 0 ? 1 : 0);
+    }
+    return out;
+  }
+  async castRayBatch(
+    rays: Float32Array,
+    count: number,
+    filter?: RayBatchFilter
+  ): Promise<Float32Array> {
+    return this.castRayBatchSync(
+      rays,
+      count,
+      new Float32Array(count * RAY_BATCH_OUT_STRIDE),
+      filter
     );
   }
 

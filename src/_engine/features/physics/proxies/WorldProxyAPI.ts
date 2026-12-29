@@ -16,6 +16,7 @@ import type { PhysicsResponse } from '../protocol/PhysicsDownProtocol';
 import { PhysicsProtocolType } from '../protocol/PhysicsProtocolType';
 import type {
   WorldCastRayAndGetNormalResponse,
+  WorldCastRayBatchResponse,
   WorldCastRayResponse,
   WorldCastShapeResponse,
   WorldContactPairsResponse,
@@ -42,12 +43,15 @@ import type {
   MultibodyJointAPI,
   MultibodyJointParams,
 } from '../types/PhysicsJointTypes';
-import type {
-  PhysRay,
-  QueryFilterFlags,
-  RayColliderHitAPI,
-  RayColliderIntersectionAPI,
-  ShapeCastHitAPI,
+import {
+  RAY_BATCH_IN_STRIDE,
+  RAY_BATCH_OUT_STRIDE,
+  type PhysRay,
+  type QueryFilterFlags,
+  type RayBatchFilter,
+  type RayColliderHitAPI,
+  type RayColliderIntersectionAPI,
+  type ShapeCastHitAPI,
 } from '../types/PhysicsQueryTypes';
 import type {
   PhysicsSnapshot,
@@ -60,6 +64,22 @@ import type {
 /** Logs a rejected delete that nobody awaits (WorldProxyAPI's removes). */
 const logFailedRemove = (err: unknown) =>
   lerror(`Physics remove failed: ${err instanceof Error ? err.message : String(err)}`);
+
+/** A ray batch's rays as queries for the observer (debug only: allocates), one token a ray. */
+const getBatchQueryTokens = (
+  observer: NonNullable<ReturnType<typeof getPhysicsQueryObserver>>,
+  rays: Float32Array,
+  count: number
+) => {
+  const tokens: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const r = i * RAY_BATCH_IN_STRIDE;
+    const origin = { x: rays[r], y: rays[r + 1], z: rays[r + 2] };
+    const dir = { x: rays[r + 3], y: rays[r + 4], z: rays[r + 5] };
+    tokens.push(observer.onQuery('CAST_RAY_AND_GET_NORMAL', origin, dir, rays[r + 6], undefined));
+  }
+  return tokens;
+};
 
 /**
  * The world in WORKER_THREAD mode: each call is a message to the worker, and the settings' sync
@@ -476,6 +496,34 @@ export class WorldProxyAPI implements WorldAPI {
   }
 
   castRayAndGetNormalSync(): RayColliderIntersectionAPI | null {
+    throw new Error('Raycasting must be async in Worker mode.');
+  }
+
+  // p402 Phase 1
+  async castRayBatch(
+    rays: Float32Array,
+    count: number,
+    filter?: RayBatchFilter
+  ): Promise<Float32Array> {
+    // Exactly the rays asked for, transferred: the caller's array stays its own to reuse
+    const sent = rays.slice(0, count * RAY_BATCH_IN_STRIDE);
+    const observer = getPhysicsQueryObserver();
+    // The observer (debug stats and helpers) sees each ray as a cast of its own
+    const tokens = observer ? getBatchQueryTokens(observer, sent, count) : null;
+    const { hits } = await messageWorkerAsync<WorldCastRayBatchResponse>(
+      { type: PhysicsProtocolType.WORLD_CAST_RAY_BATCH, rays: sent, count, filter },
+      [sent.buffer]
+    );
+    if (observer && tokens) {
+      for (let i = 0; i < count; i++) {
+        const toi = hits[i * RAY_BATCH_OUT_STRIDE];
+        observer.onResult(tokens[i], toi >= 0 ? toi : null, toi >= 0 ? 1 : 0);
+      }
+    }
+    return hits;
+  }
+
+  castRayBatchSync(): Float32Array {
     throw new Error('Raycasting must be async in Worker mode.');
   }
 

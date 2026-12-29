@@ -16,7 +16,7 @@ import type {
   JointParams,
   MultibodyJointParams,
 } from '../types/PhysicsJointTypes';
-import type { PhysRay, QueryFilterFlags } from '../types/PhysicsQueryTypes';
+import type { PhysRay, QueryFilterFlags, RayBatchFilter } from '../types/PhysicsQueryTypes';
 import type { BodyWorldBounds, WorldBoundsBox } from '../types/PhysicsWorldBoundsTypes';
 import type { PhysicsSnapshot, RestoreSnapshotOpts } from '../types/PhysicsWorldTypes';
 import type { PhysicsProtocolType } from './PhysicsProtocolType';
@@ -169,6 +169,13 @@ export type PhysicsUpProtocol =
         filterGroups?: InteractionGroupsAPI;
         filterExcludeCollider?: number;
         filterExcludeRigidBody?: number;
+      }
+    | {
+        type: PhysicsProtocolType.WORLD_CAST_RAY_BATCH;
+        /** Exactly `count` rays (sent transferred) */
+        rays: Float32Array;
+        count: number;
+        filter?: RayBatchFilter;
       }
     | { type: PhysicsProtocolType.WORLD_CONTACT_PAIRS_WITH; colliderId: number }
     | { type: PhysicsProtocolType.WORLD_INTERSECTION_PAIRS_WITH; colliderId: number }

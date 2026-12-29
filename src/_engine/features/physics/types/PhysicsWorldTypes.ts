@@ -17,6 +17,7 @@ import type {
 import type {
   PhysRay,
   QueryFilterFlags,
+  RayBatchFilter,
   RayColliderHitAPI,
   RayColliderIntersectionAPI,
   ShapeCastHitAPI,
@@ -430,6 +431,37 @@ export type WorldAPI = {
     filterPredicate?: (collider: ColliderAPI) => boolean,
     debug?: RayDebugOpts
   ): RayColliderIntersectionAPI | null;
+  /**
+   * Casts many rays at once, each as `castRayAndGetNormal` would, with one filter for all: on
+   * `WORKER_THREAD` one message both ways (plain arrays), so a reader casting every frame (the feet
+   * of every character) costs one round trip.
+   * @param rays the rays, `RAY_BATCH_IN_STRIDE` numbers each (origin, direction, max time of
+   *   impact); only the first `count` are read, and the array can be reused once this returns
+   * @param count how many rays
+   * @param filter what every ray is filtered by
+   * @returns the hits, `RAY_BATCH_OUT_STRIDE` numbers a ray (time of impact or -1, normal, collider
+   *   id or -1), a new array
+   * @example
+   * ```ts
+   * // Two rays straight down from 2 m up, 3 m long
+   * const rays = new Float32Array([0, 2, 0, 0, -1, 0, 3, 1, 2, 0, 0, -1, 0, 3]);
+   * const hits = await getPhysicsWorld().castRayBatch(rays, 2, {
+   *   filterFlags: QueryFilterFlags.EXCLUDE_SENSORS,
+   * });
+   * const groundY = hits[0] >= 0 ? 2 - hits[0] : null;
+   * ```
+   */
+  castRayBatch(rays: Float32Array, count: number, filter?: RayBatchFilter): Promise<Float32Array>;
+  /**
+   * `castRayBatch()` without the wait, written into `out` (at least `count` ×
+   * `RAY_BATCH_OUT_STRIDE` long; returned): MAIN_THREAD only (throws on WORKER_THREAD).
+   */
+  castRayBatchSync(
+    rays: Float32Array,
+    count: number,
+    out: Float32Array,
+    filter?: RayBatchFilter
+  ): Float32Array;
   /**
    * Cast a ray and collects all the intersections between a ray and the scene.
    * @param ray The ray to cast.

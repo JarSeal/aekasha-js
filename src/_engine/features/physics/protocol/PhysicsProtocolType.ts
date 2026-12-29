@@ -62,6 +62,10 @@ export enum PhysicsProtocolType {
   WORLD_INTERSECTION_PAIRS_WITH = 304,
   WORLD_INTERSECTION_PAIR = 305,
   WORLD_CAST_SHAPE = 306,
+  // p402
+  /** Many rays down one message: `RAY_BATCH_IN_STRIDE` numbers a ray in, a `Float32Array` of
+   * `RAY_BATCH_OUT_STRIDE` numbers a ray back (transferred) */
+  WORLD_CAST_RAY_BATCH = 307,
 
   // RIGID >= 400 && RIGID < 600
   CREATE_RIGID_BODY = 400,
