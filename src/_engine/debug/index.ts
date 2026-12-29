@@ -104,6 +104,8 @@ export type {
 export { onGpuFrameTime } from './GPUFrameTime';
 export { GPU_MEMORY_TAB_ID, registerGPUMemorySource } from './GPUMemory';
 export type { GPUMemoryResource, GPUMemorySource } from './GPUMemory';
+export { setPoseModifierDebugDraw } from './PoseModifierDebugDraw';
+export type { PoseModifierDebugDrawOptions } from './PoseModifierDebugDraw';
 export {
   createProfilerTab,
   isProfilerAvailable,

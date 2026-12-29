@@ -883,6 +883,18 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
       },
     ],
   },
+  // p401 Phase 5: the IK example. At the probe (2 s) the claw has eased from the idle's grip point
+  // to its hover over the ring (about 1 s), pointed straight down by the graph's three CHAIN_IKs
+  exampleIkReach: {
+    variants: [
+      { id: 'hover', params: {}, reason: 'The claw open over the ring, the example’s start' },
+      {
+        id: 'held',
+        params: { exampleIkReachHeld: 'true' },
+        reason: 'A block on the grip socket in the closed claw (the fingers’ layer), hovering',
+      },
+    ],
+  },
   // p379 Phase 4: the engine events' example. 5 s: the walker stands to 0.5 s, walks (a print per
   // foot notify), jumps at 3 s and lands about 0.7 s later, and walks again; the counts are the
   // footprints' notifies, the landing's step events and the app's own channel, one per print

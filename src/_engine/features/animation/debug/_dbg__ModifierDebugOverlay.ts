@@ -2,7 +2,8 @@
 // turn on, drawn in the scene by `drawModifierDebug` (`_dbg__ModifierDebugDraw.ts`). The section is
 // in both windows that show an animated instance (the Character state window, whose gizmos the
 // character feature draws and can't import animation's for: it hosts the section; and the animated
-// instance window), so its toggles are the hook's switches in both.
+// instance window), so its toggles are the hook's switches in both; an app's are the public
+// `setPoseModifierDebugDraw` (`debug/PoseModifierDebugDraw.ts`, p401 Phase 5), the same switches.
 // Per instance its own lines (made at its first toggle, disposed with its last, at a scene change,
 // or when its graph goes or is replaced: a modifier's index is its graph's), so a frozen window's
 // instance keeps its moment while the others go on. Refilled at `APP_RENDER_SYNC`'s `DEBUG_DRAW`
@@ -12,6 +13,7 @@ import { getECSWorld, type ECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { APP_RENDER_SYNC_ORDER, ECSSystemStage } from '../../../kernel/loop/SystemStages';
 import { registerOnAllSceneEnters } from '../../../kernel/scene/Scene';
+import { lwarn } from '../../../utils/Logger';
 import { isLinesInstalledFor } from '../../lines/Lines';
 import type { AnimGraphInstance } from '../graph/AnimGraphSeam';
 import {
@@ -141,6 +143,39 @@ export const setModifierDrawn = (entityId: number, m: number, isDrawn: boolean) 
   // Drawn at once: a paused app runs no systems
   if (entry && drawn.has(entityId) && !entry.isFrozen) refillInstance(world, entityId, entry);
   syncSystem();
+};
+
+/**
+ * `setPoseModifierDebugDraw`'s implementation (`debug/PoseModifierDebugDraw.ts`, the thin entry on
+ * `aekasha/debug`): every modifier of the instance's graph, or the one at `modifier`. An entity
+ * without a graph, or an index it hasn't, is warned and changes nothing.
+ * @internal
+ */
+export const _setPoseModifierDebugDraw = (
+  entityId: number,
+  isDrawn: boolean,
+  modifier: number | undefined
+) => {
+  const world = getECSWorld();
+  const graph = world.isAlive(entityId)
+    ? world.getComponent(entityId, ComponentType.ANIMATION)?.graph
+    : null;
+  if (!graph) {
+    lwarn(`setPoseModifierDebugDraw: entity ${entityId} is no animated instance on a graph`);
+    return;
+  }
+  const count = graph.modifiers.length;
+  if (modifier !== undefined) {
+    if (!Number.isInteger(modifier) || modifier < 0 || modifier >= count) {
+      lwarn(
+        `setPoseModifierDebugDraw: entity ${entityId}'s graph has no modifier ${modifier} (it has ${count})`
+      );
+      return;
+    }
+    setModifierDrawn(entityId, modifier, isDrawn);
+    return;
+  }
+  for (let m = 0; m < count; m++) setModifierDrawn(entityId, m, isDrawn);
 };
 
 /**

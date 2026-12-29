@@ -239,6 +239,10 @@
       "updateCreateTool": "Function",
       "updateOnScreenTools": "Function"
     },
+    "src/_engine/debug/PoseModifierDebugDraw.ts": {
+      "PoseModifierDebugDrawOptions": "TypeAlias",
+      "setPoseModifierDebugDraw": "Function"
+    },
     "src/_engine/debug/Profiler.ts": {
       "_getEntityWindowOpener": "Function",
       "_getStatsSources": "Function",
@@ -555,6 +559,7 @@
       "PlaybackContacts": "TypeAlias",
       "PRESENTATION": "Variable",
       "PRESENTATION_COUNT": "Variable",
+      "RigJointLimitDef": "TypeAlias",
       "RigSocketDef": "TypeAlias"
     },
     "src/_engine/features/animation/BoneSockets.ts": {
@@ -563,7 +568,9 @@
       "detachFromBone": "Function",
       "listInstanceAttachments": "Function",
       "resolveRigSockets": "Function",
-      "writeBoneSockets": "Function"
+      "resolveSocketBone": "Function",
+      "writeBoneSockets": "Function",
+      "writeSocketOffset": "Function"
     },
     "src/_engine/features/animation/ClipBinding.ts": {
       "bindClip": "Function",
@@ -671,6 +678,7 @@
     "src/_engine/features/animation/graph/AnimGraphSceneData.ts": {
       "findSceneAnimGraph": "Function",
       "findSceneClipSet": "Function",
+      "findSceneRigLimits": "Function",
       "findSceneRigRoles": "Function",
       "findSceneRigSockets": "Function"
     },
@@ -694,13 +702,18 @@
       "MODIFIER_VALUE": "Variable",
       "MODIFIER_VALUE_COUNT": "Variable",
       "setAnimGraphRuntime": "Function",
+      "TARGET": "Variable",
+      "TARGET_FLOATS": "Variable",
+      "TARGET_SOURCE": "Variable",
       "TRAVEL": "Variable",
       "TRAVEL_COUNT": "Variable"
     },
     "src/_engine/features/animation/graph/AnimGraphTestRig.ts": {
       "ARM": "Variable",
+      "CHAIN": "Variable",
       "createGraphTestInstance": "Function",
       "getTestBoneAngle": "Function",
+      "GRAPH_TEST_CHAIN": "Variable",
       "GRAPH_TEST_CHARACTER": "Variable",
       "GRAPH_TEST_CLIPS": "Variable",
       "GRAPH_TEST_HUMANOID": "Variable",
@@ -715,6 +728,7 @@
       "AnimAimYawDef": "TypeAlias",
       "AnimBlend1DPoint": "TypeAlias",
       "AnimBlend2DPoint": "TypeAlias",
+      "AnimChainIkDef": "TypeAlias",
       "AnimClipMotionDef": "TypeAlias",
       "AnimDistanceMatchDef": "TypeAlias",
       "AnimDistanceMatchKind": "TypeAlias",
@@ -737,9 +751,12 @@
       "AnimStateDef": "TypeAlias",
       "AnimStrideWarpDef": "TypeAlias",
       "AnimSyncGroupDef": "TypeAlias",
+      "AnimTargetDef": "TypeAlias",
       "AnimTiltMode": "TypeAlias",
       "AnimTransitionDef": "TypeAlias",
       "AnimTransitionKind": "TypeAlias",
+      "AnimTwoBoneIkDef": "TypeAlias",
+      "AnimTwoBonePoleDef": "TypeAlias",
       "AnimVarDef": "TypeAlias",
       "AnimYawMode": "TypeAlias",
       "BONE_ROLES": "Variable",
@@ -753,6 +770,16 @@
       "ClipSetDef": "TypeAlias",
       "ClipSlotDef": "TypeAlias",
       "ClipVariantDef": "TypeAlias"
+    },
+    "src/_engine/features/animation/graph/AnimTargetApi.ts": {
+      "AnimationBoneTarget": "TypeAlias",
+      "AnimationEntityTarget": "TypeAlias",
+      "AnimationTarget": "TypeAlias",
+      "AnimationTargetPoint": "TypeAlias",
+      "AnimationWorldTarget": "TypeAlias",
+      "countLateTargets": "Function",
+      "getAnimationTarget": "Function",
+      "setAnimationTarget": "Function"
     },
     "src/_engine/features/animation/graph/BlendSpace.ts": {
       "Blend1D": "TypeAlias",
@@ -813,7 +840,21 @@
       "applyFootIk": "Function",
       "applyFootLock": "Function",
       "createFootModifierState": "Function",
-      "LOCK": "Variable"
+      "LOCK": "Variable",
+      "visualFrame": "Variable",
+      "visualInverse": "Variable",
+      "writeVisualFrame": "Function"
+    },
+    "src/_engine/features/animation/graph/IkModifiers.ts": {
+      "applyChainIk": "Function",
+      "applyTwoBoneIk": "Function",
+      "createIkModifierParts": "Function",
+      "IkRigData": "TypeAlias"
+    },
+    "src/_engine/features/animation/graph/IkTargets.ts": {
+      "IK_TARGET": "Variable",
+      "ikTarget": "Variable",
+      "readIkTarget": "Function"
     },
     "src/_engine/features/animation/graph/Inertialization.ts": {
       "applyInertialization": "Function",
@@ -823,6 +864,16 @@
       "isInertializing": "Function",
       "startInertialization": "Function",
       "stopInertialization": "Function"
+    },
+    "src/_engine/features/animation/graph/JointLimits.ts": {
+      "createRigJointLimits": "Function",
+      "getRigJointLimits": "Function",
+      "HUMANOID_JOINT_LIMITS": "Variable",
+      "JointLimitRig": "TypeAlias",
+      "ResolvedJointLimit": "TypeAlias",
+      "resolveRigJointLimits": "Function",
+      "toJointLimitInput": "Function",
+      "writeBoneLengthAxis": "Function"
     },
     "src/_engine/features/animation/graph/PhaseMatch.ts": {
       "advancePhaseMatches": "Function",
@@ -837,6 +888,24 @@
       "PhrasePart": "TypeAlias",
       "PhraseRow": "TypeAlias",
       "resolveChoice": "Function"
+    },
+    "src/_engine/features/animation/graph/PoseIK.ts": {
+      "applyHingeLimit": "Function",
+      "applySwingTwistLimit": "Function",
+      "IK_SOLVE": "Variable",
+      "IK_SOLVE_FLOATS": "Variable",
+      "JOINT_KIND": "Variable",
+      "JOINT_LIMIT": "Variable",
+      "JOINT_LIMIT_FLOATS": "Variable",
+      "JointLimitInput": "TypeAlias",
+      "MAX_IK_CHAIN": "Variable",
+      "solveCcd": "Function",
+      "solveFabrik": "Function",
+      "solveTwoBonePole": "Function",
+      "TWO_BONE": "Variable",
+      "TWO_BONE_FLOATS": "Variable",
+      "TWO_BONE_POLE": "Variable",
+      "writeJointLimit": "Function"
     },
     "src/_engine/features/animation/graph/PoseLayers.ts": {
       "blendLayerPose": "Function",
@@ -854,20 +923,28 @@
       "LEG_DROP": "Variable",
       "legDrop": "Variable",
       "lowerBone": "Function",
+      "MAX_EXTENSION": "Variable",
       "MESH": "Variable",
       "MESH_FLOATS": "Variable",
       "multiplyInverseQuat": "Function",
       "multiplyQuat": "Function",
       "solveTwoBone": "Function",
+      "TWO_BONE_TURN": "Variable",
+      "twoBoneTurns": "Variable",
       "writeAxisAngle": "Function",
       "writeChainMesh": "Function",
       "writeLegDrop": "Function",
-      "writeLocalRotation": "Function"
+      "writeLocalRotation": "Function",
+      "writeTwoBoneRotations": "Function",
+      "writeTwoBoneTurns": "Function"
     },
     "src/_engine/features/animation/graph/PoseModifierCompile.ts": {
       "ANIM_MODIFIER_ROLES": "Variable",
       "compileAnimModifiers": "Function",
-      "CompiledAnimModifier": "TypeAlias"
+      "CompiledAnimModifier": "TypeAlias",
+      "CompiledAnimTarget": "TypeAlias",
+      "IK_POLE": "Variable",
+      "IK_SOLVER": "Variable"
     },
     "src/_engine/features/animation/graph/PoseModifiers.ts": {
       "applyPoseModifiers": "Function",
@@ -8345,6 +8422,7 @@
       "AnimAimYawDef",
       "AnimBlend1DPoint",
       "AnimBlend2DPoint",
+      "AnimChainIkDef",
       "AnimClipMotionDef",
       "AnimDistanceMatchDef",
       "AnimDistanceMatchKind",
@@ -8367,15 +8445,20 @@
       "AnimStateDef",
       "AnimStrideWarpDef",
       "AnimSyncGroupDef",
+      "AnimTargetDef",
       "AnimTiltMode",
       "AnimTransitionDef",
       "AnimTransitionKind",
+      "AnimTwoBoneIkDef",
+      "AnimTwoBonePoleDef",
       "AnimVarDef",
       "AnimYawMode",
       "AnimationActionEvent",
+      "AnimationBoneTarget",
       "AnimationClipEvent",
       "AnimationClipRef",
       "AnimationData",
+      "AnimationEntityTarget",
       "AnimationLodDef",
       "AnimationLodDropEntry",
       "AnimationLodLevel",
@@ -8383,6 +8466,9 @@
       "AnimationMount",
       "AnimationNotifyEvent",
       "AnimationRig",
+      "AnimationTarget",
+      "AnimationTargetPoint",
+      "AnimationWorldTarget",
       "AttachToBoneOptions",
       "BONE_ROLES",
       "BoneMaskDef",
@@ -8401,8 +8487,10 @@
       "ClipVariantDef",
       "CrossFadeOptions",
       "GetAimAnglesOptions",
+      "HUMANOID_JOINT_LIMITS",
       "PlayClipOptions",
       "RequestAnimationActionOptions",
+      "RigJointLimitDef",
       "RigSocketDef",
       "SetAnimationClipSetOptions",
       "SetAnimationGraphOptions",
@@ -8421,6 +8509,7 @@
       "getAnimTilt",
       "getAnimYawDrift",
       "getAnimationNotifyId",
+      "getAnimationTarget",
       "getBoneIndex",
       "getBoneWorldMatrix",
       "getClipTime",
@@ -8438,6 +8527,7 @@
       "setAnimationGraphAsync",
       "setAnimationLod",
       "setAnimationMount",
+      "setAnimationTarget",
       "setClipTime",
       "setClipWeight",
       "stopClip",
@@ -8610,6 +8700,7 @@
       "HubImageDefaults",
       "OpenInEditorOpts",
       "PNGSource",
+      "PoseModifierDebugDrawOptions",
       "SaveChange",
       "SaveChangeExtract",
       "SaveChangeWrite",
@@ -8655,6 +8746,7 @@
       "removeDebuggerTab",
       "removeProfilerTab",
       "setHubImageDefaults",
+      "setPoseModifierDebugDraw",
       "toggleProfilerWindow",
       "updateDebuggerTab",
       "updateProfilerTab",

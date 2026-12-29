@@ -3,6 +3,7 @@ import {
   createSceneMainLooper,
   existsOrThrow,
   getActionMap,
+  IS_DEBUG_ENV,
   getCameraByAppId,
   getECSWorld,
   registerOnSceneExit,
@@ -15,6 +16,7 @@ import {
   setAnimationGraphAsync,
   setAnimationTarget,
 } from 'aekasha/animation';
+import { setPoseModifierDebugDraw } from 'aekasha/debug';
 import { createExampleHud } from '../exampleHud';
 import { createReachRing } from './exampleIkReachRing';
 
@@ -134,7 +136,8 @@ export const scene = async () => {
   });
 
   const KEYS =
-    'Move the ring: the pointer, W A S D or the arrows\nClick or Space: pick up or set down';
+    'Move the ring: the pointer, W A S D or the arrows\nClick or Space: pick up or set down' +
+    (IS_DEBUG_ENV ? '\nG: the IK debug draw (the debug env’s)' : '');
   const hud = createExampleHud(KEYS);
   let status = '';
   const setStatus = (text: string) => {
@@ -256,6 +259,23 @@ export const scene = async () => {
     writeTargets();
   }, SCENE_ID);
   // #endregion ik-reach-grab
+
+  // The debug draw of the graph's three CHAIN_IKs: what the Animation section's Draw toggles show
+  // (a no-op outside the debug env, and not in a production build)
+  let isDrawn = false;
+  actions.onPressed('draw', () => {
+    isDrawn = !isDrawn;
+    setPoseModifierDebugDraw(arm, isDrawn);
+  });
+
+  // ?exampleIkReachHeld=true starts with the orange block in the closed claw (the scene runner's
+  // held variant): the steps' pick-up, done at once
+  if (new URLSearchParams(window.location.search).get('exampleIkReachHeld') === 'true') {
+    held = blocks[0];
+    setAnimationFact(arm, 'isGripping', true);
+    attachToBone(held.entity, { instance: arm, socket: 'grip' });
+    setStatus(`Holding the ${held.name} block`);
+  }
 
   registerOnSceneExit(SCENE_ID, ring.dispose);
 };
