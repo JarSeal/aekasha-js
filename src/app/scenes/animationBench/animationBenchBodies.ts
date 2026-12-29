@@ -1,7 +1,7 @@
 import type * as THREE from 'three/webgpu';
 import { getGroupByAppId, spawnImportedAsset } from 'aekasha';
 import type { ECSWorld } from 'aekasha';
-import { setAnimationGraphAsync } from 'aekasha/animation';
+import { type AnimGraphDef, getSceneAnimGraph, setAnimationGraphAsync } from 'aekasha/animation';
 import { createDynamicCharacter } from 'aekasha/character';
 import { createPhysicsEntity } from 'aekasha/physics';
 import type { EngineCharacter } from './animationBenchEngine';
@@ -37,19 +37,40 @@ const BODY_CONFIG = {
 /** The characters' spacing (m): their circles (5 m across) apart */
 export const BODY_SPACING = 6;
 
+/** The feet's floor a case runs (`animationBench.ts`' `feet`) */
+type BodySettings = ToolkitSettings & { feet: 'CASTS' | 'RAY' };
+
+/**
+ * The graph the characters get: the toolkit graph's id, or with `RAY` a copy whose `FOOT_IK` and
+ * `LIMB_CLAMP` stand on the floor ray's plane (p402 Phase 5: the casts' cost against it). A new
+ * object a load: one compile for every character.
+ */
+const getBodyGraph = (feet: BodySettings['feet']): string | AnimGraphDef => {
+  if (feet === 'CASTS') return TOOLKIT_GRAPH_ID;
+  const graph = getSceneAnimGraph(TOOLKIT_GRAPH_ID);
+  if (!graph) throw new Error(`Animation bench: the scene has no graph "${TOOLKIT_GRAPH_ID}".`);
+  return {
+    ...graph,
+    modifiers: graph.modifiers?.map((m) =>
+      m.type === 'FOOT_IK' || m.type === 'LIMB_CLAMP' ? { ...m, floor: 'RAY' as const } : m
+    ),
+  };
+};
+
 /**
  * Makes the ground body and the characters at `positions` (their feet), attaches the toolkit graph
- * to each with its character, and finishes them as TOOLKIT's (`finishToolkitCharacters`).
+ * (or its `RAY` copy, `settings.feet`) to each with its character, and finishes them as TOOLKIT's (`finishToolkitCharacters`).
  * @returns the characters, the script's runners and their reach, or null when the scene was left
  * meanwhile (`isCurrent`)
  */
 export const spawnBodyCharactersAsync = async (
   world: ECSWorld,
   positions: THREE.Vector3[],
-  settings: ToolkitSettings,
+  settings: BodySettings,
   opts: { isCurrent: () => boolean; skeletonMs: Float64Array }
 ) => {
   const model = TOOLKIT_MODELS[settings.model];
+  const graph = getBodyGraph(settings.feet);
   const ground = createPhysicsEntity({
     colliders: { type: 'BOX', hx: 120, hy: 0.1, hz: 120 },
     body: { rigidType: 'FIXED', translation: { x: 0, y: -0.1, z: 0 } },
@@ -79,7 +100,7 @@ export const spawnBodyCharactersAsync = async (
   if (!opts.isCurrent()) return null;
   const attached = await Promise.all(
     created.map(({ character }) =>
-      setAnimationGraphAsync(character.entityId, TOOLKIT_GRAPH_ID, {
+      setAnimationGraphAsync(character.entityId, graph, {
         clipSets: { locomotion: model.locomotion },
         character,
         world,

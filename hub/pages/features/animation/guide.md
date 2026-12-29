@@ -1075,9 +1075,9 @@ How close they put the feet on stairs and rocks, against the floor ray:
 
 ::: warning A foot over a step's edge floats
 A foot planted across a step's nosing finds the upper step under its heel or its toe tip and stands
-on it level, so the rest of its sole hangs over the lower tread, by up to a riser. On a flight of
-steps without a ramp the toolkit's mannequin floated about 8 cm on average going down, 6 cm going
-up 0.20 m steps (the floor ray's plane floats there too). The fix it needs, the foot pitched onto the
+on it level, so the rest of its sole hangs over the lower tread, by up to a riser. Walking a test
+course's stairs, the toolkit's mannequin floated about 8 cm on average going down and 6 cm going up
+0.20 m steps; the floor ray's plane floats there too. The fix it needs, the foot pitched onto the
 edge or the plant moved off it, is [an open issue](hub:issues/foot-over-a-step-edge-floats).
 :::
 
@@ -1472,7 +1472,16 @@ the [Armed character example](hub:examples/armed-character) has a pistol over it
 - **Its pose modifiers**, in this order: a `STRIDE_WARP`, an `ORIENTATION_WARP` over the body's
   velocity, the aim's `AIM_YAW` (off without a gun), a `FOOT_LOCK` weighted `!airborne && groundGap <= 0.8` and a `FOOT_IK` weighted
   `(isGrounded || !airborne) && groundGap <= 0.8`, both 0 while sliding, tumbling or getting up
-  (the Var `airborne` is set by the air's AnimStates and cleared by a landing).
+  (the Var `airborne` is set by the air's AnimStates and cleared by a landing), and last a
+  `LIMB_CLAMP` in `tumbleBrace`, `landHard`, `roll`, `tumble`, `getUpFront` and `getUpBack`, every
+  end at its default margin.
+- **The feet on stairs and rocks:** its `FOOT_IK` and `LIMB_CLAMP` have `floor: 'CASTS'`, so each
+  foot stands on the step or the rock under it, a foot coming down onto a step finds it before it
+  lands, and a hand or a head in a tumble or a get-up stays out of a slope. The visual stands on
+  the floor ray's floor (`drift.ground` `'RAY'`), and the pelvis drops for the lower foot. On
+  stairs whose body walks a ramp, give the steps under it to the feet alone
+  (physics' [reserved groups](hub:features/physics#reserved-groups)). How near the ground it
+  keeps the feet: [Feet on stairs and rocks](#feet-on-stairs-and-rocks).
 
 It reads the Facts a character fills (the table in
 [A character on a graph](#a-character-on-a-graph)); on another instance, your code sets them.
@@ -1714,8 +1723,10 @@ set's, 1.4 MB and 0.7 MB for the MPFB human's. The graph's code is the [lazy chu
   the actions, a moving target to aim at and hits from every side. Open it with
   `?isDebug=true&startScene=animationShowcase`, and add `&animationShowcaseStance=PISTOL` (or
   `UNARMED`, `CARRY`, `CARRY_ONE_HAND`) to hold one stance, `&animationShowcaseLegs=hold` to keep
-  them standing, or `&animationShowcaseExertion=1` to tire them. In front of that row, on the
-  scene's front stage: every stance over the idle, the walk, the jog and the crouch walk side by
+  them standing, `&animationShowcaseLegs=hill` to start them just before the course's hill (a 25°
+  slope up one side, 0.2 m steps without a ramp down the other: the feet on each step), or
+  `&animationShowcaseExertion=1` to tire them. In front of that row, on the scene's front stage:
+  every stance over the idle, the walk, the jog and the crouch walk side by
   side (key `u`), six characters dropped from 1, 3 and 5.5 m landing together (`l`), and a crowd on
   the [animation LOD](#animation-lod) (`c`). The debugging guide's
   [table of the rows](hub:techniques/animation-debugging#the-showcase-s-rows) lists each with its
@@ -2201,7 +2212,8 @@ saved over it (see [Edits, drafts and saving](#edits-drafts-and-saving)).
 
 ## Performance
 
-What an animated character costs, what its IK costs, and how to make a crowd cheaper: an **animation LOD** that
+What an animated character costs, what its IK and its feet's casts cost, how near the ground the
+casts keep its feet, and how to make a crowd cheaper: an **animation LOD** that
 evaluates distant and off-screen characters less often and stops posing their small bones, and a
 **distant mesh level** that draws a far character with fewer triangles and draws.
 
@@ -2277,6 +2289,79 @@ toolkit's rigs read from their GLBs, in Node, then bundled into a blank headless
 dev server). `--iterations` gives every chain that many, `--cone` the tentacle's cones. The
 allocation checks are tests: `PoseIK.test.ts` (the solvers) and `IkModifiers.test.ts` (the
 modifiers in the animation system, every target source).
+:::
+
+### Feet on stairs and rocks
+
+How near the ground a [`FOOT_IK`](#pose-modifiers) keeps the feet, its own casts against the floor
+ray's plane. Measured on 2026-12-30 on a desktop (WebGPU in Chrome on an AMD RDNA 3 GPU, the dev
+server): the Ækasha mannequin on the toolkit's [locomotion graph](#humanoid-locomotion), walking and
+running a test course each way, twice: eight 0.15 m steps up (0.30 m treads), a
+landing, five 0.20 m steps down (0.35 m treads), a 12 cm kerb, a 15° slope up and a 25° one down,
+and rubble 6-14 cm high. The steps are `FEET_ONLY` colliders under a `BODY_ONLY` ramp, so the body
+walks the ramp, the floor ray sees the ramp and the casts see the steps. For each foot held by its
+`FOOT_LOCK`, every frame, the lowest point of its sole over the ground under it, less the same on
+flat ground: 0 touching, above 0 floating, below 0 sunk. The figures are its size in cm, the median,
+the 95th percentile and the worst, with the mean in brackets, at a walk with physics on the main
+thread:
+
+| Where                             | `floor: 'CASTS'`         | `floor: 'RAY'`           |
+| --------------------------------- | ------------------------ | ------------------------ |
+| The whole course                  | 3.2 / 7.0 / 13.6 (-1.2)  | 3.0 / 11.9 / 56.6 (-1.7) |
+| The whole course, on a worker     | 4.1 / 7.6 / 18.6 (-1.8)  | 3.5 / 11.2 / 21.7 (-2.0) |
+| Up the 0.15 m steps               | 2.5 / 7.2 / 12.4 (+0.9)  | 1.6 / 16.0 / 16.2 (-3.3) |
+| Down the 0.20 m steps             | 8.4 / 11.3 / 11.3 (+8.7) | 7.7 / 11.9 / 11.9 (+7.0) |
+| Up the 0.20 m steps               | 5.4 / 13.6 / 13.6 (+6.4) | 1.9 / 4.3 / 4.3 (-1.7)   |
+| Down the 0.15 m steps             | 8.6 / 12.9 / 12.9 (+7.7) | 6.0 / 10.3 / 10.3 (+4.4) |
+| The rubble, one way               | 2.7 / 5.7 / 8.0 (-2.5)   | 9.7 / 17.2 / 56.6 (-6.2) |
+| The rubble, the other way         | 5.7 / 6.9 / 7.2 (+3.7)   | 5.4 / 21.7 / 22.5 (+3.9) |
+| The kerb, the slopes, the landing | 1.6-5.1 / 4.4-7.6        | 1.0-4.0 / 3.8-6.6        |
+
+- **The measure's own noise** is that of the flat ground: 5-6 cm at the 95th percentile at a walk,
+  10-13 at a run (the foot's pitch through a contact), so single centimetres don't tell the floors
+  apart. Whole risers and rocks do.
+- **Where the ground under a foot isn't the ground under the body,** the casts end the floor ray's
+  sinks and floats: up the 0.15 m steps the ray's ramp puts the toes into the next riser, and on the
+  rubble it stands a foot in the air beside a rock or inside it, 57 cm off at worst. Over the whole
+  course the casts' 95th percentile is 7 cm against the ray's 12.
+- **Over a step's edge** both float, the casts more: see the warning in
+  [Pose modifiers](#pose-modifiers). Up the 0.20 m steps the ray's ramp happens to lie on the
+  treads' noses.
+- **On a worker,** a frame late, the casts are within a centimetre of the main thread's but at the
+  steps' edges (2-4 cm more there).
+- **At a run** the course gives 5.1 / 10.7 / 18.5 cm with casts against 3.8 / 9.1 / 20.4 with the
+  ray, within the run's noise, the rubble too (6.6-7.2 cm at the 95th percentile against 5.7-9.1,
+  but 19.2 with the ray on a worker).
+- **`drift.ground: 'FEET'`** (the visual on the lower foot's floor) gave 3.3 / 12.8 / 62.9 over the
+  course, sinking the feet up the 0.15 m steps (19.3 cm at the 95th percentile): the toolkit's graph
+  keeps `'RAY'`.
+
+**What the casts cost**, measured on 2026-12-30 on the same desktop (a minified build, the median of
+three runs of 300 frames): 100 Ækasha mannequins on the toolkit's graph, each on a
+[character](hub:features/characters) walking circles on flat ground, against the same graph with
+its `FOOT_IK` and `LIMB_CLAMP` on `floor: 'RAY'`. A foot casts three rays, six while its landing is
+predicted:
+
+| Physics runs       | Animation a character, casts | With the floor ray | Whole CPU frame, casts | With the floor ray |
+| ------------------ | ---------------------------: | -----------------: | ---------------------: | -----------------: |
+| On a worker        |                      26.3 µs |            24.1 µs |                5.27 ms |            4.72 ms |
+| On the main thread |                      30.0 µs |            21.5 µs |                5.08 ms |            4.25 ms |
+
+- **On a worker** (the default) a character's feet add about 2 µs to its animation: the rays are
+  written into the frame's one request, and the worker casts them. The whole frame took 0.5 ms
+  more for the 100.
+- **On the main thread** they're cast in the animation, about 8.5 µs a character, and Rapier's
+  answer to each ray is an object of its own: about 3.7 KB allocated a character a frame (375 KB a
+  frame for the 100, against 3 KB with the floor ray), and 7 garbage collections over the 300
+  frames against 3. With many characters and physics on the main thread, a graph on `'RAY'` for
+  those far from the camera saves both.
+- A `LIMB_CLAMP` casts only in its `states` (none in this walk), a ray an end.
+
+::: dev-only Measuring it yourself
+`npx tsx devTools/bench/animationBench.ts --paths characters --counts 100 --models aekasha --worker
+main,worker --feet casts,ray --build`: `--feet ray` runs a copy of the toolkit graph with both
+modifiers on `'RAY'`. The allocations need the dev server (no `--build`): its heap profile names
+Rapier's `castRayAndGetNormal` and the finalizer registry.
 :::
 
 ### Animation LOD

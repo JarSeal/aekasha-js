@@ -59,6 +59,7 @@ const STEP_SOLVER_GROUPS = packInteractionGroups([RESERVED_INTERACTION_GROUPS.FE
  * @param stairsPosition step 0's centre, as `createGymStairsAndWallAsync` had it
  */
 export const createGymStairStepsAsync = async (stairsPosition: Vector3Like) => {
+  // #region feet-only-steps (shown in the Hub: features/physics, Reserved groups)
   await createPhysicsEntity(
     {
       colliders: Array.from({ length: STEP.count - 1 }, (_, i) => ({
@@ -74,6 +75,7 @@ export const createGymStairStepsAsync = async (stairsPosition: Vector3Like) => {
     },
     { appId: 'stairsFeetSteps' }
   );
+  // #endregion feet-only-steps
 };
 
 /**
