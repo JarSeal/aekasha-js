@@ -2169,8 +2169,8 @@ With a 30° cone at each of the tentacle's joints, FABRIK stalls short of many t
 the 95th percentile, even at 100 iterations. CCD gets within 1.5 mm of every one at 100 iterations
 (17 on average, 53 µs). At 45° FABRIK reaches 95 % of them to a millimetre at 100 iterations, a few
 still off; from 60° it converges as on a free chain, where CCD at 10 iterations falls far short. So:
-FABRIK for free or loose chains, CCD with more iterations for tightly limited ones. (These runs: 100
-targets each.)
+FABRIK for free or loose chains, CCD with more iterations for tightly limited ones (these runs: 100
+targets each). The stall is [an open issue](hub:issues/fabrik-stalls-with-tight-cones).
 :::
 
 ::: dev-only Measuring it yourself
