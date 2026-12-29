@@ -14,7 +14,7 @@ import {
   getAnimGraphProblems,
 } from './AnimGraphCompile';
 import { ANIM_MODIFIER, ANIM_VALUE_KIND } from './AnimGraphSeam';
-import { FOOT_FLOOR, IK_POLE, IK_SOLVER } from './PoseModifierCompile';
+import { FOOT_FLOOR, IK_POLE, IK_SOLVER, LIMB } from './PoseModifierCompile';
 import type { AnimGraphDef, AnimLayerDef, AnimStateDef } from './AnimGraphTypes';
 
 /** A base layer of idle, a walk-run blend and a jump, and an upper-body layer */
@@ -1042,6 +1042,70 @@ describe('compileAnimGraph', () => {
       '- modifiers[2].tolerance: a distance is 0 or more',
       '- modifiers[2].maxStep: an angle is 0-180°',
       '- modifiers[3].tip: a point is 3 numbers',
+    ]);
+  });
+
+  // p402 Phase 3
+  test("a LIMB_CLAMP's ends, margins and states, and their problems", () => {
+    const states = (...names: string[]) => names.map((name) => ({ name, motion: { slot: name } }));
+    const layers = [
+      { name: 'base', entry: 'walk', states: states('walk', 'tumble', 'roll') },
+      { name: 'upper', entry: 'idle', states: states('idle') },
+    ];
+    const graph = compileAnimGraph({
+      facts: { down: { type: 'BOOL' } },
+      layers,
+      modifiers: [
+        { type: 'LIMB_CLAMP' },
+        {
+          type: 'LIMB_CLAMP',
+          weight: 'down',
+          states: ['roll', 'tumble'],
+          bones: ['LEFT_HAND', 'RIGHT_FOOT'],
+          margin: { head: 0.2, feet: 0.01 },
+        },
+        { type: 'LIMB_CLAMP', layer: 'upper', states: ['idle'], margin: 0.05 },
+        { type: 'FOOT_IK' },
+      ],
+    });
+    expect(graph.modifiers[0]).toMatchObject({
+      type: ANIM_MODIFIER.LIMB_CLAMP,
+      typeName: 'LIMB_CLAMP',
+      limbs: 0b11111,
+      stateMask: null,
+    });
+    expect(Array.from(graph.modifiers[0].margins)).toEqual([0.1, 0.04, 0.04, 0, 0]);
+    expect(graph.modifiers[1]).toMatchObject({
+      weightSlot: graph.valueSlots.get('down'),
+      limbs: (1 << LIMB.LEFT_HAND) | (1 << LIMB.RIGHT_FOOT),
+    });
+    expect(Array.from(graph.modifiers[1].margins)).toEqual([0.2, 0.04, 0.04, 0.01, 0.01]);
+    expect(Array.from(graph.modifiers[1].stateMask!)).toEqual([0, 1, 1]);
+    expect(graph.modifiers[2].layer).toBe(1);
+    expect(Array.from(graph.modifiers[2].margins)).toEqual([0.05, 0.05, 0.05, 0.05, 0.05]);
+    expect(Array.from(graph.modifiers[2].stateMask!)).toEqual([1]);
+    // Another type's: none
+    expect(graph.modifiers[3]).toMatchObject({ limbs: 0, stateMask: null });
+    expect(graph.modifiers[3].margins).toHaveLength(0);
+    expect(
+      problemsOf({
+        facts: {},
+        layers,
+        modifiers: [
+          { type: 'LIMB_CLAMP', bones: [], states: [] },
+          { type: 'LIMB_CLAMP', bones: ['LEFT_TOES' as 'HEAD'], states: ['idle', 'roll'] },
+          { type: 'LIMB_CLAMP', margin: -1 },
+          { type: 'LIMB_CLAMP', margin: { hands: -0.1 }, layer: 'legs', states: ['walk'] },
+        ],
+      })
+    ).toEqual([
+      '- modifiers[0].bones: an empty list clamps nothing',
+      '- modifiers[0].states: an empty list applies nowhere',
+      "- modifiers[1].bones[0]: 'LEFT_TOES' isn't HEAD, LEFT_HAND, RIGHT_HAND, LEFT_FOOT, RIGHT_FOOT",
+      "- modifiers[1].states[0]: no AnimState 'idle' in 'base'",
+      '- modifiers[2].margin: a margin is 0 or more',
+      "- modifiers[3].layer: no layer 'legs'",
+      '- modifiers[3].margin.hands: a margin is 0 or more',
     ]);
   });
 

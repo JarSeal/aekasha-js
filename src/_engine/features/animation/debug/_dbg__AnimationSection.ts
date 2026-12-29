@@ -343,6 +343,7 @@ const DRAW_HINTS: Record<string, string> = {
     'The limb, its target (magenta; its frame when the end takes its rotation), the pole (violet) and the miss (red)',
   CHAIN_IK:
     'The path and its tip, the target (magenta), the miss (red) and each joint’s limit (cyan)',
+  LIMB_CLAMP: 'The clamped ends, the floor under each (grey) and its lift (green)',
 };
 
 /**

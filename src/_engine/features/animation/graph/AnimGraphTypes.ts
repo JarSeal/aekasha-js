@@ -809,11 +809,51 @@ export type AnimChainIkDef = {
   maxStep?: number;
 };
 
+// p402 Phase 3
+/** An end a `LIMB_CLAMP` keeps over the floor, by its role (see {@link AnimLimbClampDef}). */
+export type AnimLimbClampBone = 'HEAD' | 'LEFT_HAND' | 'RIGHT_HAND' | 'LEFT_FOOT' | 'RIGHT_FOOT';
+
+// p402 Phase 3
+/**
+ * A `LIMB_CLAMP` pose modifier: the head, the hands and the feet kept over the floor, for the
+ * landings, rolls, tumbles and get-ups whose clips, made on flat ground, put them through it. A
+ * hand or a foot under its margin is lifted straight up by a two-bone solve on its limb (the
+ * upper arm or leg turned, the elbow or knee bent, the end keeping its rotation; a twist bone
+ * between keeps its own), its x and z kept unless the limb can't reach, then pulled in toward its
+ * shoulder or hip at the height wanted. The head is lifted by turning the neck (the head's parent
+ * when the rig has no `NECK`) toward the up, at most 60°. A foot's height is its ankle's and its
+ * toes' over their heights in the rig's rest pose, as a `FOOT_IK` keeps them; a hand's is its
+ * wrist's, the head's its bone's origin (the skull's base). The floor is the plane the character's
+ * floor ray sees: without a character or a hit it does nothing. Its weight is the modifier's ×
+ * its layer's applied weight × the share of the layer's blend its `states` have, so it fades in
+ * and out with them. Bones by role, each limb only when the rig maps all of its bones: `NECK` and
+ * `HEAD`, each side's `UPPER_ARM`, `LOWER_ARM` and `HAND`, `UPPER_LEG`, `LOWER_LEG` and `FOOT`,
+ * and `TOES`; none is required.
+ */
+export type AnimLimbClampDef = {
+  type: 'LIMB_CLAMP';
+  /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
+   * expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose AnimStates `states` names and whose applied weight it's scaled by (default
+   * the base, always 1). */
+  layer?: string;
+  /** The AnimStates of its layer it applies in: its weight × their share of the layer's blend, so
+   * it fades in and out with them (default every AnimState). */
+  states?: readonly string[];
+  /** The ends it keeps over the floor (default all five). */
+  bones?: readonly AnimLimbClampBone[];
+  /** The height kept between the floor and an end, metres in the world: one for all, or `{ head,
+   * hands, feet }` (default head 0.1 from the skull's base, hands 0.04 from the wrist, feet 0 over
+   * their rest heights). */
+  margin?: number | { head?: number; hands?: number; feet?: number };
+};
+
 /**
  * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
- * bones are written. The first five name their bones by role (the rig's `*.rig.json`): a rig
- * without one the modifier needs refuses the graph. The IK modifiers name theirs by role or bone
- * name.
+ * bones are written. The first five and `LIMB_CLAMP` name their bones by role (the rig's
+ * `*.rig.json`): a rig without one the modifier needs refuses the graph. The IK modifiers name
+ * theirs by role or bone name.
  */
 export type AnimModifierDef =
   | AnimStrideWarpDef
@@ -822,7 +862,8 @@ export type AnimModifierDef =
   | AnimFootIkDef
   | AnimAimYawDef
   | AnimTwoBoneIkDef
-  | AnimChainIkDef;
+  | AnimChainIkDef
+  | AnimLimbClampDef;
 
 /** A pose modifier's type (see {@link AnimModifierDef}). */
 export type AnimModifierType = AnimModifierDef['type'];

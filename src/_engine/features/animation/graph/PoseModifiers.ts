@@ -19,6 +19,8 @@
 //   drift's yaw, clamped, × its weight and its layer's applied weight) in even shares, so the
 //   last spine bone and what hangs from it turn by the whole angle; the hips aren't touched.
 // - `TWO_BONE_IK` and `CHAIN_IK` (p401 D2): `IkModifiers.ts`, their bones by role or by name.
+// - `LIMB_CLAMP` (p402): `LimbClamp.ts`, its roles all optional (a limb the rig doesn't map whole
+//   isn't clamped).
 // The direction a `STRIDE_WARP` scales along is the clips' turned by the `ORIENTATION_WARP`s before
 // it, so the two go in either order. Nothing allocates, and no double crosses a call (each
 // modifier's weight and results go through its `values`).
@@ -39,6 +41,7 @@ import type { BoneRoleMap } from './AnimGraphTypes';
 import { createFootCast } from './FootCasts';
 import { applyFootIk, applyFootLock, createFootModifierState } from './FootModifiers';
 import { applyChainIk, applyTwoBoneIk, createIkModifierParts, type IkRigData } from './IkModifiers';
+import { applyLimbClamp } from './LimbClamp';
 import {
   LEG_DROP,
   legDrop,
@@ -49,7 +52,12 @@ import {
   writeLegDrop,
   writeLocalRotation,
 } from './PoseMath';
-import { ANIM_MODIFIER_ROLES, FOOT_FLOOR, type CompiledAnimModifier } from './PoseModifierCompile';
+import {
+  ANIM_MODIFIER_ROLES,
+  FOOT_FLOOR,
+  LIMB_BONE,
+  type CompiledAnimModifier,
+} from './PoseModifierCompile';
 
 /** Clips whose directions' weighted sum is shorter than this have no direction (an idle) */
 const MIN_SHARE = 1e-3;
@@ -94,10 +102,40 @@ const listChain = (parents: Int16Array, bones: Int16Array) => {
   return Int16Array.from(chain);
 };
 
+// p402 Phase 3
+/** The names of a `LIMB_CLAMP`'s limbs, the hands' then the feet's (`LIMB`'s order from 1) */
+const LIMB_NAMES = ['left arm', 'right arm', 'left leg', 'right leg'];
+
+/** What's wrong with a `LIMB_CLAMP`'s bones' order: the head not below the neck, or a limb mapped
+ * whole whose upper, lower and end bones (and a foot's toes) aren't each below the one before */
+const getLimbOrderProblem = (parents: Int16Array, bones: Int16Array) => {
+  const neck = bones[LIMB_BONE.NECK];
+  const head = bones[LIMB_BONE.HEAD];
+  if (neck >= 0 && head >= 0 && (head === neck || !isBelow(parents, head, neck))) {
+    return "the head isn't below the neck";
+  }
+  for (let i = 0; i < LIMB_NAMES.length; i++) {
+    const [upper, lower, end] = bones.subarray(LIMB_BONE.LIMB_UPPER + i * 3);
+    if (upper < 0 || lower < 0 || end < 0) continue;
+    const toes = i >= 2 ? bones[LIMB_BONE.LEFT_TOES + i - 2] : -1;
+    if (
+      lower === upper ||
+      end === lower ||
+      !isBelow(parents, lower, upper) ||
+      !isBelow(parents, end, lower) ||
+      (toes >= 0 && (toes === end || !isBelow(parents, toes, end)))
+    ) {
+      return `the ${LIMB_NAMES[i]}'s bones aren't each below the one before`;
+    }
+  }
+  return null;
+};
+
 /** What's wrong with a modifier's bones' order: a leg's or the spine's bones not each below the
  * one before */
 const getOrderProblem = (typeName: string, parents: Int16Array, bones: Int16Array) => {
   const below = (bone: number, ancestor: number) => bone < 0 || isBelow(parents, bone, ancestor);
+  if (typeName === 'LIMB_CLAMP') return getLimbOrderProblem(parents, bones);
   if (typeName === 'STRIDE_WARP' || typeName === 'FOOT_LOCK' || typeName === 'FOOT_IK') {
     for (let side = 0; side < 2; side++) {
       const [upper, lower, foot] = bones.subarray(1 + side * 3, 4 + side * 3);
@@ -210,13 +248,27 @@ export const createPoseModifiers = (
   });
   if (problems.length) return problems.join('; ');
   // A `FOOT_IK`'s feet's and toes' heights in the rest pose, then its legs' lengths (its casts'
-  // reach down by default)
+  // reach down by default); a `LIMB_CLAMP`'s feet's and toes' heights
   const restMesh = new Float64Array(parents.length * MESH_FLOATS);
   for (let m = 0; m < modifiers.length; m++) {
     const { modifier, bones, chain } = modifiers[m];
+    const height = (bone: number) => (bone < 0 ? NaN : restMesh[bone * MESH_FLOATS + 5]);
+    if (modifier.type === ANIM_MODIFIER.LIMB_CLAMP) {
+      writeChainMesh(rig.restTRS, parents, chain, restMesh);
+      const foot = LIMB_BONE.LIMB_UPPER + 2 * 3 + 2;
+      modifiers[m] = {
+        ...modifiers[m],
+        rest: Float64Array.of(
+          height(bones[foot]),
+          height(bones[foot + 3]),
+          height(bones[LIMB_BONE.LEFT_TOES]),
+          height(bones[LIMB_BONE.RIGHT_TOES])
+        ),
+      };
+      continue;
+    }
     if (modifier.type !== ANIM_MODIFIER.FOOT_IK) continue;
     writeChainMesh(rig.restTRS, parents, chain, restMesh);
-    const height = (bone: number) => (bone < 0 ? NaN : restMesh[bone * MESH_FLOATS + 5]);
     const distance = (a: number, b: number) =>
       Math.hypot(
         restMesh[a * MESH_FLOATS + 4] - restMesh[b * MESH_FLOATS + 4],
@@ -500,6 +552,8 @@ export const applyPoseModifiers = (
       applyTwoBoneIk(world, data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.CHAIN_IK) {
       applyChainIk(world, data, instance, modifier, mesh);
+    } else if (type === ANIM_MODIFIER.LIMB_CLAMP) {
+      applyLimbClamp(data, instance, modifier, mesh);
     }
   }
 };

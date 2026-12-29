@@ -169,6 +169,15 @@ const GRAPH = {
       maxStep: 20,
     },
     { type: 'CHAIN_IK', from: 'a', to: 'b', solver: 'FABRIK', target: 'reach', tip: [0, 0.1, 0] },
+    {
+      type: 'LIMB_CLAMP',
+      weight: 'lean',
+      layer: 'lean',
+      states: ['lean'],
+      bones: ['HEAD', 'LEFT_HAND', 'RIGHT_FOOT'],
+      margin: { head: 0.12, feet: 0.01 },
+    },
+    { type: 'LIMB_CLAMP', margin: 0.05 },
   ],
   targets: { grip: { type: 'TRANSFORM' }, elbow: { type: 'POINT' }, reach: { type: 'POINT' } },
 };
@@ -176,6 +185,17 @@ const GRAPH = {
 describe('AnimGraphAssetSchema', () => {
   it('takes every part of a graph', () => {
     expect(getIssues(AnimGraphAssetSchema, GRAPH)).toEqual([]);
+  });
+
+  // p402 Phase 3
+  it("refuses a LIMB_CLAMP's other ends and negative margins", () => {
+    const withClamp = (clamp: object) => ({
+      ...GRAPH,
+      modifiers: [{ type: 'LIMB_CLAMP', ...clamp }],
+    });
+    expect(getIssues(AnimGraphAssetSchema, withClamp({ bones: ['LEFT_TOES'] }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withClamp({ margin: -0.1 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withClamp({ margin: { arms: 0.1 } }))).toHaveLength(1);
   });
 
   it("takes the machine view's layout: [x, y] per AnimState by layer (p387 N13)", () => {

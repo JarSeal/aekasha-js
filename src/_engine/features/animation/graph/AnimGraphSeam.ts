@@ -214,6 +214,7 @@ export const ANIM_MODIFIER = {
   AIM_YAW: 4,
   TWO_BONE_IK: 5,
   CHAIN_IK: 6,
+  LIMB_CLAMP: 7,
 } as const;
 
 /**
@@ -229,8 +230,11 @@ export const ANIM_MODIFIER = {
  * the world, eased); an `AIM_YAW`'s turn and the aim against the visual's facing before its clamp
  * (radians, positive left); a `TWO_BONE_IK`'s or a `CHAIN_IK`'s miss (the solve's, before the
  * weight's blend: rig units from the end or the tip to the target; NaN while its target is unset)
- * and the iterations it took (a chain's; 0 for two bones). An IK modifier's weight is the applied
- * one: × its layer's, 0 while its target is unset.
+ * and the iterations it took (a chain's; 0 for two bones); a `LIMB_CLAMP`'s lift per end from
+ * `LIMB_LIFT` on (the head, the left hand, the right hand, the left foot, the right foot: metres
+ * up in the world, × the weight; 0 over its margin, NaN not clamped: no floor, not in its `bones`
+ * or not mapped). An IK modifier's and a `LIMB_CLAMP`'s weight is the applied one: × its layer's
+ * (a `LIMB_CLAMP`'s × its states' share too), 0 while an IK modifier's target is unset.
  * @internal
  */
 export const MODIFIER_VALUE = {
@@ -252,6 +256,7 @@ export const MODIFIER_VALUE = {
   AIM_ANGLE: 2,
   IK_MISS: 1,
   IK_ITERATIONS: 2,
+  LIMB_LIFT: 1,
 } as const;
 
 /**
@@ -319,7 +324,8 @@ export type AnimModifierInstance = {
    * stateless one. */
   readonly state: Float64Array | null;
   /** What it measured on the rig's rest pose at the attach (a `FOOT_IK`'s feet's and toes'
-   * heights, then its legs' lengths, rig units), null for none. */
+   * heights, then its legs' lengths; a `LIMB_CLAMP`'s feet's and toes' heights; rig units), null
+   * for none. */
   readonly rest: Float64Array | null;
   /** An IK modifier's solve array, its settings written at the attach (`PoseIK.ts`' `TWO_BONE`
    * for a `TWO_BONE_IK`, `IK_SOLVE` for a `CHAIN_IK`: its tip, iterations, tolerance, step), null

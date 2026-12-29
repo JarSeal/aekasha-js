@@ -11,6 +11,7 @@ import {
   type AnimFootLockDef,
   type AnimGraphDef,
   type AnimLayerDef,
+  type AnimLimbClampDef,
   type AnimOrientationWarpDef,
   type AnimPhraseDef,
   type AnimPhraseStartDef,
@@ -777,6 +778,50 @@ const CHAIN_IK_SHAPE = {
     ),
 } satisfies Record<keyof AnimChainIkDef, z.ZodType>;
 
+// p402 Phase 3
+/** A `LIMB_CLAMP`'s margin, metres */
+const limbMargin = (description: string) =>
+  z.number().nonnegative().optional().describe(description);
+
+const LIMB_CLAMP_SHAPE = {
+  type: z.literal('LIMB_CLAMP'),
+  /** How much of it applies. */
+  weight: modifierWeight,
+  /** The layer whose AnimStates `states` names. */
+  layer: name(
+    "The layer whose AnimStates states names and whose applied weight it's scaled by (default the base)."
+  ).optional(),
+  /** The AnimStates it applies in. */
+  states: z
+    .array(name("An AnimState of the modifier's layer."))
+    .optional()
+    .describe(
+      "The AnimStates of its layer it applies in: its weight × their share of the layer's blend, so it fades with them (default every AnimState)."
+    ),
+  /** The ends it keeps over the floor. */
+  bones: z
+    .array(z.enum(['HEAD', 'LEFT_HAND', 'RIGHT_HAND', 'LEFT_FOOT', 'RIGHT_FOOT']))
+    .optional()
+    .describe('The ends it keeps over the floor, by role (default all five).'),
+  /** The height kept between the floor and an end. */
+  margin: z
+    .union([
+      z.number().nonnegative(),
+      z.strictObject({
+        /** From the head bone's origin, the skull's base. */
+        head: limbMargin("The head's, from its bone's origin, the skull's base (default 0.1)."),
+        /** From the wrist. */
+        hands: limbMargin("The hands', from the wrist (default 0.04)."),
+        /** Over the feet's rest heights. */
+        feet: limbMargin("The feet's, over their rest heights (default 0)."),
+      }),
+    ])
+    .optional()
+    .describe(
+      'The height kept between the floor and an end, metres in the world: one for all, or { head, hands, feet } (default 0.1, 0.04, 0).'
+    ),
+} satisfies Record<keyof AnimLimbClampDef, z.ZodType>;
+
 /** An IK target a graph declares (`AnimTargetDef`) */
 const AnimTargetSchema = z
   .strictObject({
@@ -826,6 +871,11 @@ const AnimModifierSchema = z
       .strictObject(CHAIN_IK_SHAPE)
       .describe(
         "CHAIN_IK: a line of bones (from down to to: roles or bone names) turned by FABRIK or CCD so its tip reaches a target, each joint within the rig's limits."
+      ),
+    z
+      .strictObject(LIMB_CLAMP_SHAPE)
+      .describe(
+        "LIMB_CLAMP: the head, the hands and the feet kept a margin over the floor the character's floor ray sees, a hand or foot lifted by a two-bone solve on its limb, the head by turning the neck, in the AnimStates it names (roles NECK, HEAD, each side's UPPER_ARM, LOWER_ARM, HAND, UPPER_LEG, LOWER_LEG, FOOT and TOES, each limb when mapped)."
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");

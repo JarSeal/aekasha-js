@@ -291,6 +291,12 @@ export const renameState = (doc: GraphDoc, layer: number, from: string, to: stri
     if (row.from === from) row.from = to;
     if (row.to === from) row.to = to;
   }
+  // p402 Phase 3: a `LIMB_CLAMP` on this layer naming it
+  for (const modifier of next.modifiers ?? []) {
+    if (modifier.type !== 'LIMB_CLAMP' || !modifier.states) continue;
+    if ((modifier.layer ?? next.layers[0].name) !== def.name) continue;
+    modifier.states = modifier.states.map((name) => (name === from ? to : name));
+  }
   const places = next.__layout?.[def.name];
   if (places && from in places) next.__layout![def.name] = renameKey(places, from, to);
   return next;
@@ -394,6 +400,7 @@ export const MODIFIER_TYPES = [
   'AIM_YAW',
   'TWO_BONE_IK',
   'CHAIN_IK',
+  'LIMB_CLAMP',
 ] as const satisfies readonly AnimModifierType[];
 
 /** A pose modifier of a type, its required fields the character's Facts' names (an IK one's
