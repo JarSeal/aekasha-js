@@ -41,7 +41,7 @@ import type { BoneRoleMap } from './AnimGraphTypes';
 import { createFootCast } from './FootCasts';
 import { applyFootIk, applyFootLock, createFootModifierState } from './FootModifiers';
 import { applyChainIk, applyTwoBoneIk, createIkModifierParts, type IkRigData } from './IkModifiers';
-import { applyLimbClamp } from './LimbClamp';
+import { applyLimbClamp, LIMB_FLOOR_FLOATS } from './LimbClamp';
 import {
   LEG_DROP,
   legDrop,
@@ -249,7 +249,10 @@ export const createPoseModifiers = (
       bones,
       chain: listChain(parents, bones),
       values: new Float64Array(MODIFIER_VALUE_COUNT),
-      state: createFootModifierState(modifier.type),
+      state:
+        modifier.type === ANIM_MODIFIER.LIMB_CLAMP
+          ? new Float64Array(LIMB_COUNT * LIMB_FLOOR_FLOATS)
+          : createFootModifierState(modifier.type),
       rest: null,
       solve: null,
       limits: null,

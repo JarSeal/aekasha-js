@@ -15,6 +15,9 @@
 //   pole (a point's cross and a line from the middle joint, or a direction's arrow) and the miss.
 // - `CHAIN_IK`: the path, the tip, the target, the miss and each joint's limit
 //   (`_dbg__JointLimitLines.ts`).
+// - `LIMB_CLAMP` (p402): each clamped end's limb (the neck to the head), its cast's support (a
+//   cross), the floor under the end (a square, the gap to it) and its lift (a line down from the
+//   end to where the pose had it).
 // The rig's space (the bones' `worldMatrices`) goes into the world through the skin frame's world
 // matrix, the world into the drawing's space through the caller's matrix: the scene's world for the
 // overlay, the editor's stage for its preview. Nothing allocates: the points go through module
@@ -35,7 +38,9 @@ import {
 } from '../graph/AnimGraphSeam';
 import { CHARACTER_FACT_NUMBER } from '../graph/CharacterFacts';
 import { IK_PLANE, LOCK } from '../graph/FootModifiers';
+import { LIMB_FLOOR, LIMB_FLOOR_FLOATS, LIMB_FLOOR_KIND } from '../graph/LimbClamp';
 import { IK_SOLVE, JOINT_LIMIT_FLOATS, TWO_BONE, TWO_BONE_POLE } from '../graph/PoseIK';
+import { LIMB, LIMB_BONE, LIMB_COUNT } from '../graph/PoseModifierCompile';
 import { JOINT_FRAME_FLOATS, writeJointFrame, writeJointLimitShape } from './_dbg__JointLimitLines';
 
 // Drawn after the opaque scene, so a line without the depth test is on top of it
@@ -325,8 +330,12 @@ const drawFootLock = (
   }
 };
 
-/** A foot's floor for the draw (a point and a normal), from `drawFootIk` */
+/** A foot's floor for the draw (a point and a normal), from `drawFootIk` or `drawLimbClamp` */
 const footPlane = new Float64Array(6);
+/** A point in the world, for `writeFloorUnder` */
+const at = new Float64Array(3);
+/** A `LIMB_CLAMP`'s limb's bones for `writeBones` (-1 none) */
+const limbBones = new Int16Array(3);
 
 /** The floor under a `FOOT_IK`'s foot into `footPlane`: with casts its own (its state's, eased),
  * else the floor ray's plane; false for none */
@@ -387,59 +396,129 @@ const drawFootIk = (
       writeCross(writers.target, 0, CROSS);
     }
     if (!writeFootPlane(instance, modifier, side)) continue;
-    // By index: a typed array's destructuring makes an iterator a frame
-    const fx = footPlane[0];
-    const fy = footPlane[1];
-    const fz = footPlane[2];
-    let nx = footPlane[3];
-    let ny = footPlane[4];
-    let nz = footPlane[5];
-    const n = Math.sqrt(nx * nx + ny * ny + nz * nz);
-    if (!(n > 1e-9)) continue;
-    nx /= n;
-    ny /= n;
-    nz /= n;
-    // Two directions on the plane: the normal × x (or × z for a normal along x), and the normal × it
-    let ux = Math.abs(nx) > 0.9 ? ny : 0;
-    let uy = Math.abs(nx) > 0.9 ? -nx : nz;
-    let uz = Math.abs(nx) > 0.9 ? 0 : -ny;
-    const u = Math.sqrt(ux * ux + uy * uy + uz * uz);
-    ux /= u;
-    uy /= u;
-    uz /= u;
-    const vx = ny * uz - nz * uy;
-    const vy = nz * ux - nx * uz;
-    const vz = nx * uy - ny * ux;
-    // The foot in the world, then down the normal onto the plane
     const b = bones[side * 3 + 3] * 16;
     const x = w[b + 12];
     const y = w[b + 13];
     const z = w[b + 14];
-    const wx = r[0] * x + r[4] * y + r[8] * z + r[12];
-    const wy = r[1] * x + r[5] * y + r[9] * z + r[13];
-    const wz = r[2] * x + r[6] * y + r[10] * z + r[14];
-    const d = (wx - fx) * nx + (wy - fy) * ny + (wz - fz) * nz;
-    const cx = wx - d * nx;
-    const cy = wy - d * ny;
-    const cz = wz - d * nz;
-    transform(space.worldToSpace, wx, wy, wz, 0);
-    transform(space.worldToSpace, cx, cy, cz, 3);
-    segment(writers.foot, 0, 3);
-    // The square's corners, round
-    for (let c = 0; c <= 4; c++) {
-      const a = c % 4 < 2 ? FLOOR_HALF : -FLOOR_HALF;
-      const e = c % 4 === 1 || c % 4 === 2 ? FLOOR_HALF : -FLOOR_HALF;
-      transform(
-        space.worldToSpace,
-        cx + ux * a + vx * e,
-        cy + uy * a + vy * e,
-        cz + uz * a + vz * e,
-        9
-      );
-      if (c > 0) segment(writers.floor, 6, 9);
-      p[6] = p[9];
-      p[7] = p[10];
-      p[8] = p[11];
+    at[0] = r[0] * x + r[4] * y + r[8] * z + r[12];
+    at[1] = r[1] * x + r[5] * y + r[9] * z + r[13];
+    at[2] = r[2] * x + r[6] * y + r[10] * z + r[14];
+    writeFloorUnder(writers, space);
+  }
+};
+
+/** The floor in `footPlane` under the world point `at`: the gap down its normal onto it (`foot`)
+ * and a square on it (`floor`) */
+const writeFloorUnder = (writers: ModifierDebugWriters, space: ModifierDebugSpace) => {
+  // By index: a typed array's destructuring makes an iterator a frame
+  const fx = footPlane[0];
+  const fy = footPlane[1];
+  const fz = footPlane[2];
+  let nx = footPlane[3];
+  let ny = footPlane[4];
+  let nz = footPlane[5];
+  const n = Math.sqrt(nx * nx + ny * ny + nz * nz);
+  if (!(n > 1e-9)) return;
+  nx /= n;
+  ny /= n;
+  nz /= n;
+  // Two directions on the plane: the normal × x (or × z for a normal along x), and the normal × it
+  let ux = Math.abs(nx) > 0.9 ? ny : 0;
+  let uy = Math.abs(nx) > 0.9 ? -nx : nz;
+  let uz = Math.abs(nx) > 0.9 ? 0 : -ny;
+  const u = Math.sqrt(ux * ux + uy * uy + uz * uz);
+  ux /= u;
+  uy /= u;
+  uz /= u;
+  const vx = ny * uz - nz * uy;
+  const vy = nz * ux - nx * uz;
+  const vz = nx * uy - ny * ux;
+  // The point, then down the normal onto the plane
+  const wx = at[0];
+  const wy = at[1];
+  const wz = at[2];
+  const d = (wx - fx) * nx + (wy - fy) * ny + (wz - fz) * nz;
+  const cx = wx - d * nx;
+  const cy = wy - d * ny;
+  const cz = wz - d * nz;
+  transform(space.worldToSpace, wx, wy, wz, 0);
+  transform(space.worldToSpace, cx, cy, cz, 3);
+  segment(writers.foot, 0, 3);
+  // The square's corners, round
+  for (let c = 0; c <= 4; c++) {
+    const a = c % 4 < 2 ? FLOOR_HALF : -FLOOR_HALF;
+    const e = c % 4 === 1 || c % 4 === 2 ? FLOOR_HALF : -FLOOR_HALF;
+    transform(
+      space.worldToSpace,
+      cx + ux * a + vx * e,
+      cy + uy * a + vy * e,
+      cz + uz * a + vz * e,
+      9
+    );
+    if (c > 0) segment(writers.floor, 6, 9);
+    p[6] = p[9];
+    p[7] = p[10];
+    p[8] = p[11];
+  }
+};
+
+// p402 Phase 3
+/** A `LIMB_CLAMP`: each clamped end's limb (the neck to the head; a limb's three bones), its cast's
+ * support (a cross), the floor under the end (`writeFloorUnder`, its last frame's from the
+ * modifier's `state`) and its lift (a line down from the end to where the pose had it) */
+const drawLimbClamp = (
+  writers: ModifierDebugWriters,
+  data: AnimationData,
+  modifier: AnimModifierInstance,
+  space: ModifierDebugSpace
+) => {
+  const { bones, values } = modifier;
+  const state = modifier.state!;
+  const limbs = modifier.modifier.limbs;
+  const { parents } = data.rig;
+  const w = data.worldMatrices;
+  const r = space.rigToWorld;
+  for (let limb = 0; limb < LIMB_COUNT; limb++) {
+    if ((limbs & (1 << limb)) === 0) continue;
+    let end: number;
+    if (limb === LIMB.HEAD) {
+      end = bones[LIMB_BONE.HEAD];
+      const neck = end >= 0 && bones[LIMB_BONE.NECK] < 0 ? parents[end] : bones[LIMB_BONE.NECK];
+      if (end < 0 || neck < 0) continue;
+      limbBones[0] = neck;
+      limbBones[1] = end;
+      limbBones[2] = -1;
+    } else {
+      const u = LIMB_BONE.LIMB_UPPER + (limb - 1) * 3;
+      end = bones[u + 2];
+      if (bones[u] < 0 || bones[u + 1] < 0 || end < 0) continue;
+      limbBones[0] = bones[u];
+      limbBones[1] = bones[u + 1];
+      limbBones[2] = end;
+    }
+    writeBones(writers.chain, data, limbBones);
+    const cast = modifier.casts?.[limb];
+    if (cast?.isHit) {
+      transform(space.worldToSpace, cast.point.x, cast.point.y, cast.point.z, 0);
+      writeCross(writers.floor, 0, CROSS);
+    }
+    const k = limb * LIMB_FLOOR_FLOATS;
+    if (state[k + LIMB_FLOOR.KIND] !== LIMB_FLOOR_KIND.PLANE) continue;
+    for (let c = 0; c < 6; c++) footPlane[c] = state[k + LIMB_FLOOR.X + c];
+    const b = end * 16;
+    const x = w[b + 12];
+    const y = w[b + 13];
+    const z = w[b + 14];
+    at[0] = r[0] * x + r[4] * y + r[8] * z + r[12];
+    at[1] = r[1] * x + r[5] * y + r[9] * z + r[13];
+    at[2] = r[2] * x + r[6] * y + r[10] * z + r[14];
+    writeFloorUnder(writers, space);
+    // The lift: down from the end to where the pose had it
+    const lift = values[MODIFIER_VALUE.LIMB_LIFT + limb];
+    if (lift > MIN_MISS) {
+      transform(space.worldToSpace, at[0], at[1], at[2], 0);
+      transform(space.worldToSpace, at[0], at[1] - lift, at[2], 3);
+      segment(writers.turn, 0, 3);
     }
   }
 };
@@ -660,6 +739,8 @@ export const drawModifierDebug = (
       return drawTwoBoneIk(writers, data, instance, modifier, space);
     case ANIM_MODIFIER.CHAIN_IK:
       return drawChainIk(writers, data, instance, modifier, space);
+    case ANIM_MODIFIER.LIMB_CLAMP:
+      return drawLimbClamp(writers, data, modifier, space);
   }
 };
 

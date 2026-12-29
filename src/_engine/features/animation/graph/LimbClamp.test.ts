@@ -26,6 +26,8 @@ import {
   HUMANOID_FULL_ROLES,
   HUMANOID_ROLES,
 } from './AnimGraphTestRig';
+import { createArrayWriteTarget, LineWriter } from '../../lines/LineWriter';
+import type { ModifierDebugLineId, ModifierDebugWriters } from '../debug/_dbg__ModifierDebugDraw';
 import { clearClipSetMetadata } from './ClipSets';
 import { getFootCastStats, resetFootCasts } from './FootCasts';
 import { LIMB } from './PoseModifierCompile';
@@ -95,8 +97,8 @@ afterEach(deleteInstance);
 const matrixOf = (bone: number) => new THREE.Matrix4().fromArray(data.worldMatrices, bone * 16);
 const positionOf = (bone: number) => new THREE.Vector3().setFromMatrixPosition(matrixOf(bone));
 const rotationOf = (bone: number) => new THREE.Quaternion().setFromRotationMatrix(matrixOf(bone));
-/** A bone's place in the world: the root's world matrix × the presentation × its own */
-const worldOf = (bone: number) => {
+/** The rig's space in the world: the root's world matrix × the presentation */
+const rigToWorld = () => {
   root.updateMatrixWorld();
   const p = data.presentation?.values;
   const presentation = p
@@ -113,8 +115,11 @@ const worldOf = (bone: number) => {
         new THREE.Vector3().setScalar(p[PRESENTATION.SCALE])
       )
     : new THREE.Matrix4();
-  return positionOf(bone).applyMatrix4(presentation).applyMatrix4(root.matrixWorld);
+  return root.matrixWorld.clone().multiply(presentation);
 };
+
+/** A bone's place in the world */
+const worldOf = (bone: number) => positionOf(bone).applyMatrix4(rigToWorld());
 
 /** The clamp's values: its applied weight, and each end's lift (`LIMB`'s order) */
 const clampValues = () => {
@@ -412,6 +417,49 @@ describe('LIMB_CLAMP', () => {
     expect(worldOf(HUMANOID.footL).y).toBeCloseTo(0.05, 4);
     expect(worldOf(HUMANOID.footR).y).toBeCloseTo(0.05, 4);
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  test('the draw: the clamped limb, the floor under its end, the gap to it and the lift', async () => {
+    expect(await attachClamp({ bones: ['LEFT_HAND'] })).toBe(true);
+    setFloor(1);
+    settle();
+    // A debug module: loaded as the debugger loads it
+    const { drawModifierDebug, MODIFIER_DEBUG_COLORS } = await import(
+      '../debug/_dbg__ModifierDebugDraw'
+    );
+    const ids = Object.keys(MODIFIER_DEBUG_COLORS) as ModifierDebugLineId[];
+    const targets = Object.fromEntries(ids.map((id) => [id, createArrayWriteTarget(256)]));
+    const writers = Object.fromEntries(
+      ids.map((id) => [id, new LineWriter(targets[id])])
+    ) as ModifierDebugWriters;
+    const space = { rigToWorld: rigToWorld().elements, worldToSpace: new THREE.Matrix4().elements };
+    drawModifierDebug(data, 0, space, writers);
+    const segments = (id: ModifierDebugLineId) =>
+      Array.from({ length: writers[id].segmentCount }, (_, i) => [
+        new THREE.Vector3().fromArray(targets[id].positions, i * 6),
+        new THREE.Vector3().fromArray(targets[id].positions, i * 6 + 3),
+      ]);
+    const hand = worldOf(BONE.handL);
+    // The arm: the shoulder to the elbow to the wrist
+    const chain = segments('chain');
+    expect(chain).toHaveLength(2);
+    expect(chain[0][0].distanceTo(worldOf(BONE.upperArmL))).toBeLessThan(1e-5);
+    expect(chain[1][1].distanceTo(hand)).toBeLessThan(1e-5);
+    // The gap down onto the floor 1 m up, a square on it
+    const [gap] = segments('foot');
+    expect(gap[0].distanceTo(hand)).toBeLessThan(1e-5);
+    expect(gap[1].y).toBeCloseTo(1, 5);
+    const square = segments('floor');
+    expect(square).toHaveLength(4);
+    expect(square.every(([a, b]) => Math.abs(a.y - 1) < 1e-5 && Math.abs(b.y - 1) < 1e-5)).toBe(
+      true
+    );
+    // The lift: from the wrist down to where the pose had it
+    const [lift] = segments('turn');
+    expect(lift[0].distanceTo(hand)).toBeLessThan(1e-5);
+    expect(lift[1].y).toBeCloseTo(0.92, 4);
+    // An end not clamped draws nothing of its own
+    expect(segments('target')).toHaveLength(0);
   });
 
   test('bones out of order refuse the graph', async () => {

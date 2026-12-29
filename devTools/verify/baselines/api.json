@@ -718,9 +718,12 @@
       "GRAPH_TEST_CHARACTER": "Variable",
       "GRAPH_TEST_CLIPS": "Variable",
       "GRAPH_TEST_HUMANOID": "Variable",
+      "GRAPH_TEST_HUMANOID_FULL": "Variable",
       "GRAPH_TEST_HUMANOID_TOES": "Variable",
       "graphTestRuntime": "Variable",
       "HUMANOID": "Variable",
+      "HUMANOID_FULL": "Variable",
+      "HUMANOID_FULL_ROLES": "Variable",
       "HUMANOID_ROLES": "Variable",
       "HUMANOID_TOES": "Variable",
       "HUMANOID_TOES_ROLES": "Variable",
@@ -743,6 +746,8 @@
       "AnimGraphDef": "TypeAlias",
       "AnimHeightMode": "TypeAlias",
       "AnimLayerDef": "TypeAlias",
+      "AnimLimbClampBone": "TypeAlias",
+      "AnimLimbClampDef": "TypeAlias",
       "AnimModifierDef": "TypeAlias",
       "AnimModifierType": "TypeAlias",
       "AnimMotionDef": "TypeAlias",
@@ -861,10 +866,13 @@
       "applyFootIk": "Function",
       "applyFootLock": "Function",
       "createFootModifierState": "Function",
+      "hasSupport": "Function",
       "IK_PLANE": "Variable",
+      "isCasting": "Function",
       "LOCK": "Variable",
       "visualFrame": "Variable",
       "visualInverse": "Variable",
+      "writeSupportPlane": "Function",
       "writeVisualFrame": "Function"
     },
     "src/_engine/features/animation/graph/FootPrediction.ts": {
@@ -900,6 +908,12 @@
       "resolveRigJointLimits": "Function",
       "toJointLimitInput": "Function",
       "writeBoneLengthAxis": "Function"
+    },
+    "src/_engine/features/animation/graph/LimbClamp.ts": {
+      "applyLimbClamp": "Function",
+      "LIMB_FLOOR": "Variable",
+      "LIMB_FLOOR_FLOATS": "Variable",
+      "LIMB_FLOOR_KIND": "Variable"
     },
     "src/_engine/features/animation/graph/PhaseMatch.ts": {
       "advancePhaseMatches": "Function",
@@ -971,7 +985,10 @@
       "CompiledAnimTarget": "TypeAlias",
       "FOOT_FLOOR": "Variable",
       "IK_POLE": "Variable",
-      "IK_SOLVER": "Variable"
+      "IK_SOLVER": "Variable",
+      "LIMB": "Variable",
+      "LIMB_BONE": "Variable",
+      "LIMB_COUNT": "Variable"
     },
     "src/_engine/features/animation/graph/PoseModifiers.ts": {
       "applyPoseModifiers": "Function",
@@ -8469,6 +8486,8 @@
       "AnimGraphDef",
       "AnimHeightMode",
       "AnimLayerDef",
+      "AnimLimbClampBone",
+      "AnimLimbClampDef",
       "AnimModifierDef",
       "AnimModifierType",
       "AnimMotionDef",

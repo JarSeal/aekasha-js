@@ -33,16 +33,16 @@
       "$ref": "#/definitions/__schema102"
     },
     "targets": {
-      "$ref": "#/definitions/__schema179"
+      "$ref": "#/definitions/__schema197"
     },
     "drift": {
-      "$ref": "#/definitions/__schema182"
+      "$ref": "#/definitions/__schema200"
     },
     "__layout": {
-      "$ref": "#/definitions/__schema189"
+      "$ref": "#/definitions/__schema207"
     },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema193"
+      "$ref": "#/definitions/__schema211"
     }
   },
   "required": [
@@ -1560,6 +1560,9 @@
           },
           {
             "$ref": "#/definitions/__schema163"
+          },
+          {
+            "$ref": "#/definitions/__schema179"
           }
         ],
         "description": "A pose modifier, run on the layers' pose before the bones are written."
@@ -2259,14 +2262,194 @@
       "maximum": 180
     },
     "__schema179": {
-      "description": "The IK targets by name, which the game sets and the IK modifiers reach for.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema180"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema106"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema181"
+        },
+        "states": {
+          "$ref": "#/definitions/__schema182"
+        },
+        "bones": {
+          "$ref": "#/definitions/__schema184"
+        },
+        "margin": {
+          "$ref": "#/definitions/__schema186"
+        },
+        "floor": {
+          "$ref": "#/definitions/__schema191"
+        },
+        "castUp": {
+          "$ref": "#/definitions/__schema193"
+        },
+        "castDown": {
+          "$ref": "#/definitions/__schema195"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "LIMB_CLAMP: the head, the hands and the feet kept a margin over the floor (the character's floor ray's, or with floor CASTS a ray of its own per end), a hand or foot lifted by a two-bone solve on its limb, the head by turning the neck, in the AnimStates it names (roles NECK, HEAD, each side's UPPER_ARM, LOWER_ARM, HAND, UPPER_LEG, LOWER_LEG, FOOT and TOES, each limb when mapped)."
+    },
+    "__schema180": {
+      "type": "string",
+      "const": "LIMB_CLAMP"
+    },
+    "__schema181": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose AnimStates states names and whose applied weight it's scaled by (default the base)."
+    },
+    "__schema182": {
+      "description": "The AnimStates of its layer it applies in: its weight × their share of the layer's blend, so it fades with them (default every AnimState).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema180"
+          "$ref": "#/definitions/__schema183"
         }
       ]
     },
-    "__schema180": {
+    "__schema183": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "An AnimState of the modifier's layer."
+      }
+    },
+    "__schema184": {
+      "description": "The ends it keeps over the floor, by role (default all five).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema185"
+        }
+      ]
+    },
+    "__schema185": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "HEAD",
+          "LEFT_HAND",
+          "RIGHT_HAND",
+          "LEFT_FOOT",
+          "RIGHT_FOOT"
+        ]
+      }
+    },
+    "__schema186": {
+      "description": "The height kept between the floor and an end, metres in the world: one for all, or { head, hands, feet } (default 0.1, 0.04, 0).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema187"
+        }
+      ]
+    },
+    "__schema187": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "object",
+          "properties": {
+            "head": {
+              "description": "The head's, from its bone's origin, the skull's base (default 0.1).",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema188"
+                }
+              ]
+            },
+            "hands": {
+              "description": "The hands', from the wrist (default 0.04).",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema189"
+                }
+              ]
+            },
+            "feet": {
+              "description": "The feet's, over their rest heights (default 0).",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema190"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema188": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema189": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema190": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema191": {
+      "description": "The floor under the ends: 'RAY' the plane the character's floor ray sees (the default), 'CASTS' each end's own ray straight down.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema192"
+        }
+      ]
+    },
+    "__schema192": {
+      "type": "string",
+      "enum": [
+        "RAY",
+        "CASTS"
+      ]
+    },
+    "__schema193": {
+      "description": "With floor 'CASTS': how far over each end (metres in the world) its ray starts, the deepest an end may be through the floor and still find it (default 0.5).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema194"
+        }
+      ]
+    },
+    "__schema194": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema195": {
+      "description": "With floor 'CASTS': how far under each end (metres in the world) its ray reaches; an end higher over any floor isn't clamped (default 1).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema196"
+        }
+      ]
+    },
+    "__schema196": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema197": {
+      "description": "The IK targets by name, which the game sets and the IK modifiers reach for.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema198"
+        }
+      ]
+    },
+    "__schema198": {
       "type": "object",
       "propertyNames": {
         "type": "string",
@@ -2276,7 +2459,7 @@
         "type": "object",
         "properties": {
           "type": {
-            "$ref": "#/definitions/__schema181"
+            "$ref": "#/definitions/__schema199"
           }
         },
         "required": [
@@ -2286,7 +2469,7 @@
         "description": "An IK target: the game sets it on an instance (setAnimationTarget)."
       }
     },
-    "__schema181": {
+    "__schema199": {
       "type": "string",
       "enum": [
         "POINT",
@@ -2294,22 +2477,22 @@
       ],
       "description": "POINT: a position; TRANSFORM: a position and a rotation (matchRotation reads it)."
     },
-    "__schema182": {
+    "__schema200": {
       "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema183"
+          "$ref": "#/definitions/__schema201"
         }
       ]
     },
-    "__schema183": {
+    "__schema201": {
       "type": "object",
       "properties": {
         "yawRate": {
           "description": "Degrees a second a BODY AnimState's drift eases back at (default 180).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema184"
+              "$ref": "#/definitions/__schema202"
             }
           ]
         },
@@ -2317,7 +2500,7 @@
           "description": "The most a HOLD AnimState lets the visual lag the body, degrees (default 120).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema185"
+              "$ref": "#/definitions/__schema203"
             }
           ]
         },
@@ -2325,7 +2508,7 @@
           "description": "The seconds the visual's height takes to go half the way to its target (a step's edge, a switch between BODY and GROUND; default 0.05).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema186"
+              "$ref": "#/definitions/__schema204"
             }
           ]
         },
@@ -2333,7 +2516,7 @@
           "description": "How far the floor may be under the capsule's bottom, metres, for a GROUND AnimState to stand the visual on it (default 0.8: a hop, not a fall).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema187"
+              "$ref": "#/definitions/__schema205"
             }
           ]
         },
@@ -2341,46 +2524,46 @@
           "description": "The floor a GROUND AnimState stands the visual on: RAY the plane the character's floor ray sees under it (the default), FEET the lower of its feet's floors from a FOOT_IK with floor CASTS (on stairs, the lower step), the ray's while neither foot has one.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema188"
+              "$ref": "#/definitions/__schema206"
             }
           ]
         }
       },
       "additionalProperties": false
     },
-    "__schema184": {
+    "__schema202": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema185": {
+    "__schema203": {
       "type": "number",
       "minimum": 0,
       "maximum": 180
     },
-    "__schema186": {
+    "__schema204": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema187": {
+    "__schema205": {
       "type": "number",
       "minimum": 0
     },
-    "__schema188": {
+    "__schema206": {
       "type": "string",
       "enum": [
         "RAY",
         "FEET"
       ]
     },
-    "__schema189": {
+    "__schema207": {
       "description": "The animation editor's machine view: each layer's AnimStates' places by layer name (editor-only, left out of a production build).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema190"
+          "$ref": "#/definitions/__schema208"
         }
       ]
     },
-    "__schema190": {
+    "__schema208": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -2388,18 +2571,18 @@
       "additionalProperties": {
         "type": "object",
         "propertyNames": {
-          "$ref": "#/definitions/__schema191"
+          "$ref": "#/definitions/__schema209"
         },
         "additionalProperties": {
-          "$ref": "#/definitions/__schema192"
+          "$ref": "#/definitions/__schema210"
         },
         "description": "An AnimState's place by its name ('*' the any-state node): [x, y], px."
       }
     },
-    "__schema191": {
+    "__schema209": {
       "type": "string"
     },
-    "__schema192": {
+    "__schema210": {
       "type": "array",
       "items": [
         {
@@ -2413,7 +2596,7 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema193": {
+    "__schema211": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

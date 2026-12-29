@@ -66,12 +66,29 @@ const EPSILON = 1e-9;
 
 /** The floor ray's plane in the world: a point on it and its normal (`floor[0..2]`, `[3..5]`) */
 const floor = new Float64Array(6);
-/** Each end's floor this frame (by `LIMB`, 6 each: a point and a normal), and what it is */
-const planes = new Float64Array(LIMB_COUNT * 6);
-const kinds = new Uint8Array(LIMB_COUNT);
-/** An end's floor: none (not clamped), a plane, or a cast's answered miss (no floor within its
- * reach: nothing to clamp) */
-const KIND = { NONE: 0, PLANE: 1, CLEAR: 2 } as const;
+/**
+ * A `LIMB_CLAMP`'s `state`: each end's floor in the last frame (by `LIMB`, `LIMB_FLOOR_FLOATS`
+ * each): what it is (`LIMB_FLOOR_KIND`), then a point on it and its normal, in the world. The
+ * frame's record, not memory (the draw reads it): written whole each frame.
+ * @internal
+ */
+export const LIMB_FLOOR = { KIND: 0, X: 1, Y: 2, Z: 3, NX: 4, NY: 5, NZ: 6 } as const;
+
+/**
+ * Doubles each end takes in a `LIMB_CLAMP`'s `state`.
+ * @internal
+ */
+export const LIMB_FLOOR_FLOATS = 7;
+
+/**
+ * An end's floor: none (not clamped), a plane, or a cast's answered miss (no floor within its
+ * reach: nothing to clamp).
+ * @internal
+ */
+export const LIMB_FLOOR_KIND = { NONE: 0, PLANE: 1, CLEAR: 2 } as const;
+
+/** The running modifier's floors: its `state` */
+let planes = new Float64Array(0);
 /** An end's points in the world, for its cast */
 const castAt = new FootPoint();
 const castBall = new FootPoint();
@@ -105,7 +122,7 @@ const writeWorld = (mesh: Float64Array, bone: number, o: number) => {
 
 /** The end's (`limb`'s) floor's height under the point at `points[o]` into `grounds` at `o / 3` */
 const writeGround = (o: number, limb: number) => {
-  const f = limb * 6;
+  const f = limb * LIMB_FLOOR_FLOATS + LIMB_FLOOR.X;
   const ny = planes[f + 4];
   let height = planes[f + 1];
   if (ny > MIN_NORMAL_Y) {
@@ -178,7 +195,7 @@ const castEnds = (
   flushFootCastsInFrame();
 };
 
-/** Each end's floor into `planes` and `kinds`: a foot's `FOOT_IK` plane, else its cast's support
+/** Each end's floor into the modifier's `state`: a foot's `FOOT_IK` plane, else its cast's support
  * or answered miss, else the floor ray's plane, else none */
 const writePlanes = (
   modifier: AnimModifierInstance,
@@ -188,8 +205,9 @@ const writePlanes = (
 ) => {
   const casts = modifier.casts;
   for (let limb = 0; limb < LIMB_COUNT; limb++) {
-    const f = limb * 6;
-    kinds[limb] = KIND.NONE;
+    const k = limb * LIMB_FLOOR_FLOATS;
+    const f = k + LIMB_FLOOR.X;
+    planes[k] = LIMB_FLOOR_KIND.NONE;
     if (hasFootIkPlane(footIk, limb)) {
       const o = limb === LIMB.LEFT_FOOT ? IK_PLANE.LEFT : IK_PLANE.RIGHT;
       planes[f] = footIk![o + IK_PLANE.X];
@@ -198,24 +216,24 @@ const writePlanes = (
       planes[f + 3] = footIk![o + IK_PLANE.NX];
       planes[f + 4] = footIk![o + IK_PLANE.NY];
       planes[f + 5] = footIk![o + IK_PLANE.NZ];
-      kinds[limb] = KIND.PLANE;
+      planes[k] = LIMB_FLOOR_KIND.PLANE;
       continue;
     }
     if (isCast) {
       const cast = casts![limb];
       if (writeSupportPlane(cast, planes, f)) {
-        kinds[limb] = KIND.PLANE;
+        planes[k] = LIMB_FLOOR_KIND.PLANE;
         continue;
       }
       // Answered with a miss: no floor within its reach
       if (cast.resultBatch >= 0 && !cast.isHit) {
-        kinds[limb] = KIND.CLEAR;
+        planes[k] = LIMB_FLOOR_KIND.CLEAR;
         continue;
       }
     }
     if (hasRay) {
       for (let c = 0; c < 6; c++) planes[f + c] = floor[c];
-      kinds[limb] = KIND.PLANE;
+      planes[k] = LIMB_FLOOR_KIND.PLANE;
     }
   }
 };
@@ -254,9 +272,10 @@ const clampLimb = (
   const upper = bones[u];
   const lower = bones[u + 1];
   const end = bones[u + 2];
-  if (upper < 0 || lower < 0 || end < 0 || kinds[limb] === KIND.NONE) return;
+  const kind = planes[limb * LIMB_FLOOR_FLOATS];
+  if (upper < 0 || lower < 0 || end < 0 || kind === LIMB_FLOOR_KIND.NONE) return;
   const v = MODIFIER_VALUE.LIMB_LIFT + limb;
-  if (kinds[limb] === KIND.CLEAR) {
+  if (kind === LIMB_FLOOR_KIND.CLEAR) {
     values[v] = 0;
     return;
   }
@@ -331,10 +350,11 @@ const clampHead = (data: AnimationData, modifier: AnimModifierInstance, mesh: Fl
   const head = bones[LIMB_BONE.HEAD];
   if (head < 0) return false;
   const neck = bones[LIMB_BONE.NECK] >= 0 ? bones[LIMB_BONE.NECK] : parents[head];
-  if (neck < 0 || kinds[LIMB.HEAD] === KIND.NONE) return false;
+  const kind = planes[LIMB.HEAD * LIMB_FLOOR_FLOATS];
+  if (neck < 0 || kind === LIMB_FLOOR_KIND.NONE) return false;
   const v = MODIFIER_VALUE.LIMB_LIFT + LIMB.HEAD;
   values[v] = 0;
-  if (kinds[LIMB.HEAD] === KIND.CLEAR) return false;
+  if (kind === LIMB_FLOOR_KIND.CLEAR) return false;
   writeWorld(mesh, head, END);
   writeGround(END, LIMB.HEAD);
   const need = grounds[0] + modifier.modifier.margins[LIMB.HEAD] - points[END + 1];
@@ -392,7 +412,11 @@ export const applyLimbClamp = (
 ) => {
   const { values, chain } = modifier;
   const compiled = modifier.modifier;
-  for (let l = 0; l < LIMB_COUNT; l++) values[MODIFIER_VALUE.LIMB_LIFT + l] = NaN;
+  planes = modifier.state!;
+  for (let l = 0; l < LIMB_COUNT; l++) {
+    values[MODIFIER_VALUE.LIMB_LIFT + l] = NaN;
+    planes[l * LIMB_FLOOR_FLOATS] = LIMB_FLOOR_KIND.NONE;
+  }
   writeWeight(instance, modifier);
   if (!(numbers[WEIGHT] > 0)) return;
   const source = instance.character?.numbers;

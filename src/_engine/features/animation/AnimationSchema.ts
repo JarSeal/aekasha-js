@@ -898,7 +898,7 @@ const AnimModifierSchema = z
     z
       .strictObject(LIMB_CLAMP_SHAPE)
       .describe(
-        "LIMB_CLAMP: the head, the hands and the feet kept a margin over the floor the character's floor ray sees, a hand or foot lifted by a two-bone solve on its limb, the head by turning the neck, in the AnimStates it names (roles NECK, HEAD, each side's UPPER_ARM, LOWER_ARM, HAND, UPPER_LEG, LOWER_LEG, FOOT and TOES, each limb when mapped)."
+        "LIMB_CLAMP: the head, the hands and the feet kept a margin over the floor (the character's floor ray's, or with floor CASTS a ray of its own per end), a hand or foot lifted by a two-bone solve on its limb, the head by turning the neck, in the AnimStates it names (roles NECK, HEAD, each side's UPPER_ARM, LOWER_ARM, HAND, UPPER_LEG, LOWER_LEG, FOOT and TOES, each limb when mapped)."
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");
