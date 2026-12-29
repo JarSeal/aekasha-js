@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-3 implemented
+Status: in progress | Phases 0-4 implemented
 Category: Animation, Characters
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Related: `src/_engine/features/animation/CLAUDE.md` (Pose modifiers: `FOOT_LOCK`, `FOOT_IK`; The drift's height), `src/_engine/features/character/CLAUDE.md` (the floor ray, `probes`), `src/_engine/features/physics/CLAUDE.md` (the queries in both worker targets), p421_kinematic-character-controller.md (its floor for the fact source), `docs/issues/i050_dynamic-character-hops-down-slopes.md` (the body's hops the visual hides)
@@ -157,7 +157,7 @@ The worker's replies took 0.9 ms (p50) and 1.4 ms (p95), every one before the ne
 - **`yarn sbp`** (2026-12-29): every budget within; `LimbClamp.ts` and the floor helpers join the graph runtime's lazy chunk, `AnimGraphRuntime.js` 50.5 → 53.2 kB gzip; the first download unchanged. `devTools/verify/baselines/` recorded.
 - **Tests:** `LimbClamp.test.ts`' draw test (the debug module through `import()`: a hand under a floor 1 m up, the arm's two segments, the gap to the floor and its square, the lift down to where the pose had the wrist).
 
-### Phase 4: The toolkit graph and the scenes
+### Phase 4: The toolkit graph and the scenes — done
 - The graph's modifiers, the gym's stairs (feet-only steps under its ramp, which keeps its group-less shape for the body: its hashes checked), the terrain showcase's rocks (its player as the mannequin), the animation showcase's stage; an input script for the gym's stairs (a walk up and down). Phase 0's spike run again on the real casts, then removed.
 - Sections: 1 the toolkit graph (its modifiers, its description, open question 2); 2 the gym's stairs (feet-only steps, the ramp body-only, the hashes) and their input script; 3 the terrain showcase's player as the mannequin on its rocks, and the animation showcase; 4 Phase 0's spike again on the real casts (the figures here), then removed.
 
@@ -180,8 +180,32 @@ The worker's replies took 0.9 ms (p50) and 1.4 ms (p95), every one before the ne
 - **The animation showcase:** its locomotion row (the toolkit graph's) gets the casts and the clamp from section 1 as it is; its hill (0.2 m steps without a ramp, a 25° slope) is what shows the feet on the steps. `?animationShowcaseLegs=hill` starts the row's legs at the standing wait before the way back to the hill (`LOCOMOTION_HILL_LEG`, a runner's `firstLeg`), so the scene runner's new variant `animationShowcase@locomotionHill` (530 steps) has the copies on the hill's second step down at its probe, where the script itself gets there after about a minute. **Found:** a script starting with a move skipped it (its first step measures the leg from where the body is before it's at its place), so the hill start is the wait before it, as the script's own start is a wait.
 - Recorded (2026-12-30): `terrainShowcase` (the mannequin in the snapshot; the system order above) and `animationShowcase@locomotionHill`.
 
+**As built (section 4, Phase 0's spike on the real casts, then removed):**
+
+- **The run** (2026-12-30, Windows Chrome on the AMD RDNA 3 machine, WebGPU, the dev server): Phase 0's course and driver, the player on the toolkit graph as Phase 4 ships it (`FOOT_IK` on `'CASTS'`, the plant predicted), against a copy of the graph on `'RAY'`, and once on `'CASTS'` with `drift.ground: 'FEET'` (`MAIN_THREAD`), each on the three targets; 3136 frames a run, 44-63 plants and 238-540 planted frames per gait. Measured after the modifiers: each held foot's seven sole points (heel to toe tip along its ankle → ball line, as posed), each point's clearance over the ground under it (the truth's rays, the steps but not the body's ramps; on `WORKER_THREAD` cast for the frame's places and read when they land) less that point's clearance on the flat sections (the median of their planted frames, per gait); the foot's error is the sole's lowest clearance (0 touching, positive floating, negative sunk). The metric's own noise is the flat rows: 2-4 cm p50, 5-6 cm p95 at a walk, 10-13 cm p95 at a run (the foot's pitch through a contact against one calibration), so single centimetres don't separate the floors; whole risers and rocks do.
+- **Figures** (planted, cm, p50 / p95 / max of the error's size (mean); `MAIN_THREAD` unless named; `workerSab` and `workerMsg` gave the same figures to the digit):
+
+| Place, walk | `CASTS` | `RAY` | `CASTS`, `drift.ground: 'FEET'` |
+|---|---|---|---|
+| every place | 3.2 / 7.0 / 13.6 (-1.2) | 3.0 / 11.9 / 56.6 (-1.7) | 3.3 / 12.8 / 62.9 (-2.0) |
+| every place, `workerSab` | 4.1 / 7.6 / 18.6 (-1.8) | 3.5 / 11.2 / 21.7 (-2.0) | |
+| up the 0.15 / 0.30 m steps | 2.5 / 7.2 / 12.4 (+0.9) | 1.6 / 16.0 / 16.2 (-3.3) | 4.3 / 19.3 / 19.4 (-5.8) |
+| down the 0.15 / 0.30 m steps | 8.6 / 12.9 / 12.9 (+7.7) | 6.0 / 10.3 / 10.3 (+4.4) | 8.8 / 14.2 / 14.2 (+8.3) |
+| down the 0.20 / 0.35 m steps | 8.4 / 11.3 / 11.3 (+8.7) | 7.7 / 11.9 / 11.9 (+7.0) | 8.8 / 13.6 / 13.6 (+9.1) |
+| up the 0.20 / 0.35 m steps | 5.4 / 13.6 / 13.6 (+6.4) | 1.9 / 4.3 / 4.3 (-1.7) | 4.4 / 13.8 / 13.8 (+5.0) |
+| the rubble, North | 2.7 / 5.7 / 8.0 (-2.5) | 9.7 / 17.2 / 56.6 (-6.2) | 3.4 / 5.2 / 7.5 (-2.8) |
+| the rubble, South | 5.7 / 6.9 / 7.2 (+3.7) | 5.4 / 21.7 / 22.5 (+3.9) | 2.6 / 4.3 / 4.7 (+1.7) |
+| the kerb, the slopes, the landing | 1.6-5.1 / 4.4-7.6 | 1.0-4.0 / 3.8-6.6 | |
+
+At a run every place: `CASTS` 5.1 / 10.7 / 18.5 (-3.3), `RAY` 3.8 / 9.1 / 20.4 (-1.9); the rubble's p95 6.6-7.2 against `RAY`'s 5.7-9.1 (19.2 on `workerSab`), the flights' few frames (3-8) floating 11-16 cm on both. The plants alone (the first held frame) follow the planted rows: every place at a walk `CASTS` 4.9 / 9.7 / 13 (-2.2), `RAY` 5.5 / 16.5 / 18.1 (-3.3).
+
+- **Read:** the casts end the floor ray's sinks and floats where the ground under a foot isn't the ground under the body: up the 0.15 m steps (the ray's ramp plane puts the toes into the next riser, mean -3.3 cm, p95 16) and on the rubble (the ray's p95 17-22 cm, the worst 57: a foot on a rock or in the gap beside it, which the ramp-less plane under the body doesn't know); their p95 over the whole course is 7.0 cm against 11.9 (7.6 against 11.2 on the worker). On `WORKER_THREAD` they're within a centimetre of `MAIN_THREAD`'s but at the flights' edges (a frame late, +2-4 cm on those rows).
+- **Found: a foot over a step's edge floats** (both floors; the casts by 8-9 cm on average going down and 6 cm up the 0.20 m flight, the ray by 4-7 going down, where up the 0.20 m flight its ramp plane happens to sit on the treads' noses). The rows' frames are all a foot straddling a nosing: going down, its heel points over the upper tread and its toes over the lower; going up, its toe tip on the next nosing. The support is the highest hit under the sole (Phase 0's verdict), so the whole foot is lifted onto the upper step, level, and the rest of the sole hangs over the lower tread by up to a riser. Not the reach: `drift.ground: 'FEET'` (the visual on the lower foot's floor) floats the same going down, and up the 0.15 m flight it sinks the feet more (p95 19.3 cm) and its worst over the course is 63 cm, so the toolkit graph's `'RAY'` (section 1's decision) stands. What would fix it is the foot pitched onto the edge (its heel down to the lower tread, the toes on the nosing, or the reverse) or the plant moved off the edge (p400's procedural steps, this plan's non-goal): `docs/issues/i085_foot-over-a-step-edge-floats.md`.
+- **Removed:** `src/app/scenes/thirdPersonGymScene/_dbg__FootCastSpike.ts`, `_dbg__FootCastSpikeCourse.ts` (the course) and `devTools/bench/footCastSpike.ts`, and the gym's `?footCastSpike=true` import; Phase 0's version of the three is in git history (this re-run's measuring was rewritten in place, then deleted with them).
+
 ### Phase 5: Hub
 - Pose modifiers (`floor`, the casts, `LIMB_CLAMP`), Humanoid locomotion (the feet on stairs), the Characters page (what a controller reports for the feet), the figures in Performance.
+- From Phase 4: the Animation page's showcase paragraph (Humanoid locomotion) names `&animationShowcaseLegs=hill` beside `=hold`; the stairs' figures are section 4's (the casts against the ray, and a foot over a step's edge floating: say it as a known limit, linking `hub:issues/foot-over-a-step-edge-floats`); the terrain showcase's player is the mannequin now (its Techniques and feature pages, where they say the capsule); the gym's stairs as the feet-only steps' example (physics' reserved groups).
 
 ### Phase 6: Versions, changelog, done
 
@@ -195,3 +219,4 @@ The worker's replies took 0.9 ms (p50) and 1.4 ms (p95), every one before the ne
 
 1. ~~A sphere cast's radius against the toes' and heels' two rays.~~ Phase 0: three rays (heel, ball, toe tip), no sphere.
 2. ~~Whether the drift's height should follow the lower foot by default on stairs (smoother) or keep the body's floor (steadier on rubble).~~ Phase 4: the toolkit graph keeps `'RAY'`, the default (the user, 2026-12-29).
+3. ~~A foot over a step's edge floats (Phase 4 section 4: the highest hit lifts the whole foot onto the upper step).~~ Filed as `docs/issues/i085_foot-over-a-step-edge-floats.md` (the user, 2026-12-30), with the fixes it could take.
