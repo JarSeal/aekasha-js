@@ -156,11 +156,14 @@ const profiles: SbpProfile[] = [
     // each). p386: the toolkit graph's upper body (its stances, aim, actions, hits and breath), its
     // sets' 40 new slots and six stance sets, the rigs' sockets and the `exampleArmedCharacter`
     // scene (`app` +4.2 KiB, below) took the initial to 458.3 and `assets/index.js` to 453.7 KiB:
-    // 456 → 460 and 451 → 455 KiB (at least 1 KiB over each)
+    // 456 → 460 and 451 → 455 KiB (at least 1 KiB over each). p401: the `exampleIkReach` scene's
+    // data (the robot arm's import, its graph's three `CHAIN_IK`s, clip set and input map; `app`
+    // +1.1 KiB, below) took the initial to 460.0 and `assets/index.js` to 455.4 KiB: 460 → 462 and
+    // 455 → 457 KiB (at least 1 KiB over each)
     budgets: {
-      initial: 460 * KIB,
+      initial: 462 * KIB,
       chunks: {
-        'assets/index.js': 455 * KIB,
+        'assets/index.js': 457 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -317,8 +320,9 @@ const profiles: SbpProfile[] = [
         // every slot's contacts, and the showcase's hill and low roof. p386: 50 → 54 KiB (52.8 KiB):
         // the toolkit graph's six upper layers and full-body actions, both sets' 40 new slots, the
         // six stance sets, the rigs' sockets, the showcase's items and the `exampleArmedCharacter`
-        // scene
-        app: 54 * KIB,
+        // scene. p401: 54 → 56 KiB (54.6 KiB): the `exampleIkReach` scene's data (the robot arm's
+        // import, its graph with three `CHAIN_IK`s and a `claw` layer, its clip set and input map)
+        app: 56 * KIB,
         toolkit: 7 * KIB,
       },
       modules: {
