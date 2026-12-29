@@ -30,7 +30,7 @@ import {
 import type { MovingPlatformPoint } from 'aekasha/toolkit/ecs';
 import { createPhysicsEntity } from 'aekasha/physics';
 import { createCharacterVisualAsync } from '../../shared/characterVisual';
-import { createGymStairsAndWallAsync } from './gymStairsAndWall';
+import { createGymStairStepsAsync, createGymStairsAndWallAsync } from './gymStairsAndWall';
 
 export const SCENE_THIRD_PERSON_GYM_META = {
   id: 'thirdPersonGymScene',
@@ -58,6 +58,9 @@ const PLAYER_VISUAL_APP_ID = 'topDownCharVisual';
 
 /** The ground: a 200 m box whose top (y = -1.9) everything else in the gym stands on. */
 const GROUND = { size: 200, height: 0.2, position: { x: 0, y: -2, z: 0 } };
+
+/** The built stairs' step 0 centre */
+const STAIRS_POSITION = { x: 5, y: -1.8, z: 0 };
 
 /** The gym's materials: the toolkit's triplanar grid and checkerboard (listed in the scene JSON)
  * and their variants. */
@@ -134,14 +137,16 @@ const PROP_MODELS: GymModel[] = [
   },
 ];
 
-/** The course, spawned after the platforms: a stack of boxes, then the stairs (straight ones in
- * three step sizes, each with a TRIMESH and a COMPOUND collider, cornered and spiral ones), two
- * terrains and the obstacles. */
+/** The course, spawned after the platforms: a stack of boxes (on the ground west of the wall, out
+ * of the characters' ways: at the cube's (2, 2, 2) it was made inside the resting cube and thrown
+ * across the built stairs, p402 Phase 4; on the wall's top the dummy pushed it),
+ * then the stairs (straight ones in three step sizes, each with a TRIMESH and a COMPOUND collider,
+ * cornered and spiral ones), two terrains and the obstacles. */
 const COURSE_MODELS: GymModel[] = [
   {
     file: 'test_multi_box',
     appId: 'customPropTest3',
-    pos: { x: 2, y: 2, z: 2 },
+    pos: { x: -12, y: 2, z: 6 },
     placeBy: 'FIRST_MESH',
     material: 'checkerboard',
   },
@@ -599,8 +604,8 @@ const createPlatformAsync = async (platform: GymPlatform, materials: GymMaterial
  * The third-person gym: an obstacle course for the dynamic character controller. Built in this
  * order (the order the bodies are created in, which the scene runner's hashes depend on): the sky
  * boxes, the ground, the built stairs and wall, a spinning box, the characters, the props, six
- * moving platforms, then the imported course models (stairs of every collider kind, terrains,
- * obstacles). The camera and the lights come from thirdPersonGymScene.scene.json; the toolkit's
+ * moving platforms, the imported course models (stairs of every collider kind, terrains,
+ * obstacles), then the built stairs' steps for the feet's casts (p402 Phase 4). The camera and the lights come from thirdPersonGymScene.scene.json; the toolkit's
  * SunShadowFit effect fits the sun's shadow to the camera's view. So does the kill height (its
  * `worldBounds`, p102): a body that falls off the 200 m ground (or through it) is deleted 50 m
  * below, instead of falling and stepping for the rest of the visit.
@@ -635,7 +640,7 @@ export const scene = async () => {
   await createGroundAsync(materials);
   await createGymStairsAndWallAsync({
     material: materials.grid,
-    stairsPosition: { x: 5, y: -1.8, z: 0 },
+    stairsPosition: STAIRS_POSITION,
     // A 10 m box sunk to stand 2 m out of the ground
     wallPosition: { x: -2, y: -5 + GROUND.height / 2, z: 0 },
   });
@@ -648,6 +653,9 @@ export const scene = async () => {
   updateLoaderFn({ loadedCount: 3, totalCount });
 
   await spawnGymModelsAsync(COURSE_MODELS, manifests, materials);
+  // The built stairs' steps for the feet's casts, last: every body and collider before keeps its
+  // handle (the props' tumbles depend on the contact pairs' order)
+  await createGymStairStepsAsync(STAIRS_POSITION);
 
   if (IS_DEBUG_ENV) {
     const { initPhysicsStressTest } = await import('./_dbg__PhysicsStressTest');

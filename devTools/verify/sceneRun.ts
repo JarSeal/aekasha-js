@@ -270,11 +270,11 @@ const handleSnapshot = async (
 const openPage = async (
   ctx: LoadContext,
   def: VerifyConfigDef,
-  sceneConfig: SceneVerifyConfig,
+  inputScript: string | undefined,
   events: SceneEventsSetting | undefined,
   result: RunResult
 ) => {
-  const input = sceneConfig.inputScript ? readInputScript(sceneConfig.inputScript) : null;
+  const input = inputScript ? readInputScript(inputScript) : null;
   const context: BrowserContext = await ctx.browser.newContext({ viewport: VIEWPORT });
   await context.addInitScript(
     ({ hideGPU, bootKey, boot, input, events }) => {
@@ -521,7 +521,7 @@ const runAttempt = async (
 
   let context: BrowserContext | null = null;
   try {
-    const opened = await openPage(ctx, def, sceneConfig, target.events, result);
+    const opened = await openPage(ctx, def, target.inputScript, target.events, result);
     context = opened.context;
     loads = opened.loads;
     const { page, warnings } = opened;
@@ -545,7 +545,12 @@ const runAttempt = async (
       );
     }
     // On the frozen page (p806 D14); Firefox's runs are hashes only
-    if (def.debugger && sceneConfig.debugger && ctx.browserName === 'chromium') {
+    if (
+      def.debugger &&
+      sceneConfig.debugger &&
+      !target.skipDebugger &&
+      ctx.browserName === 'chromium'
+    ) {
       await runDebuggerChecksAsync({
         page,
         backend,

@@ -270,7 +270,11 @@ const main = async () => {
   try {
     for (const target of targets) {
       const sceneResults: RunResult[] = [];
-      for (const config of getSceneConfigs(args.configs, SCENE_VERIFY_CONFIG[target.sceneId])) {
+      for (const config of getSceneConfigs(
+        args.configs,
+        SCENE_VERIFY_CONFIG[target.sceneId],
+        target
+      )) {
         const isFirstPage = !ctx.backend;
         const r = await runOne(ctx, target, config);
         // The SIGINT handler exits once the browser is closed

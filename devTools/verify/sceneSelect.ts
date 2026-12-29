@@ -139,18 +139,28 @@ export type SceneTarget = {
   probeSteps?: number;
   /** The event channels it counts: the variant's, else the scene's */
   events?: SceneEventsSetting;
+  /** Its input script's name: the variant's, else the scene's */
+  inputScript?: string;
+  /** No `debugger` configuration (a variant's `debugger: false`) */
+  skipDebugger?: true;
 };
 
-/** A run's own settings, which a variant's replace: the page shot, the probe's steps and the
- * event channels (an unset one left out) */
+/** A run's own settings, which a variant's replace: the page shot, the probe's steps, the event
+ * channels and the input script (an unset one left out), and a variant's `debugger: false` */
 const getRunSettings = (scene: SceneVerifyConfig | undefined, variant?: SceneVariant) => {
-  const settings: Pick<SceneTarget, 'pageShot' | 'probeSteps' | 'events'> = {};
+  const settings: Pick<
+    SceneTarget,
+    'pageShot' | 'probeSteps' | 'events' | 'inputScript' | 'skipDebugger'
+  > = {};
   const pageShot = variant?.pageShot ?? scene?.pageShot;
   const probeSteps = variant?.probeSteps ?? scene?.probeSteps;
   const events = variant?.events ?? scene?.events;
+  const inputScript = variant?.inputScript ?? scene?.inputScript;
   if (pageShot) settings.pageShot = pageShot;
   if (probeSteps !== undefined) settings.probeSteps = probeSteps;
   if (events) settings.events = events;
+  if (inputScript) settings.inputScript = inputScript;
+  if (variant?.debugger === false) settings.skipDebugger = true;
   return settings;
 };
 
@@ -223,12 +233,17 @@ export const selectTargets = (
   return { targets: targets.filter((t) => selected.has(t.id)) };
 };
 
-/** The configurations a scene runs in: the `debugger` ones only on a scene with `debugger`
- * settings (p806 D14), so the others don't print a skipped line each */
+/** The configurations a run takes: the `debugger` ones only on a scene with `debugger` settings
+ * (p806 D14), so the others don't print a skipped line each, and not on a variant with
+ * `debugger: false` (`skipDebugger`) */
 export const getSceneConfigs = (
   configs: VerifyConfigName[],
-  sceneConfig: SceneVerifyConfig | undefined
-) => configs.filter((name) => !isDebuggerConfig(name) || Boolean(sceneConfig?.debugger));
+  sceneConfig: SceneVerifyConfig | undefined,
+  target?: Pick<SceneTarget, 'skipDebugger'>
+) =>
+  configs.filter(
+    (name) => !isDebuggerConfig(name) || (Boolean(sceneConfig?.debugger) && !target?.skipDebugger)
+  );
 
 /** A run's page: the configuration's mode, the test bridge, the start scene, the run's own
  * parameters and, in the debug mode, the probe's steps */
