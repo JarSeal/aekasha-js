@@ -155,15 +155,15 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
   },
   'src/_engine/features/animation/graph/PoseIK.ts': {
     reason:
-      'the IK solvers, which the IK spike bench (`devTools/bench/ikSpike.ts`) runs against three’s `CCDIKSolver` in Node and in a page (p401 Phase 0); it imports only `PoseMath.ts`',
+      'the IK solvers, which the IK spike bench (`devTools/bench/ikSpike.ts`) runs against three’s `CCDIKSolver` in Node and in a page (p401 Phase 0) and the IK bench (`devTools/bench/ikBench.ts`) times on the toolkit’s rigs (p401 Phase 6); it imports only `PoseMath.ts`',
   },
   'src/_engine/features/animation/graph/JointLimits.ts': {
     reason:
-      'a rig’s joint limits (the humanoid defaults under its rig JSON’s) into the solvers’ records, which the joint limits report (`devTools/animation/jointLimitsReport.ts`) measures the toolkit’s clips against (p401 Phase 2); it imports `PoseIK.ts` and the graph’s types',
+      'a rig’s joint limits (the humanoid defaults under its rig JSON’s) into the solvers’ records, which the joint limits report (`devTools/animation/jointLimitsReport.ts`) measures the toolkit’s clips against (p401 Phase 2) and the IK bench gives its chains (Phase 6); it imports `PoseIK.ts` and the graph’s types',
   },
   'src/_engine/features/animation/graph/PoseMath.ts': {
     reason:
-      'the pose modifiers’ maths (the chain’s transforms in the root’s space), which the IK spike bench builds its solves on (p401 Phase 0); import-free',
+      'the pose modifiers’ maths (the chain’s transforms in the root’s space), which the IK spike bench and the IK bench build their solves on (p401 Phases 0, 6); import-free',
   },
   'src/_engine/features/texturesets/TextureSetRefs.ts': {
     reason:

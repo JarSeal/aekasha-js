@@ -1218,8 +1218,9 @@ analytically: the end is on the target when the limb can reach it.
 64 bones, by one of two solvers:
 
 - **`FABRIK`** moves the joints' positions toward the target and back, then turns each bone onto
-  its new line, keeping its twist: for a free, even chain (a tentacle, a tail, a spine). A joint's
-  cone holds between the passes.
+  its new line, keeping its twist: for a free or loosely limited chain (a tentacle, a tail, a
+  spine). A joint's cone holds between the passes; with tight cones it can stall short of a
+  target, where CCD gets there (see [What IK costs](#what-ik-costs)).
 - **`CCD`** turns one joint at a time, from the end up, each by its best turn toward the target:
   for hinged, mechanical chains (a robot arm, a crane). A hinge takes its exact best angle about its
   axis.
@@ -2103,7 +2104,7 @@ saved over it (see [Edits, drafts and saving](#edits-drafts-and-saving)).
 
 ## Performance
 
-What an animated character costs, and how to make a crowd cheaper: an **animation LOD** that
+What an animated character costs, what its IK costs, and how to make a crowd cheaper: an **animation LOD** that
 evaluates distant and off-screen characters less often and stops posing their small bones, and a
 **distant mesh level** that draws a far character with fewer triangles and draws.
 
@@ -2138,6 +2139,48 @@ a shadow-casting light. Its [distant level](#a-distant-mesh-level) is one draw.
 The engine writes the skin matrices itself, and only when the pose changed since the last write,
 so a character whose pose is held costs nothing there, and one that isn't drawn is never written.
 Nothing is allocated from one frame to the next.
+
+### What IK costs
+
+Measured on 2026-12-29 on a desktop (AMD Ryzen 7 7800X3D, Node 22.13 and headless Chromium 153,
+the solver code alone): each solve from the clip's pose toward one of 200 seeded targets, as the
+[IK modifiers](#reaching-with-ik) run it, at their defaults (10 iterations, 1 mm), the median of 15
+rounds.
+
+| Rig and modifier                                                    | Iterations | Miss: mean, p95 |   Node | Chromium |
+| ------------------------------------------------------------------- | ---------: | --------------: | -----: | -------: |
+| The UAL mannequin's leg, `TWO_BONE_IK` with a pole                  |            |    0.3 mm, 0 mm | 0.4 µs |   0.5 µs |
+| The robot arm's three CCD `CHAIN_IK`s (the IK reach example's band) |         10 |  0.2 mm, 0.4 mm | 4.0 µs |   4.3 µs |
+| The tentacle's 12 bones, `FABRIK`, free joints                      |          5 |  1.1 mm, 5.5 mm | 8.8 µs |   8.7 µs |
+| The tentacle, `FABRIK`, a 30° cone at each joint                    |          8 |   26 mm, 143 mm |  21 µs |    25 µs |
+| The tentacle, `CCD`, the same cones                                 |          8 |    10 mm, 64 mm |  22 µs |    25 µs |
+
+- **A two-bone solve** is a fixed handful of maths: a limb costs well under a microsecond, and a
+  leg's miss is only where the target is past its reach.
+- **A chain** costs by its bones × the iterations it takes, and the tolerance stops it early: the
+  arm's three chains take 10 iterations between them, 4 µs a frame.
+- **Free FABRIK** leaves 5 % of the tentacle's targets over a millimetre at 10 iterations; with
+  `iterations: 30` all of them are within it, at 6 iterations on average.
+- **Nothing is allocated** a frame by the solvers or by the modifiers around them: the target
+  read, the blend and the second pass.
+
+::: warning FABRIK and tight cones
+With a 30° cone at each of the tentacle's joints, FABRIK stalls short of many targets: 16 cm off at
+the 95th percentile, even at 100 iterations. CCD gets within 1.5 mm of every one at 100 iterations
+(17 on average, 53 µs). At 45° FABRIK reaches 95 % of them to a millimetre at 100 iterations, a few
+still off; from 60° it converges as on a free chain, where CCD at 10 iterations falls far short. So:
+FABRIK for free or loose chains, CCD with more iterations for tightly limited ones. (These runs: 100
+targets each.)
+:::
+
+::: dev-only Measuring it yourself
+`npx tsx devTools/bench/ikBench.ts [--cases arm,tentacle,tentacleCones,tentacleCcd,leg]
+[--iterations <n>] [--cone 30] [--targets 200] [--rounds 15] [--no-browser]`: the cases on the
+toolkit's rigs read from their GLBs, in Node, then bundled into a blank headless Chromium page (no
+dev server). `--iterations` gives every chain that many, `--cone` the tentacle's cones. The
+allocation checks are tests: `PoseIK.test.ts` (the solvers) and `IkModifiers.test.ts` (the
+modifiers in the animation system, every target source).
+:::
 
 ### Animation LOD
 

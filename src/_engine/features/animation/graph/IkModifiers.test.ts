@@ -1,3 +1,5 @@
+import v8 from 'node:v8';
+import vm from 'node:vm';
 import * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
@@ -24,7 +26,8 @@ import {
 import { getAnimationTarget, setAnimationTarget } from './AnimTargetApi';
 
 // p401 Phase 3: the IK modifiers through the animation system as a game runs them, on the test
-// humanoid's left leg (TWO_BONE_IK, by role) and the test chain (CHAIN_IK, by bone name).
+// humanoid's left leg (TWO_BONE_IK, by role) and the test chain (CHAIN_IK, by bone name). Phase 6:
+// no allocation in their frames, every target source at once.
 
 const warn = vi.hoisted(() => vi.fn());
 vi.mock(import('../../../utils/Logger'), async (importOriginal) => ({
@@ -481,5 +484,115 @@ describe('CHAIN_IK', () => {
     // One bone: from and to the same, turned by its tip
     expect(await attachChain({ from: 'link4', tip: [0, 0.25, 0] })).toBe(true);
     expect(data.graph!.modifiers[0].bones).toEqual(Int16Array.of(CHAIN.link4));
+  });
+});
+
+describe('no allocation', () => {
+  const FRAMES = 10_000;
+  /** The heap's growth over `FRAMES` frames after as many to warm up, collected before (`gc`
+   * exposed) */
+  const measure = (frameOnce: (i: number) => void) => {
+    v8.setFlagsFromString('--expose-gc');
+    const gc = vm.runInNewContext('gc') as () => void;
+    for (let i = 0; i < FRAMES; i++) frameOnce(i);
+    gc();
+    const before = process.memoryUsage().heapUsed;
+    for (let i = 0; i < FRAMES; i++) frameOnce(i);
+    return process.memoryUsage().heapUsed - before;
+  };
+  // A boxed double a frame would be 10 000 × 16 B: 160 KB
+  const MAX_GROWTH = 64 * 1024;
+
+  test('the IK modifiers add nothing to a frame: every target source, both chain solvers, blended', async () => {
+    setAnimationRuntime(graphTestRuntime);
+    ({
+      id: entityId,
+      instance: data,
+      root,
+    } = createGraphTestInstance(world, undefined, 'humanoid'));
+    const chain = createGraphTestInstance(world, undefined, 'chain');
+    extras.push(chain.id);
+    const item = world.createEntity();
+    extras.push(item);
+    const object = new THREE.Group();
+    world.addComponent(item, ComponentType.OBJECT3D, { value: object, _lastVersion: 0 });
+    // The humanoid: the left leg to a moving world point, its knee to a bone of its own; the right
+    // leg to an entity, turned as it is
+    expect(
+      await setAnimationGraphAsync(
+        entityId,
+        holdingGraph('walk', [
+          {
+            type: 'TWO_BONE_IK',
+            root: 'LEFT_UPPER_LEG',
+            mid: 'LEFT_LOWER_LEG',
+            end: 'LEFT_FOOT',
+            target: 'reach',
+            pole: { target: 'knee' },
+            softReach: 0.05,
+          },
+          {
+            type: 'TWO_BONE_IK',
+            root: 'RIGHT_UPPER_LEG',
+            mid: 'RIGHT_LOWER_LEG',
+            end: 'RIGHT_FOOT',
+            target: 'grip',
+            matchRotation: true,
+          },
+        ]),
+        { clips: { walk: 'walk' }, roles: HUMANOID_ROLES }
+      )
+    ).toBe(true);
+    // The chain: FABRIK to a moving world point, then CCD to the humanoid's foot (the second pass)
+    const link = { from: 'link1', to: 'link4', tolerance: 0 } as const;
+    expect(
+      await setAnimationGraphAsync(
+        chain.id,
+        holdingGraph('still', [
+          { type: 'CHAIN_IK', ...link, solver: 'FABRIK', target: 'reach' },
+          { type: 'CHAIN_IK', ...link, solver: 'CCD', target: 'grip' },
+        ]),
+        { clips: { still: 'still' } }
+      )
+    ).toBe(true);
+    const reach = point(0.1, 0.2, 0.25);
+    const chainReach = point(0.4, 0.6, 0.2);
+    const step = (i: number) => {
+      const t = (i % 100) * 0.001;
+      reach.position.x = 0.1 + t;
+      chainReach.position.z = 0.2 - t;
+      object.position.set(-0.1, 0.25 + t, 0.15);
+      object.updateMatrixWorld();
+    };
+    // Under weight 1: the rotations blended from the clip's toward the solve's
+    setAnimationFact(entityId, 'w', 0.7);
+    setAnimationFact(chain.id, 'w', 0.7);
+    const unset = measure((i) => {
+      step(i);
+      frame();
+    });
+    expect(
+      setAnimationTarget(entityId, 'knee', {
+        bone: 'hips',
+        offset: { position: { x: 0, y: 0, z: 1 } },
+      })
+    ).toBe(true);
+    expect(setAnimationTarget(entityId, 'grip', { entity: item })).toBe(true);
+    expect(setAnimationTarget(chain.id, 'grip', { instance: entityId, role: 'LEFT_FOOT' })).toBe(
+      true
+    );
+    const set = measure((i) => {
+      step(i);
+      setAnimationTarget(entityId, 'reach', reach);
+      setAnimationTarget(chain.id, 'reach', chainReach);
+      frame();
+    });
+    // Every modifier ran
+    for (const instance of [data, chain.instance]) {
+      for (const modifier of instance.graph!.modifiers) {
+        expect(modifier.values[MODIFIER_VALUE.WEIGHT]).toBeCloseTo(0.7);
+      }
+    }
+    expect(set - unset).toBeLessThan(MAX_GROWTH);
   });
 });
