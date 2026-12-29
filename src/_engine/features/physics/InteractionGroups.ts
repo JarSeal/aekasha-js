@@ -1,6 +1,8 @@
 // p845 D5: collision and solver groups as group numbers, packed into Rapier's 32 bits. Code calls
 // it for ColliderParams' `collisionGroups` / `solverGroups`; the data's `{ memberships, filter }`
 // goes through it too (PhysicsObjectData.ts).
+// p402 Phase 1: the engine's reserved groups (the top of the 16, taken downward: p406's ragdoll
+// takes 12 next) and the packed groups the characters, their probes and the feet's casts use.
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- ColliderAPI: the JSDoc's {@link ColliderAPI.setCollisionGroups} resolves through it
 import type { ColliderAPI, InteractionGroupsAPI } from './types/PhysicsColliderTypes';
@@ -50,3 +52,77 @@ export const packInteractionGroups = (
 ): InteractionGroupsAPI =>
   // `>>> 0`: group 15's membership bit is the sign bit, and Rapier's getters return it unsigned
   ((toGroupBits(memberships, 'memberships') << 16) | toGroupBits(filter, 'filter')) >>> 0;
+
+/**
+ * The interaction groups the engine names for itself, taken from the top of the 16 (an app's own
+ * groups start at 0). `packInteractionGroups` still accepts them: a collider of an app's put in
+ * one takes part in what the engine uses it for.
+ *
+ * - `CHARACTER`: a character's colliders, in this group alone ({@link CHARACTER_COLLISION_GROUPS}),
+ *   so the feet's casts can leave every character body out.
+ * - `FEET_ONLY`: what a character's feet stand on and its body doesn't touch (the steps under a
+ *   ramp a character walks up), {@link FEET_ONLY_COLLISION_GROUPS}.
+ * - `BODY_ONLY`: what a character's body walks on and its feet don't see (the ramp over those
+ *   steps), {@link BODY_ONLY_COLLISION_GROUPS}.
+ * @example
+ * ```ts
+ * // Stairs: the steps for the feet, a ramp through their nosings for the body, the landing for both
+ * await createPhysicsEntity({
+ *   colliders: [
+ *     ...steps.map((step: ColliderParams) => ({
+ *       ...step,
+ *       collisionGroups: FEET_ONLY_COLLISION_GROUPS,
+ *     })),
+ *     { ...ramp, collisionGroups: BODY_ONLY_COLLISION_GROUPS },
+ *     landing,
+ *   ],
+ * });
+ * ```
+ */
+export const RESERVED_INTERACTION_GROUPS = {
+  CHARACTER: 15,
+  FEET_ONLY: 14,
+  BODY_ONLY: 13,
+} as const;
+
+// Packed as `packInteractionGroups` packs them (plain expressions: nothing runs at module load)
+const ALL_GROUP_BITS = 0xffff;
+const CHARACTER_BIT = 1 << RESERVED_INTERACTION_GROUPS.CHARACTER;
+const FEET_ONLY_BIT = 1 << RESERVED_INTERACTION_GROUPS.FEET_ONLY;
+const BODY_ONLY_BIT = 1 << RESERVED_INTERACTION_GROUPS.BODY_ONLY;
+
+/**
+ * A character's colliders' groups (the body plan's, unless its params give their own): in
+ * `CHARACTER` alone, interacting with every group but `FEET_ONLY`. A collider with Rapier's
+ * default groups (every group, filter every group) meets it as before. Its probes (the floor ray,
+ * the wall cast, the stand-up check) cast with the same groups, so they see what the body touches.
+ * @remarks An app's collider whose filter names only the app's groups no longer meets a character:
+ * add `RESERVED_INTERACTION_GROUPS.CHARACTER` to its filter.
+ */
+export const CHARACTER_COLLISION_GROUPS: InteractionGroupsAPI =
+  ((CHARACTER_BIT << 16) | (ALL_GROUP_BITS & ~FEET_ONLY_BIT)) >>> 0;
+
+/**
+ * The groups of what a character's feet stand on and its body doesn't touch (the steps under a
+ * {@link BODY_ONLY_COLLISION_GROUPS} ramp): in `FEET_ONLY` alone, interacting with every group, so
+ * other bodies land on it and only the characters' filters leave it out.
+ */
+export const FEET_ONLY_COLLISION_GROUPS: InteractionGroupsAPI =
+  ((FEET_ONLY_BIT << 16) | ALL_GROUP_BITS) >>> 0;
+
+/**
+ * The groups of what a character's body walks on and its feet don't see (a ramp over steps in
+ * {@link FEET_ONLY_COLLISION_GROUPS}): in `BODY_ONLY` alone, interacting with every group, so other
+ * bodies meet it too and only the feet's casts leave it out.
+ */
+export const BODY_ONLY_COLLISION_GROUPS: InteractionGroupsAPI =
+  ((BODY_ONLY_BIT << 16) | ALL_GROUP_BITS) >>> 0;
+
+/**
+ * The query groups of a character's feet's casts: as a character ({@link CHARACTER_COLLISION_GROUPS}'
+ * membership, so a collider a character doesn't touch isn't stood on either), seeing every group
+ * but `CHARACTER` (no capsule) and `BODY_ONLY` (the ramp over steps).
+ * @internal
+ */
+export const FOOT_CAST_QUERY_GROUPS: InteractionGroupsAPI =
+  ((CHARACTER_BIT << 16) | (ALL_GROUP_BITS & ~CHARACTER_BIT & ~BODY_ONLY_BIT)) >>> 0;

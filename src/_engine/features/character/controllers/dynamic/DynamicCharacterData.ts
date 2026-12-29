@@ -14,7 +14,10 @@ import type {
   LocomotionState,
 } from '../../CharacterTypes';
 import type { RigidBodyAPI } from '../../../physics/types/PhysicsBodyTypes';
-import type { ColliderAPI } from '../../../physics/types/PhysicsColliderTypes';
+import type {
+  ColliderAPI,
+  InteractionGroupsAPI,
+} from '../../../physics/types/PhysicsColliderTypes';
 import type { PhysVector } from '../../../physics/types/PhysicsCommonTypes';
 import { lwarn } from '../../../../utils/Logger';
 import { createCharacterStepEvents } from '../../CharacterStepEvents';
@@ -498,6 +501,10 @@ export type DynamicCharacterContext = {
   /** `MAIN`'s capsule (its params' half height and radius; null when it isn't a capsule): the
    * wall cast leans with it in the crouch pose. */
   mainCapsule: { halfHeight: number; radius: number } | null;
+  /** `MAIN`'s collision groups (`CHARACTER_COLLISION_GROUPS` unless the body plan gives its own):
+   * the floor ray, the wall cast and the stand-up check cast with them, so they see what the body
+   * touches (not a `FEET_ONLY` collider). */
+  collisionGroups: InteractionGroupsAPI;
   /** The body-space translations `MAIN` and `WALL_SENSOR` have standing (their params'), which
    * the crouch pose turns about its pivot. */
   readonly restTranslations: { readonly main: PhysVector; readonly wallSensor: PhysVector };

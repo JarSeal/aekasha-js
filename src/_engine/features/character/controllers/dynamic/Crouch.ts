@@ -103,7 +103,7 @@ const isStandUpBlocked = (c: DynamicCharacterContext) => {
       STAND_UP_CAST_DISTANCE, // About only what overlaps it where it is
       true, // Stop at penetration
       QueryFilterFlags.EXCLUDE_SENSORS,
-      undefined,
+      c.collisionGroups, // What the body touches
       undefined,
       c.body // Not the character itself
     );
@@ -121,7 +121,7 @@ const isStandUpBlocked = (c: DynamicCharacterContext) => {
       STAND_UP_CAST_DISTANCE,
       true,
       QueryFilterFlags.EXCLUDE_SENSORS,
-      undefined,
+      c.collisionGroups,
       undefined,
       c.body
     )

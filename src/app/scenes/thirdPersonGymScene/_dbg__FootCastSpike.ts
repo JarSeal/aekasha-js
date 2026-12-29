@@ -18,7 +18,6 @@ import {
   LANE,
   LANE_ENDS,
   SPIKE_FOOT_CAST_GROUPS,
-  SPIKE_PLAYER_GROUPS,
 } from './_dbg__FootCastSpikeCourse';
 
 // p402 Phase 0's spike (debug env only: `?footCastSpike=true` on the gym; run by
@@ -121,8 +120,7 @@ const _rayDown = { x: 0, y: -1, z: 0 };
 
 /**
  * Starts the spike on the gym (its scene code, after the characters): builds the course, takes
- * the player's brain off, gives its colliders the spike's groups, puts it at the course's South end
- * and drives it. Its result is `window.__aekFootCastSpike`.
+ * the player's brain off, puts it at the course's South end and drives it. Its result is `window.__aekFootCastSpike`.
  */
 export const startFootCastSpikeAsync = async () => {
   const result: FootCastSpikeResult = {
@@ -171,10 +169,8 @@ export const startFootCastSpikeAsync = async () => {
   const entityId = character.entityId;
   const isWorker = result.workerTarget === 'WORKER_THREAD';
 
+  // The player's colliders are in the engine's character groups, which leave `FEET_ONLY` out
   setCharacterBrain(PLAYER_ID, null);
-  for (const collider of world.getComponent(entityId, ComponentType.COLLIDER) ?? []) {
-    collider.setCollisionGroups(SPIKE_PLAYER_GROUPS);
-  }
   placeAtStart(body);
 
   const errors = new Map<string, number[]>();

@@ -1,28 +1,30 @@
 import * as THREE from 'three/webgpu';
 import { createGeometry, createMaterial, createMeshEntity } from 'aekasha';
-import { createPhysicsEntity } from 'aekasha/physics';
+import {
+  BODY_ONLY_COLLISION_GROUPS,
+  createPhysicsEntity,
+  FEET_ONLY_COLLISION_GROUPS,
+  RESERVED_INTERACTION_GROUPS,
+} from 'aekasha/physics';
 import type { ColliderParams } from 'aekasha/physics';
 
 // p402 Phase 0's spike course (debug env only, built with `?footCastSpike=true`): a lane North
 // (-Z) at the gym's edge with what per-foot casts must handle. The body walks on what a dynamic
 // character can (ramps over the stairs, as the gym's stairs), the feet's casts see the steps:
-// - `FEET_ONLY` colliders (the steps): in a group the player's colliders' filters leave out (the
-//   spike sets them), so nothing simulated touches them; the foot casts see them.
-// - `BODY_ONLY` colliders (the ramps over the steps): in a group the foot casts' filter leaves out.
+// - `FEET_ONLY` colliders (the steps): the engine's group a character's colliders' filters leave out
+//   (p402 Phase 1), so no character touches them; the foot casts see them.
+// - `BODY_ONLY` colliders (the ramps over the steps): the engine's group the foot casts' filter
+//   leaves out.
 // - the rest (the landing, the kerb, the slopes, the rubble) in every group: both see them.
 // Not shipped (a `_dbg__` module), not in the scene runner's runs (no `footCastSpike` there).
 
-/** The groups (bits 13 and 14 of the 16): the spike's own, p402 Phase 1 names the engine's */
-export const SPIKE_GROUP = { BODY_ONLY: 13, FEET_ONLY: 14 } as const;
 const ALL = 0xffff;
-/** Packed groups: `memberships` in the high 16 bits, `filter` in the low 16 */
-const pack = (memberships: number, filter: number) => ((memberships << 16) | filter) >>> 0;
-const BODY_ONLY_GROUPS = pack(1 << SPIKE_GROUP.BODY_ONLY, ALL);
-const FEET_ONLY_GROUPS = pack(1 << SPIKE_GROUP.FEET_ONLY, ALL);
-/** The player's colliders: every group but the feet's own floor */
-export const SPIKE_PLAYER_GROUPS = pack(ALL, ALL & ~(1 << SPIKE_GROUP.FEET_ONLY));
-/** The foot casts: every collider but the body's own floor */
-export const SPIKE_FOOT_CAST_GROUPS = pack(ALL, ALL & ~(1 << SPIKE_GROUP.BODY_ONLY));
+const BODY_ONLY_GROUPS = BODY_ONLY_COLLISION_GROUPS;
+const FEET_ONLY_GROUPS = FEET_ONLY_COLLISION_GROUPS;
+/** The foot casts: every collider but the body's own floor (packed: `memberships` in the high 16
+ * bits, `filter` in the low 16) */
+export const SPIKE_FOOT_CAST_GROUPS =
+  ((ALL << 16) | (ALL & ~(1 << RESERVED_INTERACTION_GROUPS.BODY_ONLY))) >>> 0;
 
 /** The lane: its centre line's x, the z of its start (s = 0; s grows North, z = Z0 - s), the
  * gym's ground top */
