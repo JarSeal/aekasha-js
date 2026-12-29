@@ -1121,7 +1121,8 @@ length (a robot arm, a tentacle, a tail, a spine) toward the point, within each 
 [limits](#joint-limits).
 
 The points are the graph's **IK targets**: it declares them by name, its modifiers name them, and
-your code sets them on the instance.
+your code sets them on the instance. The [IK reach example](hub:examples/ik-reach) is the
+toolkit's robot arm on three `CHAIN_IK`s, picking up blocks and setting them down.
 
 ```ts
 import { defineAnimGraph } from 'aekasha/animation';
