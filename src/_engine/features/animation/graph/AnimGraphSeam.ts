@@ -335,7 +335,7 @@ export type AnimModifierInstance = {
    * bone: the rig's `limits` over the humanoid defaults), null for another type. */
   readonly limits: Float64Array | null;
   /** A `FOOT_IK`'s casts with `floor: 'CASTS'` (`FootCasts.ts`): the left foot's, then the right's;
-   * null for another type or floor. */
+   * a `LIMB_CLAMP`'s: one per end, by `LIMB`; null for another type or floor. */
   readonly casts: readonly FootCast[] | null;
 };
 

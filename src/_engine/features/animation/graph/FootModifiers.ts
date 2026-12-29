@@ -137,6 +137,8 @@ const floor = new Float64Array(6);
  * and whether it has one */
 const feetFloor = new Float64Array(12);
 const footHas = new Uint8Array(2);
+/** A foot's support's plane (`writeSupportPlane`) */
+const support = new Float64Array(6);
 /** A foot's ankle and ball in the world, for its casts' points */
 const ankle = new FootPoint();
 const ball = new FootPoint();
@@ -520,10 +522,13 @@ const tiltFoot = (
   for (let c = 0; c < 4; c++) mesh[o + c] = tilt[8 + c];
 };
 
-/** Whether an instance's `FOOT_IK` casts its feet: its graph's character is a physics object in
- * the instance's world (a stub character, the animation editor's, has no body to stand anywhere)
- * and a physics world exists */
-const isCasting = (world: ECSWorld, instance: AnimGraphInstance) => {
+/**
+ * Whether an instance's casting modifiers (a `FOOT_IK`'s, a `LIMB_CLAMP`'s) cast: its graph's
+ * character is a physics object in the instance's world (a stub character, the animation editor's,
+ * has no body to stand anywhere) and a physics world exists.
+ * @internal
+ */
+export const isCasting = (world: ECSWorld, instance: AnimGraphInstance) => {
   const character = instance.character?.character;
   return (
     !!character &&
@@ -581,9 +586,12 @@ const castFeet = (
   flushFootCastsInFrame();
 };
 
-/** Whether a foot's cast has a support for it now: a hit near one of the points it casts from this
- * frame (a support from a reply still in flight across a teleport is far from them all) */
-const hasSupport = (cast: FootCast) => {
+/**
+ * Whether a cast has a support for it now: a hit near one of the points it casts from this frame
+ * (a support from a reply still in flight across a teleport is far from them all).
+ * @internal
+ */
+export const hasSupport = (cast: FootCast) => {
   if (!cast.isHit) return false;
   const { points } = cast;
   for (let i = 0; i < cast.pointCount; i++) {
@@ -592,6 +600,24 @@ const hasSupport = (cast: FootCast) => {
     if (dx * dx + dz * dz <= MAX_SUPPORT_DISTANCE * MAX_SUPPORT_DISTANCE) return true;
   }
   return false;
+};
+
+/**
+ * A cast's support as a plane into `plane` at `o` (its point, then its normal; a normal steeper
+ * than 60°, the side of an edge a ray grazed, taken as level at the hit's height), when it has one
+ * now (`hasSupport`); whether it had.
+ * @internal
+ */
+export const writeSupportPlane = (cast: FootCast, plane: Float64Array, o: number) => {
+  if (!hasSupport(cast)) return false;
+  plane[o] = cast.point.x;
+  plane[o + 1] = cast.point.y;
+  plane[o + 2] = cast.point.z;
+  const steep = cast.normal.y < MIN_SUPPORT_NORMAL_Y;
+  plane[o + 3] = steep ? 0 : cast.normal.x;
+  plane[o + 4] = steep ? 1 : cast.normal.y;
+  plane[o + 5] = steep ? 0 : cast.normal.z;
+  return true;
 };
 
 /** A foot's floor with `CASTS` into `feetFloor` at `side * 6` and `footHas`, eased in the state:
@@ -615,14 +641,13 @@ const writeFootFloor = (
   let nx: number;
   let ny: number;
   let nz: number;
-  if (isCast && hasSupport(cast)) {
-    px = cast.point.x;
-    py = cast.point.y;
-    pz = cast.point.z;
-    const steep = cast.normal.y < MIN_SUPPORT_NORMAL_Y;
-    nx = steep ? 0 : cast.normal.x;
-    ny = steep ? 1 : cast.normal.y;
-    nz = steep ? 0 : cast.normal.z;
+  if (isCast && writeSupportPlane(cast, support, 0)) {
+    px = support[0];
+    py = support[1];
+    pz = support[2];
+    nx = support[3];
+    ny = support[4];
+    nz = support[5];
   } else if (hasRay) {
     px = floor[0];
     py = floor[1];

@@ -177,7 +177,7 @@ const GRAPH = {
       bones: ['HEAD', 'LEFT_HAND', 'RIGHT_FOOT'],
       margin: { head: 0.12, feet: 0.01 },
     },
-    { type: 'LIMB_CLAMP', margin: 0.05 },
+    { type: 'LIMB_CLAMP', margin: 0.05, floor: 'CASTS', castUp: 0.4, castDown: 0.8 },
   ],
   targets: { grip: { type: 'TRANSFORM' }, elbow: { type: 'POINT' }, reach: { type: 'POINT' } },
 };

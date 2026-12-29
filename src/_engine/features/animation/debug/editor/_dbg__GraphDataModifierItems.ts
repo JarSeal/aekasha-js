@@ -387,6 +387,36 @@ const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): FieldSpec[] 
           hint: 'The ends it keeps over the floor, by commas: HEAD, LEFT_HAND, RIGHT_HAND, LEFT_FOOT, RIGHT_FOOT (none: all five)',
           kind: 'names',
         },
+        {
+          key: 'floor',
+          label: MODIFIER_LABELS.floor,
+          hint: 'RAY: the plane the character’s floor ray sees; CASTS: each end’s own ray (a foot takes a casting FOOT_IK’s floor either way)',
+          kind: 'select',
+          default: 'RAY',
+          options: () => ['RAY', 'CASTS'].map((value) => ({ label: value, value })),
+        },
+        {
+          key: 'castUp',
+          label: MODIFIER_LABELS.castUp,
+          hint: 'How far over each end its ray starts: the deepest an end may be through the floor',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 'm',
+          default: 0.5,
+          hidden: isRayFloor,
+        },
+        {
+          key: 'castDown',
+          label: MODIFIER_LABELS.castDown,
+          hint: 'How far under each end its ray reaches: an end higher over any floor isn’t clamped',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 'm',
+          default: 1,
+          hidden: isRayFloor,
+        },
       ];
   }
 };

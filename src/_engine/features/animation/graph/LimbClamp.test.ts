@@ -3,7 +3,11 @@ import vm from 'node:vm';
 import * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
+import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import type { CharacterObject } from '../../character/CharacterTypes';
+import { facade } from '../../physics/PhysicsState';
+import { RAY_BATCH_IN_STRIDE, RAY_BATCH_OUT_STRIDE } from '../../physics/types/PhysicsQueryTypes';
+import type { WorldAPI } from '../../physics/types/PhysicsWorldTypes';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
 import { PRESENTATION, type AnimationData } from '../AnimationTypes';
 import {
@@ -13,7 +17,7 @@ import {
   setAnimationGraphAsync,
 } from './AnimGraphApi';
 import { MODIFIER_VALUE } from './AnimGraphSeam';
-import type { AnimLimbClampDef, BoneRoleMap } from './AnimGraphTypes';
+import type { AnimFootIkDef, AnimLimbClampDef, BoneRoleMap } from './AnimGraphTypes';
 import {
   createGraphTestInstance,
   graphTestRuntime,
@@ -23,12 +27,14 @@ import {
   HUMANOID_ROLES,
 } from './AnimGraphTestRig';
 import { clearClipSetMetadata } from './ClipSets';
+import { getFootCastStats, resetFootCasts } from './FootCasts';
 import { LIMB } from './PoseModifierCompile';
 
 // p402 Phase 3: `LIMB_CLAMP` on the full test humanoid (its arms hanging from the chest, the wrists
 // 0.92 m up on the visual's ground; `bow` puts the spine level 0.4 m up), through the animation
 // system as a game runs it, on a stub character whose floor ray the tests set (raised over the
-// visual's ground, so the pose's ends are through it).
+// visual's ground, so the pose's ends are through it); with `floor: 'CASTS'` on a stub physics world
+// whose rays answer from a scripted ground.
 
 const warn = vi.hoisted(() => vi.fn());
 vi.mock(import('../../../utils/Logger'), async (importOriginal) => ({
@@ -125,10 +131,20 @@ const clampValues = () => {
  */
 const attachClamp = (
   clamp: Partial<AnimLimbClampDef> = {},
-  opts: { fade?: number; roles?: BoneRoleMap; hasCharacter?: boolean } = {}
+  opts: {
+    fade?: number;
+    roles?: BoneRoleMap;
+    hasCharacter?: boolean;
+    /** The character a physics object (its casts cast) */
+    hasBody?: boolean;
+    /** A `FOOT_IK` before the clamp */
+    footIk?: Partial<AnimFootIkDef>;
+  } = {}
 ) => {
+  if (opts.hasBody) world.addComponent(entityId, ComponentType.TAG_IS_PHYSICS_OBJECT, true);
   const character = {
     id: 'hero',
+    entityId,
     controller: {
       kind: 'DYNAMIC_CHARACTER',
       tick: () => {},
@@ -163,7 +179,10 @@ const attachClamp = (
           ],
         },
       ],
-      modifiers: [{ type: 'LIMB_CLAMP', weight: 'clamp', ...clamp }],
+      modifiers: [
+        ...(opts.footIk ? [{ type: 'FOOT_IK' as const, ...opts.footIk }] : []),
+        { type: 'LIMB_CLAMP', weight: 'clamp', ...clamp },
+      ],
     }),
     {
       clipSets: {
@@ -430,5 +449,188 @@ describe('LIMB_CLAMP', () => {
     expect(clampValues().lifts.every((lift) => lift > 0)).toBe(true);
     // A boxed double a frame would be 10 000 × 16 B: 160 KB
     expect(clamped - skipped).toBeLessThan(64 * 1024);
+  });
+});
+
+// p402 Phase 3 section 2
+describe("LIMB_CLAMP with floor: 'CASTS'", () => {
+  /** The ground under a point: its height and normal, null for a hole */
+  type Ground = { y: number; n?: [number, number, number] } | null;
+  const FLAT: Ground = { y: 0 };
+  let ground: (x: number, z: number) => Ground = () => FLAT;
+  /** The ground by a ray's place in the batch, in place of `ground` (the no-allocation test's: a
+   * double argument to a call V8 doesn't inline is boxed) */
+  let groundOf: ((rays: Float32Array, r: number) => Ground) | null = null;
+  /** Each batch's ray count, as the stub world got them (while recording) */
+  let batches: number[] = [];
+  let isRecording = true;
+  const UP = [0, 1, 0] as const;
+  /** The rays' hits from `ground`: a ray straight down hits it within its reach */
+  const answer = (rays: Float32Array, count: number, out: Float32Array) => {
+    for (let i = 0; i < count; i++) {
+      const r = i * RAY_BATCH_IN_STRIDE;
+      const o = i * RAY_BATCH_OUT_STRIDE;
+      const hit = groundOf ? groundOf(rays, r) : ground(rays[r], rays[r + 2]);
+      const toi = hit ? rays[r + 1] - hit.y : -1;
+      if (!hit || toi < 0 || toi > rays[r + 6]) {
+        out[o] = -1;
+        out[o + 4] = -1;
+        continue;
+      }
+      const n = hit.n ?? UP;
+      out[o] = toi;
+      out[o + 1] = n[0];
+      out[o + 2] = n[1];
+      out[o + 3] = n[2];
+      out[o + 4] = 1;
+    }
+  };
+  const stubWorld = {
+    castRayBatchSync: (rays: Float32Array, count: number, out: Float32Array) => {
+      if (isRecording) batches.push(count);
+      answer(rays, count, out);
+    },
+    castRayBatch: (rays: Float32Array, count: number) => {
+      batches.push(count);
+      const out = new Float32Array(count * RAY_BATCH_OUT_STRIDE);
+      answer(rays, count, out);
+      return Promise.resolve(out);
+    },
+  } as unknown as WorldAPI;
+  const saved = { world: facade.world, isEnabled: facade.worldEnabled, state: facade.state };
+  const HANDS = { bones: ['LEFT_HAND', 'RIGHT_HAND'], floor: 'CASTS' } as const;
+  /** The visual faces the character's facing, +x: its left is -z */
+  const stepUnderLeft = (height: number) => {
+    ground = (_, z) => (z < 0 ? { y: height } : FLAT);
+  };
+
+  beforeEach(() => {
+    ground = () => FLAT;
+    groundOf = null;
+    batches = [];
+    isRecording = true;
+    facade.world = stubWorld;
+    facade.worldEnabled = true;
+    facade.state = { ...saved.state, workerTarget: 'MAIN_THREAD' };
+    resetFootCasts();
+  });
+
+  afterEach(() => {
+    facade.world = saved.world;
+    facade.worldEnabled = saved.isEnabled;
+    facade.state = saved.state;
+    resetFootCasts();
+  });
+
+  test("each hand on the floor its own ray finds: a step under the left lifts it alone, the floor ray's plane not read", async () => {
+    expect(await attachClamp(HANDS, { hasBody: true })).toBe(true);
+    settle();
+    // One ray each, at the wrist, in one batch
+    expect(batches).toEqual([2]);
+    expect(clampValues().lifts).toEqual([NaN, 0, 0, NaN, NaN]);
+    const before = worldOf(BONE.handR);
+    // A step 1 m up under the left hand only; the floor ray still on the visual's ground
+    stepUnderLeft(1);
+    settle();
+    expect(clampValues().lifts[LIMB.LEFT_HAND]).toBeCloseTo(0.12, 5);
+    expect(worldOf(BONE.handL).y).toBeCloseTo(1.04, 4);
+    expect(clampValues().lifts[LIMB.RIGHT_HAND]).toBe(0);
+    expect(worldOf(BONE.handR).distanceTo(before)).toBeCloseTo(0, 5);
+  });
+
+  test("a miss: no floor within castDown, no lift, though the floor ray's plane is over the hand; no body: the plane", async () => {
+    expect(await attachClamp({ ...HANDS, castDown: 0.5 }, { hasBody: true })).toBe(true);
+    setFloor(1);
+    // A floor 0.6 m under the wrists: past castDown
+    ground = () => ({ y: 0.32 });
+    settle();
+    expect(clampValues().lifts).toEqual([NaN, 0, 0, NaN, NaN]);
+    expect(worldOf(BONE.handL).y).toBeCloseTo(0.92, 5);
+    // Within it: on that floor (the wrists over their margin)
+    ground = () => ({ y: 0.9 });
+    settle();
+    expect(clampValues().lifts[LIMB.LEFT_HAND]).toBeCloseTo(0.02, 5);
+
+    // A character without a physics body (the animation editor's stub): nothing cast
+    deleteInstance();
+    createInstance('humanoidFull');
+    batches = [];
+    expect(await attachClamp(HANDS)).toBe(true);
+    settle();
+    expect(batches).toEqual([]);
+    expect(clampValues().lifts[LIMB.LEFT_HAND]).toBeCloseTo(0.12, 5);
+  });
+
+  test("a foot takes a casting FOOT_IK's floor and isn't cast; the head and hands cast in the same frame", async () => {
+    const clamp = {
+      bones: ['LEFT_FOOT', 'LEFT_HAND'],
+      floor: 'CASTS',
+      margin: { feet: 0.1 },
+    } as const;
+    expect(await attachClamp(clamp, { hasBody: true, footIk: { floor: 'CASTS' } })).toBe(true);
+    // A 15 cm step under the left foot (and its hand)
+    stepUnderLeft(0.15);
+    settle();
+    // The FOOT_IK's six rays (heel, ball, tip a foot), then the clamp's hand alone
+    expect(batches).toEqual([6, 1]);
+    // The FOOT_IK put the foot on the step at its pose's height (0.099 m over its ground); the
+    // clamp keeps it 0.1 over its rest height on the step's floor, not the floor ray's
+    const { lifts } = clampValues();
+    expect(lifts[LIMB.LEFT_FOOT]).toBeGreaterThan(0.04);
+    expect(worldOf(BONE.footL).y).toBeCloseTo(0.15 + 0.05 + 0.1, 4);
+
+    // On the floor ray's plane too: the FOOT_IK's floor still wins for the feet
+    deleteInstance();
+    createInstance('humanoidFull');
+    expect(
+      await attachClamp({ ...clamp, floor: 'RAY' }, { hasBody: true, footIk: { floor: 'CASTS' } })
+    ).toBe(true);
+    settle();
+    expect(worldOf(BONE.footL).y).toBeCloseTo(0.3, 4);
+  });
+
+  test('WORKER_THREAD: the ends in the feet’s one batch a frame, read a frame late', async () => {
+    facade.state = { ...saved.state, workerTarget: 'WORKER_THREAD' };
+    expect(await attachClamp(HANDS, { hasBody: true, footIk: { floor: 'CASTS' } })).toBe(true);
+    stepUnderLeft(1);
+    settle();
+    // Sent at the frame's end, the feet's and the hands' rays in one request; nothing back yet:
+    // the floor ray's plane, under the wrists
+    expect(batches).toEqual([8]);
+    expect(getFootCastStats().inFlight).toBe(1);
+    expect(clampValues().lifts[LIMB.LEFT_HAND]).toBe(0);
+    await Promise.resolve();
+    settle();
+    expect(batches).toEqual([8, 8]);
+    expect(clampValues().lifts[LIMB.LEFT_HAND]).toBeCloseTo(0.12, 5);
+  });
+
+  test('MAIN_THREAD: the casts add nothing to a frame against the floor ray', async () => {
+    const FRAMES = 10_000;
+    v8.setFlagsFromString('--expose-gc');
+    const gc = vm.runInNewContext('gc') as () => void;
+    const measure = () => {
+      for (let i = 0; i < FRAMES; i++) animationSystem(world, 1 / 60);
+      gc();
+      const before = process.memoryUsage().heapUsed;
+      for (let i = 0; i < FRAMES; i++) animationSystem(world, 1 / 60);
+      return process.memoryUsage().heapUsed - before;
+    };
+    isRecording = false;
+    const STEP = { y: 0.5 };
+    const SLOPE = { y: 0.45, n: [-0.3, 0.95, 0] as [number, number, number] };
+    groundOf = (rays, r) => (rays[r + 2] < 0 ? STEP : SLOPE);
+    setFloor(0.45);
+    expect(await attachClamp({ floor: 'RAY' }, { hasBody: true })).toBe(true);
+    setAnimationFact(entityId, 'bow', true);
+    const ray = measure();
+    deleteInstance();
+    createInstance('humanoidFull');
+    expect(await attachClamp({ floor: 'CASTS' }, { hasBody: true })).toBe(true);
+    setAnimationFact(entityId, 'bow', true);
+    const casts = measure();
+    expect(clampValues().lifts.every((lift) => lift > 0)).toBe(true);
+    // A boxed double a frame would be 10 000 × 16 B: 160 KB
+    expect(casts - ray).toBeLessThan(64 * 1024);
   });
 });

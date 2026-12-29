@@ -5,6 +5,7 @@
 import { ANIM_MODIFIER } from './AnimGraphSeam';
 import type { AnimGraphPath } from './AnimGraphCompile';
 import type {
+  AnimFootIkDef,
   AnimGraphDef,
   AnimLimbClampDef,
   AnimModifierDef,
@@ -96,9 +97,9 @@ export type CompiledAnimModifier = {
   /** A `FOOT_IK`'s most drop (metres) and its ease's half-life (seconds); 0 for another type. */
   readonly maxDrop: number;
   readonly dropHalfLife: number;
-  /** A `FOOT_IK`'s floor (`FOOT_FLOOR`), and with `CASTS` how far over and under each point its
-   * rays go (metres; `castDown` -1: the leg's length) and its floor's ease's half-life (seconds);
-   * `RAY`, 0, 0 and 0 for another type. */
+  /** A `FOOT_IK`'s or a `LIMB_CLAMP`'s floor (`FOOT_FLOOR`), and with `CASTS` how far over and
+   * under each point its rays go (metres; a `FOOT_IK`'s `castDown` -1: the leg's length) and a
+   * `FOOT_IK`'s floor's ease's half-life (seconds); `RAY`, 0, 0 and 0 for another type. */
   readonly floor: number;
   readonly castUp: number;
   readonly castDown: number;
@@ -169,8 +170,8 @@ export const LIMB_BONE = {
 export const IK_SOLVER = { FABRIK: 0, CCD: 1 } as const;
 
 /**
- * A `FOOT_IK`'s floor, as a compiled modifier holds it: the floor ray's plane, or each foot's
- * casts.
+ * A `FOOT_IK`'s or a `LIMB_CLAMP`'s floor, as a compiled modifier holds it: the floor ray's plane,
+ * or each foot's (each end's) casts.
  * @internal
  */
 export const FOOT_FLOOR = { RAY: 0, CASTS: 1 } as const;
@@ -224,6 +225,9 @@ const LIMB_ENDS = ['HEAD', 'LEFT_HAND', 'RIGHT_HAND', 'LEFT_FOOT', 'RIGHT_FOOT']
 const DEFAULT_HEAD_MARGIN = 0.1;
 const DEFAULT_HAND_MARGIN = 0.04;
 const DEFAULT_FOOT_MARGIN = 0;
+/** A `LIMB_CLAMP`'s casts' default reach under each end, metres: an end farther over any floor
+ * needs no clamp */
+const DEFAULT_LIMB_CAST_DOWN = 1;
 /** Another type's margins: none (never written) */
 const NO_MARGINS = new Float64Array(0);
 
@@ -239,6 +243,31 @@ const compileTargets = (
     return { name, isTransform: target.type === 'TRANSFORM' };
   });
   return { targets, targetIndex: new Map(targets.map(({ name }, i) => [name, i] as const)) };
+};
+
+/** A `FOOT_IK`'s or a `LIMB_CLAMP`'s floor (`FOOT_FLOOR`) and with `CASTS` its rays' reach over
+ * and under each point (`castDown` `defaultDown` when left out), its problems told to `problem`;
+ * `RAY`, 0, 0 otherwise */
+const compileFloor = (
+  modifier: AnimFootIkDef | AnimLimbClampDef,
+  defaultDown: number,
+  path: AnimGraphPath,
+  problem: (path: AnimGraphPath, message: string) => void
+) => {
+  const floorName = modifier.floor ?? 'RAY';
+  if (floorName !== 'RAY' && floorName !== 'CASTS') {
+    problem([...path, 'floor'], `unknown floor '${floorName as string}'`);
+  }
+  if (floorName !== 'CASTS') {
+    return { floor: FOOT_FLOOR.RAY as number, castUp: 0, castDown: 0 };
+  }
+  const castUp = modifier.castUp ?? DEFAULT_CAST_UP;
+  if (!(castUp > 0)) problem([...path, 'castUp'], 'a distance is over 0');
+  const castDown = modifier.castDown ?? defaultDown;
+  if (modifier.castDown !== undefined && !(castDown > 0)) {
+    problem([...path, 'castDown'], 'a distance is over 0');
+  }
+  return { floor: FOOT_FLOOR.CASTS as number, castUp, castDown };
 };
 
 // p402 Phase 3
@@ -344,9 +373,7 @@ export const compileAnimModifiers = (
     let blendTime = 0;
     let maxDrop = 0;
     let dropHalfLife = 0;
-    let floor: number = FOOT_FLOOR.RAY;
-    let castUp = 0;
-    let castDown = 0;
+    let floors: ReturnType<typeof compileFloor> | null = null;
     let floorHalfLife = 0;
     let boneNames: readonly string[] = [];
     let target = -1;
@@ -392,18 +419,8 @@ export const compileAnimModifiers = (
       if (!(maxDrop >= 0)) problem([...path, 'maxDrop'], 'a distance is 0 or more');
       dropHalfLife = modifier.dropHalfLife ?? DEFAULT_DROP_HALF_LIFE;
       if (!(dropHalfLife > 0)) problem([...path, 'dropHalfLife'], 'a time is over 0');
-      const floorName = modifier.floor ?? 'RAY';
-      if (floorName !== 'RAY' && floorName !== 'CASTS') {
-        problem([...path, 'floor'], `unknown floor '${floorName as string}'`);
-      }
-      if (floorName === 'CASTS') {
-        floor = FOOT_FLOOR.CASTS;
-        castUp = modifier.castUp ?? DEFAULT_CAST_UP;
-        if (!(castUp > 0)) problem([...path, 'castUp'], 'a distance is over 0');
-        castDown = modifier.castDown ?? -1;
-        if (modifier.castDown !== undefined && !(castDown > 0)) {
-          problem([...path, 'castDown'], 'a distance is over 0');
-        }
+      floors = compileFloor(modifier, -1, path, problem);
+      if (floors.floor === FOOT_FLOOR.CASTS) {
         floorHalfLife = modifier.floorHalfLife ?? DEFAULT_FLOOR_HALF_LIFE;
         if (!(floorHalfLife > 0)) problem([...path, 'floorHalfLife'], 'a time is over 0');
       }
@@ -461,6 +478,7 @@ export const compileAnimModifiers = (
       maxStep = (degrees * Math.PI) / 180;
     } else if (modifier.type === 'LIMB_CLAMP') {
       limbClamp = compileLimbClamp(def, modifier, layer, path, problem);
+      floors = compileFloor(modifier, DEFAULT_LIMB_CAST_DOWN, path, problem);
     }
     return {
       type,
@@ -478,9 +496,9 @@ export const compileAnimModifiers = (
       blendTime,
       maxDrop,
       dropHalfLife,
-      floor,
-      castUp,
-      castDown,
+      floor: floors?.floor ?? FOOT_FLOOR.RAY,
+      castUp: floors?.castUp ?? 0,
+      castDown: floors?.castDown ?? 0,
       floorHalfLife,
       boneNames,
       target,

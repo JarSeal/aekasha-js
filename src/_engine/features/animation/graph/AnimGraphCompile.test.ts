@@ -1066,6 +1066,8 @@ describe('compileAnimGraph', () => {
         },
         { type: 'LIMB_CLAMP', layer: 'upper', states: ['idle'], margin: 0.05 },
         { type: 'FOOT_IK' },
+        { type: 'LIMB_CLAMP', floor: 'CASTS' },
+        { type: 'LIMB_CLAMP', floor: 'CASTS', castUp: 0.3, castDown: 0.6 },
       ],
     });
     expect(graph.modifiers[0]).toMatchObject({
@@ -1087,6 +1089,15 @@ describe('compileAnimGraph', () => {
     // Another type's: none
     expect(graph.modifiers[3]).toMatchObject({ limbs: 0, stateMask: null });
     expect(graph.modifiers[3].margins).toHaveLength(0);
+    // The floor: the plane by default; casts reaching 0.5 over and 1 under each end by default
+    expect(graph.modifiers[0]).toMatchObject({ floor: FOOT_FLOOR.RAY, castUp: 0, castDown: 0 });
+    expect(graph.modifiers[4]).toMatchObject({
+      floor: FOOT_FLOOR.CASTS,
+      castUp: 0.5,
+      castDown: 1,
+      floorHalfLife: 0,
+    });
+    expect(graph.modifiers[5]).toMatchObject({ castUp: 0.3, castDown: 0.6 });
     expect(
       problemsOf({
         facts: {},
@@ -1096,6 +1107,8 @@ describe('compileAnimGraph', () => {
           { type: 'LIMB_CLAMP', bones: ['LEFT_TOES' as 'HEAD'], states: ['idle', 'roll'] },
           { type: 'LIMB_CLAMP', margin: -1 },
           { type: 'LIMB_CLAMP', margin: { hands: -0.1 }, layer: 'legs', states: ['walk'] },
+          { type: 'LIMB_CLAMP', floor: 'CASTS', castUp: 0, castDown: -1 },
+          { type: 'LIMB_CLAMP', floor: 'PLANE' as 'RAY' },
         ],
       })
     ).toEqual([
@@ -1106,6 +1119,9 @@ describe('compileAnimGraph', () => {
       '- modifiers[2].margin: a margin is 0 or more',
       "- modifiers[3].layer: no layer 'legs'",
       '- modifiers[3].margin.hands: a margin is 0 or more',
+      '- modifiers[4].castUp: a distance is over 0',
+      '- modifiers[4].castDown: a distance is over 0',
+      "- modifiers[5].floor: unknown floor 'PLANE'",
     ]);
   });
 

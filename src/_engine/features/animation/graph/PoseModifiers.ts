@@ -56,6 +56,7 @@ import {
   ANIM_MODIFIER_ROLES,
   FOOT_FLOOR,
   LIMB_BONE,
+  LIMB_COUNT,
   type CompiledAnimModifier,
 } from './PoseModifierCompile';
 
@@ -161,6 +162,21 @@ const getOrderProblem = (typeName: string, parents: Int16Array, bones: Int16Arra
   return null;
 };
 
+/** A casting modifier's casts: a `FOOT_IK`'s per foot, a `LIMB_CLAMP`'s per end (`LIMB`'s
+ * order); null for another type or floor */
+const createModifierCasts = (modifier: CompiledAnimModifier) => {
+  if (modifier.floor !== FOOT_FLOOR.CASTS) return null;
+  const count =
+    modifier.type === ANIM_MODIFIER.FOOT_IK
+      ? 2
+      : modifier.type === ANIM_MODIFIER.LIMB_CLAMP
+        ? LIMB_COUNT
+        : 0;
+  return count
+    ? Array.from({ length: count }, () => createFootCast(modifier.castUp, modifier.castDown))
+    : null;
+};
+
 /** An IK modifier on the rig (`IkModifiers.ts`' parts), its problem told to `problems` */
 const createIkModifier = (
   modifier: CompiledAnimModifier,
@@ -237,13 +253,7 @@ export const createPoseModifiers = (
       rest: null,
       solve: null,
       limits: null,
-      casts:
-        modifier.type === ANIM_MODIFIER.FOOT_IK && modifier.floor === FOOT_FLOOR.CASTS
-          ? [
-              createFootCast(modifier.castUp, modifier.castDown),
-              createFootCast(modifier.castUp, modifier.castDown),
-            ]
-          : null,
+      casts: createModifierCasts(modifier),
     };
   });
   if (problems.length) return problems.join('; ');
@@ -553,7 +563,7 @@ export const applyPoseModifiers = (
     } else if (type === ANIM_MODIFIER.CHAIN_IK) {
       applyChainIk(world, data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.LIMB_CLAMP) {
-      applyLimbClamp(data, instance, modifier, mesh);
+      applyLimbClamp(world, data, instance, modifier, mesh);
     }
   }
 };

@@ -824,7 +824,10 @@ export type AnimLimbClampBone = 'HEAD' | 'LEFT_HAND' | 'RIGHT_HAND' | 'LEFT_FOOT
  * when the rig has no `NECK`) toward the up, at most 60°. A foot's height is its ankle's and its
  * toes' over their heights in the rig's rest pose, as a `FOOT_IK` keeps them; a hand's is its
  * wrist's, the head's its bone's origin (the skull's base). The floor is the plane the character's
- * floor ray sees: without a character or a hit it does nothing. Its weight is the modifier's ×
+ * floor ray sees (without a character or a hit, nothing), or with `floor: 'CASTS'` each end's own
+ * ray straight down (a foot's at its heel, ball and toe tip, as a `FOOT_IK`'s; a miss: no floor
+ * within `castDown`, so no lift; the floor ray's plane until its first answer, or without a
+ * physics body). A foot takes a casting `FOOT_IK`'s floor instead while that has one. Its weight is the modifier's ×
  * its layer's applied weight × the share of the layer's blend its `states` have, so it fades in
  * and out with them. Bones by role, each limb only when the rig maps all of its bones: `NECK` and
  * `HEAD`, each side's `UPPER_ARM`, `LOWER_ARM` and `HAND`, `UPPER_LEG`, `LOWER_LEG` and `FOOT`,
@@ -847,6 +850,15 @@ export type AnimLimbClampDef = {
    * hands, feet }` (default head 0.1 from the skull's base, hands 0.04 from the wrist, feet 0 over
    * their rest heights). */
   margin?: number | { head?: number; hands?: number; feet?: number };
+  /** The floor under the ends: `'RAY'` the plane the character's floor ray sees (the default),
+   * `'CASTS'` each end's own ray. */
+  floor?: 'RAY' | 'CASTS';
+  /** With `'CASTS'`: how far over each end (metres in the world) its ray starts: the deepest an
+   * end may be through the floor and still find it (default 0.5). */
+  castUp?: number;
+  /** With `'CASTS'`: how far under each end (metres in the world) its ray reaches: an end higher
+   * over any floor isn't clamped (default 1). */
+  castDown?: number;
 };
 
 /**

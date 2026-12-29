@@ -820,6 +820,29 @@ const LIMB_CLAMP_SHAPE = {
     .describe(
       'The height kept between the floor and an end, metres in the world: one for all, or { head, hands, feet } (default 0.1, 0.04, 0).'
     ),
+  /** The floor under the ends: the floor ray's plane, or each end's own ray. */
+  floor: z
+    .enum(['RAY', 'CASTS'])
+    .optional()
+    .describe(
+      "The floor under the ends: 'RAY' the plane the character's floor ray sees (the default), 'CASTS' each end's own ray straight down."
+    ),
+  /** How far over each end its ray starts. */
+  castUp: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "With floor 'CASTS': how far over each end (metres in the world) its ray starts, the deepest an end may be through the floor and still find it (default 0.5)."
+    ),
+  /** How far under each end its ray reaches. */
+  castDown: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "With floor 'CASTS': how far under each end (metres in the world) its ray reaches; an end higher over any floor isn't clamped (default 1)."
+    ),
 } satisfies Record<keyof AnimLimbClampDef, z.ZodType>;
 
 /** An IK target a graph declares (`AnimTargetDef`) */
