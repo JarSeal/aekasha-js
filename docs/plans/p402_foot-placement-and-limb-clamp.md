@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 0 implemented
 Category: Animation, Characters
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Related: `src/_engine/features/animation/CLAUDE.md` (Pose modifiers: `FOOT_LOCK`, `FOOT_IK`; The drift's height), `src/_engine/features/character/CLAUDE.md` (the floor ray, `probes`), `src/_engine/features/physics/CLAUDE.md` (the queries in both worker targets), p421_kinematic-character-controller.md (its floor for the fact source), `docs/issues/i050_dynamic-character-hops-down-slopes.md` (the body's hops the visual hides)
@@ -14,7 +14,7 @@ It also adds `LIMB_CLAMP`, which p385 left to this epic: the hands, feet and hea
 ## Scope
 
 - **`FOOT_IK`'s `floor: 'CASTS'`** (p400 D2; `'RAY'`, today's, stays the default). Per foot:
-  - a ray (or a thin sphere cast: Phase 0 decides) down from above the foot's animated position (`castUp`, default 0.5 m) to under it (`castDown`, default the leg's reach);
+  - three rays (heel, ball, toe tip: Phase 0's verdict) down from above the foot's animated position (`castUp`, default 0.5 m) to under it (`castDown`, default the leg's reach), the highest hit its support;
   - the foot's target height from the hit plus its height over the visual's ground in the pose, never under its rest height;
   - the foot turned to the hit's normal by its planted share;
   - the pelvis lowered by the most a leg needs (`writeLegDrop`, `maxDrop`), never raised over the pose.
@@ -22,9 +22,9 @@ It also adds `LIMB_CLAMP`, which p385 left to this epic: the hands, feet and hea
   The drift's height (`RootHeight.ts`) can take the lower foot's hit instead of the body's ray (an option, so a visual on stairs stands on the lower step).
 - **The casts** (p400 D5), in a module the runtime calls before the modifiers:
   - `MAIN_THREAD`: `castRayAndGetNormalSync` (or the shape cast), in the frame;
-  - `WORKER_THREAD`: one batched request a frame for every foot of every instance, answered into a ring; a foot uses the last answer, cast at its predicted place (the foot's world position plus its velocity × the reply's age). It's a new request kind in the protocol: one message, plain arrays.
+  - `WORKER_THREAD`: one batched request a frame for every foot of every instance, answered into a ring; a foot uses the last answer (a frame late: Phase 0 measured the replies under 1.5 ms), cast where it is, a held foot where it's held. No velocity prediction (Phase 0: it moves the edge misses around). It's a new request kind in the protocol (307): one message, plain arrays.
 
-  The filter is a collision group that leaves out capsules and ragdoll bodies (`CHARACTER`, `RAGDOLL` groups: the physics schema's interaction groups). An instance with no physics, or a miss, falls back to the floor ray's plane, then to no lift.
+  The filter is the engine's reserved interaction groups (none exist yet: Phase 1 adds them to `InteractionGroups.ts`): `CHARACTER` (a character's colliders are in it alone, so the casts leave out every capsule; p406 adds `RAGDOLL` beside it), `BODY_ONLY` (what a body walks on and the feet don't see: a ramp over stairs) and `FEET_ONLY` (what the feet stand on and no character touches: the steps under it; a character's colliders' filters leave it out, as does the floor ray's, the wall cast's and the stand-up cast's). An instance with no physics, or a miss, falls back to the floor ray's plane, then to no lift.
 - **The plant predicted:** a foot in the air during a contact's approach (the clip's next contact for that foot, `ClipPlayback.contacts`) casts where its contact will land (the clip's root path to that time), so on stairs the foot comes down onto the step it will stand on.
 - **`FOOT_LOCK` with casts:** a held foot keeps its world x and z and takes its cast's height and normal, as it takes the plane's today.
 - **`LIMB_CLAMP`:** the bones by role (`HEAD`, the hands, the feet; optional), each kept a `margin` over the floor (the floor ray's plane, or a foot's cast where there's one) by lowering the chain's root's rotation: a two-bone solve lifting the end with the limb's other joints kept. For the toolkit graph's `tumble`, `landHard`, `roll` and the get-ups. Its weight is the AnimStates' own.
@@ -37,20 +37,61 @@ Hands on walls (p404). Procedural steps (p400's Later).
 
 ## Phases
 
-### Phase 0: The spike (Risk 3)
+### Phase 0: The spike (Risk 3) — done
 - In the gym's stairs and ramp, and on the terrain showcase's rocks: rays against thin sphere casts, and the frame of latency on `WORKER_THREAD` at a walk and a run, with and without the predicted places. Measured as the foot's error at its plant against `MAIN_THREAD`'s (cm), recorded here. The verdict decides the cast's shape, its default distances and whether the prediction is enough.
 
+**Grounding (2026-12-29, before the spike): what the plan assumed and the code has.**
+
+- No `CHARACTER` or `RAGDOLL` interaction groups exist, and a character's colliders have no groups (every group, filter every group). The floor ray leaves out its own body only (`Floor.ts`: `filterExcludeRigidBody: c.body`).
+- The gym's stairs (`gymStairsAndWall.ts`) are a ramp collider along the steps' fronts plus the landing: the steps are a mesh only, so the feet cast against them stand on the ramp, up to a riser (20 cm) over a tread. Their ramp shapes the characters' paths, which the scene runner hashes.
+- The terrain showcase's player and the character course's characters are beaked capsules: the only animated character on a body is the gym's player (`topDownChar`, the Ækasha mannequin on the toolkit graph) and the animation showcase's rows.
+- The worker's queries are one request each (`messageWorkerAsync`); no request is batched yet. 307 is the world queries' next number.
+- **Decided (the user, 2026-12-29):** the spike on a course of its own in the gym, behind a URL parameter; the terrain showcase's rocks left to Phase 4. Stairs whose body walks a ramp get feet-only steps: engine-reserved interaction groups (below, Phase 1).
+
+**As built:** `src/app/scenes/thirdPersonGymScene/_dbg__FootCastSpikeCourse.ts` and `_dbg__FootCastSpike.ts` (debug env only, `?footCastSpike=true` on the gym, which `import()`s them after its stress test) and `devTools/bench/footCastSpike.ts` (`npx tsx devTools/bench/footCastSpike.ts [--configs mainThread,workerSab,workerMsg] [--url] [--headed] [--webgl]`, the rows in `.cache/bench/footCastSpike.json`). The course: a 2 m lane at x −80 from z 12 North for 28 m (the spike first checks it's bare ground: at x −45 it ran over another gym model), with eight 0.15 / 0.30 m steps up, a landing, five 0.20 / 0.35 m steps down, a 0.12 m kerb, a 15° slope up and a 25° one down with a plateau between, eight tilted rubble boxes 6-14 cm high. The steps are feet-only colliders (their own group, which the player's colliders' filters leave out) under body-only ramps through their nosings (a group the foot casts' filter leaves out); the landing, the kerb, the slopes and the rubble both see. The player's brain is taken off and an `APP_PHYSICS_STEP` system walks it North and South, then runs, twice (eight legs). After the animation each frame (`APP_RENDER_SYNC` at −0.6) the page reads the mannequin's `foot_*` and `ball_*` bones and casts from 0.5 m over the ankle 1.7 m down; a foot counts while `FOOT_LOCK` holds it (`getAnimFootLock` 1: `planted`) and at its first held frame (`plant`). The truth for the shapes is the highest of 7 rays from the heel (0.35 of ankle → ball behind the ankle) to the toe's tip (0.6 of it past the ball): a flat sole's support. On a slope or a tilted rock that's the rise along the sole, not a miss (the ankle's ray is right there once the foot turns to the normal), so the shapes are read on the stairs' and the kerb's rows.
+
+**Measured** (2026-12-29, Windows Chrome on the AMD RDNA 3 machine, WebGPU, the dev server; 3136 frames a target, 44-63 plants and 238-527 planted frames per mode; cm, p50 / p95 / max of the error's size):
+
+| Shape (`MAIN_THREAD`, every place) | plant, walk | plant, run | planted, walk | planted, run |
+|---|---|---|---|---|
+| one ray at the ankle | 0 / 15 / 20 | 0 / 6.3 / 20 | 0 / 15 / 20 | 0 / 6.4 / 20 |
+| heel and ball rays | 0 / 4.0 / 20 | 0 / 2.8 / 4.1 | 0 / 4.2 / 20 | 0 / 2.4 / 15 |
+| heel and toe tip rays | 0 / 0 / 6.2 | 0 / 0 / 0 | 0 / 0 / 6.2 | 0 / 0 / 0 |
+| heel, ball and toe tip rays | 0 / 0 / 2.9 | 0 / 0 / 0 | 0 / 0 / 2.9 | 0 / 0 / 0 |
+| a 5 cm sphere at the ankle | 0 / 15 / 20 | 0 / 8.8 / 20 | 0 / 15 / 20 | 0 / 8.8 / 20 |
+| an 8 cm sphere at the ankle | 0 / 12.2 / 20 | 0 / 9.5 / 20 | 0 / 10.4 / 20 | 0 / 9.5 / 20 |
+
+The misses are whole risers (12, 15, 20 cm): the ankle over a lower tread while the toes stand on the next step, or (the 0.20 / 0.35 flight walked up) the toes over the next riser, which only a ray at the tip sees. A sphere misses the same edges (its contact is under the ankle) and floats over the rubble (mean +2 to +5 cm at 8 cm).
+
+| Latency (one ray at the ankle, every place) | plant, walk | plant, run | planted, walk | planted, run |
+|---|---|---|---|---|
+| `workerSab` / `workerMsg`, the last reply (`late`) | 0 / 12 / 20 | 0 / 2.3 / 4 | 0 / 0 / 20 | 0 / 0 / 4 |
+| the same, cast a frame ahead by the foot's velocity (`predicted`) | 0 / 2.5 / 12 | 0 / 1.0 / 6.5 | 0 / 0.5 / 20 | 0 / 0.5 / 20 |
+| `MAIN_THREAD`, last frame's cast (`late1`) | 0 / 1.7 / 12 | 0 / 11.9 / 20 | 0 / 0 / 15 | 0 / 0 / 20 |
+| `MAIN_THREAD`, last frame's, a frame ahead (`predicted1`) | 0 / 15 / 15.8 | 0 / 2.4 / 6.2 | 0 / 0.8 / 20 | 0 / 0 / 7 |
+
+The worker's replies took 0.9 ms (p50) and 1.4 ms (p95), every one before the next frame, in both transports alike: the frame of latency is exactly one frame (on a light scene; a loaded worker can take more, which Phase 1's ring holds). Its cost is the frame a foot crosses an edge: a whole riser for that frame, at the plant mostly. The velocity's prediction moves those misses around rather than removing them: it helps at a plant on the worker (12 → 2.5 cm p95 at a walk) and hurts elsewhere (`MAIN_THREAD`'s walk plants 1.7 → 15 cm; on the worker, planted runs 0 → 0.5 cm p95 with a 20 cm max) since a foot slowing into its plant is cast past it.
+
+**Verdict:**
+
+- **The shape: rays, three a foot** (heel, ball, toe tip; open question 1 answered): the support is the highest hit, every place's p95 0 and the worst 2.9 cm; heel and tip alone reach 6.2 cm on the rubble. No sphere cast. The heel and the tip come from the foot's and toes' roles (the tip 0.6 of foot → toes past the toes, the heel 0.35 behind the foot, rig-tunable later); a rig without toe roles casts at the foot only.
+- **The distances:** `castUp` 0.5 m and `castDown` the leg's reach (the spike's 1.2 m was never short) stand.
+- **No velocity prediction.** A held foot (`FOOT_LOCK`) casts where it's held, which doesn't move, so a frame-old hit is exact; a free foot casts where it is. The plant's frame is the predicted plant's job (the clip's next contact, cast during the approach: Phase 2), and each foot's height target eases over a few frames (a half-life, as the drop's) so a one-frame miss at an edge doesn't pop.
+- **Feet-only and body-only colliders work:** the body walked the ramps up and down at both speeds, the feet's casts saw only the steps. Whether the engine's groups keep the gym's and the course's hashes is Phase 1's check (the spike's groups are set by the spike, on its own course and on the player).
+- The spike stays (`_dbg__FootCastSpike*.ts`, `footCastSpike.ts`) until Phase 4, which runs it again on the real casts.
+
 ### Phase 1: The casts
-- The module, both targets' paths, the batched request and its ring, the collision groups. Tests: `PhysicsWorkerRequests.test.ts`-style (the batch answered, a held reply, a late reply dropped), and a `MAIN_THREAD` test on real Rapier.
+- The reserved groups (`CHARACTER`, `BODY_ONLY`, `FEET_ONLY`: bits the engine names and documents as taken, with `packInteractionGroups` refusing nothing new), a character's colliders and its floor ray, wall cast and stand-up cast put on them. The check: the gym's, `topDownTestScene`'s and the course's path hashes and every probe hash unchanged (a scene without `FEET_ONLY` colliders must not move), in all three targets.
+- The module, both targets' paths, the batched request and its ring, the three rays a foot. Tests: `PhysicsWorkerRequests.test.ts`-style (the batch answered, a held reply, a late reply dropped), and a `MAIN_THREAD` test on real Rapier.
 
 ### Phase 2: `FOOT_IK` per foot
-- `floor: 'CASTS'`, the pelvis, the normals, the plant predicted, `FOOT_LOCK`'s hand-over, the drift's height option. Tests in `FootModifiers.test.ts` (a step under one foot, a slope's edge, a hole: no lift, the prediction on stairs).
+- `floor: 'CASTS'`, the pelvis, the normals (over an edge: the highest hit's), the plant predicted, `FOOT_LOCK`'s hand-over (a held foot cast at its lock), each foot's height target eased (a half-life, as the drop's: a one-frame miss at an edge doesn't pop), the drift's height option. Tests in `FootModifiers.test.ts` (a step under one foot, a slope's edge, a hole: no lift, the prediction on stairs).
 
 ### Phase 3: `LIMB_CLAMP`
 - The modifier and its tests (a hand through the floor lifted, the margin, the weight).
 
 ### Phase 4: The toolkit graph and the scenes
-- The graph's modifiers, the gym's stairs, the showcase's stage; the scene runner's configurations for stairs (a walk up and down).
+- The graph's modifiers, the gym's stairs (feet-only steps under its ramp, which keeps its group-less shape for the body: its hashes checked), the terrain showcase's rocks (its player as the mannequin), the animation showcase's stage; an input script for the gym's stairs (a walk up and down). Phase 0's spike run again on the real casts, then removed.
 
 ### Phase 5: Hub
 - Pose modifiers (`floor`, the casts, `LIMB_CLAMP`), Humanoid locomotion (the feet on stairs), the Characters page (what a controller reports for the feet), the figures in Performance.
@@ -65,5 +106,5 @@ Hands on walls (p404). Procedural steps (p400's Later).
 
 ## Open questions
 
-1. A sphere cast's radius against the toes' and heels' two rays.
+1. ~~A sphere cast's radius against the toes' and heels' two rays.~~ Phase 0: three rays (heel, ball, toe tip), no sphere.
 2. Whether the drift's height should follow the lower foot by default on stairs (smoother) or keep the body's floor (steadier on rubble).

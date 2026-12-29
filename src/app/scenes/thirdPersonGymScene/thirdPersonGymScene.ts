@@ -652,6 +652,14 @@ export const scene = async () => {
   if (IS_DEBUG_ENV) {
     const { initPhysicsStressTest } = await import('./_dbg__PhysicsStressTest');
     initPhysicsStressTest({ sceneId: SCENE_THIRD_PERSON_GYM_META.id });
+    // p402 Phase 0's spike: per-foot casts on a course of its own (the URL's `footCastSpike`;
+    // `devTools/bench/footCastSpike.ts` runs it)
+    if (ARE_CHARACTERS_ENABLED && IS_PLAYER_ANIMATED) {
+      if (new URLSearchParams(window.location.search).get('footCastSpike') === 'true') {
+        const { startFootCastSpikeAsync } = await import('./_dbg__FootCastSpike');
+        await startFootCastSpikeAsync();
+      }
+    }
   }
 
   updateLoaderFn({ loadedCount: 4, totalCount });
