@@ -863,6 +863,14 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         probeSteps: 540,
         events: SHOWCASE_ACTION_EVENTS,
       },
+      // p402 Phase 4: the locomotion row from its legs' way to the hill, the copies walking down
+      // its steps at the probe, each foot on its tread (FOOT_IK's casts)
+      {
+        id: 'locomotionHill',
+        params: { animationShowcaseView: 'locomotion', animationShowcaseLegs: 'hill' },
+        reason: 'The locomotion row walking over the hill, the feet on its steps',
+        probeSteps: 530,
+      },
     ],
     debugger: { tabs: ['animationControls'] },
   },

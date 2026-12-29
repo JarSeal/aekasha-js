@@ -45,7 +45,9 @@ import { createShowcasePlayerAsync } from './showcasePlayer';
  *   (`structureBunker`: triplanar, worn by its vertex colour, rain streaks, snow on the roof), and
  *   its leak decals (`showcaseBunker_leaks`, a decal set of the scene's own) at the same transform.
  * - **The player** (`showcasePlayer.ts`): the gym's dynamic character on the coast's beach (WASD),
- *   the scene camera following it, its steps stamping footprints on the block under it.
+ *   the scene camera following it, as the Ækasha mannequin on the toolkit's locomotion graph (its
+ *   feet on the rocks by their own rays, its limbs over the ground in a tumble), its foot notifies
+ *   stamping footprints on the block under each foot.
  *
  * The debug env adds the scene's tab (`_dbg__terrainShowcase.ts`): the blocks (the player put on
  * one), the weather (`_dbg__terrainShowcaseWeather.ts`: Rain shower, Dry and Snowfall, and the

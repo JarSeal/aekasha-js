@@ -631,6 +631,13 @@ export const LOCOMOTION_LEGS: LocomotionLeg[] = [
   ...groundLegs(),
 ];
 
+/** The leg the locomotion row starts at with `?animationShowcaseLegs=hill`: the standing wait
+ * before the way back to the hill, then the walk and the run over it (the feet on its slope and
+ * steps, p402). A wait, as the script's own start: a move first ends at once, measured from where
+ * the body is at the script's first step, before it's at its place */
+export const LOCOMOTION_HILL_LEG =
+  LOCOMOTION_LEGS.findIndex(({ label }) => label === 'back to the hill') - 1;
+
 /** The script mirrored, left for right (the labels too) */
 export const mirrorLegs = (legs: LocomotionLeg[]): LocomotionLeg[] =>
   legs.map((leg) => {

@@ -11,6 +11,7 @@ import {
   LEDGE,
   LOCOMOTION_CROUCH_MULTIPLIER,
   LOCOMOTION_HEIGHT,
+  LOCOMOTION_HILL_LEG,
   LOCOMOTION_LEGS,
   LOCOMOTION_MAX_VELOCITY,
   LOCOMOTION_RADIUS,
@@ -469,3 +470,20 @@ for (const [name, legs] of [
     expect(sides.sort()).toEqual(['left', 'right']);
   });
 }
+
+test("`?animationShowcaseLegs=hill`'s legs: a wait, the way to the hill, then the walk over it", () => {
+  const [wait, back, standing, walk] = LOCOMOTION_LEGS.slice(
+    LOCOMOTION_HILL_LEG,
+    LOCOMOTION_HILL_LEG + 4
+  );
+  // A wait first, as the script's own start (a move first would end at once)
+  expect(wait?.kind).toBe('WAIT');
+  // From the copy's place, where the script starts: straight back to the hill's lane
+  const { to, velocity } = back as MoveLeg;
+  expect(back?.label).toBe('back to the hill');
+  expect(to).toEqual([HILL_ENDS[0], HILL.forward]);
+  expect(velocity[0]).toBeCloseTo(0);
+  expect(velocity[1]).toBeLessThan(0);
+  expect(standing?.kind).toBe('WAIT');
+  expect(walk?.label).toMatch(/^walk up the slope, down the steps/);
+});
