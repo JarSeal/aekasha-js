@@ -638,8 +638,14 @@ export type AnimFootLockDef = {
  * two-bone solve, and each foot turned from the visual's up toward the floor's normal by its
  * planted share (its clips' `contacts`, as a `FOOT_LOCK` reads them) × the weight. Without a
  * character or a floor hit it does nothing. Run after a `FOOT_LOCK`, a held foot keeps its place on
- * the ground and takes the plane's height. A cast per foot isn't here. Bones by role: `HIPS`, each
- * side's `UPPER_LEG`, `LOWER_LEG` and `FOOT`, and each side's `TOES` when the rig has them.
+ * the ground and takes the plane's height. With `floor: 'CASTS'` each foot finds its own floor:
+ * rays straight down at its heel, ball and toe tip (the ankle alone without `TOES`), the highest
+ * hit its support, so a foot stands on its own step, kerb or rock and turns to its own normal; the
+ * plane under each foot eases over `floorHalfLife`, and a foot whose rays miss, or a character
+ * without a physics body, takes the floor ray's plane. The casts leave out the characters' colliders
+ * and `BODY_ONLY` ones (the physics entry's reserved groups: a ramp the body walks over stairs). On
+ * `WORKER_THREAD` a foot's support is a frame old. Bones by role: `HIPS`, each side's `UPPER_LEG`,
+ * `LOWER_LEG` and `FOOT`, and each side's `TOES` when the rig has them.
  */
 export type AnimFootIkDef = {
   type: 'FOOT_IK';
@@ -653,6 +659,18 @@ export type AnimFootIkDef = {
   /** The seconds the pelvis' drop takes to go half the way to where the legs need it (default
    * 0.08). */
   dropHalfLife?: number;
+  /** The floor under the feet: `'RAY'` the plane the character's floor ray sees (the default),
+   * `'CASTS'` each foot's own rays. */
+  floor?: 'RAY' | 'CASTS';
+  /** With `'CASTS'`: how far over each point (metres in the world) its ray starts: the highest
+   * step a foot finds over where the pose has it (default 0.5). */
+  castUp?: number;
+  /** With `'CASTS'`: how far under each point (metres in the world) its ray reaches (default the
+   * leg's length). */
+  castDown?: number;
+  /** With `'CASTS'`: the seconds a foot's floor takes to go half the way to a new one (a step's
+   * edge, a frame's miss; default 0.05). */
+  floorHalfLife?: number;
 };
 
 /**

@@ -67,6 +67,13 @@ export type CompiledAnimModifier = {
   /** A `FOOT_IK`'s most drop (metres) and its ease's half-life (seconds); 0 for another type. */
   readonly maxDrop: number;
   readonly dropHalfLife: number;
+  /** A `FOOT_IK`'s floor (`FOOT_FLOOR`), and with `CASTS` how far over and under each point its
+   * rays go (metres; `castDown` -1: the leg's length) and its floor's ease's half-life (seconds);
+   * `RAY`, 0, 0 and 0 for another type. */
+  readonly floor: number;
+  readonly castUp: number;
+  readonly castDown: number;
+  readonly floorHalfLife: number;
   /** An IK modifier's bones as the definition names them, each a role (one of `BONE_ROLES`) or a
    * bone's name: a `TWO_BONE_IK`'s root, mid and end, a `CHAIN_IK`'s from and to; empty for
    * another type. */
@@ -99,6 +106,13 @@ export type CompiledAnimModifier = {
 export const IK_SOLVER = { FABRIK: 0, CCD: 1 } as const;
 
 /**
+ * A `FOOT_IK`'s floor, as a compiled modifier holds it: the floor ray's plane, or each foot's
+ * casts.
+ * @internal
+ */
+export const FOOT_FLOOR = { RAY: 0, CASTS: 1 } as const;
+
+/**
  * A `TWO_BONE_IK`'s pole's kind, as a compiled modifier holds it (`PoseIK.ts`' `TWO_BONE_POLE`'s
  * values: the solve takes it as it is).
  * @internal
@@ -128,6 +142,11 @@ const DEFAULT_BLEND_TIME = 0.15;
 /** A `FOOT_IK`'s defaults: its most drop, metres, and its ease's half-life, seconds */
 const DEFAULT_MAX_DROP = 0.25;
 const DEFAULT_DROP_HALF_LIFE = 0.08;
+// p402 Phase 0's verdict
+/** A `FOOT_IK`'s casts' defaults: how far over each point its ray starts, metres, and its floor's
+ * ease's half-life, seconds (a riser over a few frames) */
+const DEFAULT_CAST_UP = 0.5;
+const DEFAULT_FLOOR_HALF_LIFE = 0.05;
 /** A `CHAIN_IK`'s defaults: its most iterations a frame and its tolerance (rig units) */
 const DEFAULT_IK_ITERATIONS = 10;
 const DEFAULT_IK_TOLERANCE = 0.001;
@@ -205,6 +224,10 @@ export const compileAnimModifiers = (
     let blendTime = 0;
     let maxDrop = 0;
     let dropHalfLife = 0;
+    let floor: number = FOOT_FLOOR.RAY;
+    let castUp = 0;
+    let castDown = 0;
+    let floorHalfLife = 0;
     let boneNames: readonly string[] = [];
     let target = -1;
     let poleKind: number = IK_POLE.NONE;
@@ -248,6 +271,21 @@ export const compileAnimModifiers = (
       if (!(maxDrop >= 0)) problem([...path, 'maxDrop'], 'a distance is 0 or more');
       dropHalfLife = modifier.dropHalfLife ?? DEFAULT_DROP_HALF_LIFE;
       if (!(dropHalfLife > 0)) problem([...path, 'dropHalfLife'], 'a time is over 0');
+      const floorName = modifier.floor ?? 'RAY';
+      if (floorName !== 'RAY' && floorName !== 'CASTS') {
+        problem([...path, 'floor'], `unknown floor '${floorName as string}'`);
+      }
+      if (floorName === 'CASTS') {
+        floor = FOOT_FLOOR.CASTS;
+        castUp = modifier.castUp ?? DEFAULT_CAST_UP;
+        if (!(castUp > 0)) problem([...path, 'castUp'], 'a distance is over 0');
+        castDown = modifier.castDown ?? -1;
+        if (modifier.castDown !== undefined && !(castDown > 0)) {
+          problem([...path, 'castDown'], 'a distance is over 0');
+        }
+        floorHalfLife = modifier.floorHalfLife ?? DEFAULT_FLOOR_HALF_LIFE;
+        if (!(floorHalfLife > 0)) problem([...path, 'floorHalfLife'], 'a time is over 0');
+      }
     } else if (modifier.type === 'TWO_BONE_IK') {
       boneNames = [modifier.root, modifier.mid, modifier.end];
       checkBones(path, ['root', 'mid', 'end'], boneNames);
@@ -317,6 +355,10 @@ export const compileAnimModifiers = (
       blendTime,
       maxDrop,
       dropHalfLife,
+      floor,
+      castUp,
+      castDown,
+      floorHalfLife,
       boneNames,
       target,
       poleKind,

@@ -36,6 +36,30 @@ export const FOOT_CAST_TIP_AHEAD = 0.6;
 export const FOOT_CAST_RING_SIZE = 4;
 
 /**
+ * A point the feet's casts write or read every frame (a support's point and normal, a foot's ankle
+ * and ball): a class of its own, so its fields stay plain doubles. An `{ x, y, z }` literal shares
+ * its hidden class with every other one in the program, and once some code stores anything but a
+ * double in one of those fields, every double stored there is boxed: an allocation a store.
+ * @internal
+ */
+export class FootPoint implements PhysVector {
+  // Declared, not defined: a defined field starts undefined, which widens it before the
+  // constructor's number
+  /** World x, metres. */
+  declare x: number;
+  /** World y, metres. */
+  declare y: number;
+  /** World z, metres. */
+  declare z: number;
+  /** A point at the origin. */
+  constructor() {
+    this.x = 0;
+    this.y = 0;
+    this.z = 0;
+  }
+}
+
+/**
  * One foot's casts: the points its rays start over this frame (set by `setFootCastPoints`, queued
  * by `queueFootCast`) and its support, from the last batch answered.
  * @internal
@@ -84,6 +108,7 @@ type RingSlot = {
   generation: number;
   world: WorldAPI | null;
   casts: FootCast[];
+  castCount: number;
   counts: Uint8Array;
 };
 
@@ -93,7 +118,10 @@ const FILTER: RayBatchFilter = {
   filterGroups: FOOT_CAST_QUERY_GROUPS,
 };
 
+/** The feet queued this frame: the first `queueCount` of `queue` (kept, not emptied: an array
+ * whose length is set to 0 gives its store back, and the next push makes another a frame) */
 const queue: FootCast[] = [];
+let queueCount = 0;
 let rays = new Float32Array(16 * FOOT_CAST_MAX_RAYS * RAY_BATCH_IN_STRIDE);
 let hits = new Float32Array(16 * FOOT_CAST_MAX_RAYS * RAY_BATCH_OUT_STRIDE);
 const ring: RingSlot[] = [];
@@ -123,14 +151,19 @@ export const createFootCast = (castUp: number, castDown: number): FootCast => ({
   castUp,
   castDown,
   isHit: false,
-  point: { x: 0, y: 0, z: 0 },
-  normal: { x: 0, y: 1, z: 0 },
+  point: new FootPoint(),
+  normal: Object.assign(new FootPoint(), { y: 1 }),
   colliderId: -1,
   resultBatch: -1,
 });
 
-/** Writes point `i` of `cast`: `a` plus `t` × (`b` − `a`). */
-const setPoint = (cast: FootCast, i: number, a: PhysVector, b: PhysVector, t: number) => {
+/** Each point's share of the ankle → ball vector: the heel, the ball, the toe tip (read by index:
+ * a double argument to a call V8 doesn't inline is boxed, an allocation a frame) */
+const POINT_SHARES = Float64Array.of(-FOOT_CAST_HEEL_BACK, 1, 1 + FOOT_CAST_TIP_AHEAD);
+
+/** Writes point `i` of `cast`: `a` plus `POINT_SHARES[i]` × (`b` − `a`). */
+const setPoint = (cast: FootCast, i: number, a: PhysVector, b: PhysVector) => {
+  const t = POINT_SHARES[i];
   const p = cast.points;
   p[i * 3] = a.x + (b.x - a.x) * t;
   p[i * 3 + 1] = a.y + (b.y - a.y) * t;
@@ -146,13 +179,13 @@ const setPoint = (cast: FootCast, i: number, a: PhysVector, b: PhysVector, t: nu
  */
 export const setFootCastPoints = (cast: FootCast, ankle: PhysVector, ball: PhysVector | null) => {
   if (!ball) {
-    setPoint(cast, 0, ankle, ankle, 0);
+    setPoint(cast, 0, ankle, ankle);
     cast.pointCount = 1;
     return;
   }
-  setPoint(cast, 0, ankle, ball, -FOOT_CAST_HEEL_BACK);
-  setPoint(cast, 1, ankle, ball, 1);
-  setPoint(cast, 2, ankle, ball, 1 + FOOT_CAST_TIP_AHEAD);
+  setPoint(cast, 0, ankle, ball);
+  setPoint(cast, 1, ankle, ball);
+  setPoint(cast, 2, ankle, ball);
   cast.pointCount = 3;
 };
 
@@ -162,7 +195,7 @@ export const setFootCastPoints = (cast: FootCast, ankle: PhysVector, ball: PhysV
  * @internal
  */
 export const queueFootCast = (cast: FootCast) => {
-  if (cast.pointCount > 0) queue.push(cast);
+  if (cast.pointCount > 0) queue[queueCount++] = cast;
 };
 
 /** Grows `array` to hold `length` numbers (doubling), keeping nothing. */
@@ -172,10 +205,11 @@ const ensureLength = (array: Float32Array, length: number) =>
 /** The queued feet's rays into `rays`; returns their count. */
 const writeRays = () => {
   let count = 0;
-  for (const cast of queue) count += cast.pointCount;
+  for (let q = 0; q < queueCount; q++) count += queue[q].pointCount;
   rays = ensureLength(rays, count * RAY_BATCH_IN_STRIDE);
   let r = 0;
-  for (const cast of queue) {
+  for (let q = 0; q < queueCount; q++) {
+    const cast = queue[q];
     const { points, castUp } = cast;
     for (let i = 0; i < cast.pointCount; i++) {
       rays[r] = points[i * 3];
@@ -233,10 +267,12 @@ const applyFootHits = (
   cast.colliderId = out[o + 4];
 };
 
-/** The ray origins (y raised by castUp) of the queued feet as sent, kept per ring slot. */
-const getOrigins = (slot: { casts: FootCast[] }, out: Float32Array) => {
+/** The ray origins (y raised by castUp) of the first `castCount` of `casts` as sent, kept per ring
+ * slot. */
+const getOrigins = (casts: readonly FootCast[], castCount: number, out: Float32Array) => {
   let p = 0;
-  for (const cast of slot.casts) {
+  for (let c = 0; c < castCount; c++) {
+    const cast = casts[c];
     for (let i = 0; i < cast.pointCount * 3; i++) out[p + i] = cast.points[i];
     for (let i = 0; i < cast.pointCount; i++) out[p + i * 3 + 1] += cast.castUp;
     p += cast.pointCount * 3;
@@ -247,16 +283,17 @@ const getOrigins = (slot: { casts: FootCast[] }, out: Float32Array) => {
 let origins = new Float32Array(16 * FOOT_CAST_MAX_RAYS * 3);
 let counts = new Uint8Array(16);
 
-/** Applies a batch's hits to its feet, `counts[i]` rays each, in order. */
+/** Applies a batch's hits to its first `castCount` feet, `counts[i]` rays each, in order. */
 const applyBatch = (
   casts: readonly FootCast[],
+  castCount: number,
   counts: Uint8Array,
   out: Float32Array,
   rayOrigins: Float32Array,
   batch: number
 ) => {
   let first = 0;
-  for (let i = 0; i < casts.length; i++) {
+  for (let i = 0; i < castCount; i++) {
     applyFootHits(casts[i], out, first, counts[i], rayOrigins, first, batch);
     first += counts[i];
   }
@@ -274,6 +311,7 @@ const getFreeSlot = (): RingSlot | null => {
     generation: 0,
     world: null,
     casts: [],
+    castCount: 0,
     counts: new Uint8Array(16),
   };
   ring.push(slot);
@@ -282,8 +320,8 @@ const getFreeSlot = (): RingSlot | null => {
 
 /** Each queued foot's ray count into `counts` (grown as needed); returns the array. */
 const writeCounts = (counts: Uint8Array) => {
-  const out = counts.length >= queue.length ? counts : new Uint8Array(queue.length * 2);
-  for (let i = 0; i < queue.length; i++) out[i] = queue[i].pointCount;
+  const out = counts.length >= queueCount ? counts : new Uint8Array(queueCount * 2);
+  for (let i = 0; i < queueCount; i++) out[i] = queue[i].pointCount;
   return out;
 };
 
@@ -299,14 +337,14 @@ const sendBatch = (world: WorldAPI, count: number) => {
   slot.batch = batch;
   slot.generation = generation;
   slot.world = world;
-  slot.casts.length = 0;
-  for (const cast of queue) slot.casts.push(cast);
+  for (let q = 0; q < queueCount; q++) slot.casts[q] = queue[q];
+  slot.castCount = queueCount;
   slot.counts = writeCounts(slot.counts);
   stats.inFlight++;
   stats.rays = count;
   // The origins are kept as sent: the feet's points move before the reply lands
   const slotOrigins = new Float32Array(count * 3);
-  getOrigins(slot, slotOrigins);
+  getOrigins(slot.casts, slot.castCount, slotOrigins);
   world.castRayBatch(rays, count, FILTER).then(
     (reply) => {
       slot.isBusy = false;
@@ -316,14 +354,14 @@ const sendBatch = (world: WorldAPI, count: number) => {
         slot.world !== getPhysicsWorld() ||
         slot.batch <= lastAppliedBatch;
       if (isStale) stats.dropped++;
-      else applyBatch(slot.casts, slot.counts, reply, slotOrigins, slot.batch);
-      slot.casts.length = 0;
+      else applyBatch(slot.casts, slot.castCount, slot.counts, reply, slotOrigins, slot.batch);
+      slot.castCount = 0;
     },
     () => {
       slot.isBusy = false;
       stats.inFlight--;
       stats.failed++;
-      slot.casts.length = 0;
+      slot.castCount = 0;
     }
   );
 };
@@ -336,26 +374,36 @@ const sendBatch = (world: WorldAPI, count: number) => {
  * @internal
  */
 export const flushFootCasts = () => {
-  if (queue.length === 0) return;
+  if (queueCount === 0) return;
   if (!isPhysicsWorldEnabled()) {
-    queue.length = 0;
+    queueCount = 0;
     return;
   }
   const world = getPhysicsWorld();
   const count = writeRays();
   if (getPhysicsState().workerTarget === 'WORKER_THREAD') {
     sendBatch(world, count);
-    queue.length = 0;
+    queueCount = 0;
     return;
   }
   hits = ensureLength(hits, count * RAY_BATCH_OUT_STRIDE);
   origins = ensureLength(origins, count * 3);
-  getOrigins({ casts: queue }, origins);
+  getOrigins(queue, queueCount, origins);
   counts = writeCounts(counts);
   world.castRayBatchSync(rays, count, hits, FILTER);
   stats.rays = count;
-  applyBatch(queue, counts, hits, origins, stats.batches++);
-  queue.length = 0;
+  applyBatch(queue, queueCount, counts, hits, origins, stats.batches++);
+  queueCount = 0;
+};
+
+/**
+ * Casts the feet queued so far at once where the supports are the frame's own (`MAIN_THREAD`:
+ * `flushFootCasts`), so a `FOOT_IK` reads this frame's; on `WORKER_THREAD` they wait for the
+ * frame's end (the graph runtime's `endFrame`), one batch for every instance.
+ * @internal
+ */
+export const flushFootCastsInFrame = () => {
+  if (getPhysicsState().workerTarget !== 'WORKER_THREAD') flushFootCasts();
 };
 
 /**
@@ -370,6 +418,7 @@ export const getFootCastStats = (): Readonly<FootCastStats> => stats;
  * @internal
  */
 export const resetFootCasts = () => {
+  queueCount = 0;
   queue.length = 0;
   generation++;
   lastAppliedBatch = -1;

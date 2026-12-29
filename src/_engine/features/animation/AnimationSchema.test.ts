@@ -135,6 +135,7 @@ const GRAPH = {
     },
     { type: 'FOOT_LOCK', weight: 'lean', maxDistance: 0.25, blendTime: 0.2 },
     { type: 'FOOT_IK', weight: 'lean', maxDrop: 0.2, dropHalfLife: 0.1 },
+    { type: 'FOOT_IK', floor: 'CASTS', castUp: 0.4, castDown: 1.1, floorHalfLife: 0.06 },
     { type: 'AIM_YAW', weight: 'lean', layer: 'lean', yaw: 'speed - yawDrift', maxAngle: 75 },
     {
       type: 'TWO_BONE_IK',

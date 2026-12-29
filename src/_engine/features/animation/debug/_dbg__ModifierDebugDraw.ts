@@ -6,8 +6,8 @@
 // - `ORIENTATION_WARP`: the hips and the spine, and at the hips on the visual's ground the move's
 //   direction, the clips' and the hips' turn (an arc from the facing).
 // - `FOOT_LOCK`: the legs, each lock (a cross, larger held) and the stretch from the foot to it.
-// - `FOOT_IK`: the legs, the floor under each foot (a square on the plane the floor ray saw) and
-//   the gap from the foot to it.
+// - `FOOT_IK`: the legs, the floor under each foot (a square on the plane the floor ray saw, or
+//   with casts on the foot's own, its support a cross) and the gap from the foot to it.
 // - `AIM_YAW`: the spine, and at its last bone the aim's direction, the turn (an arc) and the
 //   largest turn either way.
 // - `TWO_BONE_IK`: the limb, its target (a cross; its frame when the end takes its rotation), the
@@ -33,7 +33,7 @@ import {
   type AnimModifierInstance,
 } from '../graph/AnimGraphSeam';
 import { CHARACTER_FACT_NUMBER } from '../graph/CharacterFacts';
-import { LOCK } from '../graph/FootModifiers';
+import { IK_PLANE, LOCK } from '../graph/FootModifiers';
 import { IK_SOLVE, JOINT_LIMIT_FLOATS, TWO_BONE, TWO_BONE_POLE } from '../graph/PoseIK';
 import { JOINT_FRAME_FLOATS, writeJointFrame, writeJointLimitShape } from './_dbg__JointLimitLines';
 
@@ -324,6 +324,34 @@ const drawFootLock = (
   }
 };
 
+/** A foot's floor for the draw (a point and a normal), from `drawFootIk` */
+const footPlane = new Float64Array(6);
+
+/** The floor under a `FOOT_IK`'s foot into `footPlane`: with casts its own (its state's, eased),
+ * else the floor ray's plane; false for none */
+const writeFootPlane = (
+  instance: AnimGraphInstance,
+  modifier: AnimModifierInstance,
+  side: number
+) => {
+  if (modifier.casts) {
+    const state = modifier.state!;
+    const o = side === 0 ? IK_PLANE.LEFT : IK_PLANE.RIGHT;
+    if (state[o + IK_PLANE.HAS] === 0) return false;
+    for (let c = 0; c < 6; c++) footPlane[c] = state[o + IK_PLANE.X + c];
+    return true;
+  }
+  const source = instance.character?.numbers;
+  if (!source || source[CHARACTER_FACT_NUMBER.FLOOR_HIT] !== 1) return false;
+  footPlane[0] = source[CHARACTER_FACT_NUMBER.FLOOR_X];
+  footPlane[1] = source[CHARACTER_FACT_NUMBER.FLOOR_Y];
+  footPlane[2] = source[CHARACTER_FACT_NUMBER.FLOOR_Z];
+  footPlane[3] = source[CHARACTER_FACT_NUMBER.NORMAL_X];
+  footPlane[4] = source[CHARACTER_FACT_NUMBER.NORMAL_Y];
+  footPlane[5] = source[CHARACTER_FACT_NUMBER.NORMAL_Z];
+  return true;
+};
+
 const drawFootIk = (
   writers: ModifierDebugWriters,
   data: AnimationData,
@@ -340,33 +368,39 @@ const drawFootIk = (
       segment(writers.chain, 0, 3);
     }
   }
-  const source = instance.character?.numbers;
-  if (!source || source[CHARACTER_FACT_NUMBER.FLOOR_HIT] !== 1) return;
-  const fx = source[CHARACTER_FACT_NUMBER.FLOOR_X];
-  const fy = source[CHARACTER_FACT_NUMBER.FLOOR_Y];
-  const fz = source[CHARACTER_FACT_NUMBER.FLOOR_Z];
-  let nx = source[CHARACTER_FACT_NUMBER.NORMAL_X];
-  let ny = source[CHARACTER_FACT_NUMBER.NORMAL_Y];
-  let nz = source[CHARACTER_FACT_NUMBER.NORMAL_Z];
-  const n = Math.sqrt(nx * nx + ny * ny + nz * nz);
-  if (!(n > 1e-9)) return;
-  nx /= n;
-  ny /= n;
-  nz /= n;
-  // Two directions on the plane: the normal × x (or × z for a normal along x), and the normal × it
-  let ux = Math.abs(nx) > 0.9 ? ny : 0;
-  let uy = Math.abs(nx) > 0.9 ? -nx : nz;
-  let uz = Math.abs(nx) > 0.9 ? 0 : -ny;
-  const u = Math.sqrt(ux * ux + uy * uy + uz * uz);
-  ux /= u;
-  uy /= u;
-  uz /= u;
-  const vx = ny * uz - nz * uy;
-  const vy = nz * ux - nx * uz;
-  const vz = nx * uy - ny * ux;
   const w = data.worldMatrices;
   const r = space.rigToWorld;
   for (let side = 0; side < 2; side++) {
+    // With casts, the support its rays found (a cross)
+    const cast = modifier.casts?.[side];
+    if (cast?.isHit) {
+      transform(space.worldToSpace, cast.point.x, cast.point.y, cast.point.z, 0);
+      writeCross(writers.floor, 0, CROSS);
+    }
+    if (!writeFootPlane(instance, modifier, side)) continue;
+    // By index: a typed array's destructuring makes an iterator a frame
+    const fx = footPlane[0];
+    const fy = footPlane[1];
+    const fz = footPlane[2];
+    let nx = footPlane[3];
+    let ny = footPlane[4];
+    let nz = footPlane[5];
+    const n = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    if (!(n > 1e-9)) continue;
+    nx /= n;
+    ny /= n;
+    nz /= n;
+    // Two directions on the plane: the normal × x (or × z for a normal along x), and the normal × it
+    let ux = Math.abs(nx) > 0.9 ? ny : 0;
+    let uy = Math.abs(nx) > 0.9 ? -nx : nz;
+    let uz = Math.abs(nx) > 0.9 ? 0 : -ny;
+    const u = Math.sqrt(ux * ux + uy * uy + uz * uz);
+    ux /= u;
+    uy /= u;
+    uz /= u;
+    const vx = ny * uz - nz * uy;
+    const vy = nz * ux - nx * uz;
+    const vz = nx * uy - ny * ux;
     // The foot in the world, then down the normal onto the plane
     const b = bones[side * 3 + 3] * 16;
     const x = w[b + 12];

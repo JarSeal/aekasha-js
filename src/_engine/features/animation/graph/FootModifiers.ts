@@ -15,9 +15,20 @@
 //   foot the pose sinks into the ground, an air pose's hanging toe at a landing, is lifted onto
 //   it), the pelvis lowered as far as a leg needs (at most `maxDrop`, eased with `dropHalfLife`:
 //   its `state`), the legs solved, each foot turned toward the normal by its planted share.
+//   With `floor: 'CASTS'` (p402) each foot has its own floor: its casts' support (`FootCasts.ts`,
+//   the highest of its heel's, ball's and toe tip's hits; the floor ray's plane when they miss or
+//   the character has no body), a plane through it along its normal, eased per foot with
+//   `floorHalfLife` (the plane's height under the foot and its normal: a step's edge rises over a
+//   few frames, a slope's plane doesn't lag a moving foot). The feet are cast from the pose
+//   they're given, so a foot a `FOOT_LOCK` holds is cast at its lock. On MAIN_THREAD each
+//   instance's feet are cast in its frame; on WORKER_THREAD they're sent once a frame (the graph
+//   runtime's `endFrame`) and read a frame late.
 // Nothing allocates, and no double crosses a call: the weights and results go through the
 // modifier's `values`, the drop through `PoseMath.ts`' `legDrop`, the rest through this module's
 // scratch.
+import type { ECSWorld } from '../../../kernel/ecs/ECS';
+import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
+import { isPhysicsWorldEnabled } from '../../physics/PhysicsState';
 import { presentationTransform, writePresentationTransform } from '../AnimationEvaluate';
 import { PLAYBACK } from '../AnimationPlayer';
 import type { AnimationData } from '../AnimationTypes';
@@ -28,6 +39,13 @@ import {
   type AnimModifierInstance,
 } from './AnimGraphSeam';
 import { CHARACTER_FACT_NUMBER } from './CharacterFacts';
+import {
+  flushFootCastsInFrame,
+  FootPoint,
+  queueFootCast,
+  setFootCastPoints,
+  type FootCast,
+} from './FootCasts';
 import {
   LEG_DROP,
   legDrop,
@@ -57,13 +75,39 @@ export const LOCK = { X: 0, Y: 1, Z: 2, WEIGHT: 3, HELD: 4, WAITS: 5, SIDE: 6 } 
 const LOCK_ROOT = 12;
 const LOCK_HAS_ROOT = 15;
 const LOCK_STATE_COUNT = 16;
-/** A `FOOT_IK`'s `state`: its pelvis drop (metres in the world, eased) and whether it was set; its
- * `rest`: the feet's heights in the rig's rest pose, then the toes' (NaN without them), rig units */
+/** A `FOOT_IK`'s `state`: its pelvis drop (metres in the world, eased) and whether it was set,
+ * then each foot's floor with `CASTS` (`IK_PLANE`); its `rest`: the feet's heights in the rig's
+ * rest pose, then the toes' (NaN without them), then the legs' lengths, rig units */
 const IK_DROP = 0;
 const IK_HAS_DROP = 1;
-const IK_STATE_COUNT = 2;
+/**
+ * A `FOOT_IK`'s floor per foot with `CASTS` in its `state` (the left's at `IK_PLANE.LEFT`, the
+ * right's at `RIGHT`), eased: whether it has one (1), a point on it (the foot's place on the
+ * ground when it was last set) and its normal, in the world.
+ * @internal
+ */
+export const IK_PLANE = {
+  LEFT: 2,
+  RIGHT: 9,
+  HAS: 0,
+  X: 1,
+  Y: 2,
+  Z: 3,
+  NX: 4,
+  NY: 5,
+  NZ: 6,
+} as const;
+const IK_STATE_COUNT = 16;
+/** A `FOOT_IK`'s `rest`: the legs' lengths' slots */
+const REST_LEG = 4;
 /** A floor normal flatter than this (its up component) gives no height under a point */
 const MIN_NORMAL_Y = 1e-3;
+/** A support's normal steeper than this (its up component, 60° from level: the side of an edge a
+ * ray grazed) is taken as level at its height: a foot doesn't stand on a wall */
+const MIN_SUPPORT_NORMAL_Y = 0.5;
+/** A support farther from its foot than this (metres on the ground) is another place's: one from
+ * before a teleport, still in flight on WORKER_THREAD */
+const MAX_SUPPORT_DISTANCE = 1;
 
 /** The feet's targets, the left's then the right's, in the root's space */
 const targets = new Float64Array(6);
@@ -84,6 +128,13 @@ export const visualFrame = new Float64Array(12);
 export const visualInverse = new Float64Array(12);
 /** The floor's plane in the world: a point on it and its normal (`floor[0..2]`, `[3..5]`) */
 const floor = new Float64Array(6);
+/** Each foot's floor this frame, the left's then the right's (a point and a normal, as `floor`),
+ * and whether it has one */
+const feetFloor = new Float64Array(12);
+const footHas = new Uint8Array(2);
+/** A foot's ankle and ball in the world, for its casts' points */
+const ankle = new FootPoint();
+const ball = new FootPoint();
 
 /**
  * A foot modifier's state (a `FOOT_LOCK`'s locks, a `FOOT_IK`'s drop), null for another type.
@@ -352,12 +403,14 @@ export const applyFootLock = (
 };
 
 /** A foot's `FOOT_IK` target into `targets` at `side * 3`: the floor's height under it (in the
- * world) plus its height over the visual's ground in the pose, at least its rest height and its
- * toes' rest height over theirs, by the modifier's weight; its lift into `values` */
+ * world; the plane at `plane[fo..fo + 5]`) plus its height over the visual's ground in the pose, at
+ * least its rest height and its toes' rest height over theirs, by the modifier's weight; its lift
+ * into `values` */
 const writeFootIkTarget = (
   modifier: AnimModifierInstance,
   mesh: Float64Array,
-  floor: Float64Array,
+  plane: Float64Array,
+  fo: number,
   side: number
 ) => {
   const { values, bones } = modifier;
@@ -379,9 +432,11 @@ const writeFootIkTarget = (
   const wx = visualFrame[0] * px + visualFrame[3] * py + visualFrame[6] * pz + visualFrame[9];
   const wy = visualFrame[1] * px + visualFrame[4] * py + visualFrame[7] * pz + visualFrame[10];
   const wz = visualFrame[2] * px + visualFrame[5] * py + visualFrame[8] * pz + visualFrame[11];
-  const ny = floor[4];
-  let ground = floor[1];
-  if (ny > MIN_NORMAL_Y) ground -= (floor[3] * (wx - floor[0]) + floor[5] * (wz - floor[2])) / ny;
+  const ny = plane[fo + 4];
+  let ground = plane[fo + 1];
+  if (ny > MIN_NORMAL_Y) {
+    ground -= (plane[fo + 3] * (wx - plane[fo]) + plane[fo + 5] * (wz - plane[fo + 2])) / ny;
+  }
   // Up the visual's up: its height × the frame's scale along it
   const scale = Math.sqrt(
     visualFrame[3] * visualFrame[3] +
@@ -400,12 +455,27 @@ const writeFootIkTarget = (
     visualInverse[2] * wx + visualInverse[5] * ty + visualInverse[8] * wz + visualInverse[11];
 };
 
-/** The turn from the rig's up to the floor's normal (its world normal in `floor[3..5]` taken into
- * the rig's space) into `tilt[0..3]` */
-const writeFloorTurn = (floor: Float64Array) => {
-  const x = visualInverse[0] * floor[3] + visualInverse[3] * floor[4] + visualInverse[6] * floor[5];
-  const y = visualInverse[1] * floor[3] + visualInverse[4] * floor[4] + visualInverse[7] * floor[5];
-  const z = visualInverse[2] * floor[3] + visualInverse[5] * floor[4] + visualInverse[8] * floor[5];
+/** A foot without a floor: its target the pose's foot (in the root's space, so a lowered pelvis
+ * leaves it there), no lift, no tilt */
+const writePoseFootTarget = (modifier: AnimModifierInstance, mesh: Float64Array, side: number) => {
+  const c = modifier.bones[3 + side * 3] * MESH_FLOATS + 4;
+  targets[side * 3] = mesh[c];
+  targets[side * 3 + 1] = mesh[c + 1];
+  targets[side * 3 + 2] = mesh[c + 2];
+  const v = side * MODIFIER_VALUE.FOOT_SIDE;
+  modifier.values[MODIFIER_VALUE.FOOT_LIFT + v] = NaN;
+  modifier.values[MODIFIER_VALUE.FOOT_TILT + v] = 0;
+};
+
+/** The turn from the rig's up to a floor's normal (its world normal in `plane[fo + 3..fo + 5]`
+ * taken into the rig's space) into `tilt[0..3]` */
+const writeFloorTurn = (plane: Float64Array, fo: number) => {
+  const nx = plane[fo + 3];
+  const ny = plane[fo + 4];
+  const nz = plane[fo + 5];
+  const x = visualInverse[0] * nx + visualInverse[3] * ny + visualInverse[6] * nz;
+  const y = visualInverse[1] * nx + visualInverse[4] * ny + visualInverse[7] * nz;
+  const z = visualInverse[2] * nx + visualInverse[5] * ny + visualInverse[8] * nz;
   const length = Math.sqrt(x * x + y * y + z * z);
   // (up × n, 1 + up · n), normalized; none for a normal facing down
   const w = 1 + y / length;
@@ -445,11 +515,140 @@ const tiltFoot = (
   for (let c = 0; c < 4; c++) mesh[o + c] = tilt[8 + c];
 };
 
+/** Whether an instance's `FOOT_IK` casts its feet: its graph's character is a physics object in
+ * the instance's world (a stub character, the animation editor's, has no body to stand anywhere)
+ * and a physics world exists */
+const isCasting = (world: ECSWorld, instance: AnimGraphInstance) => {
+  const character = instance.character?.character;
+  return (
+    !!character &&
+    isPhysicsWorldEnabled() &&
+    world.getComponent(character.entityId, ComponentType.TAG_IS_PHYSICS_OBJECT) !== undefined
+  );
+};
+
+/** A bone of the modifier's mesh in the world into `out` */
+const writeBoneWorld = (mesh: Float64Array, bone: number, out: FootPoint) => {
+  const c = bone * MESH_FLOATS + 4;
+  const x = mesh[c];
+  const y = mesh[c + 1];
+  const z = mesh[c + 2];
+  out.x = visualFrame[0] * x + visualFrame[3] * y + visualFrame[6] * z + visualFrame[9];
+  out.y = visualFrame[1] * x + visualFrame[4] * y + visualFrame[7] * z + visualFrame[10];
+  out.z = visualFrame[2] * x + visualFrame[5] * y + visualFrame[8] * z + visualFrame[11];
+};
+
+/** Each foot's casts queued from where the pose has it (its ankle, and its ball where the rig has
+ * toes), reaching the leg's length under it unless the modifier says; cast at once on MAIN_THREAD */
+const castFeet = (modifier: AnimModifierInstance, mesh: Float64Array, scale: number) => {
+  const { bones } = modifier;
+  const casts = modifier.casts!;
+  const castDown = modifier.modifier.castDown;
+  const rest = modifier.rest!;
+  for (let side = 0; side < 2; side++) {
+    const cast = casts[side];
+    writeBoneWorld(mesh, bones[3 + side * 3], ankle);
+    const toes = bones.length > 7 ? bones[7 + side] : -1;
+    if (toes >= 0) writeBoneWorld(mesh, toes, ball);
+    setFootCastPoints(cast, ankle, toes >= 0 ? ball : null);
+    cast.castDown = castDown > 0 ? castDown : rest[REST_LEG + side] * scale;
+    queueFootCast(cast);
+  }
+  flushFootCastsInFrame();
+};
+
+/** Whether a foot's cast has a support for it now: a hit near the foot (its ankle at `ankle`) */
+const hasSupport = (cast: FootCast) => {
+  if (!cast.isHit) return false;
+  const dx = cast.point.x - ankle.x;
+  const dz = cast.point.z - ankle.z;
+  return dx * dx + dz * dz <= MAX_SUPPORT_DISTANCE * MAX_SUPPORT_DISTANCE;
+};
+
+/** A foot's floor with `CASTS` into `feetFloor` at `side * 6` and `footHas`, eased in the state:
+ * its cast's support (`isCasting`), else the floor ray's plane (`floor`, `hasRay`), else none */
+const writeFootFloor = (
+  modifier: AnimModifierInstance,
+  mesh: Float64Array,
+  side: number,
+  isCast: boolean,
+  hasRay: boolean
+) => {
+  const state = modifier.state!;
+  const o = side === 0 ? IK_PLANE.LEFT : IK_PLANE.RIGHT;
+  const fo = side * 6;
+  const cast = modifier.casts![side];
+  writeBoneWorld(mesh, modifier.bones[3 + side * 3], ankle);
+  // The floor it takes: a point, a normal
+  let px: number;
+  let py: number;
+  let pz: number;
+  let nx: number;
+  let ny: number;
+  let nz: number;
+  if (isCast && hasSupport(cast)) {
+    px = cast.point.x;
+    py = cast.point.y;
+    pz = cast.point.z;
+    const steep = cast.normal.y < MIN_SUPPORT_NORMAL_Y;
+    nx = steep ? 0 : cast.normal.x;
+    ny = steep ? 1 : cast.normal.y;
+    nz = steep ? 0 : cast.normal.z;
+  } else if (hasRay) {
+    px = floor[0];
+    py = floor[1];
+    pz = floor[2];
+    nx = floor[3];
+    ny = floor[4];
+    nz = floor[5];
+  } else {
+    state[o + IK_PLANE.HAS] = 0;
+    footHas[side] = 0;
+    return;
+  }
+  // Its height under the foot
+  const ax = ankle.x;
+  const az = ankle.z;
+  let height = py;
+  if (ny > MIN_NORMAL_Y) height -= (nx * (ax - px) + nz * (az - pz)) / ny;
+  if (state[o + IK_PLANE.HAS] !== 0) {
+    // Eased from the last floor's height under the foot now, and its normal
+    const lx = state[o + IK_PLANE.NX];
+    const ly = state[o + IK_PLANE.NY];
+    const lz = state[o + IK_PLANE.NZ];
+    let last = state[o + IK_PLANE.Y];
+    if (ly > MIN_NORMAL_Y) {
+      last -= (lx * (ax - state[o + IK_PLANE.X]) + lz * (az - state[o + IK_PLANE.Z])) / ly;
+    }
+    const dt = syncNumbers[SYNC_NUMBER.DT];
+    const k = dt > 0 ? 1 - Math.pow(2, -dt / modifier.modifier.floorHalfLife) : 0;
+    if (Math.abs(height - last) >= 1e-5) height = last + (height - last) * k;
+    const mx = lx + (nx - lx) * k;
+    const my = ly + (ny - ly) * k;
+    const mz = lz + (nz - lz) * k;
+    const length = Math.sqrt(mx * mx + my * my + mz * mz);
+    if (length > 1e-9 && (nx - mx) ** 2 + (ny - my) ** 2 + (nz - mz) ** 2 >= 1e-10) {
+      nx = mx / length;
+      ny = my / length;
+      nz = mz / length;
+    }
+  }
+  state[o + IK_PLANE.HAS] = 1;
+  state[o + IK_PLANE.X] = feetFloor[fo] = ax;
+  state[o + IK_PLANE.Y] = feetFloor[fo + 1] = height;
+  state[o + IK_PLANE.Z] = feetFloor[fo + 2] = az;
+  state[o + IK_PLANE.NX] = feetFloor[fo + 3] = nx;
+  state[o + IK_PLANE.NY] = feetFloor[fo + 4] = ny;
+  state[o + IK_PLANE.NZ] = feetFloor[fo + 5] = nz;
+  footHas[side] = 1;
+};
+
 /**
  * A `FOOT_IK` on the instance's pose (see the header).
  * @internal
  */
 export const applyFootIk = (
+  world: ECSWorld,
   data: AnimationData,
   instance: AnimGraphInstance,
   modifier: AnimModifierInstance,
@@ -461,7 +660,7 @@ export const applyFootIk = (
   const { pose } = data;
   const { parents } = data.rig;
   const source = instance.character?.numbers;
-  const hasFloor = !!source && source[CHARACTER_FACT_NUMBER.FLOOR_HIT] === 1;
+  const hasRay = !!source && source[CHARACTER_FACT_NUMBER.FLOOR_HIT] === 1;
   writeFootShares(instance, modifier);
   writeChainMesh(pose, parents, chain, mesh);
   writeVisualFrame(data);
@@ -470,16 +669,31 @@ export const applyFootIk = (
       visualFrame[4] * visualFrame[4] +
       visualFrame[5] * visualFrame[5]
   );
-  legDrop[LEG_DROP.DROP] = 0;
-  if (hasFloor) {
+  if (hasRay) {
     floor[0] = source[CHARACTER_FACT_NUMBER.FLOOR_X];
     floor[1] = source[CHARACTER_FACT_NUMBER.FLOOR_Y];
     floor[2] = source[CHARACTER_FACT_NUMBER.FLOOR_Z];
     floor[3] = source[CHARACTER_FACT_NUMBER.NORMAL_X];
     floor[4] = source[CHARACTER_FACT_NUMBER.NORMAL_Y];
     floor[5] = source[CHARACTER_FACT_NUMBER.NORMAL_Z];
-    writeFootIkTarget(modifier, mesh, floor, 0);
-    writeFootIkTarget(modifier, mesh, floor, 1);
+  }
+  // Each foot's floor: the ray's plane, or with casts its own
+  if (modifier.casts) {
+    const isCast = isCasting(world, instance);
+    if (isCast) castFeet(modifier, mesh, scale);
+    writeFootFloor(modifier, mesh, 0, isCast, hasRay);
+    writeFootFloor(modifier, mesh, 1, isCast, hasRay);
+  } else {
+    footHas[0] = footHas[1] = hasRay ? 1 : 0;
+    if (hasRay) for (let c = 0; c < 6; c++) feetFloor[c] = feetFloor[c + 6] = floor[c];
+  }
+  const hasFloor = footHas[0] === 1 || footHas[1] === 1;
+  legDrop[LEG_DROP.DROP] = 0;
+  if (hasFloor) {
+    for (let side = 0; side < 2; side++) {
+      if (footHas[side]) writeFootIkTarget(modifier, mesh, feetFloor, side * 6, side);
+      else writePoseFootTarget(modifier, mesh, side);
+    }
     // How far the pelvis must lower for the legs to reach their targets, rig units
     legDrop[LEG_DROP.CAP] = scale > 0 ? compiled.maxDrop / scale : 0;
     if (legDrop[LEG_DROP.CAP] > 0) {
@@ -522,10 +736,11 @@ export const applyFootIk = (
       targets[side * 3 + 2] = mesh[c + 2];
     }
   } else {
-    // Each foot turned toward the floor by its planted share × the weight
-    writeFloorTurn(floor);
+    // Each foot on a floor turned toward its normal by its planted share × the weight
     const weight = values[MODIFIER_VALUE.WEIGHT];
     for (let side = 0; side < 2; side++) {
+      if (!footHas[side]) continue;
+      writeFloorTurn(feetFloor, side * 6);
       const share = values[MODIFIER_VALUE.FOOT_SHARE + side * MODIFIER_VALUE.FOOT_SIDE];
       tiltFoot(modifier, mesh, side, (share > 1 ? 1 : share) * weight);
     }

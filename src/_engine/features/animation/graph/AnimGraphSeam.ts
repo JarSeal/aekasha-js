@@ -18,6 +18,7 @@ import type { CharacterObject } from '../../character/CharacterTypes';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
 import type { CharacterFactSource } from './CharacterFacts';
 import type { ClipMetadataRegistry, NamedClipSet, PlaybackCache, ResolvedSlot } from './ClipSets';
+import type { FootCast } from './FootCasts';
 import type { InertializationState } from './Inertialization';
 import type { CompiledAnimModifier } from './PoseModifierCompile';
 
@@ -318,7 +319,7 @@ export type AnimModifierInstance = {
    * stateless one. */
   readonly state: Float64Array | null;
   /** What it measured on the rig's rest pose at the attach (a `FOOT_IK`'s feet's and toes'
-   * heights), null for none. */
+   * heights, then its legs' lengths, rig units), null for none. */
   readonly rest: Float64Array | null;
   /** An IK modifier's solve array, its settings written at the attach (`PoseIK.ts`' `TWO_BONE`
    * for a `TWO_BONE_IK`, `IK_SOLVE` for a `CHAIN_IK`: its tip, iterations, tolerance, step), null
@@ -327,6 +328,9 @@ export type AnimModifierInstance = {
   /** A `CHAIN_IK`'s joint limit records in its path's order (`PoseIK.ts`' `JOINT_LIMIT_FLOATS` a
    * bone: the rig's `limits` over the humanoid defaults), null for another type. */
   readonly limits: Float64Array | null;
+  /** A `FOOT_IK`'s casts with `floor: 'CASTS'` (`FootCasts.ts`): the left foot's, then the right's;
+   * null for another type or floor. */
+  readonly casts: readonly FootCast[] | null;
 };
 
 /**
@@ -488,6 +492,9 @@ export type AnimGraphRuntime = {
   beginActionFrame: () => void;
   /** Tells the frame's queued action events, after its notifies. */
   emitActionEvents: () => void;
+  /** Ends the frame, after its last instance: sends the feet's casts the `FOOT_IK`s queued (one
+   * batch on `WORKER_THREAD`). */
+  endFrame: () => void;
 };
 
 let runtime: AnimGraphRuntime | null = null;

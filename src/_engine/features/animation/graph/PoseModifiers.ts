@@ -13,7 +13,8 @@
 //   clips' (their root motion's directions by their weights), up to its
 //   largest turn, × the moving clips' share, the spine bones turned back in even steps so the last
 //   keeps its rotation in the root's space: the chest keeps the facing.
-// - `FOOT_LOCK` and `FOOT_IK` (p385 L33, L34): `FootModifiers.ts`.
+// - `FOOT_LOCK` and `FOOT_IK` (p385 L33, L34): `FootModifiers.ts`; a `FOOT_IK`'s casts per foot
+//   (p402) `FootCasts.ts`, made here at the attach.
 // - `AIM_YAW` (p386 U13): the spine turned about the root's up toward the aim (its value less the
 //   drift's yaw, clamped, × its weight and its layer's applied weight) in even shares, so the
 //   last spine bone and what hangs from it turn by the whole angle; the hips aren't touched.
@@ -35,6 +36,7 @@ import {
 } from './AnimGraphSeam';
 import type { CompiledAnimGraph } from './AnimGraphCompile';
 import type { BoneRoleMap } from './AnimGraphTypes';
+import { createFootCast } from './FootCasts';
 import { applyFootIk, applyFootLock, createFootModifierState } from './FootModifiers';
 import { applyChainIk, applyTwoBoneIk, createIkModifierParts, type IkRigData } from './IkModifiers';
 import {
@@ -47,7 +49,7 @@ import {
   writeLegDrop,
   writeLocalRotation,
 } from './PoseMath';
-import { ANIM_MODIFIER_ROLES, type CompiledAnimModifier } from './PoseModifierCompile';
+import { ANIM_MODIFIER_ROLES, FOOT_FLOOR, type CompiledAnimModifier } from './PoseModifierCompile';
 
 /** Clips whose directions' weighted sum is shorter than this have no direction (an idle) */
 const MIN_SHARE = 1e-3;
@@ -142,6 +144,7 @@ const createIkModifier = (
     rest: null,
     solve: typeof parts === 'string' ? null : parts.solve,
     limits: typeof parts === 'string' ? null : parts.limits,
+    casts: null,
   };
 };
 
@@ -196,19 +199,43 @@ export const createPoseModifiers = (
       rest: null,
       solve: null,
       limits: null,
+      casts:
+        modifier.type === ANIM_MODIFIER.FOOT_IK && modifier.floor === FOOT_FLOOR.CASTS
+          ? [
+              createFootCast(modifier.castUp, modifier.castDown),
+              createFootCast(modifier.castUp, modifier.castDown),
+            ]
+          : null,
     };
   });
   if (problems.length) return problems.join('; ');
-  // A `FOOT_IK`'s feet's and toes' heights in the rest pose
+  // A `FOOT_IK`'s feet's and toes' heights in the rest pose, then its legs' lengths (its casts'
+  // reach down by default)
   const restMesh = new Float64Array(parents.length * MESH_FLOATS);
   for (let m = 0; m < modifiers.length; m++) {
     const { modifier, bones, chain } = modifiers[m];
     if (modifier.type !== ANIM_MODIFIER.FOOT_IK) continue;
     writeChainMesh(rig.restTRS, parents, chain, restMesh);
     const height = (bone: number) => (bone < 0 ? NaN : restMesh[bone * MESH_FLOATS + 5]);
+    const distance = (a: number, b: number) =>
+      Math.hypot(
+        restMesh[a * MESH_FLOATS + 4] - restMesh[b * MESH_FLOATS + 4],
+        restMesh[a * MESH_FLOATS + 5] - restMesh[b * MESH_FLOATS + 5],
+        restMesh[a * MESH_FLOATS + 6] - restMesh[b * MESH_FLOATS + 6]
+      );
+    const length = (side: number) =>
+      distance(bones[1 + side * 3], bones[2 + side * 3]) +
+      distance(bones[2 + side * 3], bones[3 + side * 3]);
     modifiers[m] = {
       ...modifiers[m],
-      rest: Float64Array.of(height(bones[3]), height(bones[6]), height(bones[7]), height(bones[8])),
+      rest: Float64Array.of(
+        height(bones[3]),
+        height(bones[6]),
+        height(bones[7]),
+        height(bones[8]),
+        length(0),
+        length(1)
+      ),
     };
   }
   const mesh = modifiers.length ? new Float64Array(parents.length * MESH_FLOATS) : null;
@@ -466,7 +493,7 @@ export const applyPoseModifiers = (
     } else if (type === ANIM_MODIFIER.FOOT_LOCK) {
       applyFootLock(data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.FOOT_IK) {
-      applyFootIk(data, instance, modifier, mesh);
+      applyFootIk(world, data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.AIM_YAW) {
       applyAimYaw(instance, modifier, pose, parents, mesh);
     } else if (type === ANIM_MODIFIER.TWO_BONE_IK) {

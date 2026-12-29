@@ -28,6 +28,10 @@ export const MODIFIER_LABELS = {
   blendTime: 'Blend time',
   maxDrop: 'Max drop',
   dropHalfLife: 'Drop half-life',
+  floor: 'Floor',
+  castUp: 'Cast up',
+  castDown: 'Cast down',
+  floorHalfLife: 'Floor half-life',
   yaw: 'Yaw',
   root: 'Root bone',
   mid: 'Middle bone',
@@ -55,11 +59,15 @@ const MODIFIER_HINTS: Record<AnimModifierType, string> = {
   STRIDE_WARP: 'The legs’ stride scaled where the speed match’s clamp leaves the rate',
   ORIENTATION_WARP: 'The hips turned toward the move, the chest keeping the facing',
   FOOT_LOCK: 'A planted foot held in the world through its clip’s contacts',
-  FOOT_IK: 'The feet on the floor the character’s ray sees, the pelvis lowered to reach it',
+  FOOT_IK:
+    'The feet on the floor the character’s ray or their own casts see, the pelvis lowered to reach it',
   AIM_YAW: 'The spine turned to the aim against the visual',
   TWO_BONE_IK: 'A limb of three bones bent so its end reaches a target',
   CHAIN_IK: 'A line of bones turned so its tip reaches a target, within the rig’s limits',
 };
+
+/** A `FOOT_IK` on the floor ray's plane: its casts' fields hidden */
+const isRayFloor = (obj: Record<string, unknown> | null) => obj?.floor !== 'CASTS';
 
 const getModifiers = (host: GraphDataHost) =>
   (host.getDoc()?.modifiers ?? []) as readonly AnimModifierDef[];
@@ -204,6 +212,46 @@ const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): FieldSpec[] 
           step: 0.01,
           unit: 's',
           default: 0.08,
+        },
+        {
+          key: 'floor',
+          label: MODIFIER_LABELS.floor,
+          hint: 'RAY: the plane the character’s floor ray sees; CASTS: each foot’s own rays',
+          kind: 'select',
+          default: 'RAY',
+          options: () => ['RAY', 'CASTS'].map((value) => ({ label: value, value })),
+        },
+        {
+          key: 'castUp',
+          label: MODIFIER_LABELS.castUp,
+          hint: 'How far over each point a foot’s ray starts: the highest step it finds',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 'm',
+          default: 0.5,
+          hidden: isRayFloor,
+        },
+        {
+          key: 'castDown',
+          label: MODIFIER_LABELS.castDown,
+          hint: 'How far under each point a foot’s ray reaches (left out: the leg’s length)',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 'm',
+          hidden: isRayFloor,
+        },
+        {
+          key: 'floorHalfLife',
+          label: MODIFIER_LABELS.floorHalfLife,
+          hint: 'How a foot’s floor eases to a new one (a step’s edge)',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 's',
+          default: 0.05,
+          hidden: isRayFloor,
         },
       ];
     case 'AIM_YAW':

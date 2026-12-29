@@ -13,7 +13,7 @@ import {
   getAnimGraphProblems,
 } from './AnimGraphCompile';
 import { ANIM_MODIFIER, ANIM_VALUE_KIND } from './AnimGraphSeam';
-import { IK_POLE, IK_SOLVER } from './PoseModifierCompile';
+import { FOOT_FLOOR, IK_POLE, IK_SOLVER } from './PoseModifierCompile';
 import type { AnimGraphDef, AnimLayerDef, AnimStateDef } from './AnimGraphTypes';
 
 /** A base layer of idle, a walk-run blend and a jump, and an upper-body layer */
@@ -772,6 +772,8 @@ describe('compileAnimGraph', () => {
         { type: 'FOOT_IK', weight: 'on', maxDrop: 0.1 },
         { type: 'AIM_YAW', layer: 'upper', yaw: 'left' },
         { type: 'AIM_YAW', yaw: 'left - forward', maxAngle: 60 },
+        { type: 'FOOT_IK', floor: 'CASTS' },
+        { type: 'FOOT_IK', floor: 'CASTS', castUp: 0.3, castDown: 1.2, floorHalfLife: 0.1 },
       ],
     });
     expect(graph.modifiers[0]).toMatchObject({
@@ -803,7 +805,19 @@ describe('compileAnimGraph', () => {
       weightSlot: graph.valueSlots.get('on'),
       maxDrop: 0.1,
       dropHalfLife: 0.08,
+      floor: FOOT_FLOOR.RAY,
+      castUp: 0,
+      castDown: 0,
+      floorHalfLife: 0,
     });
+    // p402: a FOOT_IK's casts, castDown -1 for the leg's length
+    expect(graph.modifiers[7]).toMatchObject({
+      floor: FOOT_FLOOR.CASTS,
+      castUp: 0.5,
+      castDown: -1,
+      floorHalfLife: 0.05,
+    });
+    expect(graph.modifiers[8]).toMatchObject({ castUp: 0.3, castDown: 1.2, floorHalfLife: 0.1 });
     expect(graph.modifiers[5]).toMatchObject({
       type: ANIM_MODIFIER.AIM_YAW,
       typeName: 'AIM_YAW',
@@ -834,6 +848,8 @@ describe('compileAnimGraph', () => {
           { type: 'FOOT_IK', maxDrop: -1, dropHalfLife: 0 },
           { type: 'AIM_YAW', yaw: 'mode', maxAngle: 200 },
           { type: 'AIM_YAW', yaw: 'phase + 1' },
+          { type: 'FOOT_IK', floor: 'CASTS', castUp: 0, castDown: -1, floorHalfLife: 0 },
+          { type: 'FOOT_IK', floor: 'PLANE' as 'RAY' },
         ],
       })
     ).toEqual([
@@ -853,6 +869,10 @@ describe('compileAnimGraph', () => {
       "- modifiers[7].yaw: 'mode' isn't a number",
       '- modifiers[7].maxAngle: an angle is 0-180°',
       "- modifiers[8].yaw: 'phase + 1' at 1: no Fact, Var or built-in 'phase'",
+      '- modifiers[9].castUp: a distance is over 0',
+      '- modifiers[9].castDown: a distance is over 0',
+      '- modifiers[9].floorHalfLife: a time is over 0',
+      "- modifiers[10].floor: unknown floor 'PLANE'",
     ]);
   });
 

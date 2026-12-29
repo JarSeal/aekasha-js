@@ -604,6 +604,37 @@ const FOOT_IK_SHAPE = {
     .describe(
       "The seconds the pelvis' drop takes to go half the way to where the legs need it (default 0.08)."
     ),
+  /** The floor under the feet: the floor ray's plane, or each foot's casts. */
+  floor: z
+    .enum(['RAY', 'CASTS'])
+    .optional()
+    .describe(
+      "The floor under the feet: 'RAY' the plane the character's floor ray sees (the default), 'CASTS' each foot's own rays (heel, ball, toe tip), the highest hit its support."
+    ),
+  /** How far over each point a foot's ray starts. */
+  castUp: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "With floor 'CASTS': how far over each point (metres in the world) its ray starts, the highest step a foot finds (default 0.5)."
+    ),
+  /** How far under each point a foot's ray reaches. */
+  castDown: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "With floor 'CASTS': how far under each point (metres in the world) its ray reaches (default the leg's length)."
+    ),
+  /** The seconds a foot's floor takes to go half the way to a new one. */
+  floorHalfLife: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "With floor 'CASTS': the seconds a foot's floor takes to go half the way to a new one, a step's edge or a frame's miss (default 0.05)."
+    ),
 } satisfies Record<keyof AnimFootIkDef, z.ZodType>;
 
 const AIM_YAW_SHAPE = {
@@ -779,7 +810,7 @@ const AnimModifierSchema = z
     z
       .strictObject(FOOT_IK_SHAPE)
       .describe(
-        "FOOT_IK: the feet on the floor the character's floor ray sees, at their height over the visual's ground in the pose and never under their rest height, the pelvis lowered as a leg needs, each planted foot turned to the floor's normal (roles HIPS, each side's UPPER_LEG, LOWER_LEG, FOOT, and TOES when mapped)."
+        "FOOT_IK: the feet on the floor the character's floor ray sees (or with floor 'CASTS' each foot's own rays), at their height over the visual's ground in the pose and never under their rest height, the pelvis lowered as a leg needs, each planted foot turned to the floor's normal (roles HIPS, each side's UPPER_LEG, LOWER_LEG, FOOT, and TOES when mapped)."
       ),
     z
       .strictObject(AIM_YAW_SHAPE)
