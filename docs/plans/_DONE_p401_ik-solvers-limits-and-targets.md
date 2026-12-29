@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-6 implemented
+Status: implemented (Phases 0-7)
 Category: Animation
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Blocks: p402_foot-placement-and-limb-clamp.md, p403_look-at-and-aim-ik.md, p404_hand-ik-grips-and-rifle-stance.md, p405_secondary-motion-springs-and-lean.md, p406_ragdoll.md, p408_root-motion-intents.md (soft: the debug draw hook)
@@ -189,9 +189,31 @@ Full-body IK (p400's Later). Feet, look-at, hands, springs and ragdolls are the 
 - `devTools/engineImports.test.ts`' reasons for `PoseIK.ts`, `PoseMath.ts` and `JointLimits.ts` name the bench; its `RigJointLimitDef` is `import type` from `aekasha/animation` (an entry).
 - `yarn hub:build` (169 pages), `yarn test`, `tsc` and the touched files' lint pass. For Phase 7: the root `CLAUDE.md`'s commands list `devTools/bench/ikBench.ts` (with `jointLimitsReport.ts`), and `features/animation/CLAUDE.md`'s pose modifiers' Measured gets the bench's figures and the FABRIK finding.
 
-### Phase 7: Versions, changelog, done
+### Phase 7: Versions, changelog, done — done
 - The engine and toolkit minors and the app's (p400 D14), `CHANGELOG.md`, `features/animation/CLAUDE.md` and its editor's `CLAUDE.md`, `readme.md` (IK in Features), `yarn checkVersions --against main`.
 - From Phase 2: the root `CLAUDE.md`'s commands list `devTools/animation/jointLimitsReport.ts` (and, from Phase 6, `devTools/bench/ikBench.ts`); `features/animation/CLAUDE.md` gets the rig's limits (the schema, the length rule, the defaults and the report's figures, the resolver), the toolkit's CLAUDE.md lines on the arm's rig JSON.
+
+**As built** (2026-12-29):
+- **Section 1, the docs:**
+  - The root `CLAUDE.md`: the commands list `jointLimitsReport.ts` and `ikBench.ts` after `findSyncMarkers.ts`. The Architecture map's animation line adds IK and the modifiers' draw, its editor line p401's parts. Bootstrap flow's `animation()` gets a p401 clause. The toolkit's `machines/roboticArm` line names its rig JSON, graph and clip set (the toolkit has no `CLAUDE.md` of its own: its lines are the root's).
+  - `features/animation/CLAUDE.md`:
+    - a **Joint limits** bullet in The animation graph (the schema, the key rule, the gather, the length rule, the defaults and the report's figures, the toolkit rigs, the resolver; not a new `##`, so no `aek:covers`);
+    - a **The solvers** sub-bullet under Pose modifiers (`PoseIK.ts`);
+    - the IK bullet's Measured: the bench's figures, Phase 0's comparison, the FABRIK finding (i080), CCD's dead ends;
+    - `AnimGraphRuntime.js` 47.1 kB in both What loads when;
+    - the rig schema's `limits`, and the IK's verification files.
+  - The editor's `CLAUDE.md` had its body from Phase 4; its first line names p401.
+  - `readme.md`:
+    - an IK paragraph in Animation, and the arm's IK graph in Models;
+    - IK's cost in the performance table;
+    - a `jointLimitsReport.ts` row (the benches aren't listed, so `ikBench.ts` isn't);
+    - the examples' count (eighteen, sixteen scenes) and the IK reach entry;
+    - the arm's graph, clip set and rig JSON among our CC0 assets.
+- **Section 2, versions and done:**
+  - Engine 6.52.1 → 6.53.0, toolkit 3.13.1 → 3.14.0, app 1.55.0 → 1.56.0: minors (p400 D14), codenames kept.
+  - `CHANGELOG.md`'s entry.
+  - The plan's `git mv` to `_DONE_`. The `Blocked by` lines that named only p401 dropped (p402, p403, p405, p406, p408), p401 taken out of p404's and p409's.
+  - p400: its `Blocks`, its child plans table, its status (`in progress`, p401 implemented), and D2's note on bones by name as built (one string, a role or a name; no `bones` map).
 
 ## Verification
 

@@ -1,7 +1,6 @@
 Status: draft | not-implemented
 Category: Animation, Characters, Physics
 Epic: p400_procedural-animation-ik-and-ragdoll.md
-Blocked by: p401_ik-solvers-limits-and-targets.md
 Blocks: p407_powered-ragdoll-and-hit-reactions.md
 Related: `src/_engine/features/physics/CLAUDE.md` (impulse and multibody joints, joints in JSON, interaction groups, the probe), `src/_engine/features/character/CLAUDE.md` (`setControlMode`, `TUMBLE`, `GET_UP`, the capsule), `src/_engine/features/animation/CLAUDE.md` (The tilt's `UPRIGHT`, the switches' `FROZEN` and `INERTIALIZE`, `SkinnedBounds.ts`), `docs/issues/i250_rapier-joint-on-disabled-bodies-panics.md`, p428_character-determinism-in-worker-targets.md (a simulated ragdoll in the worker targets), p421_kinematic-character-controller.md (a ragdoll on a KCC character), p990_follow-ups-from-done-plans.md (Animation: where Bounds that follow the pose came from)
 

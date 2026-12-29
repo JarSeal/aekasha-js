@@ -1,7 +1,6 @@
 Status: draft | not-implemented
 Category: Animation
 Epic: p400_procedural-animation-ik-and-ragdoll.md
-Blocked by: p401_ik-solvers-limits-and-targets.md
 Related: `src/_engine/features/animation/CLAUDE.md` (Pose modifiers, The tilt, Animation LOD's held frames), `src/toolkit/models/creatures/tentacle/`, p990_follow-ups-from-done-plans.md (Animation: where Leaning into turns came from)
 
 # Secondary Motion: Springs and the Lean — Plan

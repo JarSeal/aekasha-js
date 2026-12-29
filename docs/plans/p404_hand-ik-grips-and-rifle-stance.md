@@ -1,7 +1,7 @@
 Status: draft | not-implemented
 Category: Animation, Toolkit
 Epic: p400_procedural-animation-ik-and-ragdoll.md
-Blocked by: p401_ik-solvers-limits-and-targets.md, p403_look-at-and-aim-ik.md
+Blocked by: p403_look-at-and-aim-ik.md
 Related: `src/_engine/features/animation/CLAUDE.md` (Bone sockets; the toolkit graph's upper layers, stances and carries), `hub/pages/features/animation/guide.md` (Bones: sockets and attachments; Humanoid locomotion's A rifle of your own), the Armed character example (`src/app/examples/armedCharacter/`), `src/toolkit/animations/CREDITS.md`, `.claude/skills/blender-assets/SKILL.md` (the rifle prop)
 
 # Hand IK, Grips and the Rifle Stance — Plan

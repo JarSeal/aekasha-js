@@ -4,6 +4,71 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-29 — p401_ik-solvers-limits-and-targets (p401 Phases 0-7)
+
+The procedural animation epic's first plan (p400's child p401): inverse kinematics on the animation graph. There are three solvers of our own (two-bone with a pole, FABRIK and CCD), joint limits in the rig JSON with defaults for every humanoid bone, IK targets an app points at a place, an entity or a bone, and the first two IK pose modifiers, `TWO_BONE_IK` and `CHAIN_IK`. A debug draw shows what every modifier did. The robot arm reaches for blocks, grabs them and sets them down in the new Hub example `ikReach`. Everything the epic's later plans solve (feet, look-at, hands, springs, ragdolls) builds on this.
+
+### Engine 6.53.0 (Sunset)
+
+**Added**
+
+- **IK targets** (on `aekasha/animation`): a graph declares its targets (`AnimGraphDef.targets`, each `POINT` or `TRANSFORM`, `AnimTargetDef`), and `setAnimationTarget(entityId, name, target | null, world?)` sets one:
+  - a world place, `{ position, rotation? }` (written straight into the instance's slot, so a call every frame allocates nothing);
+  - an entity, `{ entity, offset? }` (an item attached to a bone is read at its socket in this frame's pose);
+  - a bone, a role or a rig socket of this instance or another one, `{ instance?, socket | role | bone, offset? }` (an instance reading another's bone is posed after it, so it reads this frame's pose).
+
+  `getAnimationTarget` gives where a target was set or last read. Types: `AnimationTarget`, `AnimationWorldTarget`, `AnimationEntityTarget`, `AnimationBoneTarget`, `AnimationTargetPoint`. A target left unset turns its modifiers off.
+- **`TWO_BONE_IK`** (`AnimTwoBoneIkDef`): a limb (`root`, `mid`, `end`) bent toward a target, with a `pole` (a direction in the visual's frame, or another target) for its knee or elbow, a `softReach` near full extension, and `matchRotation` turning the end to a `TRANSFORM` target. A twist bone between two of the three (the MPFB human's) keeps its rotation.
+- **`CHAIN_IK`** (`AnimChainIkDef`): a chain from `from` to `to` turned toward a target by `FABRIK` or `CCD`, within the rig's joint limits, its `tip` a point in the end bone's frame or a rig socket's name (`tip: 'grip'`), with `iterations`, `tolerance` and CCD's damping, `maxStep`.
+- Both take a `weight` (a value) and a `layer`. Under weight 1 each solved bone's rotation is blended from the clip's toward the solve's. Each bone field is a role when it's one of `BONE_ROLES`, else a bone's name, so a rig without roles (the robot arm, the tentacle) is solved too. The gather checks the bones by name against the import and a tip's socket against its rig.
+- **Joint limits** in the rig JSON, `limits` (`RigJointLimitDef`): by role or bone name, a swing cone (one half-angle or two), a twist range or a hinge (`'X' | 'Y' | 'Z'` with its range), in degrees against the bone's rest rotation; `{}` frees a joint. The twist axis is each bone's length, measured from its rest pose, so it holds for a rig whose bones lie along any axis. **`HUMANOID_JOINT_LIMITS`** are the defaults for every humanoid role: hinges for the knees and elbows, swing-twist joints for the rest, measured to move at most 1.6 % of the toolkit humanoids' clip keys more than 2°. The gather refuses a role the rig lacks, a bone two keys name and a bone its import lacks. `setAnimationGraphAsync` takes `limits` and `sockets`, by default the import's rig JSON's.
+- **`setPoseModifierDebugDraw(entityId, isDrawn, { modifier? })`** on `aekasha/debug` (`PoseModifierDebugDrawOptions`): draws what an instance's pose modifiers did, from a key in the app. Each of the seven types draws its own: the legs and the pelvis' drop, the hips' turn, the foot locks, the floor under each foot, the aim's turn, and the IK's chain, target, pole, joint limits (cones and arcs) and miss. Nothing of it is in a production build.
+- The debugger:
+  - The Animation section (the Character state and animated instance windows) has a Draw toggle under each modifier, the IK modifiers' weight, miss and iterations, and an "IK targets" folder with each target's source and place.
+  - The animation editor's Skeleton tab shows and edits a bone's joint limit (the default or the rig's, free, swing and twist, or a hinge) into the rig's draft, drawn at the bone. Its graph sandbox attaches with the rig's limits and sockets, and its Graph tab's "IK targets" folder puts each target on the stage as a point to drag. The Graph data tab edits a graph's targets (a rename goes through every modifier) and both IK modifiers' fields.
+- The docs: the Hub's Animation page (Reaching with IK, with where a target is, `TWO_BONE_IK`, `CHAIN_IK`, one chain per job and CCD's dead ends; Joint limits; the editor's IK targets and Joint limit folder; Debugging's Draw toggles and `setPoseModifierDebugDraw`; Performance's What IK costs; Key APIs), the Debug suite page, animation's `CLAUDE.md` (the solvers, the targets, the two modifiers, joint limits, the measurements) and its editor's.
+
+**Changed**
+
+- The animation graph's runtime chunk, `AnimGraphRuntime.js`, grew from 36.9 to 47.1 kB gzip (the solvers, the limits, the targets and the two modifiers). It loads with the first graph, so the first download is unchanged but for the new scene's data.
+
+### Toolkit 3.14.0 (Gibbous)
+
+**Added**
+
+- **The robot arm's IK graph**, `roboticArm.animGraph.json` with `roboticArm.clipSet.json` beside the model. Three CCD `CHAIN_IK`s by bone name point the claw straight down at a `grip` target: the turret turns the arm toward it, the arm brings the wrist over it, and the claw points at it. A `claw` layer closes the fingers on the Fact `isGripping`. Over the example's reach (0.45-1.1 m out, 0.06-0.5 m up) the worst miss is 0.85 mm, with the claw at most 0.52° off straight down.
+- **`roboticArm.rig.json`:** the arm's joint limits by bone name (the turret's and arm3's yaw and roll, the two pitches, the fingers, the wrist's pitch and roll as a swing-twist joint), each leaving its three clips alone, and a `grip` socket between the hooks.
+
+**Changed**
+
+- `mpfbHuman.rig.json`'s elbows have a hinge range of their own (`[-60, 110]`), since its rest pose bends them about 47°.
+- The arm's import description names its graph.
+
+### App 1.56.0 (Preschooler)
+
+**Added**
+
+- **The IK reach example** (`src/app/examples/ikReach/`, scene `exampleIkReach`, "Example: IK reach"): the robot arm on a floor with its reach band drawn and three blocks. A ring follows the pointer or the move keys within the band, and the arm's grip follows the ring. A click, a tap, Space or a pad's bottom button picks up the block under the ring (the claw goes down, closes, and the block goes onto the `grip` socket with `attachToBone`) or sets the held one down there. G toggles the IK debug draw in the debug env. It has a Hub image and a page in the Hub's Examples.
+
+### Project
+
+**Added**
+
+- `devTools/bench/ikBench.ts`: the IK modifiers' solves on the toolkit's rigs from their GLBs, in Node and in a headless Chromium. Its figures (desktop, Node / Chromium): a two-bone leg 0.35 / 0.48 µs a solve, the arm's three CCD chains 4.0 / 4.4 µs, the 12-bone tentacle by FABRIK 8.8 / 8.7 µs, and with 30° cones at each joint FABRIK 21 / 25 µs and CCD 22 / 25 µs.
+- `devTools/bench/ikSpike.ts` (and `ikSpike.bench.ts`): Phase 0's comparison with three's `CCDIKSolver` on the arm. Ours is 4-5× faster with a smaller miss at every iteration count, so three's is never used.
+- `devTools/animation/jointLimitsReport.ts`: how far each toolkit rig's joint limits move its clips' keys, per bone, for tuning the defaults and a rig's own.
+- `devTools/animation/roboticArmReach.test.ts`: the arm's graph solved over the example's reach (the miss, the claw's angle, the pinch axis).
+- `docs/issues/i080_fabrik-stalls-with-tight-cones.md`: on the tentacle with 30° cones FABRIK stops 16-19 cm short at p95 whatever the iterations, where CCD reaches every target. The Hub page recommends FABRIK for free or loosely limited chains.
+- The scene runner's `exampleIkReach` entry (`hover`, and `held` with the block in the claw).
+
+**Changed**
+
+- The gather: an IK modifier's roles count as required roles, a graph's bones by name are checked against its character's import, a tip's socket against the rig, and a scene whose graph has an IK modifier lists its imports' rigs. `animationShowcase` and `skinnedBounds` now list the arm's rig.
+- `devTools/engineImports.test.ts` allows the bench and the report to import `PoseIK.ts`, `PoseMath.ts` and `JointLimits.ts`.
+- The readme: IK in the Animation feature, the robotic arm's graph among the models, IK's cost in the performance table, the joint limits report among the commands, the IK reach example.
+- The root `CLAUDE.md`: the two tools, and IK in the animation feature's and the robot arm's lines.
+- `devTools/verify/baselines/`: `api.json` (the IK names on `aekasha/animation`, `setPoseModifierDebugDraw` on `aekasha/debug`), `bundle.json` (`AnimGraphRuntime.js` +10.2 kB gzip, `AnimGraphSeam.js` +0.2 kB, `exampleIkReach.js` 3.1 kB, the main chunk's app data 53.5 → 54.6 kB) and `docs.json` (100 % throughout).
+
 ## 2026-12-26 — p389_animation-showcase-and-handbook (p389 Phases 1-4)
 
 The animation epic's closing plan (p380's child p389): the verification scene finished, and the handbook. `animationShowcase` gains a front stage with three new rows: the toolkit graph's upper body over each gait, six bodies landing together from 1, 3 and 5.5 m, and a crowd of sixty on the animation LOD, each copy tinted by its rate. It also gets a new overview and Hub image, and runs that reach into the locomotion script's legs and count its events. The Hub's Techniques section has a new Animation group of five guides: rigging and animating a character in Blender, importing clips and retargeting a library, building a locomotion graph, adding a weapon stance to the upper body, and debugging animation. The Animation feature page links them and lists every export of `aekasha/animation`. The toolkit graph's aim offset is now a Var, so a rifle stance points where its own clips do. The animation epic (p380: p379, p381-p389) is done.
