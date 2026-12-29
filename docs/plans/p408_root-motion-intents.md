@@ -1,7 +1,6 @@
 Status: draft | not-implemented
 Category: Animation, Characters
 Epic: p400_procedural-animation-ik-and-ragdoll.md
-Blocked by: p401_ik-solvers-limits-and-targets.md (soft: the debug draw hook)
 Related: `src/_engine/features/animation/CLAUDE.md` (Root motion and the speed match, The phase match; `RootMotion.ts`), `src/_engine/features/character/CLAUDE.md` (the brain contract, `CharacterIntent`, step time), p426_sequencer-splines-and-cutscenes.md (a cutscene's walk to a mark), p424_ai-brains-and-navigation.md (an NPC's scripted steps), p510_headless-simulation-runtime.md (the curves without three), p420_npc-simulation-tiers.md (risk 2: root motion in the simulation)
 
 # Root Motion That Drives an Intent — Plan

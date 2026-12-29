@@ -2,9 +2,10 @@
 // down a chain of bones (each one's ancestors before it), a local rotation written back from a
 // rotation in the root's space, and a two-bone solve (Daniel Holden's analytic one) that bends a
 // limb to reach a point, its end keeping its rotation. Phase 4's foot lock and foot IK use the
-// same solve. A transform in the root's space is `MESH_FLOATS` doubles: a rotation (x, y, z, w),
-// a position and a uniform scale (each bone's x scale: a rig's scales are taken as uniform). The
-// legs' pelvis drop (`writeLegDrop`, `lowerBone`) is the leg modifiers' shared step.
+// same solve, and `PoseIK.ts`' two-bone solve with a pole its turns (p401). A transform in the
+// root's space is `MESH_FLOATS` doubles: a rotation (x, y, z, w), a position and a uniform scale
+// (each bone's x scale: a rig's scales are taken as uniform). The legs' pelvis drop
+// (`writeLegDrop`, `lowerBone`) is the leg modifiers' shared step.
 // Import-free; nothing allocates, and no double crosses a call (V8 boxes a double argument or
 // result of a call it doesn't inline): an angle goes in through the quaternion slot it becomes.
 
@@ -24,8 +25,11 @@ export const MESH = { QX: 0, QY: 1, QZ: 2, QW: 3, X: 4, Y: 5, Z: 6, SCALE: 7 } a
 
 /** A limb shorter than this (metres) or a target closer isn't solved */
 const EPSILON = 1e-6;
-/** How far a solved limb may straighten, of its length: a straight knee has no bend direction */
-const MAX_EXTENSION = 0.9999;
+/**
+ * How far a solved limb may straighten, of its length: a straight knee has no bend direction.
+ * @internal
+ */
+export const MAX_EXTENSION = 0.9999;
 
 /**
  * Writes `a × b` (quaternions at their offsets) into `out` at `o`; `out` may be `a` or `b`.
@@ -178,7 +182,7 @@ export const writeLocalRotation = (
 };
 
 /** The solve's rotations: the knee's bend at the hip and at the knee, the swing to the target,
- * their product, the limb's whole change below the knee and a result */
+ * their product (the upper's whole turn), the limb's whole change below the knee and a result */
 const R0 = 0;
 const R1 = 4;
 const R2 = 8;
@@ -195,6 +199,20 @@ const BA_BC_1 = ANGLES + 3;
 const AC_AT_0 = ANGLES + 4;
 const ik = new Float64Array(ANGLES + 5);
 
+/**
+ * The two-bone solve's turns (`writeTwoBoneTurns`), in the root's space: the upper's whole turn
+ * and the lower's bend (about the same axis), each a quaternion at its offset. A caller may change
+ * the upper's turn before `writeTwoBoneRotations` (the pole's twist, `PoseIK.ts`).
+ * @internal
+ */
+export const twoBoneTurns = ik;
+
+/**
+ * `twoBoneTurns`' offsets: the upper's turn and the lower's bend.
+ * @internal
+ */
+export const TWO_BONE_TURN = { UPPER: R, LOWER: R1 } as const;
+
 /** The cosines at `ik[ANGLES..]` turned into their angles, each clamped to the cosine's range
  * first */
 const writeAngles = () => {
@@ -205,17 +223,14 @@ const writeAngles = () => {
 };
 
 /**
- * Bends a limb (`upper`, `lower` below it, `end` below that, their transforms in `mesh` current)
- * so its end reaches the point at `target[to..to + 2]` in the root's space, or as near as the limb's
- * length lets it: the upper bone swung and bent at its joint, the lower bent at its own, about the
- * plane the limb bends in (a straight limb's: toward the root's +z, a humanoid's knees forward),
- * and the end given the rotation in the root's space it had. Writes the three local rotations into
- * the pose; `mesh` is left as it was (stale for the limb).
+ * The turns that bend a limb (`upper`, `lower` below it, `end` below that, their transforms in
+ * `mesh` current) so its end reaches the point at `target[to..to + 2]` in the root's space, or as
+ * near as the limb's length lets it, into `twoBoneTurns`: the upper swung and bent at its joint,
+ * the lower bent at its own, about the plane the limb bends in (a straight limb's: toward the
+ * root's +z). False when there's nothing to solve (a bone or the target's distance about 0).
  * @internal
  */
-export const solveTwoBone = (
-  pose: Float32Array,
-  parents: Int16Array,
+export const writeTwoBoneTurns = (
   mesh: Float64Array,
   upper: number,
   lower: number,
@@ -245,7 +260,7 @@ export const solveTwoBone = (
   const lcb = Math.sqrt(bcx * bcx + bcy * bcy + bcz * bcz);
   const lac = Math.sqrt(acx * acx + acy * acy + acz * acz);
   const latFree = Math.sqrt(atx * atx + aty * aty + atz * atz);
-  if (lab < EPSILON || lcb < EPSILON || lac < EPSILON || latFree < EPSILON) return;
+  if (lab < EPSILON || lcb < EPSILON || lac < EPSILON || latFree < EPSILON) return false;
   const reach = (lab + lcb) * MAX_EXTENSION;
   const lat = latFree > reach ? reach : latFree;
 
@@ -299,18 +314,59 @@ export const solveTwoBone = (
     ik[R2 + 3] = ik[AC_AT_0];
     writeAxisAngle(ik, R2);
   }
-
-  // The upper: bent, then swung (R × its rotation)
+  // The upper's whole turn: bent, then swung
   multiplyQuat(ik, R2, ik, R0, ik, R);
+  return true;
+};
+
+/**
+ * Writes a limb's three local rotations into the pose from `twoBoneTurns`: the upper turned, the
+ * lower bent at its joint in its own frame (its parent carries the upper's change), and the end
+ * given the rotation in the root's space at `endRotation[eo..eo + 3]` (its own in `mesh` keeps
+ * it). `mesh` is left as it was (stale for the limb).
+ * @internal
+ */
+export const writeTwoBoneRotations = (
+  pose: Float32Array,
+  parents: Int16Array,
+  mesh: Float64Array,
+  upper: number,
+  lower: number,
+  end: number,
+  endRotation: Float64Array,
+  eo: number
+) => {
   multiplyQuat(ik, R, mesh, upper * MESH_FLOATS, ik, Q);
   writeLocalRotation(pose, upper, parents, mesh, ik, Q);
-  // The lower: bent at its joint in its own frame; its parent carries the upper's change
   multiplyQuat(ik, R1, mesh, lower * MESH_FLOATS, ik, Q);
   writeLocalRotation(pose, lower, parents, mesh, ik, Q);
-  // The end: its parent turned by R × R1, its rotation in the root's space kept
+  // The end: its parent turned by R × R1
   multiplyQuat(ik, R, ik, R1, ik, D);
-  multiplyInverseQuat(ik, D, mesh, end * MESH_FLOATS, ik, Q);
+  multiplyInverseQuat(ik, D, endRotation, eo, ik, Q);
   writeLocalRotation(pose, end, parents, mesh, ik, Q);
+};
+
+/**
+ * Bends a limb (`upper`, `lower` below it, `end` below that, their transforms in `mesh` current)
+ * so its end reaches the point at `target[to..to + 2]` in the root's space, or as near as the limb's
+ * length lets it: the upper bone swung and bent at its joint, the lower bent at its own, about the
+ * plane the limb bends in (a straight limb's: toward the root's +z, a humanoid's knees forward),
+ * and the end given the rotation in the root's space it had. Writes the three local rotations into
+ * the pose; `mesh` is left as it was (stale for the limb).
+ * @internal
+ */
+export const solveTwoBone = (
+  pose: Float32Array,
+  parents: Int16Array,
+  mesh: Float64Array,
+  upper: number,
+  lower: number,
+  end: number,
+  target: Float64Array,
+  to: number
+) => {
+  if (!writeTwoBoneTurns(mesh, upper, lower, end, target, to)) return;
+  writeTwoBoneRotations(pose, parents, mesh, upper, lower, end, mesh, end * MESH_FLOATS);
 };
 
 // p385 L12, L33, L34: the legs' pelvis drop, shared by `STRIDE_WARP`, `FOOT_LOCK` and `FOOT_IK`

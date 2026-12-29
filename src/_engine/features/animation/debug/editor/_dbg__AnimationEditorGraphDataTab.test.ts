@@ -61,6 +61,7 @@ import {
   FACT_LABELS,
   GRAPH_LABELS,
   SYNC_GROUP_LABELS,
+  TARGET_LABELS,
   VAR_LABELS,
 } from './_dbg__GraphDataValueItems';
 
@@ -90,7 +91,18 @@ const GRAPH = {
     { type: 'FOOT_LOCK' },
     { type: 'FOOT_IK' },
     { type: 'AIM_YAW', yaw: 'speed' },
+    {
+      type: 'TWO_BONE_IK',
+      root: 'LEFT_UPPER_ARM',
+      mid: 'LEFT_LOWER_ARM',
+      end: 'LEFT_HAND',
+      target: 'grip',
+      pole: { direction: [0, 0, -1] },
+      matchRotation: true,
+    },
+    { type: 'CHAIN_IK', from: 'arm1', to: 'wrist', solver: 'CCD', target: 'reach', tip: 'grip' },
   ],
+  targets: { grip: { type: 'TRANSFORM' }, reach: { type: 'POINT' } },
   layers: [
     {
       name: 'base',
@@ -274,8 +286,8 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     { facts: 'stance', vars: 'n', states: 'move', points: '0', modifiers: '2' },
     { facts: 'fire', states: 'go', starts: '0', stops: '0', modifiers: '3' },
     { states: 'halt', modifiers: '4', syncGroups: 'feet', masks: 'upper' },
-    { states: 'crouch' },
-    { layers: 'hit', states: 'none' },
+    { states: 'crouch', modifiers: '5', targets: 'grip' },
+    { layers: 'hit', states: 'none', modifiers: '6' },
   ];
   for (const selected of selections) {
     tab.selected = { ...selected };
@@ -297,6 +309,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     MATCH_LABELS,
     MODIFIER_LABELS,
     DIRECTION_LABELS,
+    TARGET_LABELS,
   ].flatMap((labelsOf) => Object.values(labelsOf));
   expect(expected.filter((label) => !labels.has(label))).toEqual([]);
 });

@@ -26,7 +26,7 @@ src/toolkit/
     decals/                 the decal material, decals on blocks; generators/: nine decal generators
     textures/               MacroNoise, RippleAtlas: the shared textures' bakes
   models/<category>/<id>/   the model next to its *.importedAsset.json (and a character's
-                            *.rig.json); CREDITS.md
+                            *.rig.json, the robot arm's graph); CREDITS.md
   animations/<id>/          a clip library: its GLB and *.importedAsset.json; CREDITS.md
   animations/humanoidLocomotion/
                             the locomotion graph, its clip sets and its stances'
@@ -283,6 +283,12 @@ The animated models, each with its import JSON (CC0, the sources in `models/CRED
 - **Tests of the other kinds of rig:** `machines/roboticArm` (rigid skinning),
   `creatures/tentacle` (soft skinning and a morph target), `creatures/horse` (a quadruped) and
   `props/treasureChest` (node animation, no skin), each with clips of its own.
+- **The robot arm's reach:** beside it, `roboticArm.animGraph.json`, a graph that points its claw
+  straight down at two [IK targets](hub:features/animation#reaching-with-ik) your code sets (three
+  CCD `CHAIN_IK`s by bone name over its idle) and closes it on a Fact, `isGripping`; its clip set
+  `roboticArm.clipSet.json`; and its `roboticArm.rig.json`, the joints'
+  [limits](hub:features/animation#joint-limits) and the `grip` socket between its hooks, where an
+  item goes with `attachToBone`. The [IK reach example](hub:examples/ik-reach) walks through it.
 
 ### Animations
 
@@ -496,6 +502,8 @@ in place of `../TriplanarProjection`.
   eight ruin sites whose 398 pieces are drawn in 28 [merge groups](hub:features/mesh-merging);
   `thirdPersonGymScene`: moving platforms and the follow camera.
 
+- The [IK reach example](hub:examples/ik-reach): the robot arm's graph, its IK targets and its
+  grip socket, picking up blocks.
 - The app's `animationShowcase` scene: every animated model, the clip player, the animation
   graph and the locomotion graph on the mannequins, with every stance over every gait, landings
   from heights and a crowd on the animation LOD (see [Animation](hub:features/animation)). Open it with

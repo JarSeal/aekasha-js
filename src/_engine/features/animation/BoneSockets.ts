@@ -63,22 +63,50 @@ const composeOffset = (out: THREE.Matrix4, { position, rotation, scale }: BoneSo
   return out.compose(partPosition, partRotation, partScale);
 };
 
+/** The socket's offset × the call's into `composed`; false for neither */
+const composeOffsets = (
+  socketOffset: BoneSocketOffset | undefined,
+  offset: BoneSocketOffset | undefined
+) => {
+  if (!socketOffset && !offset) return false;
+  composed.identity();
+  if (socketOffset) composed.multiply(composeOffset(part, socketOffset));
+  if (offset) composed.multiply(composeOffset(part, offset));
+  return true;
+};
+
 /** The socket's offset × the call's, as 16 floats; null for neither */
 const getOffsetArray = (
   socketOffset: BoneSocketOffset | undefined,
   offset: BoneSocketOffset | undefined
+) => (composeOffsets(socketOffset, offset) ? Float32Array.from(composed.elements) : null);
+
+// p401 Phase 3
+/**
+ * The socket's offset × the call's written into `out` at `at` (16 floats, column-major), as an
+ * attachment's: false (`out` untouched) for neither. Allocates nothing.
+ * @internal
+ */
+export const writeSocketOffset = (
+  socketOffset: BoneSocketOffset | undefined,
+  offset: BoneSocketOffset | undefined,
+  out: Float64Array,
+  at: number
 ) => {
-  if (!socketOffset && !offset) return null;
-  composed.identity();
-  if (socketOffset) composed.multiply(composeOffset(part, socketOffset));
-  if (offset) composed.multiply(composeOffset(part, offset));
-  return Float32Array.from(composed.elements);
+  if (!composeOffsets(socketOffset, offset)) return false;
+  const e = composed.elements;
+  for (let i = 0; i < 16; i++) out[at + i] = e[i];
+  return true;
 };
 
-/** The bone `opts` names on the instance, with its socket's offset, or why there's none */
-const resolveBone = (
+/**
+ * The bone a socket, role or bone (exactly one) names on an instance, with its socket's offset,
+ * or why there's none: `attachToBone`'s and an IK target's lookup.
+ * @internal
+ */
+export const resolveSocketBone = (
   data: AnimationData,
-  { socket, role, bone }: AttachToBoneOptions
+  { socket, role, bone }: Pick<AttachToBoneOptions, 'socket' | 'role' | 'bone'>
 ): { bone: number; name: string; socketOffset?: RigSocketDef } | string => {
   const given = (socket !== undefined ? 1 : 0) + (role !== undefined ? 1 : 0);
   if (given + (bone !== undefined ? 1 : 0) !== 1) return 'give one of socket, role or bone';
@@ -197,7 +225,7 @@ export const attachToBone = (entityId: number, opts: AttachToBoneOptions) => {
   if (entityId === opts.instance) return why("it's the instance itself");
   const instance = world.getComponent(opts.instance, ComponentType.ANIMATION);
   if (!instance) return why(`entity ${opts.instance} isn't an animated instance (no ANIMATION)`);
-  const target = resolveBone(instance, opts);
+  const target = resolveSocketBone(instance, opts);
   if (typeof target === 'string') return why(target);
   const socket: BoneSocketData = {
     instanceId: opts.instance,

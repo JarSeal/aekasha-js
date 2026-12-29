@@ -519,6 +519,37 @@ export type RigSocketDef = BoneSocketOffset & {
   bone?: string;
 };
 
+// p401 Phase 2, p400 D4
+/**
+ * A joint's limit in a rig (its `*.rig.json`'s `limits`, by role or bone name): how far its bone
+ * may turn from its rest local rotation, in degrees, in the bone's own frame. The IK solvers read
+ * it for each bone they turn, and later look-at and the ragdoll's joints. A swing-twist joint
+ * (`swing`, `twist`) splits the turn into a swing of the bone's length away from its rest
+ * direction and a twist about it; a hinge (`hinge`) turns about one axis of its frame alone, within
+ * `twist`. An empty limit is a free joint (over a default).
+ * @remarks The bone's length is measured from the rest pose: the direction to its next role's bone
+ * (a humanoid's chain: the lower leg's to the foot), the line from its parent continued for a role
+ * ending a chain (the head, the toes, a finger's tip), else the direction to its child, to the mean
+ * of its children, the line from its parent, else its +y. A hinge's angle is a right-hand turn
+ * about its axis: on Blender-made rigs (each bone along its +y) a knee and an elbow bend about +X,
+ * positive.
+ */
+export type RigJointLimitDef = {
+  /**
+   * The largest swing: one half-angle (a cone), or two, about the bone's x and about its z (an
+   * ellipse; the x made square to the bone's length, the z square to both). 0 to 180, 180 any.
+   * Default any; not with `hinge`.
+   */
+  swing?: number | readonly [number, number];
+  /**
+   * The twist's range about the bone's length, or with `hinge` the hinge's range: [min, max],
+   * each -180 to 180. Default any.
+   */
+  twist?: readonly [number, number];
+  /** A hinge: the axis of the bone's own frame it turns about, within `twist`, and no other. */
+  hinge?: 'X' | 'Y' | 'Z';
+};
+
 /**
  * An entity attached to an instance's bone (`attachToBone`): the `BONE_SOCKET` component. Its
  * Object3D and `TRANSFORM` are written each frame after the animation, at the bone × `offset`.

@@ -504,6 +504,11 @@ body, a state over an AI), in debug builds only; the ECS, Physics API and Spatia
 their name and count overlays with it. The Text page's
 [Debug text](hub:features/text#debug-text) has the details.
 
+[`setPoseModifierDebugDraw`](api:setPoseModifierDebugDraw) draws an animated instance's pose
+modifiers (its IK chains, targets and joint limits, its foot locks) from your code, a debug key's
+handler for one: what the Animation section's Draw toggles draw (see the Animation page's
+[Debugging](hub:features/animation#debugging)).
+
 ## Undo and redo
 
 Changes made in the debugger can be undone, from the buttons at the top of the screen or with
@@ -1260,6 +1265,9 @@ it all for a bug report.
   and world marks show a channel's events (see [Events](hub:features/events#debugging)).
 - [`setHubImageDefaults`](api:setHubImageDefaults): a scene's Hub image size and background in
   the snapshot window.
+- [`setPoseModifierDebugDraw`](api:setPoseModifierDebugDraw) with
+  [`PoseModifierDebugDrawOptions`](api:PoseModifierDebugDrawOptions): an animated instance's pose
+  modifiers drawn in the scene.
 - [`loadDebugModuleAsync`](api:loadDebugModuleAsync): a debug module that also loads in prod
   test mode.
 - [`registerIcon`](api:registerIcon) and [`getSvgIcon`](api:getSvgIcon).

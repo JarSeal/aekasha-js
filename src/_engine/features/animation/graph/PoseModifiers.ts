@@ -17,9 +17,11 @@
 // - `AIM_YAW` (p386 U13): the spine turned about the root's up toward the aim (its value less the
 //   drift's yaw, clamped, × its weight and its layer's applied weight) in even shares, so the
 //   last spine bone and what hangs from it turn by the whole angle; the hips aren't touched.
+// - `TWO_BONE_IK` and `CHAIN_IK` (p401 D2): `IkModifiers.ts`, their bones by role or by name.
 // The direction a `STRIDE_WARP` scales along is the clips' turned by the `ORIENTATION_WARP`s before
 // it, so the two go in either order. Nothing allocates, and no double crosses a call (each
 // modifier's weight and results go through its `values`).
+import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import type { AnimationData, AnimationRig } from '../AnimationTypes';
 import { ANIM_YAW } from './AnimGraphCompile';
 import {
@@ -34,6 +36,7 @@ import {
 import type { CompiledAnimGraph } from './AnimGraphCompile';
 import type { BoneRoleMap } from './AnimGraphTypes';
 import { applyFootIk, applyFootLock, createFootModifierState } from './FootModifiers';
+import { applyChainIk, applyTwoBoneIk, createIkModifierParts, type IkRigData } from './IkModifiers';
 import {
   LEG_DROP,
   legDrop,
@@ -44,7 +47,7 @@ import {
   writeLegDrop,
   writeLocalRotation,
 } from './PoseMath';
-import { ANIM_MODIFIER_ROLES } from './PoseModifierCompile';
+import { ANIM_MODIFIER_ROLES, type CompiledAnimModifier } from './PoseModifierCompile';
 
 /** Clips whose directions' weighted sum is shorter than this have no direction (an idle) */
 const MIN_SHARE = 1e-3;
@@ -118,19 +121,49 @@ const getOrderProblem = (typeName: string, parents: Int16Array, bones: Int16Arra
   return null;
 };
 
+/** An IK modifier on the rig (`IkModifiers.ts`' parts), its problem told to `problems` */
+const createIkModifier = (
+  modifier: CompiledAnimModifier,
+  where: string,
+  rig: AnimationRig,
+  roles: BoneRoleMap | undefined,
+  ikData: IkRigData,
+  problems: string[]
+): AnimModifierInstance => {
+  const parts = createIkModifierParts(rig, roles, modifier, ikData);
+  if (typeof parts === 'string') problems.push(`${where} ${parts}`);
+  const bones = typeof parts === 'string' ? new Int16Array(0) : parts.bones;
+  return {
+    modifier,
+    bones,
+    chain: listChain(rig.parents, bones),
+    values: new Float64Array(MODIFIER_VALUE_COUNT),
+    state: null,
+    rest: null,
+    solve: typeof parts === 'string' ? null : parts.solve,
+    limits: typeof parts === 'string' ? null : parts.limits,
+  };
+};
+
 /**
- * A graph's pose modifiers on an instance's rig, by its role map, and the scratch they share; or
- * why not (a role the role map or the rig lacks, bones out of order).
+ * A graph's pose modifiers on an instance's rig, by its role map (an IK modifier's bones by role
+ * or name, a chain's limits and tip socket from `ikData`), and the scratch they share; or why not
+ * (a role the role map or the rig lacks, a bone the rig lacks, bones out of order).
  * @internal
  */
 export const createPoseModifiers = (
   graph: CompiledAnimGraph,
   rig: AnimationRig,
-  roles: BoneRoleMap | undefined
+  roles: BoneRoleMap | undefined,
+  ikData: IkRigData = {}
 ): { modifiers: AnimModifierInstance[]; mesh: Float64Array | null } | string => {
   const problems: string[] = [];
   const { names, parents } = rig;
   const modifiers = graph.modifiers.map((modifier, m): AnimModifierInstance => {
+    if (modifier.type === ANIM_MODIFIER.TWO_BONE_IK || modifier.type === ANIM_MODIFIER.CHAIN_IK) {
+      const where = `modifiers[${m}] (${modifier.typeName})`;
+      return createIkModifier(modifier, where, rig, roles, ikData, problems);
+    }
     const { required, optional } = ANIM_MODIFIER_ROLES[modifier.typeName];
     const lacking: string[] = [];
     const find = (role: string, isRequired: boolean) => {
@@ -161,6 +194,8 @@ export const createPoseModifiers = (
       values: new Float64Array(MODIFIER_VALUE_COUNT),
       state: createFootModifierState(modifier.type),
       rest: null,
+      solve: null,
+      limits: null,
     };
   });
   if (problems.length) return problems.join('; ');
@@ -402,7 +437,11 @@ export const resetPoseModifiers = (instance: AnimGraphInstance) => {
  * dropped), into `values` what each did.
  * @internal
  */
-export const applyPoseModifiers = (data: AnimationData, instance: AnimGraphInstance) => {
+export const applyPoseModifiers = (
+  world: ECSWorld,
+  data: AnimationData,
+  instance: AnimGraphInstance
+) => {
   const mesh = instance.modifierMesh;
   if (!mesh) return;
   const { pose } = data;
@@ -430,6 +469,10 @@ export const applyPoseModifiers = (data: AnimationData, instance: AnimGraphInsta
       applyFootIk(data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.AIM_YAW) {
       applyAimYaw(instance, modifier, pose, parents, mesh);
+    } else if (type === ANIM_MODIFIER.TWO_BONE_IK) {
+      applyTwoBoneIk(world, data, instance, modifier, mesh);
+    } else if (type === ANIM_MODIFIER.CHAIN_IK) {
+      applyChainIk(world, data, instance, modifier, mesh);
     }
   }
 };

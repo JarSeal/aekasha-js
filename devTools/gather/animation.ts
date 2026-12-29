@@ -10,8 +10,9 @@
  * The scene pass writes the graphs and clip sets a scene lists (its characters' appended by
  * `sceneCharacters.ts`) as their ids each once, appends the sets' imports to `importedAssets`, and
  * writes `rigs`: the ids of the rig of each import the scene then lists, when its graphs' masks or
- * pose modifiers or its sets' notifies name a role, else those of the rigs with sockets. The definitions are the data's tables by id,
- * once each however many scenes list them (`selectAnimationTables`, p385 Phase 5).
+ * pose modifiers or its sets' notifies name a role, or a graph has an IK modifier (p401: the rig's
+ * limits and sockets), else those of the rigs with sockets. The definitions are the data's tables
+ * by id, once each however many scenes list them (`selectAnimationTables`, p385 Phase 5).
  */
 import {
   type CharacterFields,
@@ -68,18 +69,50 @@ export const getAnimGraphMaskRoles = (graph: SceneAnimGraphDef) => [
   ),
 ];
 
-/** The roles a graph's pose modifiers read (p385 L12): the ones they need, and the ones they use
- * when the rig has them */
+type AnimModifier = NonNullable<SceneAnimGraphDef['modifiers']>[number];
+
+/** An IK modifier's bones as it names them (p401: each a role, or else a bone name); none for
+ * another type */
+const getIkBones = (modifier: AnimModifier) =>
+  modifier.type === 'TWO_BONE_IK'
+    ? [modifier.root, modifier.mid, modifier.end]
+    : modifier.type === 'CHAIN_IK'
+      ? [modifier.from, modifier.to]
+      : [];
+
+/** Whether a graph has an IK modifier (p401): its scene then lists its imports' rigs, whose
+ * limits and sockets the IK reads */
+const hasIkModifier = (graph: SceneAnimGraphDef) =>
+  (graph.modifiers ?? []).some(({ type }) => type === 'TWO_BONE_IK' || type === 'CHAIN_IK');
+
+/** The roles a graph's pose modifiers read (p385 L12): the ones they need (an IK modifier's
+ * bones that are roles too), and the ones they use when the rig has them */
 export const getAnimGraphModifierRoles = (graph: SceneAnimGraphDef) => {
   const required = new Set<string>();
   const optional = new Set<string>();
-  for (const { type } of graph.modifiers ?? []) {
-    const roles = ANIM_MODIFIER_ROLES[type];
+  for (const modifier of graph.modifiers ?? []) {
+    const roles = ANIM_MODIFIER_ROLES[modifier.type];
     if (!roles) continue;
     for (const role of roles.required) required.add(role);
     for (const role of roles.optional) optional.add(role);
+    for (const bone of getIkBones(modifier)) if (ROLES.has(bone)) required.add(bone);
   }
   return { required: [...required], optional: [...optional] };
+};
+
+/**
+ * What a graph's IK modifiers name on the rig beyond roles (p401): the bones they name by name,
+ * and the sockets their tips name.
+ * @internal
+ */
+export const getAnimGraphModifierBones = (graph: SceneAnimGraphDef) => {
+  const bones = new Set<string>();
+  const sockets = new Set<string>();
+  for (const modifier of graph.modifiers ?? []) {
+    for (const bone of getIkBones(modifier)) if (!ROLES.has(bone)) bones.add(bone);
+    if (modifier.type === 'CHAIN_IK' && typeof modifier.tip === 'string') sockets.add(modifier.tip);
+  }
+  return { bones: [...bones], sockets: [...sockets] };
 };
 
 /** Every role a graph names: its Bone masks' and its pose modifiers' */
@@ -92,8 +125,9 @@ export const getAnimGraphRoles = (graph: SceneAnimGraphDef) => {
  * What's wrong with a character's `animation` (p384 G19): a graph or clip set no JSON has, a
  * visual that isn't an imported asset (its group is the animated instance), a clip slot of the
  * graph none of its sets fills, a role a pose modifier needs that its visual's import's rig lacks,
- * or no rig at all then (errors: the attach refuses the graph); a Bone mask role the rig lacks, or
- * no rig (warnings: the mask leaves the bone out).
+ * or no rig at all then, a bone an IK modifier names that the import's manifest lacks, or a tip's
+ * socket the rig lacks (p401) (errors: the attach refuses the graph); a Bone mask role the rig
+ * lacks, or no rig (warnings: the mask leaves the bone out).
  * @internal
  */
 export const getCharacterAnimationProblems = (
@@ -152,7 +186,39 @@ export const getCharacterAnimationProblems = (
       );
     }
   }
+  if (importId !== undefined) errors.push(...getIkBoneProblems(reg, graph, importId, where));
   return { errors, warnings };
+};
+
+/** A character's graph's IK modifiers against its visual's import (p401): a bone by name its
+ * manifest lacks (checked only with the run's manifest), a tip's socket its rig lacks */
+const getIkBoneProblems = (
+  reg: Pick<Registries, 'importedAssets' | 'rigs' | 'rigsByImport'>,
+  graph: SceneAnimGraphDef,
+  importId: string,
+  where: string
+) => {
+  const errors: string[] = [];
+  const { bones, sockets } = getAnimGraphModifierBones(graph);
+  const manifest = reg.importedAssets[importId]?.__animation;
+  if (manifest) {
+    const names = new Set(manifest.nodes.map((node) => node.name));
+    const missing = bones.filter((bone) => !names.has(bone));
+    if (missing.length) {
+      errors.push(
+        `${where}animation: "${importId}" has no bone ${missing.map((bone) => `"${bone}"`).join(', ')}, which the graph's IK modifiers name`
+      );
+    }
+  }
+  const rigId = reg.rigsByImport[importId];
+  const rigSockets = rigId ? reg.rigs[rigId].sockets ?? {} : {};
+  const lacking = sockets.filter((socket) => !(socket in rigSockets));
+  if (lacking.length) {
+    errors.push(
+      `${where}animation: ${rigId ? `the rig "${rigId}"` : `"${importId}" has no *.rig.json, so it`} has no socket ${lacking.map((socket) => `"${socket}"`).join(', ')}, which a CHAIN_IK's tip names`
+    );
+  }
+  return errors;
 };
 
 /** Pass 1: the rigs, clip sets and graphs (after the imports: they name them; before the
@@ -302,8 +368,9 @@ export const getProductionAnimationTables = (
 /**
  * The scene pass (after the characters, before the imports): the ids of the graphs and clip sets
  * the scene lists, each once (an unknown id fails the gather), the sets' imports appended to
- * `importedAssets`, and, when one of its graphs names a Bone mask role or has a pose modifier or
- * one of its sets' notifies a bone by role, `rigs`: the ids of the rig of each import the scene
+ * `importedAssets`, and, when one of its graphs names a Bone mask role or has a pose modifier (an
+ * IK one's rig gives its limits and tip sockets) or one of its sets' notifies a bone by role,
+ * `rigs`: the ids of the rig of each import the scene
  * then lists; otherwise only the rigs with sockets (p386 U11: `attachToBone`'s `socket` reads
  * them), since the data is in the first download, and a graph without a role reads none (a code
  * graph's role masks in a scene without one take their `roles` from the code).
@@ -311,8 +378,8 @@ export const getProductionAnimationTables = (
 export const resolveSceneAnimation = (run: SceneRun) => {
   const graphs = resolveGraphs(run);
   const sets = resolveClipSets(run);
-  const needsRoles =
-    graphs.some((graph) => getAnimGraphRoles(graph).length) ||
+  const needsRigs =
+    graphs.some((graph) => getAnimGraphRoles(graph).length || hasIkModifier(graph)) ||
     sets.some((set) => getClipSetNotifyRoles(set).length);
-  resolveRigs(run, !needsRoles);
+  resolveRigs(run, !needsRigs);
 };

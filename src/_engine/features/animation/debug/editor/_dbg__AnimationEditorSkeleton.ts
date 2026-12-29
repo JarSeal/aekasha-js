@@ -1,10 +1,12 @@
-// p383 Phases 3 and 5
+// p383 Phases 3 and 5; p401 Phase 4 (the selected bone's joint limit)
 /**
  * The skeleton on the animation editor's stage: the model's bones, axis ticks and sockets as the
  * scenes' skeleton overlay draws them (`_dbg__SkeletonLines.ts`), the joint under the pointer named,
  * and the selected bone marked with its children's segments. A click on a joint selects it, a click
  * beside every joint none; a drag is the camera's. A Bone mask's weights can colour it
- * (`_dbg__MaskLines.ts`), in the place of its own lines.
+ * (`_dbg__MaskLines.ts`), in the place of its own lines. The selected bone's joint limit (the rig's
+ * as edited over the humanoid defaults) is drawn at it in its rest frame
+ * (`_dbg__JointLimitLines.ts`), its length's share of the bone's.
  *
  * The lines are in the stage's overlay group, which turns with the model, and are made on the first
  * show and kept, as the stage is; without the lines feature there are none. The preview's world has
@@ -15,9 +17,17 @@ import { CMP } from '../../../../ui/core/CMP';
 import type { CMPHandle } from '../../../../ui/core/CMPTypes';
 import { createLines, isLinesInstalledFor } from '../../../lines/Lines';
 import type { LineObject } from '../../../lines/LineObject';
-import type { AnimationData, RigSocketDef } from '../../AnimationTypes';
+import type { AnimationData, RigJointLimitDef, RigSocketDef } from '../../AnimationTypes';
 import { resolveRigSockets } from '../../BoneSockets';
 import type { BoneRoleMap } from '../../graph/AnimGraphTypes';
+import { createRigJointLimits, writeBoneLengthAxis } from '../../graph/JointLimits';
+import { JOINT_LIMIT_FLOATS } from '../../graph/PoseIK';
+import {
+  JOINT_FRAME_FLOATS,
+  writeJointFrame,
+  writeJointLimitShape,
+} from '../_dbg__JointLimitLines';
+import { MODIFIER_DEBUG_COLORS } from '../_dbg__ModifierDebugDraw';
 import {
   createSkeletonLines,
   type SkeletonLines,
@@ -54,6 +64,10 @@ export const DEFAULT_SKELETON: Readonly<SkeletonSettings> = {
 
 const SELECTED_COLOR = 0xffffff;
 const SELECTED_WIDTH = 3;
+const LIMIT_WIDTH = 2;
+/** A limit's size against its bone's length, and at least this (the rig's units) */
+const LIMIT_SHARE = 0.8;
+const MIN_LIMIT = 0.03;
 /** Under 1, so the lines are drawn after the ground, which is transparent */
 const OPACITY = 0.95;
 /** A press that moved farther than this, in pixels, was a drag */
@@ -66,7 +80,11 @@ const segmentEnd = new THREE.Vector3();
 export type SkeletonModel = {
   data: AnimationData;
   /** Its import's rig JSON, when the project has one */
-  rig?: { roles?: BoneRoleMap; sockets?: Readonly<Record<string, RigSocketDef>> };
+  rig?: {
+    roles?: BoneRoleMap;
+    sockets?: Readonly<Record<string, RigSocketDef>>;
+    limits?: Readonly<Record<string, Readonly<RigJointLimitDef>>>;
+  };
   /** Nothing else shows it (a clip library): its skeleton is drawn whatever the settings say */
   isSkeletonOnly: boolean;
 };
@@ -181,6 +199,14 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
   let selectedLine: LineObject | null = null;
   let maskLines: MaskLines | null = null;
   let maskWeights: ArrayLike<number> | null = null;
+  let limitLine: LineObject | null = null;
+  /** The model's joint limit records (the rig's over the defaults) and the selected bone's length
+   * in its own frame */
+  let limits: Float64Array | null = null;
+  const lengthAxis: [number, number, number] = [0, 1, 0];
+  /** The bone `lengthAxis` is of, -1 for none */
+  let axisBone = -1;
+  const limitFrame = new Float64Array(JOINT_FRAME_FLOATS);
   /** The model's bones in the lines' group, and in the camera's view */
   const toGroup = new THREE.Matrix4();
   const view: BoneView = { toClip: new THREE.Matrix4(), width: 1, height: 1 };
@@ -223,6 +249,61 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
       attach,
     });
     maskLines = createMaskLines(opts.group, settings.isOnTop, OPACITY);
+    limitLine = createLines({
+      name: 'animationEditorSkeleton_limit',
+      width: LIMIT_WIDTH,
+      color: MODIFIER_DEBUG_COLORS.limit,
+      opacity: OPACITY,
+      depthTest: false,
+      renderOrder: 1000,
+      persistent: true,
+      attach,
+    });
+  };
+
+  /** The selected bone's limit at it: its share of the bone's length (its longest child's, else
+   * half its own), in the group's units */
+  const writeLimit = (line: LineObject, data: AnimationData) => {
+    const writer = line.beginWrite();
+    const bone = selected?.index ?? -1;
+    // A free joint (kind 0) has nothing to draw
+    if (bone >= 0 && limits?.[bone * JOINT_LIMIT_FLOATS] && isDrawn() && !maskWeights) {
+      // The bone's length in its own frame, for a hinge's arc: once per bone picked
+      if (axisBone !== bone) {
+        writeBoneLengthAxis(data.rig, model?.rig?.roles, bone, lengthAxis);
+        axisBone = bone;
+      }
+      const { restTRS, parents } = data.rig;
+      let length = 0;
+      for (const child of selected!.children) {
+        const o = child.index * 10;
+        length = Math.max(length, Math.hypot(restTRS[o], restTRS[o + 1], restTRS[o + 2]));
+      }
+      if (!length)
+        length =
+          0.5 * Math.hypot(restTRS[bone * 10], restTRS[bone * 10 + 1], restTRS[bone * 10 + 2]);
+      // The rig's units in the group's: the bone's x column through the group's linear part
+      const w = data.worldMatrices;
+      const e = toGroup.elements;
+      const [x, y, z] = [w[bone * 16], w[bone * 16 + 1], w[bone * 16 + 2]];
+      const scale = Math.hypot(
+        e[0] * x + e[4] * y + e[8] * z,
+        e[1] * x + e[5] * y + e[9] * z,
+        e[2] * x + e[6] * y + e[10] * z
+      );
+      writeJointFrame(limitFrame, toGroup.elements, data.worldMatrices, parents, restTRS, bone);
+      writeJointLimitShape(
+        writer,
+        limits,
+        bone * JOINT_LIMIT_FLOATS,
+        limitFrame,
+        lengthAxis,
+        0,
+        Math.max(MIN_LIMIT, length) * LIMIT_SHARE * scale
+      );
+    }
+    line.endWrite();
+    line.setVisible(line.segmentCount > 0);
   };
 
   const writeSelected = (line: LineObject, worldMatrices: Float32Array) => {
@@ -254,6 +335,7 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
     lines!.endWrite();
     maskLines!.write(data, maskWeights, toGroup);
     writeSelected(selectedLine!, data.worldMatrices);
+    writeLimit(limitLine!, data);
   };
 
   return {
@@ -264,8 +346,11 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
       sockets = next ? resolveRigSockets(next.data, next.rig ?? {}) : [];
       bones = next ? getEditorBones(next.data.rig, next.rig?.roles, sockets) : [];
       selected = null;
+      limits = next ? createRigJointLimits(next.data.rig, next.rig?.roles, next.rig?.limits) : null;
+      axisBone = -1;
       lines?.setVisible(Boolean(next));
       selectedLine?.setVisible(false);
+      limitLine?.setVisible(false);
       maskWeights = null;
       maskLines?.hide();
     },

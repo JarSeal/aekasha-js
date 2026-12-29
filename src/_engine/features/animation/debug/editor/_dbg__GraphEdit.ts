@@ -392,15 +392,46 @@ export const MODIFIER_TYPES = [
   'FOOT_LOCK',
   'FOOT_IK',
   'AIM_YAW',
+  'TWO_BONE_IK',
+  'CHAIN_IK',
 ] as const satisfies readonly AnimModifierType[];
 
-/** A pose modifier of a type, its required fields the character's Facts' names */
+/** A pose modifier of a type, its required fields the character's Facts' names (an IK one's
+ * bones a humanoid's roles, its target `target`) */
 export const createModifier = (type: AnimModifierType): AnimModifierDef => {
   if (type === 'ORIENTATION_WARP') {
     return { type, direction: { left: 'velocityLeft', forward: 'velocityForward' } };
   }
   if (type === 'AIM_YAW') return { type, yaw: 'aimYaw' };
+  if (type === 'TWO_BONE_IK') {
+    return {
+      type,
+      root: 'LEFT_UPPER_ARM',
+      mid: 'LEFT_LOWER_ARM',
+      end: 'LEFT_HAND',
+      target: 'target',
+    };
+  }
+  if (type === 'CHAIN_IK') {
+    return { type, from: 'SPINE_1', to: 'HEAD', solver: 'FABRIK', target: 'target' };
+  }
   return { type };
+};
+
+// p401
+/** The graph with a target renamed, and the IK modifiers naming it (their target, a pole's) */
+export const renameTarget = (doc: GraphDoc, from: string, to: string): GraphDoc => {
+  const next = copy(doc);
+  next.targets = renameKey(next.targets ?? {}, from, to);
+  next.modifiers = next.modifiers?.map((modifier) => {
+    if (modifier.type !== 'TWO_BONE_IK' && modifier.type !== 'CHAIN_IK') return modifier;
+    const renamed = { ...modifier, target: modifier.target === from ? to : modifier.target };
+    if (renamed.type === 'TWO_BONE_IK' && renamed.pole && 'target' in renamed.pole) {
+      if (renamed.pole.target === from) renamed.pole = { target: to };
+    }
+    return renamed;
+  });
+  return next;
 };
 
 /** A motion's kinds: a clip slot, a 1D or 2D blend space, a Phrase */

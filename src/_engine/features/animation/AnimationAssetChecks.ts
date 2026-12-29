@@ -1,8 +1,8 @@
 // p384 Phase 4 (G18), moved out of the gather by p387 Phase 2 (section 1)
 /**
  * What the gather refuses in a rig, a clip set or a graph beyond its schema, as `path: problem`
- * lines: a rig's import, its roles' and sockets' bones in the import's skeleton and its sockets'
- * roles (`getRigErrors`); a clip set's imports, its clips in their imports and each marker's,
+ * lines: a rig's import, its roles', sockets' and limits' bones in the import's skeleton, its
+ * sockets' and limits' roles, and a bone two limits name (`getRigErrors`); a clip set's imports, its clips in their imports and each marker's,
  * notify's and contact's time within its clip (`getClipSetErrors`); a graph's compile problems
  * (`getAnimGraphErrors`). An import's skeleton and clips are its animation manifest's
  * (`__animation`, the development data's, from the asset pipeline's run): without one, only what
@@ -13,6 +13,7 @@
 import type { AnimationManifest } from '../../schemas/AnimationManifestSchema';
 import type { AnimGraphAsset, ClipSetAsset, RigAsset } from './AnimationSchema';
 import { compileAnimGraph } from './graph/AnimGraphCompile';
+import { BONE_ROLES, type BoneRole } from './graph/AnimGraphTypes';
 
 /**
  * The imports the checks look up, by id: an import's animation manifest, when the pipeline's run
@@ -115,14 +116,38 @@ export const getClipSetErrors = (
   return errors;
 };
 
+/** The bone roles, for a limit's key that names one */
+const ROLES = new Set<string>(BONE_ROLES);
+
+// p401 Phase 2
+/** A rig's joint limits' problems that need no manifest: a role the rig lacks, and a bone two
+ * keys name (a role's and its bone's, or two roles on one bone) */
+const getLimitKeyErrors = (rig: Pick<RigAsset, 'roles' | 'limits'>) => {
+  const errors: string[] = [];
+  const keyOfBone = new Map<string, string>();
+  for (const key of Object.keys(rig.limits ?? {})) {
+    const bone = ROLES.has(key) ? rig.roles[key as BoneRole] : key;
+    if (bone === undefined) {
+      errors.push(`limits.${key}: the rig has no role ${key}`);
+      continue;
+    }
+    const other = keyOfBone.get(bone);
+    if (other !== undefined) {
+      errors.push(`limits.${key}: the bone "${bone}" has a limit already (limits.${other})`);
+    } else keyOfBone.set(bone, key);
+  }
+  return errors;
+};
+
 /**
- * What's wrong with a rig: an import no JSON has, a socket's role the rig lacks, or, with the
- * import's manifest, a role's or socket's bone that isn't one of its nodes.
+ * What's wrong with a rig: an import no JSON has, a socket's or a limit's role the rig lacks, a
+ * bone two limits name, or, with the import's manifest, a role's, socket's or limit's bone that
+ * isn't one of its nodes. A limit's key is a role when it's one of `BONE_ROLES`, else a bone name.
  * @internal
  */
 export const getRigErrors = (
   imports: AnimationCheckImports,
-  rig: Pick<RigAsset, 'importedAsset' | 'roles' | 'sockets'>
+  rig: Pick<RigAsset, 'importedAsset' | 'roles' | 'sockets' | 'limits'>
 ) => {
   if (!imports.importedAssets[rig.importedAsset]) {
     return [`importedAsset: no *.importedAsset.json has the id "${rig.importedAsset}"`];
@@ -131,6 +156,7 @@ export const getRigErrors = (
   const errors = Object.entries(rig.sockets ?? {})
     .filter(([, socket]) => socket.bone === undefined && !(socket.role! in rig.roles))
     .map(([name, socket]) => `sockets.${name}.role: the rig has no role ${socket.role}`);
+  errors.push(...getLimitKeyErrors(rig));
   const manifest = getAnimationManifest(imports, rig.importedAsset);
   if (!manifest) return errors;
   const names = new Set(manifest.nodes.map((node) => node.name));
@@ -141,6 +167,9 @@ export const getRigErrors = (
   for (const [name, { bone }] of Object.entries(rig.sockets ?? {})) {
     if (bone !== undefined && !names.has(bone))
       errors.push(`sockets.${name}.bone: ${missing(bone)}`);
+  }
+  for (const key of Object.keys(rig.limits ?? {})) {
+    if (!ROLES.has(key) && !names.has(key)) errors.push(`limits.${key}: ${missing(key)}`);
   }
   return errors;
 };

@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { JsonSchemaRefSchema, SourcePathSchema } from '../../schemas/_SaveDataSchema';
-import type { RigSocketDef } from './AnimationTypes';
+import type { RigJointLimitDef, RigSocketDef } from './AnimationTypes';
 import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import {
   BONE_ROLES,
   type AnimFactDef,
   type AnimAimYawDef,
+  type AnimChainIkDef,
   type AnimFootIkDef,
   type AnimFootLockDef,
   type AnimGraphDef,
@@ -20,7 +21,9 @@ import {
   type AnimDriftDef,
   type AnimStateDef,
   type AnimStrideWarpDef,
+  type AnimTargetDef,
   type AnimTransitionDef,
+  type AnimTwoBoneIkDef,
   type BoneMaskEntry,
   type ClipSetDef,
 } from './graph/AnimGraphTypes';
@@ -627,6 +630,134 @@ const AIM_YAW_SHAPE = {
     .describe("The largest turn from the visual's facing, degrees, 0-180 (default 90)."),
 } satisfies Record<keyof AnimAimYawDef, z.ZodType>;
 
+// p401 D2
+/** An IK modifier's bone: a role or a bone name */
+const ikBone = (description: string) =>
+  name(`${description}: a role (LEFT_UPPER_LEG, …) or else a bone's name in the import.`);
+
+/** An IK modifier's target */
+const ikTarget = name("The target it reaches: one of the graph's targets.");
+
+/** An IK modifier's layer */
+const ikLayer = name(
+  "The layer whose applied weight it's scaled by (default the base): a hands layer's, so it eases with it."
+).optional();
+
+/** A point or a direction, [x, y, z] */
+const vector3 = (description: string) =>
+  z.tuple([z.number(), z.number(), z.number()]).describe(description);
+
+const TWO_BONE_IK_SHAPE = {
+  type: z.literal('TWO_BONE_IK'),
+  /** How much of it applies. */
+  weight: modifierWeight,
+  /** The layer whose applied weight it's scaled by. */
+  layer: ikLayer,
+  /** The limb's top bone. */
+  root: ikBone("The limb's top bone (an upper leg, an upper arm)"),
+  /** Its middle bone. */
+  mid: ikBone('Its middle bone (a lower leg, a forearm), below root'),
+  /** Its end. */
+  end: ikBone('Its end (a foot, a hand), below mid'),
+  /** The target the end reaches. */
+  target: ikTarget,
+  /** The side the middle joint points to. */
+  pole: z
+    .union([
+      z.strictObject({
+        /** A direction in the visual's frame. */
+        direction: vector3("A direction in the visual's frame (+z forward, +y up, +x left)."),
+      }),
+      z.strictObject({
+        /** A target's name: its position. */
+        target: name("A target's name (one of the graph's targets): its position."),
+      }),
+    ])
+    .optional()
+    .describe(
+      'The side the middle joint (a knee, an elbow) points to: { direction } or { target } (default: where it points now).'
+    ),
+  /** Whether the end takes the target's rotation. */
+  matchRotation: z
+    .boolean()
+    .optional()
+    .describe(
+      "Whether the end takes the target's rotation (a TRANSFORM target's; default false: it keeps its own)."
+    ),
+  /** The share of the limb's length its reach eases over. */
+  softReach: z
+    .number()
+    .min(0)
+    .lt(1)
+    .optional()
+    .describe(
+      "The share of the limb's length over which the reach eases toward full extension, 0 to under 1 (default 0: exact)."
+    ),
+} satisfies Record<keyof AnimTwoBoneIkDef, z.ZodType>;
+
+const CHAIN_IK_SHAPE = {
+  type: z.literal('CHAIN_IK'),
+  /** How much of it applies. */
+  weight: modifierWeight,
+  /** The layer whose applied weight it's scaled by. */
+  layer: ikLayer,
+  /** The chain's top bone. */
+  from: ikBone("The chain's top bone (it turns; its parent doesn't)"),
+  /** The chain's end. */
+  to: ikBone("The chain's end, from or below it"),
+  /** FABRIK or CCD. */
+  solver: z
+    .enum(['FABRIK', 'CCD'])
+    .describe('FABRIK for free chains (a tentacle, a tail), CCD for hinged ones (a robot arm).'),
+  /** The target the tip reaches. */
+  target: ikTarget,
+  /** The tip: a point in the end's frame, or a socket's name. */
+  tip: z
+    .union([
+      vector3("A point in the end bone's own frame."),
+      name("A socket of the rig (its *.rig.json's sockets) on the end bone."),
+    ])
+    .optional()
+    .describe(
+      "The tip that reaches the target: a point in the end bone's frame, [x, y, z], or the name of a rig socket on it (default the end's origin)."
+    ),
+  /** The most iterations a frame. */
+  iterations: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe('The most iterations a frame, 1-100 (default 10).'),
+  /** Done this near the target. */
+  tolerance: z
+    .number()
+    .nonnegative()
+    .optional()
+    .describe('Done when the tip is this near the target, metres (default 0.001).'),
+  /** The largest turn a joint takes in one step, degrees. */
+  maxStep: z
+    .number()
+    .min(0)
+    .max(180)
+    .optional()
+    .describe(
+      "The largest turn a joint takes in one step, degrees (default 0: any): CCD's damping."
+    ),
+} satisfies Record<keyof AnimChainIkDef, z.ZodType>;
+
+/** An IK target a graph declares (`AnimTargetDef`) */
+const AnimTargetSchema = z
+  .strictObject({
+    /** A point, or a point and a rotation. */
+    type: z
+      .enum(['POINT', 'TRANSFORM'])
+      .describe(
+        'POINT: a position; TRANSFORM: a position and a rotation (matchRotation reads it).'
+      ),
+  } satisfies Record<keyof AnimTargetDef, z.ZodType>)
+  .describe('An IK target: the game sets it on an instance (setAnimationTarget).');
+
 /** A pose modifier (`AnimModifierDef`) */
 const AnimModifierSchema = z
   .discriminatedUnion('type', [
@@ -654,6 +785,16 @@ const AnimModifierSchema = z
       .strictObject(AIM_YAW_SHAPE)
       .describe(
         "AIM_YAW: the chest turned about the vertical toward the aim (its yaw less the drift, up to maxAngle, × its layer's applied weight), the spine taking it in even shares, the hips and legs not at all (roles SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
+      ),
+    z
+      .strictObject(TWO_BONE_IK_SHAPE)
+      .describe(
+        "TWO_BONE_IK: a limb of three bones (root, mid, end: roles or bone names) bent analytically so its end reaches a target, its middle joint toward the pole, its end matching the target's rotation or keeping its own."
+      ),
+    z
+      .strictObject(CHAIN_IK_SHAPE)
+      .describe(
+        "CHAIN_IK: a line of bones (from down to to: roles or bone names) turned by FABRIK or CCD so its tip reaches a target, each joint within the rig's limits."
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");
@@ -694,7 +835,14 @@ const GRAPH_SHAPE = {
   modifiers: z
     .array(AnimModifierSchema)
     .optional()
-    .describe("The pose modifiers, in the order they run on the layers' pose (bones by role)."),
+    .describe(
+      "The pose modifiers, in the order they run on the layers' pose (bones by role; the IK modifiers' by role or bone name)."
+    ),
+  /** The IK targets by name. */
+  targets: z
+    .record(z.string().min(1), AnimTargetSchema)
+    .optional()
+    .describe('The IK targets by name, which the game sets and the IK modifiers reach for.'),
   /** The drift's settings. */
   drift: z
     .strictObject({
@@ -987,10 +1135,52 @@ const RigSocketSchema = z
     "A named socket: its bone by role or name, and where on it (an item's place on the rig)."
   );
 
+/** A swing's half-angle, degrees */
+const swingAngle = z.number().min(0).max(180);
+
+/** A twist's or a hinge's end, degrees */
+const turnAngle = z.number().min(-180).max(180);
+
+// p401 Phase 2, p400 D4
+/** A joint's limit: a swing-twist joint, a hinge or (empty) a free one; degrees in the bone's rest
+ * frame. */
+const RigJointLimitSchema = z
+  .strictObject({
+    /** The largest swing: one half-angle, or about the bone's x and about its z. */
+    swing: z
+      .union([swingAngle, z.tuple([swingAngle, swingAngle])])
+      .optional()
+      .describe(
+        "The largest swing of the bone's length from its rest direction, degrees 0-180: one half-angle (a cone), or [about the bone's x, about its z] (an ellipse). Default any; not with hinge."
+      ),
+    /** The twist's or the hinge's range, [min, max]. */
+    twist: z
+      .tuple([turnAngle, turnAngle])
+      .refine(([min, max]) => min <= max, { message: 'The range is [min, max]: min ≤ max.' })
+      .optional()
+      .describe(
+        "The twist's range about the bone's length, or with hinge the hinge's: [min, max], degrees -180 to 180. Default any."
+      ),
+    /** A hinge's axis in the bone's own frame. */
+    hinge: z
+      .enum(['X', 'Y', 'Z'])
+      .optional()
+      .describe(
+        "A hinge: the axis of the bone's own frame it turns about (a right-hand turn), within twist, and no other."
+      ),
+  } satisfies Record<keyof RigJointLimitDef, z.ZodType>)
+  .refine((limit) => limit.hinge === undefined || limit.swing === undefined, {
+    message: 'A hinge turns about its axis alone: give swing or hinge, not both.',
+  })
+  .describe(
+    "A joint's limit from the bone's rest local rotation, degrees in its own frame: swing and twist, or a hinge within twist; empty, a free joint (over a default)."
+  );
+
 /**
  * The rig asset (`*.rig.json`): an imported asset's bone name per humanoid role, so a graph's
- * Bone masks by role work on its skeleton, and its named sockets, where items attach
- * (`attachToBone`'s `socket`). One per import; an instance of it takes its roles and sockets.
+ * Bone masks by role work on its skeleton, its named sockets, where items attach
+ * (`attachToBone`'s `socket`), and its joints' limits, which the IK solvers read. One per import;
+ * an instance of it takes its roles, sockets and limits.
  */
 export const RigAssetSchema = z
   .strictObject({
@@ -1013,11 +1203,18 @@ export const RigAssetSchema = z
       .record(z.string().min(1), RigSocketSchema)
       .optional()
       .describe("Its named sockets, where items attach (attachToBone's socket): weaponR, …"),
+    /** Its joints' limits by role (a `BONE_ROLES` name) or bone name, over the humanoid defaults. */
+    limits: z
+      .record(z.string().min(1), RigJointLimitSchema)
+      .optional()
+      .describe(
+        "Its joints' limits, which the IK solvers read: by role (LEFT_LOWER_LEG, …) or bone name, a role first. A role's default limit applies unless it's named here."
+      ),
     /** Set by the gatherer: the file it came from. */
     __sourcePath: SourcePathSchema.optional(),
   })
   .describe(
-    "A rig: an imported asset's bone name per humanoid role, for Bone masks by role, and its named sockets."
+    "A rig: an imported asset's bone name per humanoid role, for Bone masks by role, its named sockets and its joints' limits."
   );
 
 /** A rig asset JSON ({@link RigAssetSchema}). */

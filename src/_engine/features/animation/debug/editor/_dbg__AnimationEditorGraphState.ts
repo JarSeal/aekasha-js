@@ -1,7 +1,8 @@
-// p383 Phase 5 (sections 3 and 4)
+// p383 Phase 5 (sections 3 and 4); p401 Phase 4 (the IK targets, the Draw toggles)
 /**
  * The animation editor's Graph tab, the graph's state: the Facts the game sets
- * (`_dbg__AnimationEditorFactItems.ts`), the graph's Bone masks on the skeleton
+ * (`_dbg__AnimationEditorFactItems.ts`), its IK targets held on the stage
+ * (`_dbg__AnimationEditorTargetItems.ts`), the graph's Bone masks on the skeleton
  * (`_dbg__AnimationEditorMaskItems.ts`) and one of its AnimStates on a blend pad or alone
  * (`_dbg__AnimationEditorSoloItems.ts`), then the Animation section itself on the sandbox's
  * instance, without its playback controls (the transport and the Skeleton tab have them), its last
@@ -26,10 +27,15 @@ import {
   ANIMATION_SECTION_ID,
   type AnimationSectionOptions,
   buildAnimationSection,
+  type ModifierDrawControls,
 } from '../_dbg__AnimationSection';
 import { type AnimationEditorFactsCtx, getFactsFolder } from './_dbg__AnimationEditorFactItems';
 import { type AnimationEditorMaskCtx, getMaskFolder } from './_dbg__AnimationEditorMaskItems';
 import { toggleEditorGraphTable } from './_dbg__AnimationEditorTableWindow';
+import {
+  type AnimationEditorTargetsCtx,
+  getTargetsFolder,
+} from './_dbg__AnimationEditorTargetItems';
 import {
   type AnimationEditorSoloCtx,
   getSoloFolder,
@@ -43,13 +49,17 @@ export type SandboxInstance = { world: ECSWorld; entityId: number; data: Animati
 
 export type AnimationEditorGraphStateCtx = {
   /** The model's graph, running or not */
-  getGraphDef: () => Pick<AnimGraphDef, 'facts' | 'layers' | 'masks'> | null;
+  getGraphDef: () => Pick<AnimGraphDef, 'facts' | 'layers' | 'masks' | 'targets'> | null;
   /** Null while no graph runs */
   getInstance: () => SandboxInstance | null;
   createRecorder: AnimationSectionOptions['createRecorder'];
   facts: AnimationEditorFactsCtx;
   masks: AnimationEditorMaskCtx;
   solo: AnimationEditorSoloCtx;
+  /** The IK targets held on the stage */
+  targets: AnimationEditorTargetsCtx;
+  /** Where the section's Draw toggles draw: the stage */
+  modifierDraw: ModifierDrawControls;
 };
 
 const FOCUSABLE = 'button, input, select, textarea, [tabindex]';
@@ -126,6 +136,7 @@ export const createGraphStatePanel = (
           isPlaybackHidden: true,
           createRecorder: ctx.createRecorder,
           openTable: toggleEditorGraphTable,
+          modifierDraw: ctx.modifierDraw,
         }
       );
       section.update?.();
@@ -137,6 +148,8 @@ export const createGraphStatePanel = (
       items: section?.items ?? [getNoteItem('No graph runs.')],
     };
     const items: PropertyGridItem[] = [getFactsFolder(ctx.facts, shownDef)];
+    const targets = getTargetsFolder(ctx.targets, shownDef);
+    if (targets) items.push(targets);
     const masks = getMaskFolder(ctx.masks, shownDef);
     if (masks) items.push(masks);
     if (solo) items.push(solo.folder);

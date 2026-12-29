@@ -902,7 +902,8 @@ graph that uses none of them costs nothing for them. The graph's `drift`
 
 The layers make a pose from clips; **pose modifiers** then bend it to fit the body, the ground
 and the game: legs that stride further than their clip, hips turned toward the move, a chest
-turned to an aim, feet held where they landed and stood on the floor. They're the graph's `modifiers`
+turned to an aim, feet held where they landed and stood on the floor, a hand or a claw reaching for
+a point ([Reaching with IK](#reaching-with-ik)). They're the graph's `modifiers`
 ([`AnimModifierDef`](api:AnimModifierDef)), run in their order on the layers' pose before the
 bones are written:
 
@@ -937,7 +938,8 @@ const graph = defineAnimGraph({
 - **Bones by role:** each names the bones it moves by their
   [roles](#layers-and-bone-masks) (the hips, each side's upper leg, lower leg and foot, the
   spine), so it fits any rig with a role map. A rig missing a role it needs refuses the graph,
-  with a warning, and the gather fails a character whose rig lacks one.
+  with a warning, and the gather fails a character whose rig lacks one. The IK modifiers take a
+  bone's name too.
 - The legs are bent by an analytic two-bone solve, each foot's rotation kept, and the pelvis
   lowers when a leg can't reach.
 
@@ -1109,6 +1111,190 @@ aim.
 // In APP_PHYSICS_STEP: a character's yaw 0 faces +X, and π/2 faces -Z
 intent.faceYaw = isAiming ? Math.atan2(-(target.z - body.z), target.x - body.x) : null;
 ```
+
+### Reaching with IK
+
+Two pose modifiers bend a pose so that a bone reaches a point your game gives it: a hand on a door
+handle, a foot on a step, a robot arm's claw on an item. **`TWO_BONE_IK`** bends a limb of three
+bones (an arm, a leg) exactly and at a fixed cost. **`CHAIN_IK`** turns a line of bones of any
+length (a robot arm, a tentacle, a tail, a spine) toward the point, within each joint's
+[limits](#joint-limits).
+
+The points are the graph's **IK targets**: it declares them by name, its modifiers name them, and
+your code sets them on the instance. The [IK reach example](hub:examples/ik-reach) is the
+toolkit's robot arm on three `CHAIN_IK`s, picking up blocks and setting them down.
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: { reaching: { type: 'NUMBER' } },
+  // POINT: a position. TRANSFORM: a position and a rotation
+  targets: { handle: { type: 'TRANSFORM' } },
+  modifiers: [
+    {
+      type: 'TWO_BONE_IK',
+      root: 'RIGHT_UPPER_ARM',
+      mid: 'RIGHT_LOWER_ARM',
+      end: 'RIGHT_HAND',
+      target: 'handle',
+      // The hand turned as the handle is
+      matchRotation: true,
+      // The elbow down and a little out: in the visual's frame, +x is left
+      pole: { direction: [-0.3, -1, 0] },
+      // Eased in by the game, 0 to 1
+      weight: 'reaching',
+    },
+  ],
+  layers: [
+    // Whatever plays: an idle, a walk
+  ],
+});
+```
+
+```ts
+import { setAnimationFact, setAnimationTarget } from 'aekasha/animation';
+
+// Once: the handle's entity, wherever it goes (the door can swing)
+setAnimationTarget(hero, 'handle', { entity: handleId });
+setAnimationFact(hero, 'reaching', 1);
+// Let go: the arm plays its clip again
+setAnimationTarget(hero, 'handle', null);
+```
+
+- **Unset, a modifier does nothing:** it runs at weight 0 until its target is set, and a new graph
+  on the instance starts with every target unset. `null` unsets one.
+- **The weight** (a number, a Fact, a Var or an expression) × its `layer`'s applied weight blends
+  each bone it moves from the pose's rotation toward the solve's. So a weight of 0.5 bends the arm
+  halfway, where moving the point halfway would swing the elbow to its pole at once.
+- **Bones by role or by name:** each bone field is a [role](#layers-and-bone-masks) when it's one of
+  `BONE_ROLES` (`'RIGHT_HAND'`), else a bone's name in the model (`'wrist'`). A graph by roles fits
+  every rig with a role map; one by names solves a model without one: a machine, a creature. A role
+  the rig hasn't, or a name the model hasn't, refuses the graph with a warning, and the gather
+  fails a character whose model lacks one.
+- **They run in the list's order**, as the other modifiers do, each on the pose the one before left:
+  put a hand's IK after a `FOOT_IK`, so it reaches from where the body stands.
+
+#### Where a target is
+
+[`setAnimationTarget`](api:setAnimationTarget)`(entityId, name, target | null)` takes one of three
+([`AnimationTarget`](api:AnimationTarget)), read each frame by the modifiers that name it:
+
+| Target                                                                      | Is                                                                                                                          | Read                                                                                                                                                                                                                                                       |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ position, rotation? }`                                                   | A place in the world: the rotation a quaternion, which a `TRANSFORM` target needs.                                          | Where you last set it. Set it again each frame to follow something; keep the object and change its numbers, and the call allocates nothing.                                                                                                                |
+| `{ entity, offset? }`                                                       | An entity's place (its Object3D's), × an offset in its space.                                                               | Each frame. An entity [attached to a bone](#bones-sockets-and-attachments) is read at its socket in this frame's pose, not where it was drawn last frame: a hand reaches for an item the other hand holds, and meets it.                                   |
+| `{ instance?, socket, offset? }`, or `role` or `bone` in the socket's place | A bone of an animated instance, this one by default: by a rig socket, a role or a name, × an offset after the socket's own. | This instance's: its pose as the modifiers before this one left it. Another instance's: its pose of this frame, since an instance with such a target is posed after the others. Two instances reading each other: one of them sees the other's last frame. |
+
+- **Set once** for an entity or a bone: the bone and the socket are looked up at the call. An
+  entity or an instance deleted later reads as unset.
+- **The modifiers read a target in the world**, so it holds while the body moves and the visual
+  turns: a hand on a rail stays on the rail while the character walks.
+- A call that can't be done returns false and warns once (an entity without a graph, a name the
+  graph doesn't declare, a `TRANSFORM` target in the world without a rotation, a bone not found),
+  and leaves the target unset.
+- [`getAnimationTarget`](api:getAnimationTarget)`(entityId, name, out)` gives where it is in the
+  world, as set or as last read: to draw a marker on it, or to see where an entity's target was.
+
+#### `TWO_BONE_IK`
+
+[`AnimTwoBoneIkDef`](api:AnimTwoBoneIkDef): `root`, `mid` below it and `end` below that, solved
+analytically: the end is on the target when the limb can reach it.
+
+- **The middle joint stays a hinge.** The limb bends in the plane it bends in now (a straight limb
+  toward its +z), or toward **`pole`** ([`AnimTwoBonePoleDef`](api:AnimTwoBonePoleDef)): `{ direction:
+[x, y, z] }` in the visual's frame (+z forward, +y up, +x left: a knee's `[0, 0, 1]`), or `{ target
+}`, one of the graph's targets, a point the knee or elbow points at.
+- **Past its reach** the limb points straight at the target. **`softReach`** (0 to under 1, default 0) eases the last share of the limb's length, so a target pulled away straightens it smoothly
+  instead of snapping it straight: 0.05 eases the last 5 %, at the cost of a miss there.
+- **The end** keeps its rotation in the visual's frame, so a foot stays level as the leg bends; with
+  **`matchRotation`** it takes a `TRANSFORM` target's (the hand turned to the handle).
+- A bone between two of the three (a twist bone between the upper and lower arm) keeps its own
+  rotation. Joint limits don't apply: the hinge is the limit.
+
+#### `CHAIN_IK`
+
+[`AnimChainIkDef`](api:AnimChainIkDef): `from` down to `to`, each the parent of the next, at most
+64 bones, by one of two solvers:
+
+- **`FABRIK`** moves the joints' positions toward the target and back, then turns each bone onto
+  its new line, keeping its twist: for a free or loosely limited chain (a tentacle, a tail, a
+  spine). A joint's cone holds between the passes; with tight cones it can stall short of a
+  target, where CCD gets there (see [What IK costs](#what-ik-costs)).
+- **`CCD`** turns one joint at a time, from the end up, each by its best turn toward the target:
+  for hinged, mechanical chains (a robot arm, a crane). A hinge takes its exact best angle about its
+  axis.
+
+The settings: **`tip`**, the point that reaches, a point `[x, y, z]` in the end bone's frame or the
+name of a [rig socket](#bones-sockets-and-attachments) on it (the gripper's grip between its
+fingers; by default the end's origin, so the end itself doesn't turn); **`iterations`** (1-100,
+default 10) and **`tolerance`** (default 0.001: a millimetre on a rig in metres), it stops at
+whichever comes first; **`maxStep`** (degrees, default 0: none), the largest turn a joint takes in
+one step, so that CCD doesn't curl the end first.
+
+::: tip One chain per job
+A chain solves best when every joint in it can move the tip toward the target. The toolkit's
+robot arm is three `CHAIN_IK`s, not one: its turret alone turns the arm's plane toward the
+target (one iteration, a `tip` ahead of it), the shoulder, elbow and wrist put the wrist over the
+point, and the wrist's roll and pitch point the claw down at it. As one chain, a target straight
+to the arm's side left the pitching joints nothing to turn toward, and missed by up to a metre.
+:::
+
+::: warning CCD's dead ends
+CCD can settle in a local minimum: a joint against its limit, turned the wrong way, the tip short of
+a target it could reach. With the robot arm as one chain, 2 of 180 targets within its reach ended
+20 cm off, at shoulder height to its side (three.js' `CCDIKSolver` ends on the same two). Each frame
+solves from the clip's pose, so such a target misses the same way every frame: split the chain as
+above, or narrow the limit the joint stops against. And a hinge with a range can jump from one limit
+to the other across the angles it can't take, so a target moving near a limit can pop.
+:::
+
+### Joint limits
+
+How far each joint may turn from its rest pose is the rig's: the `limits` of its `*.rig.json`
+([`RigJointLimitDef`](api:RigJointLimitDef)), by role or by bone name, in degrees in the bone's own
+frame. The toolkit's robot arm:
+
+```json
+"limits": {
+  "turret": { "hinge": "Y" },
+  "arm1": { "hinge": "X", "twist": [-100, 100] },
+  "arm2": { "hinge": "X", "twist": [-150, 150] },
+  "arm3": { "hinge": "Y" },
+  "wrist": { "swing": [120, 0] }
+}
+```
+
+- **A swing-twist joint** splits a turn into a swing of the bone away from its rest direction and a
+  twist about it. `swing` is one half-angle (a cone) or two, `[about the bone's x, about its z]` (an
+  ellipse; 0 allows none that way), 0-180; `twist` is a range, `[min, max]`, each ±180. The wrist
+  above pitches ±120° and rolls any amount.
+- **A hinge** (`hinge: 'X' | 'Y' | 'Z'`) turns about that axis of the bone's frame alone, within
+  `twist` (any angle without it). A right-hand turn: on a rig made in Blender, each bone along its
+  +y, a knee or an elbow bends about +X, positive.
+- **The bone's length** (a swing's rest direction, a twist's axis) is measured from the rest pose:
+  toward its next role's bone (the lower leg to the foot, through a twist bone), else toward its
+  child, else along the line from its parent.
+- **A key is a role** when it's one of `BONE_ROLES`, else a bone's name. The gather fails on a role
+  the rig hasn't, a name its model hasn't, and two keys on one bone.
+- **The humanoid defaults:** a rig with roles gets [`HUMANOID_JOINT_LIMITS`](api:HUMANOID_JOINT_LIMITS)
+  for each role its `limits` doesn't name: hinges at the elbows and knees, swing-twist for the
+  spine, neck, head, shoulders, limbs, hands, fingers, feet and toes, the hips free. An empty limit,
+  `"HEAD": {}`, frees a joint. They were checked against the toolkit's clips: at most 1.6 % of a
+  joint's keys go past them by more than 2°. They're made for limbs straight at rest: a rig whose
+  rest pose bends an elbow gives that joint's range itself (the toolkit's MPFB human does).
+
+`CHAIN_IK` holds each joint it turns within its limit; a joint it doesn't turn keeps the clip's
+rotation, past its limit or not. `TWO_BONE_IK` limits nothing. `setAnimationGraphAsync`'s `limits`
+and `sockets` ([`SetAnimationGraphOptions`](api:SetAnimationGraphOptions)) replace the rig JSON's
+for one instance; by default they're the rig JSON's of the scene that lists the model. The
+animation editor shows and edits them: see [Editing a rig](#editing-a-rig).
+
+::: note Why a knee is a hinge
+A hinge keeps no twist about its bone, and the toolkit's clips twist the legs and arms at the calves
+and forearms. A CCD or FABRIK chain through a knee would drop that twist: solve legs and arms with
+`TWO_BONE_IK`, which limits nothing.
+:::
 
 ## Humanoid locomotion
 
@@ -1691,12 +1877,19 @@ Under it:
 
 - **Game's Facts:** a field for each Fact your game sets (a stance, an aim, a hit's direction), an
   aim as a pad.
+- **IK targets**, for a graph that declares [IK targets](#reaching-with-ik): each one on or off, a
+  point on the stage while it's on. It starts where its first modifier reaches (a limb's end, a
+  chain's tip); drag the point, or type its **Position (m)** and a `TRANSFORM` target's **Rotation
+  (°)**. It turns with the turntable and stays put while the body walks off. Off, the target is
+  unset and the clip shows. The places are kept per graph.
 - **Bone masks:** a mask of the graph's on the skeleton, each bone in its weight's colour.
 - **One AnimState:** a blend space on a pad, its clips as points sized by their weights, live as the
   graph runs; with **Play it alone** you drag through the space yourself. An additive AnimState
   alone plays over its reference pose.
 - **State:** the same section as an [instance's window](#debugging) has: each layer's AnimState and
-  weights, Force and Hold, the actions to ask for, the pose modifiers and the Transition table.
+  weights, Force and Hold, the actions to ask for, the pose modifiers and the Transition table. A
+  modifier's **Draw** draws it on the stage: an IK chain with its target, its miss and its joints'
+  limits.
 
 Picking a clip ends the graph.
 
@@ -1785,9 +1978,16 @@ rig…**):
   has its **Name**, what it's **On** (a role, so it fits every rig with that role, or a bone by
   name), its **Position (m)**, **Rotation (°)** and **Scale**, and **Remove the socket**. The list's
   selection is the socket the **Item at a socket** sits at, so the item moves as you type.
+- **Joint limit**, of the selected bone (see [Joint limits](#joint-limits)): the **Limit** it has
+  and where it comes from ("the rig's, by arm1", "the humanoid default for LEFT_LOWER_ARM", "none: a
+  free joint"), drawn on the stage at the bone: a swing's cone, a twist's arc, a hinge's sweep.
+  **Kind** is the default, free (`{}`, which takes a default off), swing and twist, or a hinge;
+  another kind starts from the limit shown. **Swing (°)** about the bone's x and z, **Twist (°)**
+  (a hinge's range) and **Hinge axis** edit it. The edit goes under the key that names the bone in
+  the rig's `limits`, else its role, else its name.
 
-A roles edit reaches the running graph at once: its masks and pose modifiers find their bones by
-role.
+A roles or limits edit reaches the running graph at once: its masks and pose modifiers find their
+bones by role, and a `CHAIN_IK` holds its joints to the limits as edited.
 
 **Bone mask**, a folder of the same tab, paints a [Bone mask](#layers-and-bone-masks) on the
 skeleton: the Graph data tab's graph, and its selected mask. While the folder is open the skeleton
@@ -1824,9 +2024,9 @@ The **Graph data** tab edits a graph: the one you pick, else the sandbox's. In o
 
 - Its name and description, then **Problems**: what the gather would refuse in it, each with its
   path. Activating one goes to its field; a row's opens the Transition table at the row.
-- **Facts**, **Vars**, **Sync groups** (their markers in order) and **Bone masks** (their names;
-  the weights are the Skeleton tab's): each a list to add to, remove from and reorder, the
-  selected one's fields under it.
+- **Facts**, **Vars**, **Sync groups** (their markers in order), **Bone masks** (their names;
+  the weights are the Skeleton tab's) and **IK targets** (their types): each a list to add to,
+  remove from and reorder, the selected one's fields under it.
 - **Drift** (the rates of [the visual against the body](#the-visual-against-the-body)) and the
   **Pose modifiers** in their order, each type's own fields.
 - **Layers**, the base first: name, mask, blend, space, weight, its blend time, an additive
@@ -1838,8 +2038,8 @@ The **Graph data** tab edits a graph: the one you pick, else the sandbox's. In o
   `yaw` on a base layer's AnimState, `turn` on an additive one's.
 
 **A rename goes through the graph:** a Fact renamed is renamed in every condition and value that
-reads it, an AnimState in its layer's entry and rows, a mask or a sync group wherever it's named,
-in one undo step. A name taken is refused.
+reads it, an AnimState in its layer's entry and rows, a mask, a sync group or an IK target wherever
+it's named, in one undo step. A name taken is refused.
 
 ### Typing a condition
 
@@ -1904,7 +2104,7 @@ saved over it (see [Edits, drafts and saving](#edits-drafts-and-saving)).
 
 ## Performance
 
-What an animated character costs, and how to make a crowd cheaper: an **animation LOD** that
+What an animated character costs, what its IK costs, and how to make a crowd cheaper: an **animation LOD** that
 evaluates distant and off-screen characters less often and stops posing their small bones, and a
 **distant mesh level** that draws a far character with fewer triangles and draws.
 
@@ -1939,6 +2139,48 @@ a shadow-casting light. Its [distant level](#a-distant-mesh-level) is one draw.
 The engine writes the skin matrices itself, and only when the pose changed since the last write,
 so a character whose pose is held costs nothing there, and one that isn't drawn is never written.
 Nothing is allocated from one frame to the next.
+
+### What IK costs
+
+Measured on 2026-12-29 on a desktop (AMD Ryzen 7 7800X3D, Node 22.13 and headless Chromium 153,
+the solver code alone): each solve from the clip's pose toward one of 200 seeded targets, as the
+[IK modifiers](#reaching-with-ik) run it, at their defaults (10 iterations, 1 mm), the median of 15
+rounds.
+
+| Rig and modifier                                                    | Iterations | Miss: mean, p95 |   Node | Chromium |
+| ------------------------------------------------------------------- | ---------: | --------------: | -----: | -------: |
+| The UAL mannequin's leg, `TWO_BONE_IK` with a pole                  |            |    0.3 mm, 0 mm | 0.4 µs |   0.5 µs |
+| The robot arm's three CCD `CHAIN_IK`s (the IK reach example's band) |         10 |  0.2 mm, 0.4 mm | 4.0 µs |   4.3 µs |
+| The tentacle's 12 bones, `FABRIK`, free joints                      |          5 |  1.1 mm, 5.5 mm | 8.8 µs |   8.7 µs |
+| The tentacle, `FABRIK`, a 30° cone at each joint                    |          8 |   26 mm, 143 mm |  21 µs |    25 µs |
+| The tentacle, `CCD`, the same cones                                 |          8 |    10 mm, 64 mm |  22 µs |    25 µs |
+
+- **A two-bone solve** is a fixed handful of maths: a limb costs well under a microsecond, and a
+  leg's miss is only where the target is past its reach.
+- **A chain** costs by its bones × the iterations it takes, and the tolerance stops it early: the
+  arm's three chains take 10 iterations between them, 4 µs a frame.
+- **Free FABRIK** leaves 5 % of the tentacle's targets over a millimetre at 10 iterations; with
+  `iterations: 30` all of them are within it, at 6 iterations on average.
+- **Nothing is allocated** a frame by the solvers or by the modifiers around them: the target
+  read, the blend and the second pass.
+
+::: warning FABRIK and tight cones
+With a 30° cone at each of the tentacle's joints, FABRIK stalls short of many targets: 16 cm off at
+the 95th percentile, even at 100 iterations. CCD gets within 1.5 mm of every one at 100 iterations
+(17 on average, 53 µs). At 45° FABRIK reaches 95 % of them to a millimetre at 100 iterations, a few
+still off; from 60° it converges as on a free chain, where CCD at 10 iterations falls far short. So:
+FABRIK for free or loose chains, CCD with more iterations for tightly limited ones (these runs: 100
+targets each). The stall is [an open issue](hub:issues/fabrik-stalls-with-tight-cones).
+:::
+
+::: dev-only Measuring it yourself
+`npx tsx devTools/bench/ikBench.ts [--cases arm,tentacle,tentacleCones,tentacleCcd,leg]
+[--iterations <n>] [--cone 30] [--targets 200] [--rounds 15] [--no-browser]`: the cases on the
+toolkit's rigs read from their GLBs, in Node, then bundled into a blank headless Chromium page (no
+dev server). `--iterations` gives every chain that many, `--cone` the tentacle's cones. The
+allocation checks are tests: `PoseIK.test.ts` (the solvers) and `IkModifiers.test.ts` (the
+modifiers in the animation system, every target source).
+:::
 
 ### Animation LOD
 
@@ -2166,7 +2408,16 @@ starts from the question and leads to the tool, the cause and the fix.
     far a held foot's pose has pulled from its lock, the weight blending back), a `FOOT_IK`'s feet
     ("L +3.2 cm 25.0° · R -1.0 cm": the lift and the tilt) and the pelvis' drop, or "no floor". An
     `AIM_YAW`'s turn and the aim it follows ("chest 57.3° left (aim 57.3° left)"), "clamped" past
-    its `maxAngle`.
+    its `maxAngle`. A `TWO_BONE_IK`'s or `CHAIN_IK`'s weight, its miss and the iterations its solve
+    took ("weight 1.00 · miss 0.1 cm · 7 iterations"), or "its target grip is unset".
+    **Draw**, under each row, draws the modifier in the scene, through the model: an IK chain's
+    bones to its tip, its target (a cross, with its axes for a `matchRotation`), the miss from the
+    tip to the target and each joint's limit; a two-bone limb's pole; a `FOOT_LOCK`'s holds; a
+    `FOOT_IK`'s floor under each foot; the warps' and the aim's angles. It needs
+    [lines](hub:features/lines).
+  - **IK targets**, for a graph that declares some: each one's source and where it was last read
+    ("world at (0.41, 0.06, 0.62)", "entity crate at (…)", "bone hand_l of hero at (…) · offset",
+    "unset").
   - **Actions**, for a graph that has some: the requests waiting, any action asked for from a menu
     with a wait, and the last 8 action events.
   - **Attached:** the entities on its bones, each with its socket and bone.
@@ -2185,6 +2436,21 @@ starts from the question and leads to the tool, the cause and the fix.
   with whether each holds now (or what it waits for), the others dimmed, the last row fired
   marked. The animation editor's is the same table, editable (see
   [The Transition table](#the-transition-table)).
+- **The draw from your code:** [`setPoseModifierDebugDraw`](api:setPoseModifierDebugDraw)`(entityId,
+isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, every modifier of
+  the instance's graph or one by its index: a debug key of your game's. The Draw toggles show it
+  and turn it off too. It does nothing outside debug mode, and a production build has none of it.
+
+  ```ts
+  import { setPoseModifierDebugDraw } from 'aekasha/debug';
+
+  let isDrawn = false;
+  actions.onPressed('draw', () => {
+    isDrawn = !isDrawn;
+    setPoseModifierDebugDraw(arm, isDrawn);
+  });
+  ```
+
 - **The profiler** (`F8`, see [Profiler and GPU memory](hub:features/debug-suite#profiler-and-gpu-memory)):
   the Overview's Animation row ("12 posed · 30 held · 8 advanced · 3 idle of 53 · 0.21 ms": with
   an [animation LOD](#animation-lod), the instances holding their pose and those advanced off
@@ -2238,7 +2504,20 @@ starts from the question and leads to the tool, the cause and the fix.
   (`STRIDE_WARP` [`AnimStrideWarpDef`](api:AnimStrideWarpDef), `ORIENTATION_WARP`
   [`AnimOrientationWarpDef`](api:AnimOrientationWarpDef), `AIM_YAW`
   [`AnimAimYawDef`](api:AnimAimYawDef), `FOOT_LOCK` [`AnimFootLockDef`](api:AnimFootLockDef),
-  `FOOT_IK` [`AnimFootIkDef`](api:AnimFootIkDef)).
+  `FOOT_IK` [`AnimFootIkDef`](api:AnimFootIkDef), `TWO_BONE_IK`
+  [`AnimTwoBoneIkDef`](api:AnimTwoBoneIkDef) with [`AnimTwoBonePoleDef`](api:AnimTwoBonePoleDef),
+  `CHAIN_IK` [`AnimChainIkDef`](api:AnimChainIkDef)); the IK targets
+  [`AnimTargetDef`](api:AnimTargetDef).
+- IK targets on an instance: [`setAnimationTarget`](api:setAnimationTarget) with
+  [`AnimationTarget`](api:AnimationTarget) ([`AnimationWorldTarget`](api:AnimationWorldTarget),
+  [`AnimationEntityTarget`](api:AnimationEntityTarget),
+  [`AnimationBoneTarget`](api:AnimationBoneTarget)) and
+  [`getAnimationTarget`](api:getAnimationTarget) with
+  [`AnimationTargetPoint`](api:AnimationTargetPoint); a rig JSON's `limits`,
+  [`RigJointLimitDef`](api:RigJointLimitDef), over
+  [`HUMANOID_JOINT_LIMITS`](api:HUMANOID_JOINT_LIMITS); on `aekasha/debug`,
+  [`setPoseModifierDebugDraw`](api:setPoseModifierDebugDraw) with
+  [`PoseModifierDebugDrawOptions`](api:PoseModifierDebugDrawOptions).
 - Clip sets and rigs: [`defineClipSet`](api:defineClipSet) with [`ClipSetDef`](api:ClipSetDef),
   its slots [`ClipSlotDef`](api:ClipSlotDef) (a [`ClipDef`](api:ClipDef) or
   [`ClipVariantDef`](api:ClipVariantDef)s), a clip's [`ClipMarker`](api:ClipMarker)s and

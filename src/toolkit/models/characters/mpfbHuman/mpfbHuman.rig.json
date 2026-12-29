@@ -129,5 +129,15 @@
         "z": 135
       }
     }
+  },
+  "limits": {
+    "LEFT_LOWER_ARM": {
+      "hinge": "X",
+      "twist": [-60, 110]
+    },
+    "RIGHT_LOWER_ARM": {
+      "hinge": "X",
+      "twist": [-60, 110]
+    }
   }
 }

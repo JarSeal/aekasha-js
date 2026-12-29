@@ -22,6 +22,9 @@ import {
   LAYER_VALUE,
   MODIFIER_VALUE,
   MODIFIER_VALUE_COUNT,
+  TARGET,
+  TARGET_FLOATS,
+  TARGET_SOURCE,
   type AnimGraphInstance,
   type AnimLayerInstance,
 } from '../graph/AnimGraphSeam';
@@ -90,6 +93,8 @@ export type AnimationView = {
   readonly layers: AnimationLayerView[];
   /** The pose modifiers' last frames (`MODIFIER_VALUE_COUNT` each: `AnimModifierInstance.values`) */
   readonly modifierValues: Float64Array;
+  /** The IK targets' slots (`TARGET_FLOATS` each: `AnimGraphInstance.targets`) */
+  readonly targets: Float64Array;
   /** The drift's slots (`DRIFT`: the yaw, the tilt's weight and target) */
   readonly drift: Float64Array;
   /** Per action of the graph, its request's wait left (-1: none waiting) */
@@ -155,6 +160,7 @@ export const createAnimationView = (data: AnimationData): AnimationView => {
     values: new Float64Array(graph?.values.length ?? 0),
     layers: graph ? graph.layers.map(createLayerView) : [],
     modifierValues: new Float64Array((graph?.modifiers.length ?? 0) * MODIFIER_VALUE_COUNT),
+    targets: new Float64Array(graph?.targets.length ?? 0),
     drift: new Float64Array(DRIFT_COUNT),
     actionWaits: new Float64Array(graph?.actionWaits.length ?? 0),
     playerNames: [],
@@ -250,6 +256,7 @@ export const updateAnimationView = (view: AnimationView) => {
     graph.modifiers.forEach(({ values }, m) =>
       view.modifierValues.set(values, m * MODIFIER_VALUE_COUNT)
     );
+    view.targets.set(graph.targets);
     view.drift.set(graph.drift);
     view.actionWaits.set(graph.actionWaits);
     return;
@@ -474,6 +481,9 @@ const formatIkFoot = (values: Float64Array, o: number, side: number) => {
  * why it did nothing */
 export const formatModifier = (view: AnimationView, m: number) => {
   const { type } = view.graph!.modifiers[m].modifier;
+  if (type === ANIM_MODIFIER.TWO_BONE_IK || type === ANIM_MODIFIER.CHAIN_IK) {
+    return formatIkModifier(view, m);
+  }
   const o = m * MODIFIER_VALUE_COUNT;
   const values = view.modifierValues;
   const weight = values[o + MODIFIER_VALUE.WEIGHT];
@@ -509,6 +519,75 @@ export const formatModifier = (view: AnimationView, m: number) => {
   const clips = values[o + MODIFIER_VALUE.CLIPS_YAW];
   const yaw = values[o + MODIFIER_VALUE.YAW];
   return `${head} · hips ${formatTurn(yaw)} (move ${formatTurn(move)}, clips ${formatTurn(clips)})`;
+};
+
+// p401 Phase 4
+/**
+ * What an IK modifier did in the last frame read: "weight 0.80 · miss 1.2 cm · 7 iterations" (its
+ * applied weight, × its layer's; the solve's miss in the rig's units as centimetres, before the
+ * weight's blend; a chain's iterations), "its target reach is unset", or "skipped (weight 0)".
+ * @internal
+ */
+export const formatIkModifier = (view: AnimationView, m: number) => {
+  const { modifier } = view.graph!.modifiers[m];
+  const target = view.graph!.graph.targets[modifier.target];
+  if (view.targets[modifier.target * TARGET_FLOATS + TARGET.SOURCE] === TARGET_SOURCE.NONE) {
+    return `its target ${target?.name ?? modifier.target} is unset`;
+  }
+  const o = m * MODIFIER_VALUE_COUNT;
+  const values = view.modifierValues;
+  const weight = values[o + MODIFIER_VALUE.WEIGHT];
+  if (!(weight > 0)) return 'skipped (weight 0)';
+  const miss = values[o + MODIFIER_VALUE.IK_MISS];
+  const missText = Number.isNaN(miss) ? 'no miss read' : `miss ${(miss * 100).toFixed(1)} cm`;
+  const iterations =
+    modifier.type === ANIM_MODIFIER.CHAIN_IK
+      ? ` · ${values[o + MODIFIER_VALUE.IK_ITERATIONS]} iteration${values[o + MODIFIER_VALUE.IK_ITERATIONS] === 1 ? '' : 's'}`
+      : '';
+  return `weight ${weight.toFixed(2)} · ${missText}${iterations}`;
+};
+
+/** A point as "(0.40, 1.20, -0.60)" */
+const formatPoint = (x: number, y: number, z: number) =>
+  `(${x.toFixed(2)}, ${y.toFixed(2)}, ${z.toFixed(2)})`;
+
+/**
+ * What an IK target's row names its entity and bone by: an entity's debug name, a bone's name in an
+ * instance's rig (-1: the target's own instance).
+ * @internal
+ */
+export type TargetNames = {
+  entity: (entityId: number) => string;
+  bone: (instance: number, bone: number) => string;
+};
+
+/**
+ * An IK target as last read: its source and where it was in the world ("world at (0.40, 1.20,
+ * 0.60), rotated", "entity crate (#12) at (…)", "bone hand_r at (…)" (its own instance's), "bone
+ * hand_r of hero (#5) at (…)", "… · offset"), "unset", or "… (not read yet)".
+ * @internal
+ */
+export const formatTarget = (view: AnimationView, t: number, names: TargetNames) => {
+  const { targets } = view;
+  const o = t * TARGET_FLOATS;
+  const source = targets[o + TARGET.SOURCE];
+  if (source === TARGET_SOURCE.NONE) return 'unset';
+  const x = targets[o + TARGET.READ_X];
+  const at = Number.isNaN(x)
+    ? ' (not read yet)'
+    : ` at ${formatPoint(x, targets[o + TARGET.READ_Y], targets[o + TARGET.READ_Z])}`;
+  const offset = targets[o + TARGET.HAS_OFFSET] > 0 ? ' · offset' : '';
+  if (source === TARGET_SOURCE.WORLD) {
+    const rotated = targets[o + TARGET.HAS_ROTATION] > 0 ? ', rotated' : '';
+    return `world${at}${rotated}`;
+  }
+  const entity = targets[o + TARGET.ENTITY];
+  if (source === TARGET_SOURCE.ENTITY) {
+    return `entity ${names.entity(entity)}${at}${offset}`;
+  }
+  const bone = names.bone(entity, targets[o + TARGET.BONE]);
+  const of = entity < 0 ? '' : ` of ${names.entity(entity)}`;
+  return `bone ${bone}${of}${at}${offset}`;
 };
 
 /** The clip player's clips, one a line ("Walk 0.70 · 0.31 / 1.03 s") */

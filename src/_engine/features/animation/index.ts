@@ -38,6 +38,7 @@ export type {
   AnimationRig,
   BoneSocketData,
   BoneSocketOffset,
+  RigJointLimitDef,
   RigSocketDef,
 } from './AnimationTypes';
 export {
@@ -56,6 +57,14 @@ export {
   setAnimationFact,
   setAnimationGraphAsync,
 } from './graph/AnimGraphApi';
+export { getAnimationTarget, setAnimationTarget } from './graph/AnimTargetApi';
+export type {
+  AnimationBoneTarget,
+  AnimationEntityTarget,
+  AnimationTarget,
+  AnimationTargetPoint,
+  AnimationWorldTarget,
+} from './graph/AnimTargetApi';
 export type {
   AimAngles,
   CheckedAnimLayers,
@@ -65,10 +74,12 @@ export type {
   SetAnimationGraphOptions,
 } from './graph/AnimGraphApi';
 export { BONE_ROLES } from './graph/AnimGraphTypes';
+export { HUMANOID_JOINT_LIMITS } from './graph/JointLimits';
 export type {
   AnimAimYawDef,
   AnimBlend1DPoint,
   AnimBlend2DPoint,
+  AnimChainIkDef,
   AnimClipMotionDef,
   AnimDistanceMatchDef,
   AnimDistanceMatchKind,
@@ -91,9 +102,12 @@ export type {
   AnimStateDef,
   AnimStrideWarpDef,
   AnimSyncGroupDef,
+  AnimTargetDef,
   AnimTiltMode,
   AnimTransitionDef,
   AnimTransitionKind,
+  AnimTwoBoneIkDef,
+  AnimTwoBonePoleDef,
   AnimVarDef,
   AnimYawMode,
   BoneMaskDef,

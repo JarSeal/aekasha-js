@@ -1,6 +1,6 @@
-Status: draft | not-implemented (an epic: p401-p409)
+Status: in progress (an epic: p401-p409; p401 implemented)
 Category: Animation, Characters, Physics
-Blocks: p401_ik-solvers-limits-and-targets.md, p402_foot-placement-and-limb-clamp.md, p403_look-at-and-aim-ik.md, p404_hand-ik-grips-and-rifle-stance.md, p405_secondary-motion-springs-and-lean.md, p406_ragdoll.md, p407_powered-ragdoll-and-hit-reactions.md, p408_root-motion-intents.md, p409_procedural-animation-showcase-and-handbook.md
+Blocks: _DONE_p401_ik-solvers-limits-and-targets.md, p402_foot-placement-and-limb-clamp.md, p403_look-at-and-aim-ik.md, p404_hand-ik-grips-and-rifle-stance.md, p405_secondary-motion-springs-and-lean.md, p406_ragdoll.md, p407_powered-ragdoll-and-hit-reactions.md, p408_root-motion-intents.md, p409_procedural-animation-showcase-and-handbook.md
 Related: `src/_engine/features/animation/CLAUDE.md` (the evaluator, The animation graph's Pose modifiers, The drift, The tilt, The drift's height, Bone sockets, Animation LOD), `src/_engine/features/character/CLAUDE.md` (the control modes, `TUMBLE` and `GET_UP`, the floor ray, the probes and the Character state window), `src/_engine/features/physics/CLAUDE.md` (impulse and multibody joints, joints in JSON, the determinism probe, the queries in both worker targets), `hub/pages/features/animation/guide.md` (Pose modifiers, Aiming, Humanoid locomotion, Bones: sockets and attachments), p420_npc-simulation-tiers.md (The gameplay contracts: C6, animation is presentation; ragdoll per tier), p421_kinematic-character-controller.md (where it meets this epic, below), p428_character-determinism-in-worker-targets.md (the worker targets' casts and a simulated ragdoll there), p510_headless-simulation-runtime.md (root motion and a server without three), p426_sequencer-splines-and-cutscenes.md (a cutscene's exact steps, p408), p990_follow-ups-from-done-plans.md (Animation: two follow-ups moved here, Small features pulled in), `docs/issues/i250_rapier-joint-on-disabled-bodies-panics.md` (a pooled ragdoll's risk)
 
 # Procedural Animation, IK and Ragdoll — Epic
@@ -105,7 +105,7 @@ It reads and writes `bone.position` and `bone.quaternion` and calls `updateMatri
 ## Decisions
 
 - **D1. Our own solvers.** Three-free, import-free modules on the pose buffers (`graph/PoseIK.ts` and its helpers, beside `PoseMath.ts`), with no allocation a frame and no double crossing a call. Three's `CCDIKSolver` is never used: measured in p401 Phase 0 against ours on the robot arm as a reference for cost and result, not as a candidate.
-- **D2. New modifier types on the same list.** They go after the existing five in `ANIM_MODIFIER`. Each names its bones by role, or by bone name for a rig without roles (p401 adds `bones` beside `roles` for non-humanoids), in code and in the JSON schema, and keeps the existing modifiers' conventions (`weight`, `layer`, values, the reset):
+- **D2. New modifier types on the same list.** They go after the existing five in `ANIM_MODIFIER`. Each names its bones by role, or by bone name for a rig without roles (as p401 built it: each bone field takes one string, a role when it's one of `BONE_ROLES`, else a bone's name; no separate `bones` map. The five older types take roles only), in code and in the JSON schema, and keeps the existing modifiers' conventions (`weight`, `layer`, values, the reset):
   - `TWO_BONE_IK` and `CHAIN_IK` (`solver: 'FABRIK' | 'CCD'`), p401;
   - `FOOT_IK`'s new `floor: 'RAY' | 'CASTS'` (default `'RAY'`: today's), p402;
   - `LIMB_CLAMP`, p402;
@@ -178,7 +178,7 @@ It reads and writes `bone.position` and `bone.quaternion` and calls `updateMatri
 
 | Plan | What | Waits on |
 |---|---|---|
-| p401_ik-solvers-limits-and-targets.md | The solvers (two-bone with a pole, FABRIK, CCD), joint limits in the rig JSON and their defaults, IK targets, `TWO_BONE_IK` and `CHAIN_IK`, bones by name for non-humanoids, the debug draw hook, the robot arm's reach and grab, the Hub example `ikReach` | |
+| _DONE_p401_ik-solvers-limits-and-targets.md | The solvers (two-bone with a pole, FABRIK, CCD), joint limits in the rig JSON and their defaults, IK targets, `TWO_BONE_IK` and `CHAIN_IK`, bones by name for non-humanoids, the debug draw hook, the robot arm's reach and grab, the Hub example `ikReach` | |
 | p402_foot-placement-and-limb-clamp.md | Per-foot casts (D5), the pelvis offset, stairs and slopes, the feet turned to their hits, the plant predicted from the contacts, `LIMB_CLAMP`, the KCC's floor | p401 |
 | p403_look-at-and-aim-ik.md | `LOOK_AT` (spine, neck, head, eyes), `AIM_IK` (the barrel on the point after `AIM_YAW` and the pitch poses), the eye and jaw roles | p401 |
 | p404_hand-ik-grips-and-rifle-stance.md | `HAND_IK`: grips, the MPFB hold fit, the holster hand, carried items, hands on walls and ledges; the gated rifle stance, the rifle prop and `rifleBack` | p401, p403 |

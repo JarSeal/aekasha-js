@@ -13,7 +13,7 @@ import {
   getLoadingSceneId,
 } from '../../../kernel/scene/Scene';
 import type { SceneAnimGraphDef, SceneClipSetDef, SceneRigDef } from '../AnimationSchema';
-import type { RigSocketDef } from '../AnimationTypes';
+import type { RigJointLimitDef, RigSocketDef } from '../AnimationTypes';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
 
 /** The gathered data's animation tables, by id */
@@ -85,3 +85,14 @@ export const findSceneRigRoles = (importId: string): BoneRoleMap | undefined =>
 export const findSceneRigSockets = (
   importId: string
 ): Readonly<Record<string, RigSocketDef>> | undefined => findSceneRig(importId)?.sockets;
+
+// p401 Phase 3
+/**
+ * The joint limits of an import's rig (its `*.rig.json`'s `limits`, by role or bone name) in the
+ * scene's data, if it has some.
+ * @internal
+ */
+export const findSceneRigLimits = (
+  importId: string
+): Readonly<Record<string, Readonly<RigJointLimitDef>>> | undefined =>
+  findSceneRig(importId)?.limits;

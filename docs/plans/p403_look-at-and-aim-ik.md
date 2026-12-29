@@ -1,7 +1,6 @@
 Status: draft | not-implemented
 Category: Animation
 Epic: p400_procedural-animation-ik-and-ragdoll.md
-Blocked by: p401_ik-solvers-limits-and-targets.md
 Blocks: p404_hand-ik-grips-and-rifle-stance.md
 Related: `src/_engine/features/animation/CLAUDE.md` (Pose modifiers: `AIM_YAW`, `getAimAngles`; the toolkit graph's aim layer), `hub/pages/features/animation/guide.md` (Aiming), the Armed character example (`src/app/examples/armedCharacter/`)
 

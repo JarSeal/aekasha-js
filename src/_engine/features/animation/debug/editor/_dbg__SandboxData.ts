@@ -5,6 +5,7 @@
  * (the definitions, the drafts of the metadata editor laid over the sets, the imports their clips
  * are in), and the saved picks.
  */
+import type { SandboxTargets } from './_dbg__SandboxTargets';
 import { isPlainObject, pickString } from '../../../../debug/editors/_dbg__EditorUIState';
 import type { AnimGraphDef, ClipDef, ClipSetDef } from '../../graph/AnimGraphTypes';
 import type { NamedClipSet } from '../../graph/ClipSets';
@@ -29,6 +30,8 @@ export type SandboxState = {
   body: BodyControls;
   /** The Facts the game would set, by graph, those not at their default */
   facts: Record<string, FactValues>;
+  /** The IK targets held on the stage, by graph */
+  targets: SandboxTargets;
 };
 
 const listDefs = (set: ClipSetDef): ClipDef[] =>

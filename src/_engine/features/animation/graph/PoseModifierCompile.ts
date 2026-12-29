@@ -1,6 +1,7 @@
 // A graph's pose modifiers compiled (p385 L12): each `AnimModifierDef` checked and turned into
-// numbers and value slots, by `compileAnimGraph` (its problems the graph's, with their paths).
-// They run in `PoseModifiers.ts`. Imports the seam's constants only.
+// numbers and value slots, by `compileAnimGraph` (its problems the graph's, with their paths), and
+// the graph's IK targets (p401 D3). They run in `PoseModifiers.ts`. Imports the seam's constants
+// only.
 import { ANIM_MODIFIER } from './AnimGraphSeam';
 import type { AnimGraphPath } from './AnimGraphCompile';
 import type { AnimGraphDef, AnimModifierDef, AnimModifierType, BoneRole } from './AnimGraphTypes';
@@ -27,6 +28,9 @@ export const ANIM_MODIFIER_ROLES = {
   FOOT_LOCK: { required: LEG_ROLES, optional: [] },
   FOOT_IK: { required: LEG_ROLES, optional: ['LEFT_TOES', 'RIGHT_TOES'] },
   AIM_YAW: { required: ['SPINE_1'], optional: ['SPINE_2', 'SPINE_3'] },
+  // p401: their bones are the definition's (`CompiledAnimModifier.boneNames`), roles or names
+  TWO_BONE_IK: { required: [], optional: [] },
+  CHAIN_IK: { required: [], optional: [] },
 } as const satisfies Record<
   AnimModifierType,
   { required: readonly BoneRole[]; optional: readonly BoneRole[] }
@@ -63,6 +67,52 @@ export type CompiledAnimModifier = {
   /** A `FOOT_IK`'s most drop (metres) and its ease's half-life (seconds); 0 for another type. */
   readonly maxDrop: number;
   readonly dropHalfLife: number;
+  /** An IK modifier's bones as the definition names them, each a role (one of `BONE_ROLES`) or a
+   * bone's name: a `TWO_BONE_IK`'s root, mid and end, a `CHAIN_IK`'s from and to; empty for
+   * another type. */
+  readonly boneNames: readonly string[];
+  /** An IK modifier's target, an index into the graph's `targets` (-1 for another type). */
+  readonly target: number;
+  /** A `TWO_BONE_IK`'s pole: `TWO_BONE_POLE`'s kind (`NONE`, `POINT`: a target's position,
+   * `DIRECTION`), the target (an index, -1 without) and the direction in the visual's frame. */
+  readonly poleKind: number;
+  readonly poleTarget: number;
+  readonly poleDirection: readonly [number, number, number];
+  /** A `TWO_BONE_IK`'s end turned to its target's rotation, and its soft reach (0-1). */
+  readonly matchRotation: boolean;
+  readonly softReach: number;
+  /** A `CHAIN_IK`'s solver (`IK_SOLVER`), its tip (a point in the end's frame, or a socket's name
+   * the attach resolves: null for a point), its most iterations, its tolerance and its largest
+   * step (radians, 0 any). */
+  readonly solver: number;
+  readonly tip: readonly [number, number, number];
+  readonly tipSocket: string | null;
+  readonly iterations: number;
+  readonly tolerance: number;
+  readonly maxStep: number;
+};
+
+/**
+ * A `CHAIN_IK`'s solver, as a compiled modifier holds it.
+ * @internal
+ */
+export const IK_SOLVER = { FABRIK: 0, CCD: 1 } as const;
+
+/**
+ * A `TWO_BONE_IK`'s pole's kind, as a compiled modifier holds it (`PoseIK.ts`' `TWO_BONE_POLE`'s
+ * values: the solve takes it as it is).
+ * @internal
+ */
+export const IK_POLE = { NONE: 0, POINT: 1, DIRECTION: 2 } as const;
+
+// p401 D3
+/**
+ * A graph's IK target, compiled: its name and whether it carries a rotation.
+ * @internal
+ */
+export type CompiledAnimTarget = {
+  readonly name: string;
+  readonly isTransform: boolean;
 };
 
 /** A `STRIDE_WARP`'s default stride ratio range */
@@ -78,10 +128,30 @@ const DEFAULT_BLEND_TIME = 0.15;
 /** A `FOOT_IK`'s defaults: its most drop, metres, and its ease's half-life, seconds */
 const DEFAULT_MAX_DROP = 0.25;
 const DEFAULT_DROP_HALF_LIFE = 0.08;
+/** A `CHAIN_IK`'s defaults: its most iterations a frame and its tolerance (rig units) */
+const DEFAULT_IK_ITERATIONS = 10;
+const DEFAULT_IK_TOLERANCE = 0.001;
+/** A `CHAIN_IK`'s most iterations */
+const MAX_IK_ITERATIONS = 100;
+const NO_DIRECTION = [0, 0, 0] as const;
+
+/** A graph's IK targets compiled, and their indices by name */
+const compileTargets = (
+  def: AnimGraphDef,
+  problem: (path: AnimGraphPath, message: string) => void
+) => {
+  const targets = Object.entries(def.targets ?? {}).map(([name, target]): CompiledAnimTarget => {
+    if (target.type !== 'POINT' && target.type !== 'TRANSFORM') {
+      problem(['targets', name, 'type'], `unknown target type '${target.type as string}'`);
+    }
+    return { name, isTransform: target.type === 'TRANSFORM' };
+  });
+  return { targets, targetIndex: new Map(targets.map(({ name }, i) => [name, i] as const)) };
+};
 
 /**
- * A graph's pose modifiers compiled, and each layer's `STRIDE_WARP` (its index in `modifiers`, by
- * the layer's), its problems told to `problem`.
+ * A graph's pose modifiers compiled, each layer's `STRIDE_WARP` (its index in `modifiers`, by the
+ * layer's) and its IK targets (with their indices by name), its problems told to `problem`.
  * @internal
  * @param numericSlot a value's slot: a numeric Fact's or Var's (a bool's too with `allowBool`), or
  * an expression's own, else -1 and a problem
@@ -93,6 +163,23 @@ export const compileAnimModifiers = (
 ) => {
   const layerIndex = new Map(def.layers.map((layer, l) => [layer.name, l] as const));
   const strideWarps = new Map<number, number>();
+  const { targets, targetIndex } = compileTargets(def, problem);
+  /** A target's index by its name, -1 and a problem for one the graph doesn't declare */
+  const findTarget = (path: AnimGraphPath, name: string) => {
+    const index = targetIndex.get(name);
+    if (index === undefined) problem(path, `no target '${name}' (the graph's targets)`);
+    return index ?? -1;
+  };
+  /** An IK modifier's bones: each a role or a bone name, not empty, each once */
+  const checkBones = (path: AnimGraphPath, keys: readonly string[], names: readonly string[]) => {
+    names.forEach((name, i) => {
+      if (typeof name !== 'string' || !name) {
+        problem([...path, keys[i]], 'a bone is a role or a bone name');
+      } else if (names.indexOf(name) !== i && keys.length > 2) {
+        problem([...path, keys[i]], `'${name}' is the ${keys[names.indexOf(name)]} already`);
+      }
+    });
+  };
   const compileModifier = (modifier: AnimModifierDef, m: number): CompiledAnimModifier => {
     const path = ['modifiers', m];
     const typeName = modifier.type;
@@ -118,6 +205,19 @@ export const compileAnimModifiers = (
     let blendTime = 0;
     let maxDrop = 0;
     let dropHalfLife = 0;
+    let boneNames: readonly string[] = [];
+    let target = -1;
+    let poleKind: number = IK_POLE.NONE;
+    let poleTarget = -1;
+    let poleDirection: readonly [number, number, number] = NO_DIRECTION;
+    let matchRotation = false;
+    let softReach = 0;
+    let solver: number = IK_SOLVER.FABRIK;
+    let tip: readonly [number, number, number] = NO_DIRECTION;
+    let tipSocket: string | null = null;
+    let iterations = 0;
+    let tolerance = 0;
+    let maxStep = 0;
     if (modifier.type === 'STRIDE_WARP') {
       [strideMin, strideMax] = modifier.clamp ?? DEFAULT_STRIDE_CLAMP;
       if (!(strideMin > 0 && strideMin <= 1 && strideMax >= 1)) {
@@ -148,6 +248,58 @@ export const compileAnimModifiers = (
       if (!(maxDrop >= 0)) problem([...path, 'maxDrop'], 'a distance is 0 or more');
       dropHalfLife = modifier.dropHalfLife ?? DEFAULT_DROP_HALF_LIFE;
       if (!(dropHalfLife > 0)) problem([...path, 'dropHalfLife'], 'a time is over 0');
+    } else if (modifier.type === 'TWO_BONE_IK') {
+      boneNames = [modifier.root, modifier.mid, modifier.end];
+      checkBones(path, ['root', 'mid', 'end'], boneNames);
+      target = findTarget([...path, 'target'], modifier.target);
+      const { pole } = modifier;
+      if (pole && 'target' in pole) {
+        poleKind = IK_POLE.POINT;
+        poleTarget = findTarget([...path, 'pole', 'target'], pole.target);
+      } else if (pole) {
+        const [x, y, z] = pole.direction;
+        poleKind = IK_POLE.DIRECTION;
+        poleDirection = [x, y, z];
+        if (!(Math.sqrt(x * x + y * y + z * z) > 1e-6)) {
+          problem([...path, 'pole', 'direction'], 'a direction has a length');
+        }
+      }
+      matchRotation = modifier.matchRotation ?? false;
+      if (matchRotation && target >= 0 && !targets[target].isTransform) {
+        problem(
+          [...path, 'matchRotation'],
+          `the target '${modifier.target}' is a POINT: a rotation to match is a TRANSFORM's`
+        );
+      }
+      softReach = modifier.softReach ?? 0;
+      if (!(softReach >= 0 && softReach < 1)) {
+        problem([...path, 'softReach'], 'a soft reach is 0 to under 1');
+      }
+    } else if (modifier.type === 'CHAIN_IK') {
+      boneNames = [modifier.from, modifier.to];
+      checkBones(path, ['from', 'to'], boneNames);
+      target = findTarget([...path, 'target'], modifier.target);
+      solver = modifier.solver === 'CCD' ? IK_SOLVER.CCD : IK_SOLVER.FABRIK;
+      if (modifier.solver !== 'CCD' && modifier.solver !== 'FABRIK') {
+        problem([...path, 'solver'], `unknown solver '${modifier.solver as string}'`);
+      }
+      if (typeof modifier.tip === 'string') {
+        tipSocket = modifier.tip;
+        if (!tipSocket) problem([...path, 'tip'], "a tip is a point or a socket's name");
+      } else if (modifier.tip) {
+        const [x, y, z] = modifier.tip;
+        tip = [x, y, z];
+        if (![x, y, z].every(Number.isFinite)) problem([...path, 'tip'], 'a point is 3 numbers');
+      }
+      iterations = modifier.iterations ?? DEFAULT_IK_ITERATIONS;
+      if (!(Number.isInteger(iterations) && iterations >= 1 && iterations <= MAX_IK_ITERATIONS)) {
+        problem([...path, 'iterations'], `iterations are a whole number, 1-${MAX_IK_ITERATIONS}`);
+      }
+      tolerance = modifier.tolerance ?? DEFAULT_IK_TOLERANCE;
+      if (!(tolerance >= 0)) problem([...path, 'tolerance'], 'a distance is 0 or more');
+      const degrees = modifier.maxStep ?? 0;
+      if (!(degrees >= 0 && degrees <= 180)) problem([...path, 'maxStep'], 'an angle is 0-180°');
+      maxStep = (degrees * Math.PI) / 180;
     }
     return {
       type,
@@ -165,7 +317,25 @@ export const compileAnimModifiers = (
       blendTime,
       maxDrop,
       dropHalfLife,
+      boneNames,
+      target,
+      poleKind,
+      poleTarget,
+      poleDirection,
+      matchRotation,
+      softReach,
+      solver,
+      tip,
+      tipSocket,
+      iterations,
+      tolerance,
+      maxStep,
     };
   };
-  return { modifiers: (def.modifiers ?? []).map(compileModifier), strideWarps };
+  return {
+    modifiers: (def.modifiers ?? []).map(compileModifier),
+    strideWarps,
+    targets,
+    targetIndex,
+  };
 };

@@ -100,7 +100,7 @@ Add dynamic tier size changing during run time for physics simulation tier sizes
 - Two small engine changes would make runtime changes safe. Each is a fairly small addition:
 -- An in-place updatePhysicsTierPolicyRings. It would recompute withinSq / leaveSq on the running policy and keep the pending measurements. Decisions already read the radii when they're made, not when the positions are measured, so the measurements stay valid.
 -- An optional per-step transition budget in physicsTierSystem. Applying requests in entity id order would keep it deterministic.
-- Longer term, add count caps to the rings (maxMembers per tier, like Mass LOD). That gives you per-area behaviour without authoring zones. Per-area overrides proper belong with p352's Phase 5, cell driving with p353.
+- Longer term, add count caps to the rings (maxMembers per tier, like Mass LOD). That gives us per-area behaviour without authoring zones. Per-area overrides proper belong with p352's Phase 5, cell driving with p353.
 
 If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
 
@@ -377,7 +377,7 @@ I would want to support at least these parameters:
 - Cone outer gain = Volume outside the sound cone
 - Doppler factor = Perceived pitch change from relative motion
 
-Could we also add audio occlusion? Imagine a machine running inside a room. You walk outside, and the wall should attenuate the sound. I would like to propose (you shoot this idea down if it isn't viable):
+Could we also add audio occlusion? Imagine a machine running inside a room. You walk outside, and the wall should attenuate the sound. I would like to propose (you can shoot this idea down if it isn't viable):
 - Audio obstruction: Something partially blocks the direct sound path.
 - Audio occlusion: An obstacle significantly reduces or filters the sound.
 - The physics system could perform an occasional raycast between the listener and source.
@@ -439,7 +439,7 @@ Mute when unfocused = Toggle
 One additional feature worth considering is audio ducking. For example, when a character speaks, music automatically becomes quieter. When a cinematic starts, ambient sounds can fade down. This should be configurable through bus relationships rather than hardcoded behavior.
 
 **Equalizer**
-I would absolutely include an EQ system. The Web Audio API has BiquadFilterNode, which gives you the building blocks for low-pass, high-pass, band-pass, lowshelf, highshelf, peaking, notch and all-pass filters. I'd provide two levels of control:
+I would absolutely include an EQ system. The Web Audio API has BiquadFilterNode, which gives us the building blocks for low-pass, high-pass, band-pass, lowshelf, highshelf, peaking, notch and all-pass filters. I'd provide two levels of control:
 Basic EQ:
 - Bass.
 - Mid.
@@ -464,7 +464,7 @@ I'd start with these:
 - Chorus = Modulation
 - Flanger = Modulation
 - Pitch shift = Sound transformation
-I don't want to implement every effect from scratch immediately (just 3-4 is enough) but we can create a plan or plans for them. Many can be built from native Web Audio nodes. For advanced processing, AudioWorklet can provide custom DSP without running processing in the main application thread. One important design decision: effects should be attachable to both individual sources and buses, with optional send/return routing. For example, you could send 30% of a machine's sound to a shared industrial reverb bus instead of creating a separate reverb for every machine. This is more efficient and makes the mixer much more flexible.
+I don't want to implement every effect from scratch immediately (just 3-4 is enough) but we can create a plan or plans for them. Many can be built from native Web Audio nodes. For advanced processing, AudioWorklet can provide custom DSP without running processing in the main application thread. One important design decision: effects should be attachable to both individual sources and buses, with optional send/return routing. For example, we could send 30% of a machine's sound to a shared industrial reverb bus instead of creating a separate reverb for every machine. This is more efficient and makes the mixer much more flexible.
 
 **Music system and mixing**
 This is something I'd treat as a separate subsystem within Audio. There are two different capabilities here:
@@ -475,7 +475,7 @@ I'd support both. For example:
 - Combat: add percussion and bass.
 - Boss encounter: add tension.
 - Victory: fade out the combat layers and introduce a victory theme.
-The crucial part is that the stems remain synchronized. You don't want a new layer to start halfway through a musical bar. I'd support:
+The crucial part is that the stems remain synchronized. We don't want a new layer to start halfway through a musical bar. I'd support:
 - Synchronized playback.
 - Individual stem volumes.
 - Fade curves.
@@ -531,7 +531,7 @@ For a game engine, I'd support at least:
 - WAV = Uncompressed source and short effects
 The browser's actual codec support should be checked rather than assumed. The engine can select an appropriate asset variant at load time.
 
-Offline audio rendering / baking (this could be an optional feature as we already have tons of features). The Web Audio API provides OfflineAudioContext, which can render an audio graph to an AudioBuffer without playing it through the speakers. It can render faster than real time. You could use this for:
+Offline audio rendering / baking (this could be an optional feature as we already have tons of features). The Web Audio API provides OfflineAudioContext, which can render an audio graph to an AudioBuffer without playing it through the speakers. It can render faster than real time. We could use this for:
 - Combining multiple ambient tracks.
 - Creating pre-mixed audio loops.
 - Rendering sound effect variations.
@@ -539,7 +539,7 @@ Offline audio rendering / baking (this could be an optional feature as we alread
 - Combining music stems into alternate versions.
 - Rendering complex effect chains.
 - Generating audio previews.
-For example, you could take five industrial ambient tracks, apply EQ and reverb, mix them together and export one optimized ambient loop. This can reduce runtime voice count and processing requirements.
+For example, we could take five industrial ambient tracks, apply EQ and reverb, mix them together and export one optimized ambient loop. This can reduce runtime voice count and processing requirements.
 
 **Sound settings and configuration**
 I'd make the audio configuration part of the general game settings framework, but keep the audio feature responsible for applying the settings. I would separate three concepts:
@@ -694,7 +694,7 @@ We could also support different collision responses based on surface material. S
 - Lighting = Particle response to scene lighting
 - LOD and budgets = Performance control
 
-I would also include a particle event system: particle collision, death, spawn and trigger events. These can feed back into the Composer. For instance, a spark particle could spawn a tiny secondary spark when it hits the ground. Soft particles should be part of the particle renderer, not a separate effect type. Typically, you compare the particle's depth against the scene depth texture and fade its opacity as it intersects nearby geometry. This avoids the harsh intersection line you often see with smoke and dust. I would design the renderer around the depth resources and render pipeline capabilities we have available, rather than assuming every material/render pass has access to a compatible depth texture (I don't know how this should be implemented, I will leave this to you to implement in a performant way).
+I would also include a particle event system: particle collision, death, spawn and trigger events. These can feed back into the Composer. For instance, a spark particle could spawn a tiny secondary spark when it hits the ground. Soft particles should be part of the particle renderer, not a separate effect type. Typically, we compare the particle's depth against the scene depth texture and fade its opacity as it intersects nearby geometry. This avoids the harsh intersection line we often see with smoke and dust. I would design the renderer around the depth resources and render pipeline capabilities we have available, rather than assuming every material/render pass has access to a compatible depth texture (I don't know how this should be implemented, I will leave this to you to implement in a performant way).
 
 **Flipbooks**
 I would design the flipbook system around a few different asset types. A good example of the goal for these is Battlefront II – Layered Explosion (excellent breakdown of layered game VFX and I would want to achieve similar effects with Aekasha): https://simonschreibt.de/gat/battlefront-ii-layered-explosion/?utm_source=chatgpt.com
@@ -709,7 +709,7 @@ Basic 2D flipbooks:
 - Camera-facing, axis-aligned or custom orientation.
 
 Advanced flipbooks:
-This is where you can get closer to the Battlefront-style effects.
+This is where we can get closer to the Battlefront-style effects.
 - Color/albedo frames.
 - Normal maps.
 - Depth maps.
@@ -733,13 +733,13 @@ Aekasha importer (Atlas generation, compression, metadata and validation)
        v
 Flipbook asset (Reusable runtime asset for particles or Composer effects)
 
-Blender's volumetric simulations can also be exported as VDB sequences. However, I would not make the browser runtime depend on reading OpenVDB directly. Instead, use a build-time conversion process to generate the runtime textures or flipbook assets you need. I would want to support at least (please suggest or implement more if you see them a good addition):
+Blender's volumetric simulations can also be exported as VDB sequences. However, I would not make the browser runtime depend on reading OpenVDB directly. Instead, use a build-time conversion process to generate the runtime textures or flipbook assets we need. I would want to support at least (please suggest or implement more if you see them a good addition):
 - Color + alpha flipbooks.
 - Color + alpha + depth.
 - Color + alpha + normal.
 - Multiple directional views.
 - High-resolution cinematic flipbooks.
-For explosions, consider storing the flipbook frames in texture arrays rather than relying exclusively on a single giant atlas. This can simplify frame addressing and avoid some atlas sampling issues. You can support both depending on the asset and renderer.
+For explosions, consider storing the flipbook frames in texture arrays rather than relying exclusively on a single giant atlas. This can simplify frame addressing and avoid some atlas sampling issues. We can support both depending on the asset and renderer.
 
 **Volumetrics (share the renderer, not the ownership)**
 I want volumetrics for:
@@ -765,14 +765,14 @@ I would not try to build one universal volumetric technique that handles everyth
 - Flipbooks = Cheaper approximations of smoke and explosions
 - Analytic primitives = Fog spheres, simple steam and localized clouds
 
-For WebGPU, we can implement volumetric raymarching through your rendering pipeline using 3D textures and compute resources where appropriate. However, real-time volumetric lighting, shadows and temporal reconstruction are expensive. I would introduce quality tiers early:
+For WebGPU, we can implement volumetric raymarching through our rendering pipeline using 3D textures and compute resources where appropriate. However, real-time volumetric lighting, shadows and temporal reconstruction are expensive. I would introduce quality tiers early:
 - Low: procedural approximation or flipbook.
 - Medium: lower-resolution raymarching.
 - High: higher-resolution raymarching with lighting.
 - Cinematic: temporal accumulation, richer lighting and additional detail.
 Also think about temporal stability. Volumetric effects can flicker or look noisy when the camera moves. Temporal accumulation, jittered sampling and appropriate history management will eventually become important.
 
-For liquids, I would be more cautious. Volumetric smoke and clouds are fundamentally different from convincing liquid rendering. You may want a separate liquid rendering feature that shares some of the volume infrastructure, rather than trying to make every liquid effect a generic smoke volume.
+For liquids, I would be more cautious. Volumetric smoke and clouds are fundamentally different from convincing liquid rendering. We may want a separate liquid rendering feature that shares some of the volume infrastructure, rather than trying to make every liquid effect a generic smoke volume.
 
 **Animated meshes (integrate, don't duplicate)**
 We already have an animation system. The VFX Manager should be able to start, stop, synchronize and parameterize animations, but it should not implement another animation runtime. There are, however, some animation-like features that do belong in VFX:
@@ -787,7 +787,7 @@ We already have an animation system. The VFX Manager should be able to start, st
 - Vertex shader effects.
 
 I would distinguish between two things:
-- Object animation: a robot arm moves, a chest opens, a character performs an action. This belongs to your animation system.
+- Object animation: a robot arm moves, a chest opens, a character performs an action. This belongs to our animation system.
 - Visual effect animation: a mesh dissolves, a surface burns, an object emits animated energy, a mesh deforms during an explosion. This belongs to VFX/material/shader systems.
 
 The Composer can coordinate both. For example, an exploding machine might:
@@ -808,7 +808,7 @@ There are a few capabilities I would consider essential for a production-quality
 - Shockwaves and distortion: radial rings, heat haze, refraction, water ripples and screen-space distortion. Some belong in scene rendering, others in PostFX.
 - Dynamic lights: an explosion can create a short-lived light, and sparks can contribute small emissive effects. Use a strict light budget and pooling; don't create unlimited real-time lights.
 - Environmental forces and fields: wind, turbulence, gravity, vortexes, attractors and directional forces. These can be shared by particles, foliage, clouds and other simulation systems.
-- Surface and material effects: dissolve, burn, wetness, scorch, snow accumulation, emissive pulses and damage overlays. These can be implemented through your material system and controlled by VFX.
+- Surface and material effects: dissolve, burn, wetness, scorch, snow accumulation, emissive pulses and damage overlays. These can be implemented through our material system and controlled by VFX.
 
 I would also build the following into the architecture from the beginning:
 - Pooling: reuse particle emitters, flipbook instances, decals and other short-lived objects.
@@ -867,7 +867,7 @@ This should be its own view with all the different component editors (accessed v
 The same pattern can then be used for flipbooks and volumetrics, with different specialized controls.
 
 Preview viewport:
-This is particularly important. The editor should have a dedicated preview area where you can:
+This is particularly important. The editor should have a dedicated preview area where we can:
 - Play, pause and restart.
 - Scrub through time.
 - Change the random seed.
@@ -876,10 +876,10 @@ This is particularly important. The editor should have a dedicated preview area 
 - Display bounding boxes and simulation bounds.
 - Show particle counts, draw calls and GPU/CPU timing (the performance should also be measured in the main profiler).
 - Preview the effect in isolation or inside a test scene.
-For volumetrics, I would add a quality selector so you can see how the effect looks at different rendering budgets.
+For volumetrics, I would add a quality selector so we can see how the effect looks at different rendering budgets.
 
 **VFX assets and file definitions:**
-The JSON definitions would describe the asset, its parameters, references, configuration and implementation type. TypeScript would implement custom behavior or simulation where necessary. I would avoid requiring a TypeScript file for every simple effect. A particle emitter or flipbook that only uses built-in functionality should be configurable through JSON alone. A custom TypeScript implementation should be an extension, not a requirement. I would follow the same general design philosophy you have for custom TSL materials: data-driven definitions plus TypeScript implementations where needed. For example:
+The JSON definitions would describe the asset, its parameters, references, configuration and implementation type. TypeScript would implement custom behavior or simulation where necessary. I would avoid requiring a TypeScript file for every simple effect. A particle emitter or flipbook that only uses built-in functionality should be configurable through JSON alone. A custom TypeScript implementation should be an extension, not a requirement. I would follow the same general design philosophy we have for custom TSL materials: data-driven definitions plus TypeScript implementations where needed. For example:
 assets/
 └── vfx/
     ├── explosions/
@@ -996,7 +996,7 @@ I would compose wind from multiple layers rather than having one global vector:
 4. Local wind fields (Areas with their own wind behavior, such as valleys, mountain passes, buildings and storms)
 5. Environmental modifiers (Sheltering, terrain influence, altitude, obstacles and other factors)
 
-You can combine these to calculate the final wind velocity at any point. For example:
+We can combine these to calculate the final wind velocity at any point. For example:
 
 vec{W}_{final} = vec{W}_{base} + vec{W}_{gust} + vec{W}_{local} + vec{W}_{turbulence}
 
@@ -1052,7 +1052,7 @@ I would make weather data-driven, using weather presets and transitions. For exa
   }
 }
 ```
-The values here are illustrative, not a proposed final schema. The weather system owns the current conditions and transitions between them. It does not need to know how each consumer renders those conditions. For example, when you transition from clear weather to a heavy storm:
+The values here are illustrative, not a proposed final schema. The weather system owns the current conditions and transitions between them. It does not need to know how each consumer renders those conditions. For example, when we transition from clear weather to a heavy storm:
 - Wind System gradually increases wind speed and turbulence.
 - Precipitation System starts rain.
 - Surface Conditions System begins accumulating water.
@@ -1071,7 +1071,7 @@ I would support:
 - Weather events, such as thunderstorms or sudden gusts.
 - Randomized weather sequences.
 - Scripted weather changes.
-A particularly useful feature is parameter overrides. For example, you might be in a cloudy weather preset but want to temporarily increase wind speed without replacing the entire weather state.
+A particularly useful feature is parameter overrides. For example, we might be in a cloudy weather preset but want to temporarily increase wind speed without replacing the entire weather state.
 
 ```typescript
 weather.transitionTo("cloudy", {
@@ -1082,7 +1082,7 @@ weather.setOverride("wind.speed", 20, {
   duration: 10,
 });
 ```
-I would also separate the weather state from its visual presentation. You might have a thunderstorm that has already started raining but whose clouds and lighting are still transitioning.
+I would also separate the weather state from its visual presentation. We might have a thunderstorm that has already started raining but whose clouds and lighting are still transitioning.
 
 **Events are important, but don't use events for everything**
 Our general engine event system is a very good fit here. However, I would use two complementary mechanisms:
@@ -1123,7 +1123,7 @@ But a particle system should not need to wait for an event every time it wants t
 I would avoid emitting wind.changed every frame. That can become extremely noisy. Prefer threshold-based notifications or explicit gust events.
 
 **Rain, wetness and surface conditions**
-This is where I would make a clear distinction between precipitation and wetness. Rain is something that falls through the world. Wetness is a condition of surfaces that changes over time. Your terrain materials already support wetness, which is a good starting point. I would make the Surface Conditions System responsible for supplying that wetness data. At a basic level, wetness is a value between 0 and 1:
+This is where I would make a clear distinction between precipitation and wetness. Rain is something that falls through the world. Wetness is a condition of surfaces that changes over time. Our terrain materials already support wetness, which is a good starting point. I would make the Surface Conditions System responsible for supplying that wetness data. At a basic level, wetness is a value between 0 and 1:
 W \in [0,1]
 It increases when precipitation reaches a surface and decreases through evaporation and drying. A simplified model could be:
 \[
@@ -1156,7 +1156,7 @@ terrain.material.setEnvironment({
 ```
 
 Level 2: Spatial wetness
-A world-space wetness map or field. This allows different areas of the world to have different wetness values. For our terrain system, I would aim for spatial wetness. For example, you could use a low-resolution texture representing wetness over the terrain. The terrain shader samples it using world-space coordinates. You could update this map at a relatively low frequency rather than every rendering frame. For larger worlds, use tiled maps or clipmaps around the camera. This avoids needing a massive texture for the entire world. I would also expose wetness independently of material appearance. Your material system can decide what wetness does visually:
+A world-space wetness map or field. This allows different areas of the world to have different wetness values. For our terrain system, I would aim for spatial wetness. For example, we could use a low-resolution texture representing wetness over the terrain. The terrain shader samples it using world-space coordinates. We could update this map at a relatively low frequency rather than every rendering frame. For larger worlds, use tiled maps or clipmaps around the camera. This avoids needing a massive texture for the entire world. I would also expose wetness independently of material appearance. Our material system can decide what wetness does visually:
 - Darker albedo.
 - Increased smoothness.
 - Reduced roughness.
@@ -1169,7 +1169,7 @@ This is important because wetness should not dictate the appearance of every mat
 - Dust = Surface accumulation
 - Ice = Slipperiness and visual coating
 - Puddles = Local water surfaces
-You don't need to implement all of them immediately. But a generic surface-condition interface will make adding them much easier.
+We don't need to implement all of them immediately. But a generic surface-condition interface will make adding them much easier.
 
 **Precipitation should be its own feature**
 I would create a Precipitation System that supports different precipitation types:
@@ -1177,7 +1177,7 @@ I would create a Precipitation System that supports different precipitation type
 - Snow
 - Hail
 - Mist
-The Precipitation System should control the environmental parameters, while the actual visuals can be implemented using your VFX systems. For rain, for example:
+The Precipitation System should control the environmental parameters, while the actual visuals can be implemented using our VFX systems. For rain, for example:
 - A particle system renders nearby rain.
 - A shader or screen-space technique can provide distant rain.
 - Small impact particles create splashes.
@@ -1234,7 +1234,7 @@ foliageMaterial.setWind({
   turbulence: wind.turbulence,
 });
 ```
-Your particle system might use the same wind sample but apply it differently:
+Our particle system might use the same wind sample but apply it differently:
 ```typescript
 particle.velocity.addScaledVector(
   wind.velocity,
@@ -1258,7 +1258,7 @@ I would avoid implementing five different wind calculations. Instead, define a c
 Wind field -> CPU sampling (Physics, gameplay, CPU particles, animation) -> GPU representation (Foliage, GPU particles, clouds, volumetrics)
 Both use the same underlaying field parameters, coordinate conventions and time source.
 
-For a first implementation, the wind field could be calculated from a few parameters and procedural noise. We don't need a full 3D wind simulation. Later, you could use a 2D or 3D wind texture to represent more complex local wind variations. This would be particularly useful for large environments. I would also make the field deterministic for a given world position and simulation time. This helps keep CPU and GPU responses consistent, and makes debugging easier. For wetness, the equivalent shared resource could be a world-space texture or tiled field that both CPU queries and terrain shaders can access.
+For a first implementation, the wind field could be calculated from a few parameters and procedural noise. We don't need a full 3D wind simulation. Later, we could use a 2D or 3D wind texture to represent more complex local wind variations. This would be particularly useful for large environments. I would also make the field deterministic for a given world position and simulation time. This helps keep CPU and GPU responses consistent, and makes debugging easier. For wetness, the equivalent shared resource could be a world-space texture or tiled field that both CPU queries and terrain shaders can access.
 
 **Weather editor**
 I would give this system its own editor view. I would divide it into at least these main areas (or something else if your design suggests a better UX):
@@ -1274,10 +1274,10 @@ I would have these tabs:
 - Atmosphere: fog, visibility, cloud settings and lighting integration.
 - Events: storms, lightning, thunder and scripted weather sequences.
 - Debug: environmental sampling, wind vectors, region boundaries, wetness maps and performance.
-The wind debug view would be especially useful. You should be able to see wind vectors drawn across the scene, with their length and direction indicating local wind velocity.
+The wind debug view would be especially useful. We should be able to see wind vectors drawn across the scene, with their length and direction indicating local wind velocity.
 
 **Weather regions and large worlds**
-I don't want to implement this now but you can create a plan for this (p945). I would plan for local weather from the beginning, even if our first version only has global weather. Imagine a world where one part is experiencing heavy rain, while another is relatively clear. We could have weather regions:
+I don't want to implement this now but we can create a plan for this (p945). I would plan for local weather from the beginning, even if our first version only has global weather. Imagine a world where one part is experiencing heavy rain, while another is relatively clear. We could have weather regions:
 - Global weather state.
 - Local weather volumes.
 - Storm cells.
@@ -1293,9 +1293,509 @@ weather.createRegion({
   blendDistance: 150,
 });
 ```
-When sampling weather at a position, the system combines the global state with any relevant local regions. I would keep this separate from wind zones. A weather region can influence wind, but wind zones should also work independently. For example, a mountain pass could be windy even when the weather is clear. Also consider altitude. It could affect temperature, precipitation type, wind and cloud conditions. You don't need a meteorological simulation, but allowing altitude-based modifiers will be useful. As said, this does not need to be part of the epic and can become a stub plan.
+When sampling weather at a position, the system combines the global state with any relevant local regions. I would keep this separate from wind zones. A weather region can influence wind, but wind zones should also work independently. For example, a mountain pass could be windy even when the weather is clear. Also consider altitude. It could affect temperature, precipitation type, wind and cloud conditions. We don't need a meteorological simulation, but allowing altitude-based modifiers will be useful. As said, this does not need to be part of the epic and can become a stub plan.
 
 If you feel that there could be some beneficial features regarding this plan that are not mentioned here, please suggest them, or if they are small, go ahead and add them to the plan/plans. The engine event system should be used for this. The VFX Composer should be able to reference an audio cue or trigger an audio action, but the Audio Manager should own playback, spatialization, mixing, effects and lifecycle.
+
+If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
+
+************************************
+
+
+Create "Engine clock, game clock, timer service, and calendar service" plan in docs/plans/p620_engine-and-game-clocks-and-timer-and-calendar-services.md
+
+Category: Time
+
+UNDER_CONSTRUCTION
+We need to add better time management to Aekasha. My recommendation is to create a central Time System with several services (you can challenge this but provide reasons):
+- Engine Clock - measures frame and simulation time.
+- Game Clock - represents the passage of time in the game world.
+- Timer Service - manages countdowns, stopwatches and scheduled callbacks.
+- Calendar Service - optional dates, weekdays, months, years and calendar rules.
+
+The Skybox, Weather, VFX, Animation, Physics and gameplay systems can then consume whichever time service they need.
+
+**1. The overall architecture**
+
+TIME SYSTEM = Central time management, clocks, time scaling and scheduling.
+- Engine Clock = Frame delta, elapsed time, fixed timestep, real-time clock.
+- Game Clock = World time, time scale, pause, day progression.
+- Timer Service = Stopwatches, countdowns, intervals, scheduled actions.
+- Calendar Service = Dates, weekdays, months, years and calendar events (note that these should default to Earth time but should be customizable to any planet).
+
+Systems consuming time (note that not all of these have been implemented yet but will be):
+- Skybox
+- Weather
+- Lighting
+- Animation
+- Physics
+- VFX
+- Audio
+- Gameplay
+- AI/NPCs
+
+The important thing is that these services should not all be mandatory.
+
+For example:
+- A game can use the Engine Clock and Timer Service without having a day/night cycle.
+- A game can use the Skybox's own manually controlled sun and moon without the Game Clock.
+- A game can use the Game Clock without having a calendar.
+- A game can use the Calendar Service for a simulation game with dates and seasons.
+- A platformer can use stopwatches to measure level completion times without using any world-time functionality.
+
+This is the same modular approach we've tried to implement everywhere in Aekasha and I think this is important (Audio, VFX and Environment systems will also be implemented this way). Please check whether our CLAUDE.md files have this implementation rule clearly described and if not, please add it.
+
+Time formatting:
+I would include utility functions for formatting durations:
+```typescript
+Time.formatDuration(92345);
+// "01:32.345"
+
+Time.formatDuration(3723, {
+  format: "hh:mm:ss",
+});
+// "01:02:03"
+```
+This is useful for race times, speedruns, leaderboards and UI.
+
+Deterministic time and replay:
+Because we have a physics system and we are building a general event system, I would consider deterministic simulation time as an architectural requirement. The Timer Service should be able to advance from a fixed simulation tick, rather than depending on the rendering frame rate. This is particularly important if we eventually want:
+- Replay systems.
+- Deterministic gameplay tests.
+- Network synchronization.
+- Repeatable physics simulations.
+- Recorded gameplay events.
+I wouldn't promise deterministic simulation merely because the clock is fixed-step. Physics, random number generation and event ordering must also be deterministic. But a well-designed time system is a necessary foundation.
+
+**2. Engine Clock: the foundation**
+
+The Engine Clock should be the source of truth for measuring time inside the engine.
+
+It should expose at least:
+- deltaTime = Time since previous frame
+- elapsedTime = Time since engine/game loop started
+- unscaledDeltaTime = Frame delta unaffected by game time scaling
+- unscaledElapsedTime = Elapsed real-time progression
+- fixedDeltaTime = Configured physics/simulation timestep
+- frameCount = Number of processed frames
+- fps = Current or averaged frame rate
+We already have some of these concepts in our rendering and physics loops. I would centralize their definitions and ownership rather than create another competing clock.
+
+One particularly important distinction is scaled versus unscaled time. For example, when a player pauses a game:
+- World time should stop.
+- Gameplay animations may stop.
+- Physics simulation may stop.
+- A pause-menu animation should continue.
+- A UI stopwatch might continue if it is measuring real elapsed time.
+- A real-world network timeout should continue.
+This is why we need separate time domains.
+
+Use a monotonic clock:
+For elapsed time, use a monotonic clock rather than the system calendar clock. A system clock can be adjusted by the operating system, whereas a monotonic clock is designed to measure elapsed time reliably. This matters for:
+- Level completion times.
+- Cooldowns.
+- Frame timing.
+- Performance measurements.
+- Countdown timers.
+The calendar's current date and time is a different concern.
+
+**3. Game Clock: the time experienced in the game world**
+
+This is the clock that I would connect to the Skybox and Weather systems. It represents the passage of time inside the game, independently of how much real time has passed.
+
+For example, we might configure:
+- 1 real second = 1 game minute.
+- 1 real minute = 1 game hour.
+- 24 game hours = 24 real minutes.
+Or perhaps our game uses a much faster day/night cycle.
+
+I would expose a configurable time scale:
+```typescript
+gameClock.setTimeScale(60);
+```
+Here, 60 means that game time advances 60 times faster than real time.
+
+I would also support:
+```typescript
+gameClock.pause();
+gameClock.resume();
+
+gameClock.setTimeScale(0.5);
+gameClock.setTimeScale(10);
+gameClock.setTimeScale(120);
+```
+
+A few important features:
+- Pause and resume.
+- Time scale.
+- Set current world time.
+- Advance or rewind time.
+- Set a time-of-day value.
+- Smooth transitions.
+- Independent clocks for different gameplay contexts, if needed.
+- Serialization and restoration.
+I would not make the game clock necessarily represent a calendar date. Initially, it can simply represent elapsed world time and time of day.
+
+Time of day:
+I would represent time of day as a normalized value between 0 and 1, or as seconds since midnight. For example (table):
+Time	Normalized value
+00:00	0.000
+06:00	0.250
+12:00	0.500
+18:00	0.750
+23:59	Almost 1.000
+This makes it convenient for shaders and animation curves.
+
+For example, the Skybox could calculate sun position from the normalized time of day, while the Lighting System could use curves to determine ambient intensity and color temperature.
+
+I would expose both a convenient representation and a precise internal representation:
+```typescript
+gameClock.timeOfDay; // 0..1
+gameClock.hour;      // 0..23
+gameClock.minute;    // 0..59
+gameClock.second;    // 0..59
+```
+The normalized value is particularly useful when interpolating between sunrise, daytime, sunset and night time.
+
+Multiple clocks:
+Some games may need several independent clocks. For example:
+- Main world clock.
+- Dungeon clock.
+- Race clock.
+- Mission clock.
+- Simulation clock.
+I would allow named Game Clock instances rather than assuming there can only ever be one.
+```typescript
+const worldClock = time.createGameClock("world");
+const raceClock = time.createGameClock("race");
+
+raceClock.setTimeScale(1);
+```
+This can be useful for minigames or separate simulations. However, I would not introduce multiple clocks everywhere by default. Most games will only need one world clock.
+
+**4. How the Skybox should use the Time System**
+
+I would keep the Skybox independent. The Skybox should have two modes:
+- Manual mode = The Skybox owns its own sun position, moon position, sky colors and time progression. No Game Clock dependency is required (this is how it currently works).
+- Time-driven mode = The Skybox reads the Game Clock and updates its sun, moon, lighting and sky appearance accordingly.
+
+I would implement this as a time provider abstraction rather than having the Skybox directly depend on a particular Game Clock instance. For example:
+```typescript
+interface TimeProvider {
+  getTimeOfDay(): number;
+  subscribe(callback: (time: number) => void): () => void;
+}
+```
+
+The Skybox can then accept a provider:
+```typescript
+skybox.setTimeProvider(gameClock);
+```
+
+Or it can use its own internal provider:
+```typescript
+skybox.setTimeProvider(skybox.internalClock);
+```
+
+This gives us a nice separation. The Skybox should also expose a manual override, so an artist can force a particular time of day in the editor even when the Game Clock is running.
+
+For example:
+```typescript
+skybox.setTimeMode("manual");
+skybox.setTimeOfDay(0.75);
+```
+
+And:
+```typescript
+skybox.setTimeMode("provider");
+skybox.setTimeProvider(gameClock);
+```
+
+I would avoid making the Skybox responsible for changing the Game Clock. It should consume time, not own it.
+
+Don't limit the integration to the Skybox. The same clock can drive:
+- Sun and moon positions.
+- Lighting intensity and color.
+- Atmospheric scattering.
+- Cloud lighting and movement.
+- Star visibility.
+- Fog and atmospheric conditions.
+- Weather transitions.
+- Ambient audio.
+- Night-time VFX, such as fireflies.
+- NPC schedules and gameplay events.
+I would make the Environment System a consumer of Game Clock time too.
+
+This also gives us a useful separation between time and environment: the Game Clock says it is 20:00; the Environment System then determines whether that means a clear evening, a rainy night or a storm.
+
+**5. Timer Service: stopwatches, countdowns and scheduled actions**
+
+This is another major feature, and I would definitely make it part of the core system. The Timer Service should be usable without the Game Clock or Calendar Service.
+
+I would support four main timer types:
+- Stopwatch = Measures elapsed time. Useful for platformer level completion, race times, speedruns and gameplay statistics.
+- Countdown = Counts down from a specified duration. Useful for timed challenges, bombs, abilities and missions.
+- Interval timer = Repeats an action at a configured interval. Useful for periodic gameplay actions, regeneration and recurring events.
+- Scheduled timer = Executes an action at a particular time or after a delay. Useful for scheduled world events, NPC schedules and scripted sequences.
+
+I would also support:
+- Start, stop, pause and resume.
+- Reset.
+- Set duration.
+- Elapsed and remaining time.
+- Completion callbacks.
+- Progress callbacks, if requested.
+- Repeating timers.
+- Timer groups.
+- Cancellation.
+- Optional persistence.
+- Timer labels and metadata.
+
+A practical API:
+For a platformer, we might use:
+```typescript
+const levelTimer = timers.createStopwatch({
+  id: "level-01",
+  clock: "unscaled",
+});
+
+levelTimer.start();
+
+// When the player finishes:
+levelTimer.stop();
+
+const completionTime = levelTimer.elapsed;
+```
+
+For a bomb:
+```typescript
+const bombTimer = timers.createCountdown({
+  duration: 10,
+  clock: "game",
+  onComplete: () => {
+    explosion.trigger();
+  },
+});
+
+bombTimer.start();
+```
+Notice the clock option. This is important.
+
+A countdown based on game time should pause when the game is paused. A real-time countdown may need to continue.
+
+Timer clock domains:
+I would support at least these domains:
+- unscaled = Uses real elapsed engine time; unaffected by game pause or time scale
+- game = Follows the Game Clock, including pause and time scale
+- fixed = Advances in fixed simulation ticks
+The fixed domain is useful for deterministic simulation-oriented timers. For example, an ability cooldown that must advance in the same fixed-step simulation as gameplay.
+
+I would not make every timer use JavaScript setTimeout or setInterval. Instead, the Timer Service should update timers from the relevant clock and manage their lifecycle itself. This gives us predictable pause behaviour, time scaling, cancellation and centralized debugging.
+
+Timer groups and scopes:
+This is a very useful feature for games. Imagine a player starts a level with several active timers. When the level ends, we might want to cancel all timers belonging to that level without affecting global timers.
+
+```typescript
+const levelScope = timers.createScope("level-01");
+
+levelScope.createCountdown({
+  duration: 30,
+});
+
+levelScope.createInterval({
+  interval: 5,
+});
+
+// Cancel all timers belonging to the level
+levelScope.cancelAll();
+```
+This helps avoid callbacks firing after the objects or scenes that created them have been destroyed.
+
+
+
+**6. Calendar Service**
+
+Not every game needs a calendar. A platformer probably doesn't care what day it is. A farming simulator, RPG or city builder might depend heavily on it.
+
+I would support two concepts:
+- Game calendar: the fictional date and time inside the game (mimicking the earth calendar, some fantasy world calendar or another planet's calendar)
+- Real-world calendar: the actual date and time on the player's device.
+
+These should never be confused. For example, a game could start on:
+- Year: 1245
+- Month: 3
+- Day: 12
+- Weekday: Monday
+- Time: 08:00
+And the game could advance through several fictional years during a few hours of real play.
+
+Make the calendar configurable:
+I would avoid hardcoding 12 months, 7 weekdays and 365 days into the core clock.
+
+Instead, define a calendar configuration:
+```typescript
+interface CalendarDefinition {
+  id: string;
+
+  weekdays: string[];
+
+  months: {
+    id: string;
+    name: string;
+    days: number;
+  }[];
+
+  daysPerYear?: number;
+}
+```
+
+This is only a starting point. We will also need rules for leap years or variable-length years if we want realistic or fictional calendars.
+
+This would let games implement:
+- Standard Gregorian calendar.
+- Fictional fantasy calendars.
+- Different numbers of months.
+- Different weekday cycles.
+- Different year lengths.
+- Custom seasonal calendars.
+I would also support calendar events:
+```typescript
+calendar.events.on("day.changed", callback);
+calendar.events.on("month.changed", callback);
+calendar.events.on("year.changed", callback);
+```
+
+Potential uses include:
+- NPC schedules.
+- Shops opening and closing.
+- Farming seasons.
+- Crop growth.
+- Holidays and festivals.
+- Quests with deadlines.
+- World events.
+- Seasonal weather.
+One important detail: don't use JavaScript's Date object as the underlying representation of fictional game dates. It is designed around the Gregorian calendar and real-world time zones. Our game calendar should have its own date representation and arithmetic. We should also somehow take into account that a game could have several calendars. An example of this could be flying from Earth to another planet. We should then be able to show/switch to another calendar with different day, month and year lengths when arriving to the other planet.
+
+**7. Time dilation (if possible)**
+
+We already have time scaling at the Game Clock level, but I would eventually support localized time dilation. For example:
+- A slow-motion area.
+- A character affected by a time-freeze ability.
+- A projectile moving in slow motion.
+- A gameplay sequence that speeds up independently.
+I would not implement this by changing the global Game Clock. Instead, it should be a separate capability that can be consumed by selected systems or entities. If this is not easy to implement, we could leave this out, but I wish we would study this and keep this feature in mind when implement the rest of the epic. If this is something we can implement, then this plan should be the last plan of the epic (and I might develop this at a later stage, so the plan can be a stub/study).
+
+**8. Events and notifications**
+
+I would use events for meaningful time changes, but avoid firing events every frame.
+
+For example:
+Event	When it occurs
+- clock.started = Clock starts
+- clock.paused = Clock pauses
+- clock.resumed = Clock resumes
+- clock.timeScale.changed = Time scale changes
+- time.hour.changed = Game hour changes
+- time.day.changed = Game day changes
+- time.month.changed = Month changes
+- time.year.changed = Year changes
+- timer.completed = Timer finishes
+- timer.cancelled = Timer is cancelled
+For consumers that need continuous time values, provide queries or subscriptions to the clock rather than broadcasting an event on every update.
+
+For example, the Skybox may update its sun position every frame using the current time. But an NPC shop probably only needs to know when the day or opening period changes. I would also support configurable update frequencies for subscribers. Not everything needs to react at 60 or 120 updates per second.
+
+**9. Suggested project structure**
+
+Following the modular architecture we've discussed for Ækasha, I would organize it something like this (change as you please and make it follow the already established patterns):
+time/
+├── core/
+│   ├── TimeManager
+│   ├── EngineClock
+│   ├── Clock
+│   └── TimeDomain
+│
+├── game-clock/
+│   ├── GameClock
+│   ├── TimeScale
+│   └── TimeOfDay
+│
+├── timers/
+│   ├── TimerManager
+│   ├── Stopwatch
+│   ├── Countdown
+│   ├── Interval
+│   └── TimerScope
+│
+├── calendar/
+│   ├── Calendar
+│   ├── CalendarDefinition
+│   ├── GameDate
+│   └── CalendarEvents
+│
+└── utilities/
+    ├── TimeFormatter
+    └── TimeConversions
+
+The Calendar folder could be an optional module, while the other core services are available by default. I would keep the public API relatively simple.
+
+**10. Editor and depugging**
+
+I would give the Time System its own small debug/editor window and place them in the Loop controls debugger tab (if you don't agree, please tell me the reason):
+
+World clock:
+14:35:22
+Running
+Game date: Monday, 12 March, Year 1245
+
+Time controls:
+Time scale = 60×
+(radio buttons as segmented control options)
+- 0.5×
+- 1×
+- 60×
+- 120×
+Pause world clock button
+
+Timers:
+- Platformer level: 01:32.345
+- Bomb countdown: 00:08.420
+- NPC shop opening: 00:24:38
+
+Clock diagnostics:
+- Frame delta: 8.33 ms
+- Fixed timestep: 16.67 ms
+- Active timers: 3
+
+(These are just examples but feel free to make these more user/developer friendly if you think you can enhance these. Maybe the timers could also open in an edit window so we can see them all the time even if we change the debugger tab.)
+
+I would include:
+- All active clocks and their current states.
+- Time scale and pause controls.
+- Active timers, with remaining/elapsed times.
+- Calendar date and time.
+- Clock subscriptions and event diagnostics.
+- Fixed-step and frame-time information.
+- A way to manually advance or rewind game time.
+For the Skybox integration, it would be particularly useful to have a control that lets you scrub through a full day. This makes it much easier to tune sunrise, sunset and lighting transitions.
+
+**11. Recommended implementation priorities**
+
+I would make the Time System a core Ækasha feature, but split it into these responsibilities (again, please feel free to disagree but provide reasons):
+- Engine Clock = Core
+- Game Clock = Core
+- Timer Service = Core
+- Time domains and scaling = Core
+- Time events and subscriptions = Core
+- Calendar Service = Optional module
+- Custom calendars = Optional extension
+- Time dilation = Optional extension
+- Scheduled gameplay events = Timer Service capability
+There is one architectural decision I would make particularly early: never make the Skybox, Weather or other systems own the authoritative world clock. They should consume it through a time-provider interface. The Skybox can still run independently with its own internal clock when no external provider is connected.
+
+That gives us a foundation for much more than day/night cycles. It becomes the shared temporal infrastructure for gameplay, weather, NPCs, animation, physics, timers, scheduled events and eventually replay/networking.
+
+If you feel that there could be some beneficial features regarding this epic or these plans that are not mentioned here, please suggest them, or if they are small, go ahead and add them to the plan/plans.
 
 If for some reason this plan or some of its features can't or shouldn't be created with this specification or has some high risks of failing the implementation, notify immediately. You are allowed to change the naming of the plan or the header information if they are not well described, but please notify about this.
 

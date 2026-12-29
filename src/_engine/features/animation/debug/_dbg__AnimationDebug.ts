@@ -21,6 +21,7 @@ import { registerAnimationInstanceWindow } from './_dbg__AnimationInstanceWindow
 import { registerAnimGraphTableWindow } from './_dbg__AnimGraphTableWindow';
 import { animationSection } from './_dbg__AnimationSection';
 import { _registerAnimationEventsDebug } from './_dbg__AnimationEventsDebug';
+import { installModifierDebugOverlay } from './_dbg__ModifierDebugOverlay';
 import { ANIMATION_TAB_ID, createAnimationTab } from './_dbg__AnimationTab';
 import { createAnimationCreateSources } from './_dbg__AnimationCreateSources';
 import { createAnimGraphCreateForm } from './_dbg__AnimGraphCreateForm';
@@ -84,6 +85,7 @@ export const _registerAnimationDebug = () => {
   });
   createAnimationTab();
   registerEntityWindowSection(animationSection);
+  installModifierDebugOverlay();
   registerEntityWindowSection(animationEditorLinkSection);
   registerAnimationInstanceWindow();
   registerAnimGraphTableWindow();

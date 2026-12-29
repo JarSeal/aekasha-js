@@ -17,8 +17,11 @@
     "sockets": {
       "$ref": "#/definitions/__schema7"
     },
-    "__sourcePath": {
+    "limits": {
       "$ref": "#/definitions/__schema23"
+    },
+    "__sourcePath": {
+      "$ref": "#/definitions/__schema33"
     }
   },
   "required": [
@@ -26,7 +29,7 @@
     "roles"
   ],
   "additionalProperties": false,
-  "description": "A rig: an imported asset's bone name per humanoid role, for Bone masks by role, and its named sockets.",
+  "description": "A rig: an imported asset's bone name per humanoid role, for Bone masks by role, its named sockets and its joints' limits.",
   "definitions": {
     "__schema0": {
       "type": "string",
@@ -331,6 +334,114 @@
       "exclusiveMinimum": 0
     },
     "__schema23": {
+      "description": "Its joints' limits, which the IK solvers read: by role (LEFT_LOWER_LEG, …) or bone name, a role first. A role's default limit applies unless it's named here.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema24"
+        }
+      ]
+    },
+    "__schema24": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "swing": {
+            "$ref": "#/definitions/__schema25"
+          },
+          "twist": {
+            "$ref": "#/definitions/__schema28"
+          },
+          "hinge": {
+            "$ref": "#/definitions/__schema31"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A joint's limit from the bone's rest local rotation, degrees in its own frame: swing and twist, or a hinge within twist; empty, a free joint (over a default)."
+      }
+    },
+    "__schema25": {
+      "description": "The largest swing of the bone's length from its rest direction, degrees 0-180: one half-angle (a cone), or [about the bone's x, about its z] (an ellipse). Default any; not with hinge.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema26"
+        }
+      ]
+    },
+    "__schema26": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema27"
+        },
+        {
+          "type": "array",
+          "items": [
+            {
+              "$ref": "#/definitions/__schema27"
+            },
+            {
+              "$ref": "#/definitions/__schema27"
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2,
+          "additionalItems": false
+        }
+      ]
+    },
+    "__schema27": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 180
+    },
+    "__schema28": {
+      "description": "The twist's range about the bone's length, or with hinge the hinge's: [min, max], degrees -180 to 180. Default any.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema29"
+        }
+      ]
+    },
+    "__schema29": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema30"
+        },
+        {
+          "$ref": "#/definitions/__schema30"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema30": {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+    },
+    "__schema31": {
+      "description": "A hinge: the axis of the bone's own frame it turns about (a right-hand turn), within twist, and no other.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema32"
+        }
+      ]
+    },
+    "__schema32": {
+      "type": "string",
+      "enum": [
+        "X",
+        "Y",
+        "Z"
+      ]
+    },
+    "__schema33": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

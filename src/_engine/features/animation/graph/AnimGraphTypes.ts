@@ -681,17 +681,125 @@ export type AnimAimYawDef = {
   maxAngle?: number;
 };
 
+// p401 D3
+/**
+ * An IK target a graph declares: a point, or a point and a rotation (`TRANSFORM`, what a
+ * `TWO_BONE_IK`'s `matchRotation` turns the end to). The game sets it on an instance with
+ * `setAnimationTarget`; a modifier names it. Unset (or set to null), the modifiers naming it do
+ * nothing.
+ */
+export type AnimTargetDef = {
+  /** `POINT`: a position; `TRANSFORM`: a position and a rotation. */
+  type: 'POINT' | 'TRANSFORM';
+};
+
+// p401 D2
+/**
+ * A `TWO_BONE_IK`'s pole: the side the middle joint (a knee, an elbow) points to. A direction in
+ * the visual's frame (the rig's: +z forward, +y up, +x left), or a declared target's position.
+ */
+export type AnimTwoBonePoleDef =
+  | {
+      /** A direction in the visual's frame, `[x, y, z]` (a knee's `[0, 0, 1]`: forward). */
+      direction: readonly [number, number, number];
+    }
+  | {
+      /** A target's name (one of the graph's `targets`): its position. */
+      target: string;
+    };
+
+// p401 D2
+/**
+ * A `TWO_BONE_IK` pose modifier: a limb of three bones (`root`, `mid` below it, `end` below that: a
+ * leg's upper leg, lower leg and foot) bent so its end reaches a target, analytically: exact, at a
+ * constant cost. The middle joint stays a true hinge: the limb bends in the plane it bends in now
+ * (a straight one toward +z), or toward `pole`. Past its reach the limb points straight at the
+ * target; `softReach` eases the last of the reach so it never snaps straight. The end keeps its
+ * rotation in the visual's frame, or with `matchRotation` takes a `TRANSFORM` target's. Blended by
+ * the weight × its layer's applied weight, each bone's rotation from the pose's toward the
+ * solve's. A bone between two of the three (a twist bone) keeps its own rotation. Each bone is a
+ * role (one of `BONE_ROLES`, through the rig's roles) or else a bone's name in the import, so a
+ * rig without roles is solved by its names.
+ */
+export type AnimTwoBoneIkDef = {
+  type: 'TWO_BONE_IK';
+  /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
+   * expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose applied weight it's scaled by (default the base, always 1): a hands layer's,
+   * so it eases in and out with the layer. */
+  layer?: string;
+  /** The limb's top bone (an upper leg, an upper arm): a role or a bone name. */
+  root: string;
+  /** Its middle bone (a lower leg, a forearm), below `root`: a role or a bone name. */
+  mid: string;
+  /** Its end (a foot, a hand), below `mid`: a role or a bone name. */
+  end: string;
+  /** The target the end reaches: one of the graph's `targets`. */
+  target: string;
+  /** The side the middle joint points to (default: where it points now). */
+  pole?: AnimTwoBonePoleDef;
+  /** Whether the end takes the target's rotation (a `TRANSFORM` target's; default false: the end
+   * keeps its rotation in the visual's frame). */
+  matchRotation?: boolean;
+  /** The share of the limb's length over which the reach eases toward full extension, 0 to under
+   * 1 (default 0: exact; 0.05 eases the last 5 %). */
+  softReach?: number;
+};
+
+// p401 D2
+/**
+ * A `CHAIN_IK` pose modifier: a line of bones (`from` down to `to`, each the parent of the next)
+ * turned so the tip of its end reaches a target, by `FABRIK` (positions forward and back: free
+ * chains, a tentacle, a tail, a spine) or `CCD` (rotations from the end up: mechanical chains, a
+ * robot arm's hinges). Each joint is held within its limit, the rig's `*.rig.json`'s `limits` over
+ * the humanoid defaults (a hinge, a cone and a twist). Iterates until the tip is within `tolerance`
+ * or for `iterations`. Blended by the weight × its layer's applied weight, each bone's rotation
+ * from the pose's toward the solve's. Each bone is a role (one of `BONE_ROLES`) or else a bone's
+ * name in the import.
+ */
+export type AnimChainIkDef = {
+  type: 'CHAIN_IK';
+  /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
+   * expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose applied weight it's scaled by (default the base, always 1). */
+  layer?: string;
+  /** The chain's top bone (it turns; its parent doesn't): a role or a bone name. */
+  from: string;
+  /** The chain's end, `from` or below it: a role or a bone name. */
+  to: string;
+  /** `FABRIK` for free chains, `CCD` for hinged ones. */
+  solver: 'FABRIK' | 'CCD';
+  /** The target the tip reaches: one of the graph's `targets`. */
+  target: string;
+  /** The tip: a point in the end bone's own frame, `[x, y, z]` (a gripper's grip, past a bone
+   * with no child), or the name of a socket of the rig (its `*.rig.json`'s `sockets`) on the end
+   * bone (default: the end's origin, so the end itself doesn't turn). */
+  tip?: readonly [number, number, number] | string;
+  /** The most iterations a frame, 1-100 (default 10). */
+  iterations?: number;
+  /** Done when the tip is this near the target, metres in the rig's units (default 0.001). */
+  tolerance?: number;
+  /** The largest turn a joint takes in one step, degrees (default 0: any). CCD's damping: it
+   * keeps the end from curling first. */
+  maxStep?: number;
+};
+
 /**
  * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
- * bones are written. Bones by role (the rig's `*.rig.json`): a rig without one the modifier needs
- * refuses the graph.
+ * bones are written. The first five name their bones by role (the rig's `*.rig.json`): a rig
+ * without one the modifier needs refuses the graph. The IK modifiers name theirs by role or bone
+ * name.
  */
 export type AnimModifierDef =
   | AnimStrideWarpDef
   | AnimOrientationWarpDef
   | AnimFootLockDef
   | AnimFootIkDef
-  | AnimAimYawDef;
+  | AnimAimYawDef
+  | AnimTwoBoneIkDef
+  | AnimChainIkDef;
 
 /** A pose modifier's type (see {@link AnimModifierDef}). */
 export type AnimModifierType = AnimModifierDef['type'];
@@ -710,6 +818,9 @@ export type AnimGraphDef = {
   layers: readonly AnimLayerDef[];
   /** The pose modifiers, in the order they run on the layers' pose. */
   modifiers?: readonly AnimModifierDef[];
+  /** The IK targets by name, which the game sets (`setAnimationTarget`) and the IK modifiers
+   * reach for. */
+  targets?: Readonly<Record<string, AnimTargetDef>>;
   /** The drift's settings: how the visual's yaw eases back and how far it may lag. */
   drift?: AnimDriftDef;
 };

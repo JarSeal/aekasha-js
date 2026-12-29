@@ -1,4 +1,4 @@
-// p387 Phase 3 (section 5), N4
+// p387 Phase 3 (section 5), N4; p401 Phase 4 (the IK targets)
 /**
  * A running graph's moment carried onto the same model's graph attached again as edited (a
  * duration tuned, a row added, a mask painted, a rig's roles changed): beside
@@ -19,6 +19,8 @@
  *   dropped, the others' weights scaled to 1.
  * - The drift, the odometer and the pose modifiers' states (by index where the type is the same:
  *   the locks are where the same visual's feet are), the action requests' waits by name.
+ * - The IK targets by name: each slot as it was set (a world place, an entity, a
+ *   bone of the same rig), so a target held in the sandbox goes on reaching.
  *
  * The presentation (the mount and the drift's place) is the instance's, not the graph's: the
  * sandbox keeps it over the settle.
@@ -29,7 +31,9 @@ import {
   ANIM_VALUE_KIND,
   DISTANCE_MATCH_COUNT,
   LAYER_VALUE,
+  TARGET_FLOATS,
 } from '../../graph/AnimGraphSeam';
+import { countLateTargets } from '../../graph/AnimTargetApi';
 import type {
   CompiledAnimGraph,
   CompiledAnimLayer,
@@ -207,6 +211,18 @@ const carryLayer = (
   return true;
 };
 
+/** The IK targets' slots by name (the same rig: a bone's index is the same bone), and the count of
+ * those the evaluator poses after the others */
+const carryTargets = (from: AnimGraphInstance, to: AnimGraphInstance) => {
+  from.graph.targets.forEach(({ name }, t) => {
+    const n = to.graph.targetIndex.get(name);
+    if (n === undefined) return;
+    const o = t * TARGET_FLOATS;
+    to.targets.set(from.targets.subarray(o, o + TARGET_FLOATS), n * TARGET_FLOATS);
+  });
+  to.lateTargets = countLateTargets(to);
+};
+
 /**
  * Writes a graph's moment over the same instance's graph attached again (settled, not yet
  * evaluated on): see the file comment.
@@ -241,6 +257,7 @@ export const carryMomentByNames = (
   });
   to.drift.set(from.drift);
   to.travel.set(from.travel);
+  carryTargets(from, to);
   return { restarted };
 };
 

@@ -1,7 +1,6 @@
 Status: draft | not-implemented
 Category: Animation, Characters
 Epic: p400_procedural-animation-ik-and-ragdoll.md
-Blocked by: p401_ik-solvers-limits-and-targets.md
 Related: `src/_engine/features/animation/CLAUDE.md` (Pose modifiers: `FOOT_LOCK`, `FOOT_IK`; The drift's height), `src/_engine/features/character/CLAUDE.md` (the floor ray, `probes`), `src/_engine/features/physics/CLAUDE.md` (the queries in both worker targets), p421_kinematic-character-controller.md (its floor for the fact source), `docs/issues/i050_dynamic-character-hops-down-slopes.md` (the body's hops the visual hides)
 
 # Foot Placement and the Limb Clamp — Plan

@@ -3,8 +3,10 @@
 // step, reset, its skeleton), and its graph per layer (the AnimState, the crossfade and the switch
 // in progress, the active AnimStates' and the clips' weights as stacked bars, the sync group's
 // marker, the last row fired, the force), its actions (p386 U18, U19: the requests waiting, a
-// request, the entity's last `animation.action` events), its pose modifiers (p385 L12: what each did in the
-// last frame) and its Facts, Vars and last notifies (p379: an events recorder of the entity's
+// request, the entity's last `animation.action` events), its IK targets (p401: each one's source and
+// place), its pose modifiers (p385 L12: what each did in the last frame; p401 D15: a Draw toggle
+// each, the scene's overlay `_dbg__ModifierDebugOverlay.ts` or a host's own, held while the window
+// is frozen) and its Facts, Vars and last notifies (p379: an events recorder of the entity's
 // `animation.notify`), or the clip player's clips. Its rows read the view
 // (`_dbg__AnimationSectionView.ts`) the window's update fills, so a frozen window keeps its moment;
 // the controls act on the instance (G21: they outlive the window, and the Animation tab's row
@@ -57,8 +59,16 @@ import {
   type AnimationLayerView,
   type AnimationView,
   formatAttachments,
+  formatTarget,
+  type TargetNames,
 } from './_dbg__AnimationSectionView';
 import { toggleAnimGraphTableWindow } from './_dbg__AnimGraphTableWindow';
+import {
+  canDrawModifiers,
+  isModifierDrawn,
+  setModifierDrawFrozen,
+  setModifierDrawn,
+} from './_dbg__ModifierDebugOverlay';
 import { canShowSkeletons, isSkeletonShown, setSkeletonShown } from './_dbg__SkeletonOverlay';
 import styles from './AnimationSection.module.scss';
 
@@ -320,18 +330,74 @@ const getValueFolders = (view: AnimationView): PropertyGridItem[] => {
   ];
 };
 
-/** The pose modifiers' folder: a row each, what it did in the last frame */
-const getModifiersFolder = (view: AnimationView): PropertyGridItem => {
+/** What each pose modifier draws, by its type: the Draw toggle's hint */
+const DRAW_HINTS: Record<string, string> = {
+  STRIDE_WARP: "The legs, and the pelvis' drop (orange, up from the hips)",
+  ORIENTATION_WARP:
+    "The hips and spine; at the hips the move's direction (magenta), the clips' (violet) and the hips' turn (orange)",
+  FOOT_LOCK: 'The legs, each lock (green: larger held) and the stretch to it (red)',
+  FOOT_IK: 'The legs, the floor under each foot (grey) and the gap to it (green)',
+  AIM_YAW:
+    "The spine; at its top the aim (magenta), the chest's turn (orange) and the largest turn (cyan)",
+  TWO_BONE_IK:
+    'The limb, its target (magenta; its frame when the end takes its rotation), the pole (violet) and the miss (red)',
+  CHAIN_IK:
+    'The path and its tip, the target (magenta), the miss (red) and each joint’s limit (cyan)',
+};
+
+/**
+ * Where the section's Draw toggles draw a pose modifier: the scene's overlay by default, a host's
+ * own stage in the animation editor.
+ * @internal
+ */
+export type ModifierDrawControls = {
+  /** Whether it can draw at all (the lines feature) */
+  canDraw: () => boolean;
+  isDrawn: (m: number) => boolean;
+  setDrawn: (m: number, isDrawn: boolean) => void;
+  /** The window frozen or not: the drawn modifiers held at their moment */
+  setFrozen?: (isFrozen: boolean) => void;
+};
+
+/** The pose modifiers' folder: a row each, what it did in the last frame, and its Draw toggle */
+const getModifiersFolder = (view: AnimationView, draw: ModifierDrawControls): PropertyGridItem => {
   const { modifiers } = view.graph!;
+  const canDraw = draw.canDraw();
   return {
     type: 'folder',
     id: `${ANIMATION_SECTION_ID}.modifiers`,
     title: `Pose modifiers (${modifiers.length})`,
-    items: modifiers.map(({ modifier }, m) =>
+    items: modifiers.flatMap(({ modifier }, m) => [
       monitor(
         `${m + 1}. ${modifier.typeName}`,
         () => formatModifier(view, m),
         `On the layer "${view.layers[modifier.layer].layer.name}"'s pose, after the layers' combine`
+      ),
+      {
+        label: 'Draw',
+        get: () => draw.isDrawn(m),
+        set: (value: unknown) => draw.setDrawn(m, value === true),
+        disabled: !canDraw,
+        hint: canDraw
+          ? `${DRAW_HINTS[modifier.typeName] ?? ''} (over everything, the last frame's)`
+          : 'Drawing the modifiers needs lines()',
+      } satisfies PropertyGridFieldItem,
+    ]),
+  };
+};
+
+/** The IK targets' folder: a row each, its source and where it was last read */
+const getTargetsFolder = (view: AnimationView, names: TargetNames): PropertyGridItem => {
+  const { targets } = view.graph!.graph;
+  return {
+    type: 'folder',
+    id: `${ANIMATION_SECTION_ID}.targets`,
+    title: `IK targets (${targets.length})`,
+    items: targets.map(({ name, isTransform }, t) =>
+      monitor(
+        name,
+        () => formatTarget(view, t, names),
+        `A ${isTransform ? 'TRANSFORM' : 'POINT'} target (setAnimationTarget): its source and where it was in the world when last read`
       )
     ),
   };
@@ -415,6 +481,8 @@ export type AnimationSectionOptions = {
   createRecorder?: (channel: 'animation.notify' | 'animation.action') => SectionRecorder;
   /** Opens the Transition table (default: the instance's window) */
   openTable?: () => void;
+  /** Where the Draw toggles draw the pose modifiers (default: the scene's overlay) */
+  modifierDraw?: ModifierDrawControls;
 };
 
 /**
@@ -443,6 +511,23 @@ export const buildAnimationSection = (
   let shownAttachments: { name: string; socket: string; bone: number }[] = [];
   const disposers: (() => void)[] = [notifies.dispose, actionEvents.dispose];
   const items = options.isPlaybackHidden ? [] : getPlaybackItems(ctx, data, view);
+  const draw: ModifierDrawControls = options.modifierDraw ?? {
+    canDraw: canDrawModifiers,
+    isDrawn: (m) => isModifierDrawn(entityId, m),
+    setDrawn: (m, isDrawn) => setModifierDrawn(entityId, m, isDrawn),
+    setFrozen: (isFrozen) => setModifierDrawFrozen(entityId, isFrozen),
+  };
+  const names: TargetNames = {
+    entity: (id) => {
+      const name = world.isAlive(id) ? world.getComponent(id, ComponentType.DEBUG_DATA)?.name : '';
+      return name ? `${name} (#${id})` : `#${id}`;
+    },
+    bone: (instance, bone) => {
+      const rig =
+        instance < 0 ? data.rig : world.getComponent(instance, ComponentType.ANIMATION)?.rig;
+      return rig?.names[bone] ?? `bone ${bone}`;
+    },
+  };
   // Its animation LOD (p388): the level, the rate, on screen
   if (!data.isSimulated) {
     items.push(
@@ -472,7 +557,8 @@ export const buildAnimationSection = (
       ...(graph.graph.actions.length
         ? [getActionsFolder(ctx, view, () => formatActionEvents(shownActions, shownAt))]
         : []),
-      ...(graph.modifiers.length ? [getModifiersFolder(view)] : []),
+      ...(graph.graph.targets.length ? [getTargetsFolder(view, names)] : []),
+      ...(graph.modifiers.length ? [getModifiersFolder(view, draw)] : []),
       ...(graph.graph.usesDrift
         ? [
             monitor(
@@ -523,11 +609,14 @@ export const buildAnimationSection = (
         })
       );
     },
+    onFreezeChange: (isFrozen) => draw.setFrozen?.(isFrozen),
     // A graph set, cleared or replaced: its folders are another graph's
     needsRebuild: () =>
       (world.getComponent(entityId, ComponentType.ANIMATION)?.graph ?? null) !== view.graph,
     dispose: () => {
       for (const dispose of disposers) dispose();
+      // A closed window holds nothing: its instance's drawn modifiers go on (until toggled off)
+      draw.setFrozen?.(false);
     },
   };
 };

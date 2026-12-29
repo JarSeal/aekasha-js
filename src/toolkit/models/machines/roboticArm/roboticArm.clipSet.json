@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../../.schemas/clipSet.schema.json",
+  "name": "Robotic arm",
+  "description": "The robotic arm's own clips for its reach graph (roboticArm.animGraph.json): idle the servo's drift (Idle_Loop), grab the reach and close (Reach_Grab), whose fingers alone the graph's claw layer plays.",
+  "importId": "roboticArm",
+  "clips": {
+    "idle": "Idle_Loop",
+    "grab": "Reach_Grab"
+  }
+}

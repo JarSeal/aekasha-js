@@ -100,6 +100,8 @@ import {
   type AnimGraphInstance,
   type AnimGraphRuntime,
   type AnimLayerInstance,
+  TARGET,
+  TARGET_FLOATS,
   TRAVEL_COUNT,
 } from './AnimGraphSeam';
 import { writeBlend1DWeights, writeBlend2DWeights } from './BlendSpace';
@@ -198,6 +200,19 @@ const warnBuild = ({ warnings }: PlaybackBuild) => {
   for (const warning of warnings) lwarn(`animation graph: ${warning}.`);
 };
 
+// p401 D3
+/** A graph's IK targets' slots, every one unset */
+const createTargetSlots = (graph: CompiledAnimGraph) => {
+  const targets = new Float64Array(graph.targets.length * TARGET_FLOATS);
+  for (let t = 0; t < graph.targets.length; t++) {
+    const o = t * TARGET_FLOATS;
+    targets[o + TARGET.READ_X] = NaN;
+    targets[o + TARGET.READ_Y] = NaN;
+    targets[o + TARGET.READ_Z] = NaN;
+  }
+  return targets;
+};
+
 /** A layer's values: no action playing yet */
 const createLayerValues = () => {
   const values = new Float64Array(LAYER_VALUE_COUNT);
@@ -275,7 +290,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     };
   });
   if (problems.size) return [...problems].join('; ');
-  const modifiers = createPoseModifiers(graph, rig, roles);
+  const modifiers = createPoseModifiers(graph, rig, roles, opts);
   if (typeof modifiers === 'string') return modifiers;
   warnBuild(build);
 
@@ -303,6 +318,8 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     stack: new Float64Array(graph.stackSize),
     layers: layers as AnimLayerInstance[],
     modifiers: modifiers.modifiers,
+    targets: createTargetSlots(graph),
+    lateTargets: 0,
     modifierMesh: modifiers.mesh,
     morphScratch: new Float32Array(rig.restWeights.length),
     inPlace,
@@ -1049,7 +1066,7 @@ const evaluate: AnimGraphRuntime['evaluate'] = (
       layer.bones
     );
   }
-  if (instance.modifierMesh) applyPoseModifiers(data, instance);
+  if (instance.modifierMesh) applyPoseModifiers(world, data, instance);
   return ANIM_EVALUATED.POSED;
 };
 

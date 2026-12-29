@@ -70,10 +70,18 @@ const targets = new Float64Array(6);
 /** A `FOOT_IK`'s turn from the visual's up to the floor's normal, its share's, and a foot's turned
  * rotation */
 const tilt = new Float64Array(12);
-/** The visual's transform in the world (the root's world matrix × the presentation), a 3 × 3
- * column-major then its translation, and its inverse */
-const frame = new Float64Array(12);
-const inverse = new Float64Array(12);
+/**
+ * The visual's transform in the world (the root's world matrix × the presentation), a 3 × 3
+ * column-major then its translation, as `writeVisualFrame` last wrote it: the rig's space (the
+ * modifiers' mesh) in the world.
+ * @internal
+ */
+export const visualFrame = new Float64Array(12);
+/**
+ * `visualFrame`'s inverse: the world into the rig's space.
+ * @internal
+ */
+export const visualInverse = new Float64Array(12);
 /** The floor's plane in the world: a point on it and its normal (`floor[0..2]`, `[3..5]`) */
 const floor = new Float64Array(6);
 
@@ -88,9 +96,13 @@ export const createFootModifierState = (type: number) =>
       ? new Float64Array(IK_STATE_COUNT)
       : null;
 
-/** The visual's transform in the world into `frame` (the root's world matrix × the presentation's
- * transform in the root, the root's alone without one) and its inverse into `inverse` */
-const writeVisualFrame = (data: AnimationData) => {
+/**
+ * The visual's transform in the world into `visualFrame` (the root's world matrix × the
+ * presentation's transform in the root, the root's alone without one) and its inverse into
+ * `visualInverse`.
+ * @internal
+ */
+export const writeVisualFrame = (data: AnimationData) => {
   const { root, presentation } = data;
   root.updateWorldMatrix(true, false);
   const e = root.matrixWorld.elements;
@@ -116,49 +128,53 @@ const writeVisualFrame = (data: AnimationData) => {
       const a = e[row];
       const b = e[row + 4];
       const c = e[row + 8];
-      frame[row] = a * r0 + b * r1 + c * r2;
-      frame[row + 3] = a * r3 + b * r4 + c * r5;
-      frame[row + 6] = a * r6 + b * r7 + c * r8;
-      frame[row + 9] = a * p[0] + b * p[1] + c * p[2] + e[row + 12];
+      visualFrame[row] = a * r0 + b * r1 + c * r2;
+      visualFrame[row + 3] = a * r3 + b * r4 + c * r5;
+      visualFrame[row + 6] = a * r6 + b * r7 + c * r8;
+      visualFrame[row + 9] = a * p[0] + b * p[1] + c * p[2] + e[row + 12];
     }
   } else {
     for (let row = 0; row < 3; row++) {
-      frame[row] = e[row];
-      frame[row + 3] = e[row + 4];
-      frame[row + 6] = e[row + 8];
-      frame[row + 9] = e[row + 12];
+      visualFrame[row] = e[row];
+      visualFrame[row + 3] = e[row + 4];
+      visualFrame[row + 6] = e[row + 8];
+      visualFrame[row + 9] = e[row + 12];
     }
   }
   // The 3 × 3's inverse by its cofactors, then the translation taken back through it
   // Row by row: a b c / d f g / h i j
-  const a = frame[0];
-  const b = frame[3];
-  const c = frame[6];
-  const d = frame[1];
-  const f = frame[4];
-  const g = frame[7];
-  const h = frame[2];
-  const i = frame[5];
-  const j = frame[8];
+  const a = visualFrame[0];
+  const b = visualFrame[3];
+  const c = visualFrame[6];
+  const d = visualFrame[1];
+  const f = visualFrame[4];
+  const g = visualFrame[7];
+  const h = visualFrame[2];
+  const i = visualFrame[5];
+  const j = visualFrame[8];
   const c00 = f * j - g * i;
   const c01 = g * h - d * j;
   const c02 = d * i - f * h;
   const det = a * c00 + b * c01 + c * c02;
   const k = det !== 0 ? 1 / det : 0;
-  inverse[0] = c00 * k;
-  inverse[1] = c01 * k;
-  inverse[2] = c02 * k;
-  inverse[3] = (c * i - b * j) * k;
-  inverse[4] = (a * j - c * h) * k;
-  inverse[5] = (b * h - a * i) * k;
-  inverse[6] = (b * g - c * f) * k;
-  inverse[7] = (c * d - a * g) * k;
-  inverse[8] = (a * f - b * d) * k;
-  const tx = frame[9];
-  const ty = frame[10];
-  const tz = frame[11];
+  visualInverse[0] = c00 * k;
+  visualInverse[1] = c01 * k;
+  visualInverse[2] = c02 * k;
+  visualInverse[3] = (c * i - b * j) * k;
+  visualInverse[4] = (a * j - c * h) * k;
+  visualInverse[5] = (b * h - a * i) * k;
+  visualInverse[6] = (b * g - c * f) * k;
+  visualInverse[7] = (c * d - a * g) * k;
+  visualInverse[8] = (a * f - b * d) * k;
+  const tx = visualFrame[9];
+  const ty = visualFrame[10];
+  const tz = visualFrame[11];
   for (let row = 0; row < 3; row++) {
-    inverse[row + 9] = -(inverse[row] * tx + inverse[row + 3] * ty + inverse[row + 6] * tz);
+    visualInverse[row + 9] = -(
+      visualInverse[row] * tx +
+      visualInverse[row + 3] * ty +
+      visualInverse[row + 6] * tz
+    );
   }
 };
 
@@ -216,9 +232,9 @@ const updateFootLock = (modifier: AnimModifierInstance, mesh: Float64Array, side
   const py = mesh[c + 1];
   const pz = mesh[c + 2];
   // The pose's foot in the world
-  const wx = frame[0] * px + frame[3] * py + frame[6] * pz + frame[9];
-  const wy = frame[1] * px + frame[4] * py + frame[7] * pz + frame[10];
-  const wz = frame[2] * px + frame[5] * py + frame[8] * pz + frame[11];
+  const wx = visualFrame[0] * px + visualFrame[3] * py + visualFrame[6] * pz + visualFrame[9];
+  const wy = visualFrame[1] * px + visualFrame[4] * py + visualFrame[7] * pz + visualFrame[10];
+  const wz = visualFrame[2] * px + visualFrame[5] * py + visualFrame[8] * pz + visualFrame[11];
   const share = values[MODIFIER_VALUE.FOOT_SHARE + v];
   const weight = values[MODIFIER_VALUE.WEIGHT];
   let dx = state[o + LOCK.X] - wx;
@@ -269,9 +285,12 @@ const updateFootLock = (modifier: AnimModifierInstance, mesh: Float64Array, side
   const tx = wx + (state[o + LOCK.X] - wx) * applied;
   const ty = wy + (state[o + LOCK.Y] - wy) * applied;
   const tz = wz + (state[o + LOCK.Z] - wz) * applied;
-  targets[to] = inverse[0] * tx + inverse[3] * ty + inverse[6] * tz + inverse[9];
-  targets[to + 1] = inverse[1] * tx + inverse[4] * ty + inverse[7] * tz + inverse[10];
-  targets[to + 2] = inverse[2] * tx + inverse[5] * ty + inverse[8] * tz + inverse[11];
+  targets[to] =
+    visualInverse[0] * tx + visualInverse[3] * ty + visualInverse[6] * tz + visualInverse[9];
+  targets[to + 1] =
+    visualInverse[1] * tx + visualInverse[4] * ty + visualInverse[7] * tz + visualInverse[10];
+  targets[to + 2] =
+    visualInverse[2] * tx + visualInverse[5] * ty + visualInverse[8] * tz + visualInverse[11];
   return true;
 };
 
@@ -357,29 +376,36 @@ const writeFootIkTarget = (
     if (height < toesUp) height = toesUp;
   }
   // The pose's foot in the world, and the floor's height under it
-  const wx = frame[0] * px + frame[3] * py + frame[6] * pz + frame[9];
-  const wy = frame[1] * px + frame[4] * py + frame[7] * pz + frame[10];
-  const wz = frame[2] * px + frame[5] * py + frame[8] * pz + frame[11];
+  const wx = visualFrame[0] * px + visualFrame[3] * py + visualFrame[6] * pz + visualFrame[9];
+  const wy = visualFrame[1] * px + visualFrame[4] * py + visualFrame[7] * pz + visualFrame[10];
+  const wz = visualFrame[2] * px + visualFrame[5] * py + visualFrame[8] * pz + visualFrame[11];
   const ny = floor[4];
   let ground = floor[1];
   if (ny > MIN_NORMAL_Y) ground -= (floor[3] * (wx - floor[0]) + floor[5] * (wz - floor[2])) / ny;
   // Up the visual's up: its height × the frame's scale along it
-  const scale = Math.sqrt(frame[3] * frame[3] + frame[4] * frame[4] + frame[5] * frame[5]);
+  const scale = Math.sqrt(
+    visualFrame[3] * visualFrame[3] +
+      visualFrame[4] * visualFrame[4] +
+      visualFrame[5] * visualFrame[5]
+  );
   const lift = (ground + height * scale - wy) * values[MODIFIER_VALUE.WEIGHT];
   values[MODIFIER_VALUE.FOOT_LIFT + side * MODIFIER_VALUE.FOOT_SIDE] = lift;
   const ty = wy + lift;
   const to = side * 3;
-  targets[to] = inverse[0] * wx + inverse[3] * ty + inverse[6] * wz + inverse[9];
-  targets[to + 1] = inverse[1] * wx + inverse[4] * ty + inverse[7] * wz + inverse[10];
-  targets[to + 2] = inverse[2] * wx + inverse[5] * ty + inverse[8] * wz + inverse[11];
+  targets[to] =
+    visualInverse[0] * wx + visualInverse[3] * ty + visualInverse[6] * wz + visualInverse[9];
+  targets[to + 1] =
+    visualInverse[1] * wx + visualInverse[4] * ty + visualInverse[7] * wz + visualInverse[10];
+  targets[to + 2] =
+    visualInverse[2] * wx + visualInverse[5] * ty + visualInverse[8] * wz + visualInverse[11];
 };
 
 /** The turn from the rig's up to the floor's normal (its world normal in `floor[3..5]` taken into
  * the rig's space) into `tilt[0..3]` */
 const writeFloorTurn = (floor: Float64Array) => {
-  const x = inverse[0] * floor[3] + inverse[3] * floor[4] + inverse[6] * floor[5];
-  const y = inverse[1] * floor[3] + inverse[4] * floor[4] + inverse[7] * floor[5];
-  const z = inverse[2] * floor[3] + inverse[5] * floor[4] + inverse[8] * floor[5];
+  const x = visualInverse[0] * floor[3] + visualInverse[3] * floor[4] + visualInverse[6] * floor[5];
+  const y = visualInverse[1] * floor[3] + visualInverse[4] * floor[4] + visualInverse[7] * floor[5];
+  const z = visualInverse[2] * floor[3] + visualInverse[5] * floor[4] + visualInverse[8] * floor[5];
   const length = Math.sqrt(x * x + y * y + z * z);
   // (up × n, 1 + up · n), normalized; none for a normal facing down
   const w = 1 + y / length;
@@ -439,7 +465,11 @@ export const applyFootIk = (
   writeFootShares(instance, modifier);
   writeChainMesh(pose, parents, chain, mesh);
   writeVisualFrame(data);
-  const scale = Math.sqrt(frame[3] * frame[3] + frame[4] * frame[4] + frame[5] * frame[5]);
+  const scale = Math.sqrt(
+    visualFrame[3] * visualFrame[3] +
+      visualFrame[4] * visualFrame[4] +
+      visualFrame[5] * visualFrame[5]
+  );
   legDrop[LEG_DROP.DROP] = 0;
   if (hasFloor) {
     floor[0] = source[CHARACTER_FACT_NUMBER.FLOOR_X];

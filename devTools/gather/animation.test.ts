@@ -3,13 +3,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManifestSchema';
+import type { RigAsset } from '../../src/_engine/schemas';
 import { gatherSceneData } from '../gatherAppData';
 import {
   getAnimGraphErrors,
   getClipSetErrors,
   getRigErrors,
 } from '../../src/_engine/features/animation/AnimationAssetChecks';
-import { getAnimGraphRoles, getCharacterAnimationProblems } from './animation';
+import {
+  getAnimGraphModifierBones,
+  getAnimGraphRoles,
+  getCharacterAnimationProblems,
+} from './animation';
 import type { Registries } from './context';
 import { GENERATED_APP_DATA_FILENAME } from './output';
 
@@ -115,12 +120,36 @@ describe('the checks against an import’s animation manifest', () => {
         masks: {},
         modifiers: [{ type: 'ORIENTATION_WARP', direction: { left: 'speed', forward: 'speed' } }],
       },
+      // p401: by role and by name, and a tip's socket
+      reaching: {
+        ...GRAPH,
+        masks: {},
+        targets: { reach: { type: 'POINT' } },
+        modifiers: [
+          { type: 'TWO_BONE_IK', root: 'HIPS', mid: 'spine_01', end: 'hand', target: 'reach' },
+          {
+            type: 'CHAIN_IK',
+            from: 'pelvis',
+            to: 'arm',
+            solver: 'CCD',
+            target: 'reach',
+            tip: 'grip',
+          },
+        ],
+      },
     },
     clipSets: {
       base: { id: 'base', importId: 'library', clips: { idle: 'Idle', walk: 'Walk' } },
       idleOnly: { id: 'idleOnly', importId: 'library', clips: { idle: 'Idle' } },
     },
-    rigs: { mannequinRig: { id: 'mannequinRig', importedAsset: 'mannequin', roles: {} } },
+    rigs: {
+      mannequinRig: {
+        id: 'mannequinRig',
+        importedAsset: 'mannequin',
+        roles: { HIPS: 'pelvis' },
+        sockets: { grip: { bone: 'spine_01' } },
+      },
+    },
     rigsByImport: { mannequin: 'mannequinRig' },
   } as unknown as Registries;
 
@@ -152,6 +181,39 @@ describe('the checks against an import’s animation manifest', () => {
     expect(
       getRigErrors(reg, { importedAsset: 'noManifest', roles: { HIPS: 'pelvis' }, sockets })
     ).toEqual(['sockets.weaponR.role: the rig has no role RIGHT_HAND']);
+  });
+
+  // p401 Phase 2
+  it('refuses a limit’s role the rig lacks, a bone its skeleton lacks and a bone two limits name', () => {
+    const limits: NonNullable<RigAsset['limits']> = {
+      HIPS: { swing: 30 },
+      SPINE_1: { swing: 45, twist: [-30, 30] },
+      LEFT_LOWER_LEG: { hinge: 'X', twist: [0, 150] },
+      ['spine_01']: { swing: 20 },
+      pelvis: {},
+      ['tail_01']: { swing: 60 },
+    };
+    const roles = { HIPS: 'pelvis', SPINE_1: 'spine_01' };
+    expect(getRigErrors(reg, { importedAsset: 'mannequin', roles, limits })).toEqual([
+      'limits.LEFT_LOWER_LEG: the rig has no role LEFT_LOWER_LEG',
+      'limits.spine_01: the bone "spine_01" has a limit already (limits.SPINE_1)',
+      'limits.pelvis: the bone "pelvis" has a limit already (limits.HIPS)',
+      'limits.tail_01: the import "mannequin" has no bone "tail_01"',
+    ]);
+    // Two roles on one bone name it twice too
+    expect(
+      getRigErrors(reg, {
+        importedAsset: 'mannequin',
+        roles: { HIPS: 'pelvis', ROOT: 'pelvis' },
+        limits: { ROOT: {}, HIPS: { swing: 30 } },
+      })
+    ).toEqual(['limits.HIPS: the bone "pelvis" has a limit already (limits.ROOT)']);
+    // Without a manifest, everything but a bone's name
+    expect(getRigErrors(reg, { importedAsset: 'noManifest', roles, limits })).toEqual([
+      'limits.LEFT_LOWER_LEG: the rig has no role LEFT_LOWER_LEG',
+      'limits.spine_01: the bone "spine_01" has a limit already (limits.SPINE_1)',
+      'limits.pelvis: the bone "pelvis" has a limit already (limits.HIPS)',
+    ]);
   });
 
   it('refuses a clip set’s unknown import, a clip the import lacks and a time past its end', () => {
@@ -218,7 +280,7 @@ describe('the checks against an import’s animation manifest', () => {
     // A pose modifier's roles: the attach would refuse the graph
     expect(check({ graph: 'warped', clipSets: ['base'] })).toEqual({
       errors: [
-        'animation: the rig "mannequinRig" of "mannequin" has no bone for the role(s) HIPS, SPINE_1 the graph\'s pose modifiers need',
+        'animation: the rig "mannequinRig" of "mannequin" has no bone for the role(s) SPINE_1 the graph\'s pose modifiers need',
       ],
       warnings: [],
     });
@@ -230,6 +292,23 @@ describe('the checks against an import’s animation manifest', () => {
       'SPINE_1',
       'SPINE_2',
       'SPINE_3',
+    ]);
+    // p401: an IK modifier's roles counted, its bones by name in the manifest, its tip's socket
+    expect(getAnimGraphRoles(reg.animGraphs.reaching)).toEqual(['HIPS']);
+    expect(getAnimGraphModifierBones(reg.animGraphs.reaching)).toEqual({
+      bones: ['spine_01', 'hand', 'pelvis', 'arm'],
+      sockets: ['grip'],
+    });
+    expect(check({ graph: 'reaching', clipSets: ['base'] })).toEqual({
+      errors: [
+        'animation: "mannequin" has no bone "hand", "arm", which the graph\'s IK modifiers name',
+      ],
+      warnings: [],
+    });
+    expect(check({ graph: 'reaching', clipSets: ['base'] }, { mesh: 'library' }).errors).toEqual([
+      'animation: "library" has no *.rig.json, so the graph\'s pose modifiers find none of their roles (HIPS)',
+      'animation: "library" has no bone "hand", "arm", which the graph\'s IK modifiers name',
+      'animation: "library" has no *.rig.json, so it has no socket "grip", which a CHAIN_IK\'s tip names',
     ]);
   });
 });
@@ -325,6 +404,45 @@ describe('the gather', () => {
     expect(json!.rigs!.mannequin).toMatchObject({
       sockets: { holster: { role: 'HIPS', rotation: { x: 0, y: 90, z: 0 } } },
     });
+  });
+
+  // p401 Phase 3
+  it('writes the rigs for a scene whose graph has an IK modifier, roles or not', () => {
+    const { masks, ...noMasks } = GRAPH;
+    const { json, errors } = gather({
+      ...FILES,
+      'app/animation/walkRun.animGraph.json': {
+        ...noMasks,
+        targets: { reach: { type: 'POINT' } },
+        modifiers: [
+          { type: 'CHAIN_IK', from: 'pelvis', to: 'spine_01', solver: 'CCD', target: 'reach' },
+        ],
+      },
+    });
+    expect(errors).toBe('');
+    expect(json!.scenes.a.rigs).toEqual(['mannequin']);
+  });
+
+  // p401 Phase 2
+  it('writes a rig’s limits into the data, and fails on a limit’s role the rig lacks', () => {
+    const limits = {
+      HIPS: { swing: [30, 20], twist: [-15, 15] },
+      ['spine_01']: { hinge: 'X', twist: [-10, 60] },
+    };
+    const rig = { importedAsset: 'mannequin', roles: { HIPS: 'pelvis', SPINE_1: 'spine_01' } };
+    const { json, errors } = gather({
+      ...FILES,
+      'toolkit/mannequin/mannequin.rig.json': { ...rig, limits },
+    });
+    expect(errors).toBe('');
+    expect(json!.scenes.a.rigs).toEqual(['mannequin']);
+    expect(json!.rigs!.mannequin).toMatchObject({ limits });
+    const failed = gather({
+      ...FILES,
+      'toolkit/mannequin/mannequin.rig.json': { ...rig, limits: { HEAD: { swing: 60 } } },
+    });
+    expect(failed.isGathered).toBe(false);
+    expect(failed.errors).toContain('mannequin.rig.json: limits.HEAD: the rig has no role HEAD');
   });
 
   it("writes the rigs for a scene whose sets' notifies name a bone by role", () => {

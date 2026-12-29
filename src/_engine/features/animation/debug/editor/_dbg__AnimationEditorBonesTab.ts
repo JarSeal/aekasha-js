@@ -1,12 +1,13 @@
 // p383 Phases 3 and 5; p387 Phase 1 section 3 (the rig), Phase 2 section 2 (its editing), Phase 3
-// section 4 (the Bone mask)
+// section 4 (the Bone mask); p401 Phase 4 (the joint limit)
 /**
  * The animation editor's Skeleton tab: the model's rig ("New rig…", its draft's rows, "Find roles
  * by name"), how the skeleton is drawn, the rig's sockets and their editing
  * (`_dbg__AnimationEditorRigItems.ts`), what the model holds at a socket
  * (`_dbg__AnimationEditorSocketItem.ts`), a Bone mask of the graph painted on the bones
  * (`_dbg__AnimationEditorBoneMaskItems.ts`), the model's bones as a tree with their roles, and
- * the selected bone's role and its transforms as the clip moves it.
+ * the selected bone's role, its joint limit (`_dbg__AnimationEditorLimitItems.ts`) and its
+ * transforms as the clip moves it.
  */
 import { getNoteItem } from '../../../../debug/_dbg__DebugWindowGrid';
 import type { AnyDebuggerTabDef, DebuggerPaneItem } from '../../../../debug/DebuggerGUI';
@@ -32,6 +33,7 @@ import {
   getSocketsFolder,
   type RigItemsCtx,
 } from './_dbg__AnimationEditorRigItems';
+import { getLimitFolder } from './_dbg__AnimationEditorLimitItems';
 import styles from './AnimationEditor.module.scss';
 
 export const ANIMATION_EDITOR_BONES_TAB_ID = 'animEditorSkeleton';
@@ -163,6 +165,7 @@ const getBoneItems = (ctx: AnimationEditorBonesCtx): DebuggerPaneItem[] => {
     getRow('Bone', ({ name }) => name),
     ...getBoneRoleItems(ctx.rig.edits),
     getRow('Sockets', ({ sockets }) => sockets.join(', ')),
+    getLimitFolder(ctx.rig.edits),
     getTransformRows('LOCAL', 'Local (to its parent)'),
     getTransformRows('MODEL', "Model (the rig's root)"),
   ];
