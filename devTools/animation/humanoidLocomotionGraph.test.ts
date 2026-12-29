@@ -15,6 +15,7 @@ import {
 } from '../../src/_engine/features/animation/graph/AnimGraphCompile';
 import type { AnimGraphDef } from '../../src/_engine/features/animation/graph/AnimGraphTypes';
 import { resolveChoice } from '../../src/_engine/features/animation/graph/Phrases';
+import { FOOT_FLOOR, LIMB } from '../../src/_engine/features/animation/graph/PoseModifierCompile';
 import { SRC_DIR } from '../paths';
 
 // p385 Phase 2 (L16, L21): the toolkit locomotion graph's starts, stops, pivots and turns in
@@ -337,7 +338,16 @@ describe('the humanoid locomotion graph', () => {
       'AIM_YAW',
       'FOOT_LOCK',
       'FOOT_IK',
+      'LIMB_CLAMP',
     ]);
+    // Each foot on its own floor: its rays at the heel, the ball and the toe's tip (p402 Phase 4),
+    // at the defaults (0.5 m up, the leg's length down, a 0.05 s ease)
+    expect(modifierOf('FOOT_IK')).toMatchObject({
+      floor: FOOT_FLOOR.CASTS,
+      castUp: 0.5,
+      castDown: -1,
+      floorHalfLife: 0.05,
+    });
     const ik = graph.expressions.find(({ slot }) => slot === modifierOf('FOOT_IK').weightSlot)!;
     const weightOf = (set: Values) => {
       evaluateAnimValue(ik.program, valuesOf(set), stack);
@@ -354,6 +364,30 @@ describe('the humanoid locomotion graph', () => {
     for (const locomotionState of ['SLIDE', 'TUMBLE', 'GET_UP']) {
       expect(weightOf({ isGrounded: true, locomotionState }), locomotionState).toBe(0);
     }
+  });
+
+  it('clamps every end over the floor in the full-body AnimStates alone, each end casting', () => {
+    const clamp = modifierOf('LIMB_CLAMP');
+    // Its weight the AnimStates' own: 1, × their share of the base's blend
+    expect(clamp.weightSlot).toBe(-1);
+    expect(clamp.weight).toBe(1);
+    expect(clamp.layer).toBe(0);
+    expect(clamp).toMatchObject({ floor: FOOT_FLOOR.CASTS, castUp: 0.5, castDown: 1 });
+    // The head, both hands and both feet at the default margins
+    expect(clamp.limbs).toBe(
+      (1 << LIMB.HEAD) |
+        (1 << LIMB.LEFT_HAND) |
+        (1 << LIMB.RIGHT_HAND) |
+        (1 << LIMB.LEFT_FOOT) |
+        (1 << LIMB.RIGHT_FOOT)
+    );
+    const clamped = base.states
+      .filter((_, k) => clamp.stateMask![k] === 1)
+      .map(({ name }) => name)
+      .sort();
+    expect(clamped).toEqual(
+      ['getUpBack', 'getUpFront', 'landHard', 'roll', 'tumble', 'tumbleBrace'].sort()
+    );
   });
 
   it("has FOOT_LOCK on the ground or hopping, not from a take-off to the landing's frame", () => {

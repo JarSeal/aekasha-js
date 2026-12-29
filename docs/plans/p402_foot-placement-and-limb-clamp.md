@@ -159,6 +159,13 @@ The worker's replies took 0.9 ms (p50) and 1.4 ms (p95), every one before the ne
 
 ### Phase 4: The toolkit graph and the scenes
 - The graph's modifiers, the gym's stairs (feet-only steps under its ramp, which keeps its group-less shape for the body: its hashes checked), the terrain showcase's rocks (its player as the mannequin), the animation showcase's stage; an input script for the gym's stairs (a walk up and down). Phase 0's spike run again on the real casts, then removed.
+- Sections: 1 the toolkit graph (its modifiers, its description, open question 2); 2 the gym's stairs (feet-only steps, the ramp body-only, the hashes) and their input script; 3 the terrain showcase's player as the mannequin on its rocks, and the animation showcase; 4 Phase 0's spike again on the real casts (the figures here), then removed.
+
+**As built (section 1, the toolkit graph):**
+
+- `humanoidLocomotion.animGraph.json`: the `FOOT_IK` gets `floor: 'CASTS'` (the defaults: 0.5 m up, the leg's length down, a 0.05 s ease), its weight unchanged (on the ground or hopping: the move, idle, the crouch's, the turns, the pivots, `landHard` and `roll`; not the air's flight, the slide, the tumble or the get-ups). A `LIMB_CLAMP` after it, last: `states` `tumbleBrace`, `landHard`, `roll`, `tumble`, `getUpFront`, `getUpBack` (the brace too: it reaches for the ground before the impact), every end at the default margins, `floor: 'CASTS'` (a ray per end; a foot on the `FOOT_IK`'s floor in `landHard` and `roll`, where that runs; the clamp costs nothing at weight 0, so it casts only in those AnimStates). The description says both.
+- **A Phase 3 bug the graph found:** the compile indexed `stateMask` by the definition's AnimStates, but the runtime's active AnimStates are the compiled layer's, where a Phrase is its parts (a start per `start`, the loop, a stop per `stop`): past the base's `move` Phrase every index was shifted (the toolkit graph's mask fell on the pivots and the crouch's). Now by the compiled index (`listCompiledStateNames`, counting the parts inline to keep `PoseModifierCompile.ts` import-free), a Phrase named in `states` covering its every part. Tests: `AnimGraphCompile.test.ts` (a Phrase before the masked AnimState, the mask against the compiled names; a Phrase named), `humanoidLocomotionGraph.test.ts` (the modifiers' order, the `FOOT_IK`'s floor, the clamp's ends, floor and AnimStates by name).
+- `drift.ground` stays the default `'RAY'` for now (open question 2: the user's call after trying both).
 
 ### Phase 5: Hub
 - Pose modifiers (`floor`, the casts, `LIMB_CLAMP`), Humanoid locomotion (the feet on stairs), the Characters page (what a controller reports for the feet), the figures in Performance.

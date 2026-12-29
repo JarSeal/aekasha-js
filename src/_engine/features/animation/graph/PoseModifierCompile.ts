@@ -128,8 +128,8 @@ export type CompiledAnimModifier = {
   readonly tolerance: number;
   readonly maxStep: number;
   /** A `LIMB_CLAMP`'s ends (`LIMB`'s indices as bits, 1 << limb), each end's margin (metres, by
-   * `LIMB`'s index) and the AnimStates of its layer it applies in (1 by the layer's AnimState
-   * index; null: every one); 0, none and null for another type. */
+   * `LIMB`'s index) and the AnimStates of its layer it applies in (1 by the compiled layer's
+   * AnimState index, a Phrase's every part; null: every one); 0, none and null for another type. */
   readonly limbs: number;
   readonly margins: Float64Array;
   readonly stateMask: Uint8Array | null;
@@ -270,8 +270,20 @@ const compileFloor = (
   return { floor: FOOT_FLOOR.CASTS as number, castUp, castDown };
 };
 
+/** A layer's AnimStates' names by their compiled index: a Phrase's parts (a start per `start`, the
+ * loop, a stop per `stop`, `listPhraseParts`' order, counted here to keep this module import-free)
+ * each its name */
+const listCompiledStateNames = (states: AnimGraphDef['layers'][number]['states']) =>
+  states.flatMap(({ name, motion }) => {
+    if (!('phrase' in motion)) return [name];
+    const { start, stop } = motion.phrase;
+    return Array.from<string>({ length: (start?.length ?? 0) + 1 + (stop?.length ?? 0) }).fill(
+      name
+    );
+  });
+
 // p402 Phase 3
-/** A `LIMB_CLAMP`'s ends (`limbs`' bits), margins and states (by its layer's AnimState index,
+/** A `LIMB_CLAMP`'s ends (`limbs`' bits), margins and states (by its compiled layer's index,
  * null for every one), its problems told to `problem` */
 const compileLimbClamp = (
   def: AnimGraphDef,
@@ -304,14 +316,17 @@ const compileLimbClamp = (
   const margins = Float64Array.of(head, hands, hands, feet, feet);
   let stateMask: Uint8Array | null = null;
   if (modifier.states !== undefined && layer >= 0) {
-    const names = def.layers[layer].states.map((state) => state.name);
+    // By the compiled layer's AnimState index, which the runtime's active AnimStates hold: a
+    // Phrase is its parts there (p402 Phase 4 found a mask by the definition's index shifted past
+    // one), each covered by the Phrase's name
+    const names = listCompiledStateNames(def.layers[layer].states);
     stateMask = new Uint8Array(names.length);
     if (!modifier.states.length) problem([...path, 'states'], 'an empty list applies nowhere');
     modifier.states.forEach((name, i) => {
-      const index = names.indexOf(name);
-      if (index < 0) {
+      if (!names.includes(name)) {
         problem([...path, 'states', i], `no AnimState '${name}' in '${def.layers[layer].name}'`);
-      } else stateMask![index] = 1;
+      }
+      for (let k = 0; k < names.length; k++) if (names[k] === name) stateMask![k] = 1;
     });
   }
   return { limbs, margins, stateMask };

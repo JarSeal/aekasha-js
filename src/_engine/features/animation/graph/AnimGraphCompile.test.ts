@@ -1125,6 +1125,44 @@ describe('compileAnimGraph', () => {
     ]);
   });
 
+  // p402 Phase 4: the toolkit graph's mask was by the definition's index, shifted past its Phrase
+  test("a LIMB_CLAMP's states by the compiled AnimStates, a Phrase's every part", () => {
+    const graph = compileAnimGraph({
+      facts: { go: { type: 'BOOL' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [
+            { name: 'idle', motion: { slot: 'idle' } },
+            {
+              name: 'move',
+              motion: {
+                phrase: {
+                  start: [{ slot: 'start' }],
+                  loop: { slot: 'loop' },
+                  stop: [{ slot: 'stopL' }, { slot: 'stopR' }],
+                  stopWhen: '!go',
+                  then: 'idle',
+                },
+              },
+            },
+            { name: 'tumble', motion: { slot: 'tumble' } },
+          ],
+        },
+      ],
+      modifiers: [
+        { type: 'LIMB_CLAMP', states: ['tumble'] },
+        { type: 'LIMB_CLAMP', states: ['move'] },
+      ],
+    });
+    const names = graph.layers[0].states.map(({ name }) => name);
+    expect(names).toEqual(['idle', 'move', 'move', 'move', 'move', 'tumble']);
+    const masked = (m: number) => names.filter((_, k) => graph.modifiers[m].stateMask![k] === 1);
+    expect(masked(0)).toEqual(['tumble']);
+    expect(masked(1)).toEqual(['move', 'move', 'move', 'move']);
+  });
+
   test('a Phrase: its parts, its choices and its rows, a row from it copied to every part', () => {
     const phrased = compileAnimGraph(
       defineAnimGraph({
