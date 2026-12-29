@@ -1,4 +1,4 @@
-Notes for the animation editor (`src/_engine/features/animation/debug/editor/`, p383: the view, its models and clips, the transport, the skeleton, the root motion, a clip's metadata and its editing and saving, the crossfade, the link from a scene's instance, the graph sandbox, the preview's world; p387 adds the editing of rigs, clip sets and graphs); the animation feature's own notes are `src/_engine/features/animation/CLAUDE.md`, and the root `.claude/CLAUDE.md` keeps the project-wide rules, commands and workflow.
+Notes for the animation editor (`src/_engine/features/animation/debug/editor/`, p383: the view, its models and clips, the transport, the skeleton, the root motion, a clip's metadata and its editing and saving, the crossfade, the link from a scene's instance, the graph sandbox, the preview's world; p387 adds the editing of rigs, clip sets and graphs; p401 a bone's joint limit on the Skeleton tab, the sandbox's IK targets and the modifiers' draw); the animation feature's own notes are `src/_engine/features/animation/CLAUDE.md`, and the root `.claude/CLAUDE.md` keeps the project-wide rules, commands and workflow.
 
 ## The animation editor
 
