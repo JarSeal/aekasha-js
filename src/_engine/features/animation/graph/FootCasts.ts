@@ -26,8 +26,8 @@ import type { WorldAPI } from '../../physics/types/PhysicsWorldTypes';
 // simulation. No allocation on MAIN_THREAD once the scratch has grown; WORKER_THREAD's request
 // costs its message (the rays' copy, the reply's array, a promise).
 
-/** The most rays a foot casts. */
-export const FOOT_CAST_MAX_RAYS = 3;
+/** The most rays a foot casts: three where it is, three where it will land (`addFootCastPoints`). */
+export const FOOT_CAST_MAX_RAYS = 6;
 /** The heel ray's point: this share of the ankle → ball vector behind the ankle. */
 export const FOOT_CAST_HEEL_BACK = 0.35;
 /** The toe tip ray's point: this share of the ankle → ball vector past the ball. */
@@ -65,9 +65,10 @@ export class FootPoint implements PhysVector {
  * @internal
  */
 export type FootCast = {
-  /** The rays' points, world space, x, y, z each: heel, ball, tip, or the ankle alone. */
+  /** The rays' points, world space, x, y, z each: heel, ball, tip, or the ankle alone; then the
+   * same where the foot will land, when it's predicted (`addFootCastPoints`). */
   readonly points: Float32Array;
-  /** How many of `points` are set (1 or 3). */
+  /** How many of `points` are set (1 or 3, 2 or 6 with a landing). */
   pointCount: number;
   /** How far (m) over each point its ray starts. */
   castUp: number;
@@ -161,9 +162,9 @@ export const createFootCast = (castUp: number, castDown: number): FootCast => ({
  * a double argument to a call V8 doesn't inline is boxed, an allocation a frame) */
 const POINT_SHARES = Float64Array.of(-FOOT_CAST_HEEL_BACK, 1, 1 + FOOT_CAST_TIP_AHEAD);
 
-/** Writes point `i` of `cast`: `a` plus `POINT_SHARES[i]` × (`b` − `a`). */
-const setPoint = (cast: FootCast, i: number, a: PhysVector, b: PhysVector) => {
-  const t = POINT_SHARES[i];
+/** Writes point `i` of `cast`: `a` plus `POINT_SHARES[share]` × (`b` − `a`). */
+const setPoint = (cast: FootCast, i: number, share: number, a: PhysVector, b: PhysVector) => {
+  const t = POINT_SHARES[share];
   const p = cast.points;
   p[i * 3] = a.x + (b.x - a.x) * t;
   p[i * 3 + 1] = a.y + (b.y - a.y) * t;
@@ -178,15 +179,28 @@ const setPoint = (cast: FootCast, i: number, a: PhysVector, b: PhysVector) => {
  * @internal
  */
 export const setFootCastPoints = (cast: FootCast, ankle: PhysVector, ball: PhysVector | null) => {
+  cast.pointCount = 0;
+  addFootCastPoints(cast, ankle, ball);
+};
+
+/**
+ * Adds a second set of points to a foot's (after `setFootCastPoints`), from the ankle and the ball
+ * where it will land: its rays cast both places, its support the highest hit of either. A foot
+ * that already has two sets keeps them.
+ * @internal
+ */
+export const addFootCastPoints = (cast: FootCast, ankle: PhysVector, ball: PhysVector | null) => {
+  const first = cast.pointCount;
+  if (first + (ball ? 3 : 1) > FOOT_CAST_MAX_RAYS) return;
   if (!ball) {
-    setPoint(cast, 0, ankle, ankle);
-    cast.pointCount = 1;
+    setPoint(cast, first, 0, ankle, ankle);
+    cast.pointCount = first + 1;
     return;
   }
-  setPoint(cast, 0, ankle, ball);
-  setPoint(cast, 1, ankle, ball);
-  setPoint(cast, 2, ankle, ball);
-  cast.pointCount = 3;
+  setPoint(cast, first, 0, ankle, ball);
+  setPoint(cast, first + 1, 1, ankle, ball);
+  setPoint(cast, first + 2, 2, ankle, ball);
+  cast.pointCount = first + 3;
 };
 
 /**

@@ -7,7 +7,8 @@
 //   direction, the clips' and the hips' turn (an arc from the facing).
 // - `FOOT_LOCK`: the legs, each lock (a cross, larger held) and the stretch from the foot to it.
 // - `FOOT_IK`: the legs, the floor under each foot (a square on the plane the floor ray saw, or
-//   with casts on the foot's own, its support a cross) and the gap from the foot to it.
+//   with casts on the foot's own, its support a cross, a foot's predicted landing another) and the
+//   gap from the foot to it.
 // - `AIM_YAW`: the spine, and at its last bone the aim's direction, the turn (an arc) and the
 //   largest turn either way.
 // - `TWO_BONE_IK`: the limb, its target (a cross; its frame when the end takes its rotation), the
@@ -376,6 +377,14 @@ const drawFootIk = (
     if (cast?.isHit) {
       transform(space.worldToSpace, cast.point.x, cast.point.y, cast.point.z, 0);
       writeCross(writers.floor, 0, CROSS);
+    }
+    // Where a foot in the air will land, when it's predicted: a cross at its second set's first
+    // point (the landing's ankle, or its heel with toes)
+    if (cast && (cast.pointCount === 2 || cast.pointCount === 6)) {
+      const o = (cast.pointCount / 2) * 3;
+      const { points } = cast;
+      transform(space.worldToSpace, points[o], points[o + 1], points[o + 2], 0);
+      writeCross(writers.target, 0, CROSS);
     }
     if (!writeFootPlane(instance, modifier, side)) continue;
     // By index: a typed array's destructuring makes an iterator a frame

@@ -14,6 +14,7 @@ import { createPhysicsWorld, initPhysics } from '../../physics/PhysicsWorld';
 import type { InteractionGroupsAPI } from '../../physics/types/PhysicsColliderTypes';
 import { RAY_BATCH_IN_STRIDE, RAY_BATCH_OUT_STRIDE } from '../../physics/types/PhysicsQueryTypes';
 import {
+  addFootCastPoints,
   createFootCast,
   flushFootCasts,
   getFootCastStats,
@@ -136,14 +137,22 @@ describe('the feet casts (MAIN_THREAD)', () => {
     const cast = createFootCast(0.5, 1);
     footAt(cast, 0);
     expect(cast.pointCount).toBe(3);
-    const p = [...cast.points].map((v) => Math.round(v * 1e4) / 1e4);
+    const round = (from: number, to: number) =>
+      [...cast.points.subarray(from, to)].map((v) => Math.round(v * 1e4) / 1e4);
     // The heel 0.35 of ankle → ball behind the ankle, the tip 0.6 of it past the ball
-    expect(p).toEqual([0, 0.094, -0.0525, 0, 0.04, 0.15, 0, 0.016, 0.24]);
+    expect(round(0, 9)).toEqual([0, 0.094, -0.0525, 0, 0.04, 0.15, 0, 0.016, 0.24]);
+    // Where it will land, after them (p402 Phase 2); a third set isn't taken
+    addFootCastPoints(cast, { x: 0, y: 0.08, z: 1 }, { x: 0, y: 0.04, z: 1.15 });
+    expect(cast.pointCount).toBe(6);
+    expect(round(9, 18)).toEqual([0, 0.094, 0.9475, 0, 0.04, 1.15, 0, 0.016, 1.24]);
+    addFootCastPoints(cast, { x: 0, y: 0.08, z: 2 }, null);
+    expect(cast.pointCount).toBe(6);
     footAt(cast, 0, false);
     expect(cast.pointCount).toBe(1);
-    expect([...cast.points.subarray(0, 3)].map((v) => Math.round(v * 1e4) / 1e4)).toEqual([
-      0, 0.08, 0,
-    ]);
+    expect(round(0, 3)).toEqual([0, 0.08, 0]);
+    addFootCastPoints(cast, { x: 0, y: 0.08, z: 1 }, null);
+    expect(cast.pointCount).toBe(2);
+    expect(round(3, 6)).toEqual([0, 0.08, 1]);
   });
 
   test("stands a foot over a step's edge on the step: its toe tip's hit, the highest", () => {

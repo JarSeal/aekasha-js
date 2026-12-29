@@ -17,6 +17,7 @@ import {
   setAnimationFact,
   setAnimationGraphAsync,
 } from './AnimGraphApi';
+import { PLAYBACK } from '../AnimationPlayer';
 import { MODIFIER_VALUE } from './AnimGraphSeam';
 import type { AnimFootIkDef, AnimFootLockDef, ClipContact } from './AnimGraphTypes';
 import {
@@ -560,6 +561,7 @@ describe("FOOT_IK with floor: 'CASTS'", () => {
       withLock?: boolean;
       hasBody?: boolean;
       toes?: boolean;
+      contacts?: ClipContact[];
     } = {}
   ) => {
     if (opts.toes) {
@@ -588,7 +590,7 @@ describe("FOOT_IK with floor: 'CASTS'", () => {
       },
     } as unknown as CharacterObject;
     const ik = { type: 'FOOT_IK', floor: 'CASTS', ...opts.ik } as const;
-    const contacts = [{ foot: 'LEFT_FOOT', start: 0, end: 1 }];
+    const contacts = opts.contacts ?? [{ foot: 'LEFT_FOOT', start: 0, end: 1 }];
     return setAnimationGraphAsync(
       entityId,
       defineAnimGraph({
@@ -779,6 +781,44 @@ describe("FOOT_IK with floor: 'CASTS'", () => {
     expect(footL.z).toBeCloseTo(lock[LOCK.Z], 4);
   });
 
+  test('a foot in the air nearing its next contact casts where it lands: up a step it comes down onto it, down one it keeps the step it leaves', async () => {
+    // The left foot down throughout; the right down from 0.6 to 0.9 s, so in the air from 0.9
+    // across the loop's end to 0.6, its swing's last half from 0.25 s
+    const contacts: ClipContact[] = [
+      { foot: 'LEFT_FOOT', start: 0, end: 1 },
+      { foot: 'RIGHT_FOOT', start: 0.6, end: 0.9 },
+    ];
+    expect(await attachCasts({ ik: { floorHalfLife: 0.001 }, contacts })).toBe(true);
+    const playback = data.graph!.layers[0].playbacks[0][0];
+    const castR = data.graph!.modifiers[0].casts![1];
+    /** The clip's time on to `time` */
+    const advanceTo = (time: number) =>
+      animationSystem(world, time - playback.values[PLAYBACK.TIME]);
+    settle();
+    const footR = worldOf(HUMANOID.footR);
+    // A 15 cm step from 0.3 m behind the root (+x the facing; the right foot at z > 0, 0.44 m
+    // behind): the clip's root goes 1 m/s forward, so the right foot lands 0.3 m on from 0.3 s
+    expect(footR.x).toBeLessThan(-0.35);
+    ground = (x, z) => (z > 0 && x > -0.3 ? { y: 0.15 } : FLAT);
+    advanceTo(0.1);
+    // Early in its swing: cast where it is
+    expect(castR.pointCount).toBe(1);
+    expect(foot(1).lift).toBeCloseTo(0, 5);
+    advanceTo(0.3);
+    expect(castR.pointCount).toBe(2);
+    expect(castR.points[3]).toBeCloseTo(castR.points[0] + 0.3, 4);
+    expect(castR.points[5]).toBeCloseTo(castR.points[2], 4);
+    expect(playback.contacts!.lands).not.toBeNull();
+    expect(foot(1).lift).toBeCloseTo(0.15, 4);
+    // The left foot, down, isn't predicted
+    expect(data.graph!.modifiers[0].casts![0].pointCount).toBe(1);
+    // Down a step: the higher of where it is and where it lands, so it drops only past the edge
+    ground = (x, z) => (z > 0 && x < -0.3 ? { y: 0.15 } : FLAT);
+    advanceTo(0.35);
+    expect(castR.pointCount).toBe(2);
+    expect(foot(1).lift).toBeCloseTo(0.15, 4);
+  });
+
   test('WORKER_THREAD: one batch a frame after the last instance, its supports read a frame late', async () => {
     facade.state = { ...saved.state, workerTarget: 'WORKER_THREAD' };
     expect(await attachCasts()).toBe(true);
@@ -814,11 +854,17 @@ describe("FOOT_IK with floor: 'CASTS'", () => {
     const SLOPE = { y: 0, n: [-0.3, 0.95, 0] as [number, number, number] };
     groundOf = (rays, r) => (rays[r + 2] < 0 ? STEP : SLOPE);
     // Each on an entity of its own (a second graph on one entity costs its frames on its own)
-    expect(await attachCasts({ ik: { floor: 'RAY' }, toes: true })).toBe(true);
+    // The right foot in the air for 0.7 s of each second: its landing predicted for half of it
+    const contacts: ClipContact[] = [
+      { foot: 'LEFT_FOOT', start: 0, end: 1 },
+      { foot: 'RIGHT_FOOT', start: 0.6, end: 0.9 },
+    ];
+    expect(await attachCasts({ ik: { floor: 'RAY' }, toes: true, contacts })).toBe(true);
     const ray = measure();
-    expect(await attachCasts({ toes: true })).toBe(true);
+    expect(await attachCasts({ toes: true, contacts })).toBe(true);
     const casts = measure();
     expect(data.graph!.modifiers[0].casts![0].isHit).toBe(true);
+    expect(data.graph!.layers[0].playbacks[0][0].contacts!.lands).not.toBeNull();
     // A boxed double a frame would be 10 000 × 16 B: 160 KB
     expect(casts - ray).toBeLessThan(64 * 1024);
   });

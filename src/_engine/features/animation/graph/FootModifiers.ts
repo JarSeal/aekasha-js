@@ -20,7 +20,10 @@
 //   the character has no body), a plane through it along its normal, eased per foot with
 //   `floorHalfLife` (the plane's height under the foot and its normal: a step's edge rises over a
 //   few frames, a slope's plane doesn't lag a moving foot). The feet are cast from the pose
-//   they're given, so a foot a `FOOT_LOCK` holds is cast at its lock. On MAIN_THREAD each
+//   they're given, so a foot a `FOOT_LOCK` holds is cast at its lock; a foot in the air nearing
+//   its clip's next contact is cast where it will land too (`FootPrediction.ts`), the highest hit
+//   of both its support: on stairs up it comes down onto the next step, down it drops only past
+//   the edge. On MAIN_THREAD each
 //   instance's feet are cast in its frame; on WORKER_THREAD they're sent once a frame (the graph
 //   runtime's `endFrame`) and read a frame late.
 // Nothing allocates, and no double crosses a call: the weights and results go through the
@@ -40,12 +43,14 @@ import {
 } from './AnimGraphSeam';
 import { CHARACTER_FACT_NUMBER } from './CharacterFacts';
 import {
+  addFootCastPoints,
   flushFootCastsInFrame,
   FootPoint,
   queueFootCast,
   setFootCastPoints,
   type FootCast,
 } from './FootCasts';
+import { footLanding, writeFootLanding } from './FootPrediction';
 import {
   LEG_DROP,
   legDrop,
@@ -105,8 +110,8 @@ const MIN_NORMAL_Y = 1e-3;
 /** A support's normal steeper than this (its up component, 60° from level: the side of an edge a
  * ray grazed) is taken as level at its height: a foot doesn't stand on a wall */
 const MIN_SUPPORT_NORMAL_Y = 0.5;
-/** A support farther from its foot than this (metres on the ground) is another place's: one from
- * before a teleport, still in flight on WORKER_THREAD */
+/** A support farther than this (metres on the ground) from every point its foot casts from this
+ * frame is another place's: one from before a teleport, still in flight on WORKER_THREAD */
 const MAX_SUPPORT_DISTANCE = 1;
 
 /** The feet's targets, the left's then the right's, in the root's space */
@@ -528,20 +533,31 @@ const isCasting = (world: ECSWorld, instance: AnimGraphInstance) => {
 };
 
 /** A bone of the modifier's mesh in the world into `out` */
-const writeBoneWorld = (mesh: Float64Array, bone: number, out: FootPoint) => {
-  const c = bone * MESH_FLOATS + 4;
-  const x = mesh[c];
-  const y = mesh[c + 1];
-  const z = mesh[c + 2];
+const writeBoneWorld = (mesh: Float64Array, bone: number, out: FootPoint) =>
+  writeRigWorld(mesh, bone * MESH_FLOATS + 4, out);
+
+/** A point of the rig's space (`from[c..c + 2]`) in the world into `out` */
+const writeRigWorld = (from: Float64Array, c: number, out: FootPoint) => {
+  const x = from[c];
+  const y = from[c + 1];
+  const z = from[c + 2];
   out.x = visualFrame[0] * x + visualFrame[3] * y + visualFrame[6] * z + visualFrame[9];
   out.y = visualFrame[1] * x + visualFrame[4] * y + visualFrame[7] * z + visualFrame[10];
   out.z = visualFrame[2] * x + visualFrame[5] * y + visualFrame[8] * z + visualFrame[11];
 };
 
 /** Each foot's casts queued from where the pose has it (its ankle, and its ball where the rig has
- * toes), reaching the leg's length under it unless the modifier says; cast at once on MAIN_THREAD */
-const castFeet = (modifier: AnimModifierInstance, mesh: Float64Array, scale: number) => {
-  const { bones } = modifier;
+ * toes), and for a foot in the air nearing its clip's next contact where it will land
+ * (`FootPrediction.ts`), reaching the leg's length under it unless the modifier says; cast at once
+ * on MAIN_THREAD */
+const castFeet = (
+  data: AnimationData,
+  instance: AnimGraphInstance,
+  modifier: AnimModifierInstance,
+  mesh: Float64Array,
+  scale: number
+) => {
+  const { bones, values } = modifier;
   const casts = modifier.casts!;
   const castDown = modifier.modifier.castDown;
   const rest = modifier.rest!;
@@ -551,18 +567,31 @@ const castFeet = (modifier: AnimModifierInstance, mesh: Float64Array, scale: num
     const toes = bones.length > 7 ? bones[7 + side] : -1;
     if (toes >= 0) writeBoneWorld(mesh, toes, ball);
     setFootCastPoints(cast, ankle, toes >= 0 ? ball : null);
+    // In the air (its share under the lock's): where it will land too, the highest hit of both
+    const share = values[MODIFIER_VALUE.FOOT_SHARE + side * MODIFIER_VALUE.FOOT_SIDE];
+    if (share < LOCK_SHARE && writeFootLanding(data, instance, modifier, side)) {
+      writeRigWorld(footLanding, 0, ankle);
+      const hasToes = toes >= 0 && footLanding[3] === footLanding[3];
+      if (hasToes) writeRigWorld(footLanding, 3, ball);
+      addFootCastPoints(cast, ankle, hasToes ? ball : null);
+    }
     cast.castDown = castDown > 0 ? castDown : rest[REST_LEG + side] * scale;
     queueFootCast(cast);
   }
   flushFootCastsInFrame();
 };
 
-/** Whether a foot's cast has a support for it now: a hit near the foot (its ankle at `ankle`) */
+/** Whether a foot's cast has a support for it now: a hit near one of the points it casts from this
+ * frame (a support from a reply still in flight across a teleport is far from them all) */
 const hasSupport = (cast: FootCast) => {
   if (!cast.isHit) return false;
-  const dx = cast.point.x - ankle.x;
-  const dz = cast.point.z - ankle.z;
-  return dx * dx + dz * dz <= MAX_SUPPORT_DISTANCE * MAX_SUPPORT_DISTANCE;
+  const { points } = cast;
+  for (let i = 0; i < cast.pointCount; i++) {
+    const dx = cast.point.x - points[i * 3];
+    const dz = cast.point.z - points[i * 3 + 2];
+    if (dx * dx + dz * dz <= MAX_SUPPORT_DISTANCE * MAX_SUPPORT_DISTANCE) return true;
+  }
+  return false;
 };
 
 /** A foot's floor with `CASTS` into `feetFloor` at `side * 6` and `footHas`, eased in the state:
@@ -680,7 +709,7 @@ export const applyFootIk = (
   // Each foot's floor: the ray's plane, or with casts its own
   if (modifier.casts) {
     const isCast = isCasting(world, instance);
-    if (isCast) castFeet(modifier, mesh, scale);
+    if (isCast) castFeet(data, instance, modifier, mesh, scale);
     writeFootFloor(modifier, mesh, 0, isCast, hasRay);
     writeFootFloor(modifier, mesh, 1, isCast, hasRay);
   } else {
