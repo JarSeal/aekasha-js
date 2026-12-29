@@ -18,7 +18,7 @@ import {
   setAnimationGraphAsync,
 } from './AnimGraphApi';
 import { PLAYBACK } from '../AnimationPlayer';
-import { MODIFIER_VALUE } from './AnimGraphSeam';
+import { DRIFT, MODIFIER_VALUE } from './AnimGraphSeam';
 import type { AnimFootIkDef, AnimFootLockDef, ClipContact } from './AnimGraphTypes';
 import {
   createGraphTestInstance,
@@ -562,6 +562,8 @@ describe("FOOT_IK with floor: 'CASTS'", () => {
       hasBody?: boolean;
       toes?: boolean;
       contacts?: ClipContact[];
+      /** The walk's height `GROUND`, on this drift ground (its height's ease at once) */
+      ground?: 'RAY' | 'FEET';
     } = {}
   ) => {
     if (opts.toes) {
@@ -596,8 +598,15 @@ describe("FOOT_IK with floor: 'CASTS'", () => {
       defineAnimGraph({
         facts: {},
         layers: [
-          { name: 'base', entry: 'walk', states: [{ name: 'walk', motion: { slot: 'walk' } }] },
+          {
+            name: 'base',
+            entry: 'walk',
+            states: [
+              { name: 'walk', motion: { slot: 'walk' }, ...(opts.ground && { height: 'GROUND' }) },
+            ],
+          },
         ],
+        ...(opts.ground && { drift: { ground: opts.ground, heightHalfLife: 0.001 } }),
         modifiers: opts.withLock ? [{ type: 'FOOT_LOCK' }, ik] : [ik],
       }),
       {
@@ -817,6 +826,39 @@ describe("FOOT_IK with floor: 'CASTS'", () => {
     advanceTo(0.35);
     expect(castR.pointCount).toBe(2);
     expect(foot(1).lift).toBeCloseTo(0.15, 4);
+  });
+
+  test("drift.ground FEET: a GROUND AnimState's visual stands on the lower foot's floor, not the floor ray's", async () => {
+    // The floor ray sees a 15 cm step under the body; the left foot is on it, the right below
+    floorRay.point = { x: 0, y: 0.15, z: 0 };
+    floorRay.distance = 0.65;
+    ground = (_, z) => (z < 0 ? { y: 0.15 } : FLAT);
+    const height = () => data.graph!.drift[DRIFT.HEIGHT];
+    /** Frames on: the drift's height reads the feet's floors the frame before left */
+    const frames = () => {
+      for (let i = 0; i < 3; i++) animationSystem(world, 0.05);
+    };
+    expect(await attachCasts({ ik: { floorHalfLife: 0.001 }, ground: 'RAY' })).toBe(true);
+    settle();
+    frames();
+    expect(height()).toBeCloseTo(0.15, 3);
+    expect(foot(1).lift).toBeCloseTo(-0.15, 3);
+    expect(await attachCasts({ ik: { floorHalfLife: 0.001 }, ground: 'FEET' })).toBe(true);
+    settle();
+    frames();
+    expect(height()).toBeCloseTo(0, 3);
+    expect(foot(0).lift).toBeCloseTo(0.15, 3);
+    expect(foot(1).lift).toBeCloseTo(0, 3);
+    // Both feet up the step: the visual too
+    ground = () => ({ y: 0.15 });
+    frames();
+    expect(height()).toBeCloseTo(0.15, 3);
+    // Both feet's rays miss: they take the floor ray's plane, and the visual with them
+    floorRay.point = { x: 0, y: 0.1, z: 0 };
+    floorRay.distance = 0.7;
+    ground = () => null;
+    frames();
+    expect(height()).toBeCloseTo(0.1, 3);
   });
 
   test('WORKER_THREAD: one batch a frame after the last instance, its supports read a frame late', async () => {

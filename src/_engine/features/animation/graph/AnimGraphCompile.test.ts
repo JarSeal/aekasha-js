@@ -3,6 +3,7 @@ import { defineAnimGraph } from './AnimGraphApi';
 import {
   ANIM_DISTANCE,
   ANIM_MOTION,
+  ANIM_DRIFT_GROUND,
   ANIM_HEIGHT,
   ANIM_REFERENCE,
   ANIM_TILT,
@@ -696,7 +697,7 @@ describe('compileAnimGraph', () => {
   test("an AnimState's height and the drift's height settings; a base layer's only", () => {
     const placing = compileAnimGraph({
       facts: {},
-      drift: { heightHalfLife: 0.1, groundReach: 0.5 },
+      drift: { heightHalfLife: 0.1, groundReach: 0.5, ground: 'FEET' },
       layers: [
         {
           name: 'base',
@@ -720,15 +721,18 @@ describe('compileAnimGraph', () => {
       usesTilt: false,
       driftHeightHalfLife: 0.1,
       driftGroundReach: 0.5,
+      driftGround: ANIM_DRIFT_GROUND.FEET,
     });
     expect(compileAnimGraph(GRAPH)).toMatchObject({
       usesHeight: false,
       driftHeightHalfLife: 0.05,
       driftGroundReach: 0.8,
+      driftGround: ANIM_DRIFT_GROUND.RAY,
     });
     expect(
       problemsOf({
         facts: {},
+        drift: { ground: 'BODY' as 'RAY' },
         layers: [
           {
             name: 'base',
@@ -744,6 +748,7 @@ describe('compileAnimGraph', () => {
         ],
       })
     ).toEqual([
+      "- drift.ground: unknown ground 'BODY'",
       "- layers[0].states[0].height: unknown height mode 'FLOAT'",
       "- layers[1].states[0].height: only the base layer's AnimStates place the visual",
     ]);

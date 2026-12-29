@@ -39,10 +39,10 @@
       "$ref": "#/definitions/__schema182"
     },
     "__layout": {
-      "$ref": "#/definitions/__schema188"
+      "$ref": "#/definitions/__schema189"
     },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema192"
+      "$ref": "#/definitions/__schema193"
     }
   },
   "required": [
@@ -2336,6 +2336,14 @@
               "$ref": "#/definitions/__schema187"
             }
           ]
+        },
+        "ground": {
+          "description": "The floor a GROUND AnimState stands the visual on: RAY the plane the character's floor ray sees under it (the default), FEET the lower of its feet's floors from a FOOT_IK with floor CASTS (on stairs, the lower step), the ray's while neither foot has one.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema188"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -2358,14 +2366,21 @@
       "minimum": 0
     },
     "__schema188": {
-      "description": "The animation editor's machine view: each layer's AnimStates' places by layer name (editor-only, left out of a production build).",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema189"
-        }
+      "type": "string",
+      "enum": [
+        "RAY",
+        "FEET"
       ]
     },
     "__schema189": {
+      "description": "The animation editor's machine view: each layer's AnimStates' places by layer name (editor-only, left out of a production build).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema190"
+        }
+      ]
+    },
+    "__schema190": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -2373,18 +2388,18 @@
       "additionalProperties": {
         "type": "object",
         "propertyNames": {
-          "$ref": "#/definitions/__schema190"
+          "$ref": "#/definitions/__schema191"
         },
         "additionalProperties": {
-          "$ref": "#/definitions/__schema191"
+          "$ref": "#/definitions/__schema192"
         },
         "description": "An AnimState's place by its name ('*' the any-state node): [x, y], px."
       }
     },
-    "__schema190": {
+    "__schema191": {
       "type": "string"
     },
-    "__schema191": {
+    "__schema192": {
       "type": "array",
       "items": [
         {
@@ -2398,7 +2413,7 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema192": {
+    "__schema193": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

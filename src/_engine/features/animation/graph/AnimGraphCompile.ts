@@ -69,6 +69,13 @@ export const ANIM_TILT = { BODY: 0, UPRIGHT: 1, GROUND: 2 } as const;
 export const ANIM_HEIGHT = { BODY: 0, GROUND: 1 } as const;
 
 /**
+ * The floor a `GROUND` AnimState stands the visual on (`AnimDriftDef.ground`), as a compiled graph
+ * holds it: the floor ray's plane, or the lower of a `FOOT_IK`'s feet's floors.
+ * @internal
+ */
+export const ANIM_DRIFT_GROUND = { RAY: 0, FEET: 1 } as const;
+
+/**
  * An AnimState's distance match (`AnimDistanceMatchKind`), as a compiled AnimState holds it: 0 for
  * none.
  * @internal
@@ -263,6 +270,8 @@ export type CompiledAnimGraph = {
    * `GROUND` AnimState's visual (metres). */
   readonly driftHeightHalfLife: number;
   readonly driftGroundReach: number;
+  /** The floor a `GROUND` AnimState stands on: `ANIM_DRIFT_GROUND`'s. */
+  readonly driftGround: number;
   /** Whether an AnimState gives a yaw, tilt or height mode (the instance then needs a presentation
    * to show it). */
   readonly usesDrift: boolean;
@@ -372,6 +381,19 @@ const REFERENCE_KINDS: Readonly<Record<'REST' | 'START' | 'END', number>> = ANIM
 /** The drift's height's defaults: its half-life, seconds, and the floor's reach, metres */
 const DEFAULT_DRIFT_HEIGHT_HALF_LIFE = 0.05;
 const DEFAULT_DRIFT_GROUND_REACH = 0.8;
+// p402 Phase 2
+/** A graph's `drift.ground`, compiled (`ANIM_DRIFT_GROUND`); an unknown one a problem */
+const compileDriftGround = (
+  def: AnimGraphDef,
+  problem: (path: AnimGraphPath, message: string) => void
+) => {
+  const ground = def.drift?.ground ?? 'RAY';
+  if (ground !== 'RAY' && ground !== 'FEET') {
+    problem(['drift', 'ground'], `unknown ground '${ground as string}'`);
+  }
+  return ground === 'FEET' ? ANIM_DRIFT_GROUND.FEET : ANIM_DRIFT_GROUND.RAY;
+};
+
 /** A definition's compile: its graph when it has no problem */
 type CompileResult = {
   readonly graph: CompiledAnimGraph | null;
@@ -435,6 +457,7 @@ const compileGraph = (def: AnimGraphDef): CompileResult => {
   const problems: AnimGraphProblem[] = [];
   const problem = (path: AnimGraphPath, message: string, column?: number) =>
     problems.push(column === undefined ? { path, message } : { path, message, column });
+  const driftGround = compileDriftGround(def, problem);
   // Set by an AnimState giving a yaw mode, or matching a distance
   let usesDrift = false;
   let usesTilt = false;
@@ -1163,6 +1186,7 @@ const compileGraph = (def: AnimGraphDef): CompileResult => {
     driftMaxYaw: ((def.drift?.maxYaw ?? DEFAULT_DRIFT_MAX_YAW) * Math.PI) / 180,
     driftHeightHalfLife: def.drift?.heightHalfLife ?? DEFAULT_DRIFT_HEIGHT_HALF_LIFE,
     driftGroundReach: def.drift?.groundReach ?? DEFAULT_DRIFT_GROUND_REACH,
+    driftGround,
     usesDrift,
     usesTilt,
     usesHeight,

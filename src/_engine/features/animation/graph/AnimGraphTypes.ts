@@ -346,6 +346,11 @@ export type AnimDriftDef = {
   /** How far the floor may be under the capsule's bottom, metres, for a `'GROUND'` AnimState to
    * stand the visual on it (default 0.8: a hop, not a fall). */
   groundReach?: number;
+  /** The floor a `'GROUND'` AnimState stands the visual on: `'RAY'` the plane the character's
+   * floor ray sees under its root (the default), `'FEET'` the lower of its feet's floors, from a
+   * `FOOT_IK` with `floor: 'CASTS'` (on stairs, the lower step: the other leg bends to the upper),
+   * the ray's while neither foot has one. */
+  ground?: 'RAY' | 'FEET';
 };
 
 /**

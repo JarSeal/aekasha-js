@@ -124,7 +124,7 @@ const GRAPH = {
       states: [{ name: 'lean', motion: { slot: 'lean' } }],
     },
   ],
-  drift: { yawRate: 90, maxYaw: 135, heightHalfLife: 0.08, groundReach: 0.6 },
+  drift: { yawRate: 90, maxYaw: 135, heightHalfLife: 0.08, groundReach: 0.6, ground: 'FEET' },
   modifiers: [
     { type: 'STRIDE_WARP', clamp: [0.6, 1.4] },
     {

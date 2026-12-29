@@ -80,6 +80,7 @@ export const DRIFT_LABELS = {
   maxYaw: 'Max yaw',
   heightHalfLife: 'Height half-life',
   groundReach: 'Ground reach',
+  ground: 'Ground',
 } satisfies Record<keyof AnimDriftDef, string>;
 
 /** A record's entries as a list's rows, moved in their order */
@@ -531,6 +532,14 @@ const getDriftItems = (host: GraphDataHost): DebuggerPaneItem[] =>
         min: 0,
         unit: 'm',
         default: 0.8,
+      },
+      {
+        key: 'ground',
+        label: DRIFT_LABELS.ground,
+        hint: 'RAY: the floor ray’s plane under the body; FEET: the lower foot’s floor (a FOOT_IK on casts)',
+        kind: 'select',
+        default: 'RAY',
+        options: () => ['RAY', 'FEET'].map((value) => ({ label: value, value })),
       },
     ],
     () => 'drift',

@@ -1,4 +1,4 @@
-Status: in progress | Phase 0 implemented
+Status: in progress | Phases 0-2 implemented
 Category: Animation, Characters
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Related: `src/_engine/features/animation/CLAUDE.md` (Pose modifiers: `FOOT_LOCK`, `FOOT_IK`; The drift's height), `src/_engine/features/character/CLAUDE.md` (the floor ray, `probes`), `src/_engine/features/physics/CLAUDE.md` (the queries in both worker targets), p421_kinematic-character-controller.md (its floor for the fact source), `docs/issues/i050_dynamic-character-hops-down-slopes.md` (the body's hops the visual hides)
@@ -80,7 +80,7 @@ The worker's replies took 0.9 ms (p50) and 1.4 ms (p95), every one before the ne
 - **Feet-only and body-only colliders work:** the body walked the ramps up and down at both speeds, the feet's casts saw only the steps. Whether the engine's groups keep the gym's and the course's hashes is Phase 1's check (the spike's groups are set by the spike, on its own course and on the player).
 - The spike stays (`_dbg__FootCastSpike*.ts`, `footCastSpike.ts`) until Phase 4, which runs it again on the real casts.
 
-### Phase 1: The casts
+### Phase 1: The casts — done
 - The reserved groups (`CHARACTER`, `BODY_ONLY`, `FEET_ONLY`: bits the engine names and documents as taken, with `packInteractionGroups` refusing nothing new), a character's colliders and its floor ray, wall cast and stand-up cast put on them. The check: the gym's, `topDownTestScene`'s and the course's path hashes and every probe hash unchanged (a scene without `FEET_ONLY` colliders must not move), in all three targets.
 - The module, both targets' paths, the batched request and its ring, the three rays a foot. Tests: `PhysicsWorkerRequests.test.ts`-style (the batch answered, a held reply, a late reply dropped), and a `MAIN_THREAD` test on real Rapier.
 
@@ -99,7 +99,7 @@ The worker's replies took 0.9 ms (p50) and 1.4 ms (p95), every one before the ne
 - Tests: `FootCastsRapier.test.ts` (`MAIN_THREAD`, real Rapier: the batch against the single cast, `count` respected, the points, a step's edge under the toe tip, the ramp, a character's box and a sensor left out, a hole and `castDown`) and `FootCastsWorker.test.ts` (the in-process worker, `AnimationStepWorker.test.ts`' bridge with holds: one message each way, transferred; a frame late; held replies kept, then applied in order; a full ring skipping; an older reply, an earlier generation's and a replaced world's dropped). Rapier's queries see a collider only from the first step after its create: both tests step once.
 - **Outside the plan (the user, 2026-12-29):** the gym's player inputs work in the debug camera view, to watch the feet: `enabledInDebugCam: 'ENABLED_IN_DEBUG'` on `tankPlayer.inputMap.json` (so also in `textShowcase` and `terrainShowcase`, which share it) and `thirdPersonGymArrowsPlayer.inputMap.json`. The debug camera's pan with Shift / Ctrl + drag also toggles run / crouch there. An app change: its version and changelog line in Phase 6.
 
-### Phase 2: `FOOT_IK` per foot
+### Phase 2: `FOOT_IK` per foot — done
 - `floor: 'CASTS'`, the pelvis, the normals (over an edge: the highest hit's), the plant predicted, `FOOT_LOCK`'s hand-over (a held foot cast at its lock), each foot's height target eased (a half-life, as the drop's: a one-frame miss at an edge doesn't pop), the drift's height option. Tests in `FootModifiers.test.ts` (a step under one foot, a slope's edge, a hole: no lift, the prediction on stairs).
 - Sections: 1 `floor: 'CASTS'` (the keys, the casts wired in, each foot's floor eased, the normals, the fallbacks, the hand-over); 2 the plant predicted; 3 the drift's height option, the docs and `yarn sbp`.
 
@@ -120,8 +120,16 @@ The worker's replies took 0.9 ms (p50) and 1.4 ms (p95), every one before the ne
 - The support's distance check is against every point cast this frame (a landing is up to a stride ahead of the ankle), still 1 m. The draw marks a predicted landing with a cross in the target's colour.
 - Tests: `FootModifiers.test.ts` (the right foot's contact at 0.6-0.9 s: cast where it is at 0.1 s, where it lands 0.3 m on at 0.3 s, lifted onto a step there, kept up over a step down; the left, planted, not predicted; the no-allocation test with the prediction running) and `FootCastsRapier.test.ts` (`addFootCastPoints`' points).
 
+**As built (section 3, the drift's height option, the docs, `yarn sbp`):**
+
+- **`drift.ground`** (`AnimDriftDef`, the schema, the compile's `ANIM_DRIFT_GROUND` / `CompiledAnimGraph.driftGround`, the Graph data tab's drift folder): `'RAY'` (the default, as before) or `'FEET'`: a `GROUND` AnimState stands the visual on the lower of the first casting `FOOT_IK`'s feet's floors (their eased planes' heights under the feet, as the last frame's modifiers left them: `RootHeight.ts` runs before the modifiers), within `groundReach` of the visual's place; else the ray's. A graph-wide setting, not a new height mode: the AnimStates keep `GROUND`. Open question 2 (which default) is left to Phase 4's toolkit graph: on a slope `'FEET'` stands the visual on the downhill foot's floor, half a stride's rise under the ray's, the uphill leg bending to it.
+- **`yarn sbp`** (2026-12-29): every budget within. `FootCasts.ts` (1.5 kB gzip), `FootPrediction.ts` (1.0 kB) and the rest of `FootModifiers.ts` and `RootHeight.ts` join the graph runtime's lazy chunk, `AnimGraphRuntime.js` 47.1 → 50.5 kB gzip; `PhysicsState.ts`, `InteractionGroups.ts` and `PhysicsQueryTypes.ts` stay in the main chunk, where the physics entry already has them. `EngineRapier.js` +0.3 kB (both builds) is Phase 1's ray batch. `devTools/verify/baselines/` recorded (`bundle.json`, `api.json`, `docs.json`; the embed profiles' only moved by gzip noise, not recorded).
+- Docs: `src/_engine/features/animation/CLAUDE.md` (`FOOT_IK`'s `CASTS`, the plant predicted, the feet's casts' allocation notes, `drift.ground`). The Hub is Phase 5's.
+- Tests: `FootModifiers.test.ts` (`FEET` against `RAY`: one foot on a step the floor ray sees, the visual on the other's floor; both up; the rays missing), `AnimGraphCompile.test.ts`, `AnimationSchema.test.ts`.
+
 ### Phase 3: `LIMB_CLAMP`
 - The modifier and its tests (a hand through the floor lifted, the margin, the weight).
+- What Phase 2 left for it: a foot's floor with casts is the `FOOT_IK`'s `state` at `IK_PLANE` (`FootModifiers.ts`; `RootHeight.ts`' `writeLowerFootFloor` reads it the same way, a frame old since the modifiers run in order); the floor ray's plane is the character source's numbers (`FLOOR_X`-`Z`, `NORMAL_X`-`Z`, `FLOOR_HIT`). A cast of its own per limb would be a `FootCast` with one point (`setFootCastPoints(cast, point, null)`), queued and flushed as `castFeet` does (`flushFootCastsInFrame`; on `WORKER_THREAD` the runtime's `endFrame` sends it with the feet). The per-frame scratch points are `FootPoint`s, not `{ x, y, z }` literals (Phase 2's allocation finding).
 
 ### Phase 4: The toolkit graph and the scenes
 - The graph's modifiers, the gym's stairs (feet-only steps under its ramp, which keeps its group-less shape for the body: its hashes checked), the terrain showcase's rocks (its player as the mannequin), the animation showcase's stage; an input script for the gym's stairs (a walk up and down). Phase 0's spike run again on the real casts, then removed.
