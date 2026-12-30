@@ -7,6 +7,7 @@ import {
   getBoneWorldMatrix,
   requestAnimationAction,
   setAnimationFact,
+  setAnimationTarget,
   type AimAngles,
 } from 'aekasha/animation';
 import {
@@ -35,10 +36,15 @@ import type { LocomotionStance } from './animationShowcaseStances';
 // crate and the lantern box standing on the floor ahead from a pick-up's START, in the hand at its
 // `grip`, back on the floor at a put-down's `release`; the stance Fact set there, as an app would),
 // and the ball a throw lets go of at its `release`, flying a presentation arc; and the dart of a
-// hit (p386 Phase 5), on the side it comes from. A look, on the frame clock: nothing here is a
-// physics body.
+// hit (p386 Phase 5), on the side it comes from; the pistol as the graph's `barrel` (p403 Phase 3:
+// its AIM_IK puts the barrel on the copy's `aim` target). A look, on the frame clock: nothing here
+// is a physics body.
 
 type PistolSocket = 'weaponR' | 'holsterR';
+
+/** The pistol's muzzle in its frame (the `weaponR` socket's), its barrel along +z: the graph's
+ * `barrel` target's offset (the Armed character example's) */
+const PISTOL_MUZZLE = { position: { x: 0, y: 0.064, z: 0.22 } } as const;
 
 /** Where a copy is in a carry's way: none, its pick-up asked or playing, holding the item, its
  * put-down asked or playing */
@@ -105,7 +111,7 @@ const placePistol = (items: CopyItems, socket: PistolSocket) => {
 
 /**
  * A copy's items, the crate, the lantern box, the target, the ball and the dart made hidden and the pistol
- * spawned (in its holster till the graph says otherwise).
+ * spawned (in its holster till the graph says otherwise), then set as its graph's `barrel` target.
  */
 export const createCopyItems = (
   character: string,
@@ -158,6 +164,8 @@ export const createCopyItems = (
     if (!isCurrent() || meshEntityIds[0] === undefined) return;
     items.pistol = meshEntityIds[0];
     placePistol(items, items.pistolSocket);
+    // The barrel follows the pistol between its sockets: in the holster it corrects nothing
+    setAnimationTarget(instance, 'barrel', { entity: items.pistol, offset: PISTOL_MUZZLE });
   });
   return items;
 };

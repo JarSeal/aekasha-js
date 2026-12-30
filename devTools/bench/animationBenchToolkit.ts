@@ -284,6 +284,7 @@ const caseLabel = (r: AnimationBenchResult) =>
   `${r.model ?? 'ual'}${r.path === 'characters' ? `, bodies (${r.worker ?? 'worker'})` : ''}` +
   `${r.path === 'worker-spike' ? ', in a worker' : ''}` +
   `${r.feet === 'ray' ? ', feet on the ray' : ''}` +
+  `${r.ik === 'on' ? ', looking and aiming (IK)' : ''}` +
   `${r.shadow ? ', shadow' : ''}${r.spread === 'crowd' ? ', crowd' : ''}` +
   `${r.lod && r.lod !== 'none' ? `, LOD ${r.lod}` : ''}${r.padMs ? `, pad ${r.padMs} ms` : ''}` +
   `${r.meshLevel ? `, mesh level ${r.meshLevel}` : ''}`;

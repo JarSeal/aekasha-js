@@ -83,6 +83,8 @@ export type AnimationBenchSummary = {
   physicsTarget: string;
   /** The feet's floor CHARACTERS' graph ran (`CASTS`, `RAY`) */
   feet: string;
+  /** Whether TOOLKIT's characters looked and aimed by IK (`?animBenchIk=true`) */
+  ik: boolean;
   /** With an animation LOD (p388 Phase 4): its instances a frame (means) on screen at each level
    * and off screen, and the evaluations' share (each one's 1 / its rate, summed) */
   lod: { levels: number[]; offScreen: number; evaluated: number } | null;
@@ -181,6 +183,7 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
       spread: animationBenchSettings.spread,
       physicsTarget: animationBenchSettings.physicsTarget,
       feet: animationBenchSettings.feet,
+      ik: animationBenchSettings.ik,
       lod: animationBenchSettings.lod
         ? {
             levels: Array.from(lodSums.levels.subarray(0, lastLevel + 1), (n) => n / frames),

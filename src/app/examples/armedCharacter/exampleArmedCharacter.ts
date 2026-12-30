@@ -142,12 +142,15 @@ const startAiming = (hero: number, pistol: number, armed: Readonly<ArmedState>) 
   // Kept, so nothing is allocated a frame
   const angles = { yaw: 0, pitch: 0 };
   const fromHand = { role: 'RIGHT_HAND' } as const;
+  const aimAt: { position: (typeof TARGETS)[number] } = { position: TARGETS[0] };
   getECSWorld().addSystem(ECSSystemStage.APP_LOGIC, AIM_SYSTEM_ID, () => {
     const target = TARGETS[armed.target];
     if (!armed.isArmed || !getAimAngles(hero, target, angles, fromHand)) return;
     setAnimationFact(hero, 'aimYaw', angles.yaw);
     setAnimationFact(hero, 'aimPitch', angles.pitch);
-    setAnimationTarget(hero, 'aim', { position: target });
+    // The call copies the point
+    aimAt.position = target;
+    setAnimationTarget(hero, 'aim', aimAt);
   });
 };
 // #endregion aim
@@ -209,13 +212,14 @@ const startLooking = (hero: number, armed: Readonly<ArmedState>) => {
   // Kept, so nothing is allocated a frame
   const position = { x: 0, y: 0, z: 0 };
   const transform = { pos: position };
+  const lookAt = { position };
   world.addSystem(ECSSystemStage.APP_LOGIC, LOOK_SYSTEM_ID, () => {
     const turn = (getPhysicsSimClock() / ORB_STEPS_ROUND) * Math.PI * 2 + ORB_START;
     position.x = ORB_RADIUS * Math.cos(turn);
     position.y = 1.9 + 0.4 * Math.sin(turn * 3);
     position.z = ORB_RADIUS * Math.sin(turn);
     world.setTransform(orb, transform);
-    if (armed.isLooking) setAnimationTarget(hero, 'lookAt', { position });
+    if (armed.isLooking) setAnimationTarget(hero, 'lookAt', lookAt);
   });
   return (isLooking: boolean) => {
     if (!isLooking) setAnimationTarget(hero, 'lookAt', null);

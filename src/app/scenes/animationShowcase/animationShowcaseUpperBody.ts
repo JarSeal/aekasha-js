@@ -1,4 +1,4 @@
-import { ComponentType, getECSWorld, lwarn, spawnImportedAsset } from 'aekasha';
+import { ComponentType, createMeshEntity, getECSWorld, lwarn, spawnImportedAsset } from 'aekasha';
 import {
   getAimAngles,
   getAnimState,
@@ -6,6 +6,7 @@ import {
   setAnimationClipSet,
   setAnimationFact,
   setAnimationGraphAsync,
+  setAnimationTarget,
   type AimAngles,
   type GetAimAnglesOptions,
 } from 'aekasha/animation';
@@ -33,7 +34,11 @@ import { LOCOMOTION_STANCE_LABELS, type LocomotionStance } from './animationShow
 // its socket and the `stance` Fact set straight (no pick-up). The pistol's draw plays from the
 // holster (its `grip` notify moves the pistol, `animationShowcaseItems.ts`), so at the scene
 // runner's probe (2 s) every copy is in its stance's idle. The gaits' names head the columns in
-// front, the stances' the lines on the left; each copy's label its upper layers' AnimState. A look, on the frame clock: nothing here is a physics body.
+// front, the stances' the lines on the left; each copy's label its upper layers' AnimState. p403
+// Phase 3: each pistol's barrel on its target exactly (the graph's AIM_IK, its `aim` target the
+// target, its `barrel` the pistol), and every copy's head following an orb that sweeps across in
+// front of the block (the graph's LOOK_AT, its `lookAt` target; a pistol copy's chest kept on its
+// aim). A look, on the frame clock: nothing here is a physics body.
 
 /** A gait of the block: its label (`UPPER_BODY_GAIT_LABELS`), its speed forward (m/s, a point of
  * the graph's blend spaces: `RING_VELOCITIES`' forward), its `locomotionState`, and whether it's
@@ -98,6 +103,27 @@ export const AIM_TARGET = { ahead: 4, up: 1.3 };
 /** Where an aim is taken from: the right hand (the locomotion row's) */
 const AIM_FROM: GetAimAnglesOptions = { role: 'RIGHT_HAND' };
 const aimAngles: AimAngles = { yaw: 0, pitch: 0 };
+
+// p403 Phase 3
+/** The look's orb, which every copy's head follows: in front of the front line (m), its height
+ * (m), how far past the outer columns it sweeps (m) and a sweep's length (s, the frame clock: at
+ * the scene runner's probe, 2 s, it's right of the centre) */
+export const LOOK_ORB = { ahead: 2.5, up: 2, beyond: 1, period: 10 } as const;
+
+/** Where the look's orb is at a time (s), into `out` */
+export const writeLookOrb = (
+  row: ShowcaseRow,
+  time: number,
+  out: { x: number; y: number; z: number }
+) => {
+  const left = getCopyX(row, 0);
+  const right = getCopyX(row, UPPER_BODY_GAITS.length - 1);
+  const half = (right - left) / 2 + LOOK_ORB.beyond;
+  out.x = (left + right) / 2 + half * Math.sin((time / LOOK_ORB.period) * Math.PI * 2);
+  out.y = LOOK_ORB.up;
+  out.z = getCopyZ(row, 0) + LOOK_ORB.ahead;
+  return out;
+};
 
 /** How high over its copy's feet a label stands, m (the locomotion row's), and its size (CSS px:
  * one short line, under the default 14, so a line's labels fit its columns in the scene runner's
@@ -184,8 +210,8 @@ export type UpperBodyRowOptions = {
 /**
  * Spawns the block's copies one after another, each on the toolkit graph with its gait's Facts, its
  * stance's sets, item and Fact, and its label (its upper layers' AnimState), with the gaits' and
- * stances' headers, and adds their frame updates: the pistol copies' aims, the pistol between its
- * sockets, the labels.
+ * stances' headers and the look's orb, and adds their frame updates: the orb, each copy's look at
+ * it, the pistol copies' aims, the pistol between its sockets, the labels.
  */
 export const spawnUpperBodyRowAsync = async (row: ShowcaseRow, opts: UpperBodyRowOptions) => {
   const world = getECSWorld();
@@ -199,6 +225,18 @@ export const spawnUpperBodyRowAsync = async (row: ShowcaseRow, opts: UpperBodyRo
       position: { x, y: 0.05, z },
     });
   }
+  // The look's orb, placed first each frame: the copies' updates set their `lookAt` to it
+  const orb = createMeshEntity(
+    { geo: 'animationShowcaseLookOrbGeo', mat: 'animationShowcaseLookOrb' },
+    { appId: `animationShowcase_${row.id}:lookOrb` }
+  );
+  const orbPlace = writeLookOrb(row, 0, { x: 0, y: 0, z: 0 });
+  const orbTransform = { pos: orbPlace };
+  world.setTransform(orb, orbTransform);
+  opts.addUpdate((time) => {
+    writeLookOrb(row, time, orbPlace);
+    world.setTransform(orb, orbTransform);
+  });
   const itemsByInstance = new Map<number, CopyItems>();
   // The pistol from the holster into the hand at the draw's grip
   opts.addRemover(
@@ -242,6 +280,9 @@ export const spawnUpperBodyRowAsync = async (row: ShowcaseRow, opts: UpperBodyRo
     else updateCopyStance(items, stance);
     const isAiming = stance === 'PISTOL';
     const target = { x, y: AIM_TARGET.up, z: z + AIM_TARGET.ahead };
+    // The IK targets' sources, made once (a call copies them)
+    const aimSource = { position: target };
+    const lookSource = { position: orbPlace };
     if (isAiming) {
       world.setTransform(items.target, { pos: target });
       const sphere = world.getComponent(items.target, ComponentType.OBJECT3D)?.value;
@@ -261,7 +302,9 @@ export const spawnUpperBodyRowAsync = async (row: ShowcaseRow, opts: UpperBodyRo
       if (isAiming && getAimAngles(entityId, target, aimAngles, AIM_FROM)) {
         setAnimationFact(entityId, 'aimYaw', aimAngles.yaw);
         setAnimationFact(entityId, 'aimPitch', aimAngles.pitch);
+        setAnimationTarget(entityId, 'aim', aimSource);
       }
+      setAnimationTarget(entityId, 'lookAt', lookSource);
       // The upper layers' AnimState alone (the base's is its column's gait: `idle`, `move`,
       // `crouchMove`), so a line's labels fit side by side
       const text = describeUpperState(entityId) || '—';

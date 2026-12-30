@@ -373,6 +373,21 @@ describe('cases and URLs', () => {
     expect(parseAnimationBenchArgs(['--feet', 'sphere'])).toHaveProperty('error');
   });
 
+  it('gives a toolkit case per IK setting, on in its URL (p403 Phase 3)', () => {
+    const args = parse(['--paths', 'toolkit,characters', '--counts', '50', '--ik', 'off,on']);
+    const cases = listAnimationBenchCases(args);
+    // Only the toolkit path looks and aims: the characters path keeps one case
+    expect(cases.map((c) => `${c.path} ${c.ik ?? 'off'}`)).toEqual([
+      'toolkit off',
+      'toolkit on',
+      'characters off',
+    ]);
+    const urls = cases.map((c) => new URL(buildAnimationBenchUrl('http://localhost:8092', c)));
+    expect(urls.map((u) => u.searchParams.get('animBenchIk'))).toEqual([null, 'true', null]);
+    expect(parse([]).ik).toEqual(['off']);
+    expect(parseAnimationBenchArgs(['--ik', 'maybe'])).toHaveProperty('error');
+  });
+
   it('gives the worker spike a case per count and model, never with a LOD (p388 Phase 6)', () => {
     const args = parse([
       '--paths',

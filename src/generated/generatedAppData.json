@@ -43094,6 +43094,15 @@
           }
         },
         {
+          "id": "animationShowcaseLookOrbGeo",
+          "type": "SPHERE",
+          "params": {
+            "radius": 0.12,
+            "widthSegments": 16,
+            "heightSegments": 12
+          }
+        },
+        {
           "id": "animationShowcaseTargetGeo",
           "type": "SPHERE",
           "params": {
@@ -43211,6 +43220,13 @@
             "roughness": 0.5
           },
           "type": "STANDARD"
+        },
+        {
+          "id": "animationShowcaseLookOrb",
+          "params": {
+            "color": "#7fd8ff"
+          },
+          "type": "BASIC"
         },
         {
           "id": "animationShowcaseTarget",

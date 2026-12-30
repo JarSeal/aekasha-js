@@ -28,6 +28,7 @@ import {
   requestAnimationAction,
   setAnimationClipSet,
   setAnimationFact,
+  setAnimationTarget,
   unregisterClipNotifies,
   type AimAngles,
   type AnimationClipEvent,
@@ -389,12 +390,15 @@ const STANCE_SETS = {
  * the barrel's line running that far right of the chest's) */
 const AIM_FROM: GetAimAnglesOptions = { role: 'RIGHT_HAND' };
 const aimTarget = { x: 0, y: 0, z: 0 };
+/** The graph's `aim` target's source over it, made once (the call copies it) */
+const aimSource = { position: aimTarget };
 const aimAngles: AimAngles = { yaw: 0, pitch: 0 };
 
 /**
  * A copy's aim, each frame: while it's armed, its target placed round its body by the clock
  * (`writeAimTargetOffset`) and shown, its `aimYaw` and `aimPitch` Facts from `getAimAngles` to it
- * (the graph's aim layer and `AIM_YAW` turn the pistol onto it); else the target hidden.
+ * (the graph's aim layer and `AIM_YAW` turn the pistol onto it) and it as the graph's `aim` target
+ * (its `AIM_IK` closes the rest); else the target hidden.
  * @returns the aim's words for the label (`aim 34° left 12° up`), '' unarmed
  */
 const updateCopyAim = (
@@ -420,6 +424,8 @@ const updateCopyAim = (
   if (!getAimAngles(entityId, aimTarget, aimAngles, AIM_FROM)) return '';
   setAnimationFact(entityId, 'aimYaw', aimAngles.yaw);
   setAnimationFact(entityId, 'aimPitch', aimAngles.pitch);
+  // The graph's AIM_IK puts the barrel (the pistol, `createCopyItems`) on it (p403 Phase 3)
+  setAnimationTarget(entityId, 'aim', aimSource);
   return `aim ${describeAngle(aimAngles.yaw, 'left', 'right')} ${describeAngle(aimAngles.pitch, 'up', 'down')}`;
 };
 

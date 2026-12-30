@@ -145,6 +145,11 @@
       "params": { "width": 0.12, "height": 0.2, "depth": 0.12 }
     },
     {
+      "id": "animationShowcaseLookOrbGeo",
+      "type": "SPHERE",
+      "params": { "radius": 0.12, "widthSegments": 16, "heightSegments": 12 }
+    },
+    {
       "id": "animationShowcaseTargetGeo",
       "type": "SPHERE",
       "params": { "radius": 0.08, "widthSegments": 16, "heightSegments": 8 }
@@ -188,6 +193,11 @@
       "id": "animationShowcaseLantern",
       "type": "STANDARD",
       "params": { "color": "#e8c15a", "roughness": 0.5 }
+    },
+    {
+      "id": "animationShowcaseLookOrb",
+      "type": "BASIC",
+      "params": { "color": "#7fd8ff" }
     },
     {
       "id": "animationShowcaseTarget",

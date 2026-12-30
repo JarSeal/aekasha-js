@@ -8,7 +8,7 @@
  *   npx tsx devTools/bench/animationBench.ts [--counts 10,50,100] [--paths static,mixer,eval,eval-direct,engine,graph]
  *     [--workloads full,blend,single] [--runs 3] [--warmup 120] [--frames 300] [--url <server>]
  *     [--headed] [--webgl] [--notifies] [--json <file>]
- *     [--models aekasha,ual,mpfb] [--worker main,worker] [--feet casts,ray] [--shadow] [--spread grid|crowd] [--profile]
+ *     [--models aekasha,ual,mpfb] [--worker main,worker] [--feet casts,ray] [--ik off,on] [--shadow] [--spread grid|crowd] [--profile]
  *     [--lod none,preset,custom [--lod-def <json>]] [--pad-ms <ms>] [--mesh-levels 0,1]
  *     [--build [--reuse-build]]
  *
@@ -47,6 +47,11 @@
  * `FOOT_IK` and `LIMB_CLAMP` on `floor: 'CASTS'`) and on a copy with both on `'RAY'`, a case each:
  * the casts' cost a character, in the animation's time (`MAIN_THREAD` casts inside it; the worker
  * targets send one batch a frame from it).
+ *
+ * p403 Phase 3: `--ik off,on` runs the `toolkit` cases with the toolkit graph's `LOOK_AT` and
+ * `AIM_IK` targets unset (as a game that sets none: both at weight 0) and set (`?animBenchIk=true`:
+ * every character looking at a point ahead sweeping aside, the aimers' `barrel` on the `weaponR`
+ * socket at the pistol's muzzle and their `aim` 5 m along their aim Facts), a case each.
  *
  * p388 Phase 4: `--lod` runs the toolkit graph's cases with no animation LOD, the engine's
  * `ANIMATION_LOD_PRESET` or `--lod-def`'s (`custom`, an `AnimationLodDef` as JSON), a case each, the
@@ -388,6 +393,8 @@ const runCaseAsync = async (
         const feet = c.feet === 'ray' ? 'RAY' : 'CASTS';
         if (c.path === 'characters' && r.summary.feet !== feet) {
           result.failure = `the graph's feet were on ${r.summary.feet ?? '?'}, not ${feet}`;
+        } else if (c.path === 'toolkit' && r.summary.ik !== (c.ik === 'on')) {
+          result.failure = `the page's IK was ${r.summary.ik ? 'on' : 'off'}, not ${c.ik ?? 'off'}`;
         }
         if (!isToolkit && isPoseCheckOver(r.summary)) {
           result.failure = `the pose check is over its bar: ${formatPoseCheck([result]).join(' ')}`;
