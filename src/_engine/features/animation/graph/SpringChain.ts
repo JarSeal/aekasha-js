@@ -16,7 +16,12 @@
 //   leader) each pulled by the stiffness toward the point before it + the pose's segment carried
 //   by the chain (turned by the rotation from the pose's segments to the simulated ones so far:
 //   a bending stiffness, the first segment pulled to the pose's direction), then put at its
-//   segment's length (the pose's, in the world) from the point before it. The shown points are the
+//   segment's length (the pose's, in the world) from the point before it; then the colliders (their
+//   ends lerped to the step's time like the pose: a sphere at its bone's origin + its offset, a
+//   capsule from there to its end's origin), each point, once at its length, out of each to its
+//   radius + the chain's with its length kept (onto the circle where its length's sphere meets the
+//   collider's), so the bones, which keep their lengths, land on the points outside them. The
+//   shown points are the
 //   last step advanced by the accumulator's remainder in a step not kept (the chain at the frame's
 //   time at any rate), taken into the rig's space, and the path turned onto them by FABRIK's
 //   forward pass (`PoseIK.ts`' `alignChainToPoints`: each bone within its limit; the points aren't
@@ -230,6 +235,12 @@ export const createSpringChainParts = (
   const state = new Float64Array(
     getSpringCollidersAt(bones.length) + spring.colliders.length * COLLIDER_END_FLOATS
   );
+  // The frame's scratch for this many colliders
+  const ends = spring.colliders.length * COLLIDER_END_FLOATS;
+  if (ends > colliderEnds.length) {
+    colliderEnds = new Float64Array(ends);
+    stepEnds = new Float64Array(ends);
+  }
   return { bones, colliderBones: Int16Array.from(colliderBones), solve, limits: limits!, state };
 };
 
@@ -262,6 +273,10 @@ const lengths = new Float64Array(MAX_IK_CHAIN);
 const next = new Float64Array(MAX_POINTS * 3);
 /** The shown points in the rig's space, for the rotations */
 const wanted = new Float64Array(MAX_POINTS * 3);
+/** The colliders' ends this frame and at a step (lerped from last frame's), in the world:
+ * `COLLIDER_END_FLOATS` a collider (a sphere's two its centre), grown at an attach for more */
+let colliderEnds = new Float64Array(8 * COLLIDER_END_FLOATS);
+let stepEnds = new Float64Array(8 * COLLIDER_END_FLOATS);
 
 /** The doubles a step reads (none crosses a call): the pose's share of this frame's (0 last
  * frame's, 1 this one's), the share of a whole step it moves, its velocities' keep and the
@@ -310,6 +325,55 @@ const writePosePoints = (mesh: Float64Array, bones: Int16Array, solve: Float64Ar
   }
 };
 
+/** The colliders' ends this frame in the world into `colliderEnds`: a collider's bone's origin +
+ * its offset (in its frame, × its scale), and its end's origin (a sphere's the same point) */
+const writeColliderEnds = (mesh: Float64Array, solve: Float64Array) => {
+  const f = visualFrame;
+  const colliders = solve[SPRING_SOLVE.COLLIDERS];
+  for (let c = 0; c < colliders; c++) {
+    const at = SPRING_SOLVE.COLLIDER + c * COLLIDER_FLOATS;
+    const o = solve[at + SPRING_COLLIDER.BONE] * MESH_FLOATS;
+    const qx = mesh[o];
+    const qy = mesh[o + 1];
+    const qz = mesh[o + 2];
+    const qw = mesh[o + 3];
+    const s = mesh[o + 7];
+    const tx = solve[at + SPRING_COLLIDER.X];
+    const ty = solve[at + SPRING_COLLIDER.Y];
+    const tz = solve[at + SPRING_COLLIDER.Z];
+    const cx = 2 * (qy * tz - qz * ty);
+    const cy = 2 * (qz * tx - qx * tz);
+    const cz = 2 * (qx * ty - qy * tx);
+    const x = mesh[o + 4] + s * (tx + qw * cx + qy * cz - qz * cy);
+    const y = mesh[o + 5] + s * (ty + qw * cy + qz * cx - qx * cz);
+    const z = mesh[o + 6] + s * (tz + qw * cz + qx * cy - qy * cx);
+    const e = c * COLLIDER_END_FLOATS;
+    colliderEnds[e] = f[0] * x + f[3] * y + f[6] * z + f[9];
+    colliderEnds[e + 1] = f[1] * x + f[4] * y + f[7] * z + f[10];
+    colliderEnds[e + 2] = f[2] * x + f[5] * y + f[8] * z + f[11];
+    const end = solve[at + SPRING_COLLIDER.END];
+    if (end < 0) {
+      colliderEnds[e + 3] = colliderEnds[e];
+      colliderEnds[e + 4] = colliderEnds[e + 1];
+      colliderEnds[e + 5] = colliderEnds[e + 2];
+      continue;
+    }
+    const b = end * MESH_FLOATS;
+    const bx = mesh[b + 4];
+    const by = mesh[b + 5];
+    const bz = mesh[b + 6];
+    colliderEnds[e + 3] = f[0] * bx + f[3] * by + f[6] * bz + f[9];
+    colliderEnds[e + 4] = f[1] * bx + f[4] * by + f[7] * bz + f[10];
+    colliderEnds[e + 5] = f[2] * bx + f[5] * by + f[8] * bz + f[11];
+  }
+};
+
+/** The colliders' ends this frame kept as last frame's */
+const keepColliderEnds = (state: Float64Array, count: number, colliders: number) => {
+  const at = getSpringCollidersAt(count - 1);
+  for (let k = 0; k < colliders * COLLIDER_END_FLOATS; k++) state[at + k] = colliderEnds[k];
+};
+
 /** The state's points all at the pose's, at rest, its accumulator empty */
 const startAtRest = (state: Float64Array, count: number) => {
   for (let i = 0; i < count; i++) {
@@ -326,11 +390,107 @@ const startAtRest = (state: Float64Array, count: number) => {
 };
 
 /**
- * A step from the state's points into `next` (`numbers`' shares, keep, pull and acceleration; the
- * pose at its share of this frame's), kept into the state (`isKept`: its last place the place it
- * was) or not (the shown remainder's).
+ * Point `i` of `next` out of every collider (`stepEnds`: a capsule's segment, a sphere's point) at
+ * its radius + the chain's, its length from the point before it kept: onto the circle where its
+ * length's sphere about that point meets the collider's (a capsule's at its core's nearest point),
+ * on its own side; the point before it inside the collider, straight out from its core (from the
+ * core itself: up). Whether one pushed it (1, else 0).
  */
-const stepPoints = (state: Float64Array, count: number, isKept: boolean) => {
+const collidePoint = (solve: Float64Array, i: number, colliders: number) => {
+  const radius = solve[SPRING_SOLVE.RADIUS];
+  const length = lengths[i - 1];
+  const a = (i - 1) * 3;
+  const b = i * 3;
+  const sx = next[a];
+  const sy = next[a + 1];
+  const sz = next[a + 2];
+  let px = next[b];
+  let py = next[b + 1];
+  let pz = next[b + 2];
+  let isPushed = 0;
+  for (let c = 0; c < colliders; c++) {
+    const e = c * COLLIDER_END_FLOATS;
+    const ax = stepEnds[e];
+    const ay = stepEnds[e + 1];
+    const az = stepEnds[e + 2];
+    const abx = stepEnds[e + 3] - ax;
+    const aby = stepEnds[e + 4] - ay;
+    const abz = stepEnds[e + 5] - az;
+    const ab2 = abx * abx + aby * aby + abz * abz;
+    // The core's nearest point to it
+    let t = ab2 > EPSILON ? ((px - ax) * abx + (py - ay) * aby + (pz - az) * abz) / ab2 : 0;
+    t = t > 1 ? 1 : t > 0 ? t : 0;
+    const qx = ax + abx * t;
+    const qy = ay + aby * t;
+    const qz = az + abz * t;
+    const r = solve[SPRING_SOLVE.COLLIDER + c * COLLIDER_FLOATS + SPRING_COLLIDER.RADIUS] + radius;
+    let dx = px - qx;
+    let dy = py - qy;
+    let dz = pz - qz;
+    let d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 >= r * r) continue;
+    isPushed = 1;
+    // From the point before it to the core's point
+    const nx0 = qx - sx;
+    const ny0 = qy - sy;
+    const nz0 = qz - sz;
+    const n2 = nx0 * nx0 + ny0 * ny0 + nz0 * nz0;
+    if (n2 > r * r) {
+      const d = Math.sqrt(n2);
+      const nx = nx0 / d;
+      const ny = ny0 / d;
+      const nz = nz0 / d;
+      // The circle: along n at `along` from the point before it, `across` round it
+      const along = (length * length - r * r + n2) / (2 * d);
+      const h2 = length * length - along * along;
+      const across = h2 > 0 ? Math.sqrt(h2) : 0;
+      // Its own side: its offset from the point before it, less its part along n
+      const vx = px - sx;
+      const vy = py - sy;
+      const vz = pz - sz;
+      const vn = vx * nx + vy * ny + vz * nz;
+      let wx = vx - vn * nx;
+      let wy = vy - vn * ny;
+      let wz = vz - vn * nz;
+      let w2 = wx * wx + wy * wy + wz * wz;
+      if (w2 < EPSILON) {
+        // On the line: any side, across n from x (or from y)
+        const isX = nx * nx < 0.5;
+        wx = isX ? 0 : -nz;
+        wy = isX ? nz : 0;
+        wz = isX ? -ny : nx;
+        w2 = wx * wx + wy * wy + wz * wz;
+      }
+      const k = across / Math.sqrt(w2);
+      px = sx + nx * along + wx * k;
+      py = sy + ny * along + wy * k;
+      pz = sz + nz * along + wz * k;
+      continue;
+    }
+    // The point before it inside: straight out
+    if (d2 < EPSILON) {
+      dx = 0;
+      dy = 1;
+      dz = 0;
+      d2 = 1;
+    }
+    const k = r / Math.sqrt(d2);
+    px = qx + dx * k;
+    py = qy + dy * k;
+    pz = qz + dz * k;
+  }
+  next[b] = px;
+  next[b + 1] = py;
+  next[b + 2] = pz;
+  return isPushed;
+};
+
+/**
+ * A step from the state's points into `next` (`numbers`' shares, keep, pull and acceleration; the
+ * pose and the colliders at its share of this frame's), kept into the state (`isKept`: its last
+ * place the place it was) or not (the shown remainder's); the points a collider pushed.
+ */
+const stepPoints = (state: Float64Array, solve: Float64Array, count: number, isKept: boolean) => {
   const u = numbers[STEP_NUMBER.POSE_SHARE];
   const share = numbers[STEP_NUMBER.SHARE];
   const keep = numbers[STEP_NUMBER.KEEP];
@@ -358,8 +518,19 @@ const stepPoints = (state: Float64Array, count: number, isKept: boolean) => {
     next[i * 3 + 1] = y + (y - state[o + SPRING_POINT.PREV_X + 1]) * keep * share + ay;
     next[i * 3 + 2] = z + (z - state[o + SPRING_POINT.PREV_X + 2]) * keep * share + az;
   }
+  // The colliders at the step's time, lerped as the pose
+  const colliders = solve[SPRING_SOLVE.COLLIDERS];
+  let hits = 0;
+  if (colliders > 0) {
+    const at = getSpringCollidersAt(count - 1);
+    for (let k = 0; k < colliders * COLLIDER_END_FLOATS; k++) {
+      const last = state[at + k];
+      stepEnds[k] = last + (colliderEnds[k] - last) * u;
+    }
+  }
   // Follow the leader: each toward the point before it + the pose's segment carried by the chain
-  // (the rotation r from the pose's segments to the simulated ones so far), then at its length
+  // (the rotation r from the pose's segments to the simulated ones so far), then at its length,
+  // then out of the colliders at that length
   let rx = 0;
   let ry = 0;
   let rz = 0;
@@ -399,6 +570,12 @@ const stepPoints = (state: Float64Array, count: number, isKept: boolean) => {
     next[b] = next[a] + dx;
     next[b + 1] = next[a + 1] + dy;
     next[b + 2] = next[a + 2] + dz;
+    if (colliders > 0 && collidePoint(solve, i, colliders)) {
+      hits++;
+      dx = next[b] - next[a];
+      dy = next[b + 1] - next[a + 1];
+      dz = next[b + 2] - next[a + 2];
+    }
     // r turned on by the shortest arc from the carried segment to the simulated one
     const c2 = cx * cx + cy * cy + cz * cz;
     if (c2 < EPSILON) continue;
@@ -424,14 +601,16 @@ const stepPoints = (state: Float64Array, count: number, isKept: boolean) => {
     rz = nz;
     rw = nw;
   }
-  if (!isKept) return;
-  for (let i = 0; i < count; i++) {
-    const o = SPRING_STATE.POINTS + i * POINT_FLOATS;
-    for (let c = 0; c < 3; c++) {
-      state[o + SPRING_POINT.PREV_X + c] = state[o + SPRING_POINT.X + c];
-      state[o + SPRING_POINT.X + c] = next[i * 3 + c];
+  if (isKept) {
+    for (let i = 0; i < count; i++) {
+      const o = SPRING_STATE.POINTS + i * POINT_FLOATS;
+      for (let c = 0; c < 3; c++) {
+        state[o + SPRING_POINT.PREV_X + c] = state[o + SPRING_POINT.X + c];
+        state[o + SPRING_POINT.X + c] = next[i * 3 + c];
+      }
     }
   }
+  return hits;
 };
 
 /** The fixed steps this frame's time takes (its count into `values`), the pose lerped to each
@@ -475,7 +654,7 @@ const stepFrame = (
     // The step's time in this frame's: 0 last frame's, 1 this one's
     const u = advance > 0 ? (steps * step - before) / advance : 1;
     numbers[STEP_NUMBER.POSE_SHARE] = u > 1 ? 1 : u > 0 ? u : 0;
-    stepPoints(state, count, true);
+    stepPoints(state, solve, count, true);
     state[SPRING_STATE.ACCUMULATOR] -= step;
   }
   if (state[SPRING_STATE.ACCUMULATOR] < 0) state[SPRING_STATE.ACCUMULATOR] = 0;
@@ -514,6 +693,8 @@ export const applySpringChain = (
   writeVisualFrame(data);
   writeChainMesh(pose, rig.parents, chain, mesh);
   writePosePoints(mesh, bones, solve);
+  const colliders = solve[SPRING_SOLVE.COLLIDERS];
+  if (colliders > 0) writeColliderEnds(mesh, solve);
 
   // A teleport: the first point moved too far for the frame
   if (state[SPRING_STATE.HAS_STATE]) {
@@ -526,6 +707,7 @@ export const applySpringChain = (
   }
   if (!state[SPRING_STATE.HAS_STATE]) {
     startAtRest(state, count);
+    keepColliderEnds(state, count, colliders);
     values[MODIFIER_VALUE.SPRING_RESET] = 1;
   } else stepFrame(instance, modifier, state, count);
 
@@ -538,11 +720,12 @@ export const applySpringChain = (
   const stiffness = solve[SPRING_SOLVE.STIFFNESS];
   numbers[STEP_NUMBER.PULL] =
     stiffness >= 1 ? 1 : 1 - Math.pow(1 - stiffness, remainder / SHARE_STEP);
-  stepPoints(state, count, false);
+  values[MODIFIER_VALUE.SPRING_HITS] = stepPoints(state, solve, count, false);
   for (let i = 0; i < count; i++) {
     const o = SPRING_STATE.POINTS + i * POINT_FLOATS + SPRING_POINT.POSE_X;
     for (let c = 0; c < 3; c++) state[o + c] = posePoints[i * 3 + c];
   }
+  keepColliderEnds(state, count, colliders);
   const t = (count - 1) * 3;
   const ox = next[t] - posePoints[t];
   const oy = next[t + 1] - posePoints[t + 1];

@@ -17,7 +17,9 @@ import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import { setAnimationLod } from '../AnimationLodApi';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
+import type { TransferableAnimation } from '../AnimationGLTF';
 import type { AnimationData, AnimationRig } from '../AnimationTypes';
+import { CLIP_INTERPOLATION, CLIP_TRACK_PATH, writeClipBuffer } from '../ClipFormat';
 import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
 import { compileAnimGraph } from './AnimGraphCompile';
 import { MODIFIER_VALUE } from './AnimGraphSeam';
@@ -30,6 +32,7 @@ import {
   graphTestRuntime,
   HUMANOID_FULL,
   HUMANOID_FULL_ROLES,
+  registerGraphTestImport,
 } from './AnimGraphTestRig';
 import { createPoseModifiers } from './PoseModifiers';
 import {
@@ -211,22 +214,23 @@ let root: THREE.Group;
 
 /** The test chain on one AnimState and a spring from `base` to `link4` (its default tip 0.25 m on
  * up `link4`) at the Fact `w`'s weight, the Fact `gust` for its wind */
-const springGraph = (spring: Partial<AnimSpringChainDef>) =>
+const springGraph = (spring: Partial<AnimSpringChainDef>, slot: string) =>
   defineAnimGraph({
     facts: { w: { type: 'NUMBER', default: 1 }, gust: { type: 'NUMBER', default: 0 } },
-    layers: [
-      { name: 'base', entry: 'hold', states: [{ name: 'hold', motion: { slot: 'still' } }] },
-    ],
+    layers: [{ name: 'base', entry: 'hold', states: [{ name: 'hold', motion: { slot } }] }],
     modifiers: [{ weight: 'w', ...spring, type: 'SPRING_CHAIN', from: 'base', to: 'link4' }],
   });
 
+/** The spring on an instance of `importId` (the test chain, or `chainPost`) playing `clip` */
 const attachAsync = async (
   spring: Partial<AnimSpringChainDef>,
-  opts: Parameters<typeof setAnimationGraphAsync>[2] = {}
+  opts: Parameters<typeof setAnimationGraphAsync>[2] = {},
+  importId = 'chain',
+  clip = 'still'
 ) => {
-  ({ id: entityId, instance: data, root } = createGraphTestInstance(world, undefined, 'chain'));
-  const isAttached = await setAnimationGraphAsync(entityId, springGraph(spring), {
-    clips: { still: 'still' },
+  ({ id: entityId, instance: data, root } = createGraphTestInstance(world, undefined, importId));
+  const isAttached = await setAnimationGraphAsync(entityId, springGraph(spring, 'motion'), {
+    clips: { motion: clip },
     ...opts,
   });
   expect(isAttached).toBe(true);
@@ -239,8 +243,8 @@ const rootMatrix = () => {
   return root.matrixWorld;
 };
 /** A point in a bone's frame, in the world */
-const boneAt = (bone: number, y = 0) =>
-  new THREE.Vector3(0, y, 0)
+const boneAt = (bone: number, y = 0, x = 0, z = 0) =>
+  new THREE.Vector3(x, y, z)
     .applyMatrix4(new THREE.Matrix4().fromArray(data.worldMatrices, bone * 16))
     .applyMatrix4(rootMatrix());
 /** The shown points: the bones' origins and the tip */
@@ -534,11 +538,20 @@ describe('no allocation', () => {
     getAnimationInstances(world).data.length = 0;
   });
 
-  test('a spring adds nothing to a frame: a moving root, the wind from a Fact, blended, a limit', async () => {
+  test('a spring adds nothing to a frame: a moving root, the wind from a Fact, blended, a limit, colliders', async () => {
     setAnimationRuntime(graphTestRuntime);
     const cone = { swing: 30 } as const;
     await attachAsync(
-      { stiffness: 0.1, damping: 0.1, wind: { x: 1, z: 'gust' } },
+      {
+        stiffness: 0.1,
+        damping: 0.1,
+        wind: { x: 1, z: 'gust' },
+        radius: 0.02,
+        colliders: [
+          { bone: 'base', radius: 0.1, offset: [0.1, 0.6, 0] },
+          { bone: 'base', end: 'link1', radius: 0.05, offset: [-0.2, 0, 0] },
+        ],
+      },
       { limits: { link2: cone, link3: cone } }
     );
     // The driver's own (a Fact's double and the root's setters box): its growth at weight 0, the
@@ -556,6 +569,165 @@ describe('no allocation', () => {
     const sprung = measure(frameOnce);
     expect(values()[MODIFIER_VALUE.WEIGHT]).toBeCloseTo(0.7);
     expect(values()[MODIFIER_VALUE.SPRING_OFFSET]).toBeGreaterThan(0);
+    // The sphere on the chain's line and the capsule at link1: both push every frame
+    expect(values()[MODIFIER_VALUE.SPRING_HITS]).toBeGreaterThan(0);
     expect(sprung - skipped).toBeLessThan(MAX_GROWTH);
+  });
+});
+
+// --- The colliders ---
+
+/** The test chain and, off its base, `post` (at x 0.5, y -0.4) with `postTop` 0.2 along x and
+ * 0.8 up from it (no roles): its clip `still` holds the chain's base, `sweep` moves the post from
+ * x -1 to 1 at 0.7 m up over 2 s, then holds it there to 4 s */
+const POST = 5;
+const POST_TOP = 6;
+const CHAIN_POST: TransferableAnimation = {
+  ...GRAPH_TEST_CHAIN,
+  rig: {
+    ...GRAPH_TEST_CHAIN.rig,
+    names: [...GRAPH_TEST_CHAIN.rig.names, 'post', 'postTop'],
+    nodeIndices: Int32Array.of(1, 2, 3, 4, 5, 6, 7),
+    // The post under the base: a top bone's x and z stay at rest (in place)
+    parents: Int16Array.of(-1, 0, 1, 2, 3, CHAIN.base, POST),
+    restTRS: Float32Array.of(
+      ...GRAPH_TEST_CHAIN.rig.restTRS,
+      ...[0.5, -0.4, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0.2, 0.8, 0, 0, 0, 0, 1, 1, 1, 1]
+    ),
+    morphOffsets: new Uint16Array(8),
+  },
+  clips: [
+    GRAPH_TEST_CHAIN.clips[0],
+    {
+      name: 'sweep',
+      buffer: writeClipBuffer([
+        {
+          target: POST,
+          path: CLIP_TRACK_PATH.TRANSLATION,
+          interpolation: CLIP_INTERPOLATION.LINEAR,
+          times: Float32Array.of(0, 2, 4),
+          values: Float32Array.of(-1, 0.7, 0, 1, 0.7, 0, 1, 0.7, 0),
+        },
+      ]),
+    },
+  ],
+};
+
+/** The shown points but the first: the chain's bones' origins and the tip */
+const freePointsOf = () => pointsOf().slice(1);
+/** The post's origin + `offset`, or `postTop`'s origin, in the world as the colliders take them:
+ * from the clip's pose (the spring turns the base the post hangs from in the shown one; the base
+ * holds still at the root's origin) */
+const postAt = (offset = new THREE.Vector3(), isTop = false) => {
+  const place = new THREE.Vector3().fromArray(data.pose, POST * 10).add(offset);
+  if (isTop) place.add(new THREE.Vector3().fromArray(data.pose, POST_TOP * 10));
+  return place.applyMatrix4(rootMatrix());
+};
+
+describe("a SPRING_CHAIN's colliders", () => {
+  beforeEach(() => {
+    setAnimationRuntime(graphTestRuntime);
+    registerGraphTestImport('chainPost', CHAIN_POST);
+  });
+  afterEach(() => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+  });
+
+  // Measured: the shown bones' deepest reach into the falling chain's sphere 0.48 mm, its
+  // capsule 1.7 µm, the moving sphere 0.04 µm; the chain without the capsule 9.8 cm into its place
+  /** Frames over `seconds`, the shown points' deepest reach into a collider (its radius + the
+   * chain's less their nearest distance from its core, `core` this frame's), and the most hits */
+  const runAgainst = (seconds: number, reach: number, core: () => THREE.Line3) => {
+    let deepest = -Infinity;
+    let hits = 0;
+    run(seconds, 1 / 60, () => {
+      // Read after the last frame: the first call sees the pose before any frame
+      if (!data.graph || values()[MODIFIER_VALUE.SPRING_RESET]) return;
+      const line = core();
+      const near = new THREE.Vector3();
+      for (const point of freePointsOf()) {
+        line.closestPointToPoint(point, true, near);
+        deepest = Math.max(deepest, reach - near.distanceTo(point));
+      }
+      hits = Math.max(hits, values()[MODIFIER_VALUE.SPRING_HITS]);
+    });
+    return { deepest, hits };
+  };
+
+  test('a sphere at its bone + its offset keeps the falling chain out, the chain’s radius too', async () => {
+    await attachAsync(
+      {
+        stiffness: 0,
+        damping: 0.1,
+        radius: 0.05,
+        colliders: [{ bone: 'post', radius: 0.25, offset: [0.1, 0.5, 0] }],
+      },
+      {},
+      'chainPost'
+    );
+    lieDown();
+    run(1 / 60);
+    // At world (0.1, -0.6, 0), in the chain's fall
+    const centre = postAt(new THREE.Vector3(0.1, 0.5, 0));
+    expect(centre.distanceTo(new THREE.Vector3(0.1, -0.6, 0))).toBeLessThan(1e-5);
+    const { deepest, hits } = runAgainst(4, 0.3, () => new THREE.Line3(centre, centre));
+    expect(hits).toBeGreaterThan(0);
+    expect(deepest).toBeLessThan(1e-3);
+    // Resting on it: off the free hang
+    expect(tipOf().distanceTo(new THREE.Vector3(0, -1.25, 0))).toBeGreaterThan(0.1);
+    expect(values()[MODIFIER_VALUE.SPRING_HITS]).toBeGreaterThan(0);
+  });
+
+  test('a capsule from its bone to its end keeps it out; a chain without one falls through', async () => {
+    const capsule = { bone: 'post', end: 'postTop', radius: 0.1 } as const;
+    await attachAsync({ stiffness: 0, damping: 0.1, colliders: [capsule] }, {}, 'chainPost');
+    lieDown();
+    run(1 / 60);
+    // From world (-0.4, -0.5) to (0.4, -0.7): across the chain's hang
+    const core = () => new THREE.Line3(postAt(), postAt(undefined, true));
+    expect(core().start.distanceTo(new THREE.Vector3(-0.4, -0.5, 0))).toBeLessThan(1e-5);
+    expect(core().end.distanceTo(new THREE.Vector3(0.4, -0.7, 0))).toBeLessThan(1e-5);
+    const { deepest, hits } = runAgainst(4, 0.1, core);
+    expect(hits).toBeGreaterThan(0);
+    expect(deepest).toBeLessThan(1e-3);
+    world.deleteEntity(entityId);
+
+    await attachAsync({ stiffness: 0, damping: 0.1 }, {}, 'chainPost');
+    lieDown();
+    run(1 / 60);
+    const free = runAgainst(4, 0.1, core);
+    expect(free.deepest).toBeGreaterThan(0.05);
+    expect(values()[MODIFIER_VALUE.SPRING_HITS]).toBe(0);
+  });
+
+  test('a collider moving into a resting chain pushes it aside; gone, the chain comes back', async () => {
+    await attachAsync(
+      {
+        stiffness: 0.3,
+        damping: 0.2,
+        gravity: 0,
+        colliders: [{ bone: 'post', radius: 0.15 }],
+      },
+      {},
+      'chainPost',
+      'sweep'
+    );
+    run(1 / 60);
+    let offset = 0;
+    const { deepest, hits } = runAgainst(2, 0.15, () => {
+      offset = Math.max(offset, values()[MODIFIER_VALUE.SPRING_OFFSET]);
+      const centre = postAt();
+      return new THREE.Line3(centre, centre);
+    });
+    expect(hits).toBeGreaterThan(0);
+    expect(offset).toBeGreaterThan(0.1);
+    expect(deepest).toBeLessThan(1e-3);
+    // Past it, held at x 1: back on the pose
+    run(1.9);
+    expect(values()[MODIFIER_VALUE.SPRING_OFFSET]).toBeLessThan(1e-3);
+    expect(values()[MODIFIER_VALUE.SPRING_HITS]).toBe(0);
   });
 });
