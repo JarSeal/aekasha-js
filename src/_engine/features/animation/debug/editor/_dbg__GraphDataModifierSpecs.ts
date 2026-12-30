@@ -53,6 +53,7 @@ export const MODIFIER_LABELS = {
   maxCorrection: 'Max correction',
   side: 'Side',
   curve: 'Curve',
+  wall: 'Wall',
 } satisfies Record<KeysOfUnion<AnimModifierDef>, string>;
 
 /** Each modifier type's hint, the Type field's */
@@ -68,7 +69,8 @@ export const MODIFIER_HINTS: Record<AnimModifierType, string> = {
   LIMB_CLAMP: 'The head, the hands and the feet kept over the floor in the AnimStates it names',
   LOOK_AT: 'The spine, the neck, the head and the eyes turned toward a target, eased',
   AIM_IK: 'The spine turned by what’s left so a held item’s barrel lands on the aim point',
-  HAND_IK: 'An arm’s hand (or a socket on it) put on a grip, weighted by AnimStates or clip curves',
+  HAND_IK:
+    'An arm’s hand (or a socket on it) put on a grip or flat on a wall, weighted by AnimStates or clip curves',
 };
 
 /** A `FOOT_IK` on the floor ray's plane: its casts' fields hidden */
@@ -326,6 +328,9 @@ export const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): Field
         {
           ...getTargetSpec(host),
           hint: 'One of the graph’s targets, a TRANSFORM one: where the hand (or its tip) goes',
+          // p404 Phase 4: a hand on a wall has none (its Wall folder)
+          isRequired: false,
+          hidden: (obj) => obj?.wall !== undefined,
         },
         {
           key: 'tip',

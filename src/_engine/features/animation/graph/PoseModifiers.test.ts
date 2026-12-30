@@ -16,6 +16,12 @@ import {
   HUMANOID_FULL_ROLES,
   HUMANOID_ROLES,
 } from './AnimGraphTestRig';
+import {
+  HAND_STATE_FLOATS,
+  HAND_WALL_RAYS,
+  HAND_WALL_STATE,
+  HAND_WALL_STATE_FLOATS,
+} from './HandIk';
 import { HAND_SOLVE, HAND_SOLVE_FLOATS } from './IkModifiers';
 import { TWO_BONE } from './PoseIK';
 import { createPoseModifiers } from './PoseModifiers';
@@ -544,6 +550,50 @@ describe("a HAND_IK's attach", () => {
     ).toBe(
       'modifiers[0] (HAND_IK) its tip\'s socket "gripR" is on "handR", not on the hand "handL"'
     );
+  });
+  // p404 Phase 4
+  test('makes a wall hand three casts, its plane in its state and its arm’s length at rest', () => {
+    const walled = compileAnimGraph({
+      facts: {},
+      layers: [
+        { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'walk' } }] },
+      ],
+      modifiers: [
+        { type: 'HAND_IK', side: 'LEFT', wall: { castBack: 0.2 } },
+        { type: 'HAND_IK', side: 'RIGHT', target: 'grip' },
+      ],
+      targets: { grip: { type: 'TRANSFORM' } },
+    });
+    const made = createPoseModifiers(walled, rig, HUMANOID_FULL_ROLES);
+    expect(typeof made).not.toBe('string');
+    const [wall, held] = (made as Exclude<typeof made, string>).modifiers;
+    expect(wall.casts).toHaveLength(HAND_WALL_RAYS);
+    for (const cast of wall.casts!) {
+      expect(cast.castUp).toBe(0.2);
+      expect(cast.pointCount).toBe(0);
+    }
+    expect(wall.state).toHaveLength(HAND_WALL_STATE_FLOATS);
+    expect(wall.state![HAND_WALL_STATE.HAS]).toBe(0);
+    // The shoulder to the elbow to the wrist in the rest pose
+    const world: THREE.Matrix4[] = [];
+    const { restTRS, parents } = rig;
+    for (let b = 0; b < parents.length; b++) {
+      const o = b * 10;
+      const local = new THREE.Matrix4().compose(
+        new THREE.Vector3(restTRS[o], restTRS[o + 1], restTRS[o + 2]),
+        new THREE.Quaternion(restTRS[o + 3], restTRS[o + 4], restTRS[o + 5], restTRS[o + 6]),
+        new THREE.Vector3(restTRS[o + 7], restTRS[o + 8], restTRS[o + 9])
+      );
+      world.push(parents[b] >= 0 ? world[parents[b]].clone().multiply(local) : local);
+    }
+    const at = (bone: number) => new THREE.Vector3().setFromMatrixPosition(world[bone]);
+    const { upperArmL, lowerArmL, handL } = HUMANOID_FULL;
+    const length = at(upperArmL).distanceTo(at(lowerArmL)) + at(lowerArmL).distanceTo(at(handL));
+    expect(wall.rest![0]).toBeCloseTo(length, 6);
+    expect(length).toBeGreaterThan(0.3);
+    // A target's hand: no casts, no rest, its state the tip's alone
+    expect(held).toMatchObject({ casts: null, rest: null });
+    expect(held.state).toHaveLength(HAND_STATE_FLOATS);
   });
 });
 

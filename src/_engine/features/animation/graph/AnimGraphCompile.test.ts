@@ -1379,6 +1379,118 @@ describe('compileAnimGraph', () => {
     ]);
   });
 
+  // p404 Phase 4
+  test("a HAND_IK's wall in its target's place: its defaults, its keys and their problems", () => {
+    const layers = [
+      {
+        name: 'base',
+        entry: 'idle',
+        states: [
+          { name: 'idle', motion: { slot: 'idle' } },
+          { name: 'walk', motion: { slot: 'walk' } },
+        ],
+      },
+    ];
+    const targets = { grip: { type: 'TRANSFORM' }, spot: { type: 'POINT' } } as const;
+    const graph = compileAnimGraph({
+      facts: {},
+      layers,
+      targets,
+      modifiers: [
+        { type: 'HAND_IK', side: 'LEFT', wall: {}, tip: 'palmL', states: ['idle'] },
+        {
+          type: 'HAND_IK',
+          side: 'RIGHT',
+          wall: {
+            reach: 0.8,
+            minReach: 0.2,
+            drop: -0.05,
+            along: 0.2,
+            fingers: -30,
+            maxAngle: 45,
+            halfLife: 0,
+            castBack: 0.25,
+          },
+          matchRotation: false,
+        },
+        { type: 'HAND_IK', side: 'LEFT', target: 'grip' },
+      ],
+    });
+    // No target; the hand turned to the wall by default; the defaults' angles in radians
+    expect(graph.modifiers[0]).toMatchObject({
+      target: -1,
+      matchRotation: true,
+      tipSocket: 'palmL',
+      wall: {
+        reach: 0.9,
+        minReach: 0.35,
+        drop: 0.1,
+        along: 0.1,
+        fingers: expect.closeTo(Math.PI / 6, 12),
+        minFacing: expect.closeTo(0.5, 12),
+        halfLife: 0.08,
+        castBack: 0.1,
+        side: 1,
+      },
+    });
+    expect([...graph.modifiers[0].stateMask!]).toEqual([1, 0]);
+    expect(graph.modifiers[1]).toMatchObject({
+      matchRotation: false,
+      wall: {
+        reach: 0.8,
+        minReach: 0.2,
+        drop: -0.05,
+        along: 0.2,
+        fingers: expect.closeTo(-Math.PI / 6, 12),
+        minFacing: expect.closeTo(Math.SQRT1_2, 12),
+        halfLife: 0,
+        castBack: 0.25,
+        side: -1,
+      },
+    });
+    // A target's hand has none
+    expect(graph.modifiers[2]).toMatchObject({ target: 0, wall: null });
+    expect(
+      problemsOf({
+        facts: {},
+        layers,
+        targets,
+        modifiers: [
+          { type: 'HAND_IK', side: 'LEFT' },
+          { type: 'HAND_IK', side: 'LEFT', target: 'grip', wall: {} },
+          // A POINT is only a target's problem
+          { type: 'HAND_IK', side: 'LEFT', wall: {}, matchRotation: true },
+          {
+            type: 'HAND_IK',
+            side: 'LEFT',
+            wall: {
+              reach: 1.5,
+              minReach: 0.9,
+              drop: Number.NaN,
+              along: Infinity,
+              fingers: 100,
+              maxAngle: 95,
+              halfLife: -1,
+              castBack: -0.1,
+            },
+          },
+          { type: 'HAND_IK', side: 'LEFT', wall: { reach: 0.3 } },
+        ],
+      })
+    ).toEqual([
+      '- modifiers[0]: a hand reaches for a target or a wall: give one',
+      '- modifiers[1].wall: a hand reaches for its target or a wall, not both',
+      '- modifiers[3].wall.reach: a reach is over 0, up to 1',
+      '- modifiers[3].wall.drop: a distance is a number',
+      '- modifiers[3].wall.along: a distance is a number',
+      '- modifiers[3].wall.fingers: an angle is -90-90°',
+      '- modifiers[3].wall.maxAngle: an angle is over 0, up to 90°',
+      '- modifiers[3].wall.halfLife: a time is 0 or more',
+      '- modifiers[3].wall.castBack: a distance is 0 or more',
+      '- modifiers[4].wall.minReach: a least reach is 0 or more and under the reach',
+    ]);
+  });
+
   // p402 Phase 4: the toolkit graph's mask was by the definition's index, shifted past its Phrase
   test("a LIMB_CLAMP's states by the compiled AnimStates, a Phrase's every part", () => {
     const graph = compileAnimGraph({

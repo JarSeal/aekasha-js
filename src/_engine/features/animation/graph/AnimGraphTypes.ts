@@ -993,6 +993,43 @@ export type AnimAimIkDef = {
   maxCorrection?: number;
 };
 
+// p404 Phase 4
+/**
+ * A `HAND_IK`'s wall: its target found by casts, not set by the game. Three rays from the
+ * shoulder (the `UPPER_ARM`'s origin), level in the world: the visual's forward, 45° out to the
+ * hand's side and out to its side. The nearest hit facing back toward the shoulder is the wall,
+ * its plane eased; the hand goes onto it at the shoulder's foot on the plane, moved `along` it
+ * toward the visual's forward and the hand's side and `drop` down, the palm (with `tip`, its +z)
+ * into the wall and the fingers (its +y) up, turned `fingers` toward `along`'s way. While that
+ * place is within `minReach`-`reach` of the arm's length from the shoulder the hand is on the
+ * wall: its contact is in the share `weightBlendTime` eases, so it goes on and off the wall
+ * eased. The casts are presentation: a frame late on `WORKER_THREAD`, and only on a character
+ * that's a physics object.
+ */
+export type AnimHandWallDef = {
+  /** The farthest the hand's place may be from the shoulder, a share of the arm's length, over 0
+   * up to 1 (default 0.9; its rays reach it). */
+  reach?: number;
+  /** The nearest, a share of the arm's length under `reach`: nearer, the body is against the wall
+   * and the hand stays off (default 0.35). */
+  minReach?: number;
+  /** How far under the shoulder's height the hand goes, metres (default 0.1). */
+  drop?: number;
+  /** How far along the wall from the shoulder's foot on it, toward the visual's forward and the
+   * hand's side, metres (default 0.1). */
+  along?: number;
+  /** The fingers' turn from the wall's up toward `along`'s way, degrees, -90 to 90 (default 30). */
+  fingers?: number;
+  /** The most the wall's normal may be from the ray back to the shoulder, degrees, over 0 up to
+   * 90 (default 60): a wall grazed isn't leaned on. */
+  maxAngle?: number;
+  /** The wall's plane's ease, its half-life in seconds (default 0.08; 0: at once). */
+  halfLife?: number;
+  /** How far behind the shoulder the rays start, metres (default 0.1): a wall the shoulder is
+   * through is still found. */
+  castBack?: number;
+};
+
 // p404 Phase 1
 /**
  * A `HAND_IK` pose modifier: an arm's hand put on a grip, the two-bone solve of `TWO_BONE_IK` on
@@ -1004,7 +1041,9 @@ export type AnimAimIkDef = {
  * target can be the item itself: the hand's `weaponR` onto the pistol. Its weight is the
  * modifier's × its layer's applied weight × its share: of the layer's blend its `states` have, and
  * with `curve` of its playing clips' `ik` curves of that name at their times, so a clip says when
- * the hand reaches. Bones by role: the side's `UPPER_ARM`, `LOWER_ARM` and `HAND`.
+ * the hand reaches. Or, with `wall` in the target's place, the hand flat on a wall its casts
+ * find: a lean on a wall, a stop at one. Bones by role: the side's `UPPER_ARM`,
+ * `LOWER_ARM` and `HAND`.
  */
 export type AnimHandIkDef = {
   type: 'HAND_IK';
@@ -1023,8 +1062,11 @@ export type AnimHandIkDef = {
   /** The arm: the side's `UPPER_ARM`, `LOWER_ARM` and `HAND`. */
   side: 'LEFT' | 'RIGHT';
   /** Where the hand (or its `tip`) goes: one of the graph's `targets`, a `TRANSFORM` one unless
-   * `matchRotation` is false. */
-  target: string;
+   * `matchRotation` is false. Exactly one of it and `wall`. */
+  target?: string;
+  /** A wall its casts find, in the target's place: the hand (its `tip`, a palm socket) flat on
+   * it. Exactly one of it and `target`. */
+  wall?: AnimHandWallDef;
   /** A socket of the rig (its `*.rig.json`'s `sockets`) on the hand, its position and rotation:
    * the hand placed so it lands on the target (default the hand bone's origin and frame). On a rig
    * without that socket this modifier stays off (warned), the rest of the graph running. */

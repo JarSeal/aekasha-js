@@ -352,6 +352,7 @@ describe('the edits', () => {
           { type: 'LOOK_AT', target: 'hand' },
           { type: 'AIM_IK', target: 'other', barrel: 'hand' },
           { type: 'HAND_IK', side: 'LEFT', target: 'hand', pole: { target: 'hand' } },
+          { type: 'HAND_IK', side: 'RIGHT', wall: {}, pole: { target: 'hand' } },
         ],
       },
       'hand',
@@ -373,6 +374,13 @@ describe('the edits', () => {
     // p404: a HAND_IK's target and pole too; a new one the left hand to `target`
     expect(renamed.modifiers?.[4]).toMatchObject({ target: 'grip', pole: { target: 'grip' } });
     expect(createModifier('HAND_IK')).toEqual({ type: 'HAND_IK', side: 'LEFT', target: 'target' });
+    // p404 Phase 4: a hand on a wall gets no target, its pole's renamed
+    expect(renamed.modifiers?.[5]).toEqual({
+      type: 'HAND_IK',
+      side: 'RIGHT',
+      wall: {},
+      pole: { target: 'grip' },
+    });
     expect(getFreeName('idle', (n) => ['idle', 'idle2'].includes(n))).toBe('idle3');
     expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
     expect(parseOnEnter('airborne = false, dip=0.5')).toEqual({

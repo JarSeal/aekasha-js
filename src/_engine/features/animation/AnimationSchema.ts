@@ -11,6 +11,7 @@ import {
   type AnimFootLockDef,
   type AnimGraphDef,
   type AnimHandIkDef,
+  type AnimHandWallDef,
   type AnimLayerDef,
   type AnimLimbClampDef,
   type AnimLookAtDef,
@@ -971,6 +972,66 @@ const AIM_IK_SHAPE = {
     .describe('The largest correction, degrees, 0-180 (default 10).'),
 } satisfies Record<keyof AnimAimIkDef, z.ZodType>;
 
+// p404 Phase 4
+const HAND_WALL_SHAPE = {
+  /** The farthest the hand's place may be from the shoulder, a share of the arm's length. */
+  reach: z
+    .number()
+    .gt(0)
+    .max(1)
+    .optional()
+    .describe(
+      "The farthest the hand's place may be from the shoulder, a share of the arm's length, over 0 up to 1 (default 0.9; its rays reach it)."
+    ),
+  /** The nearest, a share of the arm's length under reach. */
+  minReach: z
+    .number()
+    .min(0)
+    .lt(1)
+    .optional()
+    .describe(
+      "The nearest, a share of the arm's length under reach: nearer, the body is against the wall and the hand stays off (default 0.35)."
+    ),
+  /** How far under the shoulder's height the hand goes, metres. */
+  drop: z
+    .number()
+    .optional()
+    .describe("How far under the shoulder's height the hand goes, metres (default 0.1)."),
+  /** How far along the wall from the shoulder's foot on it, metres. */
+  along: z
+    .number()
+    .optional()
+    .describe(
+      "How far along the wall from the shoulder's foot on it, toward the visual's forward and the hand's side, metres (default 0.1)."
+    ),
+  /** The fingers' turn from the wall's up toward along's way, degrees. */
+  fingers: z
+    .number()
+    .min(-90)
+    .max(90)
+    .optional()
+    .describe("The fingers' turn from the wall's up toward along's way, degrees (default 30)."),
+  /** The most the wall's normal may be from the ray back to the shoulder, degrees. */
+  maxAngle: z
+    .number()
+    .gt(0)
+    .max(90)
+    .optional()
+    .describe(
+      "The most the wall's normal may be from the ray back to the shoulder, degrees, over 0 up to 90 (default 60): a wall grazed isn't leaned on."
+    ),
+  /** The wall's plane's ease, its half-life in seconds. */
+  halfLife: seconds(
+    "The wall's plane's ease, its half-life in seconds (default 0.08; 0: at once)."
+  ).optional(),
+  /** How far behind the shoulder the rays start, metres. */
+  castBack: z
+    .number()
+    .min(0)
+    .optional()
+    .describe('How far behind the shoulder the rays start, metres (default 0.1).'),
+} satisfies Record<keyof AnimHandWallDef, z.ZodType>;
+
 // p404 Phase 1
 const HAND_IK_SHAPE = {
   type: z.literal('HAND_IK'),
@@ -991,8 +1052,15 @@ const HAND_IK_SHAPE = {
     .describe("The arm: the side's UPPER_ARM, LOWER_ARM and HAND roles."),
   /** Where the hand (or its tip) goes. */
   target: name(
-    "Where the hand (or its tip) goes: one of the graph's targets, a TRANSFORM one unless matchRotation is false."
-  ),
+    "Where the hand (or its tip) goes: one of the graph's targets, a TRANSFORM one unless matchRotation is false. Exactly one of it and wall."
+  ).optional(),
+  /** A wall its casts find, in the target's place. */
+  wall: z
+    .strictObject(HAND_WALL_SHAPE)
+    .optional()
+    .describe(
+      "A wall its casts find, in the target's place: three level rays from the shoulder (forward, 45° out, out to the hand's side), the hand (its tip, a palm socket: +z out of the palm, +y the fingers) flat on the nearest wall in reach, eased on and off by weightBlendTime. Exactly one of it and target."
+    ),
   /** A socket of the rig on the hand that lands on the target. */
   tip: name(
     "A socket of the rig (its *.rig.json's sockets) on the hand: the hand placed so it lands on the target (default the hand bone's origin and frame)."
@@ -1090,8 +1158,11 @@ const AnimModifierSchema = z
       ),
     z
       .strictObject(HAND_IK_SHAPE)
+      .refine((hand) => (hand.target === undefined) !== (hand.wall === undefined), {
+        message: 'A hand reaches for a target or a wall: exactly one of the two.',
+      })
       .describe(
-        "HAND_IK: an arm's hand (or a socket on it, tip) put on a TRANSFORM target by a two-bone solve, taking its rotation, the elbow toward the pole or as the pose bends it; weighted by its states' share of its layer's blend and its clips' ik curves named curve (roles the side's UPPER_ARM, LOWER_ARM, HAND)."
+        "HAND_IK: an arm's hand (or a socket on it, tip) put on a TRANSFORM target by a two-bone solve, taking its rotation, the elbow toward the pole or as the pose bends it, or flat on a wall its casts find (wall); weighted by its states' share of its layer's blend and its clips' ik curves named curve (roles the side's UPPER_ARM, LOWER_ARM, HAND)."
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");

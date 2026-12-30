@@ -4,6 +4,7 @@
 // only.
 import { ANIM_MODIFIER } from './AnimGraphSeam';
 import type { AnimGraphPath } from './AnimGraphCompile';
+import { compileHandIk, type CompiledHandWall } from './HandIkCompile';
 import type {
   AnimAimIkDef,
   AnimFootIkDef,
@@ -187,6 +188,9 @@ export type CompiledAnimModifier = {
   readonly hasEyes: boolean;
   /** A `HAND_IK`'s clip curves: an index into the graph's `ikCurves` (-1: none, or another type). */
   readonly curve: number;
+  // p404 Phase 4
+  /** A `HAND_IK`'s wall, its target found by its casts (null: a target's, or another type). */
+  readonly wall: CompiledHandWall | null;
 };
 
 // p402 Phase 3
@@ -531,34 +535,6 @@ const compilePole = (
   };
 };
 
-// p404 Phase 1
-/** A `HAND_IK`'s tip socket, states and curve (an index into `curveIndex`, its name added there
- * at its first use), its problems told to `problem` */
-const compileHandIk = (
-  def: AnimGraphDef,
-  modifier: AnimHandIkDef,
-  layer: number,
-  curveIndex: Map<string, number>,
-  path: AnimGraphPath,
-  problem: (path: AnimGraphPath, message: string) => void
-) => {
-  const tipSocket = modifier.tip ?? null;
-  if (tipSocket === '') problem([...path, 'tip'], "a tip is a socket's name");
-  let curve = -1;
-  if (modifier.curve !== undefined) {
-    if (!modifier.curve) problem([...path, 'curve'], "a curve is its clips' curves' name");
-    else {
-      curve = curveIndex.get(modifier.curve) ?? curveIndex.size;
-      curveIndex.set(modifier.curve, curve);
-    }
-  }
-  return {
-    tipSocket,
-    stateMask: compileStateMask(def, modifier.states, layer, path, problem),
-    curve,
-  };
-};
-
 /**
  * A graph's pose modifiers compiled, each layer's `STRIDE_WARP` (its index in `modifiers`, by the
  * layer's), its IK targets (with their indices by name) and the names of the clip curves its
@@ -642,6 +618,7 @@ export const compileAnimModifiers = (
     let limbClamp: ReturnType<typeof compileLimbClamp> | null = null;
     let lookAt: ReturnType<typeof compileLookAt> | null = null;
     let hand: ReturnType<typeof compileHandIk> | null = null;
+    let handStates: Uint8Array | null = null;
     if (modifier.type === 'STRIDE_WARP') {
       [strideMin, strideMax] = modifier.clamp ?? DEFAULT_STRIDE_CLAMP;
       if (!(strideMin > 0 && strideMin <= 1 && strideMax >= 1)) {
@@ -686,14 +663,17 @@ export const compileAnimModifiers = (
         if (!roles) problem([...path, 'side'], `unknown side '${modifier.side as string}'`);
         boneNames = roles ?? [];
       }
-      target = findTarget([...path, 'target'], modifier.target);
+      // A hand on a wall has none (p404 Phase 4: `compileHandIk` wants one of the two)
+      if (modifier.target !== undefined) {
+        target = findTarget([...path, 'target'], modifier.target);
+      }
       ({ poleKind, poleTarget, poleDirection } = compilePole(modifier, findTarget, path, problem));
       // A hand takes its grip's rotation by default (p404)
       matchRotation = modifier.matchRotation ?? modifier.type === 'HAND_IK';
       if (matchRotation && target >= 0 && !targets[target].isTransform) {
         problem(
           [...path, 'matchRotation' in modifier ? 'matchRotation' : 'target'],
-          `the target '${modifier.target}' is a POINT: a rotation to match is a TRANSFORM's`
+          `the target '${modifier.target!}' is a POINT: a rotation to match is a TRANSFORM's`
         );
       }
       softReach = modifier.softReach ?? 0;
@@ -701,7 +681,8 @@ export const compileAnimModifiers = (
         problem([...path, 'softReach'], 'a soft reach is 0 to under 1');
       }
       if (modifier.type === 'HAND_IK') {
-        hand = compileHandIk(def, modifier, layer, curveIndex, path, problem);
+        hand = compileHandIk(modifier, curveIndex, path, problem);
+        handStates = compileStateMask(def, modifier.states, layer, path, problem);
         tipSocket = hand.tipSocket;
       }
     } else if (modifier.type === 'CHAIN_IK') {
@@ -780,7 +761,7 @@ export const compileAnimModifiers = (
       maxStep,
       limbs: limbClamp?.limbs ?? 0,
       margins: limbClamp?.margins ?? NO_MARGINS,
-      stateMask: limbClamp?.stateMask ?? hand?.stateMask ?? null,
+      stateMask: limbClamp?.stateMask ?? handStates,
       spineShare: lookAt?.spineShare ?? 0,
       neckShare: lookAt?.neckShare ?? 0,
       chestLayer: lookAt?.chestLayer ?? -1,
@@ -788,6 +769,7 @@ export const compileAnimModifiers = (
       turnRate: lookAt?.turnRate ?? 0,
       hasEyes: lookAt?.hasEyes ?? false,
       curve: hand?.curve ?? -1,
+      wall: hand?.wall ?? null,
     };
   };
   const modifiers = (def.modifiers ?? []).map(compileModifier);

@@ -50,7 +50,16 @@ import {
 import type { CompiledAnimGraph } from './AnimGraphCompile';
 import type { BoneRoleMap } from './AnimGraphTypes';
 import { createFootCast } from './FootCasts';
-import { applyHandIk, HAND_STATE_FLOATS, writeHandShare } from './HandIk';
+import {
+  applyHandIk,
+  HAND_STATE,
+  HAND_STATE_FLOATS,
+  HAND_WALL,
+  HAND_WALL_RAYS,
+  HAND_WALL_STATE_FLOATS,
+  writeHandShare,
+} from './HandIk';
+import { updateHandWall } from './HandWall';
 import { applyFootIk, applyFootLock, createFootModifierState } from './FootModifiers';
 import { applyChainIk, applyTwoBoneIk, createIkModifierParts, type IkRigData } from './IkModifiers';
 import { applyLimbClamp, LIMB_FLOOR_FLOATS } from './LimbClamp';
@@ -239,12 +248,19 @@ const createIkModifier = (
     chain: listChain(rig.parents, bones),
     values: new Float64Array(MODIFIER_VALUE_COUNT),
     applied: new Float64Array([NaN]),
-    // p404: a `HAND_IK`'s tip's target and its place before the solve, the draw's
-    state: modifier.type === ANIM_MODIFIER.HAND_IK ? new Float64Array(HAND_STATE_FLOATS) : null,
+    // p404: a `HAND_IK`'s tip's target and its place before the solve, the draw's; with a wall
+    // (Phase 4) its plane and contact after them, and its rays' casts (each ray's reach set in
+    // the frame from the arm's length, the attach's `rest`)
+    state:
+      modifier.type !== ANIM_MODIFIER.HAND_IK
+        ? null
+        : new Float64Array(modifier.wall ? HAND_WALL_STATE_FLOATS : HAND_STATE_FLOATS),
     rest: null,
     solve: typeof parts === 'string' ? null : parts.solve,
     limits: typeof parts === 'string' ? null : parts.limits,
-    casts: null,
+    casts: modifier.wall
+      ? Array.from({ length: HAND_WALL_RAYS }, () => createFootCast(modifier.wall!.castBack, 0))
+      : null,
     ...(typeof parts !== 'string' && parts.off !== undefined && { off: parts.off }),
   };
 };
@@ -345,14 +361,23 @@ export const createPoseModifiers = (
       };
       continue;
     }
-    if (modifier.type !== ANIM_MODIFIER.FOOT_IK) continue;
-    writeChainMesh(rig.restTRS, parents, chain, restMesh);
     const distance = (a: number, b: number) =>
       Math.hypot(
         restMesh[a * MESH_FLOATS + 4] - restMesh[b * MESH_FLOATS + 4],
         restMesh[a * MESH_FLOATS + 5] - restMesh[b * MESH_FLOATS + 5],
         restMesh[a * MESH_FLOATS + 6] - restMesh[b * MESH_FLOATS + 6]
       );
+    // p404 Phase 4: a wall hand's arm's length in the rest pose (rig units), its reach's measure
+    if (modifier.type === ANIM_MODIFIER.HAND_IK && modifier.wall && bones.length === 3) {
+      writeChainMesh(rig.restTRS, parents, chain, restMesh);
+      modifiers[m] = {
+        ...modifiers[m],
+        rest: Float64Array.of(distance(bones[0], bones[1]) + distance(bones[1], bones[2])),
+      };
+      continue;
+    }
+    if (modifier.type !== ANIM_MODIFIER.FOOT_IK) continue;
+    writeChainMesh(rig.restTRS, parents, chain, restMesh);
     const length = (side: number) =>
       distance(bones[1 + side * 3], bones[2 + side * 3]) +
       distance(bones[2 + side * 3], bones[3 + side * 3]);
@@ -623,6 +648,8 @@ export const applyPoseModifiers = (
     if (isHand) {
       writeHandShare(instance, modifier);
       values[MODIFIER_VALUE.WEIGHT] *= values[MODIFIER_VALUE.HAND_SHARE];
+      // On a wall (p404 Phase 4): its casts and its contact, × the weight before its ease
+      if (modifier.modifier.wall) updateHandWall(world, data, instance, modifier, mesh);
     }
     // The applied weight eased toward it (p403 Phase 3); each double stored, not merged in a local:
     // V8's mid tier boxes a double assigned on two paths where they meet
@@ -638,11 +665,14 @@ export const applyPoseModifiers = (
     values[MODIFIER_VALUE.WEIGHT] = applied[0];
     if (!(values[MODIFIER_VALUE.WEIGHT] > 0)) {
       for (let v = 1; v < MODIFIER_VALUE_COUNT; v++) {
-        if (!isHand || v !== MODIFIER_VALUE.HAND_SHARE) values[v] = 0;
+        if (!isHand || v < MODIFIER_VALUE.HAND_SHARE) values[v] = 0;
       }
       // Its own weight on: out of its AnimStates or its curve at 0, not skipped
       if (isHand && value > 0) values[MODIFIER_VALUE.HAND_GAP] = NaN;
-      modifier.state?.fill(0);
+      // A wall hand that cast keeps its wall's plane (its contact 0: it casts on)
+      if (isHand && values[MODIFIER_VALUE.HAND_WALL] !== HAND_WALL.NONE) {
+        modifier.state![HAND_STATE.HAS_RUN] = 0;
+      } else modifier.state?.fill(0);
       continue;
     }
     if (type === ANIM_MODIFIER.STRIDE_WARP) {

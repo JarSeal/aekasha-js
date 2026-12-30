@@ -24,7 +24,8 @@ import {
 } from '../graph/AnimGraphApi';
 import { clearClipSetMetadata } from '../graph/ClipSets';
 import { setAnimationTarget } from '../graph/AnimTargetApi';
-import { LAYER_VALUE } from '../graph/AnimGraphSeam';
+import { LAYER_VALUE, MODIFIER_VALUE } from '../graph/AnimGraphSeam';
+import { HAND_WALL } from '../graph/HandIk';
 import {
   createGraphTestInstance,
   HUMANOID_EYES,
@@ -637,6 +638,8 @@ describe('the IK modifiers (p401 Phase 4)', () => {
         { type: 'HAND_IK', side: 'RIGHT', target: 'grip', curve: 'lift' },
         // p404 Phase 2: a tip the rig lacks, so off
         { type: 'HAND_IK', side: 'RIGHT', target: 'grip', tip: 'gone' },
+        // p404 Phase 4: a hand on a wall (no physics body here)
+        { type: 'HAND_IK', side: 'LEFT', wall: {} },
       ],
     });
     const curves = [{ name: 'lift', from: 0.6, peak: 0.7, to: 0.8 }];
@@ -680,6 +683,26 @@ describe('the IK modifiers (p401 Phase 4)', () => {
     run(7);
     update();
     expect(row(3)).toMatch(/^weight 1\.00 · share 1\.00 · gap \d+\.\d cm · miss \d+\.\d cm$/);
+    // The wall hand: not cast without a body; its other states as the frame writes them
+    expect(row(5)).toBe('not cast (no physics body)');
+    const wallValues = data.graph!.modifiers[4].values;
+    const showWall = (status: number, reach: number, weight = 0) => {
+      run(1);
+      wallValues[MODIFIER_VALUE.HAND_WALL] = status;
+      wallValues[MODIFIER_VALUE.HAND_REACH] = reach;
+      wallValues[MODIFIER_VALUE.WEIGHT] = weight;
+      wallValues[MODIFIER_VALUE.HAND_GAP] = weight > 0 ? 0.05 : NaN;
+      wallValues[MODIFIER_VALUE.IK_MISS] = 0;
+      update();
+      return row(5);
+    };
+    expect(showWall(HAND_WALL.CLEAR, NaN)).toBe('no wall within reach');
+    expect(showWall(HAND_WALL.CLEAR, 0.6)).toBe('off the wall (0.60 of the arm)');
+    expect(showWall(HAND_WALL.FAR, 0.95)).toBe('the wall out of reach (0.95 of the arm)');
+    expect(showWall(HAND_WALL.NEAR, 0.2)).toBe('too near the wall (0.20 of the arm)');
+    expect(showWall(HAND_WALL.ON, 0.6, 0.5)).toBe(
+      'weight 0.50 · on the wall (0.60 of the arm) · gap 5.0 cm · miss 0.0 cm'
+    );
     setAnimationFact(entityId, 'w', 0);
     setAnimationFact(entityId, 'on', 0);
     run(1);

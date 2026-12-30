@@ -55,6 +55,55 @@ export const HAND_STATE = {
  */
 export const HAND_STATE_FLOATS = 7;
 
+// p404 Phase 4
+/**
+ * A `HAND_IK` with a `wall`: its `state` after `HAND_STATE`'s, the wall's plane as last eased (its
+ * point and normal in the world, and whether it has one: 1), the hand's contact (0 or 1, the
+ * weight's factor), the hand's target this frame (its tip's place and rotation in the rig's
+ * space, `HandWall.ts`' from the plane), and the ray the wall was found by (0 forward, 1 out at
+ * 45°, 2 out to the side; -1 none this frame).
+ * @internal
+ */
+export const HAND_WALL_STATE = {
+  HAS: 7,
+  X: 8,
+  Y: 9,
+  Z: 10,
+  NX: 11,
+  NY: 12,
+  NZ: 13,
+  CONTACT: 14,
+  TARGET_X: 15,
+  TARGET_Y: 16,
+  TARGET_Z: 17,
+  TARGET_QX: 18,
+  TARGET_QY: 19,
+  TARGET_QZ: 20,
+  TARGET_QW: 21,
+  RAY: 22,
+} as const;
+
+/**
+ * Doubles a `HAND_IK` with a `wall` has in its `state`.
+ * @internal
+ */
+export const HAND_WALL_STATE_FLOATS = 23;
+
+/**
+ * A `HAND_IK` with a `wall`: where it is against the wall (`MODIFIER_VALUE.HAND_WALL`): not cast
+ * (its weight 0, no physics body), no wall facing its shoulder within its reach (the rays missed,
+ * a wall grazed), the wall out of its reach or too near, or on it (its contact 1).
+ * @internal
+ */
+export const HAND_WALL = { NONE: 0, CLEAR: 1, FAR: 2, NEAR: 3, ON: 4 } as const;
+
+/**
+ * The rays a `HAND_IK` with a `wall` casts from its shoulder, each a cast of its own: forward, 45°
+ * out to the hand's side, out to its side.
+ * @internal
+ */
+export const HAND_WALL_RAYS = 3;
+
 /** The scratch: the tip's inverse rotation, the hand's goal rotation */
 const quats = new Float64Array(8);
 const TIP_INVERSE = 0;
@@ -133,6 +182,23 @@ const writeTurned = (
   out[oo + 2] = vz + qw * tz + qx * ty - qy * tx;
 };
 
+/** The hand's target into `ikTarget`: a wall hand's from its state (while it has a plane), else
+ * its target's; whether it has one */
+const readHandTarget = (
+  world: ECSWorld,
+  data: AnimationData,
+  instance: AnimGraphInstance,
+  modifier: AnimModifierInstance
+) => {
+  const compiled = modifier.modifier;
+  if (!compiled.wall) return readIkTarget(world, data, instance, compiled.target);
+  const state = modifier.state!;
+  if (state[HAND_WALL_STATE.HAS] !== 1) return false;
+  for (let c = 0; c < 7; c++) ikTarget[IK_TARGET.X + c] = state[HAND_WALL_STATE.TARGET_X + c];
+  ikTarget[IK_TARGET.BONE] = -1;
+  return true;
+};
+
 /**
  * A `HAND_IK` for the frame, its weight (its own × its share, `writeHandShare`'s) eased already:
  * × its layer's, its target read, the hand's goal from the target and the tip, the arm solved to
@@ -156,10 +222,8 @@ export const applyHandIk = (
   state[HAND_STATE.HAS_RUN] = 0;
   const layerWeight = instance.layers[compiled.layer].values[LAYER_VALUE.WEIGHT];
   values[MODIFIER_VALUE.WEIGHT] *= layerWeight > 1 ? 1 : layerWeight > 0 ? layerWeight : 0;
-  if (
-    !(values[MODIFIER_VALUE.WEIGHT] > 0) ||
-    !readIkTarget(world, data, instance, compiled.target)
-  ) {
+  // A hand on a wall (p404 Phase 4): the target `HandWall.ts` put in its state this frame
+  if (!(values[MODIFIER_VALUE.WEIGHT] > 0) || !readHandTarget(world, data, instance, modifier)) {
     values[MODIFIER_VALUE.WEIGHT] = 0;
     return;
   }

@@ -266,14 +266,48 @@ describe('AnimGraphAssetSchema', () => {
   });
 
   // p404 Phase 1
-  it('refuses a HAND_IK without a side or a target, another side and an empty tip', () => {
+  it('refuses a HAND_IK without a side or a target (or a wall), another side and an empty tip', () => {
     const withHand = (hand: object) => ({
       ...GRAPH,
       modifiers: [{ type: 'HAND_IK', side: 'LEFT', target: 'grip', ...hand }],
     });
     expect(getIssues(AnimGraphAssetSchema, withHand({ side: undefined }))).toHaveLength(1);
     expect(getIssues(AnimGraphAssetSchema, withHand({ side: 'BOTH' }))).toHaveLength(1);
-    expect(getIssues(AnimGraphAssetSchema, withHand({ target: undefined }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withHand({ target: undefined }))).toEqual([
+      'modifiers.0: A hand reaches for a target or a wall: exactly one of the two.',
+    ]);
+    // p404 Phase 4: a wall in the target's place, its keys' ranges
+    expect(getIssues(AnimGraphAssetSchema, withHand({ target: undefined, wall: {} }))).toEqual([]);
+    expect(getIssues(AnimGraphAssetSchema, withHand({ wall: {} }))).toEqual([
+      'modifiers.0: A hand reaches for a target or a wall: exactly one of the two.',
+    ]);
+    const wall = {
+      reach: 0.8,
+      minReach: 0.3,
+      drop: -0.05,
+      along: 0.2,
+      fingers: -20,
+      maxAngle: 45,
+      halfLife: 0,
+      castBack: 0.2,
+    };
+    expect(getIssues(AnimGraphAssetSchema, withHand({ target: undefined, wall }))).toEqual([]);
+    const bad = { reach: 0, minReach: 1, fingers: 91, maxAngle: 0, halfLife: -1, castBack: -1 };
+    expect(
+      getIssues(AnimGraphAssetSchema, withHand({ target: undefined, wall: bad })).map(
+        (issue) => issue.split(':')[0]
+      )
+    ).toEqual([
+      'modifiers.0.wall.reach',
+      'modifiers.0.wall.minReach',
+      'modifiers.0.wall.fingers',
+      'modifiers.0.wall.maxAngle',
+      'modifiers.0.wall.halfLife',
+      'modifiers.0.wall.castBack',
+    ]);
+    expect(
+      getIssues(AnimGraphAssetSchema, withHand({ target: undefined, wall: { height: 1 } }))
+    ).toEqual(['modifiers.0.wall: Unrecognized key: "height"']);
     expect(getIssues(AnimGraphAssetSchema, withHand({ tip: '' }))).toEqual([
       'modifiers.0.tip: Too small: expected string to have >=1 characters',
     ]);

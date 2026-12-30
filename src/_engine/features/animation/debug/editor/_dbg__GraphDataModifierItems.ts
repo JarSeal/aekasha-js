@@ -7,7 +7,12 @@
  * types' own fields are `_dbg__GraphDataModifierSpecs.ts`'.
  */
 import type { DebuggerPaneItem } from '../../../../debug/DebuggerGUI';
-import type { AnimModifierDef, AnimModifierType } from '../../graph/AnimGraphTypes';
+import type {
+  AnimHandWallDef,
+  AnimModifierDef,
+  AnimModifierType,
+} from '../../graph/AnimGraphTypes';
+import { HAND_WALL_DEFAULTS } from '../../graph/HandIkCompile';
 import {
   getGraphListItem,
   getSpecItems,
@@ -45,6 +50,19 @@ export const MARGIN_LABELS = { head: 'Head', hands: 'Hands', feet: 'Feet' } sati
 
 /** A `LIMB_CLAMP`'s margins' defaults (the compile's), metres */
 const MARGIN_DEFAULTS = { head: 0.1, hands: 0.04, feet: 0 } as const;
+
+// p404 Phase 4
+/** A `HAND_IK`'s wall's own keys' labels */
+export const WALL_LABELS = {
+  reach: 'Reach',
+  minReach: 'Least reach',
+  drop: 'Drop',
+  along: 'Along',
+  fingers: 'Fingers',
+  maxAngle: 'Max angle',
+  halfLife: 'Half-life',
+  castBack: 'Cast back',
+} satisfies Record<keyof AnimHandWallDef, string>;
 
 /** The direction's own keys' labels */
 export const DIRECTION_LABELS = { left: 'Left', forward: 'Forward' } satisfies Record<
@@ -161,7 +179,119 @@ const getSelectedModifierItems = (host: GraphDataHost): DebuggerPaneItem[] => {
       content: getSpecItems(host, getPath, getShareSpecs(host, getPath, what), what),
     });
   }
+  if (type === 'HAND_IK') {
+    items.push({
+      type: 'folder',
+      title: MODIFIER_LABELS.wall,
+      content: getWallItems(host, getPath, what),
+    });
+  }
   return items;
+};
+
+// p404 Phase 4
+/** Each wall key's hint, unit and range (its default the compile's) */
+const WALL_FIELDS: Record<
+  keyof AnimHandWallDef,
+  { hint: string; unit?: string; min?: number; max?: number; step: number }
+> = {
+  reach: {
+    hint: 'The farthest the hand’s place may be from the shoulder, of the arm’s length',
+    min: 0.05,
+    max: 1,
+    step: 0.01,
+  },
+  minReach: {
+    hint: 'The nearest, of the arm’s length: nearer, the body is against the wall',
+    min: 0,
+    max: 0.95,
+    step: 0.01,
+  },
+  drop: { hint: 'How far under the shoulder’s height the hand goes', unit: 'm', step: 0.01 },
+  along: {
+    hint: 'How far along the wall from the shoulder, toward the forward and the hand’s side',
+    unit: 'm',
+    step: 0.01,
+  },
+  fingers: {
+    hint: 'The fingers’ turn from the wall’s up toward Along’s way',
+    unit: '°',
+    min: -90,
+    max: 90,
+    step: 1,
+  },
+  maxAngle: {
+    hint: 'The most the wall may turn from facing the shoulder: a wall grazed isn’t leaned on',
+    unit: '°',
+    min: 1,
+    max: 90,
+    step: 1,
+  },
+  halfLife: {
+    hint: 'How the wall’s plane eases to a new one (0: at once)',
+    unit: 's',
+    min: 0,
+    step: 0.01,
+  },
+  castBack: { hint: 'How far behind the shoulder the rays start', unit: 'm', min: 0, step: 0.01 },
+};
+
+/** A `HAND_IK`'s Wall folder: "On a wall" (its `wall` given in its target's place, or taken out),
+ * then the wall's keys, shown while it has one */
+const getWallItems = (
+  host: GraphDataHost,
+  getPath: () => JsonPath | null,
+  what: () => string
+): DebuggerPaneItem[] => {
+  const readModifier = () => {
+    const path = getPath();
+    return path && (getModifiers(host)[path[1] as number] as Record<string, unknown> | undefined);
+  };
+  const toggle: FieldSpec = {
+    key: '__wall',
+    label: 'On a wall',
+    hint: 'The hand flat on a wall its casts find, in its target’s place (a palm socket its Tip)',
+    kind: 'switch',
+    read: () => readModifier()?.wall !== undefined,
+    write: (value) => {
+      const path = getPath();
+      const modifier = readModifier();
+      if (!path || !modifier || (modifier.wall !== undefined) === Boolean(value)) return null;
+      const next = { ...modifier };
+      if (value) {
+        next.wall = {};
+        delete next.target;
+      } else {
+        delete next.wall;
+        // The graph's first target back, else one the Problems name until it's declared
+        next.target = Object.keys(host.getDoc()?.targets ?? {})[0] ?? 'target';
+      }
+      host.edit(path, next, `${what()} wall`);
+      return null;
+    },
+  };
+  const keys = Object.keys(WALL_LABELS) as (keyof AnimHandWallDef)[];
+  const specs = keys.map(
+    (key): FieldSpec => ({
+      key,
+      label: WALL_LABELS[key],
+      kind: 'number',
+      default: HAND_WALL_DEFAULTS[key],
+      ...WALL_FIELDS[key],
+    })
+  );
+  return [
+    ...getSpecItems(host, getPath, [toggle], what),
+    ...getSpecItems(
+      host,
+      () => {
+        const path = getPath();
+        return path && readModifier()?.wall !== undefined ? [...path, 'wall'] : null;
+      },
+      specs,
+      what
+    ),
+  ];
 };
 
 // p403 Phase 1

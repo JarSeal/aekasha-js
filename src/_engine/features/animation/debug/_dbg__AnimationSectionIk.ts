@@ -9,6 +9,7 @@ import {
   TARGET_FLOATS,
   TARGET_SOURCE,
 } from '../graph/AnimGraphSeam';
+import { HAND_WALL } from '../graph/HandIk';
 import { LOOK_BEHIND } from '../graph/PoseModifierCompile';
 import type { AnimationView } from './_dbg__AnimationSectionView';
 
@@ -144,10 +145,14 @@ export const formatHandIk = (view: AnimationView, m: number) => {
   const weight = values[o + MODIFIER_VALUE.WEIGHT];
   const share = values[o + MODIFIER_VALUE.HAND_SHARE];
   const hasShare = modifier.stateMask !== null || modifier.curve >= 0;
+  const wall = modifier.wall ? describeWall(values, o) : '';
   if (!(weight > 0)) {
     // Skipped before its run (its own weight 0): its values zeroed, not NaN
     if (!Number.isNaN(values[o + MODIFIER_VALUE.HAND_GAP])) return 'skipped (weight 0)';
-    if (view.targets[modifier.target * TARGET_FLOATS + TARGET.SOURCE] === TARGET_SOURCE.NONE) {
+    if (
+      !modifier.wall &&
+      view.targets[modifier.target * TARGET_FLOATS + TARGET.SOURCE] === TARGET_SOURCE.NONE
+    ) {
       return `its target ${view.graph!.graph.targets[modifier.target]?.name} is unset`;
     }
     const layer = view.layers[modifier.layer];
@@ -157,11 +162,32 @@ export const formatHandIk = (view: AnimationView, m: number) => {
         ? 'out of its AnimStates'
         : `its curve ${view.graph!.graph.ikCurves[modifier.curve]} is at 0`;
     }
+    if (wall) return wall;
     return 'skipped (weight 0)';
   }
   const shareText = hasShare ? ` · share ${share.toFixed(2)}` : '';
   const gap = values[o + MODIFIER_VALUE.HAND_GAP];
   const miss = values[o + MODIFIER_VALUE.IK_MISS];
   const missText = Number.isNaN(miss) ? 'no miss read' : `miss ${(miss * 100).toFixed(1)} cm`;
-  return `weight ${weight.toFixed(2)}${shareText} · gap ${(gap * 100).toFixed(1)} cm · ${missText}`;
+  const wallText = wall ? ` · ${wall}` : '';
+  return `weight ${weight.toFixed(2)}${shareText}${wallText} · gap ${(gap * 100).toFixed(1)} cm · ${missText}`;
+};
+
+// p404 Phase 4
+/** A wall hand's place against its wall, from its values (`HAND_WALL`, `HAND_REACH`) */
+const describeWall = (values: Float64Array, o: number) => {
+  const reach = values[o + MODIFIER_VALUE.HAND_REACH];
+  const reachText = Number.isNaN(reach) ? '' : ` (${reach.toFixed(2)} of the arm)`;
+  switch (values[o + MODIFIER_VALUE.HAND_WALL]) {
+    case HAND_WALL.CLEAR:
+      return Number.isNaN(reach) ? 'no wall within reach' : `off the wall${reachText}`;
+    case HAND_WALL.FAR:
+      return `the wall out of reach${reachText}`;
+    case HAND_WALL.NEAR:
+      return `too near the wall${reachText}`;
+    case HAND_WALL.ON:
+      return `on the wall${reachText}`;
+    default:
+      return 'not cast (no physics body)';
+  }
 };

@@ -453,7 +453,8 @@ export const renameTarget = (doc: GraphDoc, from: string, to: string): GraphDoc 
     ) {
       return modifier;
     }
-    const renamed = { ...modifier, target: modifier.target === from ? to : modifier.target };
+    // A hand on a wall has no target (p404 Phase 4)
+    const renamed = modifier.target === from ? { ...modifier, target: to } : { ...modifier };
     if (
       (renamed.type === 'TWO_BONE_IK' || renamed.type === 'HAND_IK') &&
       renamed.pole &&
