@@ -56,7 +56,7 @@ import {
 import { spawnCrowdRowAsync } from './animationShowcaseCrowd';
 import { getLandingRunners, showLandingsRow } from './animationShowcaseLandings';
 import { startLocomotionScript, type LocomotionRunner } from './animationShowcaseLocomotion';
-import { LOCOMOTION_HILL_LEG } from './animationShowcaseLocomotionLegs';
+import { LOCOMOTION_HILL_LEG, LOCOMOTION_WALL_LEG } from './animationShowcaseLocomotionLegs';
 import { startShowcaseRunner } from './animationShowcaseRunner';
 import { spawnUpperBodyRowAsync } from './animationShowcaseUpperBody';
 import {
@@ -118,12 +118,18 @@ const ARMED_PARAM = 'animationShowcaseArmed';
 /** `?animationShowcaseStance=<name>`: the locomotion row held in one stance (`PISTOL`, …) */
 const STANCE_PARAM = 'animationShowcaseStance';
 /** `?animationShowcaseLegs=hold`: the locomotion row's bodies held standing (every action plays);
- * `=hill`: their legs from the way to the hill (the walk and the run over it), the feet's casts */
+ * `=hill`: their legs from the way to the hill (the walk and the run over it), the feet's casts;
+ * `=wall`: from the way to the ledge's side face, the hands on it (p404 Phase 4) */
 const LEGS_PARAM = 'animationShowcaseLegs';
 /** `?animationShowcaseClock=<seconds>`: where the locomotion row's stance and action clock starts */
 const CLOCK_PARAM = 'animationShowcaseClock';
 /** `?animationShowcaseExertion=<0-1>`: the locomotion row's exertion held there */
 const EXERTION_PARAM = 'animationShowcaseExertion';
+/** `?animationShowcaseActions=off`: the locomotion row's actions and hits left out for the visit
+ * (p404 Phase 4: the wall's hands, which a base action or a gesture takes off it) */
+const ACTIONS_PARAM = 'animationShowcaseActions';
+/** No actions or hits (the row's lists with `hasActions` false) */
+const NO_ACTIONS: readonly never[] = [];
 /** Seconds a camera move takes */
 const MOVE_SECONDS = 0.8;
 
@@ -167,12 +173,14 @@ type Visit = {
   /** The locomotion row's stance held for the visit, null: by the clock */
   heldStance: LocomotionStance | null;
   /** Whether the locomotion row's bodies stand, its legs' script held in its first wait (`HOLD`),
-   * or start at the hill's legs (`HILL`); null: the script from its start */
-  legs: 'HOLD' | 'HILL' | null;
+   * or start at the hill's legs (`HILL`) or the wall's (`WALL`); null: the script from its start */
+  legs: 'HOLD' | 'HILL' | 'WALL' | null;
   /** Where the locomotion row's stance and action clock starts, s */
   clockStart: number;
   /** The locomotion row's exertion held for the visit, null: by its sprints */
   heldExertion: number | null;
+  /** Whether the locomotion row's actions and hits play (`?animationShowcaseActions=off`: not) */
+  hasActions: boolean;
 };
 
 /** The player row's behaviours, by copy (`PLAYER_ROW_LABELS`' order) */
@@ -514,13 +522,13 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
           clearFloorItems(items);
         }
         updateCopyStance(items, now.stance);
-        for (const request of LOCOMOTION_ACTIONS[now.stance]) {
+        for (const request of visit.hasActions ? LOCOMOTION_ACTIONS[now.stance] : NO_ACTIONS) {
           if (!isActionDue(request, into, now.into)) continue;
           if (request.action) {
             requestAnimationAction(entityId, request.action, { wait: request.wait });
           } else if (request.trigger) setAnimationFact(entityId, request.trigger, true);
         }
-        for (const hit of LOCOMOTION_HITS[now.stance]) {
+        for (const hit of visit.hasActions ? LOCOMOTION_HITS[now.stance] : NO_ACTIONS) {
           if (isActionDue(hit, into, now.into)) hitCopy(items, hit, visit.time);
         }
         into = now.into;
@@ -623,13 +631,13 @@ const createCameraMover = () => {
   };
 };
 
-/** `?animationShowcaseLegs=`'s value: `hold`, `hill`, else null */
+/** `?animationShowcaseLegs=`'s value: `hold`, `hill`, `wall`, else null */
 const parseLegs = (value: string | null): Visit['legs'] =>
-  value === 'hold' ? 'HOLD' : value === 'hill' ? 'HILL' : null;
+  value === 'hold' ? 'HOLD' : value === 'hill' ? 'HILL' : value === 'wall' ? 'WALL' : null;
 
 /** The locomotion row's copies as the locomotion script's runners: the copy on the left runs it
  * mirrored, so the two stars spread outward; held standing with `?animationShowcaseLegs=hold`,
- * from the hill's legs with `=hill` */
+ * from the hill's legs with `=hill`, from the wall's with `=wall` */
 const getLocomotionRunners = (row: ShowcaseRow, legs: Visit['legs']): LocomotionRunner[] =>
   row.copies.map(({ character }, i) => {
     const x = getCopyX(row, i);
@@ -639,7 +647,7 @@ const getLocomotionRunners = (row: ShowcaseRow, legs: Visit['legs']): Locomotion
       z: row.z,
       isMirrored: x < 0,
       isHeld: legs === 'HOLD',
-      firstLeg: legs === 'HILL' ? LOCOMOTION_HILL_LEG : 0,
+      firstLeg: legs === 'HILL' ? LOCOMOTION_HILL_LEG : legs === 'WALL' ? LOCOMOTION_WALL_LEG : 0,
     };
   });
 
@@ -683,6 +691,7 @@ export const scene = async () => {
     heldExertion: parseHeldExertion(
       new URLSearchParams(window.location.search).get(EXERTION_PARAM)
     ),
+    hasActions: new URLSearchParams(window.location.search).get(ACTIONS_PARAM) !== 'off',
   };
   const schedule: Schedule = (delaySeconds, fn) => {
     visit.scheduled.push({ at: visit.time + delaySeconds, fn });

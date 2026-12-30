@@ -273,7 +273,10 @@ describe("the humanoid locomotion graph's clip sets", () => {
     const { modifiers = [] } = JSON.parse(
       fs.readFileSync(path.join(DIR, 'humanoidLocomotion.animGraph.json'), 'utf8')
     ) as AnimGraphDef;
-    const hands = modifiers.flatMap((modifier) => (modifier.type === 'HAND_IK' ? [modifier] : []));
+    // The hands with a target (a wall hand reads no curve)
+    const hands = modifiers.flatMap((modifier) =>
+      modifier.type === 'HAND_IK' && modifier.target !== undefined ? [modifier] : []
+    );
     expect(hands.map(({ curve }) => curve ?? null)).toEqual([
       'grip',
       'grip',

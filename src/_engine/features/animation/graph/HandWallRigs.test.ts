@@ -218,6 +218,9 @@ describe.skipIf(!isSwept)('the palms and the arms on the toolkit rigs', () => {
         const rounded = socketMatrix(socket);
         expect(position(rounded).distanceTo(position(palm.socket)) * 100).toBeLessThan(0.01);
         expect(rotation(rounded).angleTo(rotation(palm.socket)) / DEGREES).toBeLessThan(0.1);
+        // The rig JSON's (p404 Phase 4 section 4) is the one printed
+        const name = side === 'LEFT' ? 'palmL' : 'palmR';
+        expect(rest.rigJson.sockets[name], `${id}'s ${name}`).toEqual(socket);
       }
       // The rest pose is symmetric (p404 Phase 3): each palm the other's mirror through the rig's x,
       // its frame conjugated by the mirror so it stays right-handed

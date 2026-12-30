@@ -871,6 +871,27 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         reason: 'The locomotion row walking over the hill, the feet on its steps',
         probeSteps: 530,
       },
+      // p404 Phase 4: the locomotion row at the ledge's side face, unarmed, turned to it at the
+      // probe: both hands on it (HAND_IK's wall)
+      {
+        id: 'locomotionWall',
+        params: {
+          animationShowcaseView: 'locomotion',
+          animationShowcaseLegs: 'wall',
+          animationShowcaseStance: 'UNARMED',
+          animationShowcaseActions: 'off',
+        },
+        reason: 'The locomotion row braced on the ledge’s side face, both hands on it',
+        // The brace holds from about 10.1 s to 13.1 s of the script (the look in the Windows Chrome)
+        probeSteps: 700,
+        // By 700-840 steps the scene tells 4,000-4,700 events, up to the test bridge's ring (4096):
+        // the clips' events alone (about 2,280), the notifies counted by the other runs
+        events: {
+          channels: ['animation.clipEvent'],
+          reason:
+            "the clips' loops' wraps and ONCE ends (the notifies would overflow the recorder)",
+        },
+      },
     ],
     debugger: { tabs: ['animationControls'] },
   },

@@ -340,7 +340,7 @@ describe('the humanoid locomotion graph', () => {
       'FOOT_IK',
       'AIM_IK',
       'LOOK_AT',
-      ...Array<string>(7).fill('HAND_IK'),
+      ...Array<string>(9).fill('HAND_IK'),
       'LIMB_CLAMP',
     ]);
     // Each foot on its own floor: its rays at the heel, the ball and the toe's tip (p402 Phase 4),
@@ -422,7 +422,8 @@ describe('the humanoid locomotion graph', () => {
 
   // p404 Phases 2-3
   it("puts the hands on the holster, the items' handles and the pistol's support grip, after the look and before the clamp", () => {
-    const hands = graph.modifiers.filter(({ typeName }) => typeName === 'HAND_IK');
+    // The holds: the hands with a target (the walls' after them, p404 Phase 4)
+    const hands = graph.modifiers.filter(({ typeName, wall }) => typeName === 'HAND_IK' && !wall);
     const order = graph.modifiers.map(({ typeName }) => typeName);
     expect(order.indexOf('HAND_IK')).toBe(order.indexOf('LOOK_AT') + 1);
     expect(order.indexOf('LIMB_CLAMP')).toBe(order.lastIndexOf('HAND_IK') + 1);
@@ -513,6 +514,47 @@ describe('the humanoid locomotion graph', () => {
       expect(hand).toMatchObject({ weight: 1, weightSlot: -1, matchRotation: true });
       expect(hand.softReach).toBe(0);
       expect(hand.weightRate).toBeCloseTo(h < 3 ? Infinity : 1 / 0.15);
+    }
+  });
+
+  // p404 Phase 4
+  it("leans a hand on a wall in idle and move at a walk's end, unarmed, each hand on its own casts", () => {
+    const walls = graph.modifiers.filter(({ typeName, wall }) => typeName === 'HAND_IK' && wall);
+    const order = graph.modifiers.map(({ typeName }) => typeName);
+    // After the holds, before the clamp
+    expect(order.indexOf('LIMB_CLAMP')).toBe(graph.modifiers.indexOf(walls[1]) + 1);
+    expect(graph.modifiers.indexOf(walls[0])).toBe(graph.modifiers.indexOf(walls[1]) - 1);
+    expect(definition.facts?.leanOnWalls).toEqual({ type: 'BOOL', default: true });
+    for (const [h, side] of (['LEFT', 'RIGHT'] as const).entries()) {
+      const hand = walls[h];
+      expect(hand).toMatchObject({
+        layer: 0,
+        target: -1,
+        tipSocket: side === 'LEFT' ? 'palmL' : 'palmR',
+        matchRotation: true,
+        curve: -1,
+        boneNames: [`${side}_UPPER_ARM`, `${side}_LOWER_ARM`, `${side}_HAND`],
+        wall: { reach: 0.9, minReach: 0.35, drop: 0.1, along: 0.1, side: h === 0 ? 1 : -1 },
+      });
+      expect(hand.weightRate).toBeCloseTo(1 / 0.3);
+      // In idle and every part of move (its starts, loop and stops)
+      const states = base.states.filter((_, k) => hand.stateMask![k] === 1).map(({ name }) => name);
+      expect(new Set(states)).toEqual(new Set(['idle', 'move']));
+      expect(states.filter((name) => name === 'move').length).toBeGreaterThan(3);
+      const expression = graph.expressions.find(({ slot }) => slot === hand.weightSlot)!;
+      const weightOf = (set: Values) => {
+        evaluateAnimValue(expression.program, valuesOf(set), stack);
+        return stack[0];
+      };
+      // Standing or at a walk's end, unarmed: on; leanOnWalls false, faster, a stance, a gesture or
+      // a base action: off
+      expect(weightOf({})).toBe(1);
+      expect(weightOf({ speed: 0.7 })).toBe(1);
+      expect(weightOf({ leanOnWalls: false })).toBe(0);
+      expect(weightOf({ speed: 0.8 })).toBe(0);
+      for (const name of ['upperOn', 'oneHandOn', 'gestureOn', 'bodyAction']) {
+        expect(weightOf({ [name]: true }), name).toBe(0);
+      }
     }
   });
 

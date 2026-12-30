@@ -17,8 +17,8 @@
 //   `drop` down the wall. The tip's rotation: its +z into the wall, its +y the wall's up turned
 //   `fingers` toward `along`'s way. Both into the rig's space (`visualInverse`), the state's target.
 // - The contact: a wall found this frame and the place within `minReach`-`reach` of the arm's
-//   length from the shoulder: 1, else 0, × the weight before its ease, so `weightBlendTime` eases
-//   the hand on and off the wall. `values` the wall's status (`HAND_WALL`) and the reach.
+//   length from the shoulder (a hand on it already: 0.05 of the arm past either, `CONTACT_HOLD`):
+//   1, else 0, × the weight before its ease, so `weightBlendTime` eases the hand on and off. `values` the wall's status (`HAND_WALL`) and the reach.
 // Nothing allocates, and no double crosses a call: the points through `FootPoint`s and this
 // module's scratch.
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
@@ -47,6 +47,11 @@ import { HAND_WALL, HAND_WALL_RAYS, HAND_WALL_STATE } from './HandIk';
 import type { CompiledHandWall } from './HandIkCompile';
 import { MESH, MESH_FLOATS, writeChainMesh } from './PoseMath';
 import { SYNC_NUMBER, syncNumbers } from './SyncGroups';
+
+/** How far (of the arm's length) a hand on the wall may go past `minReach` or `reach` before it
+ * lets go: a body standing at a bound would flicker on and off (the showcase's beside the ledge,
+ * its capsule against the face: 0.34-0.36 of the arm) */
+const CONTACT_HOLD = 0.05;
 
 /** The shoulder in the world, and a ray's direction as it's set */
 const shoulder = new FootPoint();
@@ -376,12 +381,14 @@ export const updateHandWall = (
   const dz = v[PLACE + 2] - shoulder.z;
   values[MODIFIER_VALUE.HAND_REACH] = arm > 0 ? Math.sqrt(dx * dx + dy * dy + dz * dz) / arm : NaN;
   const reach = values[MODIFIER_VALUE.HAND_REACH];
+  // On the wall already, its bounds widened by `CONTACT_HOLD`: a body standing at one doesn't flicker
+  const hold = state[HAND_WALL_STATE.CONTACT] === 1 ? CONTACT_HOLD : 0;
   values[MODIFIER_VALUE.HAND_WALL] =
     ray < 0
       ? HAND_WALL.CLEAR
-      : !(reach <= wall.reach)
+      : !(reach <= wall.reach + hold)
         ? HAND_WALL.FAR
-        : reach < wall.minReach
+        : reach < wall.minReach - hold
           ? HAND_WALL.NEAR
           : HAND_WALL.ON;
   state[HAND_WALL_STATE.CONTACT] = values[MODIFIER_VALUE.HAND_WALL] === HAND_WALL.ON ? 1 : 0;

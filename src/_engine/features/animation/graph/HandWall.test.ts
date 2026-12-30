@@ -376,6 +376,46 @@ describe('HAND_IK with a wall', () => {
     expect(weightOf(0)).toBe(1);
   });
 
+  test("on the wall, it holds 0.05 of the arm past its bounds: a body standing at one doesn't flicker", async () => {
+    expect(await attach({ wall: { halfLife: 0 } })).toBe(true);
+    frame();
+    const { shoulder, forward } = raysOf(0);
+    const arm = armLength();
+    /** The wall's distance putting the place at `share` of the arm from the shoulder */
+    const at = (share: number) => Math.sqrt((share * arm) ** 2 - 0.02);
+    // Just under the least reach: not on from off
+    walls = [wallAt(shoulder, forward, at(0.33))];
+    frame();
+    expect(wallOf(0)).toBe(HAND_WALL.NEAR);
+    // On, then back to 0.33 and 0.31: held; at 0.29, past the hold: off
+    walls = [wallAt(shoulder, forward, at(0.5))];
+    frame();
+    expect(wallOf(0)).toBe(HAND_WALL.ON);
+    for (const [share, status] of [
+      [0.33, HAND_WALL.ON],
+      [0.31, HAND_WALL.ON],
+      [0.29, HAND_WALL.NEAR],
+      [0.33, HAND_WALL.NEAR],
+    ] as const) {
+      walls = [wallAt(shoulder, forward, at(share))];
+      frame();
+      expect(wallOf(0), `${share}`).toBe(status);
+      expect(reachOf(0)).toBeCloseTo(share, 5);
+    }
+    // The same past the reach: 0.92 held, 0.96 off (the rays reach 0.9 of the arm, so the wall's
+    // farther along the ray than the place's share: the ray meets it while 0.1 m along and down
+    // carry the place past)
+    walls = [wallAt(shoulder, forward, at(0.85))];
+    frame();
+    expect(wallOf(0)).toBe(HAND_WALL.ON);
+    walls = [wallAt(shoulder, forward, at(0.92))];
+    frame();
+    expect(wallOf(0)).toBe(HAND_WALL.ON);
+    walls = [wallAt(shoulder, forward, at(0.96))];
+    frame();
+    expect(wallOf(0)).not.toBe(HAND_WALL.ON);
+  });
+
   test('a wall grazed: past maxAngle from every ray back, not leaned on', async () => {
     expect(await attach({ wall: { maxAngle: 30 } })).toBe(true);
     frame();
