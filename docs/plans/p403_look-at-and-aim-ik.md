@@ -30,13 +30,33 @@ A character that looks at things, and a gun that points where it aims:
 - **The toolkit graph:** `LOOK_AT` with a `lookAt` target (off until set) and `AIM_IK` with an `aim` target on the pistol's and the rifle's aiming AnimStates (their layer's weight).
 - **The Armed character example:** the aim point set as an IK target with the barrel exactly on it (a laser line), and the head looking at a second target.
 
+## Grounding (2026-12-30, on `main` after p402's merge, `349274ff`)
+
+What the code has, and where it differs from the scope above:
+
+- **The modifier stage** is as p400's Grounding says, with p401-p402 on it: `ANIM_MODIFIER` (`AnimGraphSeam.ts`) runs 0-7 (`LIMB_CLAMP` 7), so `LOOK_AT` is 8 and `AIM_IK` 9. `applyPoseModifiers` (`PoseModifiers.ts`, 572 lines) dispatches by type; the newer types live in their own modules (`IkModifiers.ts`, `LimbClamp.ts`), so these two go in a new module (`LookAt.ts`, `AimIk.ts`). `MODIFIER_VALUE_COUNT` is 8. A modifier's weight 0 zeroes its `values` and fills its `state` with 0 before it's skipped; `resetPoseModifiers` fills every `state` at a settle. The frame's `dt` is `syncNumbers[SYNC_NUMBER.DT]` (as `FOOT_IK`'s eases read it).
+- **Roles:** `BONE_ROLES` has 61 (no eye or jaw, D16). Everything reads it as a list (the rig schema's enum, the role-or-name rule of the IK modifiers, the limits and the gather, the editor's `_dbg__RigEdit.ts` and `_dbg__GuessBoneRoles.ts`): no index is stored, so the three can go after `HEAD`. The MPFB GLB has `eye.L`, `eye.R`, `jaw`, and `neck01`-`neck03`; `mpfbHuman.rig.json` maps `NECK` to `neck01` only.
+- **Open question 1 answered by the roles:** the shares are per role, and MPFB's `neck02` and `neck03` aren't roles (between `NECK` and `HEAD`, carried, as `AIM_YAW` carries an unmapped bone between two of its own). So the same defaults hold on the three rigs; MPFB's neck turns in one bone, as UAL's does.
+- **The limits:** `HUMANOID_JOINT_LIMITS` has the spine `{ swing: [60, 35], twist: [-40, 40] }` each, `NECK` twist ±50, `HEAD` `{ swing: [65, 35], twist: [-65, 65] }`, nothing for eyes. The twist axis is each bone's length (`writeBoneLengthAxis`: up the spine), so a look's yaw is mostly twist and its pitch swing about x. `getNextRoles` has no eye entry: an eye would take "the line from its parent continued" (the head's origin to the eye: up and forward), not where it looks. The eyes need defaults and a look axis of their own (measured on the GLB in Phase 1).
+- **`AIM_YAW`'s input is a Fact expression** (`yaw: 'aimYaw - aimYawOffset'`), not a target; the app writes `aimYaw` and `aimPitch` from `getAimAngles` (the example from the `RIGHT_HAND` role, the default `SPINE_3`). The toolkit graph has no `targets` yet.
+- **The figures in the Goal are p386's**, from `hub/pages/techniques/animation-upper-body/guide.md` (the blend 6.8 % ahead above the neutral, 2 % below; measured in Chrome, the Ækasha mannequin standing) and `humanoidLocomotion.animGraph.json` (`aimYawOffset` 0.115 rad in the pistol's three AnimStates, 0 in the rifle's). The pitch points were then moved out to `[-1.445, 0.082, 1.549]`: the pistol's barrel is within 0.5° of `aimPitch` from −60° to 60°, past that up to 5.4° short at the up pose (no pose goes further). So `AIM_IK` closes the residual mostly near the poses' ends, at the yaw (the 6.6° stays in the graph's `aimYawOffset`), on MPFB (its hand misses its sockets, p386) and while the body moves.
+- **The rifle has AnimStates but no clips:** the graph's `upper` and `aim` layers have `rifleEquip`, `rifleIdle`, `rifleAim` (its blend points `[-1.571, 0, 1.571]`), but no clip set fills their slots (p404 brings the rifle). `AIM_IK` on the `aim` layer covers both AnimStates by the layer's weight; the rifle's barrel is checked in p404, not here.
+- **An item has no sockets of its own.** The pistol (`toolkit/models/props/pistol/`) is an import without a rig JSON, held by `attachToBone(pistol, { instance, socket: 'weaponR' })` on the hand's rig socket (moved between `holsterR` and `weaponR` at the clips' `grip` notifies). Its barrel is along the socket's +z; the example's muzzle flash is at `weaponR` × `(0, 0.064, 0.22)`. What exists for an aim frame: a rig socket on a bone with an offset, and p401's targets: `{ entity, offset }` reads an entity attached to a bone from its `BONE_SOCKET` (bone and offset) in this frame's pose as the modifiers before it left it, and `{ socket | role | bone, offset }` of this instance likewise. So "a socket on the item" becomes one of these (Phase 2 decides; see the proposal there).
+- **The examples:** the Armed character example is the scene `exampleArmedCharacter` (`src/app/examples/armedCharacter/`, its runner entry `exampleArmedCharacter` with a `drawn` configuration), so the verification runs `--only exampleArmedCharacter,animationShowcase`. The showcase's front stage is `animationShowcaseUpperBody.ts` (copies without bodies, the pistol aimed at a target ahead through `getAimAngles`). The bench's `toolkit` path is `devTools/bench/animationBenchToolkit.ts`.
+- **Tests on MPFB's rig** read its GLB in a `devTools/` test (as `devTools/animation/roboticArmReach.test.ts` does with `devTools/bench/ikSpikeRig.ts`' `readGlbRigAsync`); the engine's own tests use `AnimGraphTestRig.ts`' generated rigs (`humanoidFull`: neck, head and hanging arms, no eyes).
+
 ## Phases
 
 ### Phase 1: `LOOK_AT` and the roles
 - The roles, the modifier, the eyes, the ease and `behind`. Tests on the test humanoid (the shares, the limits, behind, the weight's ease) and on MPFB's rig in Node (the eyes).
+- Sections:
+  1. The roles and the definition: `LEFT_EYE`, `RIGHT_EYE`, `JAW` in `BONE_ROLES` (after `HEAD`), mapped in `mpfbHuman.rig.json`, the editor's role guess, the eyes' look axis and limit defaults (measured on the GLB); `AnimLookAtDef`, the schema, the compile (defaults, problems), the roles' count in the gather, the Graph data tab's fields (the type-checked minimum).
+  2. The frame (`LookAt.ts`): the target read, `maxAngle` and `behind`, the eased weight and direction (`state`), the shares down the chain within the limits, the eyes taking the rest; `values`; the tests on `humanoidFull` (an eyed copy) and MPFB's GLB, no allocation.
+  3. The draw (D15), the Animation section's line, the docs (`features/animation/CLAUDE.md`).
 
 ### Phase 2: `AIM_IK`
 - The modifier and its tests (the barrel on the point within 0.1° after `AIM_YAW` and the pitch blend; the correction's clamp; an item moved by its socket). Measured in the engine: the barrel's error on the pistol's whole pitch range before and after, on all three rigs.
+- **Proposed (to settle at the phase's start):** the aim frame is a target of the graph the app sets once, `barrel`, to the held item: `setAnimationTarget(hero, 'barrel', { entity: pistol, offset: muzzle })` (or `{ socket: 'weaponR', offset }`), the barrel along its +z. It reuses p401's reads (an attached entity from its socket in the pose as `AIM_YAW` left it), follows the item between sockets by itself, and an item on a bone outside the chain (the holster on the hips) or a world target gives no correction (weight 0). The other way is a `muzzle: { socket, offset }` in the definition, one per item and graph.
 
 ### Phase 3: The toolkit graph, the example and the showcase
 - The graph's two targets, the example's laser and look, and the animation showcase's front stage.
@@ -48,9 +68,9 @@ A character that looks at things, and a gun that points where it aims:
 
 ## Verification
 
-- `yarn test`; `yarn verify:scenes --only armedCharacter,animationShowcase` (the baselines updated where the barrel moves); the bench's `toolkit` path for the cost.
+- `yarn test`; `yarn verify:scenes --only exampleArmedCharacter,animationShowcase` (the baselines updated where the barrel moves); the bench's `toolkit` path for the cost.
 
 ## Open questions
 
-1. `LOOK_AT`'s default shares on the UAL rigs (three spine bones) against MPFB's (three neck bones).
+1. ~~`LOOK_AT`'s default shares on the UAL rigs (three spine bones) against MPFB's (three neck bones).~~ Grounding: the shares are per role, and MPFB maps one neck bone (`neck01`; `neck02`, `neck03` are carried), so one set of defaults.
 2. Should `AIM_IK` replace `AIM_YAW` in the toolkit graph? It could, but `AIM_YAW` alone is the cheap path for crowds.
