@@ -1,8 +1,9 @@
 // The generated character the graph's runtime tests share (`AnimGraphRuntime.test.ts`,
 // `ClipSets.test.ts`; p384 Phases 2-3): its rig and clips, an instance of it in a world, and the
 // clip lookup the tests set as the animation runtime's; and a small humanoid with legs and a spine
-// for the pose modifiers' (`PoseModifiers.test.ts`, p385 L12), and a chain of five bones for the
-// IK modifiers' (p401). Imported by tests only.
+// for the pose modifiers' (`PoseModifiers.test.ts`, p385 L12; with toes for a `FOOT_IK`'s casts,
+// p402; with a head and arms for a `LIMB_CLAMP`, p402 Phase 3), and a chain of five bones for the IK
+// modifiers' (p401). Imported by tests only.
 import * as THREE from 'three/webgpu';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
@@ -300,6 +301,133 @@ export const GRAPH_TEST_HUMANOID: TransferableAnimation = {
   warnings: [],
 };
 
+// p402 Phase 2
+/**
+ * The test humanoid with toes' bones' indices, by name: the humanoid's, then each foot's toes.
+ * @internal
+ */
+export const HUMANOID_TOES = { ...HUMANOID, toesL: 11, toesR: 12 } as const;
+
+/**
+ * The test humanoid with toes' bones by role: the humanoid's, and each side's `TOES`.
+ * @internal
+ */
+export const HUMANOID_TOES_ROLES: BoneRoleMap = {
+  ...HUMANOID_ROLES,
+  LEFT_TOES: 'toesL',
+  RIGHT_TOES: 'toesR',
+};
+
+/**
+ * The test humanoid (import `humanoidToes`) with a toes bone on each foot, 0.12 m ahead of it and
+ * 0.05 m down (on its ground at rest), its clips the humanoid's: a `FOOT_IK`'s casts at the heel,
+ * the ball and the toe tip. The humanoid itself stays without toes, so its own tests' feet don't
+ * change.
+ * @internal
+ */
+export const GRAPH_TEST_HUMANOID_TOES: TransferableAnimation = {
+  ...GRAPH_TEST_HUMANOID,
+  rig: {
+    ...GRAPH_TEST_HUMANOID.rig,
+    names: Object.keys(HUMANOID_TOES),
+    nodeIndices: Int32Array.from(Object.values(HUMANOID_TOES), (bone) => bone + 1),
+    parents: Int16Array.of(...GRAPH_TEST_HUMANOID.rig.parents, HUMANOID.footL, HUMANOID.footR),
+    restTRS: Float32Array.of(
+      ...GRAPH_TEST_HUMANOID.rig.restTRS,
+      ...[0, -0.05, 0.12, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, -0.05, 0.12, 0, 0, 0, 1, 1, 1, 1]
+    ),
+    morphOffsets: new Uint16Array(14),
+  },
+};
+
+// p402 Phase 3
+/**
+ * The full test humanoid's bones' indices, by name: the humanoid with toes', then the neck, the
+ * head and each arm.
+ * @internal
+ */
+export const HUMANOID_FULL = {
+  ...HUMANOID_TOES,
+  neck: 13,
+  head: 14,
+  upperArmL: 15,
+  lowerArmL: 16,
+  handL: 17,
+  upperArmR: 18,
+  lowerArmR: 19,
+  handR: 20,
+} as const;
+
+/**
+ * The full test humanoid's bones by role: the humanoid with toes', the neck and head, and each
+ * side's upper arm, lower arm and hand.
+ * @internal
+ */
+export const HUMANOID_FULL_ROLES: BoneRoleMap = {
+  ...HUMANOID_TOES_ROLES,
+  NECK: 'neck',
+  HEAD: 'head',
+  LEFT_UPPER_ARM: 'upperArmL',
+  LEFT_LOWER_ARM: 'lowerArmL',
+  LEFT_HAND: 'handL',
+  RIGHT_UPPER_ARM: 'upperArmR',
+  RIGHT_LOWER_ARM: 'lowerArmR',
+  RIGHT_HAND: 'handR',
+};
+
+/**
+ * The test humanoid with toes (import `humanoidFull`) and a neck (0.12 m over the chest), a head
+ * (0.1 m over the neck) and arms hanging from the chest (each shoulder 0.2 m to its side, the
+ * upper arm 0.28 m, the lower 0.25 m to the wrist), for a `LIMB_CLAMP`. Its clips are the
+ * humanoid's, and `bow`: the root 0.6 m down, the hips pitched 90° forward (the spine level, the
+ * arms along it back toward the hips) and the neck 30° further down.
+ * @internal
+ */
+export const GRAPH_TEST_HUMANOID_FULL: TransferableAnimation = {
+  ...GRAPH_TEST_HUMANOID_TOES,
+  rig: {
+    ...GRAPH_TEST_HUMANOID_TOES.rig,
+    names: Object.keys(HUMANOID_FULL),
+    nodeIndices: Int32Array.from(Object.values(HUMANOID_FULL), (bone) => bone + 1),
+    parents: Int16Array.of(
+      ...GRAPH_TEST_HUMANOID_TOES.rig.parents,
+      ...[HUMANOID.chest, HUMANOID_FULL.neck],
+      ...[HUMANOID.chest, HUMANOID_FULL.upperArmL, HUMANOID_FULL.lowerArmL],
+      ...[HUMANOID.chest, HUMANOID_FULL.upperArmR, HUMANOID_FULL.lowerArmR]
+    ),
+    restTRS: Float32Array.of(
+      ...GRAPH_TEST_HUMANOID_TOES.rig.restTRS,
+      ...[0, 0.12, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, 0.1, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0.2, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, -0.28, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, -0.25, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[-0.2, 0, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, -0.28, 0, 0, 0, 0, 1, 1, 1, 1],
+      ...[0, -0.25, 0, 0, 0, 0, 1, 1, 1, 1]
+    ),
+    morphOffsets: new Uint16Array(22),
+  },
+  clips: [
+    ...GRAPH_TEST_HUMANOID_TOES.clips,
+    {
+      name: 'bow',
+      buffer: writeClipBuffer([
+        {
+          target: HUMANOID.root,
+          path: CLIP_TRACK_PATH.TRANSLATION,
+          interpolation: CLIP_INTERPOLATION.LINEAR,
+          times: Float32Array.of(0, 1),
+          values: Float32Array.of(0, -0.6, 0, 0, -0.6, 0),
+        },
+        holding(HUMANOID.hips, 90),
+        holding(HUMANOID_FULL.neck, 30),
+      ]),
+    },
+  ],
+};
+
 // p401 Phase 3
 /**
  * The test chain's bones' indices, by name.
@@ -339,12 +467,15 @@ export const GRAPH_TEST_CHAIN: TransferableAnimation = {
 const TEST_IMPORTS: Record<string, TransferableAnimation> = {
   character: GRAPH_TEST_CHARACTER,
   humanoid: GRAPH_TEST_HUMANOID,
+  humanoidToes: GRAPH_TEST_HUMANOID_TOES,
+  humanoidFull: GRAPH_TEST_HUMANOID_FULL,
   chain: GRAPH_TEST_CHAIN,
 };
 
 /**
  * The animation runtime with the test character's clips as the import `character`'s, the test
- * humanoid's as `humanoid`'s and the test chain's as `chain`'s.
+ * humanoid's as `humanoid`'s (with toes as `humanoidToes`'s, with a head and arms too as
+ * `humanoidFull`'s) and the test chain's as `chain`'s.
  * @internal
  */
 export const graphTestRuntime: AnimationRuntime = {
@@ -357,7 +488,8 @@ export const graphTestRuntime: AnimationRuntime = {
 };
 
 /**
- * An instance of the test character (import `character`, or `importId`'s: `humanoid`, `chain`) in
+ * An instance of the test character (import `character`, or `importId`'s: `humanoid`,
+ * `humanoidToes`, `humanoidFull`, `chain`) in
  * `world`,
  * tracked by its animation system: on a new entity, or on `entityId`, its object the root (an
  * import's group).
@@ -366,7 +498,7 @@ export const graphTestRuntime: AnimationRuntime = {
 export const createGraphTestInstance = (
   world: ECSWorld,
   entityId?: number,
-  importId: 'character' | 'humanoid' | 'chain' = 'character'
+  importId: 'character' | 'humanoid' | 'humanoidToes' | 'humanoidFull' | 'chain' = 'character'
 ) => {
   const id = entityId ?? world.createEntity();
   const existing =

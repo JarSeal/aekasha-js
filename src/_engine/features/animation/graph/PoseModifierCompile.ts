@@ -4,7 +4,14 @@
 // only.
 import { ANIM_MODIFIER } from './AnimGraphSeam';
 import type { AnimGraphPath } from './AnimGraphCompile';
-import type { AnimGraphDef, AnimModifierDef, AnimModifierType, BoneRole } from './AnimGraphTypes';
+import type {
+  AnimFootIkDef,
+  AnimGraphDef,
+  AnimLimbClampDef,
+  AnimModifierDef,
+  AnimModifierType,
+  BoneRole,
+} from './AnimGraphTypes';
 
 /** The legs' roles from the hips: a `STRIDE_WARP`'s and a `FOOT_LOCK`'s */
 const LEG_ROLES = [
@@ -15,6 +22,28 @@ const LEG_ROLES = [
   'RIGHT_UPPER_LEG',
   'RIGHT_LOWER_LEG',
   'RIGHT_FOOT',
+] as const;
+
+// p402 Phase 3
+/** A `LIMB_CLAMP`'s roles, all optional: the neck and head, then each limb's three bones (the
+ * hands', then the feet's), then the toes (`LIMB_BONE`'s indices) */
+const LIMB_CLAMP_ROLES = [
+  'NECK',
+  'HEAD',
+  'LEFT_UPPER_ARM',
+  'LEFT_LOWER_ARM',
+  'LEFT_HAND',
+  'RIGHT_UPPER_ARM',
+  'RIGHT_LOWER_ARM',
+  'RIGHT_HAND',
+  'LEFT_UPPER_LEG',
+  'LEFT_LOWER_LEG',
+  'LEFT_FOOT',
+  'RIGHT_UPPER_LEG',
+  'RIGHT_LOWER_LEG',
+  'RIGHT_FOOT',
+  'LEFT_TOES',
+  'RIGHT_TOES',
 ] as const;
 
 /**
@@ -31,6 +60,7 @@ export const ANIM_MODIFIER_ROLES = {
   // p401: their bones are the definition's (`CompiledAnimModifier.boneNames`), roles or names
   TWO_BONE_IK: { required: [], optional: [] },
   CHAIN_IK: { required: [], optional: [] },
+  LIMB_CLAMP: { required: [], optional: LIMB_CLAMP_ROLES },
 } as const satisfies Record<
   AnimModifierType,
   { required: readonly BoneRole[]; optional: readonly BoneRole[] }
@@ -67,6 +97,13 @@ export type CompiledAnimModifier = {
   /** A `FOOT_IK`'s most drop (metres) and its ease's half-life (seconds); 0 for another type. */
   readonly maxDrop: number;
   readonly dropHalfLife: number;
+  /** A `FOOT_IK`'s or a `LIMB_CLAMP`'s floor (`FOOT_FLOOR`), and with `CASTS` how far over and
+   * under each point its rays go (metres; a `FOOT_IK`'s `castDown` -1: the leg's length) and a
+   * `FOOT_IK`'s floor's ease's half-life (seconds); `RAY`, 0, 0 and 0 for another type. */
+  readonly floor: number;
+  readonly castUp: number;
+  readonly castDown: number;
+  readonly floorHalfLife: number;
   /** An IK modifier's bones as the definition names them, each a role (one of `BONE_ROLES`) or a
    * bone's name: a `TWO_BONE_IK`'s root, mid and end, a `CHAIN_IK`'s from and to; empty for
    * another type. */
@@ -90,13 +127,54 @@ export type CompiledAnimModifier = {
   readonly iterations: number;
   readonly tolerance: number;
   readonly maxStep: number;
+  /** A `LIMB_CLAMP`'s ends (`LIMB`'s indices as bits, 1 << limb), each end's margin (metres, by
+   * `LIMB`'s index) and the AnimStates of its layer it applies in (1 by the compiled layer's
+   * AnimState index, a Phrase's every part; null: every one); 0, none and null for another type. */
+  readonly limbs: number;
+  readonly margins: Float64Array;
+  readonly stateMask: Uint8Array | null;
 };
+
+// p402 Phase 3
+/**
+ * A `LIMB_CLAMP`'s ends, as its compiled `limbs`' bits and `margins`' and its values' indices hold
+ * them.
+ * @internal
+ */
+export const LIMB = { HEAD: 0, LEFT_HAND: 1, RIGHT_HAND: 2, LEFT_FOOT: 3, RIGHT_FOOT: 4 } as const;
+
+/**
+ * How many ends a `LIMB_CLAMP` has.
+ * @internal
+ */
+export const LIMB_COUNT = 5;
+
+/**
+ * A `LIMB_CLAMP`'s bones in its instance's `bones` (`ANIM_MODIFIER_ROLES.LIMB_CLAMP`'s order):
+ * the neck and head; each limb's upper bone at `LIMB_UPPER + (limb - 1) * 3`, its lower and its end
+ * after it (the hands', then the feet's); the feet's toes.
+ * @internal
+ */
+export const LIMB_BONE = {
+  NECK: 0,
+  HEAD: 1,
+  LIMB_UPPER: 2,
+  LEFT_TOES: 14,
+  RIGHT_TOES: 15,
+} as const;
 
 /**
  * A `CHAIN_IK`'s solver, as a compiled modifier holds it.
  * @internal
  */
 export const IK_SOLVER = { FABRIK: 0, CCD: 1 } as const;
+
+/**
+ * A `FOOT_IK`'s or a `LIMB_CLAMP`'s floor, as a compiled modifier holds it: the floor ray's plane,
+ * or each foot's (each end's) casts.
+ * @internal
+ */
+export const FOOT_FLOOR = { RAY: 0, CASTS: 1 } as const;
 
 /**
  * A `TWO_BONE_IK`'s pole's kind, as a compiled modifier holds it (`PoseIK.ts`' `TWO_BONE_POLE`'s
@@ -128,12 +206,30 @@ const DEFAULT_BLEND_TIME = 0.15;
 /** A `FOOT_IK`'s defaults: its most drop, metres, and its ease's half-life, seconds */
 const DEFAULT_MAX_DROP = 0.25;
 const DEFAULT_DROP_HALF_LIFE = 0.08;
+// p402 Phase 0's verdict
+/** A `FOOT_IK`'s casts' defaults: how far over each point its ray starts, metres, and its floor's
+ * ease's half-life, seconds (a riser over a few frames) */
+const DEFAULT_CAST_UP = 0.5;
+const DEFAULT_FLOOR_HALF_LIFE = 0.05;
 /** A `CHAIN_IK`'s defaults: its most iterations a frame and its tolerance (rig units) */
 const DEFAULT_IK_ITERATIONS = 10;
 const DEFAULT_IK_TOLERANCE = 0.001;
 /** A `CHAIN_IK`'s most iterations */
 const MAX_IK_ITERATIONS = 100;
 const NO_DIRECTION = [0, 0, 0] as const;
+// p402 Phase 3
+/** A `LIMB_CLAMP`'s ends by role, in `LIMB`'s order */
+const LIMB_ENDS = ['HEAD', 'LEFT_HAND', 'RIGHT_HAND', 'LEFT_FOOT', 'RIGHT_FOOT'] as const;
+/** A `LIMB_CLAMP`'s default margins, metres: the head's from the skull's base (its bone's origin,
+ * about the skull's half depth), the hands' from the wrist, the feet's over their rest heights */
+const DEFAULT_HEAD_MARGIN = 0.1;
+const DEFAULT_HAND_MARGIN = 0.04;
+const DEFAULT_FOOT_MARGIN = 0;
+/** A `LIMB_CLAMP`'s casts' default reach under each end, metres: an end farther over any floor
+ * needs no clamp */
+const DEFAULT_LIMB_CAST_DOWN = 1;
+/** Another type's margins: none (never written) */
+const NO_MARGINS = new Float64Array(0);
 
 /** A graph's IK targets compiled, and their indices by name */
 const compileTargets = (
@@ -147,6 +243,93 @@ const compileTargets = (
     return { name, isTransform: target.type === 'TRANSFORM' };
   });
   return { targets, targetIndex: new Map(targets.map(({ name }, i) => [name, i] as const)) };
+};
+
+/** A `FOOT_IK`'s or a `LIMB_CLAMP`'s floor (`FOOT_FLOOR`) and with `CASTS` its rays' reach over
+ * and under each point (`castDown` `defaultDown` when left out), its problems told to `problem`;
+ * `RAY`, 0, 0 otherwise */
+const compileFloor = (
+  modifier: AnimFootIkDef | AnimLimbClampDef,
+  defaultDown: number,
+  path: AnimGraphPath,
+  problem: (path: AnimGraphPath, message: string) => void
+) => {
+  const floorName = modifier.floor ?? 'RAY';
+  if (floorName !== 'RAY' && floorName !== 'CASTS') {
+    problem([...path, 'floor'], `unknown floor '${floorName as string}'`);
+  }
+  if (floorName !== 'CASTS') {
+    return { floor: FOOT_FLOOR.RAY as number, castUp: 0, castDown: 0 };
+  }
+  const castUp = modifier.castUp ?? DEFAULT_CAST_UP;
+  if (!(castUp > 0)) problem([...path, 'castUp'], 'a distance is over 0');
+  const castDown = modifier.castDown ?? defaultDown;
+  if (modifier.castDown !== undefined && !(castDown > 0)) {
+    problem([...path, 'castDown'], 'a distance is over 0');
+  }
+  return { floor: FOOT_FLOOR.CASTS as number, castUp, castDown };
+};
+
+/** A layer's AnimStates' names by their compiled index: a Phrase's parts (a start per `start`, the
+ * loop, a stop per `stop`, `listPhraseParts`' order, counted here to keep this module import-free)
+ * each its name */
+const listCompiledStateNames = (states: AnimGraphDef['layers'][number]['states']) =>
+  states.flatMap(({ name, motion }) => {
+    if (!('phrase' in motion)) return [name];
+    const { start, stop } = motion.phrase;
+    return Array.from<string>({ length: (start?.length ?? 0) + 1 + (stop?.length ?? 0) }).fill(
+      name
+    );
+  });
+
+// p402 Phase 3
+/** A `LIMB_CLAMP`'s ends (`limbs`' bits), margins and states (by its compiled layer's index,
+ * null for every one), its problems told to `problem` */
+const compileLimbClamp = (
+  def: AnimGraphDef,
+  modifier: AnimLimbClampDef,
+  layer: number,
+  path: AnimGraphPath,
+  problem: (path: AnimGraphPath, message: string) => void
+) => {
+  let limbs = 0;
+  const bones = modifier.bones ?? LIMB_ENDS;
+  if (!bones.length) problem([...path, 'bones'], 'an empty list clamps nothing');
+  bones.forEach((bone, i) => {
+    const limb = LIMB_ENDS.indexOf(bone);
+    if (limb < 0) {
+      problem([...path, 'bones', i], `'${bone as string}' isn't ${LIMB_ENDS.join(', ')}`);
+    } else limbs |= 1 << limb;
+  });
+  const margin = modifier.margin;
+  const isNumber = typeof margin === 'number';
+  const head = isNumber ? margin : margin?.head ?? DEFAULT_HEAD_MARGIN;
+  const hands = isNumber ? margin : margin?.hands ?? DEFAULT_HAND_MARGIN;
+  const feet = isNumber ? margin : margin?.feet ?? DEFAULT_FOOT_MARGIN;
+  if (isNumber && !(margin >= 0)) problem([...path, 'margin'], 'a margin is 0 or more');
+  if (!isNumber) {
+    (['head', 'hands', 'feet'] as const).forEach((key, i) => {
+      const value = [head, hands, feet][i];
+      if (!(value >= 0)) problem([...path, 'margin', key], 'a margin is 0 or more');
+    });
+  }
+  const margins = Float64Array.of(head, hands, hands, feet, feet);
+  let stateMask: Uint8Array | null = null;
+  if (modifier.states !== undefined && layer >= 0) {
+    // By the compiled layer's AnimState index, which the runtime's active AnimStates hold: a
+    // Phrase is its parts there (p402 Phase 4 found a mask by the definition's index shifted past
+    // one), each covered by the Phrase's name
+    const names = listCompiledStateNames(def.layers[layer].states);
+    stateMask = new Uint8Array(names.length);
+    if (!modifier.states.length) problem([...path, 'states'], 'an empty list applies nowhere');
+    modifier.states.forEach((name, i) => {
+      if (!names.includes(name)) {
+        problem([...path, 'states', i], `no AnimState '${name}' in '${def.layers[layer].name}'`);
+      }
+      for (let k = 0; k < names.length; k++) if (names[k] === name) stateMask![k] = 1;
+    });
+  }
+  return { limbs, margins, stateMask };
 };
 
 /**
@@ -205,6 +388,8 @@ export const compileAnimModifiers = (
     let blendTime = 0;
     let maxDrop = 0;
     let dropHalfLife = 0;
+    let floors: ReturnType<typeof compileFloor> | null = null;
+    let floorHalfLife = 0;
     let boneNames: readonly string[] = [];
     let target = -1;
     let poleKind: number = IK_POLE.NONE;
@@ -218,6 +403,7 @@ export const compileAnimModifiers = (
     let iterations = 0;
     let tolerance = 0;
     let maxStep = 0;
+    let limbClamp: ReturnType<typeof compileLimbClamp> | null = null;
     if (modifier.type === 'STRIDE_WARP') {
       [strideMin, strideMax] = modifier.clamp ?? DEFAULT_STRIDE_CLAMP;
       if (!(strideMin > 0 && strideMin <= 1 && strideMax >= 1)) {
@@ -248,6 +434,11 @@ export const compileAnimModifiers = (
       if (!(maxDrop >= 0)) problem([...path, 'maxDrop'], 'a distance is 0 or more');
       dropHalfLife = modifier.dropHalfLife ?? DEFAULT_DROP_HALF_LIFE;
       if (!(dropHalfLife > 0)) problem([...path, 'dropHalfLife'], 'a time is over 0');
+      floors = compileFloor(modifier, -1, path, problem);
+      if (floors.floor === FOOT_FLOOR.CASTS) {
+        floorHalfLife = modifier.floorHalfLife ?? DEFAULT_FLOOR_HALF_LIFE;
+        if (!(floorHalfLife > 0)) problem([...path, 'floorHalfLife'], 'a time is over 0');
+      }
     } else if (modifier.type === 'TWO_BONE_IK') {
       boneNames = [modifier.root, modifier.mid, modifier.end];
       checkBones(path, ['root', 'mid', 'end'], boneNames);
@@ -300,6 +491,9 @@ export const compileAnimModifiers = (
       const degrees = modifier.maxStep ?? 0;
       if (!(degrees >= 0 && degrees <= 180)) problem([...path, 'maxStep'], 'an angle is 0-180°');
       maxStep = (degrees * Math.PI) / 180;
+    } else if (modifier.type === 'LIMB_CLAMP') {
+      limbClamp = compileLimbClamp(def, modifier, layer, path, problem);
+      floors = compileFloor(modifier, DEFAULT_LIMB_CAST_DOWN, path, problem);
     }
     return {
       type,
@@ -317,6 +511,10 @@ export const compileAnimModifiers = (
       blendTime,
       maxDrop,
       dropHalfLife,
+      floor: floors?.floor ?? FOOT_FLOOR.RAY,
+      castUp: floors?.castUp ?? 0,
+      castDown: floors?.castDown ?? 0,
+      floorHalfLife,
       boneNames,
       target,
       poleKind,
@@ -330,6 +528,9 @@ export const compileAnimModifiers = (
       iterations,
       tolerance,
       maxStep,
+      limbs: limbClamp?.limbs ?? 0,
+      margins: limbClamp?.margins ?? NO_MARGINS,
+      stateMask: limbClamp?.stateMask ?? null,
     };
   };
   return {

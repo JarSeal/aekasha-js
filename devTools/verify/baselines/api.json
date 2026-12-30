@@ -653,6 +653,7 @@
       "ANIM_BUILTINS": "Variable",
       "ANIM_DEFAULT_REMAINING": "Variable",
       "ANIM_DISTANCE": "Variable",
+      "ANIM_DRIFT_GROUND": "Variable",
       "ANIM_HEIGHT": "Variable",
       "ANIM_LAYER_BUILTINS": "Variable",
       "ANIM_MOTION": "Variable",
@@ -717,9 +718,15 @@
       "GRAPH_TEST_CHARACTER": "Variable",
       "GRAPH_TEST_CLIPS": "Variable",
       "GRAPH_TEST_HUMANOID": "Variable",
+      "GRAPH_TEST_HUMANOID_FULL": "Variable",
+      "GRAPH_TEST_HUMANOID_TOES": "Variable",
       "graphTestRuntime": "Variable",
       "HUMANOID": "Variable",
+      "HUMANOID_FULL": "Variable",
+      "HUMANOID_FULL_ROLES": "Variable",
       "HUMANOID_ROLES": "Variable",
+      "HUMANOID_TOES": "Variable",
+      "HUMANOID_TOES_ROLES": "Variable",
       "LEG": "Variable",
       "SPINE": "Variable",
       "turn": "Function"
@@ -739,6 +746,8 @@
       "AnimGraphDef": "TypeAlias",
       "AnimHeightMode": "TypeAlias",
       "AnimLayerDef": "TypeAlias",
+      "AnimLimbClampBone": "TypeAlias",
+      "AnimLimbClampDef": "TypeAlias",
       "AnimModifierDef": "TypeAlias",
       "AnimModifierType": "TypeAlias",
       "AnimMotionDef": "TypeAlias",
@@ -836,14 +845,39 @@
       "startDistanceMatch": "Function",
       "updateTravel": "Function"
     },
+    "src/_engine/features/animation/graph/FootCasts.ts": {
+      "addFootCastPoints": "Function",
+      "createFootCast": "Function",
+      "flushFootCasts": "Function",
+      "flushFootCastsInFrame": "Function",
+      "FOOT_CAST_HEEL_BACK": "Variable",
+      "FOOT_CAST_MAX_RAYS": "Variable",
+      "FOOT_CAST_RING_SIZE": "Variable",
+      "FOOT_CAST_TIP_AHEAD": "Variable",
+      "FootCast": "TypeAlias",
+      "FootCastStats": "TypeAlias",
+      "FootPoint": "Class",
+      "getFootCastStats": "Function",
+      "queueFootCast": "Function",
+      "resetFootCasts": "Function",
+      "setFootCastPoints": "Function"
+    },
     "src/_engine/features/animation/graph/FootModifiers.ts": {
       "applyFootIk": "Function",
       "applyFootLock": "Function",
       "createFootModifierState": "Function",
+      "hasSupport": "Function",
+      "IK_PLANE": "Variable",
+      "isCasting": "Function",
       "LOCK": "Variable",
       "visualFrame": "Variable",
       "visualInverse": "Variable",
+      "writeSupportPlane": "Function",
       "writeVisualFrame": "Function"
+    },
+    "src/_engine/features/animation/graph/FootPrediction.ts": {
+      "footLanding": "Variable",
+      "writeFootLanding": "Function"
     },
     "src/_engine/features/animation/graph/IkModifiers.ts": {
       "applyChainIk": "Function",
@@ -874,6 +908,12 @@
       "resolveRigJointLimits": "Function",
       "toJointLimitInput": "Function",
       "writeBoneLengthAxis": "Function"
+    },
+    "src/_engine/features/animation/graph/LimbClamp.ts": {
+      "applyLimbClamp": "Function",
+      "LIMB_FLOOR": "Variable",
+      "LIMB_FLOOR_FLOATS": "Variable",
+      "LIMB_FLOOR_KIND": "Variable"
     },
     "src/_engine/features/animation/graph/PhaseMatch.ts": {
       "advancePhaseMatches": "Function",
@@ -943,8 +983,12 @@
       "compileAnimModifiers": "Function",
       "CompiledAnimModifier": "TypeAlias",
       "CompiledAnimTarget": "TypeAlias",
+      "FOOT_FLOOR": "Variable",
       "IK_POLE": "Variable",
-      "IK_SOLVER": "Variable"
+      "IK_SOLVER": "Variable",
+      "LIMB": "Variable",
+      "LIMB_BONE": "Variable",
+      "LIMB_COUNT": "Variable"
     },
     "src/_engine/features/animation/graph/PoseModifiers.ts": {
       "applyPoseModifiers": "Function",
@@ -2443,7 +2487,12 @@
       "deriveColliderFromGeometry": "Function"
     },
     "src/_engine/features/physics/InteractionGroups.ts": {
-      "packInteractionGroups": "Function"
+      "BODY_ONLY_COLLISION_GROUPS": "Variable",
+      "CHARACTER_COLLISION_GROUPS": "Variable",
+      "FEET_ONLY_COLLISION_GROUPS": "Variable",
+      "FOOT_CAST_QUERY_GROUPS": "Variable",
+      "packInteractionGroups": "Function",
+      "RESERVED_INTERACTION_GROUPS": "Variable"
     },
     "src/_engine/features/physics/MeshPhysics.ts": {
       "completeMeshCollider": "Function",
@@ -2875,6 +2924,7 @@
       "TakeSnapshotResponse": "TypeAlias",
       "TransformsPushMessage": "TypeAlias",
       "WorldCastRayAndGetNormalResponse": "TypeAlias",
+      "WorldCastRayBatchResponse": "TypeAlias",
       "WorldCastRayResponse": "TypeAlias",
       "WorldCastShapeResponse": "TypeAlias",
       "WorldContactPairsResponse": "TypeAlias",
@@ -2980,6 +3030,9 @@
       "PhysRay": "TypeAlias",
       "PointProjection": "TypeAlias",
       "QueryFilterFlags": "Enum",
+      "RAY_BATCH_IN_STRIDE": "Variable",
+      "RAY_BATCH_OUT_STRIDE": "Variable",
+      "RayBatchFilter": "TypeAlias",
       "RayColliderHitAPI": "TypeAlias",
       "RayColliderIntersectionAPI": "TypeAlias",
       "RayIntersection": "TypeAlias",
@@ -8433,6 +8486,8 @@
       "AnimGraphDef",
       "AnimHeightMode",
       "AnimLayerDef",
+      "AnimLimbClampBone",
+      "AnimLimbClampDef",
       "AnimModifierDef",
       "AnimModifierType",
       "AnimMotionDef",
@@ -9006,11 +9061,14 @@
       "updateMergeMember"
     ],
     "aekasha/physics": [
+      "BODY_ONLY_COLLISION_GROUPS",
+      "CHARACTER_COLLISION_GROUPS",
       "ColliderAPI",
       "ColliderParams",
       "ColliderSource",
       "EntityWorldBounds",
       "EventQueue",
+      "FEET_ONLY_COLLISION_GROUPS",
       "FeatureType",
       "HeightFieldData",
       "HeightfieldGrid",
@@ -9045,6 +9103,10 @@
       "PhysicsWorkerTarget",
       "PoseArray",
       "QueryFilterFlags",
+      "RAY_BATCH_IN_STRIDE",
+      "RAY_BATCH_OUT_STRIDE",
+      "RESERVED_INTERACTION_GROUPS",
+      "RayBatchFilter",
       "RayColliderHitAPI",
       "RayColliderIntersectionAPI",
       "RestoreSnapshotDelta",

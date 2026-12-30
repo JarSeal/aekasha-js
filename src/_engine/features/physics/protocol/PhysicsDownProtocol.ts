@@ -117,6 +117,7 @@ export type PhysicsDownProtocol =
         type: PhysicsProtocolType.WORLD_INTERSECTIONS_WITH_RAY;
         intersections: (Omit<RayColliderIntersectionAPI, 'collider'> & { collider: number })[];
       }
+    | { type: PhysicsProtocolType.WORLD_CAST_RAY_BATCH; hits: Float32Array }
     | { type: PhysicsProtocolType.WORLD_CONTACT_PAIRS_WITH; colliderIds: number[] }
     | { type: PhysicsProtocolType.WORLD_INTERSECTION_PAIRS_WITH; colliderIds: number[] }
     | { type: PhysicsProtocolType.WORLD_INTERSECTION_PAIR; isIntersecting: boolean }

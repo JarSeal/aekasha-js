@@ -125,6 +125,7 @@ import {
   type PlaybackCache,
 } from './ClipSets';
 import { mountOnCharacter } from './CharacterMount';
+import { flushFootCasts } from './FootCasts';
 import { resolveChoice } from './Phrases';
 import {
   advanceStatePhase,
@@ -1188,4 +1189,5 @@ export const animGraphRuntime: AnimGraphRuntime = {
   forceState,
   beginActionFrame,
   emitActionEvents,
+  endFrame: flushFootCasts,
 };

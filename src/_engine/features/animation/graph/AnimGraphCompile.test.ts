@@ -3,6 +3,7 @@ import { defineAnimGraph } from './AnimGraphApi';
 import {
   ANIM_DISTANCE,
   ANIM_MOTION,
+  ANIM_DRIFT_GROUND,
   ANIM_HEIGHT,
   ANIM_REFERENCE,
   ANIM_TILT,
@@ -13,7 +14,7 @@ import {
   getAnimGraphProblems,
 } from './AnimGraphCompile';
 import { ANIM_MODIFIER, ANIM_VALUE_KIND } from './AnimGraphSeam';
-import { IK_POLE, IK_SOLVER } from './PoseModifierCompile';
+import { FOOT_FLOOR, IK_POLE, IK_SOLVER, LIMB } from './PoseModifierCompile';
 import type { AnimGraphDef, AnimLayerDef, AnimStateDef } from './AnimGraphTypes';
 
 /** A base layer of idle, a walk-run blend and a jump, and an upper-body layer */
@@ -696,7 +697,7 @@ describe('compileAnimGraph', () => {
   test("an AnimState's height and the drift's height settings; a base layer's only", () => {
     const placing = compileAnimGraph({
       facts: {},
-      drift: { heightHalfLife: 0.1, groundReach: 0.5 },
+      drift: { heightHalfLife: 0.1, groundReach: 0.5, ground: 'FEET' },
       layers: [
         {
           name: 'base',
@@ -720,15 +721,18 @@ describe('compileAnimGraph', () => {
       usesTilt: false,
       driftHeightHalfLife: 0.1,
       driftGroundReach: 0.5,
+      driftGround: ANIM_DRIFT_GROUND.FEET,
     });
     expect(compileAnimGraph(GRAPH)).toMatchObject({
       usesHeight: false,
       driftHeightHalfLife: 0.05,
       driftGroundReach: 0.8,
+      driftGround: ANIM_DRIFT_GROUND.RAY,
     });
     expect(
       problemsOf({
         facts: {},
+        drift: { ground: 'BODY' as 'RAY' },
         layers: [
           {
             name: 'base',
@@ -744,6 +748,7 @@ describe('compileAnimGraph', () => {
         ],
       })
     ).toEqual([
+      "- drift.ground: unknown ground 'BODY'",
       "- layers[0].states[0].height: unknown height mode 'FLOAT'",
       "- layers[1].states[0].height: only the base layer's AnimStates place the visual",
     ]);
@@ -772,6 +777,8 @@ describe('compileAnimGraph', () => {
         { type: 'FOOT_IK', weight: 'on', maxDrop: 0.1 },
         { type: 'AIM_YAW', layer: 'upper', yaw: 'left' },
         { type: 'AIM_YAW', yaw: 'left - forward', maxAngle: 60 },
+        { type: 'FOOT_IK', floor: 'CASTS' },
+        { type: 'FOOT_IK', floor: 'CASTS', castUp: 0.3, castDown: 1.2, floorHalfLife: 0.1 },
       ],
     });
     expect(graph.modifiers[0]).toMatchObject({
@@ -803,7 +810,19 @@ describe('compileAnimGraph', () => {
       weightSlot: graph.valueSlots.get('on'),
       maxDrop: 0.1,
       dropHalfLife: 0.08,
+      floor: FOOT_FLOOR.RAY,
+      castUp: 0,
+      castDown: 0,
+      floorHalfLife: 0,
     });
+    // p402: a FOOT_IK's casts, castDown -1 for the leg's length
+    expect(graph.modifiers[7]).toMatchObject({
+      floor: FOOT_FLOOR.CASTS,
+      castUp: 0.5,
+      castDown: -1,
+      floorHalfLife: 0.05,
+    });
+    expect(graph.modifiers[8]).toMatchObject({ castUp: 0.3, castDown: 1.2, floorHalfLife: 0.1 });
     expect(graph.modifiers[5]).toMatchObject({
       type: ANIM_MODIFIER.AIM_YAW,
       typeName: 'AIM_YAW',
@@ -834,6 +853,8 @@ describe('compileAnimGraph', () => {
           { type: 'FOOT_IK', maxDrop: -1, dropHalfLife: 0 },
           { type: 'AIM_YAW', yaw: 'mode', maxAngle: 200 },
           { type: 'AIM_YAW', yaw: 'phase + 1' },
+          { type: 'FOOT_IK', floor: 'CASTS', castUp: 0, castDown: -1, floorHalfLife: 0 },
+          { type: 'FOOT_IK', floor: 'PLANE' as 'RAY' },
         ],
       })
     ).toEqual([
@@ -853,6 +874,10 @@ describe('compileAnimGraph', () => {
       "- modifiers[7].yaw: 'mode' isn't a number",
       '- modifiers[7].maxAngle: an angle is 0-180°',
       "- modifiers[8].yaw: 'phase + 1' at 1: no Fact, Var or built-in 'phase'",
+      '- modifiers[9].castUp: a distance is over 0',
+      '- modifiers[9].castDown: a distance is over 0',
+      '- modifiers[9].floorHalfLife: a time is over 0',
+      "- modifiers[10].floor: unknown floor 'PLANE'",
     ]);
   });
 
@@ -1018,6 +1043,124 @@ describe('compileAnimGraph', () => {
       '- modifiers[2].maxStep: an angle is 0-180°',
       '- modifiers[3].tip: a point is 3 numbers',
     ]);
+  });
+
+  // p402 Phase 3
+  test("a LIMB_CLAMP's ends, margins and states, and their problems", () => {
+    const states = (...names: string[]) => names.map((name) => ({ name, motion: { slot: name } }));
+    const layers = [
+      { name: 'base', entry: 'walk', states: states('walk', 'tumble', 'roll') },
+      { name: 'upper', entry: 'idle', states: states('idle') },
+    ];
+    const graph = compileAnimGraph({
+      facts: { down: { type: 'BOOL' } },
+      layers,
+      modifiers: [
+        { type: 'LIMB_CLAMP' },
+        {
+          type: 'LIMB_CLAMP',
+          weight: 'down',
+          states: ['roll', 'tumble'],
+          bones: ['LEFT_HAND', 'RIGHT_FOOT'],
+          margin: { head: 0.2, feet: 0.01 },
+        },
+        { type: 'LIMB_CLAMP', layer: 'upper', states: ['idle'], margin: 0.05 },
+        { type: 'FOOT_IK' },
+        { type: 'LIMB_CLAMP', floor: 'CASTS' },
+        { type: 'LIMB_CLAMP', floor: 'CASTS', castUp: 0.3, castDown: 0.6 },
+      ],
+    });
+    expect(graph.modifiers[0]).toMatchObject({
+      type: ANIM_MODIFIER.LIMB_CLAMP,
+      typeName: 'LIMB_CLAMP',
+      limbs: 0b11111,
+      stateMask: null,
+    });
+    expect(Array.from(graph.modifiers[0].margins)).toEqual([0.1, 0.04, 0.04, 0, 0]);
+    expect(graph.modifiers[1]).toMatchObject({
+      weightSlot: graph.valueSlots.get('down'),
+      limbs: (1 << LIMB.LEFT_HAND) | (1 << LIMB.RIGHT_FOOT),
+    });
+    expect(Array.from(graph.modifiers[1].margins)).toEqual([0.2, 0.04, 0.04, 0.01, 0.01]);
+    expect(Array.from(graph.modifiers[1].stateMask!)).toEqual([0, 1, 1]);
+    expect(graph.modifiers[2].layer).toBe(1);
+    expect(Array.from(graph.modifiers[2].margins)).toEqual([0.05, 0.05, 0.05, 0.05, 0.05]);
+    expect(Array.from(graph.modifiers[2].stateMask!)).toEqual([1]);
+    // Another type's: none
+    expect(graph.modifiers[3]).toMatchObject({ limbs: 0, stateMask: null });
+    expect(graph.modifiers[3].margins).toHaveLength(0);
+    // The floor: the plane by default; casts reaching 0.5 over and 1 under each end by default
+    expect(graph.modifiers[0]).toMatchObject({ floor: FOOT_FLOOR.RAY, castUp: 0, castDown: 0 });
+    expect(graph.modifiers[4]).toMatchObject({
+      floor: FOOT_FLOOR.CASTS,
+      castUp: 0.5,
+      castDown: 1,
+      floorHalfLife: 0,
+    });
+    expect(graph.modifiers[5]).toMatchObject({ castUp: 0.3, castDown: 0.6 });
+    expect(
+      problemsOf({
+        facts: {},
+        layers,
+        modifiers: [
+          { type: 'LIMB_CLAMP', bones: [], states: [] },
+          { type: 'LIMB_CLAMP', bones: ['LEFT_TOES' as 'HEAD'], states: ['idle', 'roll'] },
+          { type: 'LIMB_CLAMP', margin: -1 },
+          { type: 'LIMB_CLAMP', margin: { hands: -0.1 }, layer: 'legs', states: ['walk'] },
+          { type: 'LIMB_CLAMP', floor: 'CASTS', castUp: 0, castDown: -1 },
+          { type: 'LIMB_CLAMP', floor: 'PLANE' as 'RAY' },
+        ],
+      })
+    ).toEqual([
+      '- modifiers[0].bones: an empty list clamps nothing',
+      '- modifiers[0].states: an empty list applies nowhere',
+      "- modifiers[1].bones[0]: 'LEFT_TOES' isn't HEAD, LEFT_HAND, RIGHT_HAND, LEFT_FOOT, RIGHT_FOOT",
+      "- modifiers[1].states[0]: no AnimState 'idle' in 'base'",
+      '- modifiers[2].margin: a margin is 0 or more',
+      "- modifiers[3].layer: no layer 'legs'",
+      '- modifiers[3].margin.hands: a margin is 0 or more',
+      '- modifiers[4].castUp: a distance is over 0',
+      '- modifiers[4].castDown: a distance is over 0',
+      "- modifiers[5].floor: unknown floor 'PLANE'",
+    ]);
+  });
+
+  // p402 Phase 4: the toolkit graph's mask was by the definition's index, shifted past its Phrase
+  test("a LIMB_CLAMP's states by the compiled AnimStates, a Phrase's every part", () => {
+    const graph = compileAnimGraph({
+      facts: { go: { type: 'BOOL' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [
+            { name: 'idle', motion: { slot: 'idle' } },
+            {
+              name: 'move',
+              motion: {
+                phrase: {
+                  start: [{ slot: 'start' }],
+                  loop: { slot: 'loop' },
+                  stop: [{ slot: 'stopL' }, { slot: 'stopR' }],
+                  stopWhen: '!go',
+                  then: 'idle',
+                },
+              },
+            },
+            { name: 'tumble', motion: { slot: 'tumble' } },
+          ],
+        },
+      ],
+      modifiers: [
+        { type: 'LIMB_CLAMP', states: ['tumble'] },
+        { type: 'LIMB_CLAMP', states: ['move'] },
+      ],
+    });
+    const names = graph.layers[0].states.map(({ name }) => name);
+    expect(names).toEqual(['idle', 'move', 'move', 'move', 'move', 'tumble']);
+    const masked = (m: number) => names.filter((_, k) => graph.modifiers[m].stateMask![k] === 1);
+    expect(masked(0)).toEqual(['tumble']);
+    expect(masked(1)).toEqual(['move', 'move', 'move', 'move']);
   });
 
   test('a Phrase: its parts, its choices and its rows, a row from it copied to every part', () => {

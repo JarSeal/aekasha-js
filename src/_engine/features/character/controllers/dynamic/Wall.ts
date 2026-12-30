@@ -184,7 +184,7 @@ const refreshWallHit = (c: DynamicCharacterContext, vel: THREE.Vector3) => {
         config.wallCastDistance,
         true, // Stop at penetration
         QueryFilterFlags.EXCLUDE_SENSORS,
-        undefined,
+        c.collisionGroups, // What the body touches
         undefined,
         c.body, // Not the character itself
         undefined,
@@ -205,7 +205,7 @@ const refreshWallHit = (c: DynamicCharacterContext, vel: THREE.Vector3) => {
       config.wallCastDistance,
       true, // Stop at penetration
       QueryFilterFlags.EXCLUDE_SENSORS,
-      undefined,
+      c.collisionGroups, // What the body touches
       undefined,
       c.body, // Not the character itself
       undefined,

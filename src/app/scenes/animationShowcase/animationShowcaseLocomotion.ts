@@ -41,8 +41,9 @@ const LIE_TURN_PER_STEP = Math.PI / 24;
 
 /** A character the script runs: its id, its place (the legs' origin, world x and z), whether it
  * runs its legs mirrored, its legs (default the locomotion row's, `LOCOMOTION_LEGS`; p389: the
- * landings row's its own) and whether it's held in its first leg (`?animationShowcaseLegs=hold`,
- * p386 Phase 4: the locomotion row's) */
+ * landings row's its own), whether it's held in its first leg (`?animationShowcaseLegs=hold`,
+ * p386 Phase 4: the locomotion row's) and the leg it starts at (default the first; its round then
+ * starts again from the first) */
 export type LocomotionRunner = {
   characterId: string;
   x: number;
@@ -50,6 +51,7 @@ export type LocomotionRunner = {
   isMirrored: boolean;
   legs?: LocomotionLeg[];
   isHeld?: boolean;
+  firstLeg?: number;
 };
 
 /** What a runner's system keeps: its legs and where it is in them */
@@ -268,7 +270,7 @@ export const startLocomotionScript = (world: ECSWorld, runners: LocomotionRunner
     legs: runner.isMirrored
       ? mirrorLegs(runner.legs ?? LOCOMOTION_LEGS)
       : runner.legs ?? LOCOMOTION_LEGS,
-    leg: 0,
+    leg: runner.firstLeg ?? 0,
     legStart: -1,
     roundStart: -1,
     hasStarted: false,

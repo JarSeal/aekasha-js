@@ -1,0 +1,24 @@
+{
+  "frames": [
+    { "step": 70, "down": ["w"] },
+    { "step": 93, "up": ["w"] },
+    { "step": 105, "down": ["d"] },
+    { "step": 124, "up": ["d"] },
+    { "step": 130, "down": ["w"] },
+    { "step": 260, "up": ["w"] },
+    { "step": 270, "down": ["d"] },
+    { "step": 307, "up": ["d"] },
+    { "step": 315, "down": ["w"] },
+    { "step": 375, "up": ["w"] },
+    { "step": 395, "down": ["d"] },
+    { "step": 433, "up": ["d"] },
+    { "step": 440, "down": ["Shift", "w"] },
+    { "step": 445, "up": ["Shift"] },
+    { "step": 470, "up": ["w"] },
+    { "step": 480, "down": ["d"] },
+    { "step": 518, "up": ["d"] },
+    { "step": 525, "down": ["Shift", "w"] },
+    { "step": 530, "up": ["Shift"] },
+    { "step": 575, "up": ["w"] }
+  ]
+}

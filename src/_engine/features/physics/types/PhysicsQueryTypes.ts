@@ -1,5 +1,5 @@
 import type { RayDebugOpts } from '../../../kernel/render/RayDebugTypes';
-import type { ColliderAPI } from './PhysicsColliderTypes';
+import type { ColliderAPI, InteractionGroupsAPI } from './PhysicsColliderTypes';
 import type { PhysVector } from './PhysicsCommonTypes';
 
 /** The physics queries a {@link PhysicsQueryObserver} sees. */
@@ -208,3 +208,28 @@ export enum QueryFilterFlags {
    */
   ONLY_FIXED = 6,
 }
+
+// p402 Phase 1
+/**
+ * How many numbers each ray of a ray batch takes in its input (`WorldAPI.castRayBatch`): its
+ * origin's x, y and z, its direction's x, y and z, and its max time of impact.
+ */
+export const RAY_BATCH_IN_STRIDE = 7;
+
+/**
+ * How many numbers each ray of a ray batch gives in its output (`WorldAPI.castRayBatch`): its time
+ * of impact (-1 for a miss), the hit's normal's x, y and z, and the hit collider's id (-1 for a
+ * miss). The hit point is the origin plus the direction times the time of impact.
+ */
+export const RAY_BATCH_OUT_STRIDE = 5;
+
+/** What every ray of a ray batch (`WorldAPI.castRayBatch`) is filtered by. */
+export type RayBatchFilter = {
+  /** Whether the shapes are solid (a ray starting inside one hits it at 0) or hollow (it hits
+   * their boundary), as `castRayAndGetNormal`'s `solid` (default false). */
+  solid?: boolean;
+  /** The flags filtering the colliders, eg. `QueryFilterFlags.EXCLUDE_SENSORS`. */
+  filterFlags?: QueryFilterFlags;
+  /** The groups the rays are cast as (`packInteractionGroups`; none filters nothing). */
+  filterGroups?: InteractionGroupsAPI;
+};

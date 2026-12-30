@@ -14,6 +14,7 @@ import {
   type FieldSpec,
   type GraphDataHost,
 } from './_dbg__GraphDataFields';
+import type { JsonPath } from './_dbg__AssetDraft';
 import type { KeysOfUnion } from './_dbg__GraphDataValueItems';
 import { createModifier, moveItem, MODIFIER_TYPES } from './_dbg__GraphEdit';
 
@@ -28,6 +29,10 @@ export const MODIFIER_LABELS = {
   blendTime: 'Blend time',
   maxDrop: 'Max drop',
   dropHalfLife: 'Drop half-life',
+  floor: 'Floor',
+  castUp: 'Cast up',
+  castDown: 'Cast down',
+  floorHalfLife: 'Floor half-life',
   yaw: 'Yaw',
   root: 'Root bone',
   mid: 'Middle bone',
@@ -43,7 +48,20 @@ export const MODIFIER_LABELS = {
   iterations: 'Iterations',
   tolerance: 'Tolerance',
   maxStep: 'Max step',
+  states: 'AnimStates',
+  bones: 'Bones',
+  margin: 'Margin',
 } satisfies Record<KeysOfUnion<AnimModifierDef>, string>;
+
+// p402 Phase 3
+/** A `LIMB_CLAMP`'s margin's own keys' labels */
+export const MARGIN_LABELS = { head: 'Head', hands: 'Hands', feet: 'Feet' } satisfies Record<
+  'head' | 'hands' | 'feet',
+  string
+>;
+
+/** A `LIMB_CLAMP`'s margins' defaults (the compile's), metres */
+const MARGIN_DEFAULTS = { head: 0.1, hands: 0.04, feet: 0 } as const;
 
 /** The direction's own keys' labels */
 export const DIRECTION_LABELS = { left: 'Left', forward: 'Forward' } satisfies Record<
@@ -55,11 +73,16 @@ const MODIFIER_HINTS: Record<AnimModifierType, string> = {
   STRIDE_WARP: 'The legs’ stride scaled where the speed match’s clamp leaves the rate',
   ORIENTATION_WARP: 'The hips turned toward the move, the chest keeping the facing',
   FOOT_LOCK: 'A planted foot held in the world through its clip’s contacts',
-  FOOT_IK: 'The feet on the floor the character’s ray sees, the pelvis lowered to reach it',
+  FOOT_IK:
+    'The feet on the floor the character’s ray or their own casts see, the pelvis lowered to reach it',
   AIM_YAW: 'The spine turned to the aim against the visual',
   TWO_BONE_IK: 'A limb of three bones bent so its end reaches a target',
   CHAIN_IK: 'A line of bones turned so its tip reaches a target, within the rig’s limits',
+  LIMB_CLAMP: 'The head, the hands and the feet kept over the floor in the AnimStates it names',
 };
+
+/** A `FOOT_IK` on the floor ray's plane: its casts' fields hidden */
+const isRayFloor = (obj: Record<string, unknown> | null) => obj?.floor !== 'CASTS';
 
 const getModifiers = (host: GraphDataHost) =>
   (host.getDoc()?.modifiers ?? []) as readonly AnimModifierDef[];
@@ -205,6 +228,46 @@ const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): FieldSpec[] 
           unit: 's',
           default: 0.08,
         },
+        {
+          key: 'floor',
+          label: MODIFIER_LABELS.floor,
+          hint: 'RAY: the plane the character’s floor ray sees; CASTS: each foot’s own rays',
+          kind: 'select',
+          default: 'RAY',
+          options: () => ['RAY', 'CASTS'].map((value) => ({ label: value, value })),
+        },
+        {
+          key: 'castUp',
+          label: MODIFIER_LABELS.castUp,
+          hint: 'How far over each point a foot’s ray starts: the highest step it finds',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 'm',
+          default: 0.5,
+          hidden: isRayFloor,
+        },
+        {
+          key: 'castDown',
+          label: MODIFIER_LABELS.castDown,
+          hint: 'How far under each point a foot’s ray reaches (left out: the leg’s length)',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 'm',
+          hidden: isRayFloor,
+        },
+        {
+          key: 'floorHalfLife',
+          label: MODIFIER_LABELS.floorHalfLife,
+          hint: 'How a foot’s floor eases to a new one (a step’s edge)',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 's',
+          default: 0.05,
+          hidden: isRayFloor,
+        },
       ];
     case 'AIM_YAW':
       return [
@@ -310,6 +373,51 @@ const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): FieldSpec[] 
           default: 0,
         },
       ];
+    case 'LIMB_CLAMP':
+      return [
+        {
+          key: 'states',
+          label: MODIFIER_LABELS.states,
+          hint: 'The AnimStates of its layer it applies in, by commas: it fades with their share of the blend (none: every one)',
+          kind: 'names',
+        },
+        {
+          key: 'bones',
+          label: MODIFIER_LABELS.bones,
+          hint: 'The ends it keeps over the floor, by commas: HEAD, LEFT_HAND, RIGHT_HAND, LEFT_FOOT, RIGHT_FOOT (none: all five)',
+          kind: 'names',
+        },
+        {
+          key: 'floor',
+          label: MODIFIER_LABELS.floor,
+          hint: 'RAY: the plane the character’s floor ray sees; CASTS: each end’s own ray (a foot takes a casting FOOT_IK’s floor either way)',
+          kind: 'select',
+          default: 'RAY',
+          options: () => ['RAY', 'CASTS'].map((value) => ({ label: value, value })),
+        },
+        {
+          key: 'castUp',
+          label: MODIFIER_LABELS.castUp,
+          hint: 'How far over each end its ray starts: the deepest an end may be through the floor',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 'm',
+          default: 0.5,
+          hidden: isRayFloor,
+        },
+        {
+          key: 'castDown',
+          label: MODIFIER_LABELS.castDown,
+          hint: 'How far under each end its ray reaches: an end higher over any floor isn’t clamped',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 'm',
+          default: 1,
+          hidden: isRayFloor,
+        },
+      ];
   }
 };
 
@@ -389,8 +497,66 @@ const getSelectedModifierItems = (host: GraphDataHost): DebuggerPaneItem[] => {
       ),
     });
   }
+  if (type === 'LIMB_CLAMP') {
+    items.push({
+      type: 'folder',
+      title: MODIFIER_LABELS.margin,
+      content: getSpecItems(host, getPath, getMarginSpecs(host, getPath, what), what),
+    });
+  }
   return items;
 };
+
+// p402 Phase 3
+/** A `LIMB_CLAMP`'s margin per end: a number for all, or `{ head, hands, feet }`, each shown
+ * either way; an end's edit writes the object (a number spread over the three first, one entry;
+ * a value at its default left out, none left the key out) */
+const getMarginSpecs = (
+  host: GraphDataHost,
+  getPath: () => JsonPath | null,
+  what: () => string
+): FieldSpec[] =>
+  (['head', 'hands', 'feet'] as const).map((key) => {
+    const readMargin = () => {
+      const path = getPath();
+      const modifier = path && (getModifiers(host)[path[1] as number] as { margin?: unknown });
+      return modifier?.margin as number | Partial<Record<typeof key, number>> | undefined;
+    };
+    return {
+      key: `__margin.${key}`,
+      label: MARGIN_LABELS[key],
+      hint: `The ${key === 'head' ? 'head’s, from the skull’s base' : key === 'hands' ? 'hands’, from the wrist' : 'feet’s, over their rest heights'}`,
+      kind: 'number',
+      min: 0,
+      step: 0.01,
+      unit: 'm',
+      default: MARGIN_DEFAULTS[key],
+      read: () => {
+        const margin = readMargin();
+        return typeof margin === 'number' ? margin : margin?.[key];
+      },
+      write: (value) => {
+        const path = getPath();
+        if (!path) return null;
+        const margin = readMargin();
+        const label = `${what()} ${key} margin`;
+        const next: Partial<Record<typeof key, number>> =
+          typeof margin === 'number'
+            ? { head: margin, hands: margin, feet: margin }
+            : { ...(margin ?? {}) };
+        next[key] = Number(value);
+        for (const end of ['head', 'hands', 'feet'] as const) {
+          if (next[end] === MARGIN_DEFAULTS[end]) delete next[end];
+        }
+        const isOwnKey = typeof margin === 'object' && Object.keys(next).length > 0;
+        if (isOwnKey) {
+          // The end's own key, a drag one entry
+          host.edit([...path, 'margin', key], next[key], label, `${path.join('.')}.margin.${key}`);
+        } else host.edit([...path, 'margin'], Object.keys(next).length ? next : undefined, label);
+        return null;
+      },
+    };
+  });
 
 /** The Pose modifiers folder's items: the list, its buttons, the selected one's fields */
 export const getGraphModifierItems = (host: GraphDataHost): DebuggerPaneItem[] => [

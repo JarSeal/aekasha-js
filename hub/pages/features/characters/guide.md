@@ -363,6 +363,31 @@ and what a scene's [JSON characters](#characters-in-json) are made with. A contr
 [`registerControllerKind`](api:registerControllerKind): its factory makes the body with
 [`createCharacter`](api:createCharacter) and sets the character's `controller`.
 
+### What the animation reads of a controller
+
+An [animation graph](hub:features/animation#a-character-on-a-graph) on a character reads its
+controller by these names, so a controller of your own that reports them drives the same graph,
+its feet included:
+
+- **`state`:** `position`, `velocity` and `relVelocity`, `charRotation`, `isGrounded`,
+  `isRunning`, `isCrouching`, `crouchBlend` and `isCrouchBlocked`, `groundNormal` (the ground's
+  normal under the body), `locomotionState` and the [motion facts](#motion-facts).
+- **`config.values`:** `height` and `radius` (the visual's mount), and under
+  [`DynamicCharacterConfig`](api:DynamicCharacterConfig)'s names `maxVelocity`,
+  `runningMultiplier`, `crouchingMultiplier` and `accumulateVeloPerInterval` (the speed asked and
+  the distance to a stop) and `tumblingGroundSpeedThreshold`. A key the config lacks reads 0.
+- **`probes.floorRay`** ([`CharacterCastRecord`](api:CharacterCastRecord)), the floor under the
+  body: `resolvedAtStep` (-1 until its first result), `isHit`, `point`, `distance` and
+  `maxDistance`. The floor is the plane through `point` along `state.groundNormal`: where a
+  `height: 'GROUND'` visual stands, the floor of a `FOOT_IK` or `LIMB_CLAMP` on `floor: 'RAY'`
+  (and of a casting one's foot whose rays miss), and the `groundGap` and the fall's Facts. Without
+  it, those see no floor.
+- **Its colliders' groups:** a `FOOT_IK` on `floor: 'CASTS'` leaves every character out of its
+  rays by the `CHARACTER` group, so put your body's colliders in
+  [`CHARACTER_COLLISION_GROUPS`](api:CHARACTER_COLLISION_GROUPS) as the dynamic controller does,
+  else the feet stand on their own capsule. Cast your floor ray with the same groups, so it sees
+  what the body touches ([Reserved groups](hub:features/physics#reserved-groups)).
+
 ## Its state
 
 The controller reports what the character is doing as a locomotion state: `IDLE`, `WALK`,
@@ -475,6 +500,11 @@ with the humanoid roles.
 - **In code:** spawn the model as a group, make it the character's visual, then
   [`setAnimationGraphAsync`](api:setAnimationGraphAsync) on the character's entity with its
   `character` (see [A character on a graph](hub:features/animation#a-character-on-a-graph)).
+- **Its feet on the ground:** the toolkit's graph casts rays under each foot, so the feet stand
+  on steps and rocks the capsule rides over. On stairs whose capsule walks a ramp, give the steps
+  under it to the feet alone (physics' [reserved groups](hub:features/physics#reserved-groups)); a
+  hand or a head in a tumble or a get-up is kept out of the floor too
+  ([Pose modifiers](hub:features/animation#pose-modifiers)).
 - **The player at full rate:** with an app-wide animation LOD, give the player's visual
   `'NONE'` ([`setAnimationLod`](api:setAnimationLod), or its asset's `animation.lod`), so the
   character the camera follows is never posed at a lower rate.
@@ -563,7 +593,9 @@ to try: open them with `?isDebug=true&startScene=<id>`.
   [`ActorBrain`](api:ActorBrain) and [`CharacterIntent`](api:CharacterIntent).
 - [`createCharacterOfKind`](api:createCharacterOfKind) and
   [`registerControllerKind`](api:registerControllerKind); [`ActorController`](api:ActorController).
-- [`createCharacter`](api:createCharacter): the base a controller builds on, for writing your own.
+- [`createCharacter`](api:createCharacter): the base a controller builds on, for writing your own;
+  [`CharacterProbes`](api:CharacterProbes) and [`CharacterCastRecord`](api:CharacterCastRecord),
+  its `probes` (the floor ray the animation reads).
 - Characters in JSON: [`registerCharacterVisualFactory`](api:registerCharacterVisualFactory),
   [`registerCharacterBodyPlan`](api:registerCharacterBodyPlan) and
   [`registerCharacterBrainParamsSchema`](api:registerCharacterBrainParamsSchema).

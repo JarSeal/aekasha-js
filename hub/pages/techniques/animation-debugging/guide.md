@@ -160,11 +160,23 @@ the Character state window's Gizmos, and read the section's Drift row:
 - **Over a slope or a step:** a dynamic character's capsule bounces over steps and hops down slopes.
   `height: "GROUND"` stands the visual on the floor its floor ray sees instead, and a `FOOT_IK` puts
   each foot on it.
+- **A foot in a step or beside a rock:** a `FOOT_IK` on the floor ray's plane stands both feet on
+  one plane under the body: on stairs a ramp's, on rubble a level one. `"floor": "CASTS"` gives
+  each foot the ground under it. Its Draw shows each foot's floor (a square) and what its rays hit
+  (a cross); a square on a ramp over the steps means the steps aren't in the feet's view: give them
+  `FEET_ONLY` and the ramp `BODY_ONLY`
+  ([reserved groups](hub:features/physics#reserved-groups)). A foot across a step's nosing floats
+  over the lower tread: a known limit
+  ([an open issue](hub:issues/foot-over-a-step-edge-floats)).
+- **A hand, the head or a foot through the floor** in a landing, a roll, a tumble or a get-up: the
+  clip was made on flat ground. A `LIMB_CLAMP` with those AnimStates in its `states` lifts them;
+  its row says which end it lifted and by how much.
 - **Lying or getting up:** a get-up stands the visual upright where the body will stand
   (`tilt: "UPRIGHT"`), a slide lies along the slope (`tilt: "GROUND"`).
 
-In the showcase: **`1`**, the locomotion row's turns in place, its hill of steps and slope, its slide
-and its get-ups, and **`l`**, six characters landing together from 1, 3 and 5.5 m.
+In the showcase: **`1`**, the locomotion row's turns in place, its hill of steps and slope (start
+there with `&animationShowcaseLegs=hill`), its slide and its get-ups, and **`l`**, six characters
+landing together from 1, 3 and 5.5 m.
 
 ### It stands frozen, or in its rest pose
 

@@ -90,6 +90,8 @@ export type {
   AnimGraphDef,
   AnimHeightMode,
   AnimLayerDef,
+  AnimLimbClampBone,
+  AnimLimbClampDef,
   AnimModifierDef,
   AnimModifierType,
   AnimMotionDef,

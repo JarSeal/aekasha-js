@@ -165,6 +165,9 @@ export const animationBenchSettings = {
   padMs: 0,
   /** TOOLKIT: the mesh level every character shows (0: the base, nothing forced) */
   meshLevel: 0,
+  /** CHARACTERS: the floor of the graph's `FOOT_IK` and `LIMB_CLAMP` (`CASTS` the toolkit graph's
+   * own; `RAY` a copy on the floor ray's plane, for the casts' cost: p402 Phase 5) */
+  feet: 'CASTS' as 'CASTS' | 'RAY',
 };
 
 /** Whether the path is on the toolkit graph (TOOLKIT, CHARACTERS, WORKER_SPIKE) */
@@ -246,6 +249,7 @@ const readUrlOverrides = () => {
   s.padMs = padMs > 0 ? padMs : 0;
   const meshLevel = Number(params.get('animBenchMeshLevel'));
   s.meshLevel = isToolkitPath() && Number.isInteger(meshLevel) && meshLevel > 0 ? meshLevel : 0;
+  s.feet = s.path === 'CHARACTERS' && params.get('animBenchFeet') === 'ray' ? 'RAY' : 'CASTS';
 };
 
 /** A LOD on an instance's root whose every screen size picks mesh level `level` (p388 Phase 5:

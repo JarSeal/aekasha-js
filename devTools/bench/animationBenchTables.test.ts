@@ -358,6 +358,21 @@ describe('cases and URLs', () => {
     }
   });
 
+  it("gives a characters case per feet's floor, the ray's in its URL (p402 Phase 5)", () => {
+    const args = parse(['--paths', 'toolkit,characters', '--counts', '50', '--feet', 'casts,ray']);
+    const cases = listAnimationBenchCases(args);
+    // The toolkit path has no bodies, so no casts: one case
+    expect(cases.map((c) => `${c.path} ${c.feet ?? 'casts'}`)).toEqual([
+      'toolkit casts',
+      'characters casts',
+      'characters ray',
+    ]);
+    const urls = cases.map((c) => new URL(buildAnimationBenchUrl('http://localhost:8092', c)));
+    expect(urls.map((u) => u.searchParams.get('animBenchFeet'))).toEqual([null, null, 'ray']);
+    expect(parse([]).feet).toEqual(['casts']);
+    expect(parseAnimationBenchArgs(['--feet', 'sphere'])).toHaveProperty('error');
+  });
+
   it('gives the worker spike a case per count and model, never with a LOD (p388 Phase 6)', () => {
     const args = parse([
       '--paths',

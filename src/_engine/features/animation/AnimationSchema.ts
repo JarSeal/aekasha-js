@@ -11,6 +11,7 @@ import {
   type AnimFootLockDef,
   type AnimGraphDef,
   type AnimLayerDef,
+  type AnimLimbClampDef,
   type AnimOrientationWarpDef,
   type AnimPhraseDef,
   type AnimPhraseStartDef,
@@ -604,6 +605,37 @@ const FOOT_IK_SHAPE = {
     .describe(
       "The seconds the pelvis' drop takes to go half the way to where the legs need it (default 0.08)."
     ),
+  /** The floor under the feet: the floor ray's plane, or each foot's casts. */
+  floor: z
+    .enum(['RAY', 'CASTS'])
+    .optional()
+    .describe(
+      "The floor under the feet: 'RAY' the plane the character's floor ray sees (the default), 'CASTS' each foot's own rays (heel, ball, toe tip), the highest hit its support."
+    ),
+  /** How far over each point a foot's ray starts. */
+  castUp: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "With floor 'CASTS': how far over each point (metres in the world) its ray starts, the highest step a foot finds (default 0.5)."
+    ),
+  /** How far under each point a foot's ray reaches. */
+  castDown: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "With floor 'CASTS': how far under each point (metres in the world) its ray reaches (default the leg's length)."
+    ),
+  /** The seconds a foot's floor takes to go half the way to a new one. */
+  floorHalfLife: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "With floor 'CASTS': the seconds a foot's floor takes to go half the way to a new one, a step's edge or a frame's miss (default 0.05)."
+    ),
 } satisfies Record<keyof AnimFootIkDef, z.ZodType>;
 
 const AIM_YAW_SHAPE = {
@@ -746,6 +778,73 @@ const CHAIN_IK_SHAPE = {
     ),
 } satisfies Record<keyof AnimChainIkDef, z.ZodType>;
 
+// p402 Phase 3
+/** A `LIMB_CLAMP`'s margin, metres */
+const limbMargin = (description: string) =>
+  z.number().nonnegative().optional().describe(description);
+
+const LIMB_CLAMP_SHAPE = {
+  type: z.literal('LIMB_CLAMP'),
+  /** How much of it applies. */
+  weight: modifierWeight,
+  /** The layer whose AnimStates `states` names. */
+  layer: name(
+    "The layer whose AnimStates states names and whose applied weight it's scaled by (default the base)."
+  ).optional(),
+  /** The AnimStates it applies in. */
+  states: z
+    .array(name("An AnimState of the modifier's layer."))
+    .optional()
+    .describe(
+      "The AnimStates of its layer it applies in: its weight × their share of the layer's blend, so it fades with them (default every AnimState)."
+    ),
+  /** The ends it keeps over the floor. */
+  bones: z
+    .array(z.enum(['HEAD', 'LEFT_HAND', 'RIGHT_HAND', 'LEFT_FOOT', 'RIGHT_FOOT']))
+    .optional()
+    .describe('The ends it keeps over the floor, by role (default all five).'),
+  /** The height kept between the floor and an end. */
+  margin: z
+    .union([
+      z.number().nonnegative(),
+      z.strictObject({
+        /** From the head bone's origin, the skull's base. */
+        head: limbMargin("The head's, from its bone's origin, the skull's base (default 0.1)."),
+        /** From the wrist. */
+        hands: limbMargin("The hands', from the wrist (default 0.04)."),
+        /** Over the feet's rest heights. */
+        feet: limbMargin("The feet's, over their rest heights (default 0)."),
+      }),
+    ])
+    .optional()
+    .describe(
+      'The height kept between the floor and an end, metres in the world: one for all, or { head, hands, feet } (default 0.1, 0.04, 0).'
+    ),
+  /** The floor under the ends: the floor ray's plane, or each end's own ray. */
+  floor: z
+    .enum(['RAY', 'CASTS'])
+    .optional()
+    .describe(
+      "The floor under the ends: 'RAY' the plane the character's floor ray sees (the default), 'CASTS' each end's own ray straight down."
+    ),
+  /** How far over each end its ray starts. */
+  castUp: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "With floor 'CASTS': how far over each end (metres in the world) its ray starts, the deepest an end may be through the floor and still find it (default 0.5)."
+    ),
+  /** How far under each end its ray reaches. */
+  castDown: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "With floor 'CASTS': how far under each end (metres in the world) its ray reaches; an end higher over any floor isn't clamped (default 1)."
+    ),
+} satisfies Record<keyof AnimLimbClampDef, z.ZodType>;
+
 /** An IK target a graph declares (`AnimTargetDef`) */
 const AnimTargetSchema = z
   .strictObject({
@@ -779,7 +878,7 @@ const AnimModifierSchema = z
     z
       .strictObject(FOOT_IK_SHAPE)
       .describe(
-        "FOOT_IK: the feet on the floor the character's floor ray sees, at their height over the visual's ground in the pose and never under their rest height, the pelvis lowered as a leg needs, each planted foot turned to the floor's normal (roles HIPS, each side's UPPER_LEG, LOWER_LEG, FOOT, and TOES when mapped)."
+        "FOOT_IK: the feet on the floor the character's floor ray sees (or with floor 'CASTS' each foot's own rays), at their height over the visual's ground in the pose and never under their rest height, the pelvis lowered as a leg needs, each planted foot turned to the floor's normal (roles HIPS, each side's UPPER_LEG, LOWER_LEG, FOOT, and TOES when mapped)."
       ),
     z
       .strictObject(AIM_YAW_SHAPE)
@@ -795,6 +894,11 @@ const AnimModifierSchema = z
       .strictObject(CHAIN_IK_SHAPE)
       .describe(
         "CHAIN_IK: a line of bones (from down to to: roles or bone names) turned by FABRIK or CCD so its tip reaches a target, each joint within the rig's limits."
+      ),
+    z
+      .strictObject(LIMB_CLAMP_SHAPE)
+      .describe(
+        "LIMB_CLAMP: the head, the hands and the feet kept a margin over the floor (the character's floor ray's, or with floor CASTS a ray of its own per end), a hand or foot lifted by a two-bone solve on its limb, the head by turning the neck, in the AnimStates it names (roles NECK, HEAD, each side's UPPER_ARM, LOWER_ARM, HAND, UPPER_LEG, LOWER_LEG, FOOT and TOES, each limb when mapped)."
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");
@@ -874,6 +978,13 @@ const GRAPH_SHAPE = {
         .optional()
         .describe(
           "How far the floor may be under the capsule's bottom, metres, for a GROUND AnimState to stand the visual on it (default 0.8: a hop, not a fall)."
+        ),
+      /** The floor a GROUND AnimState stands the visual on. */
+      ground: z
+        .enum(['RAY', 'FEET'])
+        .optional()
+        .describe(
+          "The floor a GROUND AnimState stands the visual on: RAY the plane the character's floor ray sees under it (the default), FEET the lower of its feet's floors from a FOOT_IK with floor CASTS (on stairs, the lower step), the ray's while neither foot has one."
         ),
     } satisfies Record<keyof AnimDriftDef, z.ZodType>)
     .optional()

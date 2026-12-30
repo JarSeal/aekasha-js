@@ -169,6 +169,18 @@ describe('the renames', () => {
       ['move', 'rest'],
     ]);
     expect(renameLayer(GRAPH, 0, 'body').modifiers![0].layer).toBe('body');
+    // A LIMB_CLAMP's states on that layer (p402 Phase 3), not another layer's
+    const clamped = {
+      ...GRAPH,
+      modifiers: [
+        { type: 'LIMB_CLAMP', states: ['idle', 'move'] },
+        { type: 'LIMB_CLAMP', layer: 'upper', states: ['idle'] },
+      ],
+    } as GraphDoc;
+    expect(renameState(clamped, 0, 'idle', 'rest').modifiers).toEqual([
+      { type: 'LIMB_CLAMP', states: ['rest', 'move'] },
+      { type: 'LIMB_CLAMP', layer: 'upper', states: ['idle'] },
+    ]);
     // The machine view's places follow both, in their order (p387 N13)
     const placed = {
       ...GRAPH,

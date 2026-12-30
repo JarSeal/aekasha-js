@@ -10,11 +10,12 @@ import type { PhysicsUpProtocol } from '../protocol/PhysicsUpProtocol';
 import type { RayColliderIntersectionAPI } from '../types/PhysicsQueryTypes';
 import type { WorldAPI } from '../types/PhysicsWorldTypes';
 import { getCollOrRigidId } from '../PhysicsUtils';
+import { RAY_BATCH_OUT_STRIDE } from '../types/PhysicsQueryTypes';
 
 /**
  * The worker's switch for the world's messages (200-399): the world's settings, `free`, the
  * position propagation and the queries (casts, ray intersections, contact and intersection
- * pairs), each answered on the worker's world with a reply of the request's type. A throw
+ * pairs, a ray batch), each answered on the worker's world with a reply of the request's type. A throw
  * reaches `PhysicsWorker.ts`' catch, which replies `ERROR` with the request's id.
  * @internal
  * @param data the message, already routed here by its type's range
@@ -143,6 +144,12 @@ export const physicsSwitchWorld = async (
         }
       }
       return sendMessage({ type: data.type, intersection: intersectionTransfer }, data);
+    }
+    case PhysicsProtocolType.WORLD_CAST_RAY_BATCH: {
+      // WORLD_CAST_RAY_BATCH (p402): the hits transferred back, a new array each request
+      const hits = new Float32Array(data.count * RAY_BATCH_OUT_STRIDE);
+      physicsWorldAPI.castRayBatchSync(data.rays, data.count, hits, data.filter);
+      return sendMessage({ type: data.type, hits }, data, false, [hits.buffer]);
     }
     case PhysicsProtocolType.WORLD_INTERSECTIONS_WITH_RAY: {
       // WORLD_INTERSECTIONS_WITH_RAY

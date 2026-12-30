@@ -124,7 +124,7 @@ const GRAPH = {
       states: [{ name: 'lean', motion: { slot: 'lean' } }],
     },
   ],
-  drift: { yawRate: 90, maxYaw: 135, heightHalfLife: 0.08, groundReach: 0.6 },
+  drift: { yawRate: 90, maxYaw: 135, heightHalfLife: 0.08, groundReach: 0.6, ground: 'FEET' },
   modifiers: [
     { type: 'STRIDE_WARP', clamp: [0.6, 1.4] },
     {
@@ -135,6 +135,7 @@ const GRAPH = {
     },
     { type: 'FOOT_LOCK', weight: 'lean', maxDistance: 0.25, blendTime: 0.2 },
     { type: 'FOOT_IK', weight: 'lean', maxDrop: 0.2, dropHalfLife: 0.1 },
+    { type: 'FOOT_IK', floor: 'CASTS', castUp: 0.4, castDown: 1.1, floorHalfLife: 0.06 },
     { type: 'AIM_YAW', weight: 'lean', layer: 'lean', yaw: 'speed - yawDrift', maxAngle: 75 },
     {
       type: 'TWO_BONE_IK',
@@ -168,6 +169,15 @@ const GRAPH = {
       maxStep: 20,
     },
     { type: 'CHAIN_IK', from: 'a', to: 'b', solver: 'FABRIK', target: 'reach', tip: [0, 0.1, 0] },
+    {
+      type: 'LIMB_CLAMP',
+      weight: 'lean',
+      layer: 'lean',
+      states: ['lean'],
+      bones: ['HEAD', 'LEFT_HAND', 'RIGHT_FOOT'],
+      margin: { head: 0.12, feet: 0.01 },
+    },
+    { type: 'LIMB_CLAMP', margin: 0.05, floor: 'CASTS', castUp: 0.4, castDown: 0.8 },
   ],
   targets: { grip: { type: 'TRANSFORM' }, elbow: { type: 'POINT' }, reach: { type: 'POINT' } },
 };
@@ -175,6 +185,17 @@ const GRAPH = {
 describe('AnimGraphAssetSchema', () => {
   it('takes every part of a graph', () => {
     expect(getIssues(AnimGraphAssetSchema, GRAPH)).toEqual([]);
+  });
+
+  // p402 Phase 3
+  it("refuses a LIMB_CLAMP's other ends and negative margins", () => {
+    const withClamp = (clamp: object) => ({
+      ...GRAPH,
+      modifiers: [{ type: 'LIMB_CLAMP', ...clamp }],
+    });
+    expect(getIssues(AnimGraphAssetSchema, withClamp({ bones: ['LEFT_TOES'] }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withClamp({ margin: -0.1 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withClamp({ margin: { arms: 0.1 } }))).toHaveLength(1);
   });
 
   it("takes the machine view's layout: [x, y] per AnimState by layer (p387 N13)", () => {

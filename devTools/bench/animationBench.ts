@@ -8,7 +8,7 @@
  *   npx tsx devTools/bench/animationBench.ts [--counts 10,50,100] [--paths static,mixer,eval,eval-direct,engine,graph]
  *     [--workloads full,blend,single] [--runs 3] [--warmup 120] [--frames 300] [--url <server>]
  *     [--headed] [--webgl] [--notifies] [--json <file>]
- *     [--models aekasha,ual,mpfb] [--worker main,worker] [--shadow] [--spread grid|crowd] [--profile]
+ *     [--models aekasha,ual,mpfb] [--worker main,worker] [--feet casts,ray] [--shadow] [--spread grid|crowd] [--profile]
  *     [--lod none,preset,custom [--lod-def <json>]] [--pad-ms <ms>] [--mesh-levels 0,1]
  *     [--build [--reuse-build]]
  *
@@ -42,6 +42,11 @@
  * `--reuse-build`), with `?isDebug=true` for the probe: the record (p388 D4). Its allocation
  * figures are unknown (the heap profile's sites are chunks, not modules): measure those on the
  * dev server.
+ *
+ * p402 Phase 5: `--feet casts,ray` runs the `characters` cases on the toolkit graph as it is (its
+ * `FOOT_IK` and `LIMB_CLAMP` on `floor: 'CASTS'`) and on a copy with both on `'RAY'`, a case each:
+ * the casts' cost a character, in the animation's time (`MAIN_THREAD` casts inside it; the worker
+ * targets send one batch a frame from it).
  *
  * p388 Phase 4: `--lod` runs the toolkit graph's cases with no animation LOD, the engine's
  * `ANIMATION_LOD_PRESET` or `--lod-def`'s (`custom`, an `AnimationLodDef` as JSON), a case each, the
@@ -379,6 +384,10 @@ const runCaseAsync = async (
         const wanted = c.worker === 'main' ? 'MAIN_THREAD' : 'WORKER_THREAD';
         if (c.worker && r.summary.physicsTarget !== wanted) {
           result.failure = `the page booted on ${r.summary.physicsTarget ?? '?'}, not ${wanted}`;
+        }
+        const feet = c.feet === 'ray' ? 'RAY' : 'CASTS';
+        if (c.path === 'characters' && r.summary.feet !== feet) {
+          result.failure = `the graph's feet were on ${r.summary.feet ?? '?'}, not ${feet}`;
         }
         if (!isToolkit && isPoseCheckOver(r.summary)) {
           result.failure = `the pose check is over its bar: ${formatPoseCheck([result]).join(' ')}`;

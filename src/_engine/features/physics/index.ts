@@ -24,11 +24,17 @@ export type {
 export type { EventQueue, TempContactForceEvent } from './types/PhysicsEventTypes';
 export type {
   PhysRay,
+  RayBatchFilter,
   RayColliderHitAPI,
   RayColliderIntersectionAPI,
   ShapeCastHitAPI,
 } from './types/PhysicsQueryTypes';
-export { FeatureType, QueryFilterFlags } from './types/PhysicsQueryTypes';
+export {
+  FeatureType,
+  QueryFilterFlags,
+  RAY_BATCH_IN_STRIDE,
+  RAY_BATCH_OUT_STRIDE,
+} from './types/PhysicsQueryTypes';
 export type {
   PhysicsBackgroundBehavior,
   PhysicsEngine,
@@ -77,7 +83,13 @@ export {
   deleteCollider,
   deleteColliders,
 } from './PhysicsColliders';
-export { packInteractionGroups } from './InteractionGroups';
+export {
+  BODY_ONLY_COLLISION_GROUPS,
+  CHARACTER_COLLISION_GROUPS,
+  FEET_ONLY_COLLISION_GROUPS,
+  packInteractionGroups,
+  RESERVED_INTERACTION_GROUPS,
+} from './InteractionGroups';
 export { createJoint, deleteJoint } from './PhysicsJoints';
 export { createMultibodyJoint, deleteMultibodyJoint } from './PhysicsMultibodyJoints';
 export { getCollider, getJoint, getMultibodyJoint, getRigidBody } from './PhysicsRegistry';

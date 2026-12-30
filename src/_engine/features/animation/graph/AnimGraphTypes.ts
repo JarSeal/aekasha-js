@@ -346,6 +346,11 @@ export type AnimDriftDef = {
   /** How far the floor may be under the capsule's bottom, metres, for a `'GROUND'` AnimState to
    * stand the visual on it (default 0.8: a hop, not a fall). */
   groundReach?: number;
+  /** The floor a `'GROUND'` AnimState stands the visual on: `'RAY'` the plane the character's
+   * floor ray sees under its root (the default), `'FEET'` the lower of its feet's floors, from a
+   * `FOOT_IK` with `floor: 'CASTS'` (on stairs, the lower step: the other leg bends to the upper),
+   * the ray's while neither foot has one. */
+  ground?: 'RAY' | 'FEET';
 };
 
 /**
@@ -638,8 +643,14 @@ export type AnimFootLockDef = {
  * two-bone solve, and each foot turned from the visual's up toward the floor's normal by its
  * planted share (its clips' `contacts`, as a `FOOT_LOCK` reads them) × the weight. Without a
  * character or a floor hit it does nothing. Run after a `FOOT_LOCK`, a held foot keeps its place on
- * the ground and takes the plane's height. A cast per foot isn't here. Bones by role: `HIPS`, each
- * side's `UPPER_LEG`, `LOWER_LEG` and `FOOT`, and each side's `TOES` when the rig has them.
+ * the ground and takes the plane's height. With `floor: 'CASTS'` each foot finds its own floor:
+ * rays straight down at its heel, ball and toe tip (the ankle alone without `TOES`), the highest
+ * hit its support, so a foot stands on its own step, kerb or rock and turns to its own normal; the
+ * plane under each foot eases over `floorHalfLife`, and a foot whose rays miss, or a character
+ * without a physics body, takes the floor ray's plane. The casts leave out the characters' colliders
+ * and `BODY_ONLY` ones (the physics entry's reserved groups: a ramp the body walks over stairs). On
+ * `WORKER_THREAD` a foot's support is a frame old. Bones by role: `HIPS`, each side's `UPPER_LEG`,
+ * `LOWER_LEG` and `FOOT`, and each side's `TOES` when the rig has them.
  */
 export type AnimFootIkDef = {
   type: 'FOOT_IK';
@@ -653,6 +664,18 @@ export type AnimFootIkDef = {
   /** The seconds the pelvis' drop takes to go half the way to where the legs need it (default
    * 0.08). */
   dropHalfLife?: number;
+  /** The floor under the feet: `'RAY'` the plane the character's floor ray sees (the default),
+   * `'CASTS'` each foot's own rays. */
+  floor?: 'RAY' | 'CASTS';
+  /** With `'CASTS'`: how far over each point (metres in the world) its ray starts: the highest
+   * step a foot finds over where the pose has it (default 0.5). */
+  castUp?: number;
+  /** With `'CASTS'`: how far under each point (metres in the world) its ray reaches (default the
+   * leg's length). */
+  castDown?: number;
+  /** With `'CASTS'`: the seconds a foot's floor takes to go half the way to a new one (a step's
+   * edge, a frame's miss; default 0.05). */
+  floorHalfLife?: number;
 };
 
 /**
@@ -786,11 +809,63 @@ export type AnimChainIkDef = {
   maxStep?: number;
 };
 
+// p402 Phase 3
+/** An end a `LIMB_CLAMP` keeps over the floor, by its role (see {@link AnimLimbClampDef}). */
+export type AnimLimbClampBone = 'HEAD' | 'LEFT_HAND' | 'RIGHT_HAND' | 'LEFT_FOOT' | 'RIGHT_FOOT';
+
+// p402 Phase 3
+/**
+ * A `LIMB_CLAMP` pose modifier: the head, the hands and the feet kept over the floor, for the
+ * landings, rolls, tumbles and get-ups whose clips, made on flat ground, put them through it. A
+ * hand or a foot under its margin is lifted straight up by a two-bone solve on its limb (the
+ * upper arm or leg turned, the elbow or knee bent, the end keeping its rotation; a twist bone
+ * between keeps its own), its x and z kept unless the limb can't reach, then pulled in toward its
+ * shoulder or hip at the height wanted. The head is lifted by turning the neck (the head's parent
+ * when the rig has no `NECK`) toward the up, at most 60°. A foot's height is its ankle's and its
+ * toes' over their heights in the rig's rest pose, as a `FOOT_IK` keeps them; a hand's is its
+ * wrist's, the head's its bone's origin (the skull's base). The floor is the plane the character's
+ * floor ray sees (without a character or a hit, nothing), or with `floor: 'CASTS'` each end's own
+ * ray straight down (a foot's at its heel, ball and toe tip, as a `FOOT_IK`'s; a miss: no floor
+ * within `castDown`, so no lift; the floor ray's plane until its first answer, or without a
+ * physics body). A foot takes a casting `FOOT_IK`'s floor instead while that has one. Its weight is the modifier's ×
+ * its layer's applied weight × the share of the layer's blend its `states` have, so it fades in
+ * and out with them. Bones by role, each limb only when the rig maps all of its bones: `NECK` and
+ * `HEAD`, each side's `UPPER_ARM`, `LOWER_ARM` and `HAND`, `UPPER_LEG`, `LOWER_LEG` and `FOOT`,
+ * and `TOES`; none is required.
+ */
+export type AnimLimbClampDef = {
+  type: 'LIMB_CLAMP';
+  /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
+   * expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose AnimStates `states` names and whose applied weight it's scaled by (default
+   * the base, always 1). */
+  layer?: string;
+  /** The AnimStates of its layer it applies in: its weight × their share of the layer's blend, so
+   * it fades in and out with them (default every AnimState). */
+  states?: readonly string[];
+  /** The ends it keeps over the floor (default all five). */
+  bones?: readonly AnimLimbClampBone[];
+  /** The height kept between the floor and an end, metres in the world: one for all, or `{ head,
+   * hands, feet }` (default head 0.1 from the skull's base, hands 0.04 from the wrist, feet 0 over
+   * their rest heights). */
+  margin?: number | { head?: number; hands?: number; feet?: number };
+  /** The floor under the ends: `'RAY'` the plane the character's floor ray sees (the default),
+   * `'CASTS'` each end's own ray. */
+  floor?: 'RAY' | 'CASTS';
+  /** With `'CASTS'`: how far over each end (metres in the world) its ray starts: the deepest an
+   * end may be through the floor and still find it (default 0.5). */
+  castUp?: number;
+  /** With `'CASTS'`: how far under each end (metres in the world) its ray reaches: an end higher
+   * over any floor isn't clamped (default 1). */
+  castDown?: number;
+};
+
 /**
  * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
- * bones are written. The first five name their bones by role (the rig's `*.rig.json`): a rig
- * without one the modifier needs refuses the graph. The IK modifiers name theirs by role or bone
- * name.
+ * bones are written. The first five and `LIMB_CLAMP` name their bones by role (the rig's
+ * `*.rig.json`): a rig without one the modifier needs refuses the graph. The IK modifiers name
+ * theirs by role or bone name.
  */
 export type AnimModifierDef =
   | AnimStrideWarpDef
@@ -799,7 +874,8 @@ export type AnimModifierDef =
   | AnimFootIkDef
   | AnimAimYawDef
   | AnimTwoBoneIkDef
-  | AnimChainIkDef;
+  | AnimChainIkDef
+  | AnimLimbClampDef;
 
 /** A pose modifier's type (see {@link AnimModifierDef}). */
 export type AnimModifierType = AnimModifierDef['type'];

@@ -315,14 +315,15 @@ speed isn't the body's. Three settings put it right.
   "modifiers": [
     { "type": "STRIDE_WARP" },
     { "type": "FOOT_LOCK", "weight": "isGrounded" },
-    { "type": "FOOT_IK", "weight": "isGrounded" }
+    { "type": "FOOT_IK", "weight": "isGrounded", "floor": "CASTS" }
   ]
   ```
 
   `STRIDE_WARP` lengthens or shortens the stride by what the speed match's clamp left over.
   `FOOT_LOCK` holds a foot that's down where it landed while the body moves on. `FOOT_IK` stands
-  the feet on the floor's plane, on a slope too. Their weight, the Fact `isGrounded`, turns them off
-  in the air.
+  the feet on the floor, on a slope too: with `"floor": "CASTS"` each foot on the ground under it,
+  from rays of its own (a step, a rock), else both on the plane the floor ray sees under the body.
+  Their weight, the Fact `isGrounded`, turns them off in the air.
 
 - **Contacts** tell `FOOT_LOCK` when each foot is down: from its plant to its lift, in seconds, in
   the clip set beside the markers.
@@ -498,18 +499,18 @@ the JSON files ([Edits, drafts and saving](hub:features/animation#edits-drafts-a
 `humanoidLocomotion` is this guide's graph and much more. Its base layer has 35 AnimStates and 172
 rows, and seven layers go over it. What each part adds:
 
-| Part               | What it adds                                                                                                                                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `move`'s starts    | Ten: a walk and a jog start each forward, 90° and 180° to each side, chosen by `wrapAngle(intentAngle - yawDrift)`, the turning ones with `yaw: "CLIP"` and only for a body that turns to its move (`turnsToMove`). |
-| `move`'s loop      | Step 7's 2D blend space with the diagonals: the walk ring, the jog ring and the sprint, 17 clips.                                                                                                                   |
-| Pivots             | A jog reversed above 2.5 m/s plays a pivot, distance matched to the turning point (`PIVOT`).                                                                                                                        |
-| Turns in place     | 180° turns past 135° of drift beside the 90° ones.                                                                                                                                                                  |
-| The crouch         | The crouch's enter and exit by phase match on `crouchBlend`, so the mesh goes down as fast as the capsule; a crouched idle with its turns, a crouched move.                                                         |
-| The air            | A running take-off, `landReach` meeting the floor before the landing (`timeToGround`), a tumble's brace, hard landings and a roll past 6.5 m/s.                                                                     |
-| The ground         | Slides on the slope (`tilt: "GROUND"`, `yaw: "TRAVEL"`), tumbles, and get-ups chosen by the side the body lies on.                                                                                                  |
-| `impact`           | An additive layer dipping the body by a landing's speed.                                                                                                                                                            |
-| The upper body     | Six layers more: the stances (a pistol, a rifle, carries), the aim, gestures, the breath and the hits.                                                                                                              |
-| The pose modifiers | Step 7's four, the aim's `AIM_YAW`, and weights that turn the feet's off in a slide, a tumble or a get-up.                                                                                                          |
+| Part               | What it adds                                                                                                                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `move`'s starts    | Ten: a walk and a jog start each forward, 90° and 180° to each side, chosen by `wrapAngle(intentAngle - yawDrift)`, the turning ones with `yaw: "CLIP"` and only for a body that turns to its move (`turnsToMove`).            |
+| `move`'s loop      | Step 7's 2D blend space with the diagonals: the walk ring, the jog ring and the sprint, 17 clips.                                                                                                                              |
+| Pivots             | A jog reversed above 2.5 m/s plays a pivot, distance matched to the turning point (`PIVOT`).                                                                                                                                   |
+| Turns in place     | 180° turns past 135° of drift beside the 90° ones.                                                                                                                                                                             |
+| The crouch         | The crouch's enter and exit by phase match on `crouchBlend`, so the mesh goes down as fast as the capsule; a crouched idle with its turns, a crouched move.                                                                    |
+| The air            | A running take-off, `landReach` meeting the floor before the landing (`timeToGround`), a tumble's brace, hard landings and a roll past 6.5 m/s.                                                                                |
+| The ground         | Slides on the slope (`tilt: "GROUND"`, `yaw: "TRAVEL"`), tumbles, and get-ups chosen by the side the body lies on.                                                                                                             |
+| `impact`           | An additive layer dipping the body by a landing's speed.                                                                                                                                                                       |
+| The upper body     | Six layers more: the stances (a pistol, a rifle, carries), the aim, gestures, the breath and the hits.                                                                                                                         |
+| The pose modifiers | Step 7's four, the aim's `AIM_YAW`, weights that turn the feet's off in a slide, a tumble or a get-up, and a `LIMB_CLAMP` keeping the hands, the head and the feet out of the floor in the tumbles, hard landings and get-ups. |
 
 [What it plays](hub:features/animation#what-it-plays) has each of them, and
 [The upper body](hub:features/animation#the-upper-body) its layers.

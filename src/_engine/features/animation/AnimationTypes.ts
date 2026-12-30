@@ -455,6 +455,10 @@ export type PlaybackContacts = {
   readonly bones: Int16Array;
   readonly starts: Float64Array;
   readonly ends: Float64Array;
+  /** Where each contact's foot comes down, in the rig's space with the root in place at the
+   * contact's start (`FootPrediction.ts`' `LAND_FLOATS` a contact: the foot, then its toes, NaN
+   * for none), sampled on a `FOOT_IK`'s first prediction from this playback; null before. */
+  lands: Float64Array | null;
 };
 
 /**

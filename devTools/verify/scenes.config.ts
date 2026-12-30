@@ -218,7 +218,8 @@ export type SceneVerifyConfig = {
   /** Key events played right before given steps (`devTools/verify/inputs/<name>.json`, the test
    * bridge's `TestBridgeInputScript`), so the characters' path hash covers a recorded run (p610
    * D6). The path hash is compared in every scene with characters, on `MAIN_THREAD` only (the worker
-   * targets' characters aren't deterministic, p428); `unstableHash` applies to it */
+   * targets' characters aren't deterministic, p428); `unstableHash` applies to it. A variant's own
+   * takes its place */
   inputScript?: string;
   /** Not loaded at all, or not in these configurations / browsers */
   skip?: { reason: string; configs?: VerifyConfigName[]; browsers?: VerifyBrowser[] };
@@ -273,6 +274,12 @@ export type SceneVariant = {
   /** The event channels this run counts, in place of the scene's `events` (a channel only some
    * runs tell) */
   events?: SceneEventsSetting;
+  /** Its input script (`devTools/verify/inputs/<name>.json`), in place of the scene's
+   * `inputScript`: a run that drives the characters another way (p402 Phase 4: the gym's stairs) */
+  inputScript?: string;
+  /** No `debugger` configuration for this run, though the scene has `debugger` settings: one of
+   * its runs checks the debugger (p402 Phase 4: the gym's `course`) */
+  debugger?: false;
 };
 
 /** A scene's snapshot setting (`SceneVerifyConfig.snapshot`): no comparison, or a looser tolerance
@@ -856,6 +863,14 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         probeSteps: 540,
         events: SHOWCASE_ACTION_EVENTS,
       },
+      // p402 Phase 4: the locomotion row from its legs' way to the hill, the copies walking down
+      // its steps at the probe, each foot on its tread (FOOT_IK's casts)
+      {
+        id: 'locomotionHill',
+        params: { animationShowcaseView: 'locomotion', animationShowcaseLegs: 'hill' },
+        reason: 'The locomotion row walking over the hill, the feet on its steps',
+        probeSteps: 530,
+      },
     ],
     debugger: { tabs: ['animationControls'] },
   },
@@ -925,6 +940,23 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
     // 10 s of the input script: the two players walk, turn, run, crouch and jump, the dummy loops
     probeSteps: 600,
     inputScript: 'thirdPersonGymScene',
+    // p402 Phase 4: the course (the scene's input script, the debugger's run) and the built stairs
+    // (the player on the toolkit graph walked up them at their right side, turned on the landing,
+    // walked down to the lowest steps (a Suzanne rests at their foot), run up, turned, and walked
+    // down again: the probe at 9.5 s mid-flight, each foot on its own step through the feet-only
+    // colliders under the ramp the body walks)
+    variants: [
+      { id: 'course', params: {}, reason: "The gym's course: walks, turns, runs, crouches, jumps" },
+      {
+        id: 'stairs',
+        params: {},
+        reason:
+          "The player up and down the built stairs, the feet on the steps under the body's ramp",
+        inputScript: 'thirdPersonGymStairs',
+        probeSteps: 570,
+        debugger: false,
+      },
+    ],
     // Every engine tab with a scene's content, and the windows testDebugScene has no entity for
     debugger: {
       tabs: 'ALL',

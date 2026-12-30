@@ -54,6 +54,7 @@ import {
 import { spawnCrowdRowAsync } from './animationShowcaseCrowd';
 import { getLandingRunners, showLandingsRow } from './animationShowcaseLandings';
 import { startLocomotionScript, type LocomotionRunner } from './animationShowcaseLocomotion';
+import { LOCOMOTION_HILL_LEG } from './animationShowcaseLocomotionLegs';
 import { startShowcaseRunner } from './animationShowcaseRunner';
 import { spawnUpperBodyRowAsync } from './animationShowcaseUpperBody';
 import {
@@ -88,7 +89,7 @@ import {
 // round it, its aim Facts from `getAimAngles`; p386 Phase 4: each stance turn's actions requested
 // on the frame clock, the carries got and left by their pick-ups and put-downs, a thrown ball,
 // `animationShowcaseActions.ts`, `animationShowcaseItems.ts`; `?animationShowcaseLegs=hold` keeps
-// the bodies standing, `?animationShowcaseClock=<s>` starts the stances' clock there; p386 Phase 5:
+// the bodies standing (`=hill`: their legs from the way to the hill, p402), `?animationShowcaseClock=<s>` starts the stances' clock there; p386 Phase 5:
 // hits from every side on the same clock, each marked by a dart, and a breath that follows the
 // sprints, `animationShowcaseHits.ts`, `?animationShowcaseExertion=<0-1>` holds it). On the front
 // stage, in front of the locomotion row's ground and behind every camera of the stage's rows
@@ -114,7 +115,8 @@ const VIEW_PARAM = 'animationShowcaseView';
 const ARMED_PARAM = 'animationShowcaseArmed';
 /** `?animationShowcaseStance=<name>`: the locomotion row held in one stance (`PISTOL`, …) */
 const STANCE_PARAM = 'animationShowcaseStance';
-/** `?animationShowcaseLegs=hold`: the locomotion row's bodies held standing (every action plays) */
+/** `?animationShowcaseLegs=hold`: the locomotion row's bodies held standing (every action plays);
+ * `=hill`: their legs from the way to the hill (the walk and the run over it), the feet's casts */
 const LEGS_PARAM = 'animationShowcaseLegs';
 /** `?animationShowcaseClock=<seconds>`: where the locomotion row's stance and action clock starts */
 const CLOCK_PARAM = 'animationShowcaseClock';
@@ -162,8 +164,9 @@ type Visit = {
   isArmedFirst: boolean;
   /** The locomotion row's stance held for the visit, null: by the clock */
   heldStance: LocomotionStance | null;
-  /** Whether the locomotion row's bodies stand, its legs' script held in its first wait */
-  isLegsHeld: boolean;
+  /** Whether the locomotion row's bodies stand, its legs' script held in its first wait (`HOLD`),
+   * or start at the hill's legs (`HILL`); null: the script from its start */
+  legs: 'HOLD' | 'HILL' | null;
   /** Where the locomotion row's stance and action clock starts, s */
   clockStart: number;
   /** The locomotion row's exertion held for the visit, null: by its sprints */
@@ -612,12 +615,24 @@ const createCameraMover = () => {
   };
 };
 
+/** `?animationShowcaseLegs=`'s value: `hold`, `hill`, else null */
+const parseLegs = (value: string | null): Visit['legs'] =>
+  value === 'hold' ? 'HOLD' : value === 'hill' ? 'HILL' : null;
+
 /** The locomotion row's copies as the locomotion script's runners: the copy on the left runs it
- * mirrored, so the two stars spread outward; held standing with `?animationShowcaseLegs=hold` */
-const getLocomotionRunners = (row: ShowcaseRow, isHeld: boolean): LocomotionRunner[] =>
+ * mirrored, so the two stars spread outward; held standing with `?animationShowcaseLegs=hold`,
+ * from the hill's legs with `=hill` */
+const getLocomotionRunners = (row: ShowcaseRow, legs: Visit['legs']): LocomotionRunner[] =>
   row.copies.map(({ character }, i) => {
     const x = getCopyX(row, i);
-    return { characterId: character!, x, z: row.z, isMirrored: x < 0, isHeld };
+    return {
+      characterId: character!,
+      x,
+      z: row.z,
+      isMirrored: x < 0,
+      isHeld: legs === 'HOLD',
+      firstLeg: legs === 'HILL' ? LOCOMOTION_HILL_LEG : 0,
+    };
   });
 
 /** The keys' actions (`animationShowcaseKeys.inputMap.json`): the overview, then the rows
@@ -652,7 +667,7 @@ export const scene = async () => {
     script: null,
     isArmedFirst: new URLSearchParams(window.location.search).get(ARMED_PARAM) === 'true',
     heldStance: parseHeldStance(new URLSearchParams(window.location.search).get(STANCE_PARAM)),
-    isLegsHeld: new URLSearchParams(window.location.search).get(LEGS_PARAM) === 'hold',
+    legs: parseLegs(new URLSearchParams(window.location.search).get(LEGS_PARAM)),
     clockStart: Math.max(
       0,
       Number(new URLSearchParams(window.location.search).get(CLOCK_PARAM)) || 0
@@ -712,7 +727,7 @@ export const scene = async () => {
   // script, from their first step
   const runners: LocomotionRunner[] = [];
   for (const row of SHOWCASE_ROWS) {
-    if (row.id === 'locomotion') runners.push(...getLocomotionRunners(row, visit.isLegsHeld));
+    if (row.id === 'locomotion') runners.push(...getLocomotionRunners(row, visit.legs));
     else if (row.id === 'landings') runners.push(...getLandingRunners(row));
   }
   visit.script = startLocomotionScript(world, runners);

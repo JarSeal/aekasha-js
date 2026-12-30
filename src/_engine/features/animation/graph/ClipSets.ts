@@ -339,7 +339,7 @@ const resolveContacts = (
     starts[c] = start;
     ends[c] = end;
   });
-  return { bones, starts, ends };
+  return { bones, starts, ends, lands: null };
 };
 
 /**

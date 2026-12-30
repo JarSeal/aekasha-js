@@ -46,7 +46,7 @@ import type { GraphDataTabState } from './_dbg__AnimationEditorStore';
 import { type AssetDrafts, createAssetDrafts } from './_dbg__AssetDraft';
 import { GRAPH_PATH_ATTR } from './_dbg__GraphDataFields';
 import { LAYER_LABELS } from './_dbg__GraphDataLayerItems';
-import { DIRECTION_LABELS, MODIFIER_LABELS } from './_dbg__GraphDataModifierItems';
+import { DIRECTION_LABELS, MARGIN_LABELS, MODIFIER_LABELS } from './_dbg__GraphDataModifierItems';
 import {
   BLEND_LABELS,
   CLIP_MOTION_LABELS,
@@ -101,6 +101,7 @@ const GRAPH = {
       matchRotation: true,
     },
     { type: 'CHAIN_IK', from: 'arm1', to: 'wrist', solver: 'CCD', target: 'reach', tip: 'grip' },
+    { type: 'LIMB_CLAMP', states: ['walk'], bones: ['HEAD'], margin: 0.05 },
   ],
   targets: { grip: { type: 'TRANSFORM' }, reach: { type: 'POINT' } },
   layers: [
@@ -288,6 +289,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     { states: 'halt', modifiers: '4', syncGroups: 'feet', masks: 'upper' },
     { states: 'crouch', modifiers: '5', targets: 'grip' },
     { layers: 'hit', states: 'none', modifiers: '6' },
+    { modifiers: '7' },
   ];
   for (const selected of selections) {
     tab.selected = { ...selected };
@@ -308,6 +310,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     PHRASE_PART_LABELS,
     MATCH_LABELS,
     MODIFIER_LABELS,
+    MARGIN_LABELS,
     DIRECTION_LABELS,
     TARGET_LABELS,
   ].flatMap((labelsOf) => Object.values(labelsOf));
@@ -420,6 +423,27 @@ test('a modifier of another type keeps its weight and layer, the rest its defaul
   change(find(fields(), 'Type'), 'AIM_YAW');
   expect(doc().modifiers?.[1]).toEqual({ type: 'AIM_YAW', layer: 'hit', yaw: 'aimYaw' });
   expect(m.recorded).toHaveLength(3);
+});
+
+// p402 Phase 3
+test("a LIMB_CLAMP's margin: one number spread over the ends at an end's edit, a default left out", () => {
+  tab.selected = { modifiers: '7' };
+  const margin = () => find(find(build(), 'Selected modifier').content!, 'Margin').content!;
+  const clamp = () => doc().modifiers?.[7];
+  // Each end shows the one number
+  expect((findShown(margin(), 'Hands') as { get: () => unknown }).get()).toBe(0.05);
+  change(find(margin(), 'Head'), 0.2);
+  expect(clamp()).toMatchObject({ margin: { head: 0.2, hands: 0.05, feet: 0.05 } });
+  delete m.recorded[0].coalesceKey;
+  // The defaults (0.04, 0) leave their keys out
+  change(find(margin(), 'Hands'), 0.04);
+  change(find(margin(), 'Feet'), 0);
+  expect(clamp()).toMatchObject({ margin: { head: 0.2 } });
+  change(find(margin(), 'Head'), 0.1);
+  expect(clamp()).not.toHaveProperty('margin');
+  // The lists by commas
+  change(find(find(build(), 'Selected modifier').content!, 'Bones'), 'HEAD, LEFT_HAND');
+  expect(clamp()).toMatchObject({ bones: ['HEAD', 'LEFT_HAND'] });
 });
 
 test('problems by path, each a link to its field', () => {

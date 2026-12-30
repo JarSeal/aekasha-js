@@ -23,6 +23,7 @@ import { existsOrThrow } from '../../../../utils/Assert';
 import { getECSWorld } from '../../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../../kernel/ecs/ECSCoreComponents';
 import type { RigidBodyParams } from '../../../physics/types/PhysicsBodyTypes';
+import { CHARACTER_COLLISION_GROUPS } from '../../../physics/InteractionGroups';
 import type { ColliderParams } from '../../../physics/types/PhysicsColliderTypes';
 import type { PhysVector } from '../../../physics/types/PhysicsCommonTypes';
 import type { EntityWorldBounds } from '../../../physics/types/PhysicsWorldBoundsTypes';
@@ -213,6 +214,7 @@ const createContext = (
   crouchCollider: null,
   wallSensorCollider: null!,
   mainCapsule: null,
+  collisionGroups: CHARACTER_COLLISION_GROUPS,
   restTranslations: { main: { x: 0, y: 0, z: 0 }, wallSensor: { x: 0, y: 0, z: 0 } },
   grip: {
     main: { friction: DEFAULT_FRICTION, rule: DEFAULT_FRICTION_COMBINE_RULE },
@@ -252,8 +254,9 @@ const readRestTranslation = (rest: PhysVector, params: ColliderParams) => {
 /** The body plan's colliders (all sharing one rigid body), with the controller's parts added by
  * role: the capsules' friction is kept as the context's grip (switched by `updateFriction`), the
  * crouch pose's colliders their standing translations, a `CROUCH` collider (a plan without a
- * crouch pose) starts disabled, and the sensors get their collision handlers. Throws on a missing
- * role. */
+ * crouch pose) starts disabled, and the sensors get their collision handlers. Each collider is in
+ * the character's groups (`CHARACTER_COLLISION_GROUPS`) unless the plan gives its own. Throws on a
+ * missing role. */
 const getBodyColliders = (c: DynamicCharacterContext, body: CharacterBodyPlan) => {
   // Capsule radii must be explicit: the Physics API doesn't derive them from the mesh
   const bodyColliders = body.getColliders(c.dims, c.config);
@@ -271,9 +274,15 @@ const getBodyColliders = (c: DynamicCharacterContext, body: CharacterBodyPlan) =
     }
     indexes[role] = index;
   }
-  const params: ColliderParams[] = bodyColliders.map(({ role, params }) => {
+  const colliderParams: ColliderParams[] = bodyColliders.map(({ role, params: planParams }) => {
+    // The character's groups unless the plan gives its own; the probes cast with MAIN's
+    const params: ColliderParams = {
+      ...planParams,
+      collisionGroups: planParams.collisionGroups ?? CHARACTER_COLLISION_GROUPS,
+    };
     switch (role) {
       case 'MAIN':
+        c.collisionGroups = params.collisionGroups ?? CHARACTER_COLLISION_GROUPS;
         readGrip(c.grip.main, params);
         readRestTranslation(c.restTranslations.main, params);
         if (params.type === 'CAPSULE') {
@@ -295,7 +304,11 @@ const getBodyColliders = (c: DynamicCharacterContext, body: CharacterBodyPlan) =
         return params;
     }
   });
-  return { params, indexes, roles: bodyColliders.map((collider) => collider.role) };
+  return {
+    params: colliderParams,
+    indexes,
+    roles: bodyColliders.map((collider) => collider.role),
+  };
 };
 
 /** Fills in the context's body and colliders from the character's entity. */

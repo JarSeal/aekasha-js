@@ -113,6 +113,11 @@ export type WorldCastShapeResponse = PhysicsResponse<PhysicsProtocolType.WORLD_C
 export type WorldCastRayAndGetNormalResponse =
   PhysicsResponse<PhysicsProtocolType.WORLD_CAST_RAY_AND_GET_NORMAL>;
 /**
+ * The worker's reply to `WORLD_CAST_RAY_BATCH`.
+ * @internal
+ */
+export type WorldCastRayBatchResponse = PhysicsResponse<PhysicsProtocolType.WORLD_CAST_RAY_BATCH>;
+/**
  * The worker's reply to `WORLD_INTERSECTIONS_WITH_RAY`.
  * @internal
  */

@@ -769,6 +769,8 @@ export const evaluateAnimation = (world: ECSWorld, { entityIds, data }: Animatio
   // A graph's actions (p386 U19): after the notifies, so an action's last notify comes before its
   // end
   graphRuntime?.emitActionEvents();
+  // The feet's casts the frame queued, in one batch (p402)
+  graphRuntime?.endFrame();
 };
 
 /**

@@ -191,6 +191,24 @@ describe('getSceneTargets', () => {
     expect(withScene.map((t) => t.pageShot)).toEqual([scene, own]);
   });
 
+  // p402 Phase 4
+  it("gives a run its variant's input script, else the scene's, and a variant's debugger: false", () => {
+    expect(getSceneTargets('gym', { inputScript: 'gym' })).toEqual([
+      { id: 'gym', sceneId: 'gym', params: {}, inputScript: 'gym' },
+    ]);
+    const targets = getSceneTargets('gym', {
+      inputScript: 'gym',
+      variants: [
+        { id: 'course', params: {}, reason: 'course' },
+        { id: 'stairs', params: {}, reason: 'stairs', inputScript: 'gymStairs', debugger: false },
+      ],
+    });
+    expect(targets.map((t) => [t.inputScript, t.skipDebugger])).toEqual([
+      ['gym', undefined],
+      ['gymStairs', true],
+    ]);
+  });
+
   it("gives a run its variant's probe steps and event channels, else the scene's", () => {
     const scene = { channels: ['animation.notify'], reason: 'the scene' };
     const own = { channels: ['animation.notify', 'animation.action'], reason: 'its own' };
@@ -271,6 +289,13 @@ describe('getSceneConfigs', () => {
       'prodTest',
     ]);
     expect(getSceneConfigs(all, { debugger: { tabs: 'ALL' } })).toEqual(all);
+    // p402 Phase 4: a variant leaving it to the scene's other run
+    expect(getSceneConfigs(all, { debugger: { tabs: 'ALL' } }, { skipDebugger: true })).toEqual([
+      'workerSab',
+      'workerMsg',
+      'mainThread',
+      'prodTest',
+    ]);
   });
 });
 

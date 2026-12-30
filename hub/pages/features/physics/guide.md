@@ -245,6 +245,45 @@ low 16 (`196607` is group 1, interacting with all 16). In code, `ColliderParams`
 `physicsJson`'s blue box is in group 3 and interacts only with group 0. So it falls through the
 plank (group 1) and lands on the ground (every group).
 
+### Reserved groups
+
+The engine takes three groups for itself from the top of the 16, so an app's own start at 0:
+[`RESERVED_INTERACTION_GROUPS`](api:RESERVED_INTERACTION_GROUPS)' `CHARACTER` (15), `FEET_ONLY`
+(14) and `BODY_ONLY` (13). Each has its colliders' packed groups, for a collider's
+`collisionGroups`:
+
+- [`CHARACTER_COLLISION_GROUPS`](api:CHARACTER_COLLISION_GROUPS): a
+  [character's](hub:features/characters) colliders, in `CHARACTER` alone and interacting with
+  every group but `FEET_ONLY`. Its floor ray, wall cast and stand-up check cast with the same
+  groups, so they see what its body touches.
+- [`FEET_ONLY_COLLISION_GROUPS`](api:FEET_ONLY_COLLISION_GROUPS): what a character's feet stand on
+  and its body doesn't touch. Other bodies meet it.
+- [`BODY_ONLY_COLLISION_GROUPS`](api:BODY_ONLY_COLLISION_GROUPS): what a character's body walks on
+  and its [feet's casts](hub:features/animation#pose-modifiers) don't see. Other bodies meet it
+  too.
+
+They're for stairs. A character's capsule climbs a ramp smoothly, but its feet should stand on the
+steps. Put the ramp in `BODY_ONLY` and the steps under it in `FEET_ONLY`; a landing both should
+stand on keeps the default groups. The gym (`thirdPersonGymScene`) does it to its stairs: the
+ramp's collider has `collisionGroups: BODY_ONLY_COLLISION_GROUPS`, and the steps are a fixed body
+of their own:
+
+<<< src/app/scenes/thirdPersonGymScene/gymStairsAndWall.ts#feet-only-steps
+
+- The steps' `solverGroups` are in `FEET_ONLY` with an empty filter, so they push nothing: a prop
+  dropped on the stairs rests on the ramp, as it would without them.
+- The gym makes them last in its load. A collider made earlier keeps its handle, and so its place
+  in the contact pairs, which keeps the scene's
+  [deterministic](#deterministic-scene-loads) result the same as before the steps.
+- A scene without `FEET_ONLY` or `BODY_ONLY` colliders simulates as it did before the groups, but
+  for the filter in the warning below.
+
+::: warning A filter of only your own groups
+A collider with Rapier's default groups (every group, interacting with every group) meets a
+character. One whose `filter` names only your groups doesn't: add
+`RESERVED_INTERACTION_GROUPS.CHARACTER` to its filter.
+:::
+
 ### The same scene in code
 
 `physicsJsonCode` makes all of `physicsJson`'s objects with the code above, in the order the load
@@ -494,6 +533,24 @@ box.
 - Ray and shape casts go through the world: [`getPhysicsWorld`](api:getPhysicsWorld)`().castRay(…)`,
   `castShape`, `intersectionsWithRay`. The debug env can draw them, and the Physics API tab
   counts them per frame.
+- **Many rays at once:** `castRayBatch(rays, count, filter?)` casts `count` rays, each as
+  `castRayAndGetNormal`, with one [`RayBatchFilter`](api:RayBatchFilter) for all, in plain
+  `Float32Array`s: [`RAY_BATCH_IN_STRIDE`](api:RAY_BATCH_IN_STRIDE) (7) numbers a ray in (its
+  origin, its direction, its maximum time of impact) and
+  [`RAY_BATCH_OUT_STRIDE`](api:RAY_BATCH_OUT_STRIDE) (5) a ray out (the time of impact or -1, the
+  normal, the collider's id or -1). With physics on a worker that's one message each way however
+  many rays, where `castRay` is one each. `castRayBatchSync(rays, count, out, filter?)` writes into
+  your array, on the main thread only. The [feet's casts](hub:features/animation#pose-modifiers)
+  are its user: every character's feet in one batch a frame.
+
+  ```ts
+  // Two rays straight down from 2 m up, 3 m long
+  const rays = new Float32Array([0, 2, 0, 0, -1, 0, 3, 1, 2, 0, 0, -1, 0, 3]);
+  const hits = await getPhysicsWorld().castRayBatch(rays, 2, {
+    filterFlags: QueryFilterFlags.EXCLUDE_SENSORS,
+  });
+  const groundY = hits[0] >= 0 ? 2 - hits[0] : null;
+  ```
 - A collider's `collisionEventFn` and `contactForceEventFn` (in its params) are called when it
   starts or stops touching another collider, and with the contact forces.
 
@@ -628,8 +685,14 @@ every body.
 - Physics in JSON: [`PhysicsObjectData`](api:PhysicsObjectData) (a mesh's `physics`),
   [`ScenePhysicsBodyDef`](api:ScenePhysicsBodyDef) (a `physicsBodies` entry) and
   [`SceneJointDef`](api:SceneJointDef) (a `joints` entry);
-  [`packInteractionGroups`](api:packInteractionGroups): a collider's groups in code.
-- [`getPhysicsWorld`](api:getPhysicsWorld): the world, for queries.
+  [`packInteractionGroups`](api:packInteractionGroups): a collider's groups in code, and the
+  engine's own, [`RESERVED_INTERACTION_GROUPS`](api:RESERVED_INTERACTION_GROUPS) with
+  [`CHARACTER_COLLISION_GROUPS`](api:CHARACTER_COLLISION_GROUPS),
+  [`FEET_ONLY_COLLISION_GROUPS`](api:FEET_ONLY_COLLISION_GROUPS) and
+  [`BODY_ONLY_COLLISION_GROUPS`](api:BODY_ONLY_COLLISION_GROUPS).
+- [`getPhysicsWorld`](api:getPhysicsWorld): the world, for queries; its `castRayBatch` with
+  [`RayBatchFilter`](api:RayBatchFilter), [`RAY_BATCH_IN_STRIDE`](api:RAY_BATCH_IN_STRIDE) and
+  [`RAY_BATCH_OUT_STRIDE`](api:RAY_BATCH_OUT_STRIDE).
 - [`createJoint`](api:PhysicsJoints.createJoint) and [`deleteJoint`](api:PhysicsJoints.deleteJoint):
   impulse joints; [`createMultibodyJoint`](api:PhysicsMultibodyJoints.createMultibodyJoint) and
   [`deleteMultibodyJoint`](api:PhysicsMultibodyJoints.deleteMultibodyJoint): multibody joints.

@@ -151,10 +151,14 @@ const createWorkerRequest = <T>(resolve: (value: T) => void, reject: (reason: un
 };
 
 /** A request to the worker: settled by its reply, or rejected by the worker's ERROR for it (a throw
- * while handling it, see onWorkerMessage), or by stopPhysics.
+ * while handling it, see onWorkerMessage), or by stopPhysics. `transfer` moves the buffers it
+ * lists instead of copying them (the caller gives them up).
  * @internal
  */
-export const messageWorkerAsync = async <T>(message: PhysicsUpProtocol) =>
+export const messageWorkerAsync = async <T>(
+  message: PhysicsUpProtocol,
+  transfer?: Transferable[]
+) =>
   new Promise<T>((resolve, reject) => {
     if (!workerTransport) {
       return reject(
@@ -164,7 +168,7 @@ export const messageWorkerAsync = async <T>(message: PhysicsUpProtocol) =>
       );
     }
     const requestId = createWorkerRequest(resolve, reject);
-    workerTransport.send({ ...message, requestId });
+    workerTransport.send({ ...message, requestId }, transfer);
   });
 
 /**

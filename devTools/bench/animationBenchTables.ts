@@ -43,6 +43,8 @@ export const TOOLKIT_PATHS: readonly AnimationBenchPath[] = [
 
 /** The `characters` path's physics worker targets (`--worker`) */
 export type AnimationBenchWorker = 'main' | 'worker';
+/** `characters`' feet: the toolkit graph's casts, or its floor ray's plane */
+export type AnimationBenchFeet = 'casts' | 'ray';
 
 /** The `toolkit` path's test characters (`?animBenchModel=`) */
 export type AnimationBenchModel = 'aekasha' | 'ual' | 'mpfb';
@@ -95,6 +97,9 @@ export type AnimationBenchArgs = {
   models: AnimationBenchModel[];
   /** `characters`: the physics worker targets, each a case */
   workers: AnimationBenchWorker[];
+  /** `characters`: the floor of the toolkit graph's `FOOT_IK` and `LIMB_CLAMP`, each a case
+   * (`casts` the graph's own; `ray` a copy on the floor ray's plane: the casts' cost, p402 Phase 5) */
+  feet: AnimationBenchFeet[];
   /** `toolkit`: the sun casts, and the characters */
   shadow: boolean;
   spread: AnimationBenchSpread;
@@ -134,6 +139,7 @@ export const parseAnimationBenchArgs = (
     notifies: false,
     models: ['ual'],
     workers: ['worker'],
+    feet: ['casts'],
     shadow: false,
     spread: 'grid',
     lods: ['none'],
@@ -156,6 +162,7 @@ export const parseAnimationBenchArgs = (
     '--models',
     '--spread',
     '--worker',
+    '--feet',
     '--lod',
     '--lod-def',
     '--pad-ms',
@@ -210,6 +217,12 @@ export const parseAnimationBenchArgs = (
         return { error: `--worker: main, worker, comma separated (${value})` };
       }
       args.workers = workers as AnimationBenchWorker[];
+    } else if (arg === '--feet') {
+      const feet = value!.split(',');
+      if (!feet.every((f) => f === 'casts' || f === 'ray')) {
+        return { error: `--feet: casts, ray, comma separated (${value})` };
+      }
+      args.feet = feet as AnimationBenchFeet[];
     } else if (arg === '--spread') {
       if (value !== 'grid' && value !== 'crowd')
         return { error: `--spread: grid or crowd (${value})` };
@@ -270,6 +283,8 @@ export type AnimationBenchCase = {
   spread?: AnimationBenchSpread;
   /** `characters`' */
   worker?: AnimationBenchWorker;
+  /** `characters`': the feet's floor ('casts' or left out: the graph's own) */
+  feet?: AnimationBenchFeet;
   /** `toolkit`'s and `characters`': the animation LOD ('none' or left out: none), `custom`'s def
    * as JSON, and the frame's CPU pad (ms) */
   lod?: AnimationBenchLod;
@@ -280,8 +295,8 @@ export type AnimationBenchCase = {
 };
 
 /** Every case: the workloads' paths by workload, then count, then path; then the toolkit graph's
- * (`TOOLKIT_PATHS`, no workload) by path, count, model, (`characters`) worker target, LOD and
- * mesh level */
+ * (`TOOLKIT_PATHS`, no workload) by path, count, model, (`characters`) worker target and feet's
+ * floor, LOD and mesh level */
 export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenchCase[] => [
   ...args.workloads.flatMap((workload) =>
     args.counts.flatMap((count) =>
@@ -294,21 +309,24 @@ export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenc
     args.counts.flatMap((count) =>
       args.models.flatMap((model) =>
         (path === 'characters' ? args.workers : [undefined]).flatMap((worker) =>
-          (path === 'worker-spike' ? (['none'] as const) : args.lods).flatMap((lod) =>
-            args.meshLevels.map(
-              (meshLevel): AnimationBenchCase => ({
-                count,
-                path,
-                workload: 'full',
-                model,
-                shadow: args.shadow,
-                spread: args.spread,
-                ...(worker ? { worker } : {}),
-                ...(lod !== 'none' ? { lod } : {}),
-                ...(lod === 'custom' ? { lodDef: args.lodDef! } : {}),
-                ...(args.padMs > 0 ? { padMs: args.padMs } : {}),
-                ...(meshLevel > 0 ? { meshLevel } : {}),
-              })
+          (path === 'characters' ? args.feet : (['casts'] as const)).flatMap((feet) =>
+            (path === 'worker-spike' ? (['none'] as const) : args.lods).flatMap((lod) =>
+              args.meshLevels.map(
+                (meshLevel): AnimationBenchCase => ({
+                  count,
+                  path,
+                  workload: 'full',
+                  model,
+                  shadow: args.shadow,
+                  spread: args.spread,
+                  ...(worker ? { worker } : {}),
+                  ...(feet !== 'casts' ? { feet } : {}),
+                  ...(lod !== 'none' ? { lod } : {}),
+                  ...(lod === 'custom' ? { lodDef: args.lodDef! } : {}),
+                  ...(args.padMs > 0 ? { padMs: args.padMs } : {}),
+                  ...(meshLevel > 0 ? { meshLevel } : {}),
+                })
+              )
             )
           )
         )
@@ -336,6 +354,7 @@ export const buildAnimationBenchUrl = (baseUrl: string, c: AnimationBenchCase) =
     if (c.lod === 'custom') params.set('animBenchLod', c.lodDef!);
     if (c.padMs) params.set('animBenchPadMs', String(c.padMs));
     if (c.meshLevel) params.set('animBenchMeshLevel', String(c.meshLevel));
+    if (c.feet === 'ray') params.set('animBenchFeet', 'ray');
   }
   return `${baseUrl.replace(/\/$/, '')}/?${params}`;
 };
@@ -375,6 +394,8 @@ export type AnimationBenchSummary = {
   shadow?: boolean;
   spread?: string;
   physicsTarget?: string;
+  /** The feet's floor the graph ran (`CASTS`, `RAY`) */
+  feet?: string;
   /** With an animation LOD: its instances a frame (means) on screen at each level and off screen,
    * and the evaluations' share (each instance's 1 / its rate, summed: posed and advanced a
    * frame) */

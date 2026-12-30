@@ -472,6 +472,25 @@ const formatIkFoot = (values: Float64Array, o: number, side: number) => {
   return `${side ? 'R' : 'L'} ${formatCentimetres(values[v + MODIFIER_VALUE.FOOT_LIFT])}${tilt}`;
 };
 
+// p402 Phase 3
+/** The ends' names in a `LIMB_CLAMP`'s values' order */
+const LIMB_NAMES = ['head', 'L hand', 'R hand', 'L foot', 'R foot'];
+
+/** A `LIMB_CLAMP`'s lifts: "L hand +4.2 cm · head +1.0 cm" (the ends it lifted), "every end over
+ * its margin", or "no floor" */
+const formatLimbLifts = (values: Float64Array, o: number) => {
+  const lifts: string[] = [];
+  let isClamped = false;
+  LIMB_NAMES.forEach((name, limb) => {
+    const lift = values[o + MODIFIER_VALUE.LIMB_LIFT + limb];
+    if (Number.isNaN(lift)) return;
+    isClamped = true;
+    if (lift > 0) lifts.push(`${name} ${formatCentimetres(lift)}`);
+  });
+  if (!isClamped) return 'no floor';
+  return lifts.length ? lifts.join(' · ') : 'every end over its margin';
+};
+
 /** What a pose modifier did in the last frame read: a `STRIDE_WARP`'s "weight 1.00 · stride 1.32
  * · pelvis 4.1 cm down", an `ORIENTATION_WARP`'s "weight 1.00 · hips 12.5° left (move 30.0° left,
  * clips 17.5° left)", a `FOOT_LOCK`'s "weight 1.00 · L held 0.80 · 3.2 cm · R free 0.20" (each
@@ -507,6 +526,7 @@ export const formatModifier = (view: AnimationView, m: number) => {
     const pelvis = drop > 0 ? ` · pelvis ${(drop * 100).toFixed(1)} cm down` : '';
     return `${head} · ${formatFoot(values, o, 0)} · ${formatFoot(values, o, 1)}${pelvis}`;
   }
+  if (type === ANIM_MODIFIER.LIMB_CLAMP) return `${head} · ${formatLimbLifts(values, o)}`;
   if (type === ANIM_MODIFIER.AIM_YAW) {
     const turn = values[o + MODIFIER_VALUE.AIM_TURN];
     const aim = values[o + MODIFIER_VALUE.AIM_ANGLE];
