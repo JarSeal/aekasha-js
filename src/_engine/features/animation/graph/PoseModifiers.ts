@@ -24,8 +24,8 @@
 // - `LOOK_AT` (p403): `LookAt.ts`, the head required, the spine, the neck and the eyes optional; its
 //   limits and its look's axes made here at the attach.
 // - `AIM_IK` (p403): `AimIk.ts`, `AIM_YAW`'s spine, after it: a held item's barrel onto the aim.
-// - `HAND_IK` (p404): an arm by side, made as a `TWO_BONE_IK` with its tip socket
-//   (`IkModifiers.ts`); its frame does nothing yet (p404 Phase 1 section 2).
+// - `HAND_IK` (p404): `HandIk.ts`, an arm by side, made as a `TWO_BONE_IK` with its tip socket
+//   (`IkModifiers.ts`): a hand onto a grip, weighted by its AnimStates and its clips' curves.
 // - Each modifier's applied weight (p403 Phase 3, `applied`): its value eased linearly toward the
 //   weight's value at its `weightBlendTime`'s rate (at once without one, after a settle and the
 //   first time), so a gate on a Var or a Fact fades it in and out; skipped while it's 0.
@@ -48,6 +48,7 @@ import {
 import type { CompiledAnimGraph } from './AnimGraphCompile';
 import type { BoneRoleMap } from './AnimGraphTypes';
 import { createFootCast } from './FootCasts';
+import { applyHandIk, HAND_STATE_FLOATS } from './HandIk';
 import { applyFootIk, applyFootLock, createFootModifierState } from './FootModifiers';
 import { applyChainIk, applyTwoBoneIk, createIkModifierParts, type IkRigData } from './IkModifiers';
 import { applyLimbClamp, LIMB_FLOOR_FLOATS } from './LimbClamp';
@@ -233,7 +234,8 @@ const createIkModifier = (
     chain: listChain(rig.parents, bones),
     values: new Float64Array(MODIFIER_VALUE_COUNT),
     applied: new Float64Array([NaN]),
-    state: null,
+    // p404: a `HAND_IK`'s tip's target and its place before the solve, the draw's
+    state: modifier.type === ANIM_MODIFIER.HAND_IK ? new Float64Array(HAND_STATE_FLOATS) : null,
     rest: null,
     solve: typeof parts === 'string' ? null : parts.solve,
     limits: typeof parts === 'string' ? null : parts.limits,
@@ -638,6 +640,8 @@ export const applyPoseModifiers = (
       applyLookAt(world, data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.AIM_IK) {
       applyAimIk(world, data, instance, modifier, mesh);
+    } else if (type === ANIM_MODIFIER.HAND_IK) {
+      applyHandIk(world, data, instance, modifier, mesh);
     }
   }
 };

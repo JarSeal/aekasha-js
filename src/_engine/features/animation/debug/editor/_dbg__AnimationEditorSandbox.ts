@@ -211,6 +211,7 @@ export const refreshGraphMetadata = (data: AnimationData): string[] => {
     cache: playbackCache,
     inPlace,
     contactRig: usesContacts ? { rig: data.rig, roles } : null,
+    ikCurves: instance.graph.ikCurves.length ? instance.graph.ikCurves : null,
     metadata,
     problems: new Set(),
     warnings: new Set(),

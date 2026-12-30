@@ -27,6 +27,7 @@ import type {
   AnimationRig,
   ClipPlayback,
   PlaybackContacts,
+  PlaybackIkCurves,
 } from '../AnimationTypes';
 import { readClipDuration } from '../ClipFormat';
 import { getClipRootMotion } from '../RootMotion';
@@ -89,6 +90,8 @@ export type PlaybackBuild = {
     readonly rig: AnimationRig;
     readonly roles: BoneRoleMap | undefined;
   } | null;
+  /** The curves' names the graph's `HAND_IK`s read (its `ikCurves`), null for none: no curves. */
+  readonly ikCurves: readonly string[] | null;
   readonly metadata: ClipMetadataRegistry;
   readonly problems: Set<string>;
   readonly warnings: Set<string>;
@@ -367,8 +370,26 @@ export const clearClipSetMetadata = () => {
   pageClipMetadata.sets.clear();
 };
 
+// p404 Phase 1
+/** A clip's hand IK curves the graph reads (those named in `names`, each by its index there);
+ * null for none */
+const resolveIkCurves = (
+  curves: readonly ClipIkCurve[],
+  names: readonly string[]
+): PlaybackIkCurves | null => {
+  const read = curves.filter(({ name }) => names.includes(name));
+  if (!read.length) return null;
+  return {
+    curves: Int16Array.from(read, ({ name }) => names.indexOf(name)),
+    froms: Float64Array.from(read, ({ from }) => from),
+    peaks: Float64Array.from(read, ({ peak }) => peak),
+    tos: Float64Array.from(read, ({ to }) => to),
+  };
+};
+
 /**
- * Gives a playback its clip's metadata: its speed and contacts, and its map for its sync group.
+ * Gives a playback its clip's metadata: its speed, contacts and hand IK curves, and its map for
+ * its sync group.
  * @internal
  */
 export const writePlaybackMetadata = (
@@ -383,6 +404,8 @@ export const writePlaybackMetadata = (
   playback.contacts = contacts
     ? resolveContacts(contacts, build.contactRig!, name, build.warnings)
     : null;
+  const curves = build.ikCurves && getClipIkCurves(importId, name, build.metadata);
+  playback.ik = curves ? resolveIkCurves(curves, build.ikCurves!) : null;
   if (group) playback.syncMap = getSyncMap(playback, group, name, build);
 };
 
@@ -416,6 +439,7 @@ const createGraphPlayback = (
     rootMotion,
     rootSpeed: rootMotion.speed,
     contacts: null,
+    ik: null,
   };
 };
 
