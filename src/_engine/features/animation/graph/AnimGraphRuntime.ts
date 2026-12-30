@@ -295,6 +295,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
   const modifiers = createPoseModifiers(graph, rig, roles, opts);
   if (typeof modifiers === 'string') return modifiers;
   warnBuild(build);
+  for (const warning of modifiers.warnings) lwarn(`animation graph: ${warning}.`);
 
   // A character without its controller yet (its create still settling) is bound once it has it
   const waitsForController = !!character && !character.controller;

@@ -109,18 +109,20 @@ export const getAnimGraphModifierRoles = (graph: SceneAnimGraphDef) => {
 
 /**
  * What a graph's IK modifiers name on the rig beyond roles (p401): the bones they name by name,
- * and the sockets their tips name.
+ * the sockets their `CHAIN_IK`s' tips name (a rig without one is refused) and those their
+ * `HAND_IK`s' tips name (p404 Phase 2: a rig without one leaves that hand off, warned).
  * @internal
  */
 export const getAnimGraphModifierBones = (graph: SceneAnimGraphDef) => {
   const bones = new Set<string>();
   const sockets = new Set<string>();
+  const handSockets = new Set<string>();
   for (const modifier of graph.modifiers ?? []) {
     for (const bone of getIkBones(modifier)) if (!ROLES.has(bone)) bones.add(bone);
     if (modifier.type === 'CHAIN_IK' && typeof modifier.tip === 'string') sockets.add(modifier.tip);
-    if (modifier.type === 'HAND_IK' && modifier.tip) sockets.add(modifier.tip);
+    if (modifier.type === 'HAND_IK' && modifier.tip) handSockets.add(modifier.tip);
   }
-  return { bones: [...bones], sockets: [...sockets] };
+  return { bones: [...bones], sockets: [...sockets], handSockets: [...handSockets] };
 };
 
 /** Every role a graph names: its Bone masks' and its pose modifiers' */
@@ -194,12 +196,17 @@ export const getCharacterAnimationProblems = (
       );
     }
   }
-  if (importId !== undefined) errors.push(...getIkBoneProblems(reg, graph, importId, where));
+  if (importId !== undefined) {
+    const ik = getIkBoneProblems(reg, graph, importId, where);
+    errors.push(...ik.errors);
+    warnings.push(...ik.warnings);
+  }
   return { errors, warnings };
 };
 
 /** A character's graph's IK modifiers against its visual's import (p401): a bone by name its
- * manifest lacks (checked only with the run's manifest), a tip's socket its rig lacks */
+ * manifest lacks (checked only with the run's manifest), a `CHAIN_IK`'s tip socket its rig lacks
+ * (errors), a `HAND_IK`'s (warnings: that hand is off) */
 const getIkBoneProblems = (
   reg: Pick<Registries, 'importedAssets' | 'rigs' | 'rigsByImport'>,
   graph: SceneAnimGraphDef,
@@ -207,7 +214,8 @@ const getIkBoneProblems = (
   where: string
 ) => {
   const errors: string[] = [];
-  const { bones, sockets } = getAnimGraphModifierBones(graph);
+  const warnings: string[] = [];
+  const { bones, sockets, handSockets } = getAnimGraphModifierBones(graph);
   const manifest = reg.importedAssets[importId]?.__animation;
   if (manifest) {
     const names = new Set(manifest.nodes.map((node) => node.name));
@@ -220,13 +228,16 @@ const getIkBoneProblems = (
   }
   const rigId = reg.rigsByImport[importId];
   const rigSockets = rigId ? reg.rigs[rigId].sockets ?? {} : {};
-  const lacking = sockets.filter((socket) => !(socket in rigSockets));
-  if (lacking.length) {
-    errors.push(
-      `${where}animation: ${rigId ? `the rig "${rigId}"` : `"${importId}" has no *.rig.json, so it`} has no socket ${lacking.map((socket) => `"${socket}"`).join(', ')}, which a CHAIN_IK's tip names`
-    );
+  const lackingOf = (names: string[]) => names.filter((socket) => !(socket in rigSockets));
+  const describe = (lacking: string[]) =>
+    `${where}animation: ${rigId ? `the rig "${rigId}"` : `"${importId}" has no *.rig.json, so it`} has no socket ${lacking.map((socket) => `"${socket}"`).join(', ')}`;
+  const lacking = lackingOf(sockets);
+  if (lacking.length) errors.push(`${describe(lacking)}, which a CHAIN_IK's tip names`);
+  const handLacking = lackingOf(handSockets);
+  if (handLacking.length) {
+    warnings.push(`${describe(handLacking)}, which a HAND_IK's tip names (that HAND_IK is off)`);
   }
-  return errors;
+  return { errors, warnings };
 };
 
 /** Pass 1: the rigs, clip sets and graphs (after the imports: they name them; before the

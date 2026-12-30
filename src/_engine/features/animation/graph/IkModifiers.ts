@@ -79,6 +79,9 @@ type IkModifierParts = {
   bones: Int16Array;
   solve: Float64Array;
   limits: Float64Array | null;
+  /** Why the modifier stays off on this rig (a `HAND_IK`'s tip socket it lacks), undefined: it
+   * runs */
+  off?: string;
 };
 
 /**
@@ -216,7 +219,10 @@ const writeSocketRotation = (socket: RigSocketDef, out: Float64Array, o: number)
   out[o + 3] = c1 * c2 * c3 - s1 * s2 * s3;
 };
 
-/** A `HAND_IK`'s arm and solve settings with its tip (a rig socket on the hand), or why not */
+// p404 Phase 2: a tip the rig's sockets lack leaves the hand off, not the graph refused: the
+// toolkit graph's hands name sockets a rig of an app's own may not have
+/** A `HAND_IK`'s arm and solve settings with its tip (a rig socket on the hand), or why not; a
+ * tip the rig's sockets lack leaves it off (`off`) */
 const createHandParts = (
   rig: AnimationRig,
   roles: BoneRoleMap | undefined,
@@ -230,7 +236,8 @@ const createHandParts = (
   if (compiled.tipSocket === null) return parts;
   const socket = data.sockets?.[compiled.tipSocket];
   if (!socket) {
-    return `its tip names the socket "${compiled.tipSocket}", which the rig's sockets haven't (its *.rig.json, or the sockets option)`;
+    parts.off = `its tip names the socket "${compiled.tipSocket}", which the rig's sockets haven't (its *.rig.json, or the sockets option): it's off`;
+    return parts;
   }
   const hand = rig.names[parts.bones[2]];
   const name = socket.bone ?? (socket.role && roles?.[socket.role]);

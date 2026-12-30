@@ -216,17 +216,20 @@ const createModifierCasts = (modifier: CompiledAnimModifier) => {
     : null;
 };
 
-/** An IK modifier on the rig (`IkModifiers.ts`' parts), its problem told to `problems` */
+/** An IK modifier on the rig (`IkModifiers.ts`' parts), its problem told to `problems`, why it's
+ * off on the rig to `warnings` */
 const createIkModifier = (
   modifier: CompiledAnimModifier,
   where: string,
   rig: AnimationRig,
   roles: BoneRoleMap | undefined,
   ikData: IkRigData,
-  problems: string[]
+  problems: string[],
+  warnings: string[]
 ): AnimModifierInstance => {
   const parts = createIkModifierParts(rig, roles, modifier, ikData);
   if (typeof parts === 'string') problems.push(`${where} ${parts}`);
+  else if (parts.off !== undefined) warnings.push(`${where} ${parts.off}`);
   const bones = typeof parts === 'string' ? new Int16Array(0) : parts.bones;
   return {
     modifier,
@@ -240,13 +243,16 @@ const createIkModifier = (
     solve: typeof parts === 'string' ? null : parts.solve,
     limits: typeof parts === 'string' ? null : parts.limits,
     casts: null,
+    ...(typeof parts !== 'string' && parts.off !== undefined && { off: parts.off }),
   };
 };
 
 /**
  * A graph's pose modifiers on an instance's rig, by its role map (an IK modifier's bones by role
  * or name, a chain's limits and tip socket from `ikData`), and the scratch they share; or why not
- * (a role the role map or the rig lacks, a bone the rig lacks, bones out of order).
+ * (a role the role map or the rig lacks, a bone the rig lacks, bones out of order), and why a
+ * modifier the rig can take only in part stays off (`warnings`: a `HAND_IK`'s tip socket it
+ * lacks).
  * @internal
  */
 export const createPoseModifiers = (
@@ -254,8 +260,11 @@ export const createPoseModifiers = (
   rig: AnimationRig,
   roles: BoneRoleMap | undefined,
   ikData: IkRigData = {}
-): { modifiers: AnimModifierInstance[]; mesh: Float64Array | null } | string => {
+):
+  | { modifiers: AnimModifierInstance[]; mesh: Float64Array | null; warnings: string[] }
+  | string => {
   const problems: string[] = [];
+  const warnings: string[] = [];
   const { names, parents } = rig;
   const modifiers = graph.modifiers.map((modifier, m): AnimModifierInstance => {
     if (
@@ -264,7 +273,7 @@ export const createPoseModifiers = (
       modifier.type === ANIM_MODIFIER.HAND_IK
     ) {
       const where = `modifiers[${m}] (${modifier.typeName})`;
-      return createIkModifier(modifier, where, rig, roles, ikData, problems);
+      return createIkModifier(modifier, where, rig, roles, ikData, problems, warnings);
     }
     const { required, optional } = ANIM_MODIFIER_ROLES[modifier.typeName];
     const lacking: string[] = [];
@@ -358,7 +367,7 @@ export const createPoseModifiers = (
     };
   }
   const mesh = modifiers.length ? new Float64Array(parents.length * MESH_FLOATS) : null;
-  return { modifiers, mesh };
+  return { modifiers, mesh, warnings };
 };
 
 // --- The frame ---
@@ -601,6 +610,11 @@ export const applyPoseModifiers = (
     const modifier = modifiers[m];
     const { weight, weightSlot, weightRate, type } = modifier.modifier;
     const { values, applied } = modifier;
+    // Off on this rig (p404 Phase 2: a HAND_IK's tip socket the rig lacks)
+    if (modifier.off !== undefined) {
+      values.fill(0);
+      continue;
+    }
     const value = weightSlot >= 0 ? instance.values[weightSlot] : weight;
     values[MODIFIER_VALUE.WEIGHT] = value > 1 ? 1 : value > 0 ? value : 0;
     // The applied weight eased toward it (p403 Phase 3); each double stored, not merged in a local:

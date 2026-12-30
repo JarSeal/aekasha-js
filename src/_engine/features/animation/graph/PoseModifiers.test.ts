@@ -516,17 +516,29 @@ describe("a HAND_IK's attach", () => {
     expect(rightSolve![TWO_BONE.MATCH]).toBe(1);
   });
 
-  test("refuses a rig without the side's roles, a tip the rig lacks or one on another bone", () => {
+  test("refuses a rig without the side's roles or a tip on another bone, and leaves it off without its tip", () => {
     const { LEFT_HAND, ...handless } = HUMANOID_FULL_ROLES;
     expect(LEFT_HAND).toBe('handL');
     expect(createPoseModifiers(reaching({}), rig, handless)).toBe(
       'modifiers[0] (HAND_IK) needs the bone role LEFT_HAND'
     );
-    expect(
-      createPoseModifiers(reaching({ tip: 'gone' }), rig, HUMANOID_FULL_ROLES, { sockets })
-    ).toBe(
-      'modifiers[0] (HAND_IK) its tip names the socket "gone", which the rig\'s sockets haven\'t (its *.rig.json, or the sockets option)'
-    );
+    // p404 Phase 2: a tip the rig's sockets lack leaves the modifier off, the graph taken
+    const tipless = createPoseModifiers(reaching({ tip: 'gone' }), rig, HUMANOID_FULL_ROLES, {
+      sockets,
+    });
+    expect(typeof tipless).not.toBe('string');
+    const { modifiers, warnings } = tipless as Exclude<typeof tipless, string>;
+    const why =
+      "its tip names the socket \"gone\", which the rig's sockets haven't (its *.rig.json, or the sockets option): it's off";
+    expect(warnings).toEqual([`modifiers[0] (HAND_IK) ${why}`]);
+    expect(modifiers[0].off).toBe(why);
+    // Its arm still the side's (the draw's), the others on
+    expect(modifiers[0].bones).toHaveLength(3);
+    const made = createPoseModifiers(reaching({ tip: 'gripL' }), rig, HUMANOID_FULL_ROLES, {
+      sockets,
+    });
+    expect((made as Exclude<typeof made, string>).modifiers[0].off).toBeUndefined();
+    expect((made as Exclude<typeof made, string>).warnings).toEqual([]);
     expect(
       createPoseModifiers(reaching({ tip: 'gripR' }), rig, HUMANOID_FULL_ROLES, { sockets })
     ).toBe(

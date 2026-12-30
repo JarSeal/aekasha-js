@@ -11,7 +11,7 @@ import { attachToBone } from '../BoneSockets';
 import type { ModifierDebugLineId, ModifierDebugWriters } from '../debug/_dbg__ModifierDebugDraw';
 import { createArrayWriteTarget, LineWriter } from '../../lines/LineWriter';
 import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
-import { MODIFIER_VALUE } from './AnimGraphSeam';
+import { MODIFIER_VALUE, MODIFIER_VALUE_COUNT } from './AnimGraphSeam';
 import type { AnimHandIkDef, ClipIkCurve, ClipSetDef } from './AnimGraphTypes';
 import {
   createGraphTestInstance,
@@ -240,6 +240,26 @@ describe('HAND_IK', () => {
       expect(left.position.distanceTo(itemPlace)).toBeLessThan(1e-5);
       expect(turnBetween(left.quaternion, held.quaternion)).toBeLessThan(0.05);
     }
+  });
+
+  // p404 Phase 2: the toolkit graph's hands name sockets a rig of an app's own may lack
+  test('a tip the rig lacks: that HAND_IK off, warned at the attach, the graph and the others on', async () => {
+    expect(await attachHands([{ tip: 'gone' }, {}])).toBe(true);
+    expect(warn).toHaveBeenCalledWith(
+      "animation graph: modifiers[0] (HAND_IK) its tip names the socket \"gone\", which the rig's sockets haven't (its *.rig.json, or the sockets option): it's off."
+    );
+    frame();
+    const point = reachable();
+    expect(setAnimationTarget(entityId, 'grip', { position: point, rotation: TURN })).toBe(true);
+    frame();
+    // Off: its values 0, its state never written
+    expect([...data.graph!.modifiers[0].values]).toEqual(
+      Array.from({ length: MODIFIER_VALUE_COUNT }, () => 0)
+    );
+    expect(data.graph!.modifiers[0].state![HAND_STATE.HAS_RUN]).toBe(0);
+    // The second, without a tip, puts the hand on the target as ever
+    expect(handValues(1).weight).toBe(1);
+    expect(placeOf(BONE.handL).position.distanceTo(point)).toBeLessThan(1e-5);
   });
 
   test('a target on its own hand: the gap 0, nothing moves', async () => {

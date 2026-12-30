@@ -137,7 +137,8 @@ export const formatAimIk = (view: AnimationView, m: number) => {
  * @internal
  */
 export const formatHandIk = (view: AnimationView, m: number) => {
-  const { modifier } = view.graph!.modifiers[m];
+  const { modifier, off } = view.graph!.modifiers[m];
+  if (off !== undefined) return `off: ${off.replace(/: it's off$/, '')}`;
   const o = m * MODIFIER_VALUE_COUNT;
   const values = view.modifierValues;
   const weight = values[o + MODIFIER_VALUE.WEIGHT];

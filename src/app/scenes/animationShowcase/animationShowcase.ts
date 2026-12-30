@@ -46,6 +46,7 @@ import {
   hitCopy,
   onCopyAction,
   onCopyNotify,
+  setHolsterTarget,
   setCopyExertion,
   updateCopyDart,
   updateCopyItems,
@@ -491,6 +492,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       // Once its graph is on (`getAnimState` answers), its stance sets, then its stance by the clock
       if (!hasSets && getAnimState(entityId, 'base') !== undefined) {
         hasSets = true;
+        setHolsterTarget(items);
         const suffix = LOCOMOTION_SET_SUFFIXES[character!] ?? '';
         for (const [setName, set] of Object.entries(STANCE_SETS))
           setAnimationClipSet(entityId, setName, `${set}${suffix}`);

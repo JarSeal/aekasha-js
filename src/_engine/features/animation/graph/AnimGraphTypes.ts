@@ -1023,7 +1023,8 @@ export type AnimHandIkDef = {
    * `matchRotation` is false. */
   target: string;
   /** A socket of the rig (its `*.rig.json`'s `sockets`) on the hand, its position and rotation:
-   * the hand placed so it lands on the target (default the hand bone's origin and frame). */
+   * the hand placed so it lands on the target (default the hand bone's origin and frame). On a rig
+   * without that socket this modifier stays off (warned), the rest of the graph running. */
   tip?: string;
   /** The side the elbow points to (default: the side the pose bends it to). */
   pole?: AnimTwoBonePoleDef;

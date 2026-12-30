@@ -365,6 +365,9 @@ export type AnimModifierInstance = {
   /** A `FOOT_IK`'s casts with `floor: 'CASTS'` (`FootCasts.ts`): the left foot's, then the right's;
    * a `LIMB_CLAMP`'s: one per end, by `LIMB`; null for another type or floor. */
   readonly casts: readonly FootCast[] | null;
+  /** Why it never runs on this rig (a `HAND_IK` whose tip socket the rig lacks: warned at the
+   * attach), its values held at 0; undefined: it runs. */
+  readonly off?: string;
 };
 
 /**

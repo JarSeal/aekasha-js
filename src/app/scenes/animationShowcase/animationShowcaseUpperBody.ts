@@ -15,6 +15,7 @@ import {
   createCopyItems,
   holdCarryAtOnce,
   onCopyNotify,
+  setHolsterTarget,
   updateCopyItems,
   updateCopyStance,
   type CopyItems,
@@ -276,6 +277,7 @@ export const spawnUpperBodyRowAsync = async (row: ShowcaseRow, opts: UpperBodyRo
     writeGaitFacts(entityId, gait);
     const items = createCopyItems(id, entityId, opts.isCurrent);
     itemsByInstance.set(entityId, items);
+    setHolsterTarget(items);
     if (stance === 'CARRY' || stance === 'CARRY_ONE_HAND') holdCarryAtOnce(items, stance);
     else updateCopyStance(items, stance);
     const isAiming = stance === 'PISTOL';

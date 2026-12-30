@@ -602,7 +602,7 @@ describe('the IK modifiers (p401 Phase 4)', () => {
     );
   });
 
-  test("a HAND_IK's share, gap and miss; why it did nothing (p404 Phase 1)", async () => {
+  test("a HAND_IK's share, gap and miss; why it did nothing (p404 Phase 1), or is off", async () => {
     world.deleteEntity(entityId);
     getAnimationInstances(world).entityIds.length = 0;
     getAnimationInstances(world).data.length = 0;
@@ -635,6 +635,8 @@ describe('the IK modifiers (p401 Phase 4)', () => {
         { type: 'HAND_IK', side: 'LEFT', target: 'grip', layer: 'hands', weight: 'w' },
         { type: 'HAND_IK', side: 'LEFT', target: 'grip', states: ['reach'] },
         { type: 'HAND_IK', side: 'RIGHT', target: 'grip', curve: 'lift' },
+        // p404 Phase 2: a tip the rig lacks, so off
+        { type: 'HAND_IK', side: 'RIGHT', target: 'grip', tip: 'gone' },
       ],
     });
     const curves = [{ name: 'lift', from: 0.6, peak: 0.7, to: 0.8 }];
@@ -650,6 +652,9 @@ describe('the IK modifiers (p401 Phase 4)', () => {
     const { root, update } = openSections();
     const row = (m: number) => getText(root, `${m}. HAND_IK`);
     for (const m of [1, 2, 3]) expect(row(m)).toBe('its target grip is unset');
+    const off =
+      'off: its tip names the socket "gone", which the rig\'s sockets haven\'t (its *.rig.json, or the sockets option)';
+    expect(row(4)).toBe(off);
     // 0.3 m ahead of the left shoulder, 0.25 m down
     const shoulder = new THREE.Vector3().setFromMatrixPosition(
       new THREE.Matrix4().fromArray(data.worldMatrices, HUMANOID_FULL.upperArmL * 16)
@@ -665,6 +670,7 @@ describe('the IK modifiers (p401 Phase 4)', () => {
     expect(row(1)).toMatch(/^weight 1\.00 · gap \d+\.\d cm · miss 0\.0 cm$/);
     expect(row(2)).toBe('out of its AnimStates');
     expect(row(3)).toBe('its curve lift is at 0');
+    expect(row(4)).toBe(off);
     setAnimationFact(entityId, 'reach', true);
     run(1);
     update();
