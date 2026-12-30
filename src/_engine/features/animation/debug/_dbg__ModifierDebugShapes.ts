@@ -3,7 +3,8 @@
 // scratch `p` the shapes write into and read from, the shapes (a bone's point, crosses, the bones'
 // segments, rays and arcs on the visual's ground, a target's place, a miss, a frame's axes) and the
 // sizes. Each modifier type's draw is in `_dbg__ModifierDebugDraw.ts` or a module of its own
-// (`_dbg__LookAtDebugDraw.ts`). Nothing allocates.
+// (`_dbg__LookAtDebugDraw.ts`); a two-bone limb's pole is here, `TWO_BONE_IK`'s and `HAND_IK`'s.
+// Nothing allocates.
 import type { LineWriter } from '../../lines/LineWriter';
 import type { AnimationData } from '../AnimationTypes';
 import {
@@ -11,7 +12,9 @@ import {
   TARGET_FLOATS,
   TARGET_SOURCE,
   type AnimGraphInstance,
+  type AnimModifierInstance,
 } from '../graph/AnimGraphSeam';
+import { TWO_BONE_POLE } from '../graph/PoseIK';
 
 /**
  * Where the draw puts what it draws: the rig's space into the world (the skin frame's world
@@ -44,7 +47,7 @@ export const DRAW_SIZE = {
   MIN_LIMIT: 0.03,
   ARC_SEGMENTS: 24,
 } as const;
-const { FRAME_AXIS, MIN_MISS, ARC_SEGMENTS } = DRAW_SIZE;
+const { FRAME_AXIS, MIN_MISS, ARC_SEGMENTS, CROSS, POLE_ARROW } = DRAW_SIZE;
 
 /**
  * The rig's space into the drawing's: `worldToSpace` × `rigToWorld` (`setDrawSpace`).
@@ -221,6 +224,39 @@ export const targetPoint = (
   if (Number.isNaN(x)) return false;
   transform(space.worldToSpace, x, targets[s + TARGET.READ_Y], targets[s + TARGET.READ_Z], o);
   return true;
+};
+
+/**
+ * A two-bone limb's pole (`TWO_BONE_IK`'s, `HAND_IK`'s): a point's cross and a line to it from the
+ * middle joint (the modifier's second bone), or a direction's arrow from it; nothing without one.
+ * Leaves the middle joint in `p` at 0.
+ * @internal
+ */
+export const writeTwoBonePole = (
+  writer: LineWriter,
+  data: AnimationData,
+  instance: AnimGraphInstance,
+  modifier: AnimModifierInstance,
+  space: ModifierDebugSpace
+) => {
+  const compiled = modifier.modifier;
+  bonePoint(data, modifier.bones[1], 0);
+  if (compiled.poleKind === TWO_BONE_POLE.POINT) {
+    if (targetPoint(space, instance, compiled.poleTarget, 3)) {
+      writeCross(writer, 3, CROSS);
+      segment(writer, 0, 3);
+    }
+  } else if (compiled.poleKind === TWO_BONE_POLE.DIRECTION) {
+    const [x, y, z] = compiled.poleDirection;
+    const length = Math.sqrt(x * x + y * y + z * z);
+    const k = POLE_ARROW / drawScale[0] / length;
+    const m = rigToSpace;
+    p[3] = p[0] + (m[0] * x + m[4] * y + m[8] * z) * k;
+    p[4] = p[1] + (m[1] * x + m[5] * y + m[9] * z) * k;
+    p[5] = p[2] + (m[2] * x + m[6] * y + m[10] * z) * k;
+    segment(writer, 0, 3);
+    writeCross(writer, 3, CROSS * 0.4);
+  }
 };
 
 /**

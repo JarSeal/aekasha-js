@@ -8,6 +8,8 @@ import { PLAYBACK } from '../AnimationPlayer';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
 import type { AnimationData, BoneSocketOffset, RigSocketDef } from '../AnimationTypes';
 import { attachToBone } from '../BoneSockets';
+import type { ModifierDebugLineId, ModifierDebugWriters } from '../debug/_dbg__ModifierDebugDraw';
+import { createArrayWriteTarget, LineWriter } from '../../lines/LineWriter';
 import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
 import { MODIFIER_VALUE } from './AnimGraphSeam';
 import type { AnimHandIkDef, ClipIkCurve, ClipSetDef } from './AnimGraphTypes';
@@ -413,6 +415,71 @@ describe('HAND_IK', () => {
       frame();
       expect(handValues()).toMatchObject({ weight: 0, share: 0 });
     }
+  });
+
+  test('the draw: the arm, the pole, the target and its frame, the tip before and now, the miss', async () => {
+    expect(await attachHands([{ tip: 'gripL', pole: { target: 'elbow' } }])).toBe(true);
+    frame();
+    const shoulder = placeOf(BONE.upperArmL).position;
+    // Out of reach, so there's a miss to draw
+    const point = shoulder.clone().add(new THREE.Vector3(0, -0.3, 0.8));
+    const elbow = shoulder.clone().add(new THREE.Vector3(1, 0, 0));
+    expect(setAnimationTarget(entityId, 'elbow', { position: elbow })).toBe(true);
+    // A debug module: loaded as the debugger loads it
+    const { drawModifierDebug, MODIFIER_DEBUG_COLORS } = await import(
+      '../debug/_dbg__ModifierDebugDraw'
+    );
+    const ids = Object.keys(MODIFIER_DEBUG_COLORS) as ModifierDebugLineId[];
+    const targets = Object.fromEntries(ids.map((id) => [id, createArrayWriteTarget(64)]));
+    const writers = Object.fromEntries(
+      ids.map((id) => [id, new LineWriter(targets[id])])
+    ) as ModifierDebugWriters;
+    const draw = () => {
+      for (const id of ids) writers[id].reset();
+      // The root at the world's origin: the rig's space is the world's
+      const identity = new THREE.Matrix4().elements;
+      drawModifierDebug(data, 0, { rigToWorld: identity, worldToSpace: identity }, writers);
+    };
+    const segments = (id: ModifierDebugLineId) =>
+      Array.from({ length: writers[id].segmentCount }, (_, i) => [
+        new THREE.Vector3().fromArray(targets[id].positions, i * 6),
+        new THREE.Vector3().fromArray(targets[id].positions, i * 6 + 3),
+      ]);
+    // The target unset: the arm and the pole
+    draw();
+    expect(segments('chain')).toHaveLength(2);
+    expect(segments('pole')).toHaveLength(4);
+    expect(segments('pole')[3][1].distanceTo(elbow)).toBeLessThan(1e-5);
+    expect(segments('target')).toHaveLength(0);
+    const before = placeOf(BONE.handL, SOCKETS.gripL).position;
+    expect(setAnimationTarget(entityId, 'grip', { position: point, rotation: TURN })).toBe(true);
+    frame();
+    draw();
+    // The arm and the tip's cross at the grip
+    const chain = segments('chain');
+    expect(chain).toHaveLength(5);
+    const tip = placeOf(BONE.handL, SOCKETS.gripL);
+    expect(
+      chain[2][0].clone().add(chain[2][1]).multiplyScalar(0.5).distanceTo(tip.position)
+    ).toBeLessThan(1e-5);
+    // The target's cross and the frame the tip takes there: its x axis turned by the target's
+    const target = segments('target');
+    expect(target).toHaveLength(6);
+    expect(target[3][0].distanceTo(point)).toBeLessThan(1e-5);
+    const axis = target[3][1].clone().sub(target[3][0]).normalize();
+    expect(axis.angleTo(new THREE.Vector3(1, 0, 0).applyQuaternion(TURN)) / DEGREES).toBeLessThan(
+      0.01
+    );
+    // Where the pose had the tip, a line from the tip now to it
+    const turn = segments('turn');
+    expect(turn).toHaveLength(4);
+    expect(turn[3][0].distanceTo(tip.position)).toBeLessThan(1e-5);
+    expect(turn[3][1].distanceTo(before)).toBeLessThan(1e-5);
+    // The miss, from the tip to the target
+    const [miss] = segments('miss');
+    expect(miss[0].distanceTo(tip.position)).toBeLessThan(1e-5);
+    expect(miss[1].distanceTo(point)).toBeLessThan(1e-5);
+    expect(miss[0].distanceTo(miss[1])).toBeGreaterThan(0.1);
   });
 
   test('nothing allocated a frame', async () => {

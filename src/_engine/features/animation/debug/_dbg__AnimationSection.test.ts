@@ -602,6 +602,89 @@ describe('the IK modifiers (p401 Phase 4)', () => {
     );
   });
 
+  test("a HAND_IK's share, gap and miss; why it did nothing (p404 Phase 1)", async () => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+    ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, 'humanoidFull'));
+    const graph = defineAnimGraph({
+      facts: {
+        on: { type: 'NUMBER', default: 1 },
+        w: { type: 'NUMBER', default: 1 },
+        reach: { type: 'BOOL' },
+      },
+      targets: { grip: { type: 'TRANSFORM' } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'still',
+          states: [
+            { name: 'still', motion: { slot: 'still' } },
+            { name: 'reach', motion: { slot: 'reach' } },
+          ],
+          transitions: [{ from: 'still', to: 'reach', when: 'reach', duration: 0 }],
+        },
+        {
+          name: 'hands',
+          weight: 'on',
+          entry: 'still',
+          states: [{ name: 'still', motion: { slot: 'still' } }],
+        },
+      ],
+      modifiers: [
+        { type: 'HAND_IK', side: 'LEFT', target: 'grip', layer: 'hands', weight: 'w' },
+        { type: 'HAND_IK', side: 'LEFT', target: 'grip', states: ['reach'] },
+        { type: 'HAND_IK', side: 'RIGHT', target: 'grip', curve: 'lift' },
+      ],
+    });
+    const curves = [{ name: 'lift', from: 0.6, peak: 0.7, to: 0.8 }];
+    expect(
+      await setAnimationGraphAsync(entityId, graph, {
+        clipSets: {
+          base: defineClipSet({ clips: { still: 'sink', reach: { clip: 'sink', ik: curves } } }),
+        },
+        roles: HUMANOID_FULL_ROLES,
+      })
+    ).toBe(true);
+    run(1);
+    const { root, update } = openSections();
+    const row = (m: number) => getText(root, `${m}. HAND_IK`);
+    for (const m of [1, 2, 3]) expect(row(m)).toBe('its target grip is unset');
+    // 0.3 m ahead of the left shoulder, 0.25 m down
+    const shoulder = new THREE.Vector3().setFromMatrixPosition(
+      new THREE.Matrix4().fromArray(data.worldMatrices, HUMANOID_FULL.upperArmL * 16)
+    );
+    expect(
+      setAnimationTarget(entityId, 'grip', {
+        position: { x: shoulder.x + 0.05, y: shoulder.y - 0.25, z: shoulder.z + 0.3 },
+        rotation: { x: 0, y: 0, z: 0, w: 1 },
+      })
+    ).toBe(true);
+    run(1);
+    update();
+    expect(row(1)).toMatch(/^weight 1\.00 · gap \d+\.\d cm · miss 0\.0 cm$/);
+    expect(row(2)).toBe('out of its AnimStates');
+    expect(row(3)).toBe('its curve lift is at 0');
+    setAnimationFact(entityId, 'reach', true);
+    run(1);
+    update();
+    expect(row(2)).toMatch(/^weight 1\.00 · share 1\.00 · gap \d+\.\d cm · miss 0\.0 cm$/);
+    expect(row(3)).toBe('its curve lift is at 0');
+    // Into the curve (0.7 s, its peak): the right hand reaching across, short of the point
+    run(7);
+    update();
+    expect(row(3)).toMatch(/^weight 1\.00 · share 1\.00 · gap \d+\.\d cm · miss \d+\.\d cm$/);
+    setAnimationFact(entityId, 'w', 0);
+    setAnimationFact(entityId, 'on', 0);
+    run(1);
+    update();
+    expect(row(1)).toBe('skipped (weight 0)');
+    setAnimationFact(entityId, 'w', 1);
+    run(1);
+    update();
+    expect(row(1)).toBe('its layer hands is out');
+  });
+
   test("the Draw toggles: a host's controls, held while its window is frozen", async () => {
     await useChain();
     const drawn = new Set<number>();

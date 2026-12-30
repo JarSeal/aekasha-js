@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phase 1 implemented
 Category: Animation, Toolkit
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Related: `src/_engine/features/animation/CLAUDE.md` (Bone sockets; the toolkit graph's upper layers, stances and carries), `hub/pages/features/animation/guide.md` (Bones: sockets and attachments; Humanoid locomotion's A rifle of your own), the Armed character example (`src/app/examples/armedCharacter/`), `src/toolkit/animations/CREDITS.md`, `.claude/skills/blender-assets/SKILL.md` (the rifle prop)
@@ -40,7 +40,7 @@ Then, gated, the toolkit's rifle stance, whose clips p386 couldn't use without I
 
 ## Phases
 
-### Phase 1: `HAND_IK`
+### Phase 1: `HAND_IK` — done
 - The modifier, the clip set's `ik` curves and their schema, the tests (the hand on a moving socket, the rotation, the curve's weight, the pole).
 - **Grounding (2026-12-30, on `main` after p403's merge, `7e3b8b3d`):**
   - `TWO_BONE_IK` (p401) already is a two-bone limb to a target with a pole (a direction, a target, or none: the plane the pose bends in), `softReach` and `matchRotation`, its weight × its layer's applied weight, its rotations nlerped by a weight under 1 (`IkModifiers.ts`). `HAND_IK` is that solve on an arm by side, with what a hand needs on top: a grip socket as its tip, the weight from AnimStates or clip curves.
@@ -76,6 +76,13 @@ Then, gated, the toolkit's rifle stance, whose clips p386 couldn't use without I
 - **A target on its own hand** (an item at its socket): the gap 0, and the hand stays within the solve's `MAX_EXTENSION` (99.99 % of the arm) of where it was: a straight arm (the test humanoid's hanging one) moves 5.3e-5 m, the solve's, not the hand's.
 - **A clip's curves are the clip's** (the first set naming them, as its contacts): an AnimState playing the same clip under another slot reads them too.
 - **Tests** (`HandIk.test.ts`, on `humanoidFull` standing on `sink`): the hand on a turned `TRANSFORM` (within 1e-5 m and 0.01°; the gap, the miss, the state; the other arm and the chest kept), a tip socket on the target, the off hand on an item the other hand's `HAND_IK` (tipped, to a moving and turning world target) holds, on its grip every frame for 30 frames (1e-5 m, 0.05°), a target on its own hand, `matchRotation: false` on a `POINT`, the pole (out, down, unset), half the weight, the states' share through a 0.5 s crossfade (equal to the AnimState's blend weight each frame), a curve over the clip's time (the share the smoothstep's, the hand on the target at its peak; another name's curve ignored), two curves sharing an edge holding 1, clips without curves 0, and no allocation over 10 000 frames (two hands, a tip, a curve, a pole, states; under 64 KB against the targets unset). `yarn test` (816 files), lint, `tsc` and `tsc -p hub` pass; the docs ratchet stays at 100 %.
+
+**As built (section 3, the draw, the section's line and the docs; 2026-12-30):**
+
+- **The draw** (`debug/_dbg__HandIkDebugDraw.ts`' `drawHandIk`, from `drawModifierDebug`): the arm, its pole, the target's cross and, with `matchRotation`, the frame the tip takes there (the solve's goal × the tip's rotation), the tip now (a small cross, the hand's matrix × the tip's position), where the pose had it (`HAND_STATE.BEFORE_*`, a small cross and a line to the tip now) and the miss (the tip to the target); the arm, the pole and the target alone when it didn't run. `TWO_BONE_IK`'s pole drawing moved into `_dbg__ModifierDebugShapes.ts` (`writeTwoBonePole`), both types' now. The Draw toggle's hint (`DRAW_HINTS`). The animation editor's sandbox draws it through the same call, so nothing of its own.
+- **The section's line** (`formatHandIk`): "weight 0.80 · share 0.80 · gap 12.3 cm · miss 0.0 cm" (the share only with `states` or a `curve`); at weight 0 "its target grip is unset", "its layer hands is out", "out of its AnimStates", "its curve lift is at 0", or "skipped (weight 0)" (its own weight 0: the values zeroed, the gap not NaN). `_dbg__AnimationSectionView.ts` was 778 lines, so the IK modifiers' formats (`formatIkModifier`, `formatLookAt`, `formatAimIk` and their helpers) moved with it into `_dbg__AnimationSectionIk.ts`; `formatModifier` stays in the view and calls them.
+- **The docs:** `features/animation/CLAUDE.md` (the files, a clip set's `ik` and `getClipIkCurves`, the `HAND_IK` entry after `AIM_IK`'s, the section's line and the IK formats' module, the draw and its tests), `debug/editor/CLAUDE.md` (the header, the `HAND_IK` fields and the specs module, the renames, the save's `DEF_KEYS` keeping `ik`). The Hub's are Phase 6's.
+- **Tests:** `HandIk.test.ts`' draw (unset: the arm and the pole at its target; set: the tip's cross at the grip, the target's cross and the frame turned by the target's rotation, the line from the tip now to where the pose had it, the miss), `_dbg__AnimationSection.test.ts` (three `HAND_IK`s: unset; the gap and miss; out of its AnimStates and in at a 0 s switch; a curve at 0 and at its peak; its own weight 0; its layer out). `yarn test` (816 files), lint, `tsc` and `tsc -p hub` pass; the docs ratchet stays at 100 %.
 
 ### Phase 2: Holds fitted per rig
 - The draw, the holster and the carries' pick-ups on MPFB, with the hand curves in the MPFB clip sets. The figures measured before and after (cm at the grip), recorded here; `humanoidLocomotionClipSets.test.ts` checks the curves' times against the notifies.

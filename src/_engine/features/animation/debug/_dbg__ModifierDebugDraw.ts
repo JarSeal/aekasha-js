@@ -18,7 +18,8 @@
 // - `LIMB_CLAMP` (p402): each clamped end's limb (the neck to the head), its cast's support (a
 //   cross), the floor under the end (a square, the gap to it) and its lift (a line down from the
 //   end to where the pose had it).
-// - `LOOK_AT` (p403): `_dbg__LookAtDebugDraw.ts`; `AIM_IK` (p403): `_dbg__AimIkDebugDraw.ts`.
+// - `LOOK_AT` (p403): `_dbg__LookAtDebugDraw.ts`; `AIM_IK` (p403): `_dbg__AimIkDebugDraw.ts`;
+//   `HAND_IK` (p404): `_dbg__HandIkDebugDraw.ts`.
 // The rig's space (the bones' `worldMatrices`) goes into the world through the skin frame's world
 // matrix, the world into the drawing's space through the caller's matrix: the scene's world for the
 // overlay, the editor's stage for its preview. Nothing allocates: the points go through module
@@ -37,10 +38,11 @@ import {
 import { CHARACTER_FACT_NUMBER } from '../graph/CharacterFacts';
 import { IK_PLANE, LOCK } from '../graph/FootModifiers';
 import { LIMB_FLOOR, LIMB_FLOOR_FLOATS, LIMB_FLOOR_KIND } from '../graph/LimbClamp';
-import { IK_SOLVE, JOINT_LIMIT_FLOATS, TWO_BONE, TWO_BONE_POLE } from '../graph/PoseIK';
+import { IK_SOLVE, JOINT_LIMIT_FLOATS, TWO_BONE } from '../graph/PoseIK';
 import { LIMB, LIMB_BONE, LIMB_COUNT } from '../graph/PoseModifierCompile';
 import { JOINT_FRAME_FLOATS, writeJointFrame, writeJointLimitShape } from './_dbg__JointLimitLines';
 import { drawAimIk } from './_dbg__AimIkDebugDraw';
+import { drawHandIk } from './_dbg__HandIkDebugDraw';
 import { drawLookAt } from './_dbg__LookAtDebugDraw';
 import {
   DRAW_SIZE,
@@ -57,6 +59,7 @@ import {
   writeFrameAxes,
   writeLegs,
   writeMiss,
+  writeTwoBonePole,
   writeYawArc,
   writeYawRay,
   type ModifierDebugSpace,
@@ -66,17 +69,7 @@ export type { ModifierDebugSpace } from './_dbg__ModifierDebugShapes';
 
 // Drawn after the opaque scene, so a line without the depth test is on top of it
 const RENDER_ORDER = 999;
-const {
-  CROSS,
-  HELD_CROSS,
-  RAY,
-  AIM_RAY,
-  FLOOR_HALF,
-  POLE_ARROW,
-  LIMIT_SHARE,
-  MIN_LIMIT,
-  MIN_MISS,
-} = DRAW_SIZE;
+const { CROSS, HELD_CROSS, RAY, AIM_RAY, FLOOR_HALF, LIMIT_SHARE, MIN_LIMIT, MIN_MISS } = DRAW_SIZE;
 const frame = new Float64Array(JOINT_FRAME_FLOATS);
 /** A chain's bones' points in the drawing's space, grown for a longer one */
 let chainPoints = new Float64Array(3 * 66);
@@ -395,24 +388,7 @@ const drawTwoBoneIk = (
   const compiled = modifier.modifier;
   const solve = modifier.solve!;
   writeBones(writers.chain, data, bones);
-  // The pole: a point's cross and a line to it from the middle joint, or a direction's arrow
-  bonePoint(data, bones[1], 0);
-  if (compiled.poleKind === TWO_BONE_POLE.POINT) {
-    if (targetPoint(space, instance, compiled.poleTarget, 3)) {
-      writeCross(writers.pole, 3, CROSS);
-      segment(writers.pole, 0, 3);
-    }
-  } else if (compiled.poleKind === TWO_BONE_POLE.DIRECTION) {
-    const [x, y, z] = compiled.poleDirection;
-    const length = Math.sqrt(x * x + y * y + z * z);
-    const k = POLE_ARROW / drawScale[0] / length;
-    const m = rigToSpace;
-    p[3] = p[0] + (m[0] * x + m[4] * y + m[8] * z) * k;
-    p[4] = p[1] + (m[1] * x + m[5] * y + m[9] * z) * k;
-    p[5] = p[2] + (m[2] * x + m[6] * y + m[10] * z) * k;
-    segment(writers.pole, 0, 3);
-    writeCross(writers.pole, 3, CROSS * 0.4);
-  }
+  writeTwoBonePole(writers.pole, data, instance, modifier, space);
   if (!targetPoint(space, instance, compiled.target, 3)) return;
   writeCross(writers.target, 3, CROSS);
   if (compiled.matchRotation) writeFrameAxes(writers.target, solve, TWO_BONE.END_QX);
@@ -584,6 +560,8 @@ export const drawModifierDebug = (
       return drawLookAt(writers, data, instance, modifier, space);
     case ANIM_MODIFIER.AIM_IK:
       return drawAimIk(writers, data, instance, modifier, space);
+    case ANIM_MODIFIER.HAND_IK:
+      return drawHandIk(writers, data, instance, modifier, space);
   }
 };
 

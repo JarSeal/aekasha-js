@@ -349,6 +349,8 @@ const DRAW_HINTS: Record<string, string> = {
     "The spine, neck and head; the maxAngle cone (cyan), the head's and eyes' looks (orange), the direction it eases toward (violet), the target (magenta) and the miss (red)",
   AIM_IK:
     'The spine; from the muzzle the barrel (orange) and where it pointed before the turn (violet), the aim point (magenta) and the miss (red)',
+  HAND_IK:
+    'The arm and its tip, the pole (violet), the target (magenta; the frame the tip takes when it matches the rotation), where the pose had the tip (orange) and the miss (red)',
 };
 
 /**
