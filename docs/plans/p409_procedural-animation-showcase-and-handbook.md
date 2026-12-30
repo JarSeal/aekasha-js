@@ -1,7 +1,7 @@
 Status: draft | not-implemented
 Category: Animation, Hub
 Epic: p400_procedural-animation-ik-and-ragdoll.md
-Blocked by: p404_hand-ik-grips-and-rifle-stance.md, p405_secondary-motion-springs-and-lean.md, p406_ragdoll.md, p407_powered-ragdoll-and-hit-reactions.md, p408_root-motion-intents.md
+Blocked by: p405_secondary-motion-springs-and-lean.md, p406_ragdoll.md, p407_powered-ragdoll-and-hit-reactions.md, p408_root-motion-intents.md
 Related: `hub/CLAUDE.md` (pages, scenes and examples, feature pages), `hub/pages/features/animation/guide.md`, `devTools/verify/CLAUDE.md` (the scene runner's configurations)
 
 # Procedural Animation Showcase and Handbook — Plan

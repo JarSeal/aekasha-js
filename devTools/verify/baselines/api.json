@@ -557,6 +557,7 @@
       "ClipPlayback": "TypeAlias",
       "PiecePlatformData": "TypeAlias",
       "PlaybackContacts": "TypeAlias",
+      "PlaybackIkCurves": "TypeAlias",
       "PRESENTATION": "Variable",
       "PRESENTATION_COUNT": "Variable",
       "RigJointLimitDef": "TypeAlias",
@@ -754,6 +755,8 @@
       "AnimFootIkDef": "TypeAlias",
       "AnimFootLockDef": "TypeAlias",
       "AnimGraphDef": "TypeAlias",
+      "AnimHandIkDef": "TypeAlias",
+      "AnimHandWallDef": "TypeAlias",
       "AnimHeightMode": "TypeAlias",
       "AnimLayerDef": "TypeAlias",
       "AnimLimbClampBone": "TypeAlias",
@@ -786,6 +789,7 @@
       "BoneRoleMap": "TypeAlias",
       "ClipContact": "TypeAlias",
       "ClipDef": "TypeAlias",
+      "ClipIkCurve": "TypeAlias",
       "ClipMarker": "TypeAlias",
       "ClipSetDef": "TypeAlias",
       "ClipSlotDef": "TypeAlias",
@@ -835,6 +839,7 @@
       "createClipMetadata": "Function",
       "drawVariant": "Function",
       "getClipContacts": "Function",
+      "getClipIkCurves": "Function",
       "getClipMarkers": "Function",
       "getClipSpeed": "Function",
       "getLayerVariants": "Function",
@@ -871,6 +876,8 @@
       "getFootCastStats": "Function",
       "queueFootCast": "Function",
       "resetFootCasts": "Function",
+      "setFootCastDirection": "Function",
+      "setFootCastPoint": "Function",
       "setFootCastPoints": "Function"
     },
     "src/_engine/features/animation/graph/FootModifiers.ts": {
@@ -890,11 +897,31 @@
       "footLanding": "Variable",
       "writeFootLanding": "Function"
     },
+    "src/_engine/features/animation/graph/HandIk.ts": {
+      "applyHandIk": "Function",
+      "HAND_STATE": "Variable",
+      "HAND_STATE_FLOATS": "Variable",
+      "HAND_WALL": "Variable",
+      "HAND_WALL_RAYS": "Variable",
+      "HAND_WALL_STATE": "Variable",
+      "HAND_WALL_STATE_FLOATS": "Variable",
+      "writeHandShare": "Function"
+    },
+    "src/_engine/features/animation/graph/HandIkCompile.ts": {
+      "CompiledHandWall": "TypeAlias",
+      "compileHandIk": "Function",
+      "HAND_WALL_DEFAULTS": "Variable"
+    },
+    "src/_engine/features/animation/graph/HandWall.ts": {
+      "updateHandWall": "Function"
+    },
     "src/_engine/features/animation/graph/IkModifiers.ts": {
       "applyChainIk": "Function",
       "applyTwoBoneIk": "Function",
       "blendRotations": "Function",
       "createIkModifierParts": "Function",
+      "HAND_SOLVE": "Variable",
+      "HAND_SOLVE_FLOATS": "Variable",
       "IkRigData": "TypeAlias",
       "keepRotations": "Function"
     },
@@ -1005,6 +1032,7 @@
       "CompiledAnimModifier": "TypeAlias",
       "CompiledAnimTarget": "TypeAlias",
       "FOOT_FLOOR": "Variable",
+      "HAND_IK_ROLES": "Variable",
       "IK_POLE": "Variable",
       "IK_SOLVER": "Variable",
       "LIMB": "Variable",
@@ -8508,6 +8536,8 @@
       "AnimFootIkDef",
       "AnimFootLockDef",
       "AnimGraphDef",
+      "AnimHandIkDef",
+      "AnimHandWallDef",
       "AnimHeightMode",
       "AnimLayerDef",
       "AnimLimbClampBone",
@@ -8560,6 +8590,7 @@
       "CheckedAnimLayers",
       "ClipContact",
       "ClipDef",
+      "ClipIkCurve",
       "ClipMarker",
       "ClipNotify",
       "ClipSetDef",

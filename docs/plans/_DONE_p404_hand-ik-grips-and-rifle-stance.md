@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-6 implemented
+Status: implemented (Phases 1-7)
 Category: Animation, Toolkit
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Related: `src/_engine/features/animation/CLAUDE.md` (Bone sockets; the toolkit graph's upper layers, stances and carries), `hub/pages/features/animation/guide.md` (Bones: sockets and attachments; Humanoid locomotion's A rifle of your own), the Armed character example (`src/app/examples/armedCharacter/`), `src/toolkit/animations/CREDITS.md`, `.claude/skills/blender-assets/SKILL.md` (the rifle prop)
@@ -455,7 +455,7 @@ Then, gated, the toolkit's rifle stance, whose clips p386 couldn't use without I
 - **The Hub image** (`exampleArmedCharacter.hub.png`): saved again by the user from the snapshot window (2026-12-30).
 - **Left to Phase 7:** what the toolkit graph's `HAND_IK`s and wall casts cost a character (decided at the review: measured, Phase 7's first section).
 
-### Phase 7: Versions, changelog, done
+### Phase 7: Versions, changelog, done — done
 - Sections:
   1. **What the hands cost** (decided at Phase 6's review, 2026-12-30: measure, not a note). The Animation page's Performance figures ("What a character costs", "The look and the aim") were taken before the toolkit graph had its twelve `HAND_IK`s. Most sit at weight 0 and are skipped; the two wall hands cast 3 rays each whenever the character is unarmed and under 0.8 m/s, a wall near or not, and only on a character with a body. Run `npx tsx devTools/bench/animationBench.ts` on a minified build (`--build`, `--runs 3`, 100 characters, `--models ual,mpfb`) on `--paths toolkit` (the graph without bodies: the hands' weights and solves) and `--paths characters` (with bodies: the wall casts, both `--worker` targets), against the recorded figures (the bench's header has the options; `features/animation/CLAUDE.md`'s Measured has the earlier runs); in the background, its log in `.cache/bench/progress.log`. Then the Hub's tables updated, or a sentence that the hands add nothing measurable; if the wall casts cost enough to matter, say so at the review before the PR (an option: the lean off by default in crowds).
   2. Versions, the changelog, the plan marked done (`docs/plans/CLAUDE.md`'s Mark the plan done; the root `CLAUDE.md`'s Versioning), `yarn checkVersions --against main`; the epic's Branches and PRs for the PR.
@@ -468,6 +468,17 @@ Then, gated, the toolkit's rifle stance, whose clips p386 couldn't use without I
 - **The Hub:** "The hands" after The look and the aim in What IK costs (the table, three points, the bench's command in `::: dev-only`), the Performance intro. `yarn hub:build --no-embed`: no errors, the API's warnings only.
 - **For the review (the plan's "if the wall casts cost enough to matter"):** 3-5 µs a character only with physics on the main thread, of the order of the feet's casts there (8.5 µs); the lean stays on by default, and the Hub says how a crowd turns it off for far characters (`leanOnWalls` false: a weight of 0 casts nothing, `HandWall.ts`' header).
 - **Seen on the way, not the hands':** with bodies on a worker the engine's animation allocates about 3 KB a frame for the 100 (`applyFootIk`, `sendBatch`, `messageWorkerAsync`: the feet's batch posted to the worker), with or without the hands.
+- **Decided at the review (2026-12-30):** the wall lean stays on by default (`leanOnWalls` true); the Hub's figures say how a crowd turns it off.
+
+**As built (section 2, versions, the changelog, done; 2026-12-31):**
+
+- **The versions:** engine and project 6.55.0 → 6.56.0, toolkit 3.16.0 → 3.17.0, app 1.58.0 → 1.59.0 (minors, the codenames kept). `yarn checkVersions --against main` passes.
+- **`CHANGELOG.md`:** the branch's entry (Engine, Toolkit, App, Project).
+- **The budgets** (`yarn sbp` failed three): the scenes' data in the first download grew 1.3 KiB (the graph's twelve `HAND_IK`s, the curves, the rifle sets, the sockets, the showcase's and the example's rifle), so the initial 462.26 KiB, `assets/index.js` 457.58 and `app` 56.48 were over 462, 457 and 56. Raised in `sbp.config.ts` to 464, 459 and 58 with the reason, as p385, p386 and p401 did; all 64 within.
+- **`yarn verify:baselines --update`:** `api.json` (`AnimHandIkDef`, `AnimHandWallDef`, `ClipIkCurve` on `aekasha/animation`, the internal hand modules), `bundle.json` (`AnimGraphRuntime.js` 57.7 → 62.2 kB gzip, `animationShowcase.js` +0.8, `exampleArmedCharacter.js` +0.4, the app's data +1.3), the embeds' (a few bytes of gzip, the chunks' hashes), `docs.json` (100 %). No debug code in the production builds.
+- **Marked done:** `implemented (Phases 1-7)`, the file `_DONE_`, its name updated in `_DONE_p401`'s and `_DONE_p403`'s `Blocks`, the epic's `Blocks`, its table and its status (p401-p404 implemented), and `p409`'s `Blocked by` (p404 dropped). The root `CLAUDE.md`'s Bootstrap flow names `HAND_IK` in the `animation()` feature's line; the readme and the nested `CLAUDE.md` files were Phase 6's.
+- Lint, `tsc`, `tsc -p hub`, `yarn test` (817 files, 8231 tests), `yarn hub:build --no-embed` (the homepage's What's new 6.56.0; the API's warnings only).
+- **The PR:** `p404_hand-ik-grips-and-rifle-stance` into `main` (the epic's Branches and PRs). After the merge, record the scene runner's baselines on `main` again (Phase 5's 25 expected failures: the showcase's debugger shots' entity ids and the example's two laser systems, and the `rifle` variant's new runs), then `yarn tagRelease`.
 
 ## Verification
 
