@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-4 implemented
+Status: in progress | Phases 0-5 implemented
 Category: Animation, Characters
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Related: `src/_engine/features/animation/CLAUDE.md` (Pose modifiers: `FOOT_LOCK`, `FOOT_IK`; The drift's height), `src/_engine/features/character/CLAUDE.md` (the floor ray, `probes`), `src/_engine/features/physics/CLAUDE.md` (the queries in both worker targets), p421_kinematic-character-controller.md (its floor for the fact source), `docs/issues/i050_dynamic-character-hops-down-slopes.md` (the body's hops the visual hides)
@@ -203,7 +203,7 @@ At a run every place: `CASTS` 5.1 / 10.7 / 18.5 (-3.3), `RAY` 3.8 / 9.1 / 20.4 (
 - **Found: a foot over a step's edge floats** (both floors; the casts by 8-9 cm on average going down and 6 cm up the 0.20 m flight, the ray by 4-7 going down, where up the 0.20 m flight its ramp plane happens to sit on the treads' noses). The rows' frames are all a foot straddling a nosing: going down, its heel points over the upper tread and its toes over the lower; going up, its toe tip on the next nosing. The support is the highest hit under the sole (Phase 0's verdict), so the whole foot is lifted onto the upper step, level, and the rest of the sole hangs over the lower tread by up to a riser. Not the reach: `drift.ground: 'FEET'` (the visual on the lower foot's floor) floats the same going down, and up the 0.15 m flight it sinks the feet more (p95 19.3 cm) and its worst over the course is 63 cm, so the toolkit graph's `'RAY'` (section 1's decision) stands. What would fix it is the foot pitched onto the edge (its heel down to the lower tread, the toes on the nosing, or the reverse) or the plant moved off the edge (p400's procedural steps, this plan's non-goal): `docs/issues/i085_foot-over-a-step-edge-floats.md`.
 - **Removed:** `src/app/scenes/thirdPersonGymScene/_dbg__FootCastSpike.ts`, `_dbg__FootCastSpikeCourse.ts` (the course) and `devTools/bench/footCastSpike.ts`, and the gym's `?footCastSpike=true` import; Phase 0's version of the three is in git history (this re-run's measuring was rewritten in place, then deleted with them).
 
-### Phase 5: Hub
+### Phase 5: Hub — done
 - Pose modifiers (`floor`, the casts, `LIMB_CLAMP`), Humanoid locomotion (the feet on stairs), the Characters page (what a controller reports for the feet), the figures in Performance.
 - From Phase 4: the Animation page's showcase paragraph (Humanoid locomotion) names `&animationShowcaseLegs=hill` beside `=hold`; the stairs' figures are section 4's (the casts against the ray, and a foot over a step's edge floating: say it as a known limit, linking `hub:issues/foot-over-a-step-edge-floats`); the terrain showcase's player is the mannequin now (its Techniques and feature pages, where they say the capsule); the gym's stairs as the feet-only steps' example (physics' reserved groups).
 
@@ -227,6 +227,13 @@ At a run every place: `CASTS` 5.1 / 10.7 / 18.5 (-3.3), `RAY` 3.8 / 9.1 / 20.4 (
 ### Phase 6: Versions, changelog, done
 
 - From Phase 5: the app's change is the bench's `--feet` (`src/app/scenes/animationBench/`) and the gym's `feet-only-steps` region; the root `CLAUDE.md`'s bench line has `--feet` already (its modifiers line is still this phase's).
+- Sections (as p401's Phase 7): 1 the docs (the root `CLAUDE.md`, the nested ones, `readme.md`); 2 the versions (p400 D14: the engine, toolkit and app minors), `CHANGELOG.md`, `yarn checkVersions --against main`, the plan marked done (`git mv`, the references, p400's status and table).
+
+**As built (section 1, the docs):**
+
+- The root `CLAUDE.md`: the Architecture map's animation line adds the feet's casts (`FOOT_IK`'s `CASTS`, the plant predicted, `drift.ground`) and `LIMB_CLAMP`, the editor's line p402's Graph data fields, physics' line the ray batch and the reserved groups (in its Physics objects in JSON). Bootstrap flow's `animation()` gets a p402 clause (the casts, the drop, the prediction, `drift.ground`, the clamp). The Physics section names `RESERVED_INTERACTION_GROUPS` (the gym's stairs the example) and `castRayBatch`. The toolkit's `humanoidLocomotion/` line names the casts and the clamp; Terrain's `terrainShowcase` its mannequin player.
+- The nested files were kept current by Phases 1-5 (animation's, its editor's, character's, physics', verify's; no new `##`, so no `aek:covers`); the editor's first line names p402.
+- `readme.md`: the Physics API's ray batch and the engine's groups; Animation's `floor: 'CASTS'` and `LIMB_CLAMP`; the casts' cost in the performance table (the Hub's What the casts cost); the terrain showcase walked by the mannequin (its section and the scenes paragraph); the animation showcase's hill; the gym's stairs.
 
 ## Verification
 
