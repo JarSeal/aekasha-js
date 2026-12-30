@@ -4,7 +4,8 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 // Node behind a fake `Worker` that structured-clones every message both ways on a macrotask
 // (`PhysicsWorkerRequests.test.ts`' bridge, with its holds of a type's replies): the ray batch's
 // one message each way, the ring's frame-late answers, a held reply, a full ring, and the replies
-// dropped (an older one than the last applied, one from a replaced world).
+// dropped (an older one than the last applied, one from a replaced world). p404 Phase 4: a cast
+// along a direction keeps the direction it was sent with.
 const bridge = vi.hoisted(() => {
   type Listener = (event: { data: unknown }) => unknown;
   const state = {
@@ -88,6 +89,9 @@ import {
   getFootCastStats,
   queueFootCast,
   resetFootCasts,
+  FootPoint,
+  setFootCastDirection,
+  setFootCastPoint,
   setFootCastPoints,
   type FootCast,
 } from './FootCasts';
@@ -229,6 +233,23 @@ describe('the feet casts (WORKER_THREAD)', () => {
     // The point is where its ray was sent from, not where the foot is now
     expect(cast.point.z).toBeGreaterThan(2.9);
     expect(getFootCastStats()).toMatchObject({ applied: 3, dropped: 0, inFlight: 0 });
+  });
+
+  test('applies a reply along the direction its rays were sent with', async () => {
+    const cast = createFootCast(0.1, 2);
+    // Along +z at the step's face (z 2, 0.2 m high), then turned before the reply lands
+    setFootCastDirection(cast, Object.assign(new FootPoint(), { z: 1 }));
+    setFootCastPoint(cast, { x: 0, y: 0.1, z: 1 });
+    castFeet(cast);
+    setFootCastDirection(cast, Object.assign(new FootPoint(), { x: -1 }));
+    setFootCastPoint(cast, { x: 1, y: 0.1, z: -3 });
+    await settleAsync();
+    expect(cast.isHit).toBe(true);
+    expect(cast.point.z).toBeCloseTo(2, 4);
+    expect([cast.point.x, cast.point.y]).toEqual([0, expect.closeTo(0.1, 5)]);
+    expect([cast.normal.x, cast.normal.y, cast.normal.z]).toEqual([0, 0, -1]);
+    expect(cast.colliderId).toBe(stepId);
+    expect(batchesSent()[0].rays).toEqual(new Float32Array([0, 0.1, 0.9, 0, 0, 1, 2.1]));
   });
 
   test("skips a frame's request while the ring is full", async () => {

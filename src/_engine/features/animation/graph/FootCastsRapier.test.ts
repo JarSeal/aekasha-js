@@ -7,48 +7,68 @@ import {
   BODY_ONLY_COLLISION_GROUPS,
   CHARACTER_COLLISION_GROUPS,
   FEET_ONLY_COLLISION_GROUPS,
+  FOOT_CAST_QUERY_GROUPS,
 } from '../../physics/InteractionGroups';
 import { createPhysicsEntity } from '../../physics/PhysicsEntity';
 import { facade, getPhysicsWorld } from '../../physics/PhysicsState';
 import { createPhysicsWorld, initPhysics } from '../../physics/PhysicsWorld';
 import type { InteractionGroupsAPI } from '../../physics/types/PhysicsColliderTypes';
-import { RAY_BATCH_IN_STRIDE, RAY_BATCH_OUT_STRIDE } from '../../physics/types/PhysicsQueryTypes';
+import {
+  QueryFilterFlags,
+  RAY_BATCH_IN_STRIDE,
+  RAY_BATCH_OUT_STRIDE,
+} from '../../physics/types/PhysicsQueryTypes';
 import {
   addFootCastPoints,
   createFootCast,
   flushFootCasts,
+  FootPoint,
   getFootCastStats,
   queueFootCast,
   resetFootCasts,
+  setFootCastDirection,
+  setFootCastPoint,
   setFootCastPoints,
   type FootCast,
 } from './FootCasts';
 
 // p402 Phase 1: the feet's casts on MAIN_THREAD, on real Rapier: the ray batch, and a foot's three
 // rays against a step's edge, the reserved groups and a hole. Each case in a lane of its own
-// along z, the ground's top at y = 0 under every lane but the hole's.
+// along z, the ground's top at y = 0 under every lane but the hole's. p404 Phase 4: casts along a
+// direction, at a wall in lane 30.
 
 let world: ECSWorld;
 
-/** A fixed box, its top at `top`, over x -1..1 and z from `z0` to `z1` */
+/** A fixed box, its top at `top`, over x -1..1 (or `x0`..`x1`) and z from `z0` to `z1` */
 const createBoxAsync = (
   top: number,
   z0: number,
   z1: number,
-  opts: { groups?: InteractionGroupsAPI; isSensor?: boolean; bottom?: number } = {}
+  opts: {
+    groups?: InteractionGroupsAPI;
+    isSensor?: boolean;
+    bottom?: number;
+    x0?: number;
+    x1?: number;
+  } = {}
 ) => {
   const bottom = opts.bottom ?? -1;
+  const x0 = opts.x0 ?? -1;
+  const x1 = opts.x1 ?? 1;
   return createPhysicsEntity(
     {
       colliders: {
         type: 'BOX',
-        hx: 1,
+        hx: (x1 - x0) / 2,
         hy: (top - bottom) / 2,
         hz: (z1 - z0) / 2,
         ...(opts.groups !== undefined ? { collisionGroups: opts.groups } : {}),
         ...(opts.isSensor ? { isSensor: true } : {}),
       },
-      body: { rigidType: 'FIXED', translation: { x: 0, y: (top + bottom) / 2, z: (z0 + z1) / 2 } },
+      body: {
+        rigidType: 'FIXED',
+        translation: { x: (x0 + x1) / 2, y: (top + bottom) / 2, z: (z0 + z1) / 2 },
+      },
     },
     { world }
   );
@@ -74,6 +94,8 @@ const castFeet = (...casts: FootCast[]) => {
 
 let stepId = -1;
 let groundId = -1;
+let wallId = -1;
+let pillarId = -1;
 
 beforeAll(async () => {
   world = new ECSWorld();
@@ -91,6 +113,9 @@ beforeAll(async () => {
   // Lane 5: a character's box 0.25 m over the ground, and a sensor
   await createBoxAsync(0.3, 4.5, 5.5, { groups: CHARACTER_COLLISION_GROUPS, bottom: 0.25 });
   await createBoxAsync(0.3, 4.5, 5.5, { isSensor: true, bottom: 0.2 });
+  // Lane 30: a wall 2 m high, its face at z 30 toward -z, and a pillar before it over x 0.3..1
+  wallId = await createBoxAsync(2, 30, 31, { bottom: 0 });
+  pillarId = await createBoxAsync(2, 29.7, 30, { bottom: 0, x0: 0.3, x1: 1 });
   // Rapier's queries see a collider from the first step after its create
   facade.engAPI!.step();
 });
@@ -215,5 +240,75 @@ describe('the feet casts (MAIN_THREAD)', () => {
     const empty = createFootCast(0.5, 1);
     castFeet(empty);
     expect(getFootCastStats().batches).toBe(2);
+  });
+});
+
+describe('the casts along a direction (MAIN_THREAD)', () => {
+  /** A unit vector as the casts take it */
+  const along = (x: number, y: number, z: number) => Object.assign(new FootPoint(), { x, y, z });
+
+  test("starts castUp back along the direction, and finds a wall's face", () => {
+    const cast = createFootCast(0.1, 1);
+    expect([cast.direction.x, cast.direction.y, cast.direction.z]).toEqual([0, -1, 0]);
+    // A shoulder 0.6 m from the wall, its ray along +z from 0.1 m behind it
+    setFootCastDirection(cast, along(0, 0, 1));
+    setFootCastPoint(cast, { x: 0, y: 1.4, z: 29.4 });
+    expect(cast.pointCount).toBe(1);
+    castFeet(cast);
+    expect(cast.isHit).toBe(true);
+    expect([cast.point.x, cast.point.y]).toEqual([0, expect.closeTo(1.4, 5)]);
+    expect(cast.point.z).toBeCloseTo(30, 4);
+    expect([cast.normal.x, cast.normal.y, cast.normal.z]).toEqual([0, 0, -1]);
+    expect(cast.colliderId).toBe(colliderOf(wallId));
+    // Out of reach: 0.1 back and 0.5 on doesn't get there
+    cast.castDown = 0.5;
+    castFeet(cast);
+    expect(cast.isHit).toBe(false);
+  });
+
+  test('takes the hit farthest back along the direction: the nearest face', () => {
+    const cast = createFootCast(0.1, 1);
+    setFootCastDirection(cast, along(0, 0, 1));
+    // Three rays along x (-0.71, 0.1, 0.46): only the last meets the pillar, 0.3 m nearer
+    setFootCastPoints(cast, { x: -0.5, y: 1.4, z: 29.4 }, { x: 0.1, y: 1.4, z: 29.4 });
+    castFeet(cast);
+    expect(cast.point.z).toBeCloseTo(29.7, 4);
+    expect(cast.point.x).toBeCloseTo(0.46, 4);
+    expect(cast.colliderId).toBe(colliderOf(pillarId));
+  });
+
+  test('gives rays down the same floats as before the direction', () => {
+    // The old rule: each ray from its point castUp up, its hit's height the origin's less its time
+    // of impact, the highest (the first of equals) the support at its point's x and z
+    const cast = createFootCast(0.5, 1);
+    footAt(cast, 0.02);
+    castFeet(cast);
+    const rays = new Float32Array(3 * RAY_BATCH_IN_STRIDE);
+    for (let i = 0; i < 3; i++) {
+      rays.set(
+        [cast.points[i * 3], cast.points[i * 3 + 1] + 0.5, cast.points[i * 3 + 2], 0, -1, 0, 1.5],
+        i * RAY_BATCH_IN_STRIDE
+      );
+    }
+    const out = new Float32Array(3 * RAY_BATCH_OUT_STRIDE);
+    getPhysicsWorld().castRayBatchSync(rays, 3, out, {
+      solid: false,
+      filterFlags: QueryFilterFlags.EXCLUDE_SENSORS,
+      filterGroups: FOOT_CAST_QUERY_GROUPS,
+    });
+    // The step under the ball and the tip, the ground under the heel, the ramp left out
+    expect(out[4]).toBe(colliderOf(groundId));
+    expect(out[RAY_BATCH_OUT_STRIDE + 4]).toBe(colliderOf(stepId));
+    let best = -1;
+    for (let i = 0; i < 3; i++) {
+      const y = rays[i * RAY_BATCH_IN_STRIDE + 1] - out[i * RAY_BATCH_OUT_STRIDE];
+      if (best < 0 || y > rays[best * RAY_BATCH_IN_STRIDE + 1] - out[best * RAY_BATCH_OUT_STRIDE]) {
+        best = i;
+      }
+    }
+    const r = best * RAY_BATCH_IN_STRIDE;
+    expect(cast.point.y).toBe(rays[r + 1] - out[best * RAY_BATCH_OUT_STRIDE]);
+    expect(cast.point.x).toBe(rays[r]);
+    expect(cast.point.z).toBe(rays[r + 2]);
   });
 });
