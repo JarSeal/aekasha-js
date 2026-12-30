@@ -18,28 +18,37 @@ import {
   setAnimationFact,
   setAnimationGraphAsync,
 } from './AnimGraphApi';
+import { MODIFIER_VALUE } from './AnimGraphSeam';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
 import {
   createGraphTestInstance,
   graphTestRuntime,
   registerGraphTestImport,
 } from './AnimGraphTestRig';
+import { setAnimationTarget } from './AnimTargetApi';
 import { clearClipSetMetadata } from './ClipSets';
+import { resetRandomStreams } from '../../../utils/RandomStreams';
 
 // p404 Phase 2's measurement: the holds the toolkit's `humanoidLocomotion` graph's clips give on
 // its three rigs (each GLB and its clip libraries read in Node and extracted as the import does,
 // as `AimIk.test.ts`' sweep reads them; the reader stays in the test that uses it), standing, no
-// character. Six ways: the pistol's draw and holster (the `stance` Fact), and the crate's and the
-// lantern's pick-up and put-down (the actions, the Fact set at `grip` and back at `release`, as an
-// app does). Each way's figure is its tip socket on the right hand (`weaponR`, `carryFrontR`,
-// `carryR`) against its target in the frame whose evaluation tells its notify (the frame an app
-// moves the item: its jump), in cm and degrees between the two frames: the pistol's `holsterR`; an
-// item stood upright on the floor (its half height, the showcase's: the crate 0.15 m, the lantern
-// 0.1 m) facing the rig's forward, at the x and z the socket has in that frame (what the
-// showcase's `CARRY_FLOOR_PLACES` are, rounded), so its gap is the height and the tilt. Per frame
-// over the clip too (`--silent=false` prints the tables), what the `ik` curves are chosen from.
-// Reading the GLBs takes some seconds, so it runs on `AEK_HAND_IK_RIGS=1`: `AEK_HAND_IK_RIGS=1 npx
-// vitest run src/_engine/features/animation/graph/HandIkRigs.test.ts --silent=false`.
+// character, and what its `HAND_IK`s make of them. Six ways: the pistol's draw and holster (the
+// `stance` Fact), and the crate's and the lantern's pick-up and put-down (the actions, the Fact set
+// at `grip` and back at `release`, as an app does). Each way's figure is its tip socket on the
+// right hand (`weaponR`, `carryFrontR`, `carryR`) against its target in the frame whose evaluation
+// tells its notify (the frame an app moves the item: its jump), in cm and degrees between the two
+// frames: the pistol's `holsterR`; an item stood upright on the floor (its half height, the
+// showcase's: the crate 0.15 m, the lantern 0.1 m) facing the rig's forward, at the x and z the
+// socket has in that frame without the `HAND_IK`s (what the showcase's `CARRY_FLOOR_PLACES` are,
+// rounded), so its gap is the height and the tilt. Each rig runs twice: before, the graph without
+// its `HAND_IK`s; after, the graph with its targets set as an app sets them (`holster` once,
+// `itemPlace` at an item way's start to the place the run before found). On a rig whose sets have
+// the curves (MPFB's) the tip is on its target at the switch, at the full weight, and its path
+// changes no faster than the clip's own (its largest second difference a frame, `MAX_JERK_RATIO`);
+// on the others the `HAND_IK`s do nothing. Per frame over the clip too (`--silent=false` prints
+// the tables), what the `ik` curves were chosen from. Reading the GLBs takes some seconds, so it
+// runs on `AEK_HAND_IK_RIGS=1`: `AEK_HAND_IK_RIGS=1 npx vitest run
+// src/_engine/features/animation/graph/HandIkRigs.test.ts --silent=false`.
 
 const TOOLKIT = new URL('../../../../toolkit/', import.meta.url);
 const readJson = <T>(file: string) => JSON.parse(readFileSync(new URL(file, TOOLKIT), 'utf8')) as T;
@@ -215,10 +224,18 @@ const socketMatrix = (socket: RigSocketDef) => {
   );
 };
 
-/** One frame of a way: its clip's time, the tip's frame and (the holster's) the target's */
-type WayFrame = { time: number; tip: THREE.Matrix4; target: THREE.Matrix4 | null };
-/** A way's run: its frames while its clip played, the one that told the notify */
-type WayRun = { way: Way; frames: WayFrame[]; notifyFrame: number };
+/** One frame of a way: its clip's time, the tip's frame, (the holster's) the target's, and its
+ * `HAND_IK`'s weight and share (0 without one) */
+type WayFrame = {
+  time: number;
+  tip: THREE.Matrix4;
+  target: THREE.Matrix4 | null;
+  weight: number;
+  share: number;
+};
+/** A way's run: its frames while its clip played, the one that told the notify, and an item's
+ * place (the run's own from its notify frame, or the one it was given) */
+type WayRun = { way: Way; frames: WayFrame[]; notifyFrame: number; place: THREE.Matrix4 | null };
 
 /** The angle between two frames' rotations, degrees */
 const angleBetween = (a: THREE.Matrix4, b: THREE.Matrix4) => {
@@ -233,13 +250,9 @@ const floorPlace = (tip: THREE.Matrix4, halfHeight: number) => {
   return new THREE.Matrix4().makeTranslation(at.x, halfHeight, at.z);
 };
 
-/** A way's target in a frame: the holster as the frame has it, or the item's place by the notify
- * frame's tip */
-const targetOf = (run: WayRun, frame: WayFrame) => {
-  const { target } = run.way;
-  if ('socket' in target) return frame.target!;
-  return floorPlace(run.frames[run.notifyFrame].tip, target.halfHeight);
-};
+/** A way's target in a frame: the holster as the frame has it, or the item's place */
+const targetOf = (run: WayRun, frame: WayFrame) =>
+  'socket' in run.way.target ? frame.target! : run.place!;
 
 /** The tip's gap to the target in a frame: cm and degrees */
 const gapOf = (run: WayRun, frame: WayFrame) => {
@@ -249,13 +262,32 @@ const gapOf = (run: WayRun, frame: WayFrame) => {
   return { cm: tip.distanceTo(goal) * 100, degrees: angleBetween(frame.tip, target) };
 };
 
-/** Runs the six ways in turn on a fresh instance of the rig on `graph`, recording each */
+/** How far the tip moved from the frame before, cm (0 for the first) */
+const movedOf = ({ frames }: WayRun, f: number) =>
+  f > 0
+    ? new THREE.Vector3()
+        .setFromMatrixPosition(frames[f].tip)
+        .distanceTo(new THREE.Vector3().setFromMatrixPosition(frames[f - 1].tip)) * 100
+    : 0;
+
+type ToolkitRig = Awaited<ReturnType<typeof readRigAsync>>;
+
+/**
+ * Runs the six ways in turn on a fresh instance of the rig on `graph`, recording each. Its targets
+ * as an app sets them: `holster` once, the rig's `holsterR`; `itemPlace` at a pick-up's or a
+ * put-down's start, the way's place in `places` (none given: unset, and each item way's place is
+ * its own, by its notify frame's tip).
+ */
 const runWaysAsync = async (
   world: ECSWorld,
-  { id, suffix }: (typeof RIGS)[number],
-  graph: AnimGraphDef
+  id: string,
+  { base, stances, rig }: ToolkitRig,
+  graph: AnimGraphDef,
+  places?: ReadonlyMap<string, THREE.Matrix4>
 ) => {
-  const { base, stances, rig } = await readRigAsync(id, suffix);
+  // The idle's variants are drawn from a seeded stream (`anim:<import>`): restarted, as a scene
+  // load does, so every run plays the same idle under the hand (its hips carry the holster)
+  resetRandomStreams();
   const { id: entityId, instance: data } = createGraphTestInstance(world, undefined, id);
   expect(
     await setAnimationGraphAsync(entityId, graph, {
@@ -267,6 +299,19 @@ const runWaysAsync = async (
   ).toBe(true);
   for (const [name, set] of Object.entries(stances)) {
     expect(setAnimationClipSet(entityId, name, set)).toBe(true);
+  }
+  // The rig's `holsterR`, by its bone and offset: a socket by name is found through the scene's
+  // data (its listed rigs), which a test has none of
+  const holsterR = rig.sockets.holsterR;
+  const holsterBone = holsterR.bone ?? rig.roles[holsterR.role!]!;
+  if (places) {
+    const { position, rotation, scale } = holsterR;
+    expect(
+      setAnimationTarget(entityId, 'holster', {
+        bone: holsterBone,
+        offset: { position, rotation, scale },
+      })
+    ).toBe(true);
   }
   const instance = (data as AnimationData).graph!;
   const boneOf = (socket: RigSocketDef) =>
@@ -285,8 +330,9 @@ const runWaysAsync = async (
     // Told by both layers playing a carry's clip: the first
     if (current.notifyFrame >= 0) return;
     current.notifyFrame = current.frames.length;
-    if (current.way.stanceAtNotify)
+    if (current.way.stanceAtNotify) {
       setAnimationFact(entityId, 'stance', current.way.stanceAtNotify);
+    }
   });
   /** The way's clip's time this frame, -1 while it isn't playing */
   const clipTime = (way: Way) => {
@@ -308,8 +354,16 @@ const runWaysAsync = async (
     for (const way of WAYS) {
       const tip = socketAt(way.tip);
       const holster = 'socket' in way.target ? socketAt(way.target.socket) : null;
-      const run: WayRun = { way, frames: [], notifyFrame: -1 };
+      // The way's HAND_IK: the one whose tip is the way's
+      const hand = instance.modifiers.find(({ modifier }) => modifier.tipSocket === way.tip);
+      const place = places?.get(way.name) ?? null;
+      const run: WayRun = { way, frames: [], notifyFrame: -1, place };
       current = run;
+      if (place) {
+        const position = new THREE.Vector3().setFromMatrixPosition(place);
+        const rotation = new THREE.Quaternion().setFromRotationMatrix(place);
+        expect(setAnimationTarget(entityId, 'itemPlace', { position, rotation })).toBe(true);
+      }
       way.start(entityId);
       for (let f = 0; f < WAY_SECONDS * FPS; f++) {
         // The listener runs in the step, marking the frame about to be recorded
@@ -320,10 +374,19 @@ const runWaysAsync = async (
           if (run.frames.length > 0) break;
           continue;
         }
-        run.frames.push({ time, tip: tip(), target: holster?.() ?? null });
+        run.frames.push({
+          time,
+          tip: tip(),
+          target: holster?.() ?? null,
+          weight: hand?.values[MODIFIER_VALUE.WEIGHT] ?? 0,
+          share: hand?.values[MODIFIER_VALUE.HAND_SHARE] ?? 0,
+        });
       }
       current = null;
       expect(run.notifyFrame, `${id} ${way.name}: its ${way.notify}`).toBeGreaterThanOrEqual(0);
+      if (!('socket' in way.target) && !run.place) {
+        run.place = floorPlace(run.frames[run.notifyFrame].tip, way.target.halfHeight);
+      }
       runs.push(run);
     }
   } finally {
@@ -337,29 +400,72 @@ const runWaysAsync = async (
 
 /** The frames printed around the notify, s either side */
 const TABLE_SPAN = 0.6;
+/** A way's figure: the tip from its target at the notify, and the tip's largest move and change
+ * of move a frame over the clip (cm) */
+type Figure = { cm: number; degrees: number; step: number; jerk: number };
+
+/** How much faster than the clip's own the tip's path may change with the IK: the crate's fall
+ * takes the hand from the floor while its clip lifts it (3.2 cm a frame² against its 2.8) */
+const MAX_JERK_RATIO = 1.25;
+
+/** The tip's change of move at a frame (its second difference: an acceleration, cm a frame a
+ * frame; 0 for the first two) */
+const accelerationOf = ({ frames }: WayRun, f: number) => {
+  if (f < 2) return 0;
+  const at = (g: number) => new THREE.Vector3().setFromMatrixPosition(frames[g].tip);
+  return (
+    at(f)
+      .sub(at(f - 1))
+      .sub(at(f - 1).sub(at(f - 2)))
+      .length() * 100
+  );
+};
 
 describe.runIf(isSwept)("the toolkit's holds on its three rigs", () => {
   const world = new ECSWorld({ id: DEFAULT_ECS_WORLD_ID, maxEntities: 32 });
   const graph = readJson<AnimGraphDef>(`${SETS}humanoidLocomotion.animGraph.json`);
-  /** Each rig's ways' figures at the notify */
-  const figures: Record<string, Record<string, { cm: number; degrees: number }>> = {};
+  /** The graph without its HAND_IKs: the clips' own holds */
+  const without: AnimGraphDef = {
+    ...graph,
+    modifiers: graph.modifiers!.filter(({ type }) => type !== 'HAND_IK'),
+  };
+  /** Each rig's ways' figures, before (without the HAND_IKs) and after */
+  const figures: Record<string, Record<string, { before: Figure; after: Figure }>> = {};
 
   beforeAll(() => {
     setAnimationRuntime(graphTestRuntime);
     clearClipSetMetadata();
   });
   afterAll(() => {
+    const format = ({ cm, degrees }: Figure) => `${cm.toFixed(2)} cm ${degrees.toFixed(2)}°`;
+    for (const side of ['before', 'after'] as const) {
+      // eslint-disable-next-line no-console -- the measurement's table, run only by hand
+      console.log(`\nThe tip from its target at the notify, ${side} (cm, degrees)`);
+      // eslint-disable-next-line no-console -- the measurement's table, run only by hand
+      console.table(
+        Object.fromEntries(
+          Object.entries(figures).map(([rig, ways]) => [
+            rig,
+            Object.fromEntries(
+              Object.entries(ways).map(([way, figure]) => [way, format(figure[side])])
+            ),
+          ])
+        )
+      );
+    }
     // eslint-disable-next-line no-console -- the measurement's table, run only by hand
-    console.log('\nThe tip from its target at the notify (cm, degrees)');
+    console.log(
+      "\nThe tip's largest move a frame and change of move a frame over the clip, before → after (cm)"
+    );
     // eslint-disable-next-line no-console -- the measurement's table, run only by hand
     console.table(
       Object.fromEntries(
         Object.entries(figures).map(([rig, ways]) => [
           rig,
           Object.fromEntries(
-            Object.entries(ways).map(([way, { cm, degrees }]) => [
+            Object.entries(ways).map(([way, { before, after }]) => [
               way,
-              `${cm.toFixed(1)} cm ${degrees.toFixed(1)}°`,
+              `${before.step.toFixed(1)} → ${after.step.toFixed(1)}, ${before.jerk.toFixed(1)} → ${after.jerk.toFixed(1)}`,
             ])
           ),
         ])
@@ -369,34 +475,66 @@ describe.runIf(isSwept)("the toolkit's holds on its three rigs", () => {
 
   test.each(RIGS)(
     '$id',
-    async (rigDef) => {
+    async ({ id, suffix }) => {
       // A clip's metadata is the first set's naming it: each rig's sets register their own
       clearClipSetMetadata();
-      const runs = await runWaysAsync(world, rigDef, graph);
-      figures[rigDef.id] = {};
-      for (const run of runs) {
-        const { way, frames, notifyFrame } = run;
-        figures[rigDef.id][way.name] = gapOf(run, frames[notifyFrame]);
-        const rows = frames
+      const toolkitRig = await readRigAsync(id, suffix);
+      const befores = await runWaysAsync(world, id, toolkitRig, without);
+      // The items' places as an app has them per rig: where the clips' hands take them
+      const places = new Map(
+        befores.flatMap(({ way, place }) => (place ? [[way.name, place]] : []))
+      );
+      const afters = await runWaysAsync(world, id, toolkitRig, graph, places);
+      const hasCurves = suffix === 'Mpfb';
+      figures[id] = {};
+      for (const [r, before] of befores.entries()) {
+        const after = afters[r];
+        const { way, notifyFrame } = before;
+        // The same clip times, frame for frame: only the hand moved
+        expect(after.notifyFrame, way.name).toBe(notifyFrame);
+        expect(after.frames.map(({ time }) => time)).toEqual(before.frames.map(({ time }) => time));
+        const figureOf = (run: WayRun): Figure => ({
+          ...gapOf(run, run.frames[notifyFrame]),
+          step: Math.max(...run.frames.map((_, f) => movedOf(run, f))),
+          jerk: Math.max(...run.frames.map((_, f) => accelerationOf(run, f))),
+        });
+        figures[id][way.name] = { before: figureOf(before), after: figureOf(after) };
+        const { after: fit } = figures[id][way.name];
+        if (hasCurves) {
+          // On its target at the switch, at its full weight: the item jumps by nothing
+          expect.soft(after.frames[notifyFrame].weight, way.name).toBeCloseTo(1, 6);
+          expect.soft(fit.cm, way.name).toBeLessThan(0.1);
+          expect.soft(fit.degrees, way.name).toBeLessThan(0.1);
+          // Eased in and out: the hand's path changes no faster than the clip's own does
+          expect
+            .soft(fit.jerk, way.name)
+            .toBeLessThan(figures[id][way.name].before.jerk * MAX_JERK_RATIO);
+        } else {
+          // No curves (Phase 3's): the HAND_IKs do nothing
+          for (const frame of after.frames) expect(frame.weight).toBe(0);
+          expect(fit.cm).toBeCloseTo(figures[id][way.name].before.cm, 6);
+        }
+        if (!hasCurves) continue;
+        const rows = before.frames
           .map((frame, f) => {
-            const gap = gapOf(run, frame);
-            const moved =
-              f > 0
-                ? new THREE.Vector3()
-                    .setFromMatrixPosition(frame.tip)
-                    .distanceTo(new THREE.Vector3().setFromMatrixPosition(frames[f - 1].tip)) * 100
-                : 0;
+            const was = gapOf(before, frame);
+            const is = gapOf(after, after.frames[f]);
             return {
               frame: f - notifyFrame,
               time: frame.time.toFixed(3),
-              'gap cm': gap.cm.toFixed(1),
-              'gap °': gap.degrees.toFixed(1),
-              'tip cm/frame': moved.toFixed(1),
+              share: after.frames[f].share.toFixed(2),
+              'gap cm': `${was.cm.toFixed(1)} → ${is.cm.toFixed(1)}`,
+              'gap °': `${was.degrees.toFixed(1)} → ${is.degrees.toFixed(1)}`,
+              'tip cm/frame': `${movedOf(before, f).toFixed(1)} → ${movedOf(after, f).toFixed(1)}`,
+              'tip cm/frame²': `${accelerationOf(before, f).toFixed(1)} → ${accelerationOf(after, f).toFixed(1)}`,
             };
           })
-          .filter((_, f) => Math.abs(frames[f].time - frames[notifyFrame].time) <= TABLE_SPAN);
+          .filter(
+            (_, f) =>
+              Math.abs(before.frames[f].time - before.frames[notifyFrame].time) <= TABLE_SPAN
+          );
         // eslint-disable-next-line no-console -- the measurement's table, run only by hand
-        console.log(`\n${rigDef.id}, ${way.name}: ${way.clip}'s ${way.notify} at frame 0`);
+        console.log(`\n${id}, ${way.name}: ${way.clip}'s ${way.notify} at frame 0`);
         // eslint-disable-next-line no-console -- the measurement's table, run only by hand
         console.table(rows);
       }

@@ -172818,6 +172818,40 @@
           "keepChest": "aim"
         },
         {
+          "type": "HAND_IK",
+          "layer": "upper",
+          "side": "RIGHT",
+          "target": "holster",
+          "tip": "weaponR",
+          "states": [
+            "pistolEquip",
+            "pistolUnequip"
+          ],
+          "curve": "grip"
+        },
+        {
+          "type": "HAND_IK",
+          "side": "RIGHT",
+          "target": "itemPlace",
+          "tip": "carryFrontR",
+          "states": [
+            "carryPickUp",
+            "carryPutDown"
+          ],
+          "curve": "grip"
+        },
+        {
+          "type": "HAND_IK",
+          "side": "RIGHT",
+          "target": "itemPlace",
+          "tip": "carryR",
+          "states": [
+            "carryOneHandPickUp",
+            "carryOneHandPutDown"
+          ],
+          "curve": "grip"
+        },
+        {
           "type": "LIMB_CLAMP",
           "states": [
             "tumbleBrace",
@@ -172838,6 +172872,12 @@
           "type": "POINT"
         },
         "barrel": {
+          "type": "TRANSFORM"
+        },
+        "holster": {
+          "type": "TRANSFORM"
+        },
+        "itemPlace": {
           "type": "TRANSFORM"
         }
       },
@@ -173401,7 +173441,7 @@
     },
     "humanoidCarryMpfb": {
       "name": "Humanoid carry (MPFB human)",
-      "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carry', once, when the character gets the item. The pick-up's grip where the hands take the item, the put-down's release where they leave it, so an app attaches it to the rig's socket (carryFrontR) and detaches it there; the same clip and notifies in both layers' slots. Edit it with humanoidCarry.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
+      "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carry', once, when the character gets the item. The pick-up's grip where the hands take the item, the put-down's release where they leave it, so an app attaches it to the rig's socket (carryFrontR) and detaches it there; the same clip and notifies in both layers' slots. Edit it with humanoidCarry.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The pick-up's and the put-down's ik curves grip hold the right hand on the crate's place around the grip and the release (two curves sharing an edge), so the graph's HAND_IK puts this rig's carryFrontR on the graph's target itemPlace, where the app stands the crate: its retargeted hands hold it 9 cm low. The library's set has none.",
       "importId": "mpfbHumanClips",
       "clips": {
         "carryIdle": {
@@ -173419,6 +173459,20 @@
               "time": 0.767,
               "bone": "RIGHT_HAND"
             }
+          ],
+          "ik": [
+            {
+              "name": "grip",
+              "from": 0.433,
+              "peak": 0.733,
+              "to": 0.8
+            },
+            {
+              "name": "grip",
+              "from": 0.733,
+              "peak": 0.8,
+              "to": 1.1
+            }
           ]
         },
         "carryUnequip": {
@@ -173431,6 +173485,20 @@
               "name": "release",
               "time": 1.167,
               "bone": "RIGHT_HAND"
+            }
+          ],
+          "ik": [
+            {
+              "name": "grip",
+              "from": 0.833,
+              "peak": 1.133,
+              "to": 1.2
+            },
+            {
+              "name": "grip",
+              "from": 1.133,
+              "peak": 1.2,
+              "to": 1.5
             }
           ]
         },
@@ -173445,6 +173513,20 @@
               "time": 0.767,
               "bone": "RIGHT_HAND"
             }
+          ],
+          "ik": [
+            {
+              "name": "grip",
+              "from": 0.433,
+              "peak": 0.733,
+              "to": 0.8
+            },
+            {
+              "name": "grip",
+              "from": 0.733,
+              "peak": 0.8,
+              "to": 1.1
+            }
           ]
         },
         "carryPutDown": {
@@ -173457,6 +173539,20 @@
               "name": "release",
               "time": 1.167,
               "bone": "RIGHT_HAND"
+            }
+          ],
+          "ik": [
+            {
+              "name": "grip",
+              "from": 0.833,
+              "peak": 1.133,
+              "to": 1.2
+            },
+            {
+              "name": "grip",
+              "from": 1.133,
+              "peak": 1.2,
+              "to": 1.5
             }
           ]
         }
@@ -173528,7 +173624,7 @@
     },
     "humanoidCarryOneHandMpfb": {
       "name": "Humanoid carry one hand (MPFB human)",
-      "description": "The humanoidLocomotion graph's clips for the CARRY_ONE_HAND stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. The pick-up's grip where the hand takes the lantern, the put-down's release where it leaves it, so an app attaches it to the rig's socket (carryR) and detaches it there; the same clip and notifies in both layers' slots. Edit it with humanoidCarryOneHand.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
+      "description": "The humanoidLocomotion graph's clips for the CARRY_ONE_HAND stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. The pick-up's grip where the hand takes the lantern, the put-down's release where it leaves it, so an app attaches it to the rig's socket (carryR) and detaches it there; the same clip and notifies in both layers' slots. Edit it with humanoidCarryOneHand.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The pick-up's and the put-down's ik curves grip hold the hand on the lantern's place around the grip and the release (two curves sharing an edge), so the graph's HAND_IK puts this rig's carryR on the graph's target itemPlace, where the app stands the lantern: its retargeted hand holds it 8 cm low. The library's set has none.",
       "importId": "mpfbHumanClips",
       "clips": {
         "carryOneHandIdle": "Idle_Lantern_Loop",
@@ -173543,6 +173639,20 @@
               "time": 0.833,
               "bone": "RIGHT_HAND"
             }
+          ],
+          "ik": [
+            {
+              "name": "grip",
+              "from": 0.5,
+              "peak": 0.767,
+              "to": 0.9
+            },
+            {
+              "name": "grip",
+              "from": 0.767,
+              "peak": 0.9,
+              "to": 1.133
+            }
           ]
         },
         "carryOneHandUnequip": {
@@ -173555,6 +173665,20 @@
               "name": "release",
               "time": 1.1,
               "bone": "RIGHT_HAND"
+            }
+          ],
+          "ik": [
+            {
+              "name": "grip",
+              "from": 0.8,
+              "peak": 1.033,
+              "to": 1.167
+            },
+            {
+              "name": "grip",
+              "from": 1.033,
+              "peak": 1.167,
+              "to": 1.433
             }
           ]
         },
@@ -173569,6 +173693,20 @@
               "time": 0.833,
               "bone": "RIGHT_HAND"
             }
+          ],
+          "ik": [
+            {
+              "name": "grip",
+              "from": 0.5,
+              "peak": 0.767,
+              "to": 0.9
+            },
+            {
+              "name": "grip",
+              "from": 0.767,
+              "peak": 0.9,
+              "to": 1.133
+            }
           ]
         },
         "carryOneHandPutDown": {
@@ -173581,6 +173719,20 @@
               "name": "release",
               "time": 1.1,
               "bone": "RIGHT_HAND"
+            }
+          ],
+          "ik": [
+            {
+              "name": "grip",
+              "from": 0.8,
+              "peak": 1.033,
+              "to": 1.167
+            },
+            {
+              "name": "grip",
+              "from": 1.033,
+              "peak": 1.167,
+              "to": 1.433
             }
           ]
         }
@@ -179311,7 +179463,7 @@
     },
     "humanoidPistolMpfb": {
       "name": "Humanoid pistol (MPFB human)",
-      "description": "The humanoidLocomotion graph's clips for the PISTOL stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'pistol', once, when the character gets the item. The draw's and the holster's grip where the hand takes and leaves the pistol (frame 10 of 31, 24 of 37 at 30 fps), so an app moves it between the rig's holsterR and weaponR sockets there; the shot's at the kick's start, the reload's magIn where the left hand is back at the pistol. The aim's poses are added against the neutral, the idle's first frame. Edit it with humanoidPistol.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
+      "description": "The humanoidLocomotion graph's clips for the PISTOL stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'pistol', once, when the character gets the item. The draw's and the holster's grip where the hand takes and leaves the pistol (frame 10 of 31, 24 of 37 at 30 fps), so an app moves it between the rig's holsterR and weaponR sockets there; the shot's at the kick's start, the reload's magIn where the left hand is back at the pistol. The aim's poses are added against the neutral, the idle's first frame. Edit it with humanoidPistol.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The draw's and the holster's ik curves grip hold the hand on the holster around the grip (two curves sharing an edge: 1 from the first's peak to the second's), so the graph's HAND_IK puts this rig's weaponR on its own holsterR there (the graph's target holster): its retargeted hand stops 10.7 cm short of it. The library's set has none (its hand is within 2 cm).",
       "importId": "mpfbHumanClips",
       "clips": {
         "pistolIdle": "Pistol_Idle_Loop",
@@ -179326,6 +179478,20 @@
               "time": 0.333,
               "bone": "RIGHT_HAND"
             }
+          ],
+          "ik": [
+            {
+              "name": "grip",
+              "from": 0.1,
+              "peak": 0.3,
+              "to": 0.433
+            },
+            {
+              "name": "grip",
+              "from": 0.3,
+              "peak": 0.433,
+              "to": 0.667
+            }
           ]
         },
         "pistolUnequip": {
@@ -179338,6 +179504,20 @@
               "name": "grip",
               "time": 0.8,
               "bone": "RIGHT_HAND"
+            }
+          ],
+          "ik": [
+            {
+              "name": "grip",
+              "from": 0.433,
+              "peak": 0.7,
+              "to": 0.867
+            },
+            {
+              "name": "grip",
+              "from": 0.7,
+              "peak": 0.867,
+              "to": 1.1
             }
           ]
         },

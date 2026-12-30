@@ -271,6 +271,12 @@
     },
     "barrel": {
       "type": "TRANSFORM"
+    },
+    "holster": {
+      "type": "TRANSFORM"
+    },
+    "itemPlace": {
+      "type": "TRANSFORM"
     }
   },
   "layers": [
@@ -3400,6 +3406,31 @@
       "weightBlendTime": 0.2,
       "target": "lookAt",
       "keepChest": "aim"
+    },
+    {
+      "type": "HAND_IK",
+      "layer": "upper",
+      "side": "RIGHT",
+      "target": "holster",
+      "tip": "weaponR",
+      "states": ["pistolEquip", "pistolUnequip"],
+      "curve": "grip"
+    },
+    {
+      "type": "HAND_IK",
+      "side": "RIGHT",
+      "target": "itemPlace",
+      "tip": "carryFrontR",
+      "states": ["carryPickUp", "carryPutDown"],
+      "curve": "grip"
+    },
+    {
+      "type": "HAND_IK",
+      "side": "RIGHT",
+      "target": "itemPlace",
+      "tip": "carryR",
+      "states": ["carryOneHandPickUp", "carryOneHandPutDown"],
+      "curve": "grip"
     },
     {
       "type": "LIMB_CLAMP",

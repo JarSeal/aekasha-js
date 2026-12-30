@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.schemas/clipSet.schema.json",
   "name": "Humanoid pistol (MPFB human)",
-  "description": "The humanoidLocomotion graph's clips for the PISTOL stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'pistol', once, when the character gets the item. The draw's and the holster's grip where the hand takes and leaves the pistol (frame 10 of 31, 24 of 37 at 30 fps), so an app moves it between the rig's holsterR and weaponR sockets there; the shot's at the kick's start, the reload's magIn where the left hand is back at the pistol. The aim's poses are added against the neutral, the idle's first frame. Edit it with humanoidPistol.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
+  "description": "The humanoidLocomotion graph's clips for the PISTOL stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'pistol', once, when the character gets the item. The draw's and the holster's grip where the hand takes and leaves the pistol (frame 10 of 31, 24 of 37 at 30 fps), so an app moves it between the rig's holsterR and weaponR sockets there; the shot's at the kick's start, the reload's magIn where the left hand is back at the pistol. The aim's poses are added against the neutral, the idle's first frame. Edit it with humanoidPistol.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The draw's and the holster's ik curves grip hold the hand on the holster around the grip (two curves sharing an edge: 1 from the first's peak to the second's), so the graph's HAND_IK puts this rig's weaponR on its own holsterR there (the graph's target holster): its retargeted hand stops 10.7 cm short of it. The library's set has none (its hand is within 2 cm).",
   "importId": "mpfbHumanClips",
   "clips": {
     "pistolIdle": "Pistol_Idle_Loop",
@@ -16,6 +16,20 @@
           "time": 0.333,
           "bone": "RIGHT_HAND"
         }
+      ],
+      "ik": [
+        {
+          "name": "grip",
+          "from": 0.1,
+          "peak": 0.3,
+          "to": 0.433
+        },
+        {
+          "name": "grip",
+          "from": 0.3,
+          "peak": 0.433,
+          "to": 0.667
+        }
       ]
     },
     "pistolUnequip": {
@@ -28,6 +42,20 @@
           "name": "grip",
           "time": 0.8,
           "bone": "RIGHT_HAND"
+        }
+      ],
+      "ik": [
+        {
+          "name": "grip",
+          "from": 0.433,
+          "peak": 0.7,
+          "to": 0.867
+        },
+        {
+          "name": "grip",
+          "from": 0.7,
+          "peak": 0.867,
+          "to": 1.1
         }
       ]
     },

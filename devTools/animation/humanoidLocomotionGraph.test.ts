@@ -23,7 +23,7 @@ import { SRC_DIR } from '../paths';
 // L37): its crouch and the ground ahead; p386 Phase 1 (U2, U4, U5): its upper layer, and Phase 2
 // (U9, U10): the stances' machine and the one-hand carry's layer, Phase 3 (U13-U15): the aim
 // layer and the AIM_YAW, Phase 4 (U17, U21-U24): the actions and the gesture layer, and Phase 5
-// (U29-U32): the hits, the breath and the rifle's aim; p403 Phase 3: the AIM_IK and the LOOK_AT; its compiled rows and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
+// (U29-U32): the hits, the breath and the rifle's aim; p403 Phase 3: the AIM_IK and the LOOK_AT; p404 Phase 2: the HAND_IKs; its compiled rows and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
 // checks the graph's data says what the plan decided)
 
 const HUMANOID_LOCOMOTION_DIR = path.join(SRC_DIR, 'toolkit/animations/humanoidLocomotion');
@@ -340,6 +340,9 @@ describe('the humanoid locomotion graph', () => {
       'FOOT_IK',
       'AIM_IK',
       'LOOK_AT',
+      'HAND_IK',
+      'HAND_IK',
+      'HAND_IK',
       'LIMB_CLAMP',
     ]);
     // Each foot on its own floor: its rays at the heel, the ball and the toe's tip (p402 Phase 4),
@@ -374,6 +377,8 @@ describe('the humanoid locomotion graph', () => {
       lookAt: { type: 'POINT' },
       aim: { type: 'POINT' },
       barrel: { type: 'TRANSFORM' },
+      holster: { type: 'TRANSFORM' },
+      itemPlace: { type: 'TRANSFORM' },
     });
     const valueOf = (type: string, set: Values) => {
       const expression = graph.expressions.find(({ slot }) => slot === modifierOf(type).weightSlot);
@@ -412,6 +417,55 @@ describe('the humanoid locomotion graph', () => {
     expect(order.indexOf('AIM_IK')).toBeGreaterThan(order.indexOf('FOOT_IK'));
     expect(order.indexOf('AIM_IK')).toBeGreaterThan(order.indexOf('AIM_YAW'));
     expect(order.indexOf('LOOK_AT')).toBe(order.indexOf('AIM_IK') + 1);
+  });
+
+  // p404 Phase 2
+  it("puts the right hand on the holster and the items around the clips' grips, after the look and before the clamp", () => {
+    const hands = graph.modifiers.filter(({ typeName }) => typeName === 'HAND_IK');
+    const order = graph.modifiers.map(({ typeName }) => typeName);
+    expect(order.indexOf('HAND_IK')).toBe(order.indexOf('LOOK_AT') + 1);
+    expect(order.indexOf('LIMB_CLAMP')).toBe(order.lastIndexOf('HAND_IK') + 1);
+    expect(graph.ikCurves).toEqual(['grip']);
+    /** A modifier's AnimStates by name, from its mask over its layer's */
+    const statesOf = ({ layer, stateMask }: (typeof hands)[number]) =>
+      graph.layers[layer].states.filter((_, s) => stateMask?.[s]).map(({ name }) => name);
+    expect(
+      hands.map((hand) => ({
+        layer: graph.layers[hand.layer].name,
+        target: graph.targets[hand.target].name,
+        tip: hand.tipSocket,
+        states: statesOf(hand),
+        bones: hand.boneNames,
+      }))
+    ).toEqual([
+      {
+        layer: 'upper',
+        target: 'holster',
+        tip: 'weaponR',
+        states: ['pistolEquip', 'pistolUnequip'],
+        bones: ['RIGHT_UPPER_ARM', 'RIGHT_LOWER_ARM', 'RIGHT_HAND'],
+      },
+      {
+        layer: 'base',
+        target: 'itemPlace',
+        tip: 'carryFrontR',
+        states: ['carryPickUp', 'carryPutDown'],
+        bones: ['RIGHT_UPPER_ARM', 'RIGHT_LOWER_ARM', 'RIGHT_HAND'],
+      },
+      {
+        layer: 'base',
+        target: 'itemPlace',
+        tip: 'carryR',
+        states: ['carryOneHandPickUp', 'carryOneHandPutDown'],
+        bones: ['RIGHT_UPPER_ARM', 'RIGHT_LOWER_ARM', 'RIGHT_HAND'],
+      },
+    ]);
+    for (const hand of hands) {
+      // Its weight its AnimStates' and their clips' curves alone, the hand turned with the item,
+      // the elbow where the pose bends it
+      expect(hand).toMatchObject({ weight: 1, weightSlot: -1, curve: 0, matchRotation: true });
+      expect(hand.softReach).toBe(0);
+    }
   });
 
   it('clamps every end over the floor in the full-body AnimStates alone, each end casting', () => {

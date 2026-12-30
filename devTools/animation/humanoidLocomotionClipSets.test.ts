@@ -39,6 +39,7 @@ const FOOT_ROLES: Record<string, string> = { footL: 'LEFT_FOOT', footR: 'RIGHT_F
 type Marker = { name: string; time: number };
 type Notify = { name: string; time: number; minWeight?: number; bone?: string };
 type Contact = { foot: string; start: number; end: number };
+type IkCurve = { name: string; from: number; peak: number; to: number };
 type ClipRef = string | { importId: string; name: string };
 type Clip =
   | ClipRef
@@ -48,6 +49,7 @@ type Clip =
       notifies?: Notify[];
       speed?: number;
       contacts?: Contact[];
+      ik?: IkCurve[];
     };
 type Slot = Clip | { variants: { clip: Clip; weight?: number }[] };
 type ClipSet = { importId: string; clips: Record<string, Slot> };
@@ -258,6 +260,75 @@ describe("the humanoid locomotion graph's clip sets", () => {
     expect(carry.carryEquip).toEqual(carry.carryPickUp);
     expect(carry.carryUnequip).toEqual(carry.carryPutDown);
     const oneHand = stances.carryOneHand[0].clips;
+    expect(oneHand.carryOneHandEquip).toEqual(oneHand.carryOneHandPickUp);
+    expect(oneHand.carryOneHandUnequip).toEqual(oneHand.carryOneHandPutDown);
+  });
+
+  // p404 Phase 2: the MPFB human's hand fitted onto the holster and the items by the graph's
+  // HAND_IKs, which read these curves; the UAL rigs' hands are within 2 cm of them standing (Phase
+  // 3 gives their sets the same curves, with the holster while walking)
+  it('hold the MPFB hand on the item around each grip and release, by two curves sharing an edge', () => {
+    const { modifiers = [] } = JSON.parse(
+      fs.readFileSync(path.join(DIR, 'humanoidLocomotion.animGraph.json'), 'utf8')
+    ) as AnimGraphDef;
+    const hands = modifiers.flatMap((modifier) => (modifier.type === 'HAND_IK' ? [modifier] : []));
+    expect(hands.map(({ curve }) => curve)).toEqual(['grip', 'grip', 'grip']);
+    const curved: string[] = [];
+    const wrong: string[] = [];
+    for (const [index, set] of [
+      bases[1],
+      ...Object.values(stances).map((pair) => pair[1]),
+    ].entries()) {
+      for (const [slot, def] of Object.entries(set.clips)) {
+        for (const clip of listClips(def)) {
+          const { ik, notifies = [] } = getMeta(clip);
+          const switches = notifies.filter(({ name }) => name === 'grip' || name === 'release');
+          // The base set's switches (the throw's release) hand nothing over
+          if (!ik) {
+            if (index > 0 && switches.length > 0) wrong.push(`${slot}: no curves`);
+            continue;
+          }
+          curved.push(slot);
+          if (index === 0) wrong.push(`${slot}: curves in the base set`);
+          const [rise, fall] = ik;
+          // One name, two curves holding 1 from the first's peak to the second's
+          if (ik.length !== 2 || ik.some(({ name }) => name !== 'grip')) wrong.push(`${slot}: ik`);
+          else if (rise.peak !== fall.from || rise.to !== fall.peak) wrong.push(`${slot}: no hold`);
+          // The switch, and the first frame at 30 fps at or past it (the one that tells it),
+          // inside the hold
+          for (const { name, time } of switches) {
+            const told = Math.ceil(time * 30 - 1e-6) / 30;
+            if (time < rise.peak || told > fall.peak + 1e-6) {
+              wrong.push(`${slot}: ${name} ${time} outside ${rise.peak}-${fall.peak}`);
+            }
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(curved).toEqual([
+      'pistolEquip',
+      'pistolUnequip',
+      'carryEquip',
+      'carryUnequip',
+      'carryPickUp',
+      'carryPutDown',
+      'carryOneHandEquip',
+      'carryOneHandUnequip',
+      'carryOneHandPickUp',
+      'carryOneHandPutDown',
+    ]);
+    // None in the UAL library's sets yet
+    for (const set of [bases[0], ...Object.values(stances).map((pair) => pair[0])]) {
+      for (const [slot, def] of Object.entries(set.clips)) {
+        for (const clip of listClips(def)) expect('ik' in getMeta(clip), slot).toBe(false);
+      }
+    }
+    // A carry's way in or out: one clip in both its layers' slots, the curves too
+    const carry = stances.carry[1].clips;
+    expect(carry.carryEquip).toEqual(carry.carryPickUp);
+    expect(carry.carryUnequip).toEqual(carry.carryPutDown);
+    const oneHand = stances.carryOneHand[1].clips;
     expect(oneHand.carryOneHandEquip).toEqual(oneHand.carryOneHandPickUp);
     expect(oneHand.carryOneHandUnequip).toEqual(oneHand.carryOneHandPutDown);
   });
