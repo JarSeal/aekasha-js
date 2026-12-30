@@ -65,7 +65,13 @@ const build = (setup: SandboxSetup | null) => {
         canDraw: () => true,
       },
       targets: {
-        ik: { getTarget: () => undefined, setOn: vi.fn(), setTarget: vi.fn(), putAtEnd: vi.fn() },
+        ik: {
+          getTarget: () => undefined,
+          setOn: vi.fn(),
+          setTarget: vi.fn(),
+          putAtEnd: vi.fn(),
+          getSockets: () => [],
+        },
         isRunning: () => false,
       },
       modifierDraw: { canDraw: () => false, isDrawn: () => false, setDrawn: vi.fn() },

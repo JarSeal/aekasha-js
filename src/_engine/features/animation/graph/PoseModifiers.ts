@@ -29,7 +29,7 @@
 // modifier's weight and results go through its `values`).
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import type { AnimationData, AnimationRig } from '../AnimationTypes';
-import { applyAimIk } from './AimIk';
+import { AIM_STATE_FLOATS, applyAimIk } from './AimIk';
 import { ANIM_YAW } from './AnimGraphCompile';
 import {
   ANIM_MODIFIER,
@@ -286,7 +286,9 @@ export const createPoseModifiers = (
           ? new Float64Array(LIMB_COUNT * LIMB_FLOOR_FLOATS)
           : modifier.type === ANIM_MODIFIER.LOOK_AT
             ? new Float64Array(LOOK_STATE_FLOATS)
-            : createFootModifierState(modifier.type),
+            : modifier.type === ANIM_MODIFIER.AIM_IK
+              ? new Float64Array(AIM_STATE_FLOATS)
+              : createFootModifierState(modifier.type),
       rest: null,
       solve: null,
       limits: null,

@@ -1,4 +1,4 @@
-// p401 Phase 4
+// p401 Phase 4, p403 Phase 2 (a target on a socket)
 /**
  * The animation editor's IK: the graph sandbox's targets held on the stage and its pose modifiers
  * drawn there.
@@ -9,6 +9,10 @@
  *   the world (`setAnimationTarget`, a `TRANSFORM` target with its turn). Off, the graph's slot is
  *   left as it was (unset, or the link's moment's); turned off, it's unset. A target turned on the
  *   first time starts where the first modifier reading it reaches with its end (a chain's tip).
+ * - **A target on a socket:** a socket of the model's rig JSON (the project's, as the
+ *   item at a socket's, not the suspended scene's) with an offset in its frame, written as a bone
+ *   target of the instance (the socket's offset × its own): the pose moves it. Written when it
+ *   changes or another graph instance runs, not each frame; its point drawn where it was read.
  * - **The drag:** a press within `GRAB_PX` of a target's point grabs it before the camera's
  *   controls see the press, and moves it in the plane through it facing the camera; let go, it's
  *   saved. A target's point is drawn (a small cross and three rings) while it's on.
@@ -21,7 +25,8 @@
  */
 import * as THREE from 'three/webgpu';
 import { isLinesInstalledFor } from '../../../lines/Lines';
-import { setAnimationTarget } from '../../graph/AnimTargetApi';
+import type { AnimGraphInstance } from '../../graph/AnimGraphSeam';
+import { getAnimationTarget, setAnimationTarget } from '../../graph/AnimTargetApi';
 import { IK_SOLVE } from '../../graph/PoseIK';
 import type { ModifierDrawControls } from '../_dbg__AnimationSection';
 import {
@@ -31,6 +36,7 @@ import {
   type ModifierDebugSpace,
 } from '../_dbg__ModifierDebugDraw';
 import type { SandboxInstance } from './_dbg__AnimationEditorGraphState';
+import type { ModelSocket } from './_dbg__AnimationEditorSocketItem';
 import {
   type SandboxTarget,
   type SandboxTargets,
@@ -62,6 +68,8 @@ export type EditorIkOpts = {
   getGraphId: () => string | null;
   /** The saved targets, edited in place */
   getTargets: () => SandboxTargets;
+  /** The model's sockets (its rig JSON's, by bone) */
+  getSockets: () => readonly ModelSocket[];
   /** A target changed: saved with `last`, and the drawer refreshed */
   onChange: (last: boolean) => void;
 };
@@ -77,6 +85,8 @@ export type EditorIk = {
   setTarget: (name: string, changes: Partial<SandboxTarget>, last: boolean) => void;
   /** Puts a target where the first modifier reading it reaches now */
   putAtEnd: (name: string) => void;
+  /** The model's sockets a target can be on */
+  getSockets: () => readonly ModelSocket[];
   /** Writes the targets on into the running graph: before each evaluation */
   writeTargets: () => void;
   /** Draws the modifiers drawn and the targets on, as the model is posed now */
@@ -94,6 +104,37 @@ const raycaster = new THREE.Raycaster();
 const plane = new THREE.Plane();
 const toGroup = new THREE.Matrix4();
 const matrix = new THREE.Matrix4();
+const offsetMatrix = new THREE.Matrix4();
+const scale = new THREE.Vector3();
+/** Where a socket target was last read, in the world */
+const read = { x: 0, y: 0, z: 0 };
+
+/** A socket's offset × a target's own in its frame, as one offset (`BoneSocketOffset`'s form) */
+const composeOffset = (
+  { def }: ModelSocket,
+  { position: p, rotation: r }: SandboxTarget['offset']
+) => {
+  const at = def.position ?? { x: 0, y: 0, z: 0 };
+  const angles = def.rotation ?? { x: 0, y: 0, z: 0 };
+  const size = def.scale ?? 1;
+  matrix.compose(
+    point.set(at.x, at.y, at.z),
+    turn.setFromEuler(euler.set(angles.x * DEGREES, angles.y * DEGREES, angles.z * DEGREES)),
+    scale.set(size, size, size)
+  );
+  offsetMatrix.compose(
+    point.set(p.x, p.y, p.z),
+    turn.setFromEuler(euler.set(r.x * DEGREES, r.y * DEGREES, r.z * DEGREES)),
+    scale.set(1, 1, 1)
+  );
+  matrix.multiply(offsetMatrix).decompose(point, turn, scale);
+  euler.setFromQuaternion(turn);
+  return {
+    position: { x: point.x, y: point.y, z: point.z },
+    rotation: { x: euler.x / DEGREES, y: euler.y / DEGREES, z: euler.z / DEGREES },
+    scale: scale.x,
+  };
+};
 
 /** Where the first modifier reading the target reaches in the rig's space: a two-bone limb's end,
  * a chain's tip; null without one */
@@ -118,6 +159,9 @@ export const createEditorIk = (opts: EditorIkOpts): EditorIk => {
   /** The modifiers drawn, by graph id */
   const drawn = new Map<string, Set<number>>();
   let drag: { name: string; pointerId: number } | null = null;
+  /** Each socket target's last write, by name: the graph instance it went into (written again for
+   * another, and after a change) */
+  const socketWrites = new Map<string, AnimGraphInstance>();
   const space: ModifierDebugSpace = {
     rigToWorld: new THREE.Matrix4().elements,
     worldToSpace: new THREE.Matrix4().elements,
@@ -173,8 +217,27 @@ export const createEditorIk = (opts: EditorIkOpts): EditorIk => {
   const setTarget = (name: string, changes: Partial<SandboxTarget>, last: boolean) => {
     const id = opts.getGraphId();
     if (!id) return;
-    writeSandboxTarget(opts.getTargets(), id, name, changes, getStart(name));
+    const target = writeSandboxTarget(opts.getTargets(), id, name, changes, getStart(name));
+    socketWrites.delete(name);
+    // Off a socket: unset until the stage's place is written (a POINT's stays put meanwhile)
+    if (changes.socket === null && target.isOn) unset(name);
     opts.onChange(last);
+  };
+
+  /** A target on a socket into the graph as a bone of its instance; a socket the model lacks
+   * unsets it */
+  const writeSocketTarget = (instance: SandboxInstance, name: string, target: SandboxTarget) => {
+    const graph = instance.data.graph!;
+    if (socketWrites.get(name) === graph) return;
+    socketWrites.set(name, graph);
+    const socket = opts.getSockets().find((found) => found.name === target.socket);
+    const { entityId, world } = instance;
+    if (!socket) {
+      setAnimationTarget(entityId, name, null, world);
+      return;
+    }
+    const offset = composeOffset(socket, target.offset);
+    setAnimationTarget(entityId, name, { bone: socket.bone, offset }, world);
   };
 
   // --- The drag ---
@@ -198,7 +261,7 @@ export const createEditorIk = (opts: EditorIkOpts): EditorIk => {
     let found: string | null = null;
     let nearest = GRAB_PX;
     for (const [name, target] of Object.entries(targets)) {
-      if (!target.isOn || !project(camera, target.position, ndc)) continue;
+      if (!target.isOn || target.socket || !project(camera, target.position, ndc)) continue;
       const distance = Math.hypot(ndc.x - x, ndc.y - y);
       if (distance <= nearest) {
         nearest = distance;
@@ -313,7 +376,13 @@ export const createEditorIk = (opts: EditorIkOpts): EditorIk => {
       for (const m of set) if (m < count) drawModifierDebug(instance.data, m, space, writers);
       const declared = instance.data.graph!.graph.targetIndex;
       for (const [name, target] of Object.entries(targets ?? {})) {
-        if (target.isOn && declared.has(name)) writePoint(writers.target, target.position);
+        if (!target.isOn || !declared.has(name)) continue;
+        if (!target.socket) writePoint(writers.target, target.position);
+        else if (getAnimationTarget(instance.entityId, name, read, instance.world)) {
+          // Where the pose put it, into the stage's space
+          point.set(read.x, read.y, read.z).applyMatrix4(toGroup);
+          writePoint(writers.target, point);
+        }
       }
     }
     lines.endWrite();
@@ -335,6 +404,7 @@ export const createEditorIk = (opts: EditorIkOpts): EditorIk => {
       setTarget(name, { isOn }, true);
       if (!isOn) unset(name);
     },
+    getSockets: opts.getSockets,
     setTarget,
     putAtEnd: (name) => setTarget(name, { position: getStart(name) }, true),
     writeTargets: () => {
@@ -347,6 +417,10 @@ export const createEditorIk = (opts: EditorIkOpts): EditorIk => {
       for (const { name, isTransform } of graph.graph.targets) {
         const target = targets[name];
         if (!target?.isOn) continue;
+        if (target.socket) {
+          writeSocketTarget(instance, name, target);
+          continue;
+        }
         toWorld(target.position, point);
         written.position.x = point.x;
         written.position.y = point.y;

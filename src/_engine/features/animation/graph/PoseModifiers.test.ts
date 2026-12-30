@@ -406,7 +406,8 @@ describe("an AIM_IK's attach", () => {
     const { bones, state } = (made as Exclude<typeof made, string>).modifiers[0];
     const { spine1, spine2, chest } = HUMANOID_FULL;
     expect(bones).toEqual(Int16Array.of(spine1, spine2, chest));
-    expect(state).toBeNull();
+    // The barrel as the last frame left it, for the draw
+    expect(state).toHaveLength(10);
     const { SPINE_1 } = HUMANOID_FULL_ROLES;
     expect(typeof createPoseModifiers(aiming, rig, { SPINE_1 })).not.toBe('string');
   });

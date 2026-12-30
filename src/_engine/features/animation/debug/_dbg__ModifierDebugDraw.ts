@@ -18,6 +18,7 @@
 // - `LIMB_CLAMP` (p402): each clamped end's limb (the neck to the head), its cast's support (a
 //   cross), the floor under the end (a square, the gap to it) and its lift (a line down from the
 //   end to where the pose had it).
+// - `LOOK_AT` (p403): `_dbg__LookAtDebugDraw.ts`; `AIM_IK` (p403): `_dbg__AimIkDebugDraw.ts`.
 // The rig's space (the bones' `worldMatrices`) goes into the world through the skin frame's world
 // matrix, the world into the drawing's space through the caller's matrix: the scene's world for the
 // overlay, the editor's stage for its preview. Nothing allocates: the points go through module
@@ -39,6 +40,7 @@ import { LIMB_FLOOR, LIMB_FLOOR_FLOATS, LIMB_FLOOR_KIND } from '../graph/LimbCla
 import { IK_SOLVE, JOINT_LIMIT_FLOATS, TWO_BONE, TWO_BONE_POLE } from '../graph/PoseIK';
 import { LIMB, LIMB_BONE, LIMB_COUNT } from '../graph/PoseModifierCompile';
 import { JOINT_FRAME_FLOATS, writeJointFrame, writeJointLimitShape } from './_dbg__JointLimitLines';
+import { drawAimIk } from './_dbg__AimIkDebugDraw';
 import { drawLookAt } from './_dbg__LookAtDebugDraw';
 import {
   DRAW_SIZE,
@@ -580,6 +582,8 @@ export const drawModifierDebug = (
       return drawLimbClamp(writers, data, modifier, space);
     case ANIM_MODIFIER.LOOK_AT:
       return drawLookAt(writers, data, instance, modifier, space);
+    case ANIM_MODIFIER.AIM_IK:
+      return drawAimIk(writers, data, instance, modifier, space);
   }
 };
 

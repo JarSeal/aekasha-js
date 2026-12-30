@@ -23,10 +23,19 @@ test('a row per target, its place and a TRANSFORM one’s turn; none without tar
   const ik = {
     getTarget: (name: string) => held[name],
     setOn: vi.fn((name: string, isOn: boolean) => {
-      held[name] = { isOn, position: { x: 0, y: 1, z: 0 }, rotation: { x: 0, y: 0, z: 0 } };
+      held[name] = {
+        isOn,
+        position: { x: 0, y: 1, z: 0 },
+        rotation: { x: 0, y: 0, z: 0 },
+        socket: null,
+        offset: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } },
+      };
     }),
-    setTarget: vi.fn(),
+    setTarget: vi.fn((name: string, changes: Partial<SandboxTarget>) => {
+      held[name] = { ...held[name], ...changes };
+    }),
     putAtEnd: vi.fn(),
+    getSockets: () => [{ name: 'weaponR', bone: 'hand_r', def: { role: 'RIGHT_HAND' as const } }],
   };
   const ctx = { ik, isRunning: () => true };
   expect(getTargetsFolder(ctx, { targets: {} })).toBeNull();
@@ -39,7 +48,20 @@ test('a row per target, its place and a TRANSFORM one’s turn; none without tar
   built.push(grid.cmp);
   document.body.append(grid.cmp.elem);
   const root = grid.cmp.elem;
-  expect(labels(root)).toEqual(['reach', 'Position (m)', 'grip', 'Position (m)', 'Rotation (°)']);
+  const shown = () =>
+    [...root.querySelectorAll<HTMLElement>('.aekField')]
+      .filter((field) => !field.closest('[hidden]'))
+      .map((field) => field.querySelector('.aekField__label')?.textContent);
+  expect(shown()).toEqual([
+    'reach',
+    'On',
+    'Position (m)',
+    'grip',
+    'On',
+    'Position (m)',
+    'Rotation (°)',
+  ]);
+  expect(labels(root)).toContain('Offset turn (°)');
   // Off: its place can't be edited, nor put where it reaches
   const button = [...root.querySelectorAll('button')].find(
     (b) => b.textContent === 'To where it reaches'
@@ -51,4 +73,9 @@ test('a row per target, its place and a TRANSFORM one’s turn; none without tar
   expect(button.disabled).toBe(false);
   button.click();
   expect(ik.putAtEnd).toHaveBeenCalledWith('reach');
+  // p403 Phase 2: on a socket, its offset in the stage's place's stead
+  ik.setOn('grip', true);
+  ik.setTarget('grip', { socket: 'weaponR' });
+  grid.grid.refresh();
+  expect(shown().slice(3)).toEqual(['grip', 'On', 'Offset (m)', 'Offset turn (°)']);
 });

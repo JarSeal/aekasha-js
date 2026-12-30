@@ -7,17 +7,21 @@
 //   the hips (a holster), not attached to a bone or a world place gives no correction (weight 0).
 // - The error: the yaw about the visual's up and the pitch from the barrel's direction to the
 //   direction from the muzzle to the point (`values`' `AIM_ERROR*`, before the turn).
-// - The turn: the rotation that takes the barrel's direction onto that one (the pitch about the
-//   horizontal across the barrel, then the yaw about the up: the item stays upright), split evenly
-//   over the mapped spine bones about one axis in the root's space, so the shares add and the last
-//   spine bone, the arms and the item under it turn by the whole of it, the hips and legs not at
-//   all (`AIM_YAW`'s way: each bone's local rotation against its parent's from before the pass).
+// - The turn: the shortest arc from the barrel's direction to that one (its axis the barrel × the
+//   direction to the point: a turn split into a yaw about the up and a pitch would swing a barrel
+//   aimed steeply down or up about the spine by the yaw's large angle, and the passes overshoot,
+//   p403 Phase 2's measurement), split evenly over the mapped spine bones about one axis in the
+//   root's space, so the shares add and the last spine bone, the arms and the item under it turn
+//   by the whole of it, the hips and legs not at all (`AIM_YAW`'s way: each bone's local rotation
+//   against its parent's from before the pass).
 //   The muzzle moves as the spine turns, so the barrel is read again and the turn repeated, at
 //   most `MAX_PASSES` times, until it's within `TOLERANCE`; the turns together at most the
 //   modifier's `maxAngle` (its `maxCorrection`).
 // - The weight (the modifier's × its layer's applied weight, so it eases with the aim layer): under
 //   1 each spine bone's local rotation nlerped from the pose's toward the solve's, as the IK
 //   modifiers do.
+// - Its `state` keeps the barrel as the frame left it, and its direction before the turn (the
+//   draw's: `AIM_STATE`).
 // Nothing allocates a frame, and no double crosses a call (the module's `numbers`, `values`).
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import type { AnimationData } from '../AnimationTypes';
@@ -38,6 +42,31 @@ const MAX_PASSES = 4;
 const TOLERANCE = 1e-5;
 /** A direction shorter than this has none */
 const EPSILON = 1e-9;
+
+/**
+ * An `AIM_IK`'s `state`: the barrel as the last frame left it, in the rig's space (its muzzle, its
+ * direction, a unit vector), its direction before the turn, and whether it was read (1); the
+ * draw's.
+ * @internal
+ */
+export const AIM_STATE = {
+  MUZZLE_X: 0,
+  MUZZLE_Y: 1,
+  MUZZLE_Z: 2,
+  DIR_X: 3,
+  DIR_Y: 4,
+  DIR_Z: 5,
+  START_X: 6,
+  START_Y: 7,
+  START_Z: 8,
+  HAS_BARREL: 9,
+} as const;
+
+/**
+ * How many slots an `AIM_IK`'s `state` has.
+ * @internal
+ */
+export const AIM_STATE_FLOATS = 10;
 
 /** The doubles the frame passes between its steps */
 const NUMBER = {
@@ -63,8 +92,12 @@ const NUMBER = {
   ANGLE: 14,
   /** The turns' angles so far this frame, radians */
   APPLIED: 15,
+  /** The direction from the muzzle to the point, a unit vector in the rig's space */
+  TO_X: 16,
+  TO_Y: 17,
+  TO_Z: 18,
 } as const;
-const numbers = new Float64Array(16);
+const numbers = new Float64Array(19);
 /** One spine bone's share of the turn, a quaternion in the root's space */
 const share = new Float64Array(4);
 /** A bone's rotation in the root's space turned by its share */
@@ -101,8 +134,8 @@ const readBarrel = (
   return true;
 };
 
-/** The error from the barrel to the point into `numbers`' `YAW`, `PITCH` and `ANGLE`: false (none
- * written) with the point at the muzzle or the barrel straight up or down (no yaw to take) */
+/** The error from the barrel to the point into `numbers`' `YAW`, `PITCH` and `ANGLE`, and the
+ * direction to the point into `TO_*`: false (none written) with the point at the muzzle */
 const writeError = () => {
   const dx = numbers[NUMBER.DIR_X];
   const dy = numbers[NUMBER.DIR_Y];
@@ -112,10 +145,13 @@ const writeError = () => {
   let vz = numbers[NUMBER.POINT_Z] - numbers[NUMBER.MUZZLE_Z];
   const distance = Math.sqrt(vx * vx + vy * vy + vz * vz);
   const flat = Math.sqrt(dx * dx + dz * dz);
-  if (!(distance > EPSILON) || !(flat > 1e-6)) return false;
+  if (!(distance > EPSILON)) return false;
   vx /= distance;
   vy /= distance;
   vz /= distance;
+  numbers[NUMBER.TO_X] = vx;
+  numbers[NUMBER.TO_Y] = vy;
+  numbers[NUMBER.TO_Z] = vz;
   let yaw = Math.atan2(vx, vz) - Math.atan2(dx, dz);
   yaw -= 2 * Math.PI * Math.floor((yaw + Math.PI) / (2 * Math.PI));
   numbers[NUMBER.YAW] = yaw;
@@ -125,45 +161,32 @@ const writeError = () => {
   return true;
 };
 
-/** One spine bone's share (of `count`) of the turn that takes the barrel onto the point (the pitch
- * about the horizontal across it, then the yaw about the up), its angle within what's left of the
- * modifier's largest correction, into `share`; false when there's none to take */
+/** One spine bone's share (of `count`) of the shortest turn that takes the barrel's direction
+ * onto the direction to the point, its angle within what's left of the modifier's largest
+ * correction, into `share`; false when there's none to take (or the point is straight behind) */
 const writeShare = (modifier: AnimModifierInstance, count: number) => {
   const dx = numbers[NUMBER.DIR_X];
+  const dy = numbers[NUMBER.DIR_Y];
   const dz = numbers[NUMBER.DIR_Z];
-  const flat = Math.sqrt(dx * dx + dz * dz);
-  // Up by the pitch is a turn of −pitch about up × barrel = (z, 0, −x)
-  const ph = -numbers[NUMBER.PITCH] * 0.5;
-  const ps = Math.sin(ph) / flat;
-  const pc = Math.cos(ph);
-  const px = dz * ps;
-  const pz = -dx * ps;
-  const yh = numbers[NUMBER.YAW] * 0.5;
-  const ys = Math.sin(yh);
-  const yc = Math.cos(yh);
-  // yaw × pitch: (0, ys, 0, yc) × (px, 0, pz, pc)
-  let rx = yc * px + ys * pz;
-  let ry = pc * ys;
-  let rz = yc * pz - ys * px;
-  let rw = yc * pc;
-  if (rw < 0) {
-    rx = -rx;
-    ry = -ry;
-    rz = -rz;
-    rw = -rw;
-  }
-  const sin = Math.sqrt(rx * rx + ry * ry + rz * rz);
+  const vx = numbers[NUMBER.TO_X];
+  const vy = numbers[NUMBER.TO_Y];
+  const vz = numbers[NUMBER.TO_Z];
+  // The axis: barrel × to the point
+  const ax = dy * vz - dz * vy;
+  const ay = dz * vx - dx * vz;
+  const az = dx * vy - dy * vx;
+  const sin = Math.sqrt(ax * ax + ay * ay + az * az);
   if (!(sin > 1e-12)) return false;
-  let angle = 2 * Math.atan2(sin, rw);
+  let angle = Math.atan2(sin, dx * vx + dy * vy + dz * vz);
   const left = modifier.modifier.maxAngle - numbers[NUMBER.APPLIED];
   if (angle > left) angle = left;
   if (!(angle > 0)) return false;
   numbers[NUMBER.APPLIED] += angle;
   const half = (angle / count) * 0.5;
   const k = Math.sin(half) / sin;
-  share[0] = rx * k;
-  share[1] = ry * k;
-  share[2] = rz * k;
+  share[0] = ax * k;
+  share[1] = ay * k;
+  share[2] = az * k;
   share[3] = Math.cos(half);
   return true;
 };
@@ -204,6 +227,20 @@ const writeCorrection = (values: Float64Array) => {
   values[MODIFIER_VALUE.AIM_CORRECTION] = Math.acos(dot > 1 ? 1 : dot < -1 ? -1 : dot);
 };
 
+/** The barrel as the frame left it, and its direction before the turn, into `state` */
+const keepBarrel = (state: Float64Array) => {
+  state[AIM_STATE.MUZZLE_X] = numbers[NUMBER.MUZZLE_X];
+  state[AIM_STATE.MUZZLE_Y] = numbers[NUMBER.MUZZLE_Y];
+  state[AIM_STATE.MUZZLE_Z] = numbers[NUMBER.MUZZLE_Z];
+  state[AIM_STATE.DIR_X] = numbers[NUMBER.DIR_X];
+  state[AIM_STATE.DIR_Y] = numbers[NUMBER.DIR_Y];
+  state[AIM_STATE.DIR_Z] = numbers[NUMBER.DIR_Z];
+  state[AIM_STATE.START_X] = numbers[NUMBER.START_X];
+  state[AIM_STATE.START_Y] = numbers[NUMBER.START_Y];
+  state[AIM_STATE.START_Z] = numbers[NUMBER.START_Z];
+  state[AIM_STATE.HAS_BARREL] = 1;
+};
+
 /**
  * An `AIM_IK` for the frame: the barrel read (on a bone the spine turns; else nothing, at weight
  * 0), its error to the aim point, and the spine turned in even shares by what takes the barrel onto
@@ -219,6 +256,8 @@ export const applyAimIk = (
 ) => {
   const { values, bones } = modifier;
   const compiled = modifier.modifier;
+  const state = modifier.state!;
+  state[AIM_STATE.HAS_BARREL] = 0;
   values[MODIFIER_VALUE.AIM_ERROR] = NaN;
   values[MODIFIER_VALUE.AIM_ERROR_YAW] = NaN;
   values[MODIFIER_VALUE.AIM_ERROR_PITCH] = NaN;
@@ -267,5 +306,12 @@ export const applyAimIk = (
     values[MODIFIER_VALUE.AIM_MISS] = numbers[NUMBER.ANGLE];
     writeCorrection(values);
   }
-  if (isBlended) blendRotations(pose, bones, values);
+  if (!isBlended) {
+    if (isOn) keepBarrel(state);
+    return;
+  }
+  blendRotations(pose, bones, values);
+  // The barrel where the blend left it, for the draw
+  writeChainMesh(pose, data.rig.parents, modifier.chain, mesh);
+  if (isOn && readBarrel(world, data, instance, modifier)) keepBarrel(state);
 };

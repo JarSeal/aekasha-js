@@ -5,7 +5,7 @@ import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../
 import type { AnimationData } from '../../AnimationTypes';
 import { defineAnimGraph, setAnimationGraphAsync } from '../../graph/AnimGraphApi';
 import { createGraphTestInstance, graphTestRuntime } from '../../graph/AnimGraphTestRig';
-import { MODIFIER_VALUE, TARGET, TARGET_FLOATS } from '../../graph/AnimGraphSeam';
+import { MODIFIER_VALUE, TARGET, TARGET_FLOATS, TARGET_SOURCE } from '../../graph/AnimGraphSeam';
 import { getAnimationTarget } from '../../graph/AnimTargetApi';
 import { createEditorIk, type EditorIkOpts } from './_dbg__AnimationEditorIk';
 import type { SandboxTargets } from './_dbg__SandboxTargets';
@@ -88,6 +88,10 @@ const createIk = (overrides: Partial<EditorIkOpts> = {}) => {
     getInstance: () => ({ world, entityId, data }),
     getGraphId: () => 'arm',
     getTargets: () => targets,
+    // The chain's end: its tip, 0.25 m up it
+    getSockets: () => [
+      { name: 'tip', bone: 'link4', def: { bone: 'link4', position: { x: 0, y: 0.25, z: 0 } } },
+    ],
     onChange,
     ...overrides,
   });
@@ -163,6 +167,49 @@ test("a press on a target's point drags it in the camera's plane, before the cam
   canvas.dispatchEvent(pointer('pointerdown', 20, 20));
   expect(cameraListener).toHaveBeenCalledTimes(1);
   ik.setActive(false);
+});
+
+// p403 Phase 2
+test('a target on a socket: a bone target of the socket × its offset, written when it changes', () => {
+  const { ik } = createIk();
+  const t = data.graph!.graph.targetIndex.get('grip')! * TARGET_FLOATS;
+  const slot = data.graph!.targets;
+  ik.setOn('grip', true);
+  ik.setTarget(
+    'grip',
+    {
+      socket: 'tip',
+      offset: { position: { x: 0, y: 0, z: 0.1 }, rotation: { x: 0, y: 90, z: 0 } },
+    },
+    true
+  );
+  ik.writeTargets();
+  expect(slot[t + TARGET.SOURCE]).toBe(TARGET_SOURCE.BONE);
+  expect(slot[t + TARGET.BONE]).toBe(data.rig.names.indexOf('link4'));
+  // The socket's 0.25 m up, then 0.1 m along +z turned 90° about y
+  const offset = new THREE.Matrix4().fromArray(slot, t + TARGET.OFFSET);
+  const at = new THREE.Vector3().setFromMatrixPosition(offset);
+  expect(at.distanceTo(new THREE.Vector3(0, 0.25, 0.1))).toBeLessThan(1e-6);
+  const forward = new THREE.Vector3(0, 0, 1).transformDirection(offset);
+  expect(forward.distanceTo(new THREE.Vector3(1, 0, 0))).toBeLessThan(1e-6);
+  // Not written again while unchanged: a slot cleared by hand stays cleared
+  slot[t + TARGET.SOURCE] = TARGET_SOURCE.NONE;
+  ik.writeTargets();
+  expect(slot[t + TARGET.SOURCE]).toBe(TARGET_SOURCE.NONE);
+  ik.setTarget(
+    'grip',
+    { offset: { position: { x: 0, y: 0, z: 0.2 }, rotation: { x: 0, y: 0, z: 0 } } },
+    true
+  );
+  ik.writeTargets();
+  expect(slot[t + TARGET.SOURCE]).toBe(TARGET_SOURCE.BONE);
+  // A socket the model lacks: unset; back on the stage: a place in the world again
+  ik.setTarget('grip', { socket: 'gone' }, true);
+  ik.writeTargets();
+  expect(slot[t + TARGET.SOURCE]).toBe(TARGET_SOURCE.NONE);
+  ik.setTarget('grip', { socket: null }, true);
+  ik.writeTargets();
+  expect(slot[t + TARGET.SOURCE]).toBe(TARGET_SOURCE.WORLD);
 });
 
 test('the Draw toggles are by graph, for the visit', () => {

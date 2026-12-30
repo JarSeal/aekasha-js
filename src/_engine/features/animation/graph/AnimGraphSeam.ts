@@ -339,7 +339,7 @@ export type AnimModifierInstance = {
   /** {@link MODIFIER_VALUE}'s slots. */
   readonly values: Float64Array;
   /** What it keeps from frame to frame (a `FOOT_LOCK`'s locks, a `FOOT_IK`'s drop, a `LOOK_AT`'s
-   * eases), null for a stateless one. */
+   * eases; an `AIM_IK`'s barrel as the frame left it, the draw's), null for a stateless one. */
   readonly state: Float64Array | null;
   /** What it measured on the rig's rest pose at the attach (a `FOOT_IK`'s feet's and toes'
    * heights, then its legs' lengths; a `LIMB_CLAMP`'s feet's and toes' heights; rig units; a

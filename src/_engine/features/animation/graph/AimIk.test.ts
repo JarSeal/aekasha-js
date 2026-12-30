@@ -1,22 +1,48 @@
+import { readFileSync } from 'node:fs';
 import v8 from 'node:v8';
 import vm from 'node:vm';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { MeshoptDecoder } from 'meshoptimizer';
 import * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
+import { extractPrimitives } from '../../../kernel/assets/import/GLTFExtract';
+import { extractGLTFAnimationAsync } from '../AnimationGLTF';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
-import type { AnimationData, BoneSocketOffset } from '../AnimationTypes';
+import type {
+  AnimationData,
+  BoneSocketOffset,
+  RigJointLimitDef,
+  RigSocketDef,
+} from '../AnimationTypes';
 import { attachToBone } from '../BoneSockets';
-import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
+import {
+  defineAnimGraph,
+  getAimAngles,
+  setAnimationFact,
+  setAnimationGraphAsync,
+} from './AnimGraphApi';
 import { MODIFIER_VALUE } from './AnimGraphSeam';
-import type { AnimAimIkDef, AnimModifierDef } from './AnimGraphTypes';
+import type {
+  AnimAimIkDef,
+  AnimGraphDef,
+  AnimModifierDef,
+  BoneRoleMap,
+  ClipSetDef,
+} from './AnimGraphTypes';
 import {
   createGraphTestInstance,
   graphTestRuntime,
   HUMANOID_FULL as BONE,
   HUMANOID_FULL_ROLES,
+  registerGraphTestImport,
 } from './AnimGraphTestRig';
 import { setAnimationTarget } from './AnimTargetApi';
+import type { ModifierDebugLineId, ModifierDebugWriters } from '../debug/_dbg__ModifierDebugDraw';
+import { createArrayWriteTarget, LineWriter } from '../../lines/LineWriter';
 import { clearClipSetMetadata } from './ClipSets';
 
 // p403 Phase 2: `AIM_IK` on the full test humanoid (standing straight, its arms hanging from the
@@ -100,9 +126,9 @@ const pointFromMuzzle = (degrees: number, up = 0, distance = 5) => {
   );
 };
 
-/** The `AIM_IK`'s values (the last modifier's), the angles in degrees */
-const aimValues = () => {
-  const values = data.graph!.modifiers.at(-1)!.values;
+/** The `AIM_IK`'s values (the modifier's at `m`, by default the last), the angles in degrees */
+const aimValues = (m = -1) => {
+  const values = data.graph!.modifiers.at(m)!.values;
   return {
     weight: values[MODIFIER_VALUE.WEIGHT],
     error: values[MODIFIER_VALUE.AIM_ERROR] / DEGREES,
@@ -206,6 +232,30 @@ describe('AIM_IK', () => {
     expect(missOf(point)).toBeGreaterThan(2);
   });
 
+  test('a barrel aimed steeply down or up: the shortest turn, no swing about the spine', async () => {
+    // The item's barrel pitched 80° down, then up, in the hand: a split into a yaw and a pitch
+    // would turn the spine by the large yaw such an aim's small error has, and overshoot
+    for (const [pitch, up] of [
+      [80, -85],
+      [-80, 84],
+    ]) {
+      const steep: BoneSocketOffset = { ...MUZZLE, rotation: { x: pitch, y: 2, z: 0 } };
+      expect(await attachAim()).toBe(true);
+      frame();
+      const item = createItem('RIGHT_HAND', steep);
+      expect(setAnimationTarget(entityId, 'barrel', { entity: item })).toBe(true);
+      const { muzzle } = barrelOf(steep);
+      // 3 m out, 4° to the side of straight ahead's azimuth
+      const point = muzzle
+        .clone()
+        .add(new THREE.Vector3().setFromSphericalCoords(3, (90 - up) * DEGREES, 4 * DEGREES));
+      expect(setAnimationTarget(entityId, 'aim', { position: point })).toBe(true);
+      frame();
+      expect(aimValues().error).toBeLessThan(10);
+      expect(missOf(point, steep)).toBeLessThan(0.01);
+    }
+  });
+
   test('turns at most maxCorrection', async () => {
     expect(await attachAim()).toBe(true);
     frame();
@@ -291,6 +341,60 @@ describe('AIM_IK', () => {
     expect(yawOf(BONE.chest)).toBeCloseTo(0, 6);
   });
 
+  test('the draw: the spine, the barrel now and before, the aim point and the miss', async () => {
+    expect(await attachAim({ maxCorrection: 3 })).toBe(true);
+    frame();
+    // Past the largest correction, so there's a miss to draw
+    const point = pointFromMuzzle(8, 1);
+    const item = aimAt(point);
+    // A debug module: loaded as the debugger loads it
+    const { drawModifierDebug, MODIFIER_DEBUG_COLORS } = await import(
+      '../debug/_dbg__ModifierDebugDraw'
+    );
+    const ids = Object.keys(MODIFIER_DEBUG_COLORS) as ModifierDebugLineId[];
+    const targets = Object.fromEntries(ids.map((id) => [id, createArrayWriteTarget(64)]));
+    const writers = Object.fromEntries(
+      ids.map((id) => [id, new LineWriter(targets[id])])
+    ) as ModifierDebugWriters;
+    const draw = () => {
+      for (const id of ids) writers[id].reset();
+      // The root at the world's origin: the rig's space is the world's
+      const identity = new THREE.Matrix4().elements;
+      drawModifierDebug(data, 0, { rigToWorld: identity, worldToSpace: identity }, writers);
+    };
+    const segments = (id: ModifierDebugLineId) =>
+      Array.from({ length: writers[id].segmentCount }, (_, i) => [
+        new THREE.Vector3().fromArray(targets[id].positions, i * 6),
+        new THREE.Vector3().fromArray(targets[id].positions, i * 6 + 3),
+      ]);
+    draw();
+    // The spine: SPINE_1 to the chest, two segments
+    expect(segments('chain')).toHaveLength(2);
+    const { muzzle, direction } = barrelOf();
+    const distance = muzzle.distanceTo(point);
+    // The barrel now: from the muzzle along it, as far as the point
+    const [barrel] = segments('turn');
+    expect(barrel[0].distanceTo(muzzle)).toBeLessThan(1e-5);
+    expect(barrel[1].clone().sub(barrel[0]).length()).toBeCloseTo(distance, 5);
+    expect(barrel[1].clone().sub(barrel[0]).angleTo(direction) / DEGREES).toBeLessThan(0.01);
+    // Before the turn: the correction's angle from it
+    const [before] = segments('pole');
+    const turned = before[1].clone().sub(before[0]).angleTo(direction) / DEGREES;
+    expect(turned).toBeCloseTo(aimValues().correction, 2);
+    // The aim point's cross, and the miss from the barrel's end to it
+    expect(segments('target')).toHaveLength(3);
+    const [miss] = segments('miss');
+    expect(miss[0].distanceTo(barrel[1])).toBeLessThan(1e-5);
+    expect(miss[1].distanceTo(point)).toBeLessThan(1e-5);
+    // Holstered: the spine alone
+    expect(attachToBone(item, { instance: entityId, role: 'HIPS', offset: MUZZLE })).toBe(true);
+    frame();
+    draw();
+    expect(segments('chain')).toHaveLength(2);
+    expect(segments('turn')).toHaveLength(0);
+    expect(segments('target')).toHaveLength(0);
+  });
+
   test('nothing allocated a frame', async () => {
     const FRAMES = 10_000;
     v8.setFlagsFromString('--expose-gc');
@@ -312,4 +416,183 @@ describe('AIM_IK', () => {
     // A boxed double a frame would be 10 000 × 16 B: 160 KB
     expect(aiming - unset).toBeLessThan(64 * 1024);
   });
+});
+
+// p403 Phase 2's measurement: the toolkit's `humanoidLocomotion` graph on its three rigs (each GLB
+// and its clip libraries read in Node and extracted as the import does), the pistol drawn on the
+// `weaponR` socket, aimed over the pistol's pitch range at a point 6 m out from the chest (the
+// Facts `aimYaw` and `aimPitch` from `getAimAngles` from the right hand, as the Armed character
+// example takes them), an `AIM_IK` after its `AIM_YAW` on the aim layer: its values are the
+// barrel's error before it (what `AIM_YAW` and the pitch poses leave) and its miss after. Reading
+// the GLBs takes some seconds, so it runs on `AEK_AIM_IK_RIGS=1` (its tables shown with
+// `--silent=false`), at the default `maxCorrection`: `AEK_AIM_IK_RIGS=1 npx vitest run
+// src/_engine/features/animation/graph/AimIk.test.ts -t toolkit --silent=false`.
+const TOOLKIT = new URL('../../../../toolkit/', import.meta.url);
+const readJson = <T>(file: string) => JSON.parse(readFileSync(new URL(file, TOOLKIT), 'utf8')) as T;
+/** The GLB of each import the sweep reads, from the toolkit's folder */
+const GLB_FILES: Record<string, string> = {
+  ualMannequin: 'models/characters/ualMannequin/ualMannequin.glb',
+  aekashaMannequin: 'models/characters/aekashaMannequin/aekashaMannequin.glb',
+  mpfbHuman: 'models/characters/mpfbHuman/mpfbHuman.glb',
+  ualHumanoid: 'animations/ualHumanoid/ualHumanoid.glb',
+  // eslint-disable-next-line camelcase -- the import's id
+  ualHumanoid_gapClips: 'animations/ualHumanoid/ualHumanoid_gapClips.glb',
+  mpfbHumanClips: 'models/characters/mpfbHuman/mpfbHumanClips.glb',
+  mpfbHumanGapClips: 'models/characters/mpfbHuman/mpfbHumanGapClips.glb',
+};
+const SETS = 'animations/humanoidLocomotion/';
+/** Each rig: its clip sets (the locomotion's, the pistol's) */
+const RIGS = [
+  { id: 'aekashaMannequin', sets: ['humanoidLocomotion', 'humanoidPistol'] },
+  { id: 'ualMannequin', sets: ['humanoidLocomotion', 'humanoidPistol'] },
+  { id: 'mpfbHuman', sets: ['humanoidLocomotionMpfb', 'humanoidPistolMpfb'] },
+] as const;
+/** The muzzle on the `weaponR` socket (the Armed character example's flash), the barrel its +z */
+const SOCKET_MUZZLE = { x: 0, y: 0.064, z: 0.22 };
+/** The aim points' pitches from the chest, degrees: the pistol's poses span −81° to 83° */
+const PITCHES = [-80, -60, -40, -20, 0, 20, 40, 60, 80];
+const isSwept = Boolean(process.env.AEK_AIM_IK_RIGS);
+
+/** A GLB extracted as the import does, its textures and meshopt left out (Node has no images) */
+const readImportAsync = async (importId: string) => {
+  await MeshoptDecoder.ready;
+  const io = new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const doc = await io.read(new URL(GLB_FILES[importId], TOOLKIT).pathname);
+  for (const texture of doc.getRoot().listTextures()) texture.dispose();
+  for (const used of doc.getRoot().listExtensionsUsed()) {
+    if (used.extensionName === 'EXT_meshopt_compression') used.dispose();
+  }
+  const glb = await io.writeBinary(doc);
+  const gltf = await new GLTFLoader().parseAsync(glb.slice().buffer, '');
+  const extracted = extractPrimitives(gltf, { importId });
+  if (extracted.error !== undefined) throw new Error(extracted.error);
+  const animation = await extractGLTFAnimationAsync(gltf, extracted);
+  if (!animation) throw new Error(`${importId} has no animation`);
+  registerGraphTestImport(importId, animation);
+};
+
+/** A socket's offset × the muzzle's, as one offset */
+const composeMuzzle = (socket: RigSocketDef): BoneSocketOffset => {
+  const at = socket.position ?? { x: 0, y: 0, z: 0 };
+  const angles = socket.rotation ?? { x: 0, y: 0, z: 0 };
+  const matrix = new THREE.Matrix4()
+    .compose(
+      new THREE.Vector3(at.x, at.y, at.z),
+      new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(angles.x * DEGREES, angles.y * DEGREES, angles.z * DEGREES)
+      ),
+      new THREE.Vector3().setScalar(socket.scale ?? 1)
+    )
+    .multiply(
+      new THREE.Matrix4().makeTranslation(SOCKET_MUZZLE.x, SOCKET_MUZZLE.y, SOCKET_MUZZLE.z)
+    );
+  const position = new THREE.Vector3();
+  const turn = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+  matrix.decompose(position, turn, scale);
+  const euler = new THREE.Euler().setFromQuaternion(turn);
+  return {
+    position: { x: position.x, y: position.y, z: position.z },
+    rotation: { x: euler.x / DEGREES, y: euler.y / DEGREES, z: euler.z / DEGREES },
+    scale: scale.x,
+  };
+};
+
+describe.runIf(isSwept)("AIM_IK on the toolkit's rigs: the pistol's pitch range", () => {
+  test.each(RIGS)(
+    '$id',
+    async ({ id, sets }) => {
+      const sources = new Set<string>([id]);
+      const clipSets = sets.map((set) => readJson<ClipSetDef>(`${SETS}${set}.clipSet.json`));
+      for (const set of clipSets) {
+        for (const [importId] of JSON.stringify(set).matchAll(/"importId":"([^"]+)"/g)) {
+          sources.add(importId.slice(12, -1));
+        }
+      }
+      for (const importId of sources) await readImportAsync(importId);
+      const rig = readJson<{
+        roles: BoneRoleMap;
+        limits?: Record<string, RigJointLimitDef>;
+        sockets: Record<string, RigSocketDef>;
+      }>(`models/characters/${id}/${id}.rig.json`);
+      const def = readJson<AnimGraphDef>(`${SETS}humanoidLocomotion.animGraph.json`);
+      const aimYaw = def.modifiers!.findIndex(({ type }) => type === 'AIM_YAW');
+      const graph: AnimGraphDef = {
+        ...def,
+        targets: { aim: { type: 'POINT' }, barrel: { type: 'TRANSFORM' } },
+        modifiers: [
+          ...def.modifiers!.slice(0, aimYaw + 1),
+          { type: 'AIM_IK', layer: 'aim', target: 'aim', barrel: 'barrel' },
+          ...def.modifiers!.slice(aimYaw + 1),
+        ],
+      };
+      world.deleteEntity(entityId);
+      getAnimationInstances(world).entityIds.length = 0;
+      getAnimationInstances(world).data.length = 0;
+      ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, id));
+      expect(
+        await setAnimationGraphAsync(entityId, graph, {
+          clipSets: { locomotion: clipSets[0], pistol: clipSets[1] },
+          roles: rig.roles,
+          ...(rig.limits && { limits: rig.limits }),
+          sockets: rig.sockets,
+        })
+      ).toBe(true);
+      const socket = rig.sockets.weaponR;
+      const hand = socket.bone ?? rig.roles[socket.role!]!;
+      expect(
+        setAnimationTarget(entityId, 'barrel', { bone: hand, offset: composeMuzzle(socket) })
+      ).toBe(true);
+      setAnimationFact(entityId, 'stance', 'PISTOL');
+      const run = (seconds: number) => {
+        for (let t = 0; t < seconds; t += 1 / 30) {
+          setAnimationTarget(entityId, 'aim', { position: target });
+          if (getAimAngles(entityId, target, angles, { role: 'RIGHT_HAND' })) {
+            setAnimationFact(entityId, 'aimYaw', angles.yaw);
+            setAnimationFact(entityId, 'aimPitch', angles.pitch);
+          }
+          animationSystem(world, 1 / 30);
+        }
+      };
+      const angles = { yaw: 0, pitch: 0 };
+      const chest = () =>
+        new THREE.Vector3().fromArray(
+          data.worldMatrices,
+          data.rig.names.indexOf(rig.roles.SPINE_3!) * 16 + 12
+        );
+      const target = { x: 0, y: 1.3, z: 6 };
+      // Drawn: the equip played out, the aim layer in
+      run(3);
+      const origin = chest();
+      const rows: Record<string, string | number>[] = [];
+      const weights: number[] = [];
+      const misses: number[] = [];
+      for (const pitch of PITCHES) {
+        target.x = origin.x;
+        target.y = origin.y + 6 * Math.sin(pitch * DEGREES);
+        target.z = origin.z + 6 * Math.cos(pitch * DEGREES);
+        run(0.5);
+        const values = aimValues(aimYaw + 1);
+        rows.push({
+          pitch,
+          before: values.error.toFixed(2),
+          yaw: values.yaw.toFixed(2),
+          'pitch error': values.pitch.toFixed(2),
+          turned: values.correction.toFixed(2),
+          after: values.miss.toFixed(3),
+        });
+        weights.push(values.weight);
+        misses.push(values.miss);
+      }
+      // eslint-disable-next-line no-console -- the measurement's table, run only by hand
+      console.log(`\nAIM_IK on ${id} (degrees)`);
+      // eslint-disable-next-line no-console -- the measurement's table, run only by hand
+      console.table(rows);
+      for (const weight of weights) expect(weight).toBeGreaterThan(0.99);
+      for (const miss of misses) expect(miss).toBeLessThan(0.1);
+    },
+    120_000
+  );
 });

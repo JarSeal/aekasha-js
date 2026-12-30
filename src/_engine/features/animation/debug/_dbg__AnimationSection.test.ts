@@ -29,6 +29,8 @@ import {
   createGraphTestInstance,
   HUMANOID_EYES,
   HUMANOID_EYES_ROLES,
+  HUMANOID_FULL,
+  HUMANOID_FULL_ROLES,
   HUMANOID_ROLES,
   GRAPH_TEST_CLIPS,
   graphTestRuntime,
@@ -522,6 +524,82 @@ describe('the IK modifiers (p401 Phase 4)', () => {
     );
     lookToward(150);
     expect(getText(root, '1. LOOK_AT')).toBe('let go: target 150.0° off forward, past 60.0°');
+  });
+
+  test("an AIM_IK's error, correction and miss; why it did nothing (p403 Phase 2)", async () => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+    ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, 'humanoidFull'));
+    const graph = defineAnimGraph({
+      facts: { on: { type: 'NUMBER', default: 1 } },
+      targets: { aim: { type: 'POINT' }, barrel: { type: 'TRANSFORM' } },
+      layers: [
+        { name: 'base', entry: 'walk', states: [{ name: 'walk', motion: { slot: 'walk' } }] },
+        {
+          name: 'aiming',
+          weight: 'on',
+          weightBlendTime: 0,
+          entry: 'walk',
+          states: [{ name: 'walk', motion: { slot: 'walk' } }],
+        },
+      ],
+      modifiers: [
+        { type: 'AIM_IK', target: 'aim', barrel: 'barrel', layer: 'aiming', maxCorrection: 5 },
+      ],
+    });
+    expect(
+      await setAnimationGraphAsync(entityId, graph, {
+        clipSets: { base: defineClipSet({ clips: { walk: 'walk' } }) },
+        roles: HUMANOID_FULL_ROLES,
+      })
+    ).toBe(true);
+    run(1);
+    const { root, update } = openSections();
+    const row = () => getText(root, '1. AIM_IK');
+    expect(row()).toBe('its target aim is unset');
+    // The hand's +z, 12 cm ahead of the wrist
+    const hand = new THREE.Matrix4().fromArray(data.worldMatrices, HUMANOID_FULL.handR * 16);
+    const muzzle = new THREE.Vector3(0, 0, 0.12).applyMatrix4(hand);
+    const aimToward = (left: number, up: number) => {
+      const [yaw, pitch] = [left, up].map((degrees) => (degrees * Math.PI) / 180);
+      setAnimationTarget(entityId, 'aim', {
+        position: {
+          x: muzzle.x + 5 * Math.sin(yaw) * Math.cos(pitch),
+          y: muzzle.y + 5 * Math.sin(pitch),
+          z: muzzle.z + 5 * Math.cos(yaw) * Math.cos(pitch),
+        },
+      });
+      run(1);
+      update();
+    };
+    aimToward(3, -2);
+    expect(row()).toBe('its barrel barrel is unset');
+    setAnimationTarget(entityId, 'barrel', {
+      role: 'RIGHT_HAND',
+      offset: { position: { x: 0, y: 0, z: 0.12 } },
+    });
+    run(1);
+    update();
+    expect(row()).toMatch(
+      /^weight 1\.00 · barrel 3\.6° off \(3\.0° left, 2\.0° down\) · turned 3\.\d° · misses 0\.0°$/
+    );
+    aimToward(9, 0);
+    // At the max: the muzzle's move with the turn leaves a little less than the rest of the error
+    expect(row()).toMatch(
+      /^weight 1\.00 · barrel 9\.0° off \(9\.0° left, 0\.0° up\) · turned 5\.0°, at the max · misses [34]\.\d°$/
+    );
+    setAnimationFact(entityId, 'on', 0);
+    run(1);
+    update();
+    expect(row()).toBe('its layer aiming is out');
+    setAnimationFact(entityId, 'on', 1);
+    setAnimationTarget(entityId, 'barrel', { role: 'HIPS' });
+    run(1);
+    update();
+    expect(row()).toBe(
+      "its barrel isn't on a bone its spine turns (a holster, a world place, a free entity)"
+    );
   });
 
   test("the Draw toggles: a host's controls, held while its window is frozen", async () => {

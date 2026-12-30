@@ -505,6 +505,7 @@ export const formatModifier = (view: AnimationView, m: number) => {
     return formatIkModifier(view, m);
   }
   if (type === ANIM_MODIFIER.LOOK_AT) return formatLookAt(view, m);
+  if (type === ANIM_MODIFIER.AIM_IK) return formatAimIk(view, m);
   const o = m * MODIFIER_VALUE_COUNT;
   const values = view.modifierValues;
   const weight = values[o + MODIFIER_VALUE.WEIGHT];
@@ -608,6 +609,55 @@ export const formatLookAt = (view: AnimationView, m: number) => {
   const eyes = values[o + MODIFIER_VALUE.LOOK_EYE_MISS];
   const eyesText = Number.isNaN(eyes) ? '' : ` · eyes ${formatDegrees(eyes)}`;
   return `${head} · target ${formatDegrees(angle)} off forward${edge} · head misses ${formatDegrees(miss)}${eyesText}`;
+};
+
+// p403 Phase 2
+/** A yaw and a pitch as "2.9° left, 1.8° up" (one that rounds to 0.0° left or up) */
+const formatYawPitch = (yaw: number, pitch: number) => {
+  const side = (radians: number, negative: string, positive: string) =>
+    (radians * 180) / Math.PI <= -0.05 ? negative : positive;
+  return `${formatDegrees(Math.abs(yaw))} ${side(yaw, 'right', 'left')}, ${formatDegrees(Math.abs(pitch))} ${side(pitch, 'down', 'up')}`;
+};
+
+/**
+ * What an `AIM_IK` did in the last frame read: "weight 1.00 · barrel 3.4° off (2.9° left, 1.8° up)
+ * · turned 3.4° · misses 0.0°" (its applied weight; the barrel's error before it, and its yaw and
+ * pitch toward the point; the correction; the miss after, before the weight's blend), with ", at
+ * the max" when the correction is held at `maxCorrection`; at weight 0 "its target aim is unset",
+ * "its barrel barrel is unset", "its layer aim is out", "its barrel isn't on a bone its spine
+ * turns (a holster, a world place, a free entity)", or "skipped (weight 0)".
+ * @internal
+ */
+export const formatAimIk = (view: AnimationView, m: number) => {
+  const { modifier } = view.graph!.modifiers[m];
+  const { targets } = view.graph!.graph;
+  const isUnset = (t: number) =>
+    view.targets[t * TARGET_FLOATS + TARGET.SOURCE] === TARGET_SOURCE.NONE;
+  const o = m * MODIFIER_VALUE_COUNT;
+  const values = view.modifierValues;
+  const weight = values[o + MODIFIER_VALUE.WEIGHT];
+  const error = values[o + MODIFIER_VALUE.AIM_ERROR];
+  if (!(weight > 0)) {
+    // Skipped before its run (its own weight 0): its values zeroed, not NaN
+    if (!Number.isNaN(error)) return 'skipped (weight 0)';
+    if (isUnset(modifier.target)) return `its target ${targets[modifier.target]?.name} is unset`;
+    if (isUnset(modifier.barrelTarget)) {
+      return `its barrel ${targets[modifier.barrelTarget]?.name} is unset`;
+    }
+    const layer = view.layers[modifier.layer];
+    if (layer && !(layer.layerWeight > 0)) return `its layer ${layer.layer.name} is out`;
+    return "its barrel isn't on a bone its spine turns (a holster, a world place, a free entity)";
+  }
+  const head = `weight ${weight.toFixed(2)}`;
+  if (Number.isNaN(error)) return head;
+  const yawPitch = formatYawPitch(
+    values[o + MODIFIER_VALUE.AIM_ERROR_YAW],
+    values[o + MODIFIER_VALUE.AIM_ERROR_PITCH]
+  );
+  const correction = values[o + MODIFIER_VALUE.AIM_CORRECTION];
+  const miss = values[o + MODIFIER_VALUE.AIM_MISS];
+  const isAtMax = miss > 1e-4 && correction >= modifier.maxAngle - 1e-4;
+  return `${head} · barrel ${formatDegrees(error)} off (${yawPitch}) · turned ${formatDegrees(correction)}${isAtMax ? ', at the max' : ''} · misses ${formatDegrees(miss)}`;
 };
 
 /** A point as "(0.40, 1.20, -0.60)" */
