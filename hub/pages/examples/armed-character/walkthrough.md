@@ -80,16 +80,56 @@ The gun's half is for what's shown, once a frame:
 - **The two halves meet.** The yaw is against the body's facing, so while the body is still turning
   the spine takes what's left, and the gun gets there first. Press T with the next target behind the
   character to see it.
-- `angles` and `fromHand` are made once, so the system allocates nothing.
+- **Then exactly on it.** The poses and the yaw get the barrel within a degree or two of the target,
+  most of a degree level and more steeply up or down. The graph's `AIM_IK` turns the spine by the
+  rest: `aim` is the target, set beside the Facts, and `barrel` the pistol, set once with its muzzle
+  as the offset.
+- **The barrel follows the pistol.** It's read where the pistol is attached, so it's in the hand
+  after the draw's `grip` and in the holster after the holster's, where it corrects nothing. A shot's
+  kick and a reload's tip stay the clips': the graph turns the correction off while they play.
+- `angles`, `fromHand` and `aimAt` are made once, not each frame: the calls copy what they read.
 
-The [Aiming](hub:features/animation#aiming) guide has how the graph does its part.
+The [Aiming](hub:features/animation#aiming) guide has how the graph does its part, and
+[The barrel on the point](hub:features/animation#the-barrel-on-the-point) what the correction
+measured.
+
+## The laser
+
+<<< src/app/examples/armedCharacter/exampleArmedCharacter.ts#laser
+
+- **A line on the pistol:** [`createLines`](api:createLines) with `attach: { to: 'ENTITY' }` follows
+  the pistol, and its `localTransform` puts its start at the muzzle. Its one segment runs along +z,
+  the barrel, a metre long, and the system stretches it to the target's distance.
+- **It ends on the target** only when the barrel points at it. Aim at the low target or the high
+  one, and it does: the `AIM_IK` has closed what the poses missed.
+- **After the sockets:** the system runs in `APP_RENDER_SYNC` at
+  `APP_RENDER_SYNC_ORDER.POSE_CONSUMERS`, after the animation and the bone sockets placed the
+  pistol this frame. Earlier, the laser would trail the pistol by a frame.
+- Shown only while the pistol is out and in the hand: from the draw's `grip` to the holster's.
+
+## The look
+
+<<< src/app/examples/armedCharacter/exampleArmedCharacter.ts#look
+
+- **The graph's target `lookAt`** turns the spine, the neck and the head toward the orb
+  ([The look](hub:features/animation#the-look)). Set each frame, as the orb moves; `null` lets go,
+  and the head eases back to its clip over 0.3 s. Press L.
+- **In front only:** past 100° off the character's forward the head lets go of the orb and eases
+  back, and picks it up again as it comes round.
+- **With the pistol out** the chest stays on the aim, and the neck and the head turn to the orb.
+  Holstered, the chest takes its share of the look too.
+- **The orb's place is the physics' step clock's,** [`getPhysicsSimClock`](api:getPhysicsSimClock),
+  not the frame's: at a given step it's in the same place on every run, so a test sees the same
+  look.
+- `position` is made once and written in place: the orb's transform and the target read it.
 
 ## The muzzle flash
 
 <<< src/app/examples/armedCharacter/exampleArmedCharacter.ts#flash
 
-- The flash is on the pistol's socket too, with the muzzle as its `offset`. It's there all the time,
-  hidden, and the `shot` notify shows it for 50 ms.
+- The flash is on the pistol's socket too, with the muzzle as its `offset`: `MUZZLE`, which the
+  barrel and the laser use. It's there all the time, hidden, and the `shot` notify shows it for
+  50 ms.
 - **It's only the look of a shot.** Nothing is hit in this scene. A game casts the shot's ray in the
   simulation, at the step the shot was asked for, and never from a notify: a notify comes on the
   frame's clock, at another step on every run.
@@ -121,12 +161,15 @@ game does its counting here: the ammunition goes in at `reload END`, not at a `C
   pistol drawn.
 - In debug mode, open the drawer's **Animation** tab and click the character's row: its window shows
   each layer with its AnimState and weight, and the Facts as they change. Draw, fire and turn with it
-  open.
+  open. Its **Pose modifiers** show the `AIM_IK`'s miss before and after its turn and the `LOOK_AT`'s
+  angle to the orb; each one's **Draw** draws it.
 - In the **Events** tab, press **Record** on `animation.action` and `animation.notify`, then draw and
   fire. The `shot` comes between `fire`'s `START` and `END`; the draw tells only its `grip`, being a
   change of stance and no action.
 - Comment out `startTurning(armed)` and draw on a target, then walk past it: the spine follows to
   90° and stays there.
+- Comment out the `setAnimationTarget(hero, 'barrel', …)` line and draw on the high target: the
+  laser ends a little beside it, where the poses alone point.
 - Change `'CHEST'` to `'HEAD'` or `'STOMACH'` in `takeHit`.
 
 For a crate in both arms or a lantern in one, the graph has the stances: see

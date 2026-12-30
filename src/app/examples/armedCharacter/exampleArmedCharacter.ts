@@ -139,7 +139,7 @@ const startTurning = (armed: Readonly<ArmedState>) => {
 const startAiming = (hero: number, pistol: number, armed: Readonly<ArmedState>) => {
   // The barrel follows the pistol between its sockets: in the holster it corrects nothing
   setAnimationTarget(hero, 'barrel', { entity: pistol, offset: { position: MUZZLE } });
-  // Kept, so nothing is allocated a frame
+  // Made once, not each frame: the calls copy what they read
   const angles = { yaw: 0, pitch: 0 };
   const fromHand = { role: 'RIGHT_HAND' } as const;
   const aimAt: { position: (typeof TARGETS)[number] } = { position: TARGETS[0] };
@@ -174,7 +174,7 @@ const createLaser = (pistol: number, armed: Readonly<ArmedState>) => {
     world.getComponent(pistol, ComponentType.OBJECT3D),
     'No pistol'
   ).value;
-  // Kept, so nothing is allocated a frame
+  // Made once, not each frame
   const stretch = { scale: { x: 1, y: 1, z: 1 } };
   world.addSystem(
     ECSSystemStage.APP_RENDER_SYNC,
@@ -209,7 +209,7 @@ const startLooking = (hero: number, armed: Readonly<ArmedState>) => {
     { geo: 'exampleArmedCharacterOrbGeo', mat: 'exampleArmedCharacterOrb' },
     { appId: 'exampleArmedCharacterOrb' }
   );
-  // Kept, so nothing is allocated a frame
+  // Made once and written in place: the calls copy what they read
   const position = { x: 0, y: 0, z: 0 };
   const transform = { pos: position };
   const lookAt = { position };
@@ -238,12 +238,8 @@ const createMuzzleFlash = (hero: number) => {
   );
   const mesh = existsOrThrow(world.getComponent(flash, ComponentType.OBJECT3D), 'No flash').value;
   mesh.visible = false;
-  // In the pistol's frame (the socket's): its barrel is along +z
-  attachToBone(flash, {
-    instance: hero,
-    socket: 'weaponR',
-    offset: { position: { x: 0, y: 0.064, z: 0.22 } },
-  });
+  // At the muzzle, in the pistol's frame (the socket's)
+  attachToBone(flash, { instance: hero, socket: 'weaponR', offset: { position: MUZZLE } });
   let timer = 0;
   onEvent(
     getEventChannel('animation.notify'),
