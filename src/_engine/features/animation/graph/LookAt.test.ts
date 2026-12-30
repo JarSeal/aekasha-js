@@ -16,6 +16,8 @@ import {
   setAnimationFact,
   setAnimationGraphAsync,
 } from './AnimGraphApi';
+import type { ModifierDebugLineId, ModifierDebugWriters } from '../debug/_dbg__ModifierDebugDraw';
+import { createArrayWriteTarget, LineWriter } from '../../lines/LineWriter';
 import { MODIFIER_VALUE } from './AnimGraphSeam';
 import type { AnimLookAtDef, BoneRoleMap } from './AnimGraphTypes';
 import {
@@ -300,6 +302,71 @@ describe('LOOK_AT', () => {
     expect(await attachLook({}, { limits: head, roles: HUMANOID_FULL_ROLES })).toBe(true);
     lookAt(60);
     expect(lookValues().eyeMiss).toBeNaN();
+  });
+
+  test('the draw: the chain, the cone, the looks, the eased direction, the target and the miss', async () => {
+    const head = { HEAD: { twist: [-10, 10] } } satisfies Record<string, RigJointLimitDef>;
+    expect(await attachLook({ maxAngle: 60 }, { limits: head })).toBe(true);
+    // Inside the cone (at its edge it may round outside, and RELEASE lets go)
+    const point = lookAt(50);
+    // A debug module: loaded as the debugger loads it
+    const { drawModifierDebug, MODIFIER_DEBUG_COLORS } = await import(
+      '../debug/_dbg__ModifierDebugDraw'
+    );
+    const ids = Object.keys(MODIFIER_DEBUG_COLORS) as ModifierDebugLineId[];
+    const targets = Object.fromEntries(ids.map((id) => [id, createArrayWriteTarget(256)]));
+    const writers = Object.fromEntries(
+      ids.map((id) => [id, new LineWriter(targets[id])])
+    ) as ModifierDebugWriters;
+    // The root at the world's origin: the rig's space is the world's
+    const identity = new THREE.Matrix4().elements;
+    drawModifierDebug(
+      data,
+      data.graph!.modifiers.length - 1,
+      { rigToWorld: identity, worldToSpace: identity },
+      writers
+    );
+    const segments = (id: ModifierDebugLineId) =>
+      Array.from({ length: writers[id].segmentCount }, (_, i) => [
+        new THREE.Vector3().fromArray(targets[id].positions, i * 6),
+        new THREE.Vector3().fromArray(targets[id].positions, i * 6 + 3),
+      ]);
+    const headAt = positionOf(BONE.head);
+    // The chain: the spine's first bone up to the head
+    const chain = segments('chain');
+    expect(chain[0][0].distanceTo(positionOf(BONE.spine1))).toBeLessThan(1e-5);
+    expect(chain.at(-1)![1].distanceTo(headAt)).toBeLessThan(1e-5);
+    // The cone: a ring of 48 and four lines from the head, 60° from the forward
+    const cone = segments('limit');
+    expect(cone).toHaveLength(52);
+    const forward = new THREE.Vector3(0, 0, 1);
+    for (const [a, b] of cone) {
+      const to = (a.distanceTo(headAt) < 1e-5 ? b : a).clone().sub(headAt);
+      expect(to.angleTo(forward) / DEGREES).toBeCloseTo(60, 3);
+    }
+    // The looks: the head's along its look, each eye's onto the target
+    const [headLook, ...eyes] = segments('turn');
+    expect(headLook[0].distanceTo(headAt)).toBeLessThan(1e-5);
+    const look = headLook[1].clone().sub(headLook[0]);
+    expect(look.length()).toBeCloseTo(0.6, 5);
+    expect(look.angleTo(lookOf(BONE.head)) / DEGREES).toBeLessThan(0.01);
+    expect(eyes).toHaveLength(2);
+    expect(eyes[0][0].distanceTo(positionOf(BONE.eyeL))).toBeLessThan(1e-5);
+    for (const [, end] of eyes) expect(end.distanceTo(point)).toBeLessThan(0.01);
+    // The eased direction: from the head toward the target (no turnRate's lag at once)
+    const [eased] = segments('pole');
+    expect(
+      eased[1].clone().sub(eased[0]).angleTo(point.clone().sub(headAt)) / DEGREES
+    ).toBeLessThan(0.01);
+    // The target's cross, and the miss: the head's look at its distance, to it (its limit's)
+    expect(segments('target')).toHaveLength(3);
+    const [miss] = segments('miss');
+    expect(miss[1].distanceTo(point)).toBeLessThan(1e-5);
+    expect(miss[0].distanceTo(headAt)).toBeCloseTo(point.distanceTo(headAt), 5);
+    expect(miss[0].clone().sub(headAt).angleTo(point.clone().sub(headAt)) / DEGREES).toBeCloseTo(
+      lookValues().miss,
+      1
+    );
   });
 
   test('without a target, nothing', async () => {

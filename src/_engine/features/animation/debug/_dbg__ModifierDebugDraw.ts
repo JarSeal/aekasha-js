@@ -30,9 +30,6 @@ import type { AnimationData } from '../AnimationTypes';
 import {
   ANIM_MODIFIER,
   MODIFIER_VALUE,
-  TARGET,
-  TARGET_FLOATS,
-  TARGET_SOURCE,
   type AnimGraphInstance,
   type AnimModifierInstance,
 } from '../graph/AnimGraphSeam';
@@ -42,9 +39,45 @@ import { LIMB_FLOOR, LIMB_FLOOR_FLOATS, LIMB_FLOOR_KIND } from '../graph/LimbCla
 import { IK_SOLVE, JOINT_LIMIT_FLOATS, TWO_BONE, TWO_BONE_POLE } from '../graph/PoseIK';
 import { LIMB, LIMB_BONE, LIMB_COUNT } from '../graph/PoseModifierCompile';
 import { JOINT_FRAME_FLOATS, writeJointFrame, writeJointLimitShape } from './_dbg__JointLimitLines';
+import { drawLookAt } from './_dbg__LookAtDebugDraw';
+import {
+  DRAW_SIZE,
+  bonePoint,
+  drawScale,
+  p,
+  rigToSpace,
+  segment,
+  setDrawSpace,
+  targetPoint,
+  transform,
+  writeBones,
+  writeCross,
+  writeFrameAxes,
+  writeLegs,
+  writeMiss,
+  writeYawArc,
+  writeYawRay,
+  type ModifierDebugSpace,
+} from './_dbg__ModifierDebugShapes';
+
+export type { ModifierDebugSpace } from './_dbg__ModifierDebugShapes';
 
 // Drawn after the opaque scene, so a line without the depth test is on top of it
 const RENDER_ORDER = 999;
+const {
+  CROSS,
+  HELD_CROSS,
+  RAY,
+  AIM_RAY,
+  FLOOR_HALF,
+  POLE_ARROW,
+  LIMIT_SHARE,
+  MIN_LIMIT,
+  MIN_MISS,
+} = DRAW_SIZE;
+const frame = new Float64Array(JOINT_FRAME_FLOATS);
+/** A chain's bones' points in the drawing's space, grown for a longer one */
+let chainPoints = new Float64Array(3 * 66);
 
 /**
  * The draw's lines by what they draw (a line has one colour).
@@ -82,199 +115,6 @@ const LINE_IDS = Object.keys(MODIFIER_DEBUG_COLORS) as ModifierDebugLineId[];
  */
 export type ModifierDebugWriters = Record<ModifierDebugLineId, LineWriter>;
 
-/**
- * Where the draw puts what it draws: the rig's space into the world (the skin frame's world
- * matrix), and the world into the drawing's space (the identity for the scene's world). Both 4 × 4
- * column-major affine.
- * @internal
- */
-export type ModifierDebugSpace = {
-  rigToWorld: ArrayLike<number>;
-  worldToSpace: ArrayLike<number>;
-};
-
-// The sizes, in metres in the world
-const CROSS = 0.05;
-const HELD_CROSS = 0.08;
-const RAY = 0.5;
-const AIM_RAY = 0.6;
-const FLOOR_HALF = 0.12;
-const FRAME_AXIS = 0.12;
-const POLE_ARROW = 0.3;
-/** A miss under this (metres in the drawing's space) isn't drawn */
-const MIN_MISS = 1e-3;
-/** A joint limit's size against its bone's length, and at least this */
-const LIMIT_SHARE = 0.6;
-const MIN_LIMIT = 0.03;
-const ARC_SEGMENTS = 24;
-
-/** The rig's space into the drawing's: `worldToSpace` × `rigToWorld` */
-const rigToSpace = new Float64Array(16);
-/** The rig's space's scale in the drawing's (its first column's length) */
-let rigScale = 1;
-/** Points in the drawing's space: `a` and `b` at 0 and 3, more after */
-const p = new Float64Array(12);
-const frame = new Float64Array(JOINT_FRAME_FLOATS);
-/** A chain's bones' points in the drawing's space, grown for a longer one */
-let chainPoints = new Float64Array(3 * 66);
-
-const multiply = (a: ArrayLike<number>, b: ArrayLike<number>, out: Float64Array) => {
-  for (let c = 0; c < 4; c++) {
-    for (let r = 0; r < 4; r++) {
-      out[c * 4 + r] =
-        a[r] * b[c * 4] +
-        a[4 + r] * b[c * 4 + 1] +
-        a[8 + r] * b[c * 4 + 2] +
-        a[12 + r] * b[c * 4 + 3];
-    }
-  }
-};
-
-/** A point through a matrix into `p` at `o` */
-const transform = (m: ArrayLike<number>, x: number, y: number, z: number, o: number) => {
-  p[o] = m[0] * x + m[4] * y + m[8] * z + m[12];
-  p[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
-  p[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
-};
-
-/** A bone's origin (the rig's space) in the drawing's space, into `p` at `o` */
-const bonePoint = (data: AnimationData, bone: number, o: number) => {
-  const w = data.worldMatrices;
-  const b = bone * 16;
-  transform(rigToSpace, w[b + 12], w[b + 13], w[b + 14], o);
-};
-
-const segment = (writer: LineWriter, a: number, b: number) =>
-  writer.segment(p[a], p[a + 1], p[a + 2], p[b], p[b + 1], p[b + 2]);
-
-/** A cross of three segments `half` each way about `p` at `o` */
-const writeCross = (writer: LineWriter, o: number, half: number) => {
-  const x = p[o];
-  const y = p[o + 1];
-  const z = p[o + 2];
-  writer.segment(x - half, y, z, x + half, y, z);
-  writer.segment(x, y - half, z, x, y + half, z);
-  writer.segment(x, y, z - half, x, y, z + half);
-};
-
-/** Segments between the bones in order, a -1 one skipped */
-const writeBones = (writer: LineWriter, data: AnimationData, bones: ArrayLike<number>) => {
-  let last = -1;
-  for (let i = 0; i < bones.length; i++) {
-    if (bones[i] < 0) continue;
-    bonePoint(data, bones[i], 3);
-    if (last >= 0) segment(writer, 0, 3);
-    p[0] = p[3];
-    p[1] = p[4];
-    p[2] = p[5];
-    last = bones[i];
-  }
-};
-
-/** The legs of a leg modifier (`bones`: the hips, then each side's upper leg, lower leg and foot):
- * from the hips down each one */
-const writeLegs = (writer: LineWriter, data: AnimationData, bones: Int16Array) => {
-  for (let side = 0; side < 2; side++) {
-    bonePoint(data, bones[0], 0);
-    for (let i = 1; i <= 3; i++) {
-      bonePoint(data, bones[side * 3 + i], 3);
-      segment(writer, 0, 3);
-      p[0] = p[3];
-      p[1] = p[4];
-      p[2] = p[5];
-    }
-  }
-};
-
-/** A ray on the visual's ground plane from `p` at `o`, `angle` from its facing (+z, positive
- * left), `length` metres */
-const writeYawRay = (writer: LineWriter, o: number, angle: number, length: number) => {
-  const k = length / rigScale;
-  const x = Math.sin(angle) * k;
-  const z = Math.cos(angle) * k;
-  const m = rigToSpace;
-  writer.segment(
-    p[o],
-    p[o + 1],
-    p[o + 2],
-    p[o] + m[0] * x + m[8] * z,
-    p[o + 1] + m[1] * x + m[9] * z,
-    p[o + 2] + m[2] * x + m[10] * z
-  );
-};
-
-/** An arc on the visual's ground plane about `p` at `o`, from the facing turned by `from` to
- * `to` (radians, positive left), `radius` metres */
-const writeYawArc = (writer: LineWriter, o: number, from: number, to: number, radius: number) => {
-  const count = Math.max(2, Math.ceil((ARC_SEGMENTS * Math.abs(to - from)) / Math.PI));
-  const k = radius / rigScale;
-  const m = rigToSpace;
-  for (let i = 0; i <= count; i++) {
-    const angle = from + ((to - from) * i) / count;
-    const x = Math.sin(angle) * k;
-    const z = Math.cos(angle) * k;
-    p[9] = p[o] + m[0] * x + m[8] * z;
-    p[10] = p[o + 1] + m[1] * x + m[9] * z;
-    p[11] = p[o + 2] + m[2] * x + m[10] * z;
-    if (i > 0) segment(writer, 6, 9);
-    p[6] = p[9];
-    p[7] = p[10];
-    p[8] = p[11];
-  }
-};
-
-/** A target's place in the drawing's space into `p` at `o`: false while unset or not read yet */
-const targetPoint = (
-  space: ModifierDebugSpace,
-  instance: AnimGraphInstance,
-  t: number,
-  o: number
-) => {
-  if (t < 0) return false;
-  const s = t * TARGET_FLOATS;
-  const { targets } = instance;
-  if (targets[s + TARGET.SOURCE] === TARGET_SOURCE.NONE) return false;
-  const x = targets[s + TARGET.READ_X];
-  if (Number.isNaN(x)) return false;
-  transform(space.worldToSpace, x, targets[s + TARGET.READ_Y], targets[s + TARGET.READ_Z], o);
-  return true;
-};
-
-/** The miss from `p` at `a` to the target at `b`, when it's more than `MIN_MISS` */
-const writeMiss = (writer: LineWriter, a: number, b: number) => {
-  const dx = p[b] - p[a];
-  const dy = p[b + 1] - p[a + 1];
-  const dz = p[b + 2] - p[a + 2];
-  if (dx * dx + dy * dy + dz * dz > MIN_MISS * MIN_MISS) segment(writer, a, b);
-};
-
-/** A rotation in the rig's space (a quaternion in `q` at `o`) as three axes from `p` at 3 */
-const writeFrameAxes = (writer: LineWriter, q: Float64Array, o: number) => {
-  const x = q[o];
-  const y = q[o + 1];
-  const z = q[o + 2];
-  const w = q[o + 3];
-  const k = FRAME_AXIS / rigScale;
-  const m = rigToSpace;
-  for (let c = 0; c < 3; c++) {
-    // The rotation's column c
-    const ax =
-      c === 0 ? 1 - 2 * (y * y + z * z) : c === 1 ? 2 * (x * y - w * z) : 2 * (x * z + w * y);
-    const ay =
-      c === 0 ? 2 * (x * y + w * z) : c === 1 ? 1 - 2 * (x * x + z * z) : 2 * (y * z - w * x);
-    const az =
-      c === 0 ? 2 * (x * z - w * y) : c === 1 ? 2 * (y * z + w * x) : 1 - 2 * (x * x + y * y);
-    writer.segment(
-      p[3],
-      p[4],
-      p[5],
-      p[3] + (m[0] * ax + m[4] * ay + m[8] * az) * k,
-      p[4] + (m[1] * ax + m[5] * ay + m[9] * az) * k,
-      p[5] + (m[2] * ax + m[6] * ay + m[10] * az) * k
-    );
-  }
-};
-
 const drawStrideWarp = (
   writers: ModifierDebugWriters,
   data: AnimationData,
@@ -285,7 +125,7 @@ const drawStrideWarp = (
   if (drop > 0) {
     // Up from the hips by the drop: where they were
     bonePoint(data, modifier.bones[0], 0);
-    const k = drop / rigScale;
+    const k = drop / drawScale[0];
     const m = rigToSpace;
     p[3] = p[0] + m[4] * k;
     p[4] = p[1] + m[5] * k;
@@ -563,7 +403,7 @@ const drawTwoBoneIk = (
   } else if (compiled.poleKind === TWO_BONE_POLE.DIRECTION) {
     const [x, y, z] = compiled.poleDirection;
     const length = Math.sqrt(x * x + y * y + z * z);
-    const k = POLE_ARROW / rigScale / length;
+    const k = POLE_ARROW / drawScale[0] / length;
     const m = rigToSpace;
     p[3] = p[0] + (m[0] * x + m[4] * y + m[8] * z) * k;
     p[4] = p[1] + (m[1] * x + m[5] * y + m[9] * z) * k;
@@ -720,10 +560,7 @@ export const drawModifierDebug = (
   const instance = data.graph;
   const modifier = instance?.modifiers[m];
   if (!instance || !modifier) return;
-  multiply(space.worldToSpace, space.rigToWorld, rigToSpace);
-  // A length k in the rig's space is k × rigScale in the drawing's: the draw's sizes (metres)
-  // divided by it are the rig's
-  rigScale = Math.sqrt(rigToSpace[0] ** 2 + rigToSpace[1] ** 2 + rigToSpace[2] ** 2) || 1;
+  setDrawSpace(space);
   switch (modifier.modifier.type) {
     case ANIM_MODIFIER.STRIDE_WARP:
       return drawStrideWarp(writers, data, modifier);
@@ -741,6 +578,8 @@ export const drawModifierDebug = (
       return drawChainIk(writers, data, instance, modifier, space);
     case ANIM_MODIFIER.LIMB_CLAMP:
       return drawLimbClamp(writers, data, modifier, space);
+    case ANIM_MODIFIER.LOOK_AT:
+      return drawLookAt(writers, data, instance, modifier, space);
   }
 };
 

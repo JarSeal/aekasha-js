@@ -27,6 +27,8 @@ import { setAnimationTarget } from '../graph/AnimTargetApi';
 import { LAYER_VALUE } from '../graph/AnimGraphSeam';
 import {
   createGraphTestInstance,
+  HUMANOID_EYES,
+  HUMANOID_EYES_ROLES,
   HUMANOID_ROLES,
   GRAPH_TEST_CLIPS,
   graphTestRuntime,
@@ -476,6 +478,50 @@ describe('the IK modifiers (p401 Phase 4)', () => {
     update();
     expect(getText(root, 'held')).toBe(`entity crate (#${item}) at (0.00, 0.00, 0.00)`);
     world.deleteEntity(item);
+  });
+
+  test("a LOOK_AT's weight, ease, target angle and misses; unset; let go past maxAngle (p403)", async () => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+    ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, 'humanoidEyes'));
+    const graph = defineAnimGraph({
+      facts: {},
+      targets: { look: { type: 'POINT' } },
+      layers: [
+        { name: 'base', entry: 'walk', states: [{ name: 'walk', motion: { slot: 'walk' } }] },
+      ],
+      modifiers: [{ type: 'LOOK_AT', target: 'look', blendTime: 0, maxAngle: 60 }],
+    });
+    expect(
+      await setAnimationGraphAsync(entityId, graph, {
+        clipSets: { base: defineClipSet({ clips: { walk: 'walk' } }) },
+        roles: HUMANOID_EYES_ROLES,
+      })
+    ).toBe(true);
+    run(1);
+    const { root, update } = openSections();
+    expect(getText(root, '1. LOOK_AT')).toBe('its target look is unset');
+    // From the head as the pose has it, 2 m out on its level
+    const head = new THREE.Vector3().fromArray(data.worldMatrices, HUMANOID_EYES.head * 16 + 12);
+    const lookToward = (degrees: number) => {
+      const radians = (degrees * Math.PI) / 180;
+      setAnimationTarget(entityId, 'look', {
+        position: {
+          x: head.x + 2 * Math.sin(radians),
+          y: head.y,
+          z: head.z + 2 * Math.cos(radians),
+        },
+      });
+      run(1);
+      update();
+    };
+    lookToward(30);
+    expect(getText(root, '1. LOOK_AT')).toBe(
+      'weight 1.00 · ease 1.00 · target 30.0° off forward · head misses 0.0° · eyes 0.0°'
+    );
+    lookToward(150);
+    expect(getText(root, '1. LOOK_AT')).toBe('let go: target 150.0° off forward, past 60.0°');
   });
 
   test("the Draw toggles: a host's controls, held while its window is frozen", async () => {

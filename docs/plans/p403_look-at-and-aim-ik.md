@@ -1,4 +1,4 @@
-Status: in progress | Phase 1 sections 1-2 implemented
+Status: in progress | Phase 1 implemented
 Category: Animation
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Blocks: p404_hand-ik-grips-and-rifle-stance.md
@@ -47,7 +47,7 @@ What the code has, and where it differs from the scope above:
 
 ## Phases
 
-### Phase 1: `LOOK_AT` and the roles
+### Phase 1: `LOOK_AT` and the roles — done
 - The roles, the modifier, the eyes, the ease and `behind`. Tests on the test humanoid (the shares, the limits, behind, the weight's ease) and on MPFB's rig in Node (the eyes).
 - Sections:
   1. The roles and the definition: `LEFT_EYE`, `RIGHT_EYE`, `JAW` in `BONE_ROLES` (after `HEAD`), mapped in `mpfbHuman.rig.json`, the editor's role guess, the eyes' look axis and limit defaults (measured on the GLB); `AnimLookAtDef`, the schema, the compile (defaults, problems), the roles' count in the gather, the Graph data tab's fields (the type-checked minimum).
@@ -76,6 +76,14 @@ What the code has, and where it differs from the scope above:
 - **No allocation:** doubles to the helpers go through the module's `numbers` (`INPUT`: the ease's step, the edge's angle, the weight), the ease is written once into the state and read back (assigned on two paths it was boxed), and the eyes' loop runs over indices (an array literal was a new array a frame). Measured with V8's sampling heap profiler on the steady state: nothing left of `LookAt.ts`.
 - **Test rig:** `AnimGraphTestRig.ts`' `humanoidEyes` (`humanoidFull` with eyes under the head at ±3 cm, 5 cm up, 8 cm ahead), `HUMANOID_EYES_ROLES`, and `registerGraphTestImport` (an import of any rig, for MPFB's GLB).
 - **Tests:** `LookAt.test.ts` (on `humanoidEyes`: the shares at the defaults and given, up and aside with the head upright and straight down, a stiff neck and a stiff head with the miss, `RELEASE` and `HOLD` behind and at a 45° edge (within 1°: the point is aimed at from the moved head), the ease in, held and out, `turnRate`, half the weight, the layer's weight, `keepChest`, the eyes (the rest past a stiff head, `eyes: false`, a rig without eyes), no target, no allocation over 10 000 frames; on MPFB's GLB read in Node with its rig JSON's roles and limits: the head and the eyes on the point within 0.05°, each eye's look along its rest axis).
+
+**As built (section 3, the draw, the section's line, the docs; 2026-12-30):**
+
+- **The draw** (D15, `debug/_dbg__LookAtDebugDraw.ts`' `drawLookAt`, called by `drawModifierDebug` for `LOOK_AT`): the chain from `SPINE_1` to the head (yellow), the `maxAngle` cone about the visual's forward at the head (cyan: a ring and four lines; none at a half turn or more), the head's look (orange), the eased direction it turns toward (violet), the target (a magenta cross), the miss (red: the head's look at the target's distance, to it) and each eye's look as far as the target (orange: they meet on it while the eyes reach). The Draw toggle's hint says so.
+- **`_dbg__ModifierDebugDraw.ts` split** (it was 813 lines, and `AIM_IK` adds its own): the parts every type's draw shares moved into `debug/_dbg__ModifierDebugShapes.ts` (`setDrawSpace`, the scratch `p`, `rigToSpace`, `drawScale`, `bonePoint`, `writeCross`, `writeBones`, `writeLegs`, `writeYawRay`, `writeYawArc`, `targetPoint`, `writeMiss`, `writeFrameAxes`, the sizes as `DRAW_SIZE`); the draw module re-exports `ModifierDebugSpace`, so its importers are unchanged. A new type's draw is a module of its own (Phase 2's `AIM_IK` too).
+- **The Animation section's line** (`formatLookAt`): "weight 0.80 · ease 0.80 · target 45.0° off forward · head misses 2.0° · eyes 0.0°" (", held at the edge" past `maxAngle` with `HOLD`; "target unset, easing out"), at weight 0 "its target look is unset", "let go: target 150.0° off forward, past 100.0°" (`RELEASE`) or "skipped (weight 0)".
+- **The docs:** `features/animation/CLAUDE.md` (the files, the roles, a `LOOK_AT` entry under Pose modifiers, the eyes' length axis and limits under Joint limits, the section's line, the draw and the shapes module) and `debug/editor/CLAUDE.md` (the Graph data tab's `LOOK_AT` fields and renames).
+- **Tests:** `LookAt.test.ts`' draw (the chain, the cone's 52 segments at 60°, the head's look along its axis, the eyes' looks onto the target, the eased direction, the target's cross and the miss at the modifier's `LOOK_MISS`), `_dbg__AnimationSection.test.ts` (the row unset, looking 30° aside with no miss, let go at 150°).
 
 ### Phase 2: `AIM_IK`
 - The modifier and its tests (the barrel on the point within 0.1° after `AIM_YAW` and the pitch blend; the correction's clamp; an item moved by its socket). Measured in the engine: the barrel's error on the pistol's whole pitch range before and after, on all three rigs.

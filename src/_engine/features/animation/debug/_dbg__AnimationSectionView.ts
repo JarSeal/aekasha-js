@@ -29,6 +29,7 @@ import {
   type AnimLayerInstance,
 } from '../graph/AnimGraphSeam';
 import { INERTIA_INPUT, isInertializing } from '../graph/Inertialization';
+import { LOOK_BEHIND } from '../graph/PoseModifierCompile';
 import { getSyncMarker } from '../graph/SyncGroups';
 import type { EventRecord } from '../../../kernel/events/debug/_dbg__EventRecorder';
 
@@ -503,6 +504,7 @@ export const formatModifier = (view: AnimationView, m: number) => {
   if (type === ANIM_MODIFIER.TWO_BONE_IK || type === ANIM_MODIFIER.CHAIN_IK) {
     return formatIkModifier(view, m);
   }
+  if (type === ANIM_MODIFIER.LOOK_AT) return formatLookAt(view, m);
   const o = m * MODIFIER_VALUE_COUNT;
   const values = view.modifierValues;
   const weight = values[o + MODIFIER_VALUE.WEIGHT];
@@ -565,6 +567,47 @@ export const formatIkModifier = (view: AnimationView, m: number) => {
       ? ` · ${values[o + MODIFIER_VALUE.IK_ITERATIONS]} iteration${values[o + MODIFIER_VALUE.IK_ITERATIONS] === 1 ? '' : 's'}`
       : '';
   return `weight ${weight.toFixed(2)} · ${missText}${iterations}`;
+};
+
+// p403 Phase 1
+/** Radians as degrees: "12.5°" */
+const formatDegrees = (radians: number) => `${((radians * 180) / Math.PI).toFixed(1)}°`;
+
+/**
+ * What a `LOOK_AT` did in the last frame read: "weight 0.80 · ease 0.80 · target 45.0° off forward
+ * · head misses 2.0° · eyes 0.0°" (its applied weight, × its layer's and its ease; the target's
+ * angle from the visual's forward; the head's look from the point after its turn, and the eyes'
+ * when it has them), with ", held at the edge" past `maxAngle` with `HOLD`, "target unset, easing
+ * out" while it eases out without one; at weight 0 "its target look is unset", "let go: target
+ * 150.0° off forward, past 100.0°" (`RELEASE`), or "skipped (weight 0)".
+ * @internal
+ */
+export const formatLookAt = (view: AnimationView, m: number) => {
+  const { modifier } = view.graph!.modifiers[m];
+  const isUnset =
+    view.targets[modifier.target * TARGET_FLOATS + TARGET.SOURCE] === TARGET_SOURCE.NONE;
+  const o = m * MODIFIER_VALUE_COUNT;
+  const values = view.modifierValues;
+  const weight = values[o + MODIFIER_VALUE.WEIGHT];
+  const angle = values[o + MODIFIER_VALUE.LOOK_ANGLE];
+  const isPast = angle > modifier.maxAngle;
+  if (!(weight > 0)) {
+    if (isUnset) {
+      const target = view.graph!.graph.targets[modifier.target];
+      return `its target ${target?.name ?? modifier.target} is unset`;
+    }
+    if (isPast && modifier.behind === LOOK_BEHIND.RELEASE) {
+      return `let go: target ${formatDegrees(angle)} off forward, past ${formatDegrees(modifier.maxAngle)}`;
+    }
+    return 'skipped (weight 0)';
+  }
+  const head = `weight ${weight.toFixed(2)} · ease ${values[o + MODIFIER_VALUE.LOOK_EASE].toFixed(2)}`;
+  if (isUnset || Number.isNaN(angle)) return `${head} · target unset, easing out`;
+  const edge = isPast ? ', held at the edge' : '';
+  const miss = values[o + MODIFIER_VALUE.LOOK_MISS];
+  const eyes = values[o + MODIFIER_VALUE.LOOK_EYE_MISS];
+  const eyesText = Number.isNaN(eyes) ? '' : ` · eyes ${formatDegrees(eyes)}`;
+  return `${head} · target ${formatDegrees(angle)} off forward${edge} · head misses ${formatDegrees(miss)}${eyesText}`;
 };
 
 /** A point as "(0.40, 1.20, -0.60)" */
