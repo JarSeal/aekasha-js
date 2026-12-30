@@ -32,10 +32,11 @@ import { resetRandomStreams } from '../../../utils/RandomStreams';
 // p404 Phase 2's measurement: the holds the toolkit's `humanoidLocomotion` graph's clips give on
 // its three rigs (each GLB and its clip libraries read in Node and extracted as the import does,
 // as `AimIk.test.ts`' sweep reads them; the reader stays in the test that uses it), no character,
-// and what its `HAND_IK`s make of them. Eight ways: the pistol's draw and holster (the `stance`
+// and what its `HAND_IK`s make of them. Ten ways: the pistol's draw and holster (the `stance`
 // Fact), and the crate's and the lantern's pick-up and put-down (the actions, the Fact set at
 // `grip` and back at `release`, as an app does), standing; then the draw and the holster at a walk
-// (p404 Phase 3: the legs' Facts set, the legs walking in place). Each way's figure is its tip
+// (p404 Phase 3: the legs' Facts set, the legs walking in place); p404 Phase 5: the rifle's draw and
+// holster from and onto the rig's `rifleBack` (the graph's `rifleSling`), standing. Each way's figure is its tip
 // socket on the right hand (`weaponR`, `carrySideR`, `carryR`) against its target in the frame
 // whose evaluation tells its notify (the frame an app moves the item: its jump), in cm and degrees
 // between the two frames: the pistol's `holsterR`; an item stood upright on the floor (its half
@@ -64,11 +65,15 @@ const GLB_FILES: Record<string, string> = {
   ualHumanoid_gapClips: 'animations/ualHumanoid/ualHumanoid_gapClips.glb',
   mpfbHumanClips: 'models/characters/mpfbHuman/mpfbHumanClips.glb',
   mpfbHumanGapClips: 'models/characters/mpfbHuman/mpfbHumanGapClips.glb',
+  // eslint-disable-next-line camelcase -- the import's id
+  ualHumanoid_rifleClips: 'animations/ualHumanoid/ualHumanoid_rifleClips.glb',
+  mpfbHumanRifleClips: 'models/characters/mpfbHuman/mpfbHumanRifleClips.glb',
 };
 const SETS = 'animations/humanoidLocomotion/';
 /** The stance sets, by the name the graph's instance takes them under */
 const STANCE_SETS = {
   pistol: 'humanoidPistol',
+  rifle: 'humanoidRifle',
   carry: 'humanoidCarry',
   carryOneHand: 'humanoidCarryOneHand',
 };
@@ -92,8 +97,8 @@ type Way = {
   layer: string;
   states: readonly string[];
   tip: string;
-  /** The holster's socket, or an item's half height (stood on the floor) and the handle the tip
-   * takes in its frame (none: its frame) */
+  /** The holster's socket (the pistol's `holsterR`, the rifle's `rifleBack`), or an item's half
+   * height (stood on the floor) and the handle the tip takes in its frame (none: its frame) */
   target: { socket: string } | { halfHeight: number; handle?: THREE.Matrix4 };
   stanceAtNotify?: string;
 };
@@ -132,6 +137,27 @@ const WAYS: readonly Way[] = [
     states: ['pistolUnequip'],
     tip: 'weaponR',
     target: { socket: 'holsterR' },
+  },
+  // p404 Phase 5: the rifle from the back and onto it (the rig's rifleBack, the graph's rifleSling)
+  {
+    name: 'rifle draw',
+    start: (id) => setAnimationFact(id, 'stance', 'RIFLE'),
+    clip: 'Rifle_Draw',
+    notify: 'grip',
+    layer: 'upper',
+    states: ['rifleEquip'],
+    tip: 'weaponR',
+    target: { socket: 'rifleBack' },
+  },
+  {
+    name: 'rifle holster',
+    start: (id) => setAnimationFact(id, 'stance', 'UNARMED'),
+    clip: 'Rifle_Holster',
+    notify: 'grip',
+    layer: 'upper',
+    states: ['rifleUnequip'],
+    tip: 'weaponR',
+    target: { socket: 'rifleBack' },
   },
   {
     name: 'crate pick-up',
@@ -318,8 +344,8 @@ const movedOf = ({ frames }: WayRun, f: number) =>
 type ToolkitRig = Awaited<ReturnType<typeof readRigAsync>>;
 
 /**
- * Runs the six ways in turn on a fresh instance of the rig on `graph`, recording each. Its targets
- * as an app sets them: `holster` once, the rig's `holsterR`; `itemHandle` at a pick-up's or a
+ * Runs the ways in turn on a fresh instance of the rig on `graph`, recording each. Its targets
+ * as an app sets them: `holster` and `rifleSling` once, the rig's `holsterR` and `rifleBack`; `itemHandle` at a pick-up's or a
  * put-down's start, the way's place in `places` (none given: unset, and each item way's place is
  * its own, by its notify frame's tip).
  */
@@ -345,18 +371,21 @@ const runWaysAsync = async (
   for (const [name, set] of Object.entries(stances)) {
     expect(setAnimationClipSet(entityId, name, set)).toBe(true);
   }
-  // The rig's `holsterR`, by its bone and offset: a socket by name is found through the scene's
-  // data (its listed rigs), which a test has none of
-  const holsterR = rig.sockets.holsterR;
-  const holsterBone = holsterR.bone ?? rig.roles[holsterR.role!]!;
+  // The rig's `holsterR` and `rifleBack`, by their bones and offsets: a socket by name is found
+  // through the scene's data (its listed rigs), which a test has none of
   if (places) {
-    const { position, rotation, scale } = holsterR;
-    expect(
-      setAnimationTarget(entityId, 'holster', {
-        bone: holsterBone,
-        offset: { position, rotation, scale },
-      })
-    ).toBe(true);
+    for (const [target, name] of [
+      ['holster', 'holsterR'],
+      ['rifleSling', 'rifleBack'],
+    ]) {
+      const { bone, role, position, rotation, scale } = rig.sockets[name];
+      expect(
+        setAnimationTarget(entityId, target, {
+          bone: bone ?? rig.roles[role!]!,
+          offset: { position, rotation, scale },
+        })
+      ).toBe(true);
+    }
   }
   const instance = (data as AnimationData).graph!;
   const boneOf = (socket: RigSocketDef) =>
@@ -399,8 +428,18 @@ const runWaysAsync = async (
     for (const way of WAYS) {
       const tip = socketAt(way.tip);
       const holster = 'socket' in way.target ? socketAt(way.target.socket) : null;
-      // The way's HAND_IK: the one whose tip is the way's
-      const hand = instance.modifiers.find(({ modifier }) => modifier.tipSocket === way.tip);
+      // The way's HAND_IK: the one whose tip is the way's in the way's AnimState (the pistol's
+      // holster and the rifle's sling are both weaponR's)
+      const layerIndex = instance.graph.layers.findIndex(({ name }) => name === way.layer);
+      const stateIndex = instance.graph.layers[layerIndex].states.findIndex(
+        ({ name }) => name === way.states[0]
+      );
+      const hand = instance.modifiers.find(
+        ({ modifier }) =>
+          modifier.tipSocket === way.tip &&
+          modifier.layer === layerIndex &&
+          (modifier.stateMask?.[stateIndex] ?? true)
+      );
       const place = places?.get(way.name) ?? null;
       const run: WayRun = { way, frames: [], notifyFrame: -1, place };
       current = run;

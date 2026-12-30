@@ -452,6 +452,8 @@ def build_rifle_clips():
     clips, report, made = rifle.build(armature, mannequin, {a.name: a for a in sources}, progress, read_rig_json(), kaykit)
     # The slung rifle's offset from spine_03: the rig JSONs' rifleBack (both UAL rigs' alike)
     progress(f"rifleClips: rifleBack {json.dumps(to_rig_socket(made['rifleBack']))}")
+    # The left palm's hold in the rifle's frame: the graph's handguard target's offset
+    progress(f"rifleClips: handguard {json.dumps(to_rig_socket(made['handguard']))}")
     kept = set(clips)
     for action in [a for a in bpy.data.actions if a not in kept]:
         bpy.data.actions.remove(action)
@@ -472,9 +474,10 @@ def build_rifle_clips():
 
 
 def to_rig_socket(matrix):
-    """A matrix as a rig JSON socket's position and rotation (three's Euler XYZ, degrees)"""
+    """A matrix as a rig JSON socket's position and rotation (three's Euler XYZ, degrees: Rx Ry Rz,
+    which is Blender's order "ZYX"; Blender's "XYZ" is Rz Ry Rx)"""
     position, rotation, _ = matrix.decompose()
-    euler = rotation.to_matrix().to_euler("XYZ")
+    euler = rotation.to_matrix().to_euler("ZYX")
     return {
         "position": {axis: round(position[i], 4) for i, axis in enumerate("xyz")},
         "rotation": {axis: round(math.degrees(euler[i]), 1) for i, axis in enumerate("xyz")},

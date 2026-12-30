@@ -10,6 +10,11 @@
 // - the off hand on the pistol: the left hand's `weaponL` against the pistol's support grip (its
 //   `weaponR` frame × `PISTOL_SUPPORT`, the UAL mannequin's hold in the idle) through the draw's
 //   end, the idle, the aim's pitch at its poses' ends and a yaw, three shots and a reload;
+// - the off hand on the rifle (p404 Phase 5, the gate): the left palm's `palmL` against the
+//   rifle's handguard (its `weaponR` frame × `RIFLE_HANDGUARD`, the clips' hold, the UAL mannequin's
+//   in the idle) through the draw, the idle, the aim's pitch at its poses' ends and a yaw, three
+//   shots, a reload and the holster, standing and walking; and the barrel's pitch over `aimPitch`
+//   (the blend's points against what the barrel does between them);
 // - the holster at a walk: the right hand's `weaponR` against `holsterR` at the draw's and the
 //   holster's `grip`, standing and walking;
 // - the crate's hands: each hand's `carrySide` socket against the crate's handle on its side (the
@@ -65,11 +70,15 @@ const GLB_FILES: Record<string, string> = {
   ualHumanoid_gapClips: 'animations/ualHumanoid/ualHumanoid_gapClips.glb',
   mpfbHumanClips: 'models/characters/mpfbHuman/mpfbHumanClips.glb',
   mpfbHumanGapClips: 'models/characters/mpfbHuman/mpfbHumanGapClips.glb',
+  // eslint-disable-next-line camelcase -- the import's id
+  ualHumanoid_rifleClips: 'animations/ualHumanoid/ualHumanoid_rifleClips.glb',
+  mpfbHumanRifleClips: 'models/characters/mpfbHuman/mpfbHumanRifleClips.glb',
 };
 const SETS = 'animations/humanoidLocomotion/';
 /** The stance sets, by the name the graph's instance takes them under */
 const STANCE_SETS = {
   pistol: 'humanoidPistol',
+  rifle: 'humanoidRifle',
   carry: 'humanoidCarry',
   carryOneHand: 'humanoidCarryOneHand',
 };
@@ -306,6 +315,19 @@ const PISTOL_SUPPORT = {
   rotation: { x: -3.4, y: -32.1, z: -50.2 },
 } as const;
 const pistolSupport = socketMatrix(PISTOL_SUPPORT);
+/** The left palm's hold on the rifle's handguard in its frame (`weaponR`'s: the prop's, its grip at
+ * the origin, the barrel +z), the rifle clips' (`rifleClips.py`' `handguard_hold`; the sweep
+ * measures it again on the UAL mannequin's idle): what an app's `handguard` target gives as its
+ * offset on the rifle */
+const RIFLE_HANDGUARD = {
+  position: { x: 0.0172, y: 0.0514, z: 0.25 },
+  rotation: { x: -90, y: -35, z: 90 },
+} as const;
+const rifleHandguard = socketMatrix(RIFLE_HANDGUARD);
+/** The rifle aim's poses' pitch (the graph's `rifleAim` points), radians */
+const RIFLE_PITCH = 1.396;
+/** The gate: the left palm within this of the handguard where its `HAND_IK` holds it fully, cm */
+const RIFLE_GATE_CM = 2;
 /** How near a socket the sweep works out must be to the rig JSON's (its rounding): cm, degrees */
 const SOCKET_TOLERANCE = { cm: 0.01, degrees: 0.1 };
 /** How much faster than the clip's own the tip's path may change with the IK (HandIkRigs.test.ts'
@@ -452,6 +474,111 @@ const measurePistol = (run: Run, isWalking: boolean) => {
     off();
   }
   return { gaps, grips, measured };
+};
+
+/** The left palm's two `HAND_IK`s on the handguard (the idle's and shots', the ways' by `support`):
+ * the larger weight, and its miss */
+const handguardHold = (run: Run) => {
+  const hands = run.instance.modifiers.filter(
+    ({ modifier }) =>
+      modifier.tipSocket === 'palmL' &&
+      modifier.target >= 0 &&
+      run.instance.graph.targets[modifier.target].name === 'handguard'
+  );
+  return () => {
+    let heaviest: (typeof hands)[number] | null = null;
+    for (const hand of hands) if (weightOf(hand) > weightOf(heaviest)) heaviest = hand;
+    return { weight: weightOf(heaviest), miss: missOf(heaviest) };
+  };
+};
+
+/** The rifle's ways, standing or walking, as `measurePistol`'s: the left palm's `palmL` from the
+ * handguard each frame, `weaponR` from `rifleBack` at the grips, (`measured`) the palm in the
+ * rifle's frame in the idle, and the barrel's pitch at each `aimPitch` of `pitches` (degrees, the
+ * idle held at each for a second); with the graph's `HAND_IK`s, `handguard` and `rifleSling` set as
+ * an app sets them (the rifle in the hand: the right hand's bone and `weaponR`) */
+const measureRifle = (run: Run, isWalking: boolean, pitches: readonly number[] = []) => {
+  const { entityId, step } = run;
+  const rifle = run.socketAt('weaponR');
+  const sling = run.socketAt('rifleBack');
+  const palm = run.socketAt('palmL');
+  const hold = handguardHold(run);
+  const weaponR = run.rig.sockets.weaponR;
+  expect(
+    setAnimationTarget(entityId, 'handguard', {
+      bone: run.rig.roles.RIGHT_HAND!,
+      offset: offsetOf(socketMatrix(weaponR).multiply(rifleHandguard)),
+    })
+  ).toBe(true);
+  const back = run.rig.sockets.rifleBack;
+  const { position: at, rotation: turn } = back;
+  expect(
+    setAnimationTarget(entityId, 'rifleSling', {
+      bone: back.bone ?? run.rig.roles[back.role!]!,
+      offset: { position: at, rotation: turn },
+    })
+  ).toBe(true);
+  const grips: Record<string, string> = {};
+  const off = onAnimationNotify((event) => {
+    if (event.entityId !== entityId || event.notify !== 'grip') return;
+    const { cm, degrees } = gapOf(rifle(), sling());
+    grips[event.clip] = `${cm.toFixed(2)} cm ${degrees.toFixed(2)}°`;
+  });
+  const gaps: Gap[] = [];
+  const measured: THREE.Matrix4[] = [];
+  const barrel: Record<string, string> = {};
+  const record = (label: string, frames: number) => {
+    for (let f = 0; f < frames; f++) {
+      step();
+      const { state } = run.currentOf('upper');
+      if (label === 'idle' && state === 'rifleIdle') {
+        measured.push(rifle().invert().multiply(palm()));
+      }
+      gaps.push({
+        label: `${label}: ${state}`,
+        ...gapOf(palm(), rifle().multiply(rifleHandguard)),
+        ...hold(),
+      });
+    }
+  };
+  /** The barrel's pitch, degrees up: the rifle's +z in the rig's space (y up) */
+  const pitchOf = () => {
+    const z = new THREE.Vector3().setFromMatrixColumn(rifle(), 2).normalize();
+    return Math.asin(z.y) / DEGREES;
+  };
+  try {
+    run.setWalking(isWalking);
+    step(FPS);
+    setAnimationFact(entityId, 'stance', 'RIFLE');
+    record('draw', FPS * 1.8);
+    record('idle', FPS * 2);
+    setAnimationFact(entityId, 'aimPitch', -RIFLE_PITCH);
+    record('pitch down', FPS);
+    setAnimationFact(entityId, 'aimPitch', RIFLE_PITCH);
+    record('pitch up', FPS);
+    setAnimationFact(entityId, 'aimPitch', 0);
+    setAnimationFact(entityId, 'aimYaw', AIM_YAW);
+    record('yaw', FPS);
+    setAnimationFact(entityId, 'aimYaw', 0);
+    for (const degrees of pitches) {
+      setAnimationFact(entityId, 'aimPitch', degrees * DEGREES);
+      step(FPS);
+      barrel[degrees] = pitchOf().toFixed(1);
+    }
+    setAnimationFact(entityId, 'aimPitch', 0);
+    record('idle', FPS * 0.5);
+    for (let shot = 0; shot < 3; shot++) {
+      requestAnimationAction(entityId, 'fire', { wait: 0.5 });
+      record('shots', FPS * 0.6);
+    }
+    requestAnimationAction(entityId, 'reload', { wait: 0.5 });
+    record('reload', FPS * 2.2);
+    setAnimationFact(entityId, 'stance', 'UNARMED');
+    record('holster', FPS * 2);
+  } finally {
+    off();
+  }
+  return { gaps, grips, measured, barrel };
 };
 
 /** Where the crate is, which the hands' gaps are against: on the floor before the pick-up's grip
@@ -718,6 +845,45 @@ describe.runIf(isSwept)("the toolkit's stance holds on its three rigs", () => {
             if (gap.weight > 0) expect.soft(gap.weight, gap.label).toBeLessThan(1);
           } else if (/pistolIdle|pistolFire/.test(gap.label) && gap.weight < 0.999) {
             // Easing in (the draw's end, a reload's): 0.15 s
+            expect.soft(gap.label).not.toMatch(/pitch|yaw/);
+          }
+        }
+      }
+
+      // The off hand on the rifle, before and after (the gate), and the barrel's pitch over aimPitch
+      const pitches = [-80, -60, -40, -20, 0, 20, 40, 60, 80];
+      for (const isWalking of [false, true]) {
+        const name = isWalking ? 'walking' : 'standing';
+        const before = await runAsync(without, (run) => measureRifle(run, isWalking, pitches));
+        const after = await runAsync(graph, (run) => measureRifle(run, isWalking));
+        if (id === 'ualMannequin' && !isWalking) {
+          // The handguard's hold is the clips': the UAL mannequin's palm in the idle
+          const at = new THREE.Vector3();
+          for (const m of before.measured) at.add(position(m));
+          at.divideScalar(before.measured.length);
+          const measured = new THREE.Matrix4().compose(
+            at,
+            rotation(before.measured[0]),
+            new THREE.Vector3(1, 1, 1)
+          );
+          log(`${id}: the left palm in the rifle's frame in the idle`, offsetOf(measured));
+          const gap = gapOf(measured, rifleHandguard);
+          expect(gap.cm, 'the handguard hold').toBeLessThan(SOCKET_TOLERANCE.cm * 5);
+          expect(gap.degrees, 'the handguard hold').toBeLessThan(SOCKET_TOLERANCE.degrees * 5);
+        }
+        log(
+          `\n${id} ${name}: the left palm's palmL from the rifle's handguard, before → after`,
+          summarizeGaps(before.gaps, after.gaps),
+          `${id} ${name}: weaponR from rifleBack at the grips: before ${JSON.stringify(before.grips)}, after ${JSON.stringify(after.grips)}`,
+          `${id} ${name}: the barrel's pitch at aimPitch (degrees, the clips' own): ${JSON.stringify(before.barrel)}`
+        );
+        // The gate: on the handguard at its full weight in the idle, the aim, the shots and the
+        // reload's and the ways' held frames
+        expect(expectHeld(after.gaps, `${name} rifle`)).toBeGreaterThan(FPS * 5);
+        for (const gap of after.gaps) {
+          if (gap.weight >= 0.999) {
+            expect.soft(gap.cm, `${name} rifle ${gap.label}: the gate`).toBeLessThan(RIFLE_GATE_CM);
+          } else if (/rifleIdle|rifleFire/.test(gap.label)) {
             expect.soft(gap.label).not.toMatch(/pitch|yaw/);
           }
         }

@@ -855,7 +855,8 @@ def measure_rifle_back(armature, baked):
         bones = armature.pose.bones
         offset = bones[spine].matrix.inverted() @ bones[hand].matrix @ weapon
         position, rotation, _ = offset.decompose()
-        euler = rotation.to_matrix().to_euler("XYZ")
+        # Three's Euler XYZ (Rx Ry Rz) is Blender's order "ZYX"
+        euler = rotation.to_matrix().to_euler("ZYX")
         socket = {
             "role": "SPINE_3",
             "position": {a: round(position[i], 4) for i, a in enumerate("xyz")},
