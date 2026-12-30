@@ -234,8 +234,11 @@ export const ANIM_MODIFIER = {
  * and the iterations it took (a chain's; 0 for two bones); a `LIMB_CLAMP`'s lift per end from
  * `LIMB_LIFT` on (the head, the left hand, the right hand, the left foot, the right foot: metres
  * up in the world, × the weight; 0 over its margin, NaN not clamped: no floor, not in its `bones`
- * or not mapped). An IK modifier's and a `LIMB_CLAMP`'s weight is the applied one: × its layer's
- * (a `LIMB_CLAMP`'s × its states' share too), 0 while an IK modifier's target is unset.
+ * or not mapped); a `LOOK_AT`'s target's angle from the visual's forward (radians, NaN unset), its
+ * eased weight (0-1), its head's miss (radians from where the head looks to the goal, after the
+ * chain: what the limits left) and its eyes' larger miss (NaN without eyes). An IK modifier's, a
+ * `LIMB_CLAMP`'s and a `LOOK_AT`'s weight is the applied one: × its layer's (a `LIMB_CLAMP`'s × its
+ * states' share too, a `LOOK_AT`'s × its eased weight), 0 while an IK modifier's target is unset.
  * @internal
  */
 export const MODIFIER_VALUE = {
@@ -258,6 +261,10 @@ export const MODIFIER_VALUE = {
   IK_MISS: 1,
   IK_ITERATIONS: 2,
   LIMB_LIFT: 1,
+  LOOK_ANGLE: 1,
+  LOOK_EASE: 2,
+  LOOK_MISS: 3,
+  LOOK_EYE_MISS: 4,
 } as const;
 
 /**
@@ -321,19 +328,20 @@ export type AnimModifierInstance = {
   readonly chain: Int16Array;
   /** {@link MODIFIER_VALUE}'s slots. */
   readonly values: Float64Array;
-  /** What it keeps from frame to frame (a `FOOT_LOCK`'s locks, a `FOOT_IK`'s drop), null for a
-   * stateless one. */
+  /** What it keeps from frame to frame (a `FOOT_LOCK`'s locks, a `FOOT_IK`'s drop, a `LOOK_AT`'s
+   * eases), null for a stateless one. */
   readonly state: Float64Array | null;
   /** What it measured on the rig's rest pose at the attach (a `FOOT_IK`'s feet's and toes'
-   * heights, then its legs' lengths; a `LIMB_CLAMP`'s feet's and toes' heights; rig units), null
-   * for none. */
+   * heights, then its legs' lengths; a `LIMB_CLAMP`'s feet's and toes' heights; rig units; a
+   * `LOOK_AT`'s look's axes of the head and the eyes, `LookAt.ts`' `LOOK_REST`), null for none. */
   readonly rest: Float64Array | null;
   /** An IK modifier's solve array, its settings written at the attach (`PoseIK.ts`' `TWO_BONE`
    * for a `TWO_BONE_IK`, `IK_SOLVE` for a `CHAIN_IK`: its tip, iterations, tolerance, step), null
    * for another type. */
   readonly solve: Float64Array | null;
-  /** A `CHAIN_IK`'s joint limit records in its path's order (`PoseIK.ts`' `JOINT_LIMIT_FLOATS` a
-   * bone: the rig's `limits` over the humanoid defaults), null for another type. */
+  /** A `CHAIN_IK`'s joint limit records in its path's order, a `LOOK_AT`'s in its bones' order
+   * (`PoseIK.ts`' `JOINT_LIMIT_FLOATS` a bone: the rig's `limits` over the humanoid defaults), null
+   * for another type. */
   readonly limits: Float64Array | null;
   /** A `FOOT_IK`'s casts with `floor: 'CASTS'` (`FootCasts.ts`): the left foot's, then the right's;
    * a `LIMB_CLAMP`'s: one per end, by `LIMB`; null for another type or floor. */

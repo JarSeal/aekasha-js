@@ -21,6 +21,8 @@
 // - `TWO_BONE_IK` and `CHAIN_IK` (p401 D2): `IkModifiers.ts`, their bones by role or by name.
 // - `LIMB_CLAMP` (p402): `LimbClamp.ts`, its roles all optional (a limb the rig doesn't map whole
 //   isn't clamped).
+// - `LOOK_AT` (p403): `LookAt.ts`, the head required, the spine, the neck and the eyes optional; its
+//   limits and its look's axes made here at the attach.
 // The direction a `STRIDE_WARP` scales along is the clips' turned by the `ORIENTATION_WARP`s before
 // it, so the two go in either order. Nothing allocates, and no double crosses a call (each
 // modifier's weight and results go through its `values`).
@@ -42,6 +44,7 @@ import { createFootCast } from './FootCasts';
 import { applyFootIk, applyFootLock, createFootModifierState } from './FootModifiers';
 import { applyChainIk, applyTwoBoneIk, createIkModifierParts, type IkRigData } from './IkModifiers';
 import { applyLimbClamp, LIMB_FLOOR_FLOATS } from './LimbClamp';
+import { applyLookAt, createLookAtParts, LOOK_STATE_FLOATS } from './LookAt';
 import {
   LEG_DROP,
   legDrop,
@@ -279,11 +282,17 @@ export const createPoseModifiers = (
       state:
         modifier.type === ANIM_MODIFIER.LIMB_CLAMP
           ? new Float64Array(LIMB_COUNT * LIMB_FLOOR_FLOATS)
-          : createFootModifierState(modifier.type),
+          : modifier.type === ANIM_MODIFIER.LOOK_AT
+            ? new Float64Array(LOOK_STATE_FLOATS)
+            : createFootModifierState(modifier.type),
       rest: null,
       solve: null,
       limits: null,
       casts: createModifierCasts(modifier),
+      // p403: a `LOOK_AT`'s limits and look's axes, once its bones are known
+      ...(modifier.type === ANIM_MODIFIER.LOOK_AT && !lacking.length
+        ? createLookAtParts(rig, roles, bones, ikData)
+        : null),
     };
   });
   if (problems.length) return problems.join('; ');
@@ -594,6 +603,8 @@ export const applyPoseModifiers = (
       applyChainIk(world, data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.LIMB_CLAMP) {
       applyLimbClamp(world, data, instance, modifier, mesh);
+    } else if (type === ANIM_MODIFIER.LOOK_AT) {
+      applyLookAt(world, data, instance, modifier, mesh);
     }
   }
 };
