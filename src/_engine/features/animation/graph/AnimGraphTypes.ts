@@ -8,7 +8,8 @@ import type { AnimationClipRef, AnimationLoop } from '../AnimationTypes';
 /**
  * Ækasha's humanoid bone roles: what a Bone mask names, so a graph's masks work on every rig
  * whose `*.rig.json` maps the roles to its bone names. The twist roles are optional (a rig with
- * twist bones, as MPFB's).
+ * twist bones, as MPFB's), and so are the eyes and the jaw (a rig with a face, as MPFB's: a
+ * `LOOK_AT` turns the eyes when the rig maps them).
  */
 export const BONE_ROLES = [
   'ROOT',
@@ -18,6 +19,9 @@ export const BONE_ROLES = [
   'SPINE_3',
   'NECK',
   'HEAD',
+  'LEFT_EYE',
+  'RIGHT_EYE',
+  'JAW',
   'LEFT_SHOULDER',
   'LEFT_UPPER_ARM',
   'LEFT_UPPER_ARM_TWIST',
@@ -861,9 +865,54 @@ export type AnimLimbClampDef = {
   castDown?: number;
 };
 
+// p403 Phase 1
+/**
+ * A `LOOK_AT` pose modifier: the spine, the neck and the head turned toward a target, each by its
+ * share of the turn and within its joint limit (the rig's `*.rig.json`'s `limits` over the humanoid
+ * defaults), the eyes taking the rest up to their own limits. The head stays upright: each bone
+ * turns about the visual's up toward the target, then up or down. A target past `maxAngle` from the
+ * visual's forward is held at that edge (`behind: 'HOLD'`) or let go (`'RELEASE'`, the default).
+ * Its own weight eases in over `blendTime` while its target is set and in front, and out while it's
+ * unset or let go (the look held where it last was), and the look's direction turns toward the
+ * target at most `turnRate`, so a target set, moved or cleared doesn't pop. Its weight is the
+ * modifier's × its layer's applied weight × that eased weight. Run after an `AIM_YAW` with
+ * `keepChest` naming the aim's layer, a held gun's chest stays on its aim and the neck and head
+ * look. Bones by role: `HEAD`, and `SPINE_1`-`SPINE_3`, `NECK`, `LEFT_EYE` and `RIGHT_EYE` when the
+ * rig has them (a rig without eyes looks with its head).
+ */
+export type AnimLookAtDef = {
+  type: 'LOOK_AT';
+  /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
+   * expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose applied weight it's scaled by (default the base, always 1). */
+  layer?: string;
+  /** The target it looks at: one of the graph's `targets` (its position). */
+  target: string;
+  /** Each bone's share of the turn, 0-1: each spine bone's and the neck's (default 0.1 and 0.25);
+   * the head takes the rest, so three spine bones and the neck together are at most 1. A bone held
+   * by its limit passes what it couldn't take on to the bones after it. */
+  shares?: { spine?: number; neck?: number };
+  /** A layer (an aim's) whose applied weight keeps the chest where it is: the spine's shares × (1 −
+   * its weight), the neck and the head taking the rest, so the look's chest eases with the layer
+   * (default none). */
+  keepChest?: string;
+  /** The widest the look turns from the visual's forward, degrees, 0-180 (default 100). */
+  maxAngle?: number;
+  /** A target past `maxAngle`: `'HOLD'` looks at the edge toward it, `'RELEASE'` eases the look out
+   * (the default). */
+  behind?: 'HOLD' | 'RELEASE';
+  /** The seconds its weight takes to ease from 0 to 1 or back (default 0.3). */
+  blendTime?: number;
+  /** The fastest the look's direction turns, degrees a second (default 360). */
+  turnRate?: number;
+  /** Whether the eyes take the rest of the turn when the rig maps them (default true). */
+  eyes?: boolean;
+};
+
 /**
  * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
- * bones are written. The first five and `LIMB_CLAMP` name their bones by role (the rig's
+ * bones are written. The first five, `LIMB_CLAMP` and `LOOK_AT` name their bones by role (the rig's
  * `*.rig.json`): a rig without one the modifier needs refuses the graph. The IK modifiers name
  * theirs by role or bone name.
  */
@@ -875,7 +924,8 @@ export type AnimModifierDef =
   | AnimAimYawDef
   | AnimTwoBoneIkDef
   | AnimChainIkDef
-  | AnimLimbClampDef;
+  | AnimLimbClampDef
+  | AnimLookAtDef;
 
 /** A pose modifier's type (see {@link AnimModifierDef}). */
 export type AnimModifierType = AnimModifierDef['type'];

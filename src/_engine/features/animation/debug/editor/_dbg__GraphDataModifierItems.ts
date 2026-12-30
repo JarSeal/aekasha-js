@@ -51,7 +51,22 @@ export const MODIFIER_LABELS = {
   states: 'AnimStates',
   bones: 'Bones',
   margin: 'Margin',
+  shares: 'Shares',
+  keepChest: 'Keep chest',
+  behind: 'Behind',
+  turnRate: 'Turn rate',
+  eyes: 'Eyes',
 } satisfies Record<KeysOfUnion<AnimModifierDef>, string>;
+
+// p403 Phase 1
+/** A `LOOK_AT`'s shares' own keys' labels */
+export const SHARE_LABELS = { spine: 'Each spine bone', neck: 'Neck' } satisfies Record<
+  'spine' | 'neck',
+  string
+>;
+
+/** A `LOOK_AT`'s shares' defaults (the compile's) */
+const SHARE_DEFAULTS = { spine: 0.1, neck: 0.25 } as const;
 
 // p402 Phase 3
 /** A `LIMB_CLAMP`'s margin's own keys' labels */
@@ -79,6 +94,7 @@ const MODIFIER_HINTS: Record<AnimModifierType, string> = {
   TWO_BONE_IK: 'A limb of three bones bent so its end reaches a target',
   CHAIN_IK: 'A line of bones turned so its tip reaches a target, within the rig’s limits',
   LIMB_CLAMP: 'The head, the hands and the feet kept over the floor in the AnimStates it names',
+  LOOK_AT: 'The spine, the neck, the head and the eyes turned toward a target, eased',
 };
 
 /** A `FOOT_IK` on the floor ray's plane: its casts' fields hidden */
@@ -418,6 +434,65 @@ const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): FieldSpec[] 
           hidden: isRayFloor,
         },
       ];
+    case 'LOOK_AT':
+      return [
+        { ...getTargetSpec(host), hint: 'One of the graph’s targets: its position is looked at' },
+        {
+          key: 'keepChest',
+          label: MODIFIER_LABELS.keepChest,
+          hint: 'A layer (an aim’s) whose weight keeps the chest: the spine’s shares × (1 − its weight)',
+          kind: 'select',
+          options: () => [
+            { label: 'None', value: '' },
+            ...(host.getDoc()?.layers ?? []).map(({ name }) => ({ label: name, value: name })),
+          ],
+        },
+        {
+          key: 'maxAngle',
+          label: MODIFIER_LABELS.maxAngle,
+          hint: 'The widest the look turns from the visual’s forward',
+          kind: 'number',
+          min: 0,
+          max: 180,
+          unit: '°',
+          default: 100,
+        },
+        {
+          key: 'behind',
+          label: MODIFIER_LABELS.behind,
+          hint: 'A target past the max angle: HOLD looks at the edge, RELEASE eases the look out',
+          kind: 'select',
+          default: 'RELEASE',
+          options: () => ['RELEASE', 'HOLD'].map((value) => ({ label: value, value })),
+        },
+        {
+          key: 'blendTime',
+          label: MODIFIER_LABELS.blendTime,
+          hint: 'How long its weight takes to ease in or out as the target is set or cleared',
+          kind: 'number',
+          min: 0,
+          step: 0.05,
+          unit: 's',
+          default: 0.3,
+        },
+        {
+          key: 'turnRate',
+          label: MODIFIER_LABELS.turnRate,
+          hint: 'The fastest the look’s direction turns',
+          kind: 'number',
+          min: 1,
+          step: 10,
+          unit: '°/s',
+          default: 360,
+        },
+        {
+          key: 'eyes',
+          label: MODIFIER_LABELS.eyes,
+          hint: 'The eyes take the rest of the turn when the rig maps LEFT_EYE and RIGHT_EYE',
+          kind: 'switch',
+          default: true,
+        },
+      ];
   }
 };
 
@@ -504,8 +579,55 @@ const getSelectedModifierItems = (host: GraphDataHost): DebuggerPaneItem[] => {
       content: getSpecItems(host, getPath, getMarginSpecs(host, getPath, what), what),
     });
   }
+  if (type === 'LOOK_AT') {
+    items.push({
+      type: 'folder',
+      title: MODIFIER_LABELS.shares,
+      content: getSpecItems(host, getPath, getShareSpecs(host, getPath, what), what),
+    });
+  }
   return items;
 };
+
+// p403 Phase 1
+/** A `LOOK_AT`'s shares (`{ spine, neck }`, the head the rest): a share's edit writes the object,
+ * a default leaving its key out, none left the key out */
+const getShareSpecs = (
+  host: GraphDataHost,
+  getPath: () => JsonPath | null,
+  what: () => string
+): FieldSpec[] =>
+  (['spine', 'neck'] as const).map((key) => {
+    const readShares = () => {
+      const path = getPath();
+      const modifier = path && (getModifiers(host)[path[1] as number] as { shares?: unknown });
+      return modifier?.shares as Partial<Record<typeof key, number>> | undefined;
+    };
+    return {
+      key: `__shares.${key}`,
+      label: SHARE_LABELS[key],
+      hint:
+        key === 'spine'
+          ? 'Each spine bone’s share of the turn (the head takes the rest)'
+          : 'The neck’s share of the turn (the head takes the rest)',
+      kind: 'number',
+      min: 0,
+      max: 1,
+      step: 0.05,
+      default: SHARE_DEFAULTS[key],
+      read: () => readShares()?.[key],
+      write: (value) => {
+        const path = getPath();
+        if (!path) return null;
+        const next = { ...(readShares() ?? {}) };
+        next[key] = Number(value);
+        if (next[key] === SHARE_DEFAULTS[key]) delete next[key];
+        const label = `${what()} ${key} share`;
+        host.edit([...path, 'shares'], Object.keys(next).length ? next : undefined, label);
+        return null;
+      },
+    };
+  });
 
 // p402 Phase 3
 /** A `LIMB_CLAMP`'s margin per end: a number for all, or `{ head, hands, feet }`, each shown

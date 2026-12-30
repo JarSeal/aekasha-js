@@ -57,6 +57,7 @@ import {
   FOOT_FLOOR,
   LIMB_BONE,
   LIMB_COUNT,
+  LOOK_BONE,
   type CompiledAnimModifier,
 } from './PoseModifierCompile';
 
@@ -132,11 +133,37 @@ const getLimbOrderProblem = (parents: Int16Array, bones: Int16Array) => {
   return null;
 };
 
+// p403 Phase 1
+/** What's wrong with a `LOOK_AT`'s bones' order: the spine, the neck and the head not each below
+ * the one before (those mapped), or an eye not below the head */
+const getLookOrderProblem = (parents: Int16Array, bones: Int16Array) => {
+  const head = bones[LOOK_BONE.HEAD];
+  let last = -1;
+  for (let i = LOOK_BONE.SPINE_1; i <= LOOK_BONE.NECK; i++) {
+    const bone = bones[i];
+    if (bone < 0) continue;
+    if (last >= 0 && (bone === last || !isBelow(parents, bone, last))) {
+      return "the spine's and neck's bones aren't each below the one before";
+    }
+    last = bone;
+  }
+  if (last >= 0 && (head === last || !isBelow(parents, head, last))) {
+    return "the head isn't below the spine and the neck";
+  }
+  for (const eye of [LOOK_BONE.LEFT_EYE, LOOK_BONE.RIGHT_EYE]) {
+    if (bones[eye] >= 0 && (bones[eye] === head || !isBelow(parents, bones[eye], head))) {
+      return "an eye isn't below the head";
+    }
+  }
+  return null;
+};
+
 /** What's wrong with a modifier's bones' order: a leg's or the spine's bones not each below the
  * one before */
 const getOrderProblem = (typeName: string, parents: Int16Array, bones: Int16Array) => {
   const below = (bone: number, ancestor: number) => bone < 0 || isBelow(parents, bone, ancestor);
   if (typeName === 'LIMB_CLAMP') return getLimbOrderProblem(parents, bones);
+  if (typeName === 'LOOK_AT') return getLookOrderProblem(parents, bones);
   if (typeName === 'STRIDE_WARP' || typeName === 'FOOT_LOCK' || typeName === 'FOOT_IK') {
     for (let side = 0; side < 2; side++) {
       const [upper, lower, foot] = bones.subarray(1 + side * 3, 4 + side * 3);

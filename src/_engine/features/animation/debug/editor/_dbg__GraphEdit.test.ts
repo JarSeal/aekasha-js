@@ -169,6 +169,12 @@ describe('the renames', () => {
       ['move', 'rest'],
     ]);
     expect(renameLayer(GRAPH, 0, 'body').modifiers![0].layer).toBe('body');
+    // A LOOK_AT's keepChest naming it (p403)
+    const looking = {
+      ...GRAPH,
+      modifiers: [{ type: 'LOOK_AT' as const, target: 't', keepChest: GRAPH.layers[0].name }],
+    };
+    expect(renameLayer(looking, 0, 'body').modifiers![0]).toMatchObject({ keepChest: 'body' });
     // A LIMB_CLAMP's states on that layer (p402 Phase 3), not another layer's
     const clamped = {
       ...GRAPH,
@@ -340,6 +346,7 @@ describe('the edits', () => {
             pole: { target: 'hand' },
           },
           { type: 'CHAIN_IK', from: 'a', to: 'c', solver: 'CCD', target: 'other' },
+          { type: 'LOOK_AT', target: 'hand' },
         ],
       },
       'hand',
@@ -348,6 +355,9 @@ describe('the edits', () => {
     expect(Object.keys(renamed.targets ?? {})).toEqual(['grip', 'other']);
     expect(renamed.modifiers?.[0]).toMatchObject({ target: 'grip', pole: { target: 'grip' } });
     expect(renamed.modifiers?.[1]).toMatchObject({ target: 'other' });
+    // p403: a LOOK_AT's too, and a new one looks at `target`
+    expect(renamed.modifiers?.[2]).toMatchObject({ target: 'grip' });
+    expect(createModifier('LOOK_AT')).toEqual({ type: 'LOOK_AT', target: 'target' });
     expect(getFreeName('idle', (n) => ['idle', 'idle2'].includes(n))).toBe('idle3');
     expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
     expect(parseOnEnter('airborne = false, dip=0.5')).toEqual({

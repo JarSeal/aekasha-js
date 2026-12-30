@@ -215,6 +215,7 @@ export const ANIM_MODIFIER = {
   TWO_BONE_IK: 5,
   CHAIN_IK: 6,
   LIMB_CLAMP: 7,
+  LOOK_AT: 8,
 } as const;
 
 /**

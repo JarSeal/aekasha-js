@@ -302,13 +302,17 @@ export const renameState = (doc: GraphDoc, layer: number, from: string, to: stri
   return next;
 };
 
-/** A layer renamed: its name and the modifiers' `layer` naming it */
+/** A layer renamed: its name and the modifiers' `layer` (and a `LOOK_AT`'s `keepChest`) naming it */
 export const renameLayer = (doc: GraphDoc, layer: number, to: string): GraphDoc => {
   const next = copy(doc);
   const from = next.layers[layer]?.name;
   if (from === undefined) return next;
   next.layers[layer].name = to;
-  for (const modifier of next.modifiers ?? []) if (modifier.layer === from) modifier.layer = to;
+  for (const modifier of next.modifiers ?? []) {
+    if (modifier.layer === from) modifier.layer = to;
+    // p403: a `LOOK_AT` keeping the chest by this layer
+    if (modifier.type === 'LOOK_AT' && modifier.keepChest === from) modifier.keepChest = to;
+  }
   if (next.__layout && from in next.__layout) next.__layout = renameKey(next.__layout, from, to);
   return next;
 };
@@ -401,6 +405,7 @@ export const MODIFIER_TYPES = [
   'TWO_BONE_IK',
   'CHAIN_IK',
   'LIMB_CLAMP',
+  'LOOK_AT',
 ] as const satisfies readonly AnimModifierType[];
 
 /** A pose modifier of a type, its required fields the character's Facts' names (an IK one's
@@ -422,16 +427,24 @@ export const createModifier = (type: AnimModifierType): AnimModifierDef => {
   if (type === 'CHAIN_IK') {
     return { type, from: 'SPINE_1', to: 'HEAD', solver: 'FABRIK', target: 'target' };
   }
+  if (type === 'LOOK_AT') return { type, target: 'target' };
   return { type };
 };
 
 // p401
-/** The graph with a target renamed, and the IK modifiers naming it (their target, a pole's) */
+/** The graph with a target renamed, and the modifiers naming it (an IK modifier's or a `LOOK_AT`'s
+ * target, a pole's) */
 export const renameTarget = (doc: GraphDoc, from: string, to: string): GraphDoc => {
   const next = copy(doc);
   next.targets = renameKey(next.targets ?? {}, from, to);
   next.modifiers = next.modifiers?.map((modifier) => {
-    if (modifier.type !== 'TWO_BONE_IK' && modifier.type !== 'CHAIN_IK') return modifier;
+    if (
+      modifier.type !== 'TWO_BONE_IK' &&
+      modifier.type !== 'CHAIN_IK' &&
+      modifier.type !== 'LOOK_AT'
+    ) {
+      return modifier;
+    }
     const renamed = { ...modifier, target: modifier.target === from ? to : modifier.target };
     if (renamed.type === 'TWO_BONE_IK' && renamed.pole && 'target' in renamed.pole) {
       if (renamed.pole.target === from) renamed.pole = { target: to };

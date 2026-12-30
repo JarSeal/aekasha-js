@@ -5,7 +5,8 @@
  * `upperarm_l`, `thumb_01_l`, `thigh_l`, `calf_l`, `ball_l`), MPFB's (`root`, `spine05`-`spine01`,
  * `upperarm01.L` and its twist `upperarm02.L`, `wrist.L`, `finger1-1.L`, `upperleg01.L`), Mixamo's
  * (`mixamorig:Hips`, `LeftArm`, `LeftForeArm`, `LeftHandThumb1`, `LeftUpLeg`, `LeftToeBase`) and
- * Blender's (`upper_arm.L`, `forearm.L`, `shin.L`, `toe.L`, `f_index.01.L`). A name is cut into its
+ * Blender's (`upper_arm.L`, `forearm.L`, `shin.L`, `toe.L`, `f_index.01.L`); the eyes (`eye.L`,
+ * `LeftEye`) and the jaw (`jaw`) by their words. A name is cut into its
  * side (`.L`, `_l`, `Left…`, `l_`) and its words and numbers; the depth (ancestors in the
  * skeleton) orders a spine and picks the neck, since MPFB numbers its spine from the top.
  */
@@ -116,6 +117,9 @@ const getFingerRole = (bone: ParsedBone, side: 'LEFT' | 'RIGHT'): BoneRole | nul
 const getSidedCandidates = (bone: ParsedBone, side: 'LEFT' | 'RIGHT'): Candidate[] => {
   const finger = getFingerRole(bone, side);
   if (finger) return [{ role: finger, rank: 0, bone }];
+  // p403: an eye (`eye.L`, `LeftEye`, `eye_l`), not a numbered part of one
+  if (bone.word === 'eye' && bone.numbers.length === 0)
+    return [{ role: sided(side, 'EYE'), rank: 0, bone }];
   const isTwist = bone.words.includes('twist');
   const word = isTwist ? bone.words.filter((w) => w !== 'twist').join('') : bone.word;
   const found: Candidate[] = [];
@@ -145,6 +149,7 @@ const getMiddleCandidates = (bones: ParsedBone[]): Candidate[] => {
   for (const bone of middle) {
     if (bone.word === 'head') found.push({ role: 'HEAD', rank: 0, bone });
     else if (bone.word === 'neck') found.push({ role: 'NECK', rank: 0, bone });
+    else if (bone.word === 'jaw') found.push({ role: 'JAW', rank: 0, bone });
     else if (bone.word === 'ground') found.push({ role: 'ROOT', rank: 1, bone });
     // `root` is the root beside a hips bone; without one it's the hips (MPFB's, under `ground`)
     else if (bone.word === 'root') {

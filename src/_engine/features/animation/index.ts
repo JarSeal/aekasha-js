@@ -92,6 +92,7 @@ export type {
   AnimLayerDef,
   AnimLimbClampBone,
   AnimLimbClampDef,
+  AnimLookAtDef,
   AnimModifierDef,
   AnimModifierType,
   AnimMotionDef,

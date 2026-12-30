@@ -5,6 +5,7 @@ import {
   createRigJointLimits,
   resolveRigJointLimits,
   writeBoneLengthAxis,
+  writeRigForwardIn,
   type JointLimitRig,
 } from './JointLimits';
 import {
@@ -148,6 +149,39 @@ describe('writeBoneLengthAxis', () => {
       expect.closeTo(0.05, 6),
       expect.closeTo(0.1, 6),
     ]);
+  });
+
+  // p403
+  it('points an eye along the rig’s forward at rest, whatever its parent and roll', () => {
+    // MPFB's: an eye under a face helper, its own +y forward and its roll turned
+    const rig = makeRig([
+      ['head', -1, [0, 1.6, 0], quarter(1, 0, 0)],
+      ['helper', 0, [0.03, 0.02, 0.05], quarter(0, 1, 0)],
+      ['eye.L', 1, [0, 0.01, 0], quarter(0, 0, 1)],
+    ]);
+    const roles: BoneRoleMap = { HEAD: 'head', LEFT_EYE: 'eye.L' };
+    // +z of the root in the eye's frame: the three quarter turns' inverses in turn
+    const forward = writeRigForwardIn(rig, 2, [0, 0, 0]);
+    expect(lengthOf(rig, roles, 2)).toEqual(forward.map((v) => Math.round(v * 1e6) / 1e6 + 0));
+    // Taken back into the root's space by the rotations, it's +z
+    const back = [...forward] as [number, number, number];
+    for (const bone of [2, 1, 0]) {
+      const [x, y, z, w] = rig.restTRS.slice(bone * 10 + 3, bone * 10 + 7);
+      const [vx, vy, vz] = back;
+      const cx = y * vz - z * vy + w * vx;
+      const cy = z * vx - x * vz + w * vy;
+      const cz = x * vy - y * vx + w * vz;
+      back[0] = vx + 2 * (y * cz - z * cy);
+      back[1] = vy + 2 * (z * cx - x * cz);
+      back[2] = vz + 2 * (x * cy - y * cx);
+    }
+    expect(back.map((v) => Math.round(v * 1e6) / 1e6 + 0)).toEqual([0, 0, 1]);
+    // Without the eye role, the line from its parent: (0, 0.01, 0) turned back a quarter about z
+    expect(lengthOf(rig, { HEAD: 'head' }, 2)).toEqual([1, 0, 0]);
+    // The defaults: a cone 30° up and down, 35° aside, no roll
+    expect(HUMANOID_JOINT_LIMITS.LEFT_EYE).toEqual({ swing: [30, 35], twist: [-5, 5] });
+    expect(HUMANOID_JOINT_LIMITS.RIGHT_EYE).toEqual(HUMANOID_JOINT_LIMITS.LEFT_EYE);
+    expect(HUMANOID_JOINT_LIMITS.JAW).toBeUndefined();
   });
 
   it('takes a bone without roles to its child, its children’s mean, its parent’s line, else +y', () => {

@@ -12,6 +12,7 @@ import {
   type AnimGraphDef,
   type AnimLayerDef,
   type AnimLimbClampDef,
+  type AnimLookAtDef,
   type AnimOrientationWarpDef,
   type AnimPhraseDef,
   type AnimPhraseStartDef,
@@ -845,6 +846,72 @@ const LIMB_CLAMP_SHAPE = {
     ),
 } satisfies Record<keyof AnimLimbClampDef, z.ZodType>;
 
+// p403 Phase 1
+/** A `LOOK_AT`'s share of the turn */
+const lookShare = (description: string) =>
+  z.number().min(0).max(1).optional().describe(description);
+
+const LOOK_AT_SHAPE = {
+  type: z.literal('LOOK_AT'),
+  /** How much of it applies. */
+  weight: modifierWeight,
+  /** The layer whose applied weight it's scaled by. */
+  layer: ikLayer,
+  /** The target it looks at. */
+  target: name("The target it looks at: one of the graph's targets (its position)."),
+  /** Each spine bone's and the neck's share of the turn. */
+  shares: z
+    .strictObject({
+      /** Each spine bone's share. */
+      spine: lookShare("Each spine bone's share of the turn, 0-1 (default 0.1)."),
+      /** The neck's share. */
+      neck: lookShare("The neck's share of the turn, 0-1 (default 0.25)."),
+    })
+    .optional()
+    .describe(
+      "Each bone's share of the turn: { spine, neck } (default 0.1 each spine bone, 0.25 the neck); the head takes the rest."
+    ),
+  /** A layer whose applied weight keeps the chest. */
+  keepChest: name(
+    "A layer (an aim's) whose applied weight keeps the chest where it is: the spine's shares × (1 − its weight), the neck and head taking the rest (default none)."
+  ).optional(),
+  /** The widest the look turns from the visual's forward, degrees. */
+  maxAngle: z
+    .number()
+    .positive()
+    .max(180)
+    .optional()
+    .describe("The widest the look turns from the visual's forward, degrees (default 100)."),
+  /** A target past maxAngle: held at the edge or let go. */
+  behind: z
+    .enum(['HOLD', 'RELEASE'])
+    .optional()
+    .describe(
+      "A target past maxAngle: 'HOLD' looks at the edge toward it, 'RELEASE' eases the look out (the default)."
+    ),
+  /** The seconds its weight eases over. */
+  blendTime: z
+    .number()
+    .nonnegative()
+    .optional()
+    .describe(
+      'The seconds its weight takes to ease from 0 to 1 or back, as its target is set or cleared (default 0.3).'
+    ),
+  /** The fastest the look's direction turns. */
+  turnRate: z
+    .number()
+    .positive()
+    .optional()
+    .describe("The fastest the look's direction turns, degrees a second (default 360)."),
+  /** Whether the eyes take the rest of the turn. */
+  eyes: z
+    .boolean()
+    .optional()
+    .describe(
+      'Whether the eyes (LEFT_EYE, RIGHT_EYE) take the rest of the turn when the rig maps them (default true).'
+    ),
+} satisfies Record<keyof AnimLookAtDef, z.ZodType>;
+
 /** An IK target a graph declares (`AnimTargetDef`) */
 const AnimTargetSchema = z
   .strictObject({
@@ -899,6 +966,11 @@ const AnimModifierSchema = z
       .strictObject(LIMB_CLAMP_SHAPE)
       .describe(
         "LIMB_CLAMP: the head, the hands and the feet kept a margin over the floor (the character's floor ray's, or with floor CASTS a ray of its own per end), a hand or foot lifted by a two-bone solve on its limb, the head by turning the neck, in the AnimStates it names (roles NECK, HEAD, each side's UPPER_ARM, LOWER_ARM, HAND, UPPER_LEG, LOWER_LEG, FOOT and TOES, each limb when mapped)."
+      ),
+    z
+      .strictObject(LOOK_AT_SHAPE)
+      .describe(
+        'LOOK_AT: the spine, the neck and the head turned toward a target, each by its share and within its joint limit, the head upright, the eyes taking the rest; eased in and out as the target is set and cleared, held or let go past maxAngle (roles HEAD, and SPINE_1-SPINE_3, NECK, LEFT_EYE, RIGHT_EYE when mapped).'
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");
