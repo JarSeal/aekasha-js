@@ -1,7 +1,9 @@
-// The IK pose modifiers (p401 D2): `TWO_BONE_IK` and `CHAIN_IK`, on `PoseIK.ts`' solvers.
+// The IK pose modifiers (p401 D2): `TWO_BONE_IK` and `CHAIN_IK`, on `PoseIK.ts`' solvers, and the
+// attach of p404's `HAND_IK` (its frame is `HandIk.ts`').
 // - The attach (`createIkModifierParts`): the bones the definition names, each a role (one of
 //   `BONE_ROLES`, through the instance's role map) or else a bone's name in the rig; a two-bone
-//   limb's three each below the one before; a chain's path from `from` down to `to` (at most
+//   limb's three each below the one before (a `HAND_IK`'s its side's arm, its tip a rig socket on
+//   the hand, `HAND_SOLVE`); a chain's path from `from` down to `to` (at most
 //   `MAX_IK_CHAIN` bones), its joint limits in the path's order (the rig's `limits` over the
 //   humanoid defaults, `JointLimits.ts`' records, made once per rig, role map and limits), its tip a
 //   point in the end's frame or a rig socket's position on the end bone; the solve's settings
@@ -43,6 +45,28 @@ import { writeChainMesh } from './PoseMath';
 import { IK_POLE, IK_SOLVER, type CompiledAnimModifier } from './PoseModifierCompile';
 
 const TRS_FLOATS = 10;
+
+// p404 Phase 1
+/**
+ * A `HAND_IK`'s `solve` past the two-bone solve's (`TWO_BONE`'s, first): its tip, the socket's
+ * position and rotation in the hand's frame (the identity without a tip).
+ * @internal
+ */
+export const HAND_SOLVE = {
+  TIP_X: TWO_BONE_FLOATS,
+  TIP_Y: TWO_BONE_FLOATS + 1,
+  TIP_Z: TWO_BONE_FLOATS + 2,
+  TIP_QX: TWO_BONE_FLOATS + 3,
+  TIP_QY: TWO_BONE_FLOATS + 4,
+  TIP_QZ: TWO_BONE_FLOATS + 5,
+  TIP_QW: TWO_BONE_FLOATS + 6,
+} as const;
+
+/**
+ * Doubles a `HAND_IK`'s `solve` has.
+ * @internal
+ */
+export const HAND_SOLVE_FLOATS = TWO_BONE_FLOATS + 7;
 
 /** The bone roles, for an IK modifier's bone that names one */
 const ROLES = new Set<string>(BONE_ROLES);
@@ -87,11 +111,12 @@ const isBelow = (parents: Int16Array, bone: number, ancestor: number) => {
   return false;
 };
 
-/** A `TWO_BONE_IK`'s bones and solve settings, or why not */
+/** A `TWO_BONE_IK`'s (a `HAND_IK`'s) bones and solve settings, or why not */
 const createTwoBoneParts = (
   rig: AnimationRig,
   roles: BoneRoleMap | undefined,
-  compiled: CompiledAnimModifier
+  compiled: CompiledAnimModifier,
+  floats = TWO_BONE_FLOATS
 ): IkModifierParts | string => {
   const found = compiled.boneNames.map((key) => findBone(rig, roles, key));
   const problem = found.find((bone) => typeof bone === 'string');
@@ -105,7 +130,7 @@ const createTwoBoneParts = (
   ) {
     return "its root, mid and end bones aren't each below the one before";
   }
-  const solve = new Float64Array(TWO_BONE_FLOATS);
+  const solve = new Float64Array(floats);
   solve[TWO_BONE.POLE] = compiled.poleKind;
   if (compiled.poleKind === IK_POLE.DIRECTION) {
     const [x, y, z] = compiled.poleDirection;
@@ -172,9 +197,57 @@ const createChainParts = (
   return { bones: Int16Array.from(path), solve, limits };
 };
 
+// p404 Phase 1
+/** A rig socket's rotation (Euler XYZ, degrees) as a quaternion into `out` at `o` */
+const writeSocketRotation = (socket: RigSocketDef, out: Float64Array, o: number) => {
+  const toHalf = Math.PI / 360;
+  const x = (socket.rotation?.x ?? 0) * toHalf;
+  const y = (socket.rotation?.y ?? 0) * toHalf;
+  const z = (socket.rotation?.z ?? 0) * toHalf;
+  const c1 = Math.cos(x);
+  const c2 = Math.cos(y);
+  const c3 = Math.cos(z);
+  const s1 = Math.sin(x);
+  const s2 = Math.sin(y);
+  const s3 = Math.sin(z);
+  out[o] = s1 * c2 * c3 + c1 * s2 * s3;
+  out[o + 1] = c1 * s2 * c3 - s1 * c2 * s3;
+  out[o + 2] = c1 * c2 * s3 + s1 * s2 * c3;
+  out[o + 3] = c1 * c2 * c3 - s1 * s2 * s3;
+};
+
+/** A `HAND_IK`'s arm and solve settings with its tip (a rig socket on the hand), or why not */
+const createHandParts = (
+  rig: AnimationRig,
+  roles: BoneRoleMap | undefined,
+  compiled: CompiledAnimModifier,
+  data: IkRigData
+): IkModifierParts | string => {
+  const parts = createTwoBoneParts(rig, roles, compiled, HAND_SOLVE_FLOATS);
+  if (typeof parts === 'string') return parts;
+  const { solve } = parts;
+  solve[HAND_SOLVE.TIP_QW] = 1;
+  if (compiled.tipSocket === null) return parts;
+  const socket = data.sockets?.[compiled.tipSocket];
+  if (!socket) {
+    return `its tip names the socket "${compiled.tipSocket}", which the rig's sockets haven't (its *.rig.json, or the sockets option)`;
+  }
+  const hand = rig.names[parts.bones[2]];
+  const name = socket.bone ?? (socket.role && roles?.[socket.role]);
+  if (name !== hand) {
+    return `its tip's socket "${compiled.tipSocket}" is on ${name ? `"${name}"` : socket.role}, not on the hand "${hand}"`;
+  }
+  solve[HAND_SOLVE.TIP_X] = socket.position?.x ?? 0;
+  solve[HAND_SOLVE.TIP_Y] = socket.position?.y ?? 0;
+  solve[HAND_SOLVE.TIP_Z] = socket.position?.z ?? 0;
+  writeSocketRotation(socket, solve, HAND_SOLVE.TIP_QX);
+  return parts;
+};
+
 /**
- * An IK modifier's bones (a `TWO_BONE_IK`'s root, mid and end; a `CHAIN_IK`'s path, top first),
- * its solve array with its settings and a chain's joint limits, or why the rig can't take it.
+ * An IK modifier's bones (a `TWO_BONE_IK`'s root, mid and end, a `HAND_IK`'s arm; a `CHAIN_IK`'s
+ * path, top first), its solve array with its settings (a `HAND_IK`'s tip, `HAND_SOLVE`) and a
+ * chain's joint limits, or why the rig can't take it.
  * @internal
  */
 export const createIkModifierParts = (
@@ -185,7 +258,9 @@ export const createIkModifierParts = (
 ) =>
   compiled.typeName === 'TWO_BONE_IK'
     ? createTwoBoneParts(rig, roles, compiled)
-    : createChainParts(rig, roles, compiled, data);
+    : compiled.typeName === 'HAND_IK'
+      ? createHandParts(rig, roles, compiled, data)
+      : createChainParts(rig, roles, compiled, data);
 
 /** The modifier's weight × its layer's applied weight into `values`; false (its results reset)
  * at 0 or while its target is unset (its target read into `ikTarget` then) */

@@ -25,7 +25,10 @@ import {
 } from '../../src/_engine/schemas';
 import { BONE_ROLES } from '../../src/_engine/features/animation/graph/AnimGraphTypes';
 import { compileAnimGraph } from '../../src/_engine/features/animation/graph/AnimGraphCompile';
-import { ANIM_MODIFIER_ROLES } from '../../src/_engine/features/animation/graph/PoseModifierCompile';
+import {
+  ANIM_MODIFIER_ROLES,
+  HAND_IK_ROLES,
+} from '../../src/_engine/features/animation/graph/PoseModifierCompile';
 import {
   getAnimGraphErrors,
   getClipSetErrors,
@@ -71,19 +74,23 @@ export const getAnimGraphMaskRoles = (graph: SceneAnimGraphDef) => [
 
 type AnimModifier = NonNullable<SceneAnimGraphDef['modifiers']>[number];
 
-/** An IK modifier's bones as it names them (p401: each a role, or else a bone name); none for
- * another type */
-const getIkBones = (modifier: AnimModifier) =>
+/** An IK modifier's bones as it names them (p401: each a role, or else a bone name; p404: a
+ * `HAND_IK`'s side's arm, roles); none for another type */
+const getIkBones = (modifier: AnimModifier): readonly string[] =>
   modifier.type === 'TWO_BONE_IK'
     ? [modifier.root, modifier.mid, modifier.end]
     : modifier.type === 'CHAIN_IK'
       ? [modifier.from, modifier.to]
-      : [];
+      : modifier.type === 'HAND_IK'
+        ? HAND_IK_ROLES[modifier.side]
+        : [];
 
-/** Whether a graph has an IK modifier (p401): its scene then lists its imports' rigs, whose
- * limits and sockets the IK reads */
+/** Whether a graph has an IK modifier (p401; p404's `HAND_IK`): its scene then lists its imports'
+ * rigs, whose limits and sockets the IK reads */
 const hasIkModifier = (graph: SceneAnimGraphDef) =>
-  (graph.modifiers ?? []).some(({ type }) => type === 'TWO_BONE_IK' || type === 'CHAIN_IK');
+  (graph.modifiers ?? []).some(
+    ({ type }) => type === 'TWO_BONE_IK' || type === 'CHAIN_IK' || type === 'HAND_IK'
+  );
 
 /** The roles a graph's pose modifiers read (p385 L12): the ones they need (an IK modifier's
  * bones that are roles too), and the ones they use when the rig has them */
@@ -111,6 +118,7 @@ export const getAnimGraphModifierBones = (graph: SceneAnimGraphDef) => {
   for (const modifier of graph.modifiers ?? []) {
     for (const bone of getIkBones(modifier)) if (!ROLES.has(bone)) bones.add(bone);
     if (modifier.type === 'CHAIN_IK' && typeof modifier.tip === 'string') sockets.add(modifier.tip);
+    if (modifier.type === 'HAND_IK' && modifier.tip) sockets.add(modifier.tip);
   }
   return { bones: [...bones], sockets: [...sockets] };
 };

@@ -10,6 +10,7 @@ import {
   type AnimFootIkDef,
   type AnimFootLockDef,
   type AnimGraphDef,
+  type AnimHandIkDef,
   type AnimLayerDef,
   type AnimLimbClampDef,
   type AnimLookAtDef,
@@ -28,6 +29,7 @@ import {
   type AnimTransitionDef,
   type AnimTwoBoneIkDef,
   type BoneMaskEntry,
+  type ClipIkCurve,
   type ClipSetDef,
 } from './graph/AnimGraphTypes';
 
@@ -696,6 +698,32 @@ const ikLayer = name(
 const vector3 = (description: string) =>
   z.tuple([z.number(), z.number(), z.number()]).describe(description);
 
+/** A two-bone limb's pole (`AnimTwoBonePoleDef`) */
+const twoBonePole = (description: string) =>
+  z
+    .union([
+      z.strictObject({
+        /** A direction in the visual's frame. */
+        direction: vector3("A direction in the visual's frame (+z forward, +y up, +x left)."),
+      }),
+      z.strictObject({
+        /** A target's name: its position. */
+        target: name("A target's name (one of the graph's targets): its position."),
+      }),
+    ])
+    .optional()
+    .describe(description);
+
+/** A two-bone limb's soft reach */
+const softReach = z
+  .number()
+  .min(0)
+  .lt(1)
+  .optional()
+  .describe(
+    "The share of the limb's length over which the reach eases toward full extension, 0 to under 1 (default 0: exact)."
+  );
+
 const TWO_BONE_IK_SHAPE = {
   type: z.literal('TWO_BONE_IK'),
   /** How much of it applies. */
@@ -713,21 +741,9 @@ const TWO_BONE_IK_SHAPE = {
   /** The target the end reaches. */
   target: ikTarget,
   /** The side the middle joint points to. */
-  pole: z
-    .union([
-      z.strictObject({
-        /** A direction in the visual's frame. */
-        direction: vector3("A direction in the visual's frame (+z forward, +y up, +x left)."),
-      }),
-      z.strictObject({
-        /** A target's name: its position. */
-        target: name("A target's name (one of the graph's targets): its position."),
-      }),
-    ])
-    .optional()
-    .describe(
-      'The side the middle joint (a knee, an elbow) points to: { direction } or { target } (default: where it points now).'
-    ),
+  pole: twoBonePole(
+    'The side the middle joint (a knee, an elbow) points to: { direction } or { target } (default: where it points now).'
+  ),
   /** Whether the end takes the target's rotation. */
   matchRotation: z
     .boolean()
@@ -736,14 +752,7 @@ const TWO_BONE_IK_SHAPE = {
       "Whether the end takes the target's rotation (a TRANSFORM target's; default false: it keeps its own)."
     ),
   /** The share of the limb's length its reach eases over. */
-  softReach: z
-    .number()
-    .min(0)
-    .lt(1)
-    .optional()
-    .describe(
-      "The share of the limb's length over which the reach eases toward full extension, 0 to under 1 (default 0: exact)."
-    ),
+  softReach,
 } satisfies Record<keyof AnimTwoBoneIkDef, z.ZodType>;
 
 const CHAIN_IK_SHAPE = {
@@ -962,6 +971,55 @@ const AIM_IK_SHAPE = {
     .describe('The largest correction, degrees, 0-180 (default 10).'),
 } satisfies Record<keyof AnimAimIkDef, z.ZodType>;
 
+// p404 Phase 1
+const HAND_IK_SHAPE = {
+  type: z.literal('HAND_IK'),
+  /** How much of it applies. */
+  weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
+  /** The layer whose applied weight it's scaled by and whose AnimStates and clips it reads. */
+  layer: name(
+    "The layer whose applied weight it's scaled by and whose AnimStates (states) and clips' curves (curve) it reads (default the base)."
+  ).optional(),
+  /** The arm. */
+  side: z
+    .enum(['LEFT', 'RIGHT'])
+    .describe("The arm: the side's UPPER_ARM, LOWER_ARM and HAND roles."),
+  /** Where the hand (or its tip) goes. */
+  target: name(
+    "Where the hand (or its tip) goes: one of the graph's targets, a TRANSFORM one unless matchRotation is false."
+  ),
+  /** A socket of the rig on the hand that lands on the target. */
+  tip: name(
+    "A socket of the rig (its *.rig.json's sockets) on the hand: the hand placed so it lands on the target (default the hand bone's origin and frame)."
+  ).optional(),
+  /** The side the elbow points to. */
+  pole: twoBonePole(
+    'The side the elbow points to: { direction } or { target } (default: the side the pose bends it to).'
+  ),
+  /** Whether the hand takes the target's rotation. */
+  matchRotation: z
+    .boolean()
+    .optional()
+    .describe(
+      "Whether the hand takes the target's rotation (default true; false: it keeps its own, and the target may be a POINT)."
+    ),
+  /** The share of the arm's length its reach eases over. */
+  softReach,
+  /** The AnimStates it applies in. */
+  states: z
+    .array(name("An AnimState of the modifier's layer."))
+    .optional()
+    .describe(
+      "The AnimStates of its layer it applies in: its weight × their share of the layer's blend, so it fades with them (default every AnimState)."
+    ),
+  /** A name of its layer's clips' ik curves. */
+  curve: name(
+    "A name of its layer's clips' ik curves (their clip sets'): its weight × their value at the clips' times, so it follows the clip (a clip without one counts 0; default none)."
+  ).optional(),
+} satisfies Record<keyof AnimHandIkDef, z.ZodType>;
+
 /** An IK target a graph declares (`AnimTargetDef`) */
 const AnimTargetSchema = z
   .strictObject({
@@ -1026,6 +1084,11 @@ const AnimModifierSchema = z
       .strictObject(AIM_IK_SHAPE)
       .describe(
         "AIM_IK: a held item's barrel (a TRANSFORM target set to the item) put on the aim point after AIM_YAW and the aim poses, the spine turned by what's left in even shares, the yaw and the pitch, at most maxCorrection (roles SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
+      ),
+    z
+      .strictObject(HAND_IK_SHAPE)
+      .describe(
+        "HAND_IK: an arm's hand (or a socket on it, tip) put on a TRANSFORM target by a two-bone solve, taking its rotation, the elbow toward the pole or as the pose bends it; weighted by its states' share of its layer's blend and its clips' ik curves named curve (roles the side's UPPER_ARM, LOWER_ARM, HAND)."
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");
@@ -1256,8 +1319,30 @@ const ClipWithMetadataSchema = z
       .describe(
         "Its feet's contacts with the ground, which a FOOT_LOCK holds the feet over: the clip's, whichever set names them."
       ),
+    /** Its hand IK curves. */
+    ik: z
+      .array(
+        z
+          .strictObject({
+            /** Its name, a `HAND_IK`'s `curve`. */
+            name: name("Its name, a HAND_IK's curve."),
+            /** Seconds from the clip's start it starts rising at. */
+            from: seconds("Seconds from the clip's start it starts rising at."),
+            /** Seconds from the clip's start it's 1 at. */
+            peak: seconds("Seconds from the clip's start it's 1 at, from or after it."),
+            /** Seconds from the clip's start it's back at 0 at. */
+            to: seconds("Seconds from the clip's start it's back at 0 at, peak or after it."),
+          } satisfies Record<keyof ClipIkCurve, z.ZodType>)
+          .refine(({ from, peak, to }) => from <= peak && peak <= to, {
+            message: 'a curve rises from from to peak and falls to to: from ≤ peak ≤ to',
+          })
+      )
+      .optional()
+      .describe(
+        "Its hand IK curves, which a HAND_IK naming one in curve takes its weight from: 0 before from, up to 1 at peak, back to 0 at to (a clip's curves of one name add, up to 1). The clip's, whichever set names them."
+      ),
   })
-  .describe('A clip with its sync markers, notifies, speed and contacts.');
+  .describe('A clip with its sync markers, notifies, speed, contacts and hand IK curves.');
 
 /** A clip as a variant takes it (`ClipDef`) */
 const ClipDefSchema = z

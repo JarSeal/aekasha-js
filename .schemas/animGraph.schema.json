@@ -33,16 +33,16 @@
       "$ref": "#/definitions/__schema102"
     },
     "targets": {
-      "$ref": "#/definitions/__schema223"
+      "$ref": "#/definitions/__schema239"
     },
     "drift": {
-      "$ref": "#/definitions/__schema226"
+      "$ref": "#/definitions/__schema242"
     },
     "__layout": {
-      "$ref": "#/definitions/__schema233"
+      "$ref": "#/definitions/__schema249"
     },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema237"
+      "$ref": "#/definitions/__schema253"
     }
   },
   "required": [
@@ -1572,6 +1572,9 @@
           },
           {
             "$ref": "#/definitions/__schema216"
+          },
+          {
+            "$ref": "#/definitions/__schema223"
           }
         ],
         "description": "A pose modifier, run on the layers' pose before the bones are written."
@@ -2709,14 +2712,183 @@
       "maximum": 180
     },
     "__schema223": {
-      "description": "The IK targets by name, which the game sets and the IK modifiers reach for.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema224"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema106"
+        },
+        "weightBlendTime": {
+          "$ref": "#/definitions/__schema108"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema225"
+        },
+        "side": {
+          "$ref": "#/definitions/__schema226"
+        },
+        "target": {
+          "$ref": "#/definitions/__schema227"
+        },
+        "tip": {
+          "$ref": "#/definitions/__schema228"
+        },
+        "pole": {
+          "$ref": "#/definitions/__schema229"
+        },
+        "matchRotation": {
+          "$ref": "#/definitions/__schema234"
+        },
+        "softReach": {
+          "$ref": "#/definitions/__schema162"
+        },
+        "states": {
+          "$ref": "#/definitions/__schema236"
+        },
+        "curve": {
+          "$ref": "#/definitions/__schema238"
+        }
+      },
+      "required": [
+        "type",
+        "side",
+        "target"
+      ],
+      "additionalProperties": false,
+      "description": "HAND_IK: an arm's hand (or a socket on it, tip) put on a TRANSFORM target by a two-bone solve, taking its rotation, the elbow toward the pole or as the pose bends it; weighted by its states' share of its layer's blend and its clips' ik curves named curve (roles the side's UPPER_ARM, LOWER_ARM, HAND)."
+    },
+    "__schema224": {
+      "type": "string",
+      "const": "HAND_IK"
+    },
+    "__schema225": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose applied weight it's scaled by and whose AnimStates (states) and clips' curves (curve) it reads (default the base)."
+    },
+    "__schema226": {
+      "type": "string",
+      "enum": [
+        "LEFT",
+        "RIGHT"
+      ],
+      "description": "The arm: the side's UPPER_ARM, LOWER_ARM and HAND roles."
+    },
+    "__schema227": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Where the hand (or its tip) goes: one of the graph's targets, a TRANSFORM one unless matchRotation is false."
+    },
+    "__schema228": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A socket of the rig (its *.rig.json's sockets) on the hand: the hand placed so it lands on the target (default the hand bone's origin and frame)."
+    },
+    "__schema229": {
+      "description": "The side the elbow points to: { direction } or { target } (default: the side the pose bends it to).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema224"
+          "$ref": "#/definitions/__schema230"
         }
       ]
     },
-    "__schema224": {
+    "__schema230": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "direction": {
+              "type": "array",
+              "items": [
+                {
+                  "$ref": "#/definitions/__schema231"
+                },
+                {
+                  "$ref": "#/definitions/__schema232"
+                },
+                {
+                  "$ref": "#/definitions/__schema233"
+                }
+              ],
+              "description": "A direction in the visual's frame (+z forward, +y up, +x left).",
+              "minItems": 3,
+              "maxItems": 3,
+              "additionalItems": false
+            }
+          },
+          "required": [
+            "direction"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "target": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A target's name (one of the graph's targets): its position."
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema231": {
+      "type": "number"
+    },
+    "__schema232": {
+      "type": "number"
+    },
+    "__schema233": {
+      "type": "number"
+    },
+    "__schema234": {
+      "description": "Whether the hand takes the target's rotation (default true; false: it keeps its own, and the target may be a POINT).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema235"
+        }
+      ]
+    },
+    "__schema235": {
+      "type": "boolean"
+    },
+    "__schema236": {
+      "description": "The AnimStates of its layer it applies in: its weight × their share of the layer's blend, so it fades with them (default every AnimState).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema237"
+        }
+      ]
+    },
+    "__schema237": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "An AnimState of the modifier's layer."
+      }
+    },
+    "__schema238": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A name of its layer's clips' ik curves (their clip sets'): its weight × their value at the clips' times, so it follows the clip (a clip without one counts 0; default none)."
+    },
+    "__schema239": {
+      "description": "The IK targets by name, which the game sets and the IK modifiers reach for.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema240"
+        }
+      ]
+    },
+    "__schema240": {
       "type": "object",
       "propertyNames": {
         "type": "string",
@@ -2726,7 +2898,7 @@
         "type": "object",
         "properties": {
           "type": {
-            "$ref": "#/definitions/__schema225"
+            "$ref": "#/definitions/__schema241"
           }
         },
         "required": [
@@ -2736,7 +2908,7 @@
         "description": "An IK target: the game sets it on an instance (setAnimationTarget)."
       }
     },
-    "__schema225": {
+    "__schema241": {
       "type": "string",
       "enum": [
         "POINT",
@@ -2744,22 +2916,22 @@
       ],
       "description": "POINT: a position; TRANSFORM: a position and a rotation (matchRotation reads it)."
     },
-    "__schema226": {
+    "__schema242": {
       "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema227"
+          "$ref": "#/definitions/__schema243"
         }
       ]
     },
-    "__schema227": {
+    "__schema243": {
       "type": "object",
       "properties": {
         "yawRate": {
           "description": "Degrees a second a BODY AnimState's drift eases back at (default 180).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema228"
+              "$ref": "#/definitions/__schema244"
             }
           ]
         },
@@ -2767,7 +2939,7 @@
           "description": "The most a HOLD AnimState lets the visual lag the body, degrees (default 120).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema229"
+              "$ref": "#/definitions/__schema245"
             }
           ]
         },
@@ -2775,7 +2947,7 @@
           "description": "The seconds the visual's height takes to go half the way to its target (a step's edge, a switch between BODY and GROUND; default 0.05).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema230"
+              "$ref": "#/definitions/__schema246"
             }
           ]
         },
@@ -2783,7 +2955,7 @@
           "description": "How far the floor may be under the capsule's bottom, metres, for a GROUND AnimState to stand the visual on it (default 0.8: a hop, not a fall).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema231"
+              "$ref": "#/definitions/__schema247"
             }
           ]
         },
@@ -2791,46 +2963,46 @@
           "description": "The floor a GROUND AnimState stands the visual on: RAY the plane the character's floor ray sees under it (the default), FEET the lower of its feet's floors from a FOOT_IK with floor CASTS (on stairs, the lower step), the ray's while neither foot has one.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema232"
+              "$ref": "#/definitions/__schema248"
             }
           ]
         }
       },
       "additionalProperties": false
     },
-    "__schema228": {
+    "__schema244": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema229": {
+    "__schema245": {
       "type": "number",
       "minimum": 0,
       "maximum": 180
     },
-    "__schema230": {
+    "__schema246": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema231": {
+    "__schema247": {
       "type": "number",
       "minimum": 0
     },
-    "__schema232": {
+    "__schema248": {
       "type": "string",
       "enum": [
         "RAY",
         "FEET"
       ]
     },
-    "__schema233": {
+    "__schema249": {
       "description": "The animation editor's machine view: each layer's AnimStates' places by layer name (editor-only, left out of a production build).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema234"
+          "$ref": "#/definitions/__schema250"
         }
       ]
     },
-    "__schema234": {
+    "__schema250": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -2838,18 +3010,18 @@
       "additionalProperties": {
         "type": "object",
         "propertyNames": {
-          "$ref": "#/definitions/__schema235"
+          "$ref": "#/definitions/__schema251"
         },
         "additionalProperties": {
-          "$ref": "#/definitions/__schema236"
+          "$ref": "#/definitions/__schema252"
         },
         "description": "An AnimState's place by its name ('*' the any-state node): [x, y], px."
       }
     },
-    "__schema235": {
+    "__schema251": {
       "type": "string"
     },
-    "__schema236": {
+    "__schema252": {
       "type": "array",
       "items": [
         {
@@ -2863,7 +3035,7 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema237": {
+    "__schema253": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

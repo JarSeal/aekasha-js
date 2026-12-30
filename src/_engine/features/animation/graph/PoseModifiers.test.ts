@@ -6,7 +6,7 @@ import type { AnimationData, AnimationRig } from '../AnimationTypes';
 import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
 import { compileAnimGraph } from './AnimGraphCompile';
 import { DRIFT, MODIFIER_VALUE } from './AnimGraphSeam';
-import type { AnimModifierDef } from './AnimGraphTypes';
+import type { AnimHandIkDef, AnimModifierDef } from './AnimGraphTypes';
 import {
   createGraphTestInstance,
   GRAPH_TEST_HUMANOID_FULL,
@@ -16,6 +16,8 @@ import {
   HUMANOID_FULL_ROLES,
   HUMANOID_ROLES,
 } from './AnimGraphTestRig';
+import { HAND_SOLVE, HAND_SOLVE_FLOATS } from './IkModifiers';
+import { TWO_BONE } from './PoseIK';
 import { createPoseModifiers } from './PoseModifiers';
 
 // p385 L12: the pose modifiers on the test humanoid (its `walk` a held stride, 1 m/s forward),
@@ -464,6 +466,71 @@ describe("an AIM_IK's attach", () => {
     );
     expect(createPoseModifiers(aiming, rig, { ...HUMANOID_FULL_ROLES, SPINE_2: 'handL' })).toBe(
       "modifiers[0] (AIM_IK): the spine's bones aren't each below the one before"
+    );
+  });
+});
+
+// p404 Phase 1
+describe("a HAND_IK's attach", () => {
+  const rig = GRAPH_TEST_HUMANOID_FULL.rig as AnimationRig;
+  const reaching = (hand: Partial<AnimHandIkDef>) =>
+    compileAnimGraph({
+      facts: {},
+      layers: [
+        { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'walk' } }] },
+      ],
+      targets: { grip: { type: 'TRANSFORM' } },
+      modifiers: [{ type: 'HAND_IK', side: 'LEFT', target: 'grip', ...hand }],
+    });
+  const sockets = {
+    gripL: {
+      role: 'LEFT_HAND',
+      position: { x: 0, y: 0.08, z: 0.02 },
+      rotation: { x: 90, y: 0, z: 0 },
+    },
+    gripR: { bone: 'handR', position: { x: 0, y: 0.08, z: 0 } },
+  } as const;
+
+  test("takes its side's arm, its tip the socket's place and turn on the hand", () => {
+    const made = createPoseModifiers(reaching({ tip: 'gripL' }), rig, HUMANOID_FULL_ROLES, {
+      sockets,
+    });
+    expect(typeof made).not.toBe('string');
+    const { bones, solve } = (made as Exclude<typeof made, string>).modifiers[0];
+    const { upperArmL, lowerArmL, handL } = HUMANOID_FULL;
+    expect(bones).toEqual(Int16Array.of(upperArmL, lowerArmL, handL));
+    expect(solve).toHaveLength(HAND_SOLVE_FLOATS);
+    expect([...solve!.subarray(HAND_SOLVE.TIP_X, HAND_SOLVE.TIP_Z + 1)]).toEqual([0, 0.08, 0.02]);
+    // 90° about x, as three's Euler XYZ makes it
+    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0, 'XYZ'));
+    const tipTurn = solve!.subarray(HAND_SOLVE.TIP_QX, HAND_SOLVE.TIP_QW + 1);
+    [turn.x, turn.y, turn.z, turn.w].forEach((c, i) => expect(tipTurn[i]).toBeCloseTo(c, 12));
+    // Without a tip: the hand's own frame; the right side's arm
+    const right = createPoseModifiers(reaching({ side: 'RIGHT' }), rig, HUMANOID_FULL_ROLES);
+    const { bones: rightBones, solve: rightSolve } = (right as Exclude<typeof right, string>)
+      .modifiers[0];
+    const { upperArmR, lowerArmR, handR } = HUMANOID_FULL;
+    expect(rightBones).toEqual(Int16Array.of(upperArmR, lowerArmR, handR));
+    expect([...rightSolve!.subarray(HAND_SOLVE.TIP_X)]).toEqual([0, 0, 0, 0, 0, 0, 1]);
+    // A hand's matchRotation is on by default
+    expect(rightSolve![TWO_BONE.MATCH]).toBe(1);
+  });
+
+  test("refuses a rig without the side's roles, a tip the rig lacks or one on another bone", () => {
+    const { LEFT_HAND, ...handless } = HUMANOID_FULL_ROLES;
+    expect(LEFT_HAND).toBe('handL');
+    expect(createPoseModifiers(reaching({}), rig, handless)).toBe(
+      'modifiers[0] (HAND_IK) needs the bone role LEFT_HAND'
+    );
+    expect(
+      createPoseModifiers(reaching({ tip: 'gone' }), rig, HUMANOID_FULL_ROLES, { sockets })
+    ).toBe(
+      'modifiers[0] (HAND_IK) its tip names the socket "gone", which the rig\'s sockets haven\'t (its *.rig.json, or the sockets option)'
+    );
+    expect(
+      createPoseModifiers(reaching({ tip: 'gripR' }), rig, HUMANOID_FULL_ROLES, { sockets })
+    ).toBe(
+      'modifiers[0] (HAND_IK) its tip\'s socket "gripR" is on "handR", not on the hand "handL"'
     );
   });
 });

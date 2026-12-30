@@ -2,11 +2,11 @@
 // instance's clip sets (by name, the later over the earlier) and its plain `clips`, each slot a
 // list of variants; a playback per AnimState, clip position and variant, cached per instance so a
 // set swapped back finds its playbacks again; the draw of a variant from the instance's seeded
-// stream; and the clips' metadata. A clip's sync markers, notifies, speed and contacts are the
-// clip's (p380 D5): the first set naming them registers them (the notifies through
-// `registerClipNotifies`, the rest here: the markers read by the sync groups, the contacts by a
-// `FOOT_LOCK`, resolved on the instance's rig when its playback is made), a later set giving the
-// same clip others is warned and ignored.
+// stream; and the clips' metadata. A clip's sync markers, notifies, speed, contacts and hand IK
+// curves (p404) are the clip's (p380 D5): the first set naming them registers them (the notifies
+// through `registerClipNotifies`, the rest here: the markers read by the sync groups, the contacts
+// by a `FOOT_LOCK`, resolved on the instance's rig when its playback is made, the curves by a
+// `HAND_IK`), a later set giving the same clip others is warned and ignored.
 // Per scene (p379 Phase 4): what a scene's sets registered is forgotten at its exit (the
 // notifies they gave unregistered), so the next scene's sets register theirs, whichever scene
 // came first.
@@ -37,6 +37,7 @@ import type { CompiledAnimLayer, CompiledSyncGroup } from './AnimGraphCompile';
 import type {
   BoneRoleMap,
   ClipContact,
+  ClipIkCurve,
   ClipDef,
   ClipMarker,
   ClipSetDef,
@@ -98,7 +99,7 @@ export type PlaybackBuild = {
  * @internal
  */
 export type ClipMetadataRegistry = {
-  /** A clip's markers, notifies, speed and contacts as the first set gave them, by
+  /** A clip's markers, notifies, speed, contacts and hand IK curves as the first set gave them, by
    * `importId\nname`: the scene they were registered in (null before any) and whether that set
    * gave notifies. */
   readonly clips: Map<
@@ -108,6 +109,7 @@ export type ClipMetadataRegistry = {
       readonly markers: readonly ClipMarker[] | null;
       readonly speed: number | null;
       readonly contacts: readonly ClipContact[] | null;
+      readonly ik: readonly ClipIkCurve[] | null;
       readonly sceneId: string | null;
       readonly hasNotifies: boolean;
     }
@@ -256,7 +258,11 @@ export const registerClipSetMetadata = (
       for (const { clip } of listClips(slotDef)) {
         if (
           !isClipObject(clip) ||
-          (!clip.markers && !clip.notifies && clip.speed === undefined && !clip.contacts)
+          (!clip.markers &&
+            !clip.notifies &&
+            clip.speed === undefined &&
+            !clip.contacts &&
+            !clip.ik)
         ) {
           continue;
         }
@@ -267,12 +273,13 @@ export const registerClipSetMetadata = (
           clip.notifies ?? null,
           clip.speed ?? null,
           clip.contacts ?? null,
+          clip.ik ?? null,
         ]);
         const known = registry.clips.get(key);
         if (known) {
           if (known.signature !== signature) {
             registry.onConflict(
-              `clip set "${setName}": the clip "${name}" of "${importId}" has other markers, notifies, speed or contacts in another set of this scene; the first set's are kept (a clip's are the clip's).`
+              `clip set "${setName}": the clip "${name}" of "${importId}" has other markers, notifies, speed, contacts or hand IK curves in another set of this scene; the first set's are kept (a clip's are the clip's).`
             );
           }
           continue;
@@ -283,6 +290,7 @@ export const registerClipSetMetadata = (
           markers,
           speed: clip.speed ?? null,
           contacts: clip.contacts ?? null,
+          ik: clip.ik ?? null,
           sceneId,
           hasNotifies: !!clip.notifies,
         });
@@ -314,6 +322,14 @@ export const getClipSpeed = (importId: string, name: string, registry = pageClip
  */
 export const getClipContacts = (importId: string, name: string, registry = pageClipMetadata) =>
   registry.clips.get(clipKey(importId, name))?.contacts ?? null;
+
+// p404 Phase 1
+/**
+ * A clip's hand IK curves from the first clip set that gave them; null for none.
+ * @internal
+ */
+export const getClipIkCurves = (importId: string, name: string, registry = pageClipMetadata) =>
+  registry.clips.get(clipKey(importId, name))?.ik ?? null;
 
 /** A clip's contacts on the instance's rig: each foot a bone name, else a role of its role map
  * (as a notify's `bone`); a foot found in neither warned and left at -1 */

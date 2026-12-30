@@ -109,6 +109,7 @@ const GRAPH = {
     { type: 'LIMB_CLAMP', states: ['walk'], bones: ['HEAD'], margin: 0.05 },
     { type: 'LOOK_AT', target: 'reach', shares: { spine: 0.05 } },
     { type: 'AIM_IK', target: 'reach', barrel: 'grip', maxCorrection: 5 },
+    { type: 'HAND_IK', side: 'RIGHT', target: 'grip', tip: 'weaponR', curve: 'handR' },
   ],
   targets: { grip: { type: 'TRANSFORM' }, reach: { type: 'POINT' } },
   layers: [
@@ -299,6 +300,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     { modifiers: '7' },
     { modifiers: '8' },
     { modifiers: '9' },
+    { modifiers: '10' },
   ];
   for (const selected of selections) {
     tab.selected = { ...selected };

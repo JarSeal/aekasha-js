@@ -24,6 +24,8 @@
 // - `LOOK_AT` (p403): `LookAt.ts`, the head required, the spine, the neck and the eyes optional; its
 //   limits and its look's axes made here at the attach.
 // - `AIM_IK` (p403): `AimIk.ts`, `AIM_YAW`'s spine, after it: a held item's barrel onto the aim.
+// - `HAND_IK` (p404): an arm by side, made as a `TWO_BONE_IK` with its tip socket
+//   (`IkModifiers.ts`); its frame does nothing yet (p404 Phase 1 section 2).
 // - Each modifier's applied weight (p403 Phase 3, `applied`): its value eased linearly toward the
 //   weight's value at its `weightBlendTime`'s rate (at once without one, after a settle and the
 //   first time), so a gate on a Var or a Fact fades it in and out; skipped while it's 0.
@@ -254,7 +256,11 @@ export const createPoseModifiers = (
   const problems: string[] = [];
   const { names, parents } = rig;
   const modifiers = graph.modifiers.map((modifier, m): AnimModifierInstance => {
-    if (modifier.type === ANIM_MODIFIER.TWO_BONE_IK || modifier.type === ANIM_MODIFIER.CHAIN_IK) {
+    if (
+      modifier.type === ANIM_MODIFIER.TWO_BONE_IK ||
+      modifier.type === ANIM_MODIFIER.CHAIN_IK ||
+      modifier.type === ANIM_MODIFIER.HAND_IK
+    ) {
       const where = `modifiers[${m}] (${modifier.typeName})`;
       return createIkModifier(modifier, where, rig, roles, ikData, problems);
     }

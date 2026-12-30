@@ -291,9 +291,11 @@ export const renameState = (doc: GraphDoc, layer: number, from: string, to: stri
     if (row.from === from) row.from = to;
     if (row.to === from) row.to = to;
   }
-  // p402 Phase 3: a `LIMB_CLAMP` on this layer naming it
+  // p402 Phase 3: a `LIMB_CLAMP` (p404: a `HAND_IK`) on this layer naming it
   for (const modifier of next.modifiers ?? []) {
-    if (modifier.type !== 'LIMB_CLAMP' || !modifier.states) continue;
+    if ((modifier.type !== 'LIMB_CLAMP' && modifier.type !== 'HAND_IK') || !modifier.states) {
+      continue;
+    }
     if ((modifier.layer ?? next.layers[0].name) !== def.name) continue;
     modifier.states = modifier.states.map((name) => (name === from ? to : name));
   }
@@ -407,6 +409,7 @@ export const MODIFIER_TYPES = [
   'LIMB_CLAMP',
   'LOOK_AT',
   'AIM_IK',
+  'HAND_IK',
 ] as const satisfies readonly AnimModifierType[];
 
 /** A pose modifier of a type, its required fields the character's Facts' names (an IK one's
@@ -430,12 +433,13 @@ export const createModifier = (type: AnimModifierType): AnimModifierDef => {
   }
   if (type === 'LOOK_AT') return { type, target: 'target' };
   if (type === 'AIM_IK') return { type, target: 'target', barrel: 'barrel' };
+  if (type === 'HAND_IK') return { type, side: 'LEFT', target: 'target' };
   return { type };
 };
 
 // p401
-/** The graph with a target renamed, and the modifiers naming it (an IK modifier's, a `LOOK_AT`'s or
- * an `AIM_IK`'s target, a pole's, an `AIM_IK`'s barrel) */
+/** The graph with a target renamed, and the modifiers naming it (an IK modifier's, a `LOOK_AT`'s,
+ * an `AIM_IK`'s or a `HAND_IK`'s target, a pole's, an `AIM_IK`'s barrel) */
 export const renameTarget = (doc: GraphDoc, from: string, to: string): GraphDoc => {
   const next = copy(doc);
   next.targets = renameKey(next.targets ?? {}, from, to);
@@ -444,12 +448,17 @@ export const renameTarget = (doc: GraphDoc, from: string, to: string): GraphDoc 
       modifier.type !== 'TWO_BONE_IK' &&
       modifier.type !== 'CHAIN_IK' &&
       modifier.type !== 'LOOK_AT' &&
-      modifier.type !== 'AIM_IK'
+      modifier.type !== 'AIM_IK' &&
+      modifier.type !== 'HAND_IK'
     ) {
       return modifier;
     }
     const renamed = { ...modifier, target: modifier.target === from ? to : modifier.target };
-    if (renamed.type === 'TWO_BONE_IK' && renamed.pole && 'target' in renamed.pole) {
+    if (
+      (renamed.type === 'TWO_BONE_IK' || renamed.type === 'HAND_IK') &&
+      renamed.pole &&
+      'target' in renamed.pole
+    ) {
       if (renamed.pole.target === from) renamed.pole = { target: to };
     }
     // p403 Phase 2

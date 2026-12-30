@@ -1273,6 +1273,112 @@ describe('compileAnimGraph', () => {
     ]);
   });
 
+  // p404 Phase 1
+  test("a HAND_IK's arm, target, tip, pole, states and curves, and their problems", () => {
+    const layers = [
+      { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'idle' } }] },
+      {
+        name: 'upper',
+        entry: 'draw',
+        states: [
+          { name: 'draw', motion: { slot: 'draw' } },
+          { name: 'aim', motion: { slot: 'aim' } },
+        ],
+      },
+    ];
+    const targets = {
+      grip: { type: 'TRANSFORM' },
+      elbow: { type: 'POINT' },
+      spot: { type: 'POINT' },
+    } as const;
+    const graph = compileAnimGraph({
+      facts: {},
+      layers,
+      targets,
+      modifiers: [
+        { type: 'HAND_IK', side: 'LEFT', target: 'grip' },
+        {
+          type: 'HAND_IK',
+          side: 'RIGHT',
+          target: 'grip',
+          layer: 'upper',
+          tip: 'weaponR',
+          pole: { target: 'elbow' },
+          softReach: 0.05,
+          states: ['aim'],
+          curve: 'handR',
+        },
+        { type: 'HAND_IK', side: 'LEFT', target: 'spot', matchRotation: false, curve: 'handL' },
+        { type: 'HAND_IK', side: 'RIGHT', target: 'grip', curve: 'handR' },
+        { type: 'AIM_IK', target: 'spot', barrel: 'grip' },
+      ],
+    });
+    // The side's arm by role, the hand turned to the target by default, no tip, curve or states
+    expect(graph.modifiers[0]).toMatchObject({
+      type: ANIM_MODIFIER.HAND_IK,
+      typeName: 'HAND_IK',
+      boneNames: ['LEFT_UPPER_ARM', 'LEFT_LOWER_ARM', 'LEFT_HAND'],
+      target: 0,
+      poleKind: IK_POLE.NONE,
+      matchRotation: true,
+      softReach: 0,
+      tipSocket: null,
+      stateMask: null,
+      curve: -1,
+      layer: 0,
+    });
+    expect(graph.modifiers[1]).toMatchObject({
+      boneNames: ['RIGHT_UPPER_ARM', 'RIGHT_LOWER_ARM', 'RIGHT_HAND'],
+      layer: 1,
+      tipSocket: 'weaponR',
+      poleKind: IK_POLE.POINT,
+      poleTarget: 1,
+      softReach: 0.05,
+      curve: 0,
+    });
+    expect([...graph.modifiers[1].stateMask!]).toEqual([0, 1]);
+    // A POINT target with its rotation kept; the curves' names each once, in their first use's order
+    expect(graph.modifiers[2]).toMatchObject({ target: 2, matchRotation: false, curve: 1 });
+    expect(graph.modifiers[3].curve).toBe(0);
+    expect(graph.ikCurves).toEqual(['handR', 'handL']);
+    // Another type's: none
+    expect(graph.modifiers[4]).toMatchObject({ curve: -1, tipSocket: null });
+    expect(compileAnimGraph({ facts: {}, layers }).ikCurves).toEqual([]);
+    expect(
+      problemsOf({
+        facts: {},
+        layers,
+        targets,
+        modifiers: [
+          { type: 'HAND_IK', side: 'UP' as 'LEFT', target: 'gone' },
+          { type: 'HAND_IK', side: 'LEFT', target: 'spot' },
+          { type: 'HAND_IK', side: 'LEFT', target: 'spot', matchRotation: true },
+          { type: 'HAND_IK', side: 'LEFT', target: 'grip', tip: '', curve: '', softReach: 1 },
+          {
+            type: 'HAND_IK',
+            side: 'LEFT',
+            target: 'grip',
+            layer: 'upper',
+            states: ['idle'],
+            pole: { direction: [0, 0, 0] },
+          },
+          { type: 'HAND_IK', side: 'LEFT', target: 'grip', states: [] },
+        ],
+      })
+    ).toEqual([
+      "- modifiers[0].side: unknown side 'UP'",
+      "- modifiers[0].target: no target 'gone' (the graph's targets)",
+      "- modifiers[1].target: the target 'spot' is a POINT: a rotation to match is a TRANSFORM's",
+      "- modifiers[2].matchRotation: the target 'spot' is a POINT: a rotation to match is a TRANSFORM's",
+      '- modifiers[3].softReach: a soft reach is 0 to under 1',
+      "- modifiers[3].tip: a tip is a socket's name",
+      "- modifiers[3].curve: a curve is its clips' curves' name",
+      '- modifiers[4].pole.direction: a direction has a length',
+      "- modifiers[4].states[0]: no AnimState 'idle' in 'upper'",
+      '- modifiers[5].states: an empty list applies nowhere',
+    ]);
+  });
+
   // p402 Phase 4: the toolkit graph's mask was by the definition's index, shifted past its Phrase
   test("a LIMB_CLAMP's states by the compiled AnimStates, a Phrase's every part", () => {
     const graph = compileAnimGraph({

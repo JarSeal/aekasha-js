@@ -293,6 +293,9 @@ export type CompiledAnimGraph = {
    * index by name. */
   readonly targets: readonly CompiledAnimTarget[];
   readonly targetIndex: ReadonlyMap<string, number>;
+  /** The names of the clip curves its `HAND_IK`s read (a modifier's `curve` an index here), each
+   * once: the curves its playbacks carry. */
+  readonly ikCurves: readonly string[];
   /** The values' expressions, each into its own slot, worked out in order once a frame. */
   readonly expressions: readonly CompiledAnimExpression[];
   /** The deepest condition's or expression's stack. */
@@ -924,7 +927,7 @@ const compileGraph = (def: AnimGraphDef): CompileResult => {
   };
 
   // The pose modifiers (before the layers: a layer keeps its STRIDE_WARP)
-  const { modifiers, strideWarps, targets, targetIndex } = compileAnimModifiers(
+  const { modifiers, strideWarps, targets, targetIndex, ikCurves } = compileAnimModifiers(
     def,
     numericValue,
     problem
@@ -1198,6 +1201,7 @@ const compileGraph = (def: AnimGraphDef): CompileResult => {
     modifiers,
     targets,
     targetIndex,
+    ikCurves,
     expressions,
     stackSize,
     actions,
