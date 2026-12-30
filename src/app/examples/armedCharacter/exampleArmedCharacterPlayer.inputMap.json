@@ -1,11 +1,16 @@
 {
   "$schema": "../../../../.schemas/inputMap.schema.json",
   "name": "Armed character",
-  "description": "Moves North, West, South and East, handles the pistol, and turns the head's look on and off.",
+  "description": "Moves North, West, South and East, handles the pistol and the rifle, and turns the head's look on and off.",
   "actions": {
     "move": { "type": "AXIS_2D", "name": "Move" },
     "run": { "type": "BUTTON", "name": "Run", "description": "Runs while held." },
     "draw": { "type": "BUTTON", "name": "Draw or holster" },
+    "switchGun": {
+      "type": "BUTTON",
+      "name": "Pistol or rifle",
+      "description": "Picks the other gun; drawn, the graph holsters the one and draws the other."
+    },
     "nextTarget": { "type": "BUTTON", "name": "Next target" },
     "fire": { "type": "BUTTON", "name": "Fire" },
     "reload": { "type": "BUTTON", "name": "Reload" },
@@ -33,6 +38,7 @@
     ],
     "run": [{ "device": "KEYBOARD", "keys": ["Shift"] }],
     "draw": [{ "device": "KEYBOARD", "keys": ["f"] }],
+    "switchGun": [{ "device": "KEYBOARD", "keys": ["q"] }],
     "nextTarget": [{ "device": "KEYBOARD", "keys": ["t"] }],
     "fire": [
       { "device": "MOUSE", "button": "LEFT" },

@@ -20,6 +20,6 @@
   "visual": { "mesh": "aekashaMannequin", "material": "mannequinVertexColors" },
   "animation": {
     "graph": "humanoidLocomotion",
-    "clipSets": ["humanoidLocomotion", "humanoidPistol"]
+    "clipSets": ["humanoidLocomotion", "humanoidPistol", "humanoidRifle"]
   }
 }

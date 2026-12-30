@@ -201,6 +201,21 @@ const GRAPH = {
       barrel: 'grip',
       maxCorrection: 5,
     },
+    { type: 'HAND_IK', side: 'LEFT', target: 'grip' },
+    {
+      type: 'HAND_IK',
+      weight: 'isAiming',
+      weightBlendTime: 0.1,
+      layer: 'lean',
+      side: 'RIGHT',
+      target: 'reach',
+      tip: 'weaponR',
+      pole: { direction: [-1, 0, 0] },
+      matchRotation: false,
+      softReach: 0.02,
+      states: ['lean'],
+      curve: 'handR',
+    },
   ],
   targets: { grip: { type: 'TRANSFORM' }, elbow: { type: 'POINT' }, reach: { type: 'POINT' } },
 };
@@ -248,6 +263,57 @@ describe('AnimGraphAssetSchema', () => {
       'modifiers.0.maxCorrection: Too big: expected number to be <=180',
     ]);
     expect(getIssues(AnimGraphAssetSchema, withAim({ maxCorrection: 0 }))).toHaveLength(1);
+  });
+
+  // p404 Phase 1
+  it('refuses a HAND_IK without a side or a target (or a wall), another side and an empty tip', () => {
+    const withHand = (hand: object) => ({
+      ...GRAPH,
+      modifiers: [{ type: 'HAND_IK', side: 'LEFT', target: 'grip', ...hand }],
+    });
+    expect(getIssues(AnimGraphAssetSchema, withHand({ side: undefined }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withHand({ side: 'BOTH' }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withHand({ target: undefined }))).toEqual([
+      'modifiers.0: A hand reaches for a target or a wall: exactly one of the two.',
+    ]);
+    // p404 Phase 4: a wall in the target's place, its keys' ranges
+    expect(getIssues(AnimGraphAssetSchema, withHand({ target: undefined, wall: {} }))).toEqual([]);
+    expect(getIssues(AnimGraphAssetSchema, withHand({ wall: {} }))).toEqual([
+      'modifiers.0: A hand reaches for a target or a wall: exactly one of the two.',
+    ]);
+    const wall = {
+      reach: 0.8,
+      minReach: 0.3,
+      drop: -0.05,
+      along: 0.2,
+      fingers: -20,
+      maxAngle: 45,
+      halfLife: 0,
+      castBack: 0.2,
+    };
+    expect(getIssues(AnimGraphAssetSchema, withHand({ target: undefined, wall }))).toEqual([]);
+    const bad = { reach: 0, minReach: 1, fingers: 91, maxAngle: 0, halfLife: -1, castBack: -1 };
+    expect(
+      getIssues(AnimGraphAssetSchema, withHand({ target: undefined, wall: bad })).map(
+        (issue) => issue.split(':')[0]
+      )
+    ).toEqual([
+      'modifiers.0.wall.reach',
+      'modifiers.0.wall.minReach',
+      'modifiers.0.wall.fingers',
+      'modifiers.0.wall.maxAngle',
+      'modifiers.0.wall.halfLife',
+      'modifiers.0.wall.castBack',
+    ]);
+    expect(
+      getIssues(AnimGraphAssetSchema, withHand({ target: undefined, wall: { height: 1 } }))
+    ).toEqual(['modifiers.0.wall: Unrecognized key: "height"']);
+    expect(getIssues(AnimGraphAssetSchema, withHand({ tip: '' }))).toEqual([
+      'modifiers.0.tip: Too small: expected string to have >=1 characters',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withHand({ chain: 'arm' }))).toEqual([
+      'modifiers.0: Unrecognized key: "chain"',
+    ]);
   });
 
   it("takes the machine view's layout: [x, y] per AnimState by layer (p387 N13)", () => {
@@ -388,7 +454,7 @@ describe('AnimGraphAssetSchema', () => {
 });
 
 describe('ClipSetAssetSchema', () => {
-  it('takes clips by name or import, with markers, notifies, speed, contacts and variants', () => {
+  it('takes clips by name or import, with markers, notifies, speed, contacts, ik curves and variants', () => {
     expect(
       getIssues(ClipSetAssetSchema, {
         importId: 'ualHumanoid',
@@ -407,13 +473,20 @@ describe('ClipSetAssetSchema', () => {
               { foot: 'foot_r', start: 0.65, end: 0.1 },
             ],
           },
+          draw: {
+            clip: 'Pistol_Draw',
+            ik: [
+              { name: 'handR', from: 0.2, peak: 0.45, to: 0.7 },
+              { name: 'handL', from: 0.5, peak: 0.5, to: 0.5 },
+            ],
+          },
           walkStart: { importId: 'ualHumanoid_gapClips', name: 'Walk_Start_Fwd' },
         },
       })
     ).toEqual([]);
   });
 
-  it('refuses a marker without a time, a contact without an end, a variant weighted 0 and no variants', () => {
+  it('refuses a marker without a time, a contact without an end, a curve out of order or without its end, a variant weighted 0 and no variants', () => {
     expect(
       getIssues(ClipSetAssetSchema, {
         clips: {
@@ -424,6 +497,13 @@ describe('ClipSetAssetSchema', () => {
           },
           idle: { variants: [{ clip: 'idle', weight: 0 }] },
           run: { variants: [] },
+          draw: {
+            clip: 'draw',
+            ik: [
+              { name: 'handR', from: 0.5, peak: 0.4, to: 0.7 },
+              { name: 'handL', from: 0.1, peak: 0.4 },
+            ],
+          },
         },
       })
     ).toEqual([
@@ -431,6 +511,8 @@ describe('ClipSetAssetSchema', () => {
       'clips.walk.contacts.0.end: Invalid input: expected number, received undefined',
       'clips.idle.variants.0.weight: Too small: expected number to be >0',
       'clips.run.variants: Too small: expected array to have >=1 items',
+      'clips.draw.ik.0: a curve rises from from to peak and falls to to: from ≤ peak ≤ to',
+      'clips.draw.ik.1.to: Invalid input: expected number, received undefined',
     ]);
   });
 });

@@ -15,7 +15,10 @@ import type { WorldAPI } from '../../physics/types/PhysicsWorldTypes';
 
 // p402 Phase 1 (p400 D5): the feet's casts. Each foot casts up to three rays straight down (heel,
 // ball, toe tip: Phase 0's verdict), from `castUp` over each point to `castDown` under it, its
-// support the highest hit. Every foot queued in a frame goes in one ray batch:
+// support the highest hit. p404 Phase 4: a cast goes along any direction (`setFootCastDirection`,
+// default straight down), from `castUp` back along it to `castDown` past each point, its support
+// the hit farthest back along it (for a ray down the highest, the same floats), so a hand's ray to
+// a wall goes in the same batch. Every cast queued in a frame goes in one ray batch:
 // - MAIN_THREAD: `castRayBatchSync`, in the frame (the support is this frame's);
 // - WORKER_THREAD: one `castRayBatch` request a frame, answered into a ring of slots; a foot keeps
 //   the last answer until the next lands (a frame late, Phase 0: under 1.5 ms a reply). A full
@@ -34,6 +37,8 @@ export const FOOT_CAST_HEEL_BACK = 0.35;
 export const FOOT_CAST_TIP_AHEAD = 0.6;
 /** How many requests can be in flight on WORKER_THREAD before a frame's is skipped. */
 export const FOOT_CAST_RING_SIZE = 4;
+/** Numbers a ray takes in the rays kept as sent (`getOrigins`): its origin, then its direction */
+const ORIGIN_STRIDE = 6;
 
 /**
  * A point the feet's casts write or read every frame (a support's point and normal, a foot's ankle
@@ -70,13 +75,15 @@ export type FootCast = {
   readonly points: Float32Array;
   /** How many of `points` are set (1 or 3, 2 or 6 with a landing). */
   pointCount: number;
-  /** How far (m) over each point its ray starts. */
+  /** How far (m) over each point its ray starts (back along `direction`). */
   castUp: number;
-  /** How far (m) under each point its ray reaches. */
+  /** How far (m) under each point its ray reaches (on along `direction`). */
   castDown: number;
+  /** The rays' direction, a unit vector in the world (default straight down). */
+  readonly direction: PhysVector;
   /** Whether a ray hit (false before the first answer). */
   isHit: boolean;
-  /** The support: the highest hit's point. */
+  /** The support: the highest hit's point (the farthest back along `direction`). */
   readonly point: PhysVector;
   /** The highest hit's normal. */
   readonly normal: PhysVector;
@@ -151,6 +158,7 @@ export const createFootCast = (castUp: number, castDown: number): FootCast => ({
   pointCount: 0,
   castUp,
   castDown,
+  direction: Object.assign(new FootPoint(), { y: -1 }),
   isHit: false,
   point: new FootPoint(),
   normal: Object.assign(new FootPoint(), { y: 1 }),
@@ -204,6 +212,27 @@ export const addFootCastPoints = (cast: FootCast, ankle: PhysVector, ball: PhysV
 };
 
 /**
+ * Sets a cast's one point (a hand's shoulder: one ray, along its `direction`).
+ * @internal
+ */
+export const setFootCastPoint = (cast: FootCast, point: PhysVector) => {
+  cast.points[0] = point.x;
+  cast.points[1] = point.y;
+  cast.points[2] = point.z;
+  cast.pointCount = 1;
+};
+
+/**
+ * Sets a cast's rays' direction (a unit vector in the world; `createFootCast`'s is straight down).
+ * @internal
+ */
+export const setFootCastDirection = (cast: FootCast, direction: PhysVector) => {
+  cast.direction.x = direction.x;
+  cast.direction.y = direction.y;
+  cast.direction.z = direction.z;
+};
+
+/**
  * Queues a foot for this frame's batch (`flushFootCasts`), with the points it has now. A foot
  * without points is skipped.
  * @internal
@@ -224,14 +253,14 @@ const writeRays = () => {
   let r = 0;
   for (let q = 0; q < queueCount; q++) {
     const cast = queue[q];
-    const { points, castUp } = cast;
+    const { points, castUp, direction } = cast;
     for (let i = 0; i < cast.pointCount; i++) {
-      rays[r] = points[i * 3];
-      rays[r + 1] = points[i * 3 + 1] + castUp;
-      rays[r + 2] = points[i * 3 + 2];
-      rays[r + 3] = 0;
-      rays[r + 4] = -1;
-      rays[r + 5] = 0;
+      rays[r] = points[i * 3] - direction.x * castUp;
+      rays[r + 1] = points[i * 3 + 1] - direction.y * castUp;
+      rays[r + 2] = points[i * 3 + 2] - direction.z * castUp;
+      rays[r + 3] = direction.x;
+      rays[r + 4] = direction.y;
+      rays[r + 5] = direction.z;
       rays[r + 6] = castUp + cast.castDown;
       r += RAY_BATCH_IN_STRIDE;
     }
@@ -240,8 +269,9 @@ const writeRays = () => {
 };
 
 /**
- * Sets a foot's support from its `count` rays' hits starting at ray `first` of `out`: the highest
- * hit, or none. `origin` is the foot's ray origins (its points as they were sent).
+ * Sets a foot's support from its `count` rays' hits starting at ray `first` of `out`: the hit
+ * farthest back along the rays' direction (down: the highest), or none. `origins` holds the rays
+ * as they were sent, `ORIGIN_STRIDE` a ray: the origin, then the direction.
  */
 const applyFootHits = (
   cast: FootCast,
@@ -253,13 +283,21 @@ const applyFootHits = (
   batch: number
 ) => {
   let best = -1;
-  let bestY = -Infinity;
+  let bestBack = -Infinity;
   for (let i = 0; i < count; i++) {
     const toi = out[(first + i) * RAY_BATCH_OUT_STRIDE];
     if (toi < 0) continue;
-    const y = origins[(originsFirst + i) * 3 + 1] - toi;
-    if (y > bestY) {
-      bestY = y;
+    // How far back along the direction the hit is, -(origin · direction) - toi: a ray down's is
+    // the hit's height
+    const o = (originsFirst + i) * ORIGIN_STRIDE;
+    const back =
+      -(
+        origins[o] * origins[o + 3] +
+        origins[o + 1] * origins[o + 4] +
+        origins[o + 2] * origins[o + 5]
+      ) - toi;
+    if (back > bestBack) {
+      bestBack = back;
       best = i;
     }
   }
@@ -270,31 +308,38 @@ const applyFootHits = (
     return;
   }
   const o = (first + best) * RAY_BATCH_OUT_STRIDE;
-  const p = (originsFirst + best) * 3;
+  const p = (originsFirst + best) * ORIGIN_STRIDE;
+  const toi = out[o];
   cast.isHit = true;
-  cast.point.x = origins[p];
-  cast.point.y = bestY;
-  cast.point.z = origins[p + 2];
+  cast.point.x = origins[p] + origins[p + 3] * toi;
+  cast.point.y = origins[p + 1] + origins[p + 4] * toi;
+  cast.point.z = origins[p + 2] + origins[p + 5] * toi;
   cast.normal.x = out[o + 1];
   cast.normal.y = out[o + 2];
   cast.normal.z = out[o + 3];
   cast.colliderId = out[o + 4];
 };
 
-/** The ray origins (y raised by castUp) of the first `castCount` of `casts` as sent, kept per ring
- * slot. */
+/** The rays of the first `castCount` of `casts` as sent (each origin, `castUp` back along its
+ * direction, then the direction: `writeRays`' numbers), kept per ring slot. */
 const getOrigins = (casts: readonly FootCast[], castCount: number, out: Float32Array) => {
   let p = 0;
   for (let c = 0; c < castCount; c++) {
-    const cast = casts[c];
-    for (let i = 0; i < cast.pointCount * 3; i++) out[p + i] = cast.points[i];
-    for (let i = 0; i < cast.pointCount; i++) out[p + i * 3 + 1] += cast.castUp;
-    p += cast.pointCount * 3;
+    const { points, castUp, direction, pointCount } = casts[c];
+    for (let i = 0; i < pointCount; i++) {
+      out[p] = points[i * 3] - direction.x * castUp;
+      out[p + 1] = points[i * 3 + 1] - direction.y * castUp;
+      out[p + 2] = points[i * 3 + 2] - direction.z * castUp;
+      out[p + 3] = direction.x;
+      out[p + 4] = direction.y;
+      out[p + 5] = direction.z;
+      p += ORIGIN_STRIDE;
+    }
   }
 };
 
-/** The origins' and the ray counts' scratch on MAIN_THREAD (a slot keeps its own). */
-let origins = new Float32Array(16 * FOOT_CAST_MAX_RAYS * 3);
+/** The rays' and the ray counts' scratch on MAIN_THREAD (a slot keeps its own). */
+let origins = new Float32Array(16 * FOOT_CAST_MAX_RAYS * ORIGIN_STRIDE);
 let counts = new Uint8Array(16);
 
 /** Applies a batch's hits to its first `castCount` feet, `counts[i]` rays each, in order. */
@@ -357,7 +402,7 @@ const sendBatch = (world: WorldAPI, count: number) => {
   stats.inFlight++;
   stats.rays = count;
   // The origins are kept as sent: the feet's points move before the reply lands
-  const slotOrigins = new Float32Array(count * 3);
+  const slotOrigins = new Float32Array(count * ORIGIN_STRIDE);
   getOrigins(slot.casts, slot.castCount, slotOrigins);
   world.castRayBatch(rays, count, FILTER).then(
     (reply) => {
@@ -401,7 +446,7 @@ export const flushFootCasts = () => {
     return;
   }
   hits = ensureLength(hits, count * RAY_BATCH_OUT_STRIDE);
-  origins = ensureLength(origins, count * 3);
+  origins = ensureLength(origins, count * ORIGIN_STRIDE);
   getOrigins(queue, queueCount, origins);
   counts = writeCounts(counts);
   world.castRayBatchSync(rays, count, hits, FILTER);

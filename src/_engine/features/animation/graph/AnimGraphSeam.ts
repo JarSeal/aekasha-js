@@ -217,6 +217,7 @@ export const ANIM_MODIFIER = {
   LIMB_CLAMP: 7,
   LOOK_AT: 8,
   AIM_IK: 9,
+  HAND_IK: 10,
 } as const;
 
 /**
@@ -240,10 +241,15 @@ export const ANIM_MODIFIER = {
  * chain: what the limits left) and its eyes' larger miss (NaN without eyes); an `AIM_IK`'s
  * barrel's error before it (the angle from the barrel to the direction from the muzzle to the aim
  * point, and its yaw and pitch, positive left and up), the correction it turned the barrel by
- * and the barrel's miss after it (before the weight's blend), radians, NaN while not run. An IK
- * modifier's, a `LIMB_CLAMP`'s, a `LOOK_AT`'s and an `AIM_IK`'s weight is the applied one: × its
- * layer's (a `LIMB_CLAMP`'s × its states' share too, a `LOOK_AT`'s × its eased weight), 0 while an
- * IK modifier's target is unset (an `AIM_IK`'s barrel too, or on a bone its spine doesn't move).
+ * and the barrel's miss after it (before the weight's blend), radians, NaN while not run; a
+ * `HAND_IK`'s miss as a `TWO_BONE_IK`'s, its gap (rig units from the hand, or its tip, to the
+ * target before the solve: how far the pose missed; NaN while not run) and its share (its states'
+ * share of the layer's blend × its curves', 0-1), and with a wall where it is against it (`HAND_WALL`,
+ * `HandIk.ts`') and its place's distance from the shoulder in the arm's lengths (`HAND_REACH`, NaN
+ * without a wall). An IK modifier's, a `LIMB_CLAMP`'s, a
+ * `LOOK_AT`'s and an `AIM_IK`'s weight is the applied one: × its layer's (a `LIMB_CLAMP`'s × its
+ * states' share too, a `HAND_IK`'s × its share, a `LOOK_AT`'s × its eased weight), 0 while an IK
+ * modifier's target is unset (an `AIM_IK`'s barrel too, or on a bone its spine doesn't move).
  * @internal
  */
 export const MODIFIER_VALUE = {
@@ -275,6 +281,10 @@ export const MODIFIER_VALUE = {
   AIM_ERROR_PITCH: 3,
   AIM_CORRECTION: 4,
   AIM_MISS: 5,
+  HAND_GAP: 3,
+  HAND_SHARE: 4,
+  HAND_WALL: 5,
+  HAND_REACH: 6,
 } as const;
 
 /**
@@ -342,11 +352,14 @@ export type AnimModifierInstance = {
    * its first frame and after a settle: its value at once). */
   readonly applied: Float64Array;
   /** What it keeps from frame to frame (a `FOOT_LOCK`'s locks, a `FOOT_IK`'s drop, a `LOOK_AT`'s
-   * eases; an `AIM_IK`'s barrel as the frame left it, the draw's), null for a stateless one. */
+   * eases; an `AIM_IK`'s barrel as the frame left it, the draw's; a `HAND_IK`'s tip and target,
+   * with a wall its plane and contact, `HandIk.ts`' `HAND_STATE` and `HAND_WALL_STATE`), null for a
+   * stateless one. */
   readonly state: Float64Array | null;
   /** What it measured on the rig's rest pose at the attach (a `FOOT_IK`'s feet's and toes'
    * heights, then its legs' lengths; a `LIMB_CLAMP`'s feet's and toes' heights; rig units; a
-   * `LOOK_AT`'s look's axes of the head and the eyes, `LookAt.ts`' `LOOK_REST`), null for none. */
+   * `LOOK_AT`'s look's axes of the head and the eyes, `LookAt.ts`' `LOOK_REST`; a `HAND_IK` with a
+   * wall's arm's length), null for none. */
   readonly rest: Float64Array | null;
   /** An IK modifier's solve array, its settings written at the attach (`PoseIK.ts`' `TWO_BONE`
    * for a `TWO_BONE_IK`, `IK_SOLVE` for a `CHAIN_IK`: its tip, iterations, tolerance, step), null
@@ -357,8 +370,12 @@ export type AnimModifierInstance = {
    * for another type. */
   readonly limits: Float64Array | null;
   /** A `FOOT_IK`'s casts with `floor: 'CASTS'` (`FootCasts.ts`): the left foot's, then the right's;
-   * a `LIMB_CLAMP`'s: one per end, by `LIMB`; null for another type or floor. */
+   * a `LIMB_CLAMP`'s: one per end, by `LIMB`; a `HAND_IK` with a wall's: one per ray
+   * (`HAND_WALL_RAYS`); null for another type or floor. */
   readonly casts: readonly FootCast[] | null;
+  /** Why it never runs on this rig (a `HAND_IK` whose tip socket the rig lacks: warned at the
+   * attach), its values held at 0; undefined: it runs. */
+  readonly off?: string;
 };
 
 /**

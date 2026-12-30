@@ -388,6 +388,40 @@ describe('cases and URLs', () => {
     expect(parseAnimationBenchArgs(['--ik', 'maybe'])).toHaveProperty('error');
   });
 
+  it('gives a toolkit and a characters case per hands setting, off and set in its URL (p404 Phase 7)', () => {
+    const args = parse([
+      '--paths',
+      'toolkit,characters,worker-spike',
+      '--counts',
+      '50',
+      '--hands',
+      'off,on,set',
+    ]);
+    const cases = listAnimationBenchCases(args);
+    // The worker spike runs the graph as it is: one case
+    expect(cases.map((c) => `${c.path} ${c.hands ?? 'on'}`)).toEqual([
+      'toolkit off',
+      'toolkit on',
+      'toolkit set',
+      'characters off',
+      'characters on',
+      'characters set',
+      'worker-spike on',
+    ]);
+    const urls = cases.map((c) => new URL(buildAnimationBenchUrl('http://localhost:8092', c)));
+    expect(urls.map((u) => u.searchParams.get('animBenchHands'))).toEqual([
+      'off',
+      null,
+      'set',
+      'off',
+      null,
+      'set',
+      null,
+    ]);
+    expect(parse([]).hands).toEqual(['on']);
+    expect(parseAnimationBenchArgs(['--hands', 'both'])).toHaveProperty('error');
+  });
+
   it('gives the worker spike a case per count and model, never with a LOD (p388 Phase 6)', () => {
     const args = parse([
       '--paths',

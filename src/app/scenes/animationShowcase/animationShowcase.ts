@@ -46,6 +46,7 @@ import {
   hitCopy,
   onCopyAction,
   onCopyNotify,
+  setHandTargets,
   setCopyExertion,
   updateCopyDart,
   updateCopyItems,
@@ -55,7 +56,7 @@ import {
 import { spawnCrowdRowAsync } from './animationShowcaseCrowd';
 import { getLandingRunners, showLandingsRow } from './animationShowcaseLandings';
 import { startLocomotionScript, type LocomotionRunner } from './animationShowcaseLocomotion';
-import { LOCOMOTION_HILL_LEG } from './animationShowcaseLocomotionLegs';
+import { LOCOMOTION_HILL_LEG, LOCOMOTION_WALL_LEG } from './animationShowcaseLocomotionLegs';
 import { startShowcaseRunner } from './animationShowcaseRunner';
 import { spawnUpperBodyRowAsync } from './animationShowcaseUpperBody';
 import {
@@ -84,8 +85,9 @@ import {
 // locomotion row (p385: two JSON characters on the toolkit's `humanoidLocomotion` graph, run by a
 // script on the physics steps, `animationShowcaseLocomotion.ts`, each labelled with its AnimState,
 // its Phrase part, its drift, its tilt, its feet's locks and its leg; p386: its stances on the
-// graph's upper layers every 12 s, unarmed, pistol, carry and one-hand carry, holding the toolkit's
-// pistol, a crate or a lantern box at its rig's sockets, `?animationShowcaseArmed=true` from the
+// graph's upper layers every 12 s, unarmed, pistol, carry, one-hand carry and (p404 Phase 5) rifle,
+// holding the toolkit's pistol, a crate, a lantern box or the toolkit's rifle (slung on the back
+// outside its turn) at its rig's sockets, `?animationShowcaseArmed=true` from the
 // pistol, `?animationShowcaseStance=<name>` one stance held; armed, each aims at a target sweeping
 // round it, its aim Facts from `getAimAngles`; p386 Phase 4: each stance turn's actions requested
 // on the frame clock, the carries got and left by their pick-ups and put-downs, a thrown ball,
@@ -117,12 +119,18 @@ const ARMED_PARAM = 'animationShowcaseArmed';
 /** `?animationShowcaseStance=<name>`: the locomotion row held in one stance (`PISTOL`, …) */
 const STANCE_PARAM = 'animationShowcaseStance';
 /** `?animationShowcaseLegs=hold`: the locomotion row's bodies held standing (every action plays);
- * `=hill`: their legs from the way to the hill (the walk and the run over it), the feet's casts */
+ * `=hill`: their legs from the way to the hill (the walk and the run over it), the feet's casts;
+ * `=wall`: from the way to the ledge's side face, the hands on it (p404 Phase 4) */
 const LEGS_PARAM = 'animationShowcaseLegs';
 /** `?animationShowcaseClock=<seconds>`: where the locomotion row's stance and action clock starts */
 const CLOCK_PARAM = 'animationShowcaseClock';
 /** `?animationShowcaseExertion=<0-1>`: the locomotion row's exertion held there */
 const EXERTION_PARAM = 'animationShowcaseExertion';
+/** `?animationShowcaseActions=off`: the locomotion row's actions and hits left out for the visit
+ * (p404 Phase 4: the wall's hands, which a base action or a gesture takes off it) */
+const ACTIONS_PARAM = 'animationShowcaseActions';
+/** No actions or hits (the row's lists with `hasActions` false) */
+const NO_ACTIONS: readonly never[] = [];
 /** Seconds a camera move takes */
 const MOVE_SECONDS = 0.8;
 
@@ -166,12 +174,14 @@ type Visit = {
   /** The locomotion row's stance held for the visit, null: by the clock */
   heldStance: LocomotionStance | null;
   /** Whether the locomotion row's bodies stand, its legs' script held in its first wait (`HOLD`),
-   * or start at the hill's legs (`HILL`); null: the script from its start */
-  legs: 'HOLD' | 'HILL' | null;
+   * or start at the hill's legs (`HILL`) or the wall's (`WALL`); null: the script from its start */
+  legs: 'HOLD' | 'HILL' | 'WALL' | null;
   /** Where the locomotion row's stance and action clock starts, s */
   clockStart: number;
   /** The locomotion row's exertion held for the visit, null: by its sprints */
   heldExertion: number | null;
+  /** Whether the locomotion row's actions and hits play (`?animationShowcaseActions=off`: not) */
+  hasActions: boolean;
 };
 
 /** The player row's behaviours, by copy (`PLAYER_ROW_LABELS`' order) */
@@ -381,6 +391,7 @@ const LOCOMOTION_SET_SUFFIXES: Record<string, string> = {
  * toolkit graph's upper layers play them for the `stance` Fact */
 const STANCE_SETS = {
   pistol: 'humanoidPistol',
+  rifle: 'humanoidRifle',
   carry: 'humanoidCarry',
   carryOneHand: 'humanoidCarryOneHand',
 } as const;
@@ -424,7 +435,7 @@ const updateCopyAim = (
   if (!getAimAngles(entityId, aimTarget, aimAngles, AIM_FROM)) return '';
   setAnimationFact(entityId, 'aimYaw', aimAngles.yaw);
   setAnimationFact(entityId, 'aimPitch', aimAngles.pitch);
-  // The graph's AIM_IK puts the barrel (the pistol, `createCopyItems`) on it (p403 Phase 3)
+  // The graph's AIM_IK puts the barrel (the gun in the hand, `createCopyItems`) on it (p403 Phase 3)
   setAnimationTarget(entityId, 'aim', aimSource);
   return `aim ${describeAngle(aimAngles.yaw, 'left', 'right')} ${describeAngle(aimAngles.pitch, 'up', 'down')}`;
 };
@@ -440,7 +451,7 @@ const describeUpperState = (upper: string | undefined, oneHand: string | undefin
  * `animation`): the script on the steps, and a label over each, its stance and upper AnimState,
  * its base AnimState, its last action event, its feet's locks and its leg. Their stance on the
  * frame clock (a look, not the simulation; `animationShowcaseStances.ts`): each copy's library's
- * stance sets put on once under their names (`pistol`, `carry`, `carryOneHand`; unseen while the
+ * stance sets put on once under their names (`pistol`, `rifle`, `carry`, `carryOneHand`; unseen while the
  * upper layers are at 0), its `stance` Fact set at each turn (the graph draws, holsters and
  * switches, the layers easing in and out by themselves), a carry got and left by its actions, and
  * each turn's actions requested on the clock (p386 Phase 4, `animationShowcaseActions.ts`) and its
@@ -458,7 +469,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
     }),
     onEvent(getEventChannel('animation.action'), ({ type, action, entityId }) => {
       const items = itemsByInstance.get(entityId);
-      if (items) onCopyAction(items, type, action, visit.time);
+      if (items) onCopyAction(items, type, action);
     })
   );
   row.copies.forEach(({ character, label: name }, i) => {
@@ -478,7 +489,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       align: 'LEFT',
       fade: LOCOMOTION_LABEL_FADE,
     });
-    const items = createCopyItems(character!, entityId, () => visit.isCurrent);
+    const items = createCopyItems(character!, entityId, () => visit.isCurrent, 'CLIP', true);
     itemsByInstance.set(entityId, items);
     // The copy running its script mirrored aims round the other way
     const isMirrored = getCopyX(row, i) < 0;
@@ -491,6 +502,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       // Once its graph is on (`getAnimState` answers), its stance sets, then its stance by the clock
       if (!hasSets && getAnimState(entityId, 'base') !== undefined) {
         hasSets = true;
+        setHandTargets(items);
         const suffix = LOCOMOTION_SET_SUFFIXES[character!] ?? '';
         for (const [setName, set] of Object.entries(STANCE_SETS))
           setAnimationClipSet(entityId, setName, `${set}${suffix}`);
@@ -512,13 +524,13 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
           clearFloorItems(items);
         }
         updateCopyStance(items, now.stance);
-        for (const request of LOCOMOTION_ACTIONS[now.stance]) {
+        for (const request of visit.hasActions ? LOCOMOTION_ACTIONS[now.stance] : NO_ACTIONS) {
           if (!isActionDue(request, into, now.into)) continue;
           if (request.action) {
             requestAnimationAction(entityId, request.action, { wait: request.wait });
           } else if (request.trigger) setAnimationFact(entityId, request.trigger, true);
         }
-        for (const hit of LOCOMOTION_HITS[now.stance]) {
+        for (const hit of visit.hasActions ? LOCOMOTION_HITS[now.stance] : NO_ACTIONS) {
           if (isActionDue(hit, into, now.into)) hitCopy(items, hit, visit.time);
         }
         into = now.into;
@@ -535,7 +547,8 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
             | undefined
         )?.velocity.length ?? 0;
       setCopyExertion(items, visit.heldExertion ?? stepExertion(items.exertion, speed, dt));
-      const aim = updateCopyAim(items, entityId, stance === 'PISTOL', visit.time, isMirrored);
+      const isArmed = stance === 'PISTOL' || stance === 'RIFLE';
+      const aim = updateCopyAim(items, entityId, isArmed, visit.time, isMirrored);
       const word = stance ? LOCOMOTION_STANCE_LABELS[stance] : '';
       const upperState = describeUpperState(upper, oneHand);
       // The stance on a line of its own (none unarmed and holstered): on the first, the two
@@ -621,13 +634,13 @@ const createCameraMover = () => {
   };
 };
 
-/** `?animationShowcaseLegs=`'s value: `hold`, `hill`, else null */
+/** `?animationShowcaseLegs=`'s value: `hold`, `hill`, `wall`, else null */
 const parseLegs = (value: string | null): Visit['legs'] =>
-  value === 'hold' ? 'HOLD' : value === 'hill' ? 'HILL' : null;
+  value === 'hold' ? 'HOLD' : value === 'hill' ? 'HILL' : value === 'wall' ? 'WALL' : null;
 
 /** The locomotion row's copies as the locomotion script's runners: the copy on the left runs it
  * mirrored, so the two stars spread outward; held standing with `?animationShowcaseLegs=hold`,
- * from the hill's legs with `=hill` */
+ * from the hill's legs with `=hill`, from the wall's with `=wall` */
 const getLocomotionRunners = (row: ShowcaseRow, legs: Visit['legs']): LocomotionRunner[] =>
   row.copies.map(({ character }, i) => {
     const x = getCopyX(row, i);
@@ -637,7 +650,7 @@ const getLocomotionRunners = (row: ShowcaseRow, legs: Visit['legs']): Locomotion
       z: row.z,
       isMirrored: x < 0,
       isHeld: legs === 'HOLD',
-      firstLeg: legs === 'HILL' ? LOCOMOTION_HILL_LEG : 0,
+      firstLeg: legs === 'HILL' ? LOCOMOTION_HILL_LEG : legs === 'WALL' ? LOCOMOTION_WALL_LEG : 0,
     };
   });
 
@@ -681,6 +694,7 @@ export const scene = async () => {
     heldExertion: parseHeldExertion(
       new URLSearchParams(window.location.search).get(EXERTION_PARAM)
     ),
+    hasActions: new URLSearchParams(window.location.search).get(ACTIONS_PARAM) !== 'off',
   };
   const schedule: Schedule = (delaySeconds, fn) => {
     visit.scheduled.push({ at: visit.time + delaySeconds, fn });

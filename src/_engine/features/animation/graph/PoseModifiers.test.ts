@@ -6,7 +6,7 @@ import type { AnimationData, AnimationRig } from '../AnimationTypes';
 import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
 import { compileAnimGraph } from './AnimGraphCompile';
 import { DRIFT, MODIFIER_VALUE } from './AnimGraphSeam';
-import type { AnimModifierDef } from './AnimGraphTypes';
+import type { AnimHandIkDef, AnimModifierDef } from './AnimGraphTypes';
 import {
   createGraphTestInstance,
   GRAPH_TEST_HUMANOID_FULL,
@@ -16,6 +16,14 @@ import {
   HUMANOID_FULL_ROLES,
   HUMANOID_ROLES,
 } from './AnimGraphTestRig';
+import {
+  HAND_STATE_FLOATS,
+  HAND_WALL_RAYS,
+  HAND_WALL_STATE,
+  HAND_WALL_STATE_FLOATS,
+} from './HandIk';
+import { HAND_SOLVE, HAND_SOLVE_FLOATS } from './IkModifiers';
+import { TWO_BONE } from './PoseIK';
 import { createPoseModifiers } from './PoseModifiers';
 
 // p385 L12: the pose modifiers on the test humanoid (its `walk` a held stride, 1 m/s forward),
@@ -465,6 +473,127 @@ describe("an AIM_IK's attach", () => {
     expect(createPoseModifiers(aiming, rig, { ...HUMANOID_FULL_ROLES, SPINE_2: 'handL' })).toBe(
       "modifiers[0] (AIM_IK): the spine's bones aren't each below the one before"
     );
+  });
+});
+
+// p404 Phase 1
+describe("a HAND_IK's attach", () => {
+  const rig = GRAPH_TEST_HUMANOID_FULL.rig as AnimationRig;
+  const reaching = (hand: Partial<AnimHandIkDef>) =>
+    compileAnimGraph({
+      facts: {},
+      layers: [
+        { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'walk' } }] },
+      ],
+      targets: { grip: { type: 'TRANSFORM' } },
+      modifiers: [{ type: 'HAND_IK', side: 'LEFT', target: 'grip', ...hand }],
+    });
+  const sockets = {
+    gripL: {
+      role: 'LEFT_HAND',
+      position: { x: 0, y: 0.08, z: 0.02 },
+      rotation: { x: 90, y: 0, z: 0 },
+    },
+    gripR: { bone: 'handR', position: { x: 0, y: 0.08, z: 0 } },
+  } as const;
+
+  test("takes its side's arm, its tip the socket's place and turn on the hand", () => {
+    const made = createPoseModifiers(reaching({ tip: 'gripL' }), rig, HUMANOID_FULL_ROLES, {
+      sockets,
+    });
+    expect(typeof made).not.toBe('string');
+    const { bones, solve } = (made as Exclude<typeof made, string>).modifiers[0];
+    const { upperArmL, lowerArmL, handL } = HUMANOID_FULL;
+    expect(bones).toEqual(Int16Array.of(upperArmL, lowerArmL, handL));
+    expect(solve).toHaveLength(HAND_SOLVE_FLOATS);
+    expect([...solve!.subarray(HAND_SOLVE.TIP_X, HAND_SOLVE.TIP_Z + 1)]).toEqual([0, 0.08, 0.02]);
+    // 90° about x, as three's Euler XYZ makes it
+    const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0, 'XYZ'));
+    const tipTurn = solve!.subarray(HAND_SOLVE.TIP_QX, HAND_SOLVE.TIP_QW + 1);
+    [turn.x, turn.y, turn.z, turn.w].forEach((c, i) => expect(tipTurn[i]).toBeCloseTo(c, 12));
+    // Without a tip: the hand's own frame; the right side's arm
+    const right = createPoseModifiers(reaching({ side: 'RIGHT' }), rig, HUMANOID_FULL_ROLES);
+    const { bones: rightBones, solve: rightSolve } = (right as Exclude<typeof right, string>)
+      .modifiers[0];
+    const { upperArmR, lowerArmR, handR } = HUMANOID_FULL;
+    expect(rightBones).toEqual(Int16Array.of(upperArmR, lowerArmR, handR));
+    expect([...rightSolve!.subarray(HAND_SOLVE.TIP_X)]).toEqual([0, 0, 0, 0, 0, 0, 1]);
+    // A hand's matchRotation is on by default
+    expect(rightSolve![TWO_BONE.MATCH]).toBe(1);
+  });
+
+  test("refuses a rig without the side's roles or a tip on another bone, and leaves it off without its tip", () => {
+    const { LEFT_HAND, ...handless } = HUMANOID_FULL_ROLES;
+    expect(LEFT_HAND).toBe('handL');
+    expect(createPoseModifiers(reaching({}), rig, handless)).toBe(
+      'modifiers[0] (HAND_IK) needs the bone role LEFT_HAND'
+    );
+    // p404 Phase 2: a tip the rig's sockets lack leaves the modifier off, the graph taken
+    const tipless = createPoseModifiers(reaching({ tip: 'gone' }), rig, HUMANOID_FULL_ROLES, {
+      sockets,
+    });
+    expect(typeof tipless).not.toBe('string');
+    const { modifiers, warnings } = tipless as Exclude<typeof tipless, string>;
+    const why =
+      "its tip names the socket \"gone\", which the rig's sockets haven't (its *.rig.json, or the sockets option): it's off";
+    expect(warnings).toEqual([`modifiers[0] (HAND_IK) ${why}`]);
+    expect(modifiers[0].off).toBe(why);
+    // Its arm still the side's (the draw's), the others on
+    expect(modifiers[0].bones).toHaveLength(3);
+    const made = createPoseModifiers(reaching({ tip: 'gripL' }), rig, HUMANOID_FULL_ROLES, {
+      sockets,
+    });
+    expect((made as Exclude<typeof made, string>).modifiers[0].off).toBeUndefined();
+    expect((made as Exclude<typeof made, string>).warnings).toEqual([]);
+    expect(
+      createPoseModifiers(reaching({ tip: 'gripR' }), rig, HUMANOID_FULL_ROLES, { sockets })
+    ).toBe(
+      'modifiers[0] (HAND_IK) its tip\'s socket "gripR" is on "handR", not on the hand "handL"'
+    );
+  });
+  // p404 Phase 4
+  test('makes a wall hand three casts, its plane in its state and its arm’s length at rest', () => {
+    const walled = compileAnimGraph({
+      facts: {},
+      layers: [
+        { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'walk' } }] },
+      ],
+      modifiers: [
+        { type: 'HAND_IK', side: 'LEFT', wall: { castBack: 0.2 } },
+        { type: 'HAND_IK', side: 'RIGHT', target: 'grip' },
+      ],
+      targets: { grip: { type: 'TRANSFORM' } },
+    });
+    const made = createPoseModifiers(walled, rig, HUMANOID_FULL_ROLES);
+    expect(typeof made).not.toBe('string');
+    const [wall, held] = (made as Exclude<typeof made, string>).modifiers;
+    expect(wall.casts).toHaveLength(HAND_WALL_RAYS);
+    for (const cast of wall.casts!) {
+      expect(cast.castUp).toBe(0.2);
+      expect(cast.pointCount).toBe(0);
+    }
+    expect(wall.state).toHaveLength(HAND_WALL_STATE_FLOATS);
+    expect(wall.state![HAND_WALL_STATE.HAS]).toBe(0);
+    // The shoulder to the elbow to the wrist in the rest pose
+    const world: THREE.Matrix4[] = [];
+    const { restTRS, parents } = rig;
+    for (let b = 0; b < parents.length; b++) {
+      const o = b * 10;
+      const local = new THREE.Matrix4().compose(
+        new THREE.Vector3(restTRS[o], restTRS[o + 1], restTRS[o + 2]),
+        new THREE.Quaternion(restTRS[o + 3], restTRS[o + 4], restTRS[o + 5], restTRS[o + 6]),
+        new THREE.Vector3(restTRS[o + 7], restTRS[o + 8], restTRS[o + 9])
+      );
+      world.push(parents[b] >= 0 ? world[parents[b]].clone().multiply(local) : local);
+    }
+    const at = (bone: number) => new THREE.Vector3().setFromMatrixPosition(world[bone]);
+    const { upperArmL, lowerArmL, handL } = HUMANOID_FULL;
+    const length = at(upperArmL).distanceTo(at(lowerArmL)) + at(lowerArmL).distanceTo(at(handL));
+    expect(wall.rest![0]).toBeCloseTo(length, 6);
+    expect(length).toBeGreaterThan(0.3);
+    // A target's hand: no casts, no rest, its state the tip's alone
+    expect(held).toMatchObject({ casts: null, rest: null });
+    expect(held.state).toHaveLength(HAND_STATE_FLOATS);
   });
 });
 

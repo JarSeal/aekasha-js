@@ -510,7 +510,7 @@ rows, and seven layers go over it. What each part adds:
 | The ground         | Slides on the slope (`tilt: "GROUND"`, `yaw: "TRAVEL"`), tumbles, and get-ups chosen by the side the body lies on.                                                                                                             |
 | `impact`           | An additive layer dipping the body by a landing's speed.                                                                                                                                                                       |
 | The upper body     | Six layers more: the stances (a pistol, a rifle, carries), the aim, gestures, the breath and the hits.                                                                                                                         |
-| The pose modifiers | Step 7's four, the aim's `AIM_YAW` and `AIM_IK`, a `LOOK_AT`, weights that turn the feet's off in a slide, a tumble or a get-up, and a `LIMB_CLAMP` keeping the hands, the head and the feet out of the floor in the tumbles, hard landings and get-ups. |
+| The pose modifiers | Step 7's four, the aim's `AIM_YAW` and `AIM_IK`, a `LOOK_AT`, twelve `HAND_IK`s (the hands on the guns and the carried items, and on a wall at a stop), weights that turn the feet's off in a slide, a tumble or a get-up, and a `LIMB_CLAMP` keeping the hands, the head and the feet out of the floor in the tumbles, hard landings and get-ups. |
 
 [What it plays](hub:features/animation#what-it-plays) has each of them, and
 [The upper body](hub:features/animation#the-upper-body) its layers.

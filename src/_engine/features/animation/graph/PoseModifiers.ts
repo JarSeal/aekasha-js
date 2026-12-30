@@ -24,9 +24,13 @@
 // - `LOOK_AT` (p403): `LookAt.ts`, the head required, the spine, the neck and the eyes optional; its
 //   limits and its look's axes made here at the attach.
 // - `AIM_IK` (p403): `AimIk.ts`, `AIM_YAW`'s spine, after it: a held item's barrel onto the aim.
+// - `HAND_IK` (p404): `HandIk.ts`, an arm by side, made as a `TWO_BONE_IK` with its tip socket
+//   (`IkModifiers.ts`): a hand onto a grip, weighted by its AnimStates and its clips' curves.
 // - Each modifier's applied weight (p403 Phase 3, `applied`): its value eased linearly toward the
 //   weight's value at its `weightBlendTime`'s rate (at once without one, after a settle and the
-//   first time), so a gate on a Var or a Fact fades it in and out; skipped while it's 0.
+//   first time), so a gate on a Var or a Fact fades it in and out; skipped while it's 0. A
+//   `HAND_IK`'s value is its weight × its share (p404 Phase 3), so its AnimStates' switches ease
+//   too; skipped, it keeps the share and its gap NaN (the Animation section's reason).
 // The direction a `STRIDE_WARP` scales along is the clips' turned by the `ORIENTATION_WARP`s before
 // it, so the two go in either order. Nothing allocates, and no double crosses a call (each
 // modifier's weight and results go through its `values`).
@@ -46,6 +50,16 @@ import {
 import type { CompiledAnimGraph } from './AnimGraphCompile';
 import type { BoneRoleMap } from './AnimGraphTypes';
 import { createFootCast } from './FootCasts';
+import {
+  applyHandIk,
+  HAND_STATE,
+  HAND_STATE_FLOATS,
+  HAND_WALL,
+  HAND_WALL_RAYS,
+  HAND_WALL_STATE_FLOATS,
+  writeHandShare,
+} from './HandIk';
+import { updateHandWall } from './HandWall';
 import { applyFootIk, applyFootLock, createFootModifierState } from './FootModifiers';
 import { applyChainIk, applyTwoBoneIk, createIkModifierParts, type IkRigData } from './IkModifiers';
 import { applyLimbClamp, LIMB_FLOOR_FLOATS } from './LimbClamp';
@@ -213,17 +227,20 @@ const createModifierCasts = (modifier: CompiledAnimModifier) => {
     : null;
 };
 
-/** An IK modifier on the rig (`IkModifiers.ts`' parts), its problem told to `problems` */
+/** An IK modifier on the rig (`IkModifiers.ts`' parts), its problem told to `problems`, why it's
+ * off on the rig to `warnings` */
 const createIkModifier = (
   modifier: CompiledAnimModifier,
   where: string,
   rig: AnimationRig,
   roles: BoneRoleMap | undefined,
   ikData: IkRigData,
-  problems: string[]
+  problems: string[],
+  warnings: string[]
 ): AnimModifierInstance => {
   const parts = createIkModifierParts(rig, roles, modifier, ikData);
   if (typeof parts === 'string') problems.push(`${where} ${parts}`);
+  else if (parts.off !== undefined) warnings.push(`${where} ${parts.off}`);
   const bones = typeof parts === 'string' ? new Int16Array(0) : parts.bones;
   return {
     modifier,
@@ -231,18 +248,29 @@ const createIkModifier = (
     chain: listChain(rig.parents, bones),
     values: new Float64Array(MODIFIER_VALUE_COUNT),
     applied: new Float64Array([NaN]),
-    state: null,
+    // p404: a `HAND_IK`'s tip's target and its place before the solve, the draw's; with a wall
+    // (Phase 4) its plane and contact after them, and its rays' casts (each ray's reach set in
+    // the frame from the arm's length, the attach's `rest`)
+    state:
+      modifier.type !== ANIM_MODIFIER.HAND_IK
+        ? null
+        : new Float64Array(modifier.wall ? HAND_WALL_STATE_FLOATS : HAND_STATE_FLOATS),
     rest: null,
     solve: typeof parts === 'string' ? null : parts.solve,
     limits: typeof parts === 'string' ? null : parts.limits,
-    casts: null,
+    casts: modifier.wall
+      ? Array.from({ length: HAND_WALL_RAYS }, () => createFootCast(modifier.wall!.castBack, 0))
+      : null,
+    ...(typeof parts !== 'string' && parts.off !== undefined && { off: parts.off }),
   };
 };
 
 /**
  * A graph's pose modifiers on an instance's rig, by its role map (an IK modifier's bones by role
  * or name, a chain's limits and tip socket from `ikData`), and the scratch they share; or why not
- * (a role the role map or the rig lacks, a bone the rig lacks, bones out of order).
+ * (a role the role map or the rig lacks, a bone the rig lacks, bones out of order), and why a
+ * modifier the rig can take only in part stays off (`warnings`: a `HAND_IK`'s tip socket it
+ * lacks).
  * @internal
  */
 export const createPoseModifiers = (
@@ -250,13 +278,20 @@ export const createPoseModifiers = (
   rig: AnimationRig,
   roles: BoneRoleMap | undefined,
   ikData: IkRigData = {}
-): { modifiers: AnimModifierInstance[]; mesh: Float64Array | null } | string => {
+):
+  | { modifiers: AnimModifierInstance[]; mesh: Float64Array | null; warnings: string[] }
+  | string => {
   const problems: string[] = [];
+  const warnings: string[] = [];
   const { names, parents } = rig;
   const modifiers = graph.modifiers.map((modifier, m): AnimModifierInstance => {
-    if (modifier.type === ANIM_MODIFIER.TWO_BONE_IK || modifier.type === ANIM_MODIFIER.CHAIN_IK) {
+    if (
+      modifier.type === ANIM_MODIFIER.TWO_BONE_IK ||
+      modifier.type === ANIM_MODIFIER.CHAIN_IK ||
+      modifier.type === ANIM_MODIFIER.HAND_IK
+    ) {
       const where = `modifiers[${m}] (${modifier.typeName})`;
-      return createIkModifier(modifier, where, rig, roles, ikData, problems);
+      return createIkModifier(modifier, where, rig, roles, ikData, problems, warnings);
     }
     const { required, optional } = ANIM_MODIFIER_ROLES[modifier.typeName];
     const lacking: string[] = [];
@@ -326,14 +361,23 @@ export const createPoseModifiers = (
       };
       continue;
     }
-    if (modifier.type !== ANIM_MODIFIER.FOOT_IK) continue;
-    writeChainMesh(rig.restTRS, parents, chain, restMesh);
     const distance = (a: number, b: number) =>
       Math.hypot(
         restMesh[a * MESH_FLOATS + 4] - restMesh[b * MESH_FLOATS + 4],
         restMesh[a * MESH_FLOATS + 5] - restMesh[b * MESH_FLOATS + 5],
         restMesh[a * MESH_FLOATS + 6] - restMesh[b * MESH_FLOATS + 6]
       );
+    // p404 Phase 4: a wall hand's arm's length in the rest pose (rig units), its reach's measure
+    if (modifier.type === ANIM_MODIFIER.HAND_IK && modifier.wall && bones.length === 3) {
+      writeChainMesh(rig.restTRS, parents, chain, restMesh);
+      modifiers[m] = {
+        ...modifiers[m],
+        rest: Float64Array.of(distance(bones[0], bones[1]) + distance(bones[1], bones[2])),
+      };
+      continue;
+    }
+    if (modifier.type !== ANIM_MODIFIER.FOOT_IK) continue;
+    writeChainMesh(rig.restTRS, parents, chain, restMesh);
     const length = (side: number) =>
       distance(bones[1 + side * 3], bones[2 + side * 3]) +
       distance(bones[2 + side * 3], bones[3 + side * 3]);
@@ -350,7 +394,7 @@ export const createPoseModifiers = (
     };
   }
   const mesh = modifiers.length ? new Float64Array(parents.length * MESH_FLOATS) : null;
-  return { modifiers, mesh };
+  return { modifiers, mesh, warnings };
 };
 
 // --- The frame ---
@@ -593,8 +637,20 @@ export const applyPoseModifiers = (
     const modifier = modifiers[m];
     const { weight, weightSlot, weightRate, type } = modifier.modifier;
     const { values, applied } = modifier;
+    // Off on this rig (p404 Phase 2: a HAND_IK's tip socket the rig lacks)
+    if (modifier.off !== undefined) {
+      values.fill(0);
+      continue;
+    }
     const value = weightSlot >= 0 ? instance.values[weightSlot] : weight;
     values[MODIFIER_VALUE.WEIGHT] = value > 1 ? 1 : value > 0 ? value : 0;
+    const isHand = type === ANIM_MODIFIER.HAND_IK;
+    if (isHand) {
+      writeHandShare(instance, modifier);
+      values[MODIFIER_VALUE.WEIGHT] *= values[MODIFIER_VALUE.HAND_SHARE];
+      // On a wall (p404 Phase 4): its casts and its contact, × the weight before its ease
+      if (modifier.modifier.wall) updateHandWall(world, data, instance, modifier, mesh);
+    }
     // The applied weight eased toward it (p403 Phase 3); each double stored, not merged in a local:
     // V8's mid tier boxes a double assigned on two paths where they meet
     if (weightRate === Infinity || !(applied[0] >= 0)) {
@@ -608,8 +664,15 @@ export const applyPoseModifiers = (
     }
     values[MODIFIER_VALUE.WEIGHT] = applied[0];
     if (!(values[MODIFIER_VALUE.WEIGHT] > 0)) {
-      for (let v = 1; v < MODIFIER_VALUE_COUNT; v++) values[v] = 0;
-      modifier.state?.fill(0);
+      for (let v = 1; v < MODIFIER_VALUE_COUNT; v++) {
+        if (!isHand || v < MODIFIER_VALUE.HAND_SHARE) values[v] = 0;
+      }
+      // Its own weight on: out of its AnimStates or its curve at 0, not skipped
+      if (isHand && value > 0) values[MODIFIER_VALUE.HAND_GAP] = NaN;
+      // A wall hand that cast keeps its wall's plane (its contact 0: it casts on)
+      if (isHand && values[MODIFIER_VALUE.HAND_WALL] !== HAND_WALL.NONE) {
+        modifier.state![HAND_STATE.HAS_RUN] = 0;
+      } else modifier.state?.fill(0);
       continue;
     }
     if (type === ANIM_MODIFIER.STRIDE_WARP) {
@@ -632,6 +695,8 @@ export const applyPoseModifiers = (
       applyLookAt(world, data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.AIM_IK) {
       applyAimIk(world, data, instance, modifier, mesh);
+    } else if (type === ANIM_MODIFIER.HAND_IK) {
+      applyHandIk(world, data, instance, modifier, mesh);
     }
   }
 };

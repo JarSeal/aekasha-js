@@ -75,6 +75,23 @@ describe("the drafts laid over a clip set's JSON", () => {
     expect(SET).toEqual(before);
   });
 
+  // p404 Phase 1: no kind of the drafts, kept as the file has it, in the schema's key order
+  test("a clip's hand IK curves kept, last, under a draft; checked within the clip", () => {
+    const ik = [{ name: 'handR', from: 0.2, peak: 0.5, to: 0.8 }];
+    const withIk = { clips: { run: { ik, clip: 'Run', speed: 5 } }, importId: 'moves' };
+    const { json } = applyClipSetDrafts(withIk, { 'moves/Run': { speed: 4, markers: [] } });
+    const run = (json.clips as { run: Record<string, unknown> }).run;
+    expect(run).toEqual({ clip: 'Run', speed: 4, ik });
+    expect(Object.keys(run)).toEqual(['clip', 'speed', 'ik']);
+    // Its own key keeps the clip an object with every kind taken away
+    const bare = applyClipSetDrafts(withIk, { 'moves/Run': { speed: null } }).json;
+    expect((bare.clips as { run: unknown }).run).toEqual({ clip: 'Run', ik });
+    const late = { ...withIk, clips: { run: { clip: 'Run', ik: [{ ...ik[0], to: 0.9 }] } } };
+    expect(getClipSetSaveErrors(late, ['moves/Run'], getDuration)).toEqual([
+      'clips.run.ik.0.to: 0.9 s is past the end of "Run" (0.8 s)',
+    ]);
+  });
+
   test('kinds taken away: a clip left with none is its reference again', () => {
     const { json } = applyClipSetDrafts(SET, {
       'moves/Walk': { markers: [], notifies: [] },

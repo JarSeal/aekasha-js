@@ -1,12 +1,13 @@
 // animationShowcase's locomotion row's stances (p386 Phase 2): the toolkit graph's `stance` Fact
 // on the frame clock, a look independent of the legs' script, so each stance is seen over every
 // kind of leg as the two run past each other (p386 Phase 4: the carries got and left by their
-// actions, `animationShowcaseActions.ts`). Round the four in turn: the pistol's draw from
+// actions, `animationShowcaseActions.ts`). Round the five in turn: the pistol's draw from
 // unarmed, its holster then the two-hand carry (a switch from one stance to another), the carry to
-// the one-hand carry (the free arm the base's), and that back to unarmed.
+// the one-hand carry (the free arm the base's), its put-down then the rifle's draw from the back
+// (p404 Phase 5: last, so the other turns keep their times), and its holster back to unarmed.
 
 /** A stance the row shows: a name of the toolkit graph's `stance` Fact */
-export type LocomotionStance = 'UNARMED' | 'PISTOL' | 'CARRY' | 'CARRY_ONE_HAND';
+export type LocomotionStance = 'UNARMED' | 'PISTOL' | 'CARRY' | 'CARRY_ONE_HAND' | 'RIFLE';
 
 /** The stances in their turn */
 export const LOCOMOTION_STANCES: readonly LocomotionStance[] = [
@@ -14,6 +15,7 @@ export const LOCOMOTION_STANCES: readonly LocomotionStance[] = [
   'PISTOL',
   'CARRY',
   'CARRY_ONE_HAND',
+  'RIFLE',
 ];
 
 /** How long each stance holds, s: the unarmed turn's seven actions (p386 Phase 4,
@@ -23,6 +25,7 @@ export const LOCOMOTION_STANCE_SECONDS: Readonly<Record<LocomotionStance, number
   PISTOL: 12,
   CARRY: 12,
   CARRY_ONE_HAND: 12,
+  RIFLE: 12,
 };
 
 /** A stance's word on the copies' labels (none unarmed) */
@@ -31,9 +34,10 @@ export const LOCOMOTION_STANCE_LABELS: Readonly<Record<LocomotionStance, string>
   PISTOL: 'pistol',
   CARRY: 'carry',
   CARRY_ONE_HAND: 'one-hand carry',
+  RIFLE: 'rifle',
 };
 
-/** A round of the four stances, s */
+/** A round of the stances, s */
 const ROUND_SECONDS = LOCOMOTION_STANCES.reduce(
   (sum, stance) => sum + LOCOMOTION_STANCE_SECONDS[stance],
   0

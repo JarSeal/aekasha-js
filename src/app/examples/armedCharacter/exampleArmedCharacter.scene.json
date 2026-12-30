@@ -3,7 +3,7 @@
   "id": "exampleArmedCharacter",
   "sceneFile": "./examples/armedCharacter/exampleArmedCharacter.ts",
   "name": "Example: Armed character",
-  "description": "The Ækasha mannequin on the toolkit's humanoidLocomotion graph with a pistol: F draws and holsters it (the stance Fact, the clip set humanoidPistol, the pistol moved between the rig's holsterR and weaponR sockets at the clips' grip notifies), and while it's out the body turns to one of three targets in a step system (the intent's faceYaw) and the spine and arms aim at it each frame (getAimAngles from the right hand into aimYaw and aimPitch), so it strafes with W A S D (Shift runs) and the gun stays on the target; the graph's AIM_IK puts the barrel exactly on it (its targets aim, set each frame to the target, and barrel, set once to the pistol with its muzzle offset), which a laser along the barrel, as long as the target is far, shows by ending on it. The head follows an orb circling the floor on the physics' step clock (the graph's LOOK_AT on its lookAt target; with the pistol out the chest stays on the aim), easing back while the orb is behind; L turns the look off and on. T picks the next target, the left button or Space fires (a muzzle flash at the shot notify), R reloads, G takes a hit from the target's side; the HUD shows the last animation.action event. ?exampleArmedCharacterDrawn=true starts with the pistol drawn.",
+  "description": "The Ækasha mannequin on the toolkit's humanoidLocomotion graph with a pistol and a rifle: F draws and holsters the one picked, Q picks the other (drawn, the graph holsters the one and draws the other; the stance Fact, the clip sets humanoidPistol and humanoidRifle, the pistol moved between the rig's holsterR and weaponR sockets and the rifle between rifleBack and weaponR at the clips' grip notifies, both hands on the gun by the graph's HAND_IKs), and while it's out the body turns to one of three targets in a step system (the intent's faceYaw) and the spine and arms aim at it each frame (getAimAngles from the right hand into aimYaw and aimPitch), so it strafes with W A S D (Shift runs) and the gun stays on the target; the graph's AIM_IK puts the barrel exactly on it (its targets aim, set each frame to the target, and barrel, set at each draw's grip to the gun with its muzzle offset), which a laser along the barrel, as long as the target is far, shows by ending on it. The head follows an orb circling the floor on the physics' step clock (the graph's LOOK_AT on its lookAt target; with the pistol out the chest stays on the aim), easing back while the orb is behind; L turns the look off and on. T picks the next target, the left button or Space fires (a muzzle flash at the shot notify), R reloads, G takes a hit from the target's side; the HUD shows the last animation.action event. ?exampleArmedCharacterDrawn=true starts with the gun picked drawn, ?exampleArmedCharacterGun=rifle with the rifle picked.",
   "backgroundColor": "#1c212b",
   "cameras": ["exampleArmedCharacterCamera"],
   "lights": ["exampleArmedCharacterAmbient", "exampleArmedCharacterSun"],
@@ -99,7 +99,7 @@
       ]
     }
   ],
-  "importedAssets": ["pistol"],
+  "importedAssets": ["pistol", "rifle"],
   "inputMaps": ["exampleArmedCharacterPlayer"],
   "characters": [
     {

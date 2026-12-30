@@ -17,7 +17,8 @@
 // face). Phase 4's part: crouching down and up standing, the crouched turns, the crouch ring's
 // star, crouching and standing up while walking; a walk and a run over a hill (a 25° slope one
 // way, steps without a ramp the other) and a crouch under a low roof whose stand-up is blocked
-// until the body is out, both blocks behind the row. Then again. The second copy runs it mirrored
+// until the body is out, both blocks behind the row. p404 Phase 4's: a strafe to the ledge's side
+// face, a hand on it, then a step to it turned to it, both hands on it. Then again. The second copy runs it mirrored
 // (left for right), so the two spread outward. Pure data; on the simulation lint with its runner.
 
 /** The characters' config (`animationShowcaseLocomotion*.character.json`) top speed, m/s: the
@@ -546,6 +547,39 @@ const groundLegs = (): LocomotionLeg[] => {
   ];
 };
 
+// p404 Phase 4
+/** Where the copy stops beside the ledge's side face (left, forward, m): its centre `gap` m from
+ * the face, 2.2 m back (just behind the row's area, on the face: it spans -3..0). The walk's
+ * sideways stop slides about 0.22 m on past it (the look's, 2026-12-30: a spot 0.52 m out ended
+ * with the capsule against the face) */
+const wallSpot = (gap: number): [number, number] => [LEDGE.minLeft - gap, -2.2];
+/** How far the walk's stop slides past its spot, m */
+export const WALL_STOP_SLIDE = 0.22;
+/** Beside the face: the centre about 0.43 m from it once the stop has slid, the outer shoulder
+ * (19 cm out) about 0.24 m */
+export const WALL_SPOT = wallSpot(0.65);
+/** Turned to it: the centre about 0.33 m from it, both hands in reach (the idle's visual stands
+ * about 20° off square to the body's facing, so one shoulder is 0.13 m farther than the other) */
+export const BRACE_SPOT = wallSpot(0.35);
+/** The step from beside the face to the brace, m/s: slow, the body turning to it on the way */
+const BRACE_SPEED = 0.6;
+
+/** p404 Phase 4's legs: a strafe to the ledge's side face and a stop there (the face at the copy's
+ * outer side: the outer hand on it), then a step to it, turned to it (both hands: a brace), and
+ * back */
+const wallLegs = (): LocomotionLeg[] => [
+  moveLeg([0, 0], WALL_SPOT, WALK_START_SPEED, 'to the wall'),
+  { kind: 'WAIT', seconds: 3, label: 'the wall beside: a hand on it' },
+  {
+    ...moveLeg(WALL_SPOT, BRACE_SPOT, BRACE_SPEED, 'a step to the wall'),
+    turnsToMove: true,
+  },
+  { kind: 'WAIT', seconds: 4, face: 90, label: 'turned to the wall: both hands on it' },
+  { kind: 'WAIT', seconds: 2, label: 'turned back' },
+  moveLeg(BRACE_SPOT, [0, 0], WALK_START_SPEED, 'back'),
+  { kind: 'WAIT', seconds: 1.5, label: 'standing' },
+];
+
 /** The script, once round (then from its start again), for an unmirrored copy */
 export const LOCOMOTION_LEGS: LocomotionLeg[] = [
   // Standing at the scene runner's probe (120 steps)
@@ -629,6 +663,8 @@ export const LOCOMOTION_LEGS: LocomotionLeg[] = [
   ...airLegs(),
   // Phase 4: the crouch, the hill, the low roof
   ...groundLegs(),
+  // p404 Phase 4: the hands on a wall
+  ...wallLegs(),
 ];
 
 /** The leg the locomotion row starts at with `?animationShowcaseLegs=hill`: the standing wait
@@ -637,6 +673,11 @@ export const LOCOMOTION_LEGS: LocomotionLeg[] = [
  * the body is at the script's first step, before it's at its place */
 export const LOCOMOTION_HILL_LEG =
   LOCOMOTION_LEGS.findIndex(({ label }) => label === 'back to the hill') - 1;
+
+/** The leg the locomotion row starts at with `?animationShowcaseLegs=wall` (p404 Phase 4): the
+ * standing wait before the way to the ledge's side face, then the hands on it */
+export const LOCOMOTION_WALL_LEG =
+  LOCOMOTION_LEGS.findIndex(({ label }) => label === 'to the wall') - 1;
 
 /** The script mirrored, left for right (the labels too) */
 export const mirrorLegs = (legs: LocomotionLeg[]): LocomotionLeg[] =>

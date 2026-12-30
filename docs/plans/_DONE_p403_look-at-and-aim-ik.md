@@ -1,7 +1,7 @@
 Status: implemented (Phases 1-5)
 Category: Animation
 Epic: p400_procedural-animation-ik-and-ragdoll.md
-Blocks: p404_hand-ik-grips-and-rifle-stance.md
+Blocks: _DONE_p404_hand-ik-grips-and-rifle-stance.md
 Related: `src/_engine/features/animation/CLAUDE.md` (Pose modifiers: `AIM_YAW`, `getAimAngles`; the toolkit graph's aim layer), `hub/pages/features/animation/guide.md` (Aiming), the Armed character example (`src/app/examples/armedCharacter/`)
 
 # Look-at and Aim IK — Plan

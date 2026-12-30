@@ -4,6 +4,100 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-31 — p404_hand-ik-grips-and-rifle-stance (p404 Phases 1-7)
+
+The procedural animation epic's fourth plan (p400's child p404): hands where they hold things. `HAND_IK` puts a hand on a target by a two-bone solve, with the hand's rotation matched: an item's handle, a weapon's grip, a rig socket or a place in the world. Its weight follows the AnimStates it names and curves a clip carries, so it takes hold and lets go with the clip. With a `wall` in place of a target, the hand finds a wall by three rays from its shoulder and leans on it. The toolkit's locomotion graph uses twelve of them:
+
+- the hand meets the holster at the pistol's draw, and the item's handle at a pick-up, even on the MPFB human, whose clips were made for another rig (8-11 cm off before, 0.00 now);
+- the off hand stays on the pistol's grip, both hands stay on a crate's sides, and the lantern is held by its handle;
+- a character that stops by a wall leans on it.
+
+Gated on the hands, the toolkit now has the rifle stance p386 couldn't ship: a rifle prop, its eight clips and a stance set for each library. The left palm is on the handguard through the aim, the shots and the reload on all three rigs. The Armed character example carries both guns.
+
+### Engine 6.56.0 (Sunset)
+
+**Added**
+
+- **`HAND_IK`** (`AnimHandIkDef`, on `aekasha/animation`): a `side`'s arm (`UPPER_ARM`, `LOWER_ARM`, `HAND`) solved to a `TRANSFORM` target.
+  - `tip` names a rig socket on the hand (a grip, a palm) that goes onto the target, its rotation included (`matchRotation`, on by default; a `POINT` target only with it off). A rig without the socket leaves that `HAND_IK` off with a warning, at the gather and at the attach.
+  - `pole` and `softReach` as `TWO_BONE_IK`'s; no joint limits.
+  - `states` takes the weight from the AnimStates it names, by their share of the layer's blend. `curve` takes it from the playing clips' curves of that name. `weightBlendTime` eases the weight and the share together.
+  - An item hanging from the other hand (the off hand on a gun in the right) is read where that hand puts it in the same frame.
+- **A clip's `ik` curves** (`ClipIkCurve`, a clip set slot's `ik: { <name>: [{ from, peak, to }] }`): a smoothstep up from `from` to `peak` and down to `to`, in seconds. Two curves sharing an edge hold 1 across it. The gather checks each time against the clip's length, and the animation editor's clip set save keeps them.
+- **A hand on a wall** (`AnimHandWallDef`, `wall` in the target's place):
+  - three rays from the shoulder, level, ahead, 45° out and out to the hand's side, in the feet's ray request (a frame late on `WORKER_THREAD`). They're cast only on a character with a body, and only while the hand's weight is on.
+  - The nearest wall facing within `maxAngle` (60°) is taken, its plane eased by `halfLife`. The palm goes on it `drop` below and `along` ahead of the shoulder, its fingers turned by `fingers`.
+  - The hand holds on while the place is within `minReach`-`reach` of the arm's length (0.35-0.9), with a 0.05 hold either side, so a body at a bound doesn't flicker.
+- The debugger:
+  - The Animation section's line per `HAND_IK`: the weight, the share, the gap before the solve and the miss, or why it's at 0 (its target unset, out of its AnimStates, its curve at 0, its tip missing). A wall hand's line adds the wall's status and its reach in arm's lengths.
+  - Its Draw (and `setPoseModifierDebugDraw`): the arm, the pole, the target with the frame the tip takes there, the tip before and after, the miss; a wall hand's rays, their hits and the wall's plane.
+  - The Graph data tab edits `HAND_IK`'s keys and a Wall folder. A target's rename reaches its `target` and `pole.target`, an AnimState's its `states`.
+- The docs:
+  - the Hub's Animation page: `HAND_IK`, a hand's curves, a hand on a wall and a ledge as a target, in Reaching with IK; the curves in Clip sets; a hand on a socket; Joint limits, Debugging, Editing a graph and Key APIs; what the hands cost;
+  - the nested `CLAUDE.md` files for animation and the animation editor.
+
+**Changed**
+
+- The feet's casts take a direction and a point, so a hand casts along its own rays in the same request. A ray down computes to the same bits as before.
+- A `HAND_IK`'s compile is a module of its own (`HandIkCompile.ts`), as are the Graph data tab's modifier specs and the Animation section's IK lines.
+- The animation graph's runtime chunk, `AnimGraphRuntime.js`, grew from 57.7 to 62.2 kB gzip. The engine's first download is unchanged.
+
+### Toolkit 3.17.0 (Gibbous)
+
+**Added**
+
+- **The rifle** (`models/props/rifle`, `rifle`): a carbine 0.9 m long, 584 triangles, its grip the pistol's so the same socket holds it, its muzzle at (0, 0.076, 0.599).
+- **The rifle clips**, eight, made by script on the UAL rig, the shot's and the reload's moves from KayKit Character Animations (CC0): `Rifle_Idle_Loop`, `Rifle_Shoot`, `Rifle_Reload`, the aim's poses at -80°, 0° and 80°, `Rifle_Draw` and `Rifle_Holster`. Both libraries have them: `ualHumanoid_rifleClips` and the MPFB human's retargeted `mpfbHumanRifleClips`.
+- **`humanoidRifle` and `humanoidRifleMpfb`**: the eight `RIFLE` slots. The notifies are `grip` at the draw and the holster, `shot`, and `magOut` and `magIn` in the reload. The curves are `grip` (the hand on the sling) and `support` (the palm on the handguard).
+- **The rigs' new sockets** on all three humanoids: `weaponL` (the left hand's two-hand grip on the pistol), `carrySideL` and `carrySideR` (the hands on a crate's sides), `palmL` and `palmR` (the palms, on a wall or under the handguard), and `rifleBack` (the rifle slung on the back).
+
+**Changed**
+
+- **`humanoidLocomotion.animGraph.json`:**
+  - its targets: `holster`, `itemHandle`, `supportGrip`, `carryHandleL`, `carryHandleR`, `rifleSling` and `handguard` (`TRANSFORM`);
+  - ten `HAND_IK`s on targets: the right hand at the holster through the pistol's draw and holster, and at the item's handle through the pick-ups and put-downs; the off hand on the pistol's grip while it aims and shoots; both hands on a crate's sides; the right hand at the rifle's sling and the left palm on its handguard;
+  - two wall hands, in `idle` and `move` under 0.8 m/s while unarmed and free, off with the new Fact `leanOnWalls` (default true);
+  - `rifleAim`'s points at ±80°, the rifle poses' pitch.
+
+  The ten are at weight 0 until an app sets their targets. The wall hands lean wherever a character with a body stops by a wall.
+- **The stance sets' `ik` curves:** `grip` round the pistol's draw and holster and the carries' pick-ups and put-downs, in both libraries, and `hold` on the crate's. The carries' curves were timed so a held item never dips into the floor.
+- `pistol.importedAsset.json`: its description gives the support grip, and the muzzle at z 0.181 (the barrel's end).
+
+### App 1.59.0 (Preschooler)
+
+**Changed**
+
+- **The Armed character example:** both guns, the pistol at the hip and the rifle slung on the back. Q picks the other gun, and while armed the hero holsters one and draws the other. F draws and holsters. The laser and the muzzle flash follow the gun in the hand.
+  - The graph's hand targets are set once (`holster`, `rifleSling`, `supportGrip`, `handguard`), so both hands stay on the gun.
+  - `?exampleArmedCharacterGun=rifle` starts with the rifle.
+  - Its Hub page walks through the guns and the hands.
+- **The animation showcase:**
+  - the copies' hand targets: the holster, the items' handles, the crate's sides (a 0.5 m crate on two copies) and the rifle's;
+  - the lantern is held by its handle throughout;
+  - the rifle is the stance round's last turn: draw, shots, a reload and hits;
+  - a wall leg (`?animationShowcaseLegs=wall`, with `?animationShowcaseActions=off`): a strafe past the ledge's face, then a stop facing it, both hands on it.
+  - An item stood on the floor no longer shows one frame at its last place.
+- The animation bench scene: `?animBenchHands=off|set`, a copy of the toolkit graph without its `HAND_IK`s, or the pistol's hand targets set.
+
+### Project
+
+**Added**
+
+- The animation bench's `--hands off,on,set` on its `toolkit` and `characters` paths. Over 100 characters (desktop, minified build), the hands add nothing measurable without bodies. With bodies, the wall hands' casts add about 1 µs a character's animation with physics on a worker, and 3-5 µs on the main thread.
+- The opt-in sweeps (`AEK_HAND_IK_RIGS=1`): `HandIkRigs.test.ts` (the grips at the draws, the holsters and the items' ways), `HandIkHolds.test.ts` (the off hand, the crate's hands and the rifle's palm, before and after) and `HandWallRigs.test.ts` (the palm sockets from the rigs' meshes).
+- `devTools/blender/rifleClips.py`, the rifle in `weaponProps.py`, and the rifle clips' targets in `buildUalHumanoid.py` and `buildMpfbHuman.py`. Their sockets are now written in three's Euler order (`rifleBack` was 165° off).
+- The scene runner's variants `locomotionWall` (`animationShowcase`) and `rifle` (`exampleArmedCharacter`).
+
+**Changed**
+
+- The Hub's search has a Features scope apart from the Hub's (Examples, Versions & Issues, Project), which had grown past its 400 KiB mark.
+- `devTools/gather/animation.ts`: a `HAND_IK`'s arm roles and its tip socket counted for its scene's rigs, a missing tip a warning.
+- `devTools/animation/humanoidLocomotionGraph.test.ts` and `humanoidLocomotionClipSets.test.ts`: the twelve `HAND_IK`s, the targets, the curves and the rifle sets.
+- The readme: `HAND_IK` in Animation, the rifle, its clips and both hands on the stances.
+- The root `CLAUDE.md`: the bench's `--hands`, `HAND_IK` in the animation feature's line, the sockets, the rifle and its clips.
+- `sbp.config.ts`: the initial 462 → 464 KiB, `assets/index.js` 457 → 459 and `app` 56 → 58, for the scenes' data the hands and the rifle add (`app` +1.3 KiB).
+- `devTools/verify/baselines/`: `api.json` (the three definitions on `aekasha/animation`), `bundle.json` (`AnimGraphRuntime.js` +4.5 kB gzip, the app's data +1.3 kB) and `docs.json` (100 % throughout).
+
 ## 2026-12-30 — p403_look-at-and-aim-ik (p403 Phases 1-5)
 
 The procedural animation epic's third plan (p400's child p403): a character that looks at things, and a gun that hits what it aims at. `LOOK_AT` turns the spine, the neck, the head and (on a rig with eyes) the eyes toward a target, each by its share and within its joint limit, eased in and out. `AIM_IK` takes the last degrees the aim's poses and `AIM_YAW` leave, turning the spine until a held item's barrel points exactly at the aim point. Every pose modifier can now ease its weight. The toolkit's locomotion graph has both, off until an app sets their targets. The Armed character example shows them with a laser from the muzzle and an orb its head follows.

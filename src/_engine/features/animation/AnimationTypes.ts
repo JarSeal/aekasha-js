@@ -439,6 +439,9 @@ export type ClipPlayback = {
   /** An animation graph's playback with a `FOOT_LOCK` or `FOOT_IK`: its clip's feet's contacts (its clip set's
    * `contacts`) on the instance's rig, null for none. */
   contacts?: PlaybackContacts | null;
+  /** An animation graph's playback with a `HAND_IK` reading curves: its clip's hand IK curves (its
+   * clip set's `ik`) that the graph reads, null for none. */
+  ik?: PlaybackIkCurves | null;
   /** An animation graph's playback in an additive layer's AnimState taken from its own clip's
    * `START` or `END`: that frame's pose. */
   reference?: Float32Array;
@@ -459,6 +462,19 @@ export type PlaybackContacts = {
    * contact's start (`FootPrediction.ts`' `LAND_FLOATS` a contact: the foot, then its toes, NaN
    * for none), sampled on a `FOOT_IK`'s first prediction from this playback; null before. */
   lands: Float64Array | null;
+};
+
+// p404 Phase 1
+/**
+ * A clip's hand IK curves that a graph reads: each one's index in the graph's `ikCurves` (a
+ * `HAND_IK`'s `curve`), and the seconds it rises from, peaks at and is back at 0 at.
+ * @internal
+ */
+export type PlaybackIkCurves = {
+  readonly curves: Int16Array;
+  readonly froms: Float64Array;
+  readonly peaks: Float64Array;
+  readonly tos: Float64Array;
 };
 
 /**

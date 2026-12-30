@@ -181,11 +181,14 @@ describe('the renames', () => {
       modifiers: [
         { type: 'LIMB_CLAMP', states: ['idle', 'move'] },
         { type: 'LIMB_CLAMP', layer: 'upper', states: ['idle'] },
+        { type: 'HAND_IK', side: 'LEFT', target: 't', states: ['idle'] },
       ],
     } as GraphDoc;
     expect(renameState(clamped, 0, 'idle', 'rest').modifiers).toEqual([
       { type: 'LIMB_CLAMP', states: ['rest', 'move'] },
       { type: 'LIMB_CLAMP', layer: 'upper', states: ['idle'] },
+      // A HAND_IK's too (p404)
+      { type: 'HAND_IK', side: 'LEFT', target: 't', states: ['rest'] },
     ]);
     // The machine view's places follow both, in their order (p387 N13)
     const placed = {
@@ -348,6 +351,8 @@ describe('the edits', () => {
           { type: 'CHAIN_IK', from: 'a', to: 'c', solver: 'CCD', target: 'other' },
           { type: 'LOOK_AT', target: 'hand' },
           { type: 'AIM_IK', target: 'other', barrel: 'hand' },
+          { type: 'HAND_IK', side: 'LEFT', target: 'hand', pole: { target: 'hand' } },
+          { type: 'HAND_IK', side: 'RIGHT', wall: {}, pole: { target: 'hand' } },
         ],
       },
       'hand',
@@ -365,6 +370,16 @@ describe('the edits', () => {
       type: 'AIM_IK',
       target: 'target',
       barrel: 'barrel',
+    });
+    // p404: a HAND_IK's target and pole too; a new one the left hand to `target`
+    expect(renamed.modifiers?.[4]).toMatchObject({ target: 'grip', pole: { target: 'grip' } });
+    expect(createModifier('HAND_IK')).toEqual({ type: 'HAND_IK', side: 'LEFT', target: 'target' });
+    // p404 Phase 4: a hand on a wall gets no target, its pole's renamed
+    expect(renamed.modifiers?.[5]).toEqual({
+      type: 'HAND_IK',
+      side: 'RIGHT',
+      wall: {},
+      pole: { target: 'grip' },
     });
     expect(getFreeName('idle', (n) => ['idle', 'idle2'].includes(n))).toBe('idle3');
     expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);

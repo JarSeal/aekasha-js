@@ -4,14 +4,17 @@
 // only.
 import { ANIM_MODIFIER } from './AnimGraphSeam';
 import type { AnimGraphPath } from './AnimGraphCompile';
+import { compileHandIk, type CompiledHandWall } from './HandIkCompile';
 import type {
   AnimAimIkDef,
   AnimFootIkDef,
   AnimGraphDef,
+  AnimHandIkDef,
   AnimLimbClampDef,
   AnimLookAtDef,
   AnimModifierDef,
   AnimModifierType,
+  AnimTwoBoneIkDef,
   BoneRole,
 } from './AnimGraphTypes';
 
@@ -78,10 +81,22 @@ export const ANIM_MODIFIER_ROLES = {
   LOOK_AT: { required: ['HEAD'], optional: LOOK_AT_OPTIONAL },
   // p403 Phase 2: the spine `AIM_YAW` turns
   AIM_IK: { required: ['SPINE_1'], optional: ['SPINE_2', 'SPINE_3'] },
+  // p404: its side's arm, as `boneNames` (`HAND_IK_ROLES`)
+  HAND_IK: { required: [], optional: [] },
 } as const satisfies Record<
   AnimModifierType,
   { required: readonly BoneRole[]; optional: readonly BoneRole[] }
 >;
+
+// p404 Phase 1
+/**
+ * A `HAND_IK`'s bones by its side: the upper arm, the forearm and the hand, its `boneNames`.
+ * @internal
+ */
+export const HAND_IK_ROLES = {
+  LEFT: ['LEFT_UPPER_ARM', 'LEFT_LOWER_ARM', 'LEFT_HAND'],
+  RIGHT: ['RIGHT_UPPER_ARM', 'RIGHT_LOWER_ARM', 'RIGHT_HAND'],
+} as const satisfies Record<AnimHandIkDef['side'], readonly BoneRole[]>;
 
 /**
  * A pose modifier, compiled.
@@ -126,8 +141,8 @@ export type CompiledAnimModifier = {
   readonly castDown: number;
   readonly floorHalfLife: number;
   /** An IK modifier's bones as the definition names them, each a role (one of `BONE_ROLES`) or a
-   * bone's name: a `TWO_BONE_IK`'s root, mid and end, a `CHAIN_IK`'s from and to; empty for
-   * another type. */
+   * bone's name: a `TWO_BONE_IK`'s root, mid and end, a `CHAIN_IK`'s from and to, a `HAND_IK`'s
+   * side's arm (`HAND_IK_ROLES`); empty for another type. */
   readonly boneNames: readonly string[];
   /** An IK modifier's, a `LOOK_AT`'s or an `AIM_IK`'s target, an index into the graph's `targets`
    * (-1 for another type). */
@@ -135,17 +150,19 @@ export type CompiledAnimModifier = {
   /** An `AIM_IK`'s barrel, an index into the graph's `targets` (a `TRANSFORM` one; -1 for another
    * type). */
   readonly barrelTarget: number;
-  /** A `TWO_BONE_IK`'s pole: `TWO_BONE_POLE`'s kind (`NONE`, `POINT`: a target's position,
-   * `DIRECTION`), the target (an index, -1 without) and the direction in the visual's frame. */
+  /** A `TWO_BONE_IK`'s or a `HAND_IK`'s pole: `TWO_BONE_POLE`'s kind (`NONE`, `POINT`: a
+   * target's position, `DIRECTION`), the target (an index, -1 without) and the direction in the
+   * visual's frame. */
   readonly poleKind: number;
   readonly poleTarget: number;
   readonly poleDirection: readonly [number, number, number];
-  /** A `TWO_BONE_IK`'s end turned to its target's rotation, and its soft reach (0-1). */
+  /** A `TWO_BONE_IK`'s or a `HAND_IK`'s end turned to its target's rotation, and its soft reach
+   * (0-1). */
   readonly matchRotation: boolean;
   readonly softReach: number;
   /** A `CHAIN_IK`'s solver (`IK_SOLVER`), its tip (a point in the end's frame, or a socket's name
-   * the attach resolves: null for a point), its most iterations, its tolerance and its largest
-   * step (radians, 0 any). */
+   * the attach resolves: null for a point; a `HAND_IK`'s socket on the hand, null for none), its
+   * most iterations, its tolerance and its largest step (radians, 0 any). */
   readonly solver: number;
   readonly tip: readonly [number, number, number];
   readonly tipSocket: string | null;
@@ -153,8 +170,9 @@ export type CompiledAnimModifier = {
   readonly tolerance: number;
   readonly maxStep: number;
   /** A `LIMB_CLAMP`'s ends (`LIMB`'s indices as bits, 1 << limb), each end's margin (metres, by
-   * `LIMB`'s index) and the AnimStates of its layer it applies in (1 by the compiled layer's
-   * AnimState index, a Phrase's every part; null: every one); 0, none and null for another type. */
+   * `LIMB`'s index) and the AnimStates of its layer it (a `HAND_IK` too) applies in (1 by the
+   * compiled layer's AnimState index, a Phrase's every part; null: every one); 0, none and null for
+   * another type. */
   readonly limbs: number;
   readonly margins: Float64Array;
   readonly stateMask: Uint8Array | null;
@@ -168,6 +186,11 @@ export type CompiledAnimModifier = {
   readonly behind: number;
   readonly turnRate: number;
   readonly hasEyes: boolean;
+  /** A `HAND_IK`'s clip curves: an index into the graph's `ikCurves` (-1: none, or another type). */
+  readonly curve: number;
+  // p404 Phase 4
+  /** A `HAND_IK`'s wall, its target found by its casts (null: a target's, or another type). */
+  readonly wall: CompiledHandWall | null;
 };
 
 // p402 Phase 3
@@ -346,6 +369,32 @@ const listCompiledStateNames = (states: AnimGraphDef['layers'][number]['states']
   });
 
 // p402 Phase 3
+/** A `LIMB_CLAMP`'s or a `HAND_IK`'s `states` as a mask by its compiled layer's AnimState index
+ * (null: every one), its problems told to `problem` */
+const compileStateMask = (
+  def: AnimGraphDef,
+  states: readonly string[] | undefined,
+  layer: number,
+  path: AnimGraphPath,
+  problem: (path: AnimGraphPath, message: string) => void
+) => {
+  if (states === undefined || layer < 0) return null;
+  // By the compiled layer's AnimState index, which the runtime's active AnimStates hold: a Phrase
+  // is its parts there (p402 Phase 4 found a mask by the definition's index shifted past one),
+  // each covered by the Phrase's name
+  const names = listCompiledStateNames(def.layers[layer].states);
+  const stateMask = new Uint8Array(names.length);
+  if (!states.length) problem([...path, 'states'], 'an empty list applies nowhere');
+  states.forEach((name, i) => {
+    if (!names.includes(name)) {
+      problem([...path, 'states', i], `no AnimState '${name}' in '${def.layers[layer].name}'`);
+    }
+    for (let k = 0; k < names.length; k++) if (names[k] === name) stateMask[k] = 1;
+  });
+  return stateMask;
+};
+
+// p402 Phase 3
 /** A `LIMB_CLAMP`'s ends (`limbs`' bits), margins and states (by its compiled layer's index,
  * null for every one), its problems told to `problem` */
 const compileLimbClamp = (
@@ -377,22 +426,11 @@ const compileLimbClamp = (
     });
   }
   const margins = Float64Array.of(head, hands, hands, feet, feet);
-  let stateMask: Uint8Array | null = null;
-  if (modifier.states !== undefined && layer >= 0) {
-    // By the compiled layer's AnimState index, which the runtime's active AnimStates hold: a
-    // Phrase is its parts there (p402 Phase 4 found a mask by the definition's index shifted past
-    // one), each covered by the Phrase's name
-    const names = listCompiledStateNames(def.layers[layer].states);
-    stateMask = new Uint8Array(names.length);
-    if (!modifier.states.length) problem([...path, 'states'], 'an empty list applies nowhere');
-    modifier.states.forEach((name, i) => {
-      if (!names.includes(name)) {
-        problem([...path, 'states', i], `no AnimState '${name}' in '${def.layers[layer].name}'`);
-      }
-      for (let k = 0; k < names.length; k++) if (names[k] === name) stateMask![k] = 1;
-    });
-  }
-  return { limbs, margins, stateMask };
+  return {
+    limbs,
+    margins,
+    stateMask: compileStateMask(def, modifier.states, layer, path, problem),
+  };
 };
 
 // p403 Phase 1
@@ -468,9 +506,39 @@ const compileAimIk = (
   return { barrel, maxAngle: (degrees * Math.PI) / 180 };
 };
 
+// p401 D2
+/** A `TWO_BONE_IK`'s or a `HAND_IK`'s pole (`IK_POLE`'s kind, its target's index, its direction),
+ * its problems told to `problem` */
+const compilePole = (
+  { pole }: AnimTwoBoneIkDef | AnimHandIkDef,
+  findTarget: (path: AnimGraphPath, name: string) => number,
+  path: AnimGraphPath,
+  problem: (path: AnimGraphPath, message: string) => void
+) => {
+  if (pole && 'target' in pole) {
+    return {
+      poleKind: IK_POLE.POINT as number,
+      poleTarget: findTarget([...path, 'pole', 'target'], pole.target),
+      poleDirection: NO_DIRECTION,
+    };
+  }
+  if (!pole)
+    return { poleKind: IK_POLE.NONE as number, poleTarget: -1, poleDirection: NO_DIRECTION };
+  const [x, y, z] = pole.direction;
+  if (!(Math.sqrt(x * x + y * y + z * z) > 1e-6)) {
+    problem([...path, 'pole', 'direction'], 'a direction has a length');
+  }
+  return {
+    poleKind: IK_POLE.DIRECTION as number,
+    poleTarget: -1,
+    poleDirection: [x, y, z] as readonly [number, number, number],
+  };
+};
+
 /**
  * A graph's pose modifiers compiled, each layer's `STRIDE_WARP` (its index in `modifiers`, by the
- * layer's) and its IK targets (with their indices by name), its problems told to `problem`.
+ * layer's), its IK targets (with their indices by name) and the names of the clip curves its
+ * `HAND_IK`s read (`ikCurves`, a `curve`'s index), its problems told to `problem`.
  * @internal
  * @param numericSlot a value's slot: a numeric Fact's or Var's (a bool's too with `allowBool`), or
  * an expression's own, else -1 and a problem
@@ -482,6 +550,8 @@ export const compileAnimModifiers = (
 ) => {
   const layerIndex = new Map(def.layers.map((layer, l) => [layer.name, l] as const));
   const strideWarps = new Map<number, number>();
+  // p404: the `HAND_IK`s' curves' names, each once, in their first use's order
+  const curveIndex = new Map<string, number>();
   const { targets, targetIndex } = compileTargets(def, problem);
   /** A target's index by its name, -1 and a problem for one the graph doesn't declare */
   const findTarget = (path: AnimGraphPath, name: string) => {
@@ -547,6 +617,8 @@ export const compileAnimModifiers = (
     let maxStep = 0;
     let limbClamp: ReturnType<typeof compileLimbClamp> | null = null;
     let lookAt: ReturnType<typeof compileLookAt> | null = null;
+    let hand: ReturnType<typeof compileHandIk> | null = null;
+    let handStates: Uint8Array | null = null;
     if (modifier.type === 'STRIDE_WARP') {
       [strideMin, strideMax] = modifier.clamp ?? DEFAULT_STRIDE_CLAMP;
       if (!(strideMin > 0 && strideMin <= 1 && strideMax >= 1)) {
@@ -582,32 +654,36 @@ export const compileAnimModifiers = (
         floorHalfLife = modifier.floorHalfLife ?? DEFAULT_FLOOR_HALF_LIFE;
         if (!(floorHalfLife > 0)) problem([...path, 'floorHalfLife'], 'a time is over 0');
       }
-    } else if (modifier.type === 'TWO_BONE_IK') {
-      boneNames = [modifier.root, modifier.mid, modifier.end];
-      checkBones(path, ['root', 'mid', 'end'], boneNames);
-      target = findTarget([...path, 'target'], modifier.target);
-      const { pole } = modifier;
-      if (pole && 'target' in pole) {
-        poleKind = IK_POLE.POINT;
-        poleTarget = findTarget([...path, 'pole', 'target'], pole.target);
-      } else if (pole) {
-        const [x, y, z] = pole.direction;
-        poleKind = IK_POLE.DIRECTION;
-        poleDirection = [x, y, z];
-        if (!(Math.sqrt(x * x + y * y + z * z) > 1e-6)) {
-          problem([...path, 'pole', 'direction'], 'a direction has a length');
-        }
+    } else if (modifier.type === 'TWO_BONE_IK' || modifier.type === 'HAND_IK') {
+      if (modifier.type === 'TWO_BONE_IK') {
+        boneNames = [modifier.root, modifier.mid, modifier.end];
+        checkBones(path, ['root', 'mid', 'end'], boneNames);
+      } else {
+        const roles = HAND_IK_ROLES[modifier.side] as readonly string[] | undefined;
+        if (!roles) problem([...path, 'side'], `unknown side '${modifier.side as string}'`);
+        boneNames = roles ?? [];
       }
-      matchRotation = modifier.matchRotation ?? false;
+      // A hand on a wall has none (p404 Phase 4: `compileHandIk` wants one of the two)
+      if (modifier.target !== undefined) {
+        target = findTarget([...path, 'target'], modifier.target);
+      }
+      ({ poleKind, poleTarget, poleDirection } = compilePole(modifier, findTarget, path, problem));
+      // A hand takes its grip's rotation by default (p404)
+      matchRotation = modifier.matchRotation ?? modifier.type === 'HAND_IK';
       if (matchRotation && target >= 0 && !targets[target].isTransform) {
         problem(
-          [...path, 'matchRotation'],
-          `the target '${modifier.target}' is a POINT: a rotation to match is a TRANSFORM's`
+          [...path, 'matchRotation' in modifier ? 'matchRotation' : 'target'],
+          `the target '${modifier.target!}' is a POINT: a rotation to match is a TRANSFORM's`
         );
       }
       softReach = modifier.softReach ?? 0;
       if (!(softReach >= 0 && softReach < 1)) {
         problem([...path, 'softReach'], 'a soft reach is 0 to under 1');
+      }
+      if (modifier.type === 'HAND_IK') {
+        hand = compileHandIk(modifier, curveIndex, path, problem);
+        handStates = compileStateMask(def, modifier.states, layer, path, problem);
+        tipSocket = hand.tipSocket;
       }
     } else if (modifier.type === 'CHAIN_IK') {
       boneNames = [modifier.from, modifier.to];
@@ -685,19 +761,17 @@ export const compileAnimModifiers = (
       maxStep,
       limbs: limbClamp?.limbs ?? 0,
       margins: limbClamp?.margins ?? NO_MARGINS,
-      stateMask: limbClamp?.stateMask ?? null,
+      stateMask: limbClamp?.stateMask ?? handStates,
       spineShare: lookAt?.spineShare ?? 0,
       neckShare: lookAt?.neckShare ?? 0,
       chestLayer: lookAt?.chestLayer ?? -1,
       behind: lookAt?.behind ?? LOOK_BEHIND.RELEASE,
       turnRate: lookAt?.turnRate ?? 0,
       hasEyes: lookAt?.hasEyes ?? false,
+      curve: hand?.curve ?? -1,
+      wall: hand?.wall ?? null,
     };
   };
-  return {
-    modifiers: (def.modifiers ?? []).map(compileModifier),
-    strideWarps,
-    targets,
-    targetIndex,
-  };
+  const modifiers = (def.modifiers ?? []).map(compileModifier);
+  return { modifiers, strideWarps, targets, targetIndex, ikCurves: [...curveIndex.keys()] };
 };

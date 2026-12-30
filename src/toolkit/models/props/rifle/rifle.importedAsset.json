@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../../.schemas/importedAsset.schema.json",
+  "id": "rifle",
+  "fileName": "./rifle.glb",
+  "debugData": {
+    "name": "Rifle",
+    "description": "A low-poly carbine (our own, CC0), the rifle stance's held prop: 584 triangles, 0.9 m long, 0.25 m tall. Its frame is the pistol's: the origin where the right hand closes on its pistol grip (the pistol's grip, the same place and rake), the barrel along +z, its top +y, so the socket that holds the pistol (weaponR in a *.rig.json) holds it with attachToBone. The muzzle at (0, 0.076, 0.599), the butt's pad at (0, 0.046, -0.302), the handguard's underside where the off hand holds it at (0, 0.05, 0.282); the left palm's hold there (a rig's palmL socket, the toolkit graph's handguard target's offset) at (0.0172, 0.0514, 0.25), turned (-90°, -35°, 90°) XYZ, in this frame. Slung on a rig's rifleBack socket off the hand. One node, one material whose colour is the vertex colours; the rear sight's cyan dot faces the shooter. Built by devTools/blender/weaponProps.py (rifle)."
+  }
+}

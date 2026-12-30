@@ -8,7 +8,7 @@
  *   npx tsx devTools/bench/animationBench.ts [--counts 10,50,100] [--paths static,mixer,eval,eval-direct,engine,graph]
  *     [--workloads full,blend,single] [--runs 3] [--warmup 120] [--frames 300] [--url <server>]
  *     [--headed] [--webgl] [--notifies] [--json <file>]
- *     [--models aekasha,ual,mpfb] [--worker main,worker] [--feet casts,ray] [--ik off,on] [--shadow] [--spread grid|crowd] [--profile]
+ *     [--models aekasha,ual,mpfb] [--worker main,worker] [--feet casts,ray] [--ik off,on] [--hands off,on,set] [--shadow] [--spread grid|crowd] [--profile]
  *     [--lod none,preset,custom [--lod-def <json>]] [--pad-ms <ms>] [--mesh-levels 0,1]
  *     [--build [--reuse-build]]
  *
@@ -52,6 +52,12 @@
  * `AIM_IK` targets unset (as a game that sets none: both at weight 0) and set (`?animBenchIk=true`:
  * every character looking at a point ahead sweeping aside, the aimers' `barrel` on the `weaponR`
  * socket at the pistol's muzzle and their `aim` 5 m along their aim Facts), a case each.
+ *
+ * p404 Phase 7: `--hands off,on,set` runs the `toolkit` and `characters` cases on a copy of the
+ * toolkit graph without its `HAND_IK`s (`off`), on the graph as it is with no hand target set
+ * (`on`, the default: a game that sets none; on bodies the wall hands still cast), or with the
+ * pistol's hand targets set (`set`, `?animBenchHands=set`: `holster` at `holsterR`, `supportGrip`
+ * the Armed character example's two-hand grip on `weaponR`), a case each.
  *
  * p388 Phase 4: `--lod` runs the toolkit graph's cases with no animation LOD, the engine's
  * `ANIMATION_LOD_PRESET` or `--lod-def`'s (`custom`, an `AnimationLodDef` as JSON), a case each, the
@@ -395,6 +401,8 @@ const runCaseAsync = async (
           result.failure = `the graph's feet were on ${r.summary.feet ?? '?'}, not ${feet}`;
         } else if (c.path === 'toolkit' && r.summary.ik !== (c.ik === 'on')) {
           result.failure = `the page's IK was ${r.summary.ik ? 'on' : 'off'}, not ${c.ik ?? 'off'}`;
+        } else if (isToolkit && r.summary.hands !== (c.hands ?? 'on').toUpperCase()) {
+          result.failure = `the page's hands were ${r.summary.hands ?? '?'}, not ${c.hands ?? 'on'}`;
         }
         if (!isToolkit && isPoseCheckOver(r.summary)) {
           result.failure = `the pose check is over its bar: ${formatPoseCheck([result]).join(' ')}`;

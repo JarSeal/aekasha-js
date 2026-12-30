@@ -47,7 +47,7 @@ export const listSetClips = (set: Pick<ClipSetAsset, 'clips'>): (readonly [strin
 
 /**
  * A clip of a set as its parts: its import (none for a bare name without the set's `importId`: the
- * instance's own), its name, and its markers', notifies' and contacts' times.
+ * instance's own), its name, and its markers', notifies', contacts' and hand IK curves' times.
  * @internal
  */
 export const readSetClip = (set: Pick<ClipSetAsset, 'importId'>, def: SetClip) => {
@@ -60,6 +60,12 @@ export const readSetClip = (set: Pick<ClipSetAsset, 'importId'>, def: SetClip) =
     ...(withMetadata?.contacts ?? []).flatMap((c, i) => [
       { what: `contacts.${i}.start`, time: c.start },
       { what: `contacts.${i}.end`, time: c.end },
+    ]),
+    // p404: a hand IK curve's (its order is the schema's)
+    ...(withMetadata?.ik ?? []).flatMap((c, i) => [
+      { what: `ik.${i}.from`, time: c.from },
+      { what: `ik.${i}.peak`, time: c.peak },
+      { what: `ik.${i}.to`, time: c.to },
     ]),
   ];
   return { importId, name, times, path: withMetadata ? '.clip' : '' };
@@ -79,7 +85,7 @@ export const getClipSetImportIds = (set: Pick<ClipSetAsset, 'importId' | 'clips'
 
 /**
  * What's wrong with a clip set's imports and, where the run gave an import's manifest, its clips
- * (a clip the import lacks, a marker, notify or contact past its end).
+ * (a clip the import lacks, a marker, notify, contact or hand IK curve past its end).
  * @internal
  */
 export const getClipSetErrors = (

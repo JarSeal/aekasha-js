@@ -51,6 +51,7 @@ import {
   MARGIN_LABELS,
   MODIFIER_LABELS,
   SHARE_LABELS,
+  WALL_LABELS,
 } from './_dbg__GraphDataModifierItems';
 import {
   BLEND_LABELS,
@@ -109,6 +110,7 @@ const GRAPH = {
     { type: 'LIMB_CLAMP', states: ['walk'], bones: ['HEAD'], margin: 0.05 },
     { type: 'LOOK_AT', target: 'reach', shares: { spine: 0.05 } },
     { type: 'AIM_IK', target: 'reach', barrel: 'grip', maxCorrection: 5 },
+    { type: 'HAND_IK', side: 'RIGHT', target: 'grip', tip: 'weaponR', curve: 'handR' },
   ],
   targets: { grip: { type: 'TRANSFORM' }, reach: { type: 'POINT' } },
   layers: [
@@ -299,6 +301,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     { modifiers: '7' },
     { modifiers: '8' },
     { modifiers: '9' },
+    { modifiers: '10' },
   ];
   for (const selected of selections) {
     tab.selected = { ...selected };
@@ -321,6 +324,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     MODIFIER_LABELS,
     MARGIN_LABELS,
     SHARE_LABELS,
+    WALL_LABELS,
     DIRECTION_LABELS,
     TARGET_LABELS,
   ].flatMap((labelsOf) => Object.values(labelsOf));
@@ -470,6 +474,34 @@ test("a LOOK_AT's shares: each written into the object, a default left out", () 
   expect(look()).not.toHaveProperty('shares');
   change(find(find(build(), 'Selected modifier').content!, 'Behind'), 'HOLD');
   expect(look()).toMatchObject({ behind: 'HOLD' });
+});
+
+// p404 Phase 4
+test("a HAND_IK's Wall folder: a wall in its target's place, its keys written into it", () => {
+  tab.selected = { modifiers: '10' };
+  const wall = () => find(find(build(), 'Selected modifier').content!, 'Wall').content!;
+  const hand = () => doc().modifiers?.[10] as unknown as Record<string, unknown>;
+  const isOn = () => (find(wall(), 'On a wall') as { get: () => unknown }).get();
+  expect(isOn()).toBe(false);
+  const entries = m.recorded.length;
+  change(find(wall(), 'On a wall'), true);
+  expect(m.recorded).toHaveLength(entries + 1);
+  expect(hand()).toMatchObject({ side: 'RIGHT', tip: 'weaponR', wall: {} });
+  expect(hand()).not.toHaveProperty('target');
+  expect(isOn()).toBe(true);
+  // A key into the wall, its default leaving it out (the wall kept)
+  change(findShown(wall(), 'Reach'), 0.8);
+  change(findShown(wall(), 'Fingers'), -20);
+  expect(hand().wall).toEqual({ reach: 0.8, fingers: -20 });
+  change(findShown(wall(), 'Reach'), 0.9);
+  expect(hand().wall).toEqual({ fingers: -20 });
+  // Off: the graph's first target back
+  change(find(wall(), 'On a wall'), false);
+  expect(hand()).toMatchObject({ target: 'grip' });
+  expect(hand()).not.toHaveProperty('wall');
+  undo();
+  expect(hand()).toMatchObject({ wall: { fingers: -20 } });
+  expect(hand()).not.toHaveProperty('target');
 });
 
 test('problems by path, each a link to its field', () => {

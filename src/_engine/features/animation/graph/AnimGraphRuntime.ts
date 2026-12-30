@@ -241,6 +241,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
     cache: playbackCache,
     inPlace,
     contactRig: usesContacts(graph) ? { rig: data.rig, roles } : null,
+    ikCurves: graph.ikCurves.length ? graph.ikCurves : null,
     metadata,
     problems: new Set(),
     warnings: new Set(),
@@ -294,6 +295,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
   const modifiers = createPoseModifiers(graph, rig, roles, opts);
   if (typeof modifiers === 'string') return modifiers;
   warnBuild(build);
+  for (const warning of modifiers.warnings) lwarn(`animation graph: ${warning}.`);
 
   // A character without its controller yet (its create still settling) is bound once it has it
   const waitsForController = !!character && !character.controller;
@@ -1099,6 +1101,7 @@ const setClipSet: AnimGraphRuntime['setClipSet'] = (data, name, set, blend) => {
     cache: instance.playbackCache,
     inPlace: instance.inPlace,
     contactRig: usesContacts(graph) ? { rig: data.rig, roles: instance.roles } : null,
+    ikCurves: graph.ikCurves.length ? graph.ikCurves : null,
     metadata: instance.metadata,
     problems: new Set(),
     warnings: new Set(),

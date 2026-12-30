@@ -33,27 +33,37 @@ gitignored: see that folder's CREDITS.md row), so it can be made again from the 
   script won't make them again over the edits (`--force` does), and the build saves it only when
   the clips it made differ from that digest. `--from-blend` exports the committed
   .blend's clips instead (after a hand edit; the .blend isn't saved).
+- rifleClips: src/toolkit/animations/ualHumanoid/ualHumanoid_rifleClips.glb, the rifle stance's
+  clips (p404 Phase 5, `rifleClips.py`: made on the same control rig from Pistol_Idle_Loop's body,
+  the toolkit's rifle shouldered and both hands on IK to it where ualMannequin.rig.json's weaponR and
+  weaponL hold it, the shot's and the reload's rifle moves sampled from KayKit Character Animations
+  1.1's two-hand clips in src/toolkit/animations/kaykitRanged/source/raw/, gitignored), exported as
+  the library is. With `--renders`, a contact sheet per clip from four sides (the UAL mannequin, the
+  toolkit's rifle on the clip's own path) and `rifleClips.json` (per clip and frame: each hand's miss
+  from its place on the rifle, each arm's reach, the barrel's yaw and pitch, the right eye from the
+  sight line; the notifies' frames; the hands' holds in the rifle's frame). No .blend.
 
 `--renders <dir>` renders each character built (front, side, back, and a frame of
 `Jog_Fwd_Loop`) into <dir>, to look at.
 
-Only gapClips saves a .blend (its own), and the packs' files are only read (`libraries.load`).
+Only gapClips saves a .blend (its own), and the packs' files (and KayKit's) are only read.
 
 Run (a Windows blender.exe from WSL2 takes `wslpath -w` paths; the names pick the outputs):
-blender -b --factory-startup --python-exit-code 1 --python buildUalHumanoid.py -- <repo root> [--renders <dir>] [--from-blend] [--force] [library] [mannequin] [aekasha] [gapClips]
-then `yarn assets --only ualHumanoid --only ualMannequin --only aekashaMannequin --only ualHumanoid_gapClips`.
+blender -b --factory-startup --python-exit-code 1 --python buildUalHumanoid.py -- <repo root> [--renders <dir>] [--from-blend] [--force] [library] [mannequin] [aekasha] [gapClips] [rifleClips]
+then `yarn assets --only ualHumanoid --only ualMannequin --only aekashaMannequin --only ualHumanoid_gapClips --only ualHumanoid_rifleClips`.
 """
 
 import fnmatch
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import re
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.dont_write_bytecode = True
 # Its siblings import each other (aekashaMannequin.py imports modelParts.py)
@@ -69,7 +79,7 @@ if "--renders" in args:
 FLAGS = {flag for flag in ("--from-blend", "--force") if flag in args}
 args = [a for a in args if a not in FLAGS]
 ONLY = set(args[1:])
-TARGETS = ("library", "mannequin", "aekasha", "gapClips")
+TARGETS = ("library", "mannequin", "aekasha", "gapClips", "rifleClips")
 for name in ONLY:
     if name not in TARGETS:
         raise SystemExit(f"Unknown output {name!r}: one of {', '.join(TARGETS)}")
@@ -84,6 +94,11 @@ LIBRARY_JSON = os.path.join(LIBRARY_DIR, "ualHumanoid.importedAsset.json")
 LIBRARY_GLB = os.path.join(LIBRARY_DIR, "ualHumanoid.glb")
 GAP_GLB = os.path.join(LIBRARY_DIR, "ualHumanoid_gapClips.glb")
 GAP_BLEND = os.path.join(LIBRARY_DIR, "ualHumanoid_gapClips.blend")
+RIFLE_CLIPS_GLB = os.path.join(LIBRARY_DIR, "ualHumanoid_rifleClips.glb")
+# KayKit Character Animations 1.1's ranged clips (the user's download, gitignored)
+KAYKIT_RANGED = os.path.join(
+    REPO_ROOT, "src", "toolkit", "animations", "kaykitRanged", "source", "raw", "Animations", "gltf", "Rig_Medium", "Rig_Medium_CombatRanged.glb"
+)
 # The text in the gap clips' .blend holding the digest of the clips the script saved there
 GAP_DIGEST = "aek_gapClips_digest"
 CHARACTERS = os.path.join(REPO_ROOT, "src", "toolkit", "models", "characters")
@@ -93,6 +108,8 @@ AEKASHA_GLB = os.path.join(CHARACTERS, "aekashaMannequin", "aekashaMannequin.glb
 RIG_JSON = os.path.join(CHARACTERS, "ualMannequin", "ualMannequin.rig.json")
 # The pistol the contact sheets show on the draw and the holster
 PISTOL_GLB = os.path.join(REPO_ROOT, "src", "toolkit", "models", "props", "pistol", "pistol.glb")
+# The rifle the rifle clips' sheets show
+RIFLE_GLB = os.path.join(REPO_ROOT, "src", "toolkit", "models", "props", "rifle", "rifle.glb")
 # The clip a render poses the characters in, and its frame
 POSE = ("Jog_Fwd_Loop", 7)
 
@@ -424,6 +441,96 @@ def build_gap_clips():
     progress(f"gapClips: {os.path.getsize(GAP_BLEND) / 1e6:.2f} MB -> {GAP_BLEND}")
 
 
+def build_rifle_clips():
+    if not os.path.exists(KAYKIT_RANGED):
+        raise SystemExit(f"No {KAYKIT_RANGED}: download KayKit Character Animations 1.1 into its source/raw/ (src/toolkit/animations/CREDITS.md)")
+    new_file()
+    armature, mannequin = append_objects(PACKS[0], [ARMATURE, MANNEQUIN])
+    rifle = load_sibling("rifleClips")
+    kaykit = rifle.sample_kaykit(KAYKIT_RANGED, progress)
+    sources = append_actions(list(rifle.SOURCES))
+    clips, report, made = rifle.build(armature, mannequin, {a.name: a for a in sources}, progress, read_rig_json(), kaykit)
+    # The slung rifle's offset from spine_03: the rig JSONs' rifleBack (both UAL rigs' alike)
+    progress(f"rifleClips: rifleBack {json.dumps(to_rig_socket(made['rifleBack']))}")
+    # The left palm's hold in the rifle's frame: the graph's handguard target's offset
+    progress(f"rifleClips: handguard {json.dumps(to_rig_socket(made['handguard']))}")
+    kept = set(clips)
+    for action in [a for a in bpy.data.actions if a not in kept]:
+        bpy.data.actions.remove(action)
+    animation = armature.animation_data
+    for track in list(animation.nla_tracks):
+        animation.nla_tracks.remove(track)
+    animation.action = clips[0]
+    animation.action_slot = clips[0].slots[0]
+    select_only([armature])
+    export_glb(RIFLE_CLIPS_GLB, animations=True)
+    progress(f"rifleClips: {len(clips)} clips, {os.path.getsize(RIFLE_CLIPS_GLB) / 1e6:.2f} MB -> {RIFLE_CLIPS_GLB}")
+    if RENDERS:
+        # The left palm's hold on the handguard in the rifle's frame: the offset an app gives a target
+        report["holds"] = {"handguard": to_rig_socket(made["handguard"]), "rifleBack": to_rig_socket(made["rifleBack"])}
+        with open(os.path.join(RENDERS, "rifleClips.json"), "w", encoding="utf-8") as file:
+            json.dump(report, file, indent=1)
+        render_rifle_sheets(armature, clips, made["rifles"])
+
+
+def to_rig_socket(matrix):
+    """A matrix as a rig JSON socket's position and rotation (three's Euler XYZ, degrees: Rx Ry Rz,
+    which is Blender's order "ZYX"; Blender's "XYZ" is Rz Ry Rx)"""
+    position, rotation, _ = matrix.decompose()
+    euler = rotation.to_matrix().to_euler("ZYX")
+    return {
+        "position": {axis: round(position[i], 4) for i, axis in enumerate("xyz")},
+        "rotation": {axis: round(math.degrees(euler[i]), 1) for i, axis in enumerate("xyz")},
+    }
+
+
+# The rifle clips' sheets: from the character's right, its front, its front left and above
+RIFLE_SHEET_VIEWS = (("right", (-1, 0, 0.12)), ("front", (0, -1, 0.12)), ("quarter", (0.8, -1, 0.35)), ("top", (0, -0.05, 1)))
+
+
+def render_rifle_sheets(armature, clips, rifles):
+    """Each rifle clip from RIFLE_SHEET_VIEWS at every SHEET_STEP frames, the toolkit's rifle on the
+    clip's own path (`rifles`: its frame per clip frame), into RENDERS/rifle_<clip>_<view>.png"""
+    gltf_from_blender = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
+    objects = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=RIFLE_GLB, import_scene_as_collection=False)
+    (prop,) = [o for o in bpy.data.objects if o not in objects and o.type == "MESH"]
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.color_type = "OBJECT"
+    scene.display.shading.show_cavity = True
+    scene.render.resolution_x, scene.render.resolution_y = 420, 420
+    prop.color = (0.95, 0.45, 0.1, 1)
+    for obj in bpy.data.objects:
+        if obj.type == "MESH" and obj.parent == armature:
+            obj.color = (0.75, 0.77, 0.8, 1)
+    bpy.ops.mesh.primitive_plane_add(size=12)
+    floor = bpy.context.object
+    camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+    camera.data.type = "ORTHO"
+    camera.data.ortho_scale = 1.5
+    scene.collection.objects.link(camera)
+    scene.camera = camera
+    data = armature.animation_data
+    for clip in clips:
+        data.action, data.action_slot = clip, clip.slots[0]
+        start, end = (round(f) for f in clip.frame_range)
+        frames = list(range(start, end, SHEET_STEP)) + [end]
+        for view, direction in RIFLE_SHEET_VIEWS:
+
+            def aim(frame, direction=direction, clip=clip):
+                prop.matrix_world = armature.matrix_world @ rifles[clip.name][frame - start] @ gltf_from_blender
+                middle = Vector((0, -0.15, 1.25))
+                camera.location = middle + Vector(direction).normalized() * 8
+                camera.rotation_euler = (middle - camera.location).to_track_quat("-Z", "Y").to_euler()
+
+            render_sheet(scene, f"rifle_{clip.name}_{view}", frames, aim)
+        progress(f"{clip.name}: sheets of frames {frames}")
+    for obj in (camera, floor, prop):
+        bpy.data.objects.remove(obj)
+
+
 # A contact sheet's frames: every SHEET_STEP frames of a clip and its last, SHEET_COLUMNS a row;
 # from the character's right and from its front left
 SHEET_STEP = 4
@@ -526,3 +633,5 @@ if not ONLY or "aekasha" in ONLY:
     build_aekasha()
 if not ONLY or "gapClips" in ONLY:
     build_gap_clips()
+if not ONLY or "rifleClips" in ONLY:
+    build_rifle_clips()

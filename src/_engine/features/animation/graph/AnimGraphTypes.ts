@@ -506,10 +506,28 @@ export type ClipContact = {
   end: number;
 };
 
+// p404 Phase 1
+/**
+ * A hand IK's weight over a clip's time, which a `HAND_IK` naming its `name` in `curve` takes: 0
+ * before `from`, easing up to 1 at `peak` and back down to 0 at `to` (a hand reaching for a grip
+ * at `peak`, then letting the clip have it back). A clip's curves of one name add, up to 1, so two
+ * sharing an edge hold 1 between their peaks.
+ */
+export type ClipIkCurve = {
+  /** Its name, a `HAND_IK`'s `curve`. */
+  name: string;
+  /** Seconds from the clip's start it starts rising at. */
+  from: number;
+  /** Seconds from the clip's start it's 1 at, `from` or after it. */
+  peak: number;
+  /** Seconds from the clip's start it's back at 0 at, `peak` or after it. */
+  to: number;
+};
+
 /**
  * A clip in a Clip set: a clip (as `playClip` takes it), or the clip with its sync markers,
- * notifies, speed and feet's contacts. They're the clip's, whichever set names them: a second set
- * giving the same clip others is warned and the first kept.
+ * notifies, speed, feet's contacts and hand IK curves. They're the clip's, whichever set names
+ * them: a second set giving the same clip others is warned and the first kept.
  */
 export type ClipDef =
   | AnimationClipRef
@@ -527,6 +545,9 @@ export type ClipDef =
       /** Its feet's contacts with the ground, which a `FOOT_LOCK` holds the feet over (a clip
        * without them locks nothing). */
       contacts?: readonly ClipContact[];
+      /** Its hand IK curves, which a `HAND_IK` naming one takes its weight from (a clip without
+       * one of that name counts 0). */
+      ik?: readonly ClipIkCurve[];
     };
 
 /** One of a slot's variants: a clip and its chance against the others. */
@@ -972,11 +993,106 @@ export type AnimAimIkDef = {
   maxCorrection?: number;
 };
 
+// p404 Phase 4
+/**
+ * A `HAND_IK`'s wall: its target found by casts, not set by the game. Three rays from the
+ * shoulder (the `UPPER_ARM`'s origin), level in the world: the visual's forward, 45° out to the
+ * hand's side and out to its side. The nearest hit facing back toward the shoulder is the wall,
+ * its plane eased; the hand goes onto it at the shoulder's foot on the plane, moved `along` it
+ * toward the visual's forward and the hand's side and `drop` down, the palm (with `tip`, its +z)
+ * into the wall and the fingers (its +y) up, turned `fingers` toward `along`'s way. While that
+ * place is within `minReach`-`reach` of the arm's length from the shoulder the hand is on the
+ * wall: its contact is in the share `weightBlendTime` eases, so it goes on and off the wall
+ * eased. The casts are presentation: a frame late on `WORKER_THREAD`, and only on a character
+ * that's a physics object.
+ */
+export type AnimHandWallDef = {
+  /** The farthest the hand's place may be from the shoulder, a share of the arm's length, over 0
+   * up to 1 (default 0.9; its rays reach it). */
+  reach?: number;
+  /** The nearest, a share of the arm's length under `reach`: nearer, the body is against the wall
+   * and the hand stays off (default 0.35). */
+  minReach?: number;
+  /** How far under the shoulder's height the hand goes, metres (default 0.1). */
+  drop?: number;
+  /** How far along the wall from the shoulder's foot on it, toward the visual's forward and the
+   * hand's side, metres (default 0.1). */
+  along?: number;
+  /** The fingers' turn from the wall's up toward `along`'s way, degrees, -90 to 90 (default 30). */
+  fingers?: number;
+  /** The most the wall's normal may be from the ray back to the shoulder, degrees, over 0 up to
+   * 90 (default 60): a wall grazed isn't leaned on. */
+  maxAngle?: number;
+  /** The wall's plane's ease, its half-life in seconds (default 0.08; 0: at once). */
+  halfLife?: number;
+  /** How far behind the shoulder the rays start, metres (default 0.1): a wall the shoulder is
+   * through is still found. */
+  castBack?: number;
+};
+
+// p404 Phase 1
+/**
+ * A `HAND_IK` pose modifier: an arm's hand put on a grip, the two-bone solve of `TWO_BONE_IK` on
+ * the side's upper arm, forearm and hand (a twist bone between keeps its own): the off hand on a
+ * weapon's handguard, a hand on a carried item's handle, a hand meeting the item it picks up. The
+ * target is a `TRANSFORM` the game sets, usually to the item (`{ entity, offset }`: an item on a
+ * bone socket is read where the socket holds it this frame), and the hand takes its rotation. With
+ * `tip`, a rig socket on the hand, the hand is placed so that socket lands on the target, so the
+ * target can be the item itself: the hand's `weaponR` onto the pistol. Its weight is the
+ * modifier's × its layer's applied weight × its share: of the layer's blend its `states` have, and
+ * with `curve` of its playing clips' `ik` curves of that name at their times, so a clip says when
+ * the hand reaches. Or, with `wall` in the target's place, the hand flat on a wall its casts
+ * find: a lean on a wall, a stop at one. Bones by role: the side's `UPPER_ARM`,
+ * `LOWER_ARM` and `HAND`.
+ */
+export type AnimHandIkDef = {
+  type: 'HAND_IK';
+  /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
+   * expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once); the value is its weight × its `states`'
+   * and `curve`'s share, so a switch in or out of its AnimStates eases too (an `INERTIALIZE` one
+   * puts the share at 1 or 0 at once), and a curve changing no faster than 1 / this a second is
+   * followed exactly. */
+  weightBlendTime?: number;
+  /** The layer whose applied weight it's scaled by and whose AnimStates and clips `states` and
+   * `curve` read (default the base, always 1). */
+  layer?: string;
+  /** The arm: the side's `UPPER_ARM`, `LOWER_ARM` and `HAND`. */
+  side: 'LEFT' | 'RIGHT';
+  /** Where the hand (or its `tip`) goes: one of the graph's `targets`, a `TRANSFORM` one unless
+   * `matchRotation` is false. Exactly one of it and `wall`. */
+  target?: string;
+  /** A wall its casts find, in the target's place: the hand (its `tip`, a palm socket) flat on
+   * it. Exactly one of it and `target`. */
+  wall?: AnimHandWallDef;
+  /** A socket of the rig (its `*.rig.json`'s `sockets`) on the hand, its position and rotation:
+   * the hand placed so it lands on the target (default the hand bone's origin and frame). On a rig
+   * without that socket this modifier stays off (warned), the rest of the graph running. */
+  tip?: string;
+  /** The side the elbow points to (default: the side the pose bends it to). */
+  pole?: AnimTwoBonePoleDef;
+  /** Whether the hand takes the target's rotation (default true; false: it keeps its own in the
+   * visual's frame, and the target may be a `POINT`). */
+  matchRotation?: boolean;
+  /** The share of the arm's length over which the reach eases toward full extension, 0 to under
+   * 1 (default 0: exact). */
+  softReach?: number;
+  /** The AnimStates of its layer it applies in: its weight × their share of the layer's blend, so
+   * it fades in and out with them (default every AnimState; with `weightBlendTime`, eased). */
+  states?: readonly string[];
+  /** A name of its layer's clips' `ik` curves (their clip sets'): its weight × their value at the
+   * clips' times, by the clips' weights, so it follows the clip (a clip without one counts 0;
+   * default none: the curves aren't read). */
+  curve?: string;
+};
+
 /**
  * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
- * bones are written. The first five, `LIMB_CLAMP`, `LOOK_AT` and `AIM_IK` name their bones by role
- * (the rig's `*.rig.json`): a rig without one the modifier needs refuses the graph. The IK
- * modifiers name theirs by role or bone name.
+ * bones are written. The first five, `LIMB_CLAMP`, `LOOK_AT`, `AIM_IK` and `HAND_IK` name their
+ * bones by role (the rig's `*.rig.json`): a rig without one the modifier needs refuses the graph.
+ * `TWO_BONE_IK` and `CHAIN_IK` name theirs by role or bone name.
  */
 export type AnimModifierDef =
   | AnimStrideWarpDef
@@ -988,7 +1104,8 @@ export type AnimModifierDef =
   | AnimChainIkDef
   | AnimLimbClampDef
   | AnimLookAtDef
-  | AnimAimIkDef;
+  | AnimAimIkDef
+  | AnimHandIkDef;
 
 /** A pose modifier's type (see {@link AnimModifierDef}). */
 export type AnimModifierType = AnimModifierDef['type'];

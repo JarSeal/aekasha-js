@@ -12,7 +12,7 @@
  */
 import type { ClipNotify } from '../../AnimationNotifies';
 import { ClipSetAssetSchema } from '../../AnimationSchema';
-import type { ClipContact, ClipMarker } from '../../graph/AnimGraphTypes';
+import type { ClipContact, ClipIkCurve, ClipMarker } from '../../graph/AnimGraphTypes';
 import { createSyncMap } from '../../graph/SyncMarkers';
 import {
   type ClipDraft,
@@ -84,7 +84,7 @@ const toFileValue = (draft: ClipDraft, kind: MetadataKind) => {
 };
 
 /** The schema's order of a clip with metadata's keys */
-const DEF_KEYS = ['clip', 'markers', 'notifies', 'speed', 'contacts'] as const;
+const DEF_KEYS = ['clip', 'markers', 'notifies', 'speed', 'contacts', 'ik'] as const;
 
 /** A slot's or variant's clip with the draft's kinds over its own; its reference alone when it's
  * left with no metadata */
@@ -157,6 +157,12 @@ const listDefTimes = (def: Json) => [
   ...((def.contacts as ClipContact[] | undefined) ?? []).flatMap((c, i) => [
     [`contacts.${i}.start`, c.start],
     [`contacts.${i}.end`, c.end],
+  ]),
+  // p404: the hand IK curves' (no kind of the drafts: kept as the file has them)
+  ...((def.ik as ClipIkCurve[] | undefined) ?? []).flatMap((c, i) => [
+    [`ik.${i}.from`, c.from],
+    [`ik.${i}.peak`, c.peak],
+    [`ik.${i}.to`, c.to],
   ]),
 ];
 

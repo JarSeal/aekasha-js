@@ -20,7 +20,9 @@ pack), and the humanoid library's clips retargeted onto it, so both can be made 
   `retarget_map()`) and baked per frame; the human's skeleton and the clips, no mesh. The face and
   toe bones stay at rest. And mpfbHumanGapClips.glb beside it, the library's gap clips
   (ualHumanoid_gapClips.glb, our own, p381 Phase 5) the same way: a GLB apart, as the library's
-  are.
+  are; and mpfbHumanRifleClips.glb, the rifle stance's clips (ualHumanoid_rifleClips.glb, our own,
+  p404 Phase 5), the rig JSON's `rifleBack` for the human printed from its retargeted draw (where
+  the hand's `weaponR` holds the rifle at the draw's and the holster's grips, on `SPINE_3`).
 
 The human is made through MPFB's own services (`HumanService.deserialize_from_dict`, what loading
 one of its presets runs), then baked for export: the macro shape keys applied, the helper and
@@ -36,13 +38,14 @@ Nothing is saved as a .blend.
 
 Run (a Windows blender.exe from WSL2 takes `wslpath -w` paths; MPFB is enabled by the script, so
 --factory-startup is fine):
-blender -b --factory-startup --python-exit-code 1 --python buildMpfbHuman.py -- <repo root> [--renders <dir>] [human] [clips]
-then `yarn assets --only mpfbHuman --only mpfbHumanClips --only mpfbHumanGapClips`.
+blender -b --factory-startup --python-exit-code 1 --python buildMpfbHuman.py -- <repo root> [--renders <dir>] [human] [clips] [rifleClips]
+then `yarn assets --only mpfbHuman --only mpfbHumanClips --only mpfbHumanGapClips --only mpfbHumanRifleClips`.
 """
 
 import addon_utils
 import importlib.util
 import json
+import math
 import os
 import re
 import sys
@@ -60,7 +63,7 @@ if "--renders" in args:
     RENDERS = args[at + 1]
     del args[at : at + 2]
 ONLY = set(args[1:])
-TARGETS = ("human", "clips")
+TARGETS = ("human", "clips", "rifleClips")
 for name in ONLY:
     if name not in TARGETS:
         raise SystemExit(f"Unknown output {name!r}: one of {', '.join(TARGETS)}")
@@ -69,9 +72,15 @@ CHARACTERS = os.path.join(REPO_ROOT, "src", "toolkit", "models", "characters")
 HUMAN_GLB = os.path.join(CHARACTERS, "mpfbHuman", "mpfbHuman.glb")
 CLIPS_GLB = os.path.join(CHARACTERS, "mpfbHuman", "mpfbHumanClips.glb")
 GAP_CLIPS_GLB = os.path.join(CHARACTERS, "mpfbHuman", "mpfbHumanGapClips.glb")
+RIFLE_CLIPS_GLB = os.path.join(CHARACTERS, "mpfbHuman", "mpfbHumanRifleClips.glb")
+RIG_JSON = os.path.join(CHARACTERS, "mpfbHuman", "mpfbHuman.rig.json")
 LIBRARY_DIR = os.path.join(REPO_ROOT, "src", "toolkit", "animations", "ualHumanoid")
 LIBRARY_GLB = os.path.join(LIBRARY_DIR, "ualHumanoid.glb")
 GAP_GLB = os.path.join(LIBRARY_DIR, "ualHumanoid_gapClips.glb")
+RIFLE_GLB = os.path.join(LIBRARY_DIR, "ualHumanoid_rifleClips.glb")
+# The rifle clips' grips (rifleClips.py's RIFLE_DRAW and RIFLE_HOLSTER): the frames the right hand
+# holds the slung rifle at
+RIFLE_GRIPS = {"Rifle_Draw": 12, "Rifle_Holster": 29}
 # The renders' reference: Quaternius' mannequin playing the library's clips as they are
 UAL_MANNEQUIN_GLB = os.path.join(CHARACTERS, "ualMannequin", "ualMannequin.glb")
 
@@ -750,6 +759,14 @@ GAP_RENDER_POSES = (
     ("PickUp_Carry", 40),
     ("PickUp_Lantern", 25),
 )
+RIFLE_RENDER_POSES = (
+    ("Rifle_Idle_Loop", 0),
+    ("Rifle_Shoot", 4),
+    ("Rifle_Reload", 16),
+    ("Rifle_Aim_Up", 0),
+    ("Rifle_Draw", 12),
+    ("Rifle_Draw", 28),
+)
 RENDER_POSES = (
     ("Idle_Loop", 0),
     ("Walk_Fwd_Loop", 10),
@@ -796,16 +813,60 @@ class FeetCheck:
         return self.report[self.clip]
 
 
-def build_clips(armature, mesh):
-    """Both clip sets, each retargeted from its source GLB into its own clip GLB"""
-    for source_glb, output, report, poses in (
-        (LIBRARY_GLB, CLIPS_GLB, "report.json", RENDER_POSES),
-        (GAP_GLB, GAP_CLIPS_GLB, "gapReport.json", GAP_RENDER_POSES),
-    ):
-        build_clip_set(armature, mesh, source_glb, output, report, poses)
+def build_clips(armature, mesh, rifle_only=False):
+    """The clip sets, each retargeted from its source GLB into its own clip GLB (`rifle_only`: the
+    rifle's alone, the others' GLBs left as they are)"""
+    sets = [
+        (LIBRARY_GLB, CLIPS_GLB, "report.json", RENDER_POSES, None),
+        (GAP_GLB, GAP_CLIPS_GLB, "gapReport.json", GAP_RENDER_POSES, None),
+        (RIFLE_GLB, RIFLE_CLIPS_GLB, "rifleReport.json", RIFLE_RENDER_POSES, measure_rifle_back),
+    ]
+    for source_glb, output, report, poses, measure in sets[2:] if rifle_only else sets:
+        build_clip_set(armature, mesh, source_glb, output, report, poses, measure)
 
 
-def build_clip_set(armature, mesh, source_glb, output, report_name, poses):
+def rig_socket(socket):
+    """A rig JSON socket's offset in its bone's space, as the engine composes it (gapClips.py's
+    `socket_matrix`: the position, then three's Euler XYZ in degrees)"""
+    p, r = socket.get("position", {}), socket.get("rotation", {})
+    rotation = Matrix.Identity(4)
+    for axis in ("X", "Y", "Z"):
+        rotation = rotation @ Matrix.Rotation(math.radians(r.get(axis.lower(), 0.0)), 4, axis)
+    return Matrix.Translation(Vector([p.get(a, 0.0) for a in "xyz"])) @ rotation
+
+
+def measure_rifle_back(armature, baked):
+    """The human's `rifleBack` from its retargeted draw and holster: where its right hand's `weaponR`
+    holds the rifle at each grip (RIFLE_GRIPS), on its `SPINE_3` bone, printed as rig JSON"""
+    with open(RIG_JSON, encoding="utf-8") as file:
+        rig = json.load(file)
+    hand, spine = rig["roles"]["RIGHT_HAND"], rig["roles"]["SPINE_3"]
+    weapon = rig_socket(rig["sockets"]["weaponR"])
+    data = armature.animation_data or armature.animation_data_create()
+    scene = bpy.context.scene
+    for name, grip in RIFLE_GRIPS.items():
+        action = baked[name]
+        data.action = action
+        if action.slots:
+            data.action_slot = action.slots[0]
+        frame = round(action.frame_range[0]) + grip
+        scene.frame_set(frame)
+        scene.frame_set(frame)
+        bones = armature.pose.bones
+        offset = bones[spine].matrix.inverted() @ bones[hand].matrix @ weapon
+        position, rotation, _ = offset.decompose()
+        # Three's Euler XYZ (Rx Ry Rz) is Blender's order "ZYX"
+        euler = rotation.to_matrix().to_euler("ZYX")
+        socket = {
+            "role": "SPINE_3",
+            "position": {a: round(position[i], 4) for i, a in enumerate("xyz")},
+            "rotation": {a: round(math.degrees(euler[i]), 1) for i, a in enumerate("xyz")},
+        }
+        progress(f"rifleBack from {name} at frame {grip}: {json.dumps(socket)}")
+    data.action = None
+
+
+def build_clip_set(armature, mesh, source_glb, output, report_name, poses, measure=None):
     for modifier in mesh.modifiers:  # the bake reads poses only
         modifier.show_viewport = False
     source, source_meshes, actions = import_glb(source_glb)
@@ -823,6 +884,8 @@ def build_clip_set(armature, mesh, source_glb, output, report_name, poses):
         baked.append(rig.bake(action, f"{action.name}.mpfb", range(start, end + 1), check.on_frame))
         result = check.finish()
         progress(f"{action.name}: {end - start + 1} frames, ankle {result['ankleHeightMm']} mm, slide {result['plantedSlideMs']} m/s")
+    if measure:
+        measure(armature, {a.name[:-5]: a for a in baked})
     for modifier in mesh.modifiers:
         modifier.show_viewport = True
     if RENDERS:
@@ -892,3 +955,5 @@ if not ONLY or "human" in ONLY:
     build_human(human_armature, human_mesh)
 if not ONLY or "clips" in ONLY:
     build_clips(human_armature, human_mesh)
+elif "rifleClips" in ONLY:
+    build_clips(human_armature, human_mesh, rifle_only=True)

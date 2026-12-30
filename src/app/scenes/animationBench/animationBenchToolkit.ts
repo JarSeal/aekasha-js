@@ -1,7 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { ComponentType, createSeededRandom, spawnImportedAsset } from 'aekasha';
 import type { ECSWorld } from 'aekasha';
-import { setAnimationClipSet, setAnimationGraphAsync, setAnimationTarget } from 'aekasha/animation';
+import {
+  type AnimGraphDef,
+  getSceneAnimGraph,
+  setAnimationClipSet,
+  setAnimationGraphAsync,
+  setAnimationTarget,
+} from 'aekasha/animation';
 import {
   startEngineBrackets,
   type EngineCharacter,
@@ -27,6 +33,10 @@ import {
 // `?animBenchIk=true` (p403 Phase 3) runs the graph's `AIM_IK` and `LOOK_AT` too: the aimers'
 // `barrel` the pistol's muzzle at `weaponR` (no pistol is drawn: the socket stands in for it),
 // their `aim` and everyone's `lookAt` written by the script each frame.
+// `?animBenchHands=off|set` (p404 Phase 7, TOOLKIT and CHARACTERS): `off` a copy of the graph
+// without its `HAND_IK`s, `set` the pistol's hand targets (`holster` at `holsterR`, `supportGrip`
+// the Armed character example's two-hand grip on `weaponR`: no pistol is drawn, the socket stands
+// in for it); left out, the graph as it is with no hand target set.
 
 /** A test character: its import, its locomotion clip set and its pistol stance's set */
 export type ToolkitModel = 'AEKASHA' | 'UAL' | 'MPFB';
@@ -125,14 +135,59 @@ export const castSun = (world: ECSWorld, sunId: number | undefined, reach: numbe
   camera.updateProjectionMatrix();
 };
 
+/** The toolkit graph's hands a case runs (`animationBench.ts`' `hands`) */
+export type ToolkitHands = 'OFF' | 'ON' | 'SET';
+
 /** TOOLKIT's settings (`animationBench.ts`' URL parameters; `ik` TOOLKIT's alone) */
-export type ToolkitSettings = { model: ToolkitModel; shadow: boolean; ik?: boolean };
+export type ToolkitSettings = {
+  model: ToolkitModel;
+  shadow: boolean;
+  ik?: boolean;
+  hands?: ToolkitHands;
+};
+
+/**
+ * The graph the characters get: the toolkit graph's id, or a copy of it: with `feet` `RAY` its
+ * `FOOT_IK` and `LIMB_CLAMP` on the floor ray's plane (p402 Phase 5: the casts' cost against it),
+ * with `hands` `OFF` without its `HAND_IK`s (p404 Phase 7). A new object a load: one compile for
+ * every character.
+ */
+export const getToolkitGraph = (opts: {
+  feet?: 'CASTS' | 'RAY';
+  hands?: ToolkitHands;
+}): string | AnimGraphDef => {
+  const isRay = opts.feet === 'RAY';
+  const isHandless = opts.hands === 'OFF';
+  if (!isRay && !isHandless) return TOOLKIT_GRAPH_ID;
+  const graph = getSceneAnimGraph(TOOLKIT_GRAPH_ID);
+  if (!graph) throw new Error(`Animation bench: the scene has no graph "${TOOLKIT_GRAPH_ID}".`);
+  return {
+    ...graph,
+    modifiers: graph.modifiers
+      ?.filter((m) => !isHandless || m.type !== 'HAND_IK')
+      .map((m) =>
+        isRay && (m.type === 'FOOT_IK' || m.type === 'LIMB_CLAMP')
+          ? { ...m, floor: 'RAY' as const }
+          : m
+      ),
+  };
+};
+
+/** The pistol's two-hand grip in `weaponR`'s space (the Armed character example's
+ * `GUNS.pistol.hold`: metres and degrees), the left hand's `supportGrip` with `hands` `SET` */
+const PISTOL_SUPPORT_GRIP = {
+  socket: 'weaponR',
+  offset: {
+    position: { x: 0.0174, y: -0.0519, z: -0.0444 },
+    rotation: { x: -3.4, y: -32.1, z: -50.2 },
+  },
+} as const;
 
 /** The pistol's muzzle in `weaponR`'s space (the Armed character example's), the aimers' `barrel`
  * with `ik` */
 const PISTOL_BARREL = {
   socket: 'weaponR',
-  offset: { position: { x: 0, y: 0.064, z: 0.22 } },
+  offset: { position: { x: 0, y: 0.064, z: 0.181 } },
 } as const;
 
 /**
@@ -153,6 +208,7 @@ export const spawnToolkitCharactersAsync = async (
   }
 ): Promise<{ characters: EngineCharacter[]; reach: number } | null> => {
   const model = TOOLKIT_MODELS[settings.model];
+  const graph = getToolkitGraph({ hands: settings.hands });
   const spawned = await Promise.all(
     positions.map((position, index) =>
       spawnImportedAsset(model.importId, {
@@ -171,7 +227,7 @@ export const spawnToolkitCharactersAsync = async (
   });
   const attached = await Promise.all(
     characters.map(({ entityId }) =>
-      setAnimationGraphAsync(entityId, TOOLKIT_GRAPH_ID, {
+      setAnimationGraphAsync(entityId, graph, {
         clipSets: { locomotion: model.locomotion },
         world,
       })
@@ -209,6 +265,10 @@ export const finishToolkitCharacters = (
     const group = groupOf(index);
     if (settings.ik && (group === 'AIM' || group === 'AIM_WALK')) {
       setAnimationTarget(entityId, 'barrel', PISTOL_BARREL, world);
+    }
+    if (settings.hands === 'SET') {
+      setAnimationTarget(entityId, 'holster', { socket: 'holsterR' }, world);
+      setAnimationTarget(entityId, 'supportGrip', PISTOL_SUPPORT_GRIP, world);
     }
     reach = Math.max(reach, Math.abs(position.x), Math.abs(position.z));
     const root = world.getComponent(entityId, ComponentType.OBJECT3D)?.value;

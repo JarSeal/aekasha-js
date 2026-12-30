@@ -159,11 +159,15 @@ const profiles: SbpProfile[] = [
     // 456 → 460 and 451 → 455 KiB (at least 1 KiB over each). p401: the `exampleIkReach` scene's
     // data (the robot arm's import, its graph's three `CHAIN_IK`s, clip set and input map; `app`
     // +1.1 KiB, below) took the initial to 460.0 and `assets/index.js` to 455.4 KiB: 460 → 462 and
-    // 455 → 457 KiB (at least 1 KiB over each)
+    // 455 → 457 KiB (at least 1 KiB over each). p404: the toolkit graph's twelve `HAND_IK`s and
+    // their targets, the sets' `ik` curves, the two rifle stance sets, the rigs' new sockets and the
+    // showcase's and `exampleArmedCharacter`'s rifle in the scenes' data (`app` +1.3 KiB, below)
+    // took the initial to 462.3 and `assets/index.js` to 457.6 KiB: 462 → 464 and 457 → 459 KiB
+    // (at least 1 KiB over each)
     budgets: {
-      initial: 462 * KIB,
+      initial: 464 * KIB,
       chunks: {
-        'assets/index.js': 457 * KIB,
+        'assets/index.js': 459 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -321,8 +325,11 @@ const profiles: SbpProfile[] = [
         // the toolkit graph's six upper layers and full-body actions, both sets' 40 new slots, the
         // six stance sets, the rigs' sockets, the showcase's items and the `exampleArmedCharacter`
         // scene. p401: 54 → 56 KiB (54.6 KiB): the `exampleIkReach` scene's data (the robot arm's
-        // import, its graph with three `CHAIN_IK`s and a `claw` layer, its clip set and input map)
-        app: 56 * KIB,
+        // import, its graph with three `CHAIN_IK`s and a `claw` layer, its clip set and input map).
+        // p404: 56 → 58 KiB (56.5 KiB): the toolkit graph's twelve `HAND_IK`s and its targets, the
+        // stance sets' `ik` curves, `humanoidRifle` and `humanoidRifleMpfb`, the rigs' grip, palm
+        // and sling sockets, and the showcase's and `exampleArmedCharacter`'s rifle
+        app: 58 * KIB,
         toolkit: 7 * KIB,
       },
       modules: {

@@ -25,7 +25,7 @@ const SHOT_WAIT = 0.3;
 export const LOCOMOTION_ACTIONS: Readonly<
   Record<LocomotionStance, readonly ShowcaseActionRequest[]>
 > = {
-  // After the one-hand carry's put-down (about 2 s; none on the visit's first turn): the gestures,
+  // After the rifle's holster (about 1.5 s; none on the visit's first turn): the gestures,
   // then the full-body ones, the dance stopped by the trigger. The first at 2.5 s: the scene runner's
   // probe at 2 s sees the row standing
   UNARMED: [
@@ -54,6 +54,16 @@ export const LOCOMOTION_ACTIONS: Readonly<
   CARRY: [{ at: 7, action: 'interact' }],
   // After the crate's put-down and the lantern's pick-up (about 4.5 s): the free hand's gesture
   CARRY_ONE_HAND: [{ at: 7, action: 'yes', wait: WAIT }],
+  // After the lantern's put-down and the draw from the back (about 4 s): shots, a reload, shots
+  // (p404 Phase 5: the left palm on the handguard through them, off it for the magazine)
+  RIFLE: [
+    { at: 5, action: 'fire', wait: SHOT_WAIT },
+    { at: 5.5, action: 'fire', wait: SHOT_WAIT },
+    { at: 6, action: 'fire', wait: SHOT_WAIT },
+    { at: 7, action: 'reload', wait: WAIT },
+    { at: 9.5, action: 'fire', wait: SHOT_WAIT },
+    { at: 10, action: 'fire', wait: SHOT_WAIT },
+  ],
 };
 
 /**
@@ -79,16 +89,20 @@ export type CarryWay = {
   gripSocket: string;
   holdSocket: string;
   halfHeight: number;
-  /** How far under its socket the item hangs in the carry's idle, m: the clips carry it at the
-   * socket (on the floor at the grip), so the hang comes in over `CARRY_HANG_SECONDS` after the grip
-   * and goes over as long from the put-down's start (the lantern by its handle) */
-  hang: number;
+  /** Where the right hand takes the item, in its frame (m; +x its left, +y up): the graph's
+   * `itemHandle` target on the floor, and the grip socket's place on the item, which hangs from it
+   * by its opposite (the crate's right handle at its side's centre, the lantern's over its top) */
+  handle: { x: number; y: number; z: number };
+  /** Whether the item hangs from its grip socket in the carry's idle too (the lantern), rather than
+   * going to its hold socket at the pick-up's end with no offset (the crate on the chest) */
+  hangsInIdle: boolean;
 };
 
-/** The carries' ways, by their stance: the crate rides the right hand (`carryFrontR`) from the grip
- * to the pick-up's end and from the put-down's start (the clips' hands hold it), the chest
- * (`carryFront`, the same place in the idle) in the idle; the lantern is in the right hand
- * throughout */
+/** The carries' ways, by their stance: the crate rides the right hand by its right handle
+ * (`carrySideR`, the clips' crate there where `carryFrontR` holds it) from the grip to the pick-up's
+ * end and from the put-down's start, the chest (`carryFront`, the same place in the idle) in the
+ * idle; the lantern hangs from the right hand by its handle throughout (`carryR`, where the clips'
+ * fist closes) */
 export const CARRY_WAYS: Readonly<Record<'CARRY' | 'CARRY_ONE_HAND', CarryWay>> = {
   CARRY: {
     stance: 'CARRY',
@@ -97,10 +111,11 @@ export const CARRY_WAYS: Readonly<Record<'CARRY' | 'CARRY_ONE_HAND', CarryWay>> 
     putDown: 'putDownCarry',
     pickUpClip: 'PickUp_Carry',
     putDownClip: 'PutDown_Carry',
-    gripSocket: 'carryFrontR',
+    gripSocket: 'carrySideR',
     holdSocket: 'carryFront',
     halfHeight: 0.15,
-    hang: 0,
+    handle: { x: -0.19, y: 0, z: 0 },
+    hangsInIdle: false,
   },
   CARRY_ONE_HAND: {
     stance: 'CARRY_ONE_HAND',
@@ -112,23 +127,21 @@ export const CARRY_WAYS: Readonly<Record<'CARRY' | 'CARRY_ONE_HAND', CarryWay>> 
     gripSocket: 'carryR',
     holdSocket: 'carryR',
     halfHeight: 0.1,
-    hang: 0.14,
+    handle: { x: 0, y: 0.14, z: 0 },
+    hangsInIdle: true,
   },
 };
 
-/** How long an item's hang takes to come in after a pick-up's grip and to go from a put-down's
- * start, s: the lantern's grip to its pick-up's end, and its put-down's start to its release */
-export const CARRY_HANG_SECONDS = 1.1;
+/** The crates a copy can carry: the clips' (their hands on its sides, the pick-up's floor places
+ * and handle its) and a wider one, held only from the start (the upper body block), whose sides
+ * the hands meet by the graph's `HAND_IK`s in the carry's idle (m: the scene JSON's geometries) */
+export const CRATES = {
+  CLIP: { geo: 'animationShowcaseCrateGeo', width: 0.38 },
+  WIDE: { geo: 'animationShowcaseWideCrateGeo', width: 0.5 },
+} as const;
 
-/**
- * An item's share of its hang (0 at its socket, 1 hanging) `seconds` after a pick-up's grip or a
- * put-down's start (`isPutting`), eased in and out.
- */
-export const getCarryHangShare = (seconds: number, isPutting: boolean) => {
-  const t = Math.min(1, Math.max(0, seconds / CARRY_HANG_SECONDS));
-  const eased = t * t * (3 - 2 * t);
-  return isPutting ? 1 - eased : eased;
-};
+/** A crate of `CRATES` */
+export type CrateKind = keyof typeof CRATES;
 
 /** A pick-up's wait, s: past a pistol's holster (1.23 s), which a switch to a carry plays first */
 export const PICK_UP_WAIT = 2;

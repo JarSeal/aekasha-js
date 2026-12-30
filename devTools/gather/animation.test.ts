@@ -138,6 +138,16 @@ describe('the checks against an import’s animation manifest', () => {
           },
         ],
       },
+      // p404 Phase 2: a HAND_IK whose tip the rig hasn't, one whose it has
+      gripping: {
+        ...GRAPH,
+        masks: {},
+        targets: { t: { type: 'TRANSFORM' } },
+        modifiers: [
+          { type: 'HAND_IK', side: 'LEFT', target: 't', tip: 'gripL' },
+          { type: 'HAND_IK', side: 'LEFT', target: 't', tip: 'grip' },
+        ],
+      },
     },
     clipSets: {
       base: { id: 'base', importId: 'library', clips: { idle: 'Idle', walk: 'Walk' } },
@@ -147,7 +157,12 @@ describe('the checks against an import’s animation manifest', () => {
       mannequinRig: {
         id: 'mannequinRig',
         importedAsset: 'mannequin',
-        roles: { HIPS: 'pelvis' },
+        roles: {
+          HIPS: 'pelvis',
+          LEFT_UPPER_ARM: 'pelvis',
+          LEFT_LOWER_ARM: 'spine_01',
+          LEFT_HAND: 'spine_01',
+        },
         sockets: { grip: { bone: 'spine_01' } },
       },
     },
@@ -227,6 +242,7 @@ describe('the checks against an import’s animation manifest', () => {
             markers: [{ name: 'footL', time: 1.0005 }],
             notifies: [{ name: 'step', time: 1.2 }],
             contacts: [{ foot: 'LEFT_FOOT', start: 0.6, end: 1.1 }],
+            ik: [{ name: 'handL', from: 0.5, peak: 0.9, to: 1.3 }],
           },
           run: 'Run',
           other: { importId: 'gone', name: 'X' },
@@ -236,6 +252,7 @@ describe('the checks against an import’s animation manifest', () => {
     ).toEqual([
       'clips.walk.notifies.0.time: 1.2 s is past the end of "Walk" (1.000 s)',
       'clips.walk.contacts.0.end: 1.1 s is past the end of "Walk" (1.000 s)',
+      'clips.walk.ik.0.to: 1.3 s is past the end of "Walk" (1.000 s)',
       'clips.run: the import "library" has no clip "Run"',
       'clips.other: no *.importedAsset.json has the id "gone"',
       'clips.idle.variants.1.clip.clip: the import "library" has no clip "Wave"',
@@ -314,6 +331,31 @@ describe('the checks against an import’s animation manifest', () => {
     expect(getAnimGraphModifierBones(reg.animGraphs.reaching)).toEqual({
       bones: ['spine_01', 'hand', 'pelvis', 'arm'],
       sockets: ['grip'],
+      handSockets: [],
+    });
+    // p404: a HAND_IK its side's arm, required, its tip a socket
+    const gripping = {
+      ...reg.animGraphs.reaching,
+      modifiers: [
+        { type: 'HAND_IK', side: 'LEFT', target: 't', tip: 'gripL' },
+        { type: 'HAND_IK', side: 'RIGHT', target: 't' },
+      ],
+    };
+    expect(getAnimGraphModifierRoles(gripping as never)).toEqual({
+      required: [
+        'LEFT_UPPER_ARM',
+        'LEFT_LOWER_ARM',
+        'LEFT_HAND',
+        'RIGHT_UPPER_ARM',
+        'RIGHT_LOWER_ARM',
+        'RIGHT_HAND',
+      ],
+      optional: [],
+    });
+    expect(getAnimGraphModifierBones(gripping as never)).toEqual({
+      bones: [],
+      sockets: [],
+      handSockets: ['gripL'],
     });
     expect(check({ graph: 'reaching', clipSets: ['base'] })).toEqual({
       errors: [
@@ -326,6 +368,13 @@ describe('the checks against an import’s animation manifest', () => {
       'animation: "library" has no bone "hand", "arm", which the graph\'s IK modifiers name',
       'animation: "library" has no *.rig.json, so it has no socket "grip", which a CHAIN_IK\'s tip names',
     ]);
+    // p404 Phase 2: a HAND_IK's tip socket the rig lacks leaves that hand off, a warning
+    expect(check({ graph: 'gripping', clipSets: ['base'] })).toEqual({
+      errors: [],
+      warnings: [
+        'animation: the rig "mannequinRig" has no socket "gripL", which a HAND_IK\'s tip names (that HAND_IK is off)',
+      ],
+    });
   });
 });
 

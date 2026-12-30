@@ -21,7 +21,7 @@
       "$ref": "#/definitions/__schema9"
     },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema31"
+      "$ref": "#/definitions/__schema37"
     }
   },
   "required": [
@@ -105,7 +105,7 @@
           "$ref": "#/definitions/__schema16"
         },
         {
-          "$ref": "#/definitions/__schema28"
+          "$ref": "#/definitions/__schema34"
         }
       ],
       "description": "A clip (its name, { importId, name }, or { clip, markers, notifies }), or { variants }."
@@ -159,13 +159,16 @@
         },
         "contacts": {
           "$ref": "#/definitions/__schema26"
+        },
+        "ik": {
+          "$ref": "#/definitions/__schema28"
         }
       },
       "required": [
         "clip"
       ],
       "additionalProperties": false,
-      "description": "A clip with its sync markers, notifies, speed and contacts."
+      "description": "A clip with its sync markers, notifies, speed, contacts and hand IK curves."
     },
     "__schema17": {
       "anyOf": [
@@ -315,13 +318,68 @@
       }
     },
     "__schema28": {
+      "description": "Its hand IK curves, which a HAND_IK naming one in curve takes its weight from: 0 before from, up to 1 at peak, back to 0 at to (a clip's curves of one name add, up to 1). The clip's, whichever set names them.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema29"
+        }
+      ]
+    },
+    "__schema29": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/definitions/__schema30"
+          },
+          "from": {
+            "$ref": "#/definitions/__schema31"
+          },
+          "peak": {
+            "$ref": "#/definitions/__schema32"
+          },
+          "to": {
+            "$ref": "#/definitions/__schema33"
+          }
+        },
+        "required": [
+          "name",
+          "from",
+          "peak",
+          "to"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "__schema30": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Its name, a HAND_IK's curve."
+    },
+    "__schema31": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Seconds from the clip's start it starts rising at."
+    },
+    "__schema32": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Seconds from the clip's start it's 1 at, from or after it."
+    },
+    "__schema33": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Seconds from the clip's start it's back at 0 at, peak or after it."
+    },
+    "__schema34": {
       "type": "object",
       "properties": {
         "variants": {
           "minItems": 1,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema29"
+            "$ref": "#/definitions/__schema35"
           },
           "description": "The clips, one drawn each time an AnimState playing the slot starts (from the seeded stream anim:<id>)."
         }
@@ -331,7 +389,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema29": {
+    "__schema35": {
       "type": "object",
       "properties": {
         "clip": {
@@ -352,7 +410,7 @@
           "description": "Its weight among the variants (default 1).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema30"
+              "$ref": "#/definitions/__schema36"
             }
           ]
         }
@@ -362,11 +420,11 @@
       ],
       "additionalProperties": false
     },
-    "__schema30": {
+    "__schema36": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema31": {
+    "__schema37": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

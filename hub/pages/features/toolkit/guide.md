@@ -272,14 +272,17 @@ triangles, and three scaled into rocks `RockA`-`C` at 400) and `namaqualandBould
 The animated models, each with its import JSON (CC0, the sources in `models/CREDITS.md`):
 
 - **Characters** (`characters/`), each with its `*.rig.json` (its bone for each role, and its
-  [sockets](hub:features/animation#bones-sockets-and-attachments): a hand, a holster, where a crate
-  or a lantern is carried):
+  [sockets](hub:features/animation#bones-sockets-and-attachments): the hands' grips and palms, a
+  holster, the rifle's sling on the back, where a crate or a lantern is carried):
   `aekashaMannequin` (our own low-poly figure, 1,404 triangles) and `ualMannequin` (Quaternius'
   mannequin, 13,744), both on the `ualHumanoid` library's 65-bone skeleton with no clips of their
   own; `mpfbHuman` (a textured MPFB 2 human, 31,820 triangles, on MPFB's 163-bone skeleton) with
-  the library's clips retargeted onto it beside it (`mpfbHumanClips`, `mpfbHumanGapClips`).
-- **A prop to hold:** `props/pistol` (376 triangles), its origin at the grip, so `attachToBone` puts
-  it in the hand or the holster of any of the three.
+  the library's clips retargeted onto it beside it (`mpfbHumanClips`, `mpfbHumanGapClips`,
+  `mpfbHumanRifleClips`).
+- **Props to hold:** `props/pistol` (376 triangles) and `props/rifle` (a 0.9 m carbine, 584
+  triangles), each with its origin at its grip, so `attachToBone` puts either in the right hand of
+  any of the three (`weaponR`), the pistol in its holster and the rifle slung on the back. Each
+  import JSON's description gives its muzzle and where the other hand holds it.
 - **Tests of the other kinds of rig:** `machines/roboticArm` (rigid skinning),
   `creatures/tentacle` (soft skinning and a morph target), `creatures/horse` (a quadruped) and
   `props/treasureChest` (node animation, no skin), each with clips of its own.
@@ -304,12 +307,18 @@ graph, for the [Animation](hub:features/animation) feature:
   getting up from the front) and the upper body's (the pistol's draw and holster, a two-hand carry
   idle, picking up and putting down a crate in both hands and a lantern in the right), made by
   script from the library's own clips: test quality.
+- **`ualHumanoid_rifleClips`:** the rifle stance's eight clips, made by script on the library's
+  rig for the toolkit's rifle (shouldered, both hands on it): the idle, a shot, a reload, the aim's
+  three poses, and the draw and the holster from the back. Their kick and their reload's tips are
+  the path of KayKit Character Animations 1.1's rifle (CC0); test quality, as the gap clips.
 - **`humanoidLocomotion`:** the locomotion graph on them, with its clip sets for the UAL
   skeleton and the MPFB human: see
   [Humanoid locomotion](hub:features/animation#humanoid-locomotion). Over the legs it plays
-  [the upper body](hub:features/animation#the-upper-body): a pistol drawn, aimed and fired, a crate
-  or a lantern carried, gestures, hits from any side. The stances' clips are sets of their own:
-  `humanoidPistol`, `humanoidCarry` and `humanoidCarryOneHand`.
+  [the upper body](hub:features/animation#the-upper-body): a pistol or a rifle drawn, aimed and
+  fired with both hands on it, a crate or a lantern carried by its handles, gestures, hits from
+  any side, and a hand on a wall at a stop ([the hands](hub:features/animation#the-hands)). The
+  stances' clips are sets of their own: `humanoidPistol`, `humanoidRifle`, `humanoidCarry` and
+  `humanoidCarryOneHand`.
 
 ### Fonts
 
@@ -504,6 +513,8 @@ in place of `../TriplanarProjection`.
 
 - The [IK reach example](hub:examples/ik-reach): the robot arm's graph, its IK targets and its
   grip socket, picking up blocks.
+- The [Armed character example](hub:examples/armed-character): the pistol and the rifle on the
+  Ækasha mannequin, both hands on each.
 - The app's `animationShowcase` scene: every animated model, the clip player, the animation
   graph and the locomotion graph on the mannequins, with every stance over every gait, landings
   from heights and a crowd on the animation LOD (see [Animation](hub:features/animation)). Open it with

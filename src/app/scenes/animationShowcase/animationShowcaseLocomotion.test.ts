@@ -12,6 +12,7 @@ import {
   LOCOMOTION_CROUCH_MULTIPLIER,
   LOCOMOTION_HEIGHT,
   LOCOMOTION_HILL_LEG,
+  LOCOMOTION_WALL_LEG,
   LOCOMOTION_LEGS,
   LOCOMOTION_MAX_VELOCITY,
   LOCOMOTION_RADIUS,
@@ -22,6 +23,9 @@ import {
   SHELTER,
   START_ANGLES,
   type LocomotionLeg,
+  BRACE_SPOT,
+  WALL_SPOT,
+  WALL_STOP_SLIDE,
 } from './animationShowcaseLocomotionLegs';
 import { getCopyX, isInRowView, SHOWCASE_ROWS } from './animationShowcaseRows';
 
@@ -486,4 +490,41 @@ test("`?animationShowcaseLegs=hill`'s legs: a wait, the way to the hill, then th
   expect(velocity[1]).toBeLessThan(0);
   expect(standing?.kind).toBe('WAIT');
   expect(walk?.label).toMatch(/^walk up the slope, down the steps/);
+});
+
+// p404 Phase 4
+test("`?animationShowcaseLegs=wall`'s legs: the ledge's side face beside, then ahead, in the hands' reach", () => {
+  const [wait, to, beside, step, turned] = LOCOMOTION_LEGS.slice(
+    LOCOMOTION_WALL_LEG,
+    LOCOMOTION_WALL_LEG + 5
+  );
+  expect(wait?.kind).toBe('WAIT');
+  expect((to as MoveLeg).to).toEqual(WALL_SPOT);
+  expect(beside?.kind).toBe('WAIT');
+  expect(step).toMatchObject({ kind: 'MOVE', to: BRACE_SPOT, turnsToMove: true });
+  // Slow enough for the hands (the wall stop's speed < 0.8), turned to the face (+left)
+  expect(Math.abs((step as MoveLeg).velocity[0])).toBeLessThan(0.8);
+  expect((step as MoveLeg).velocity[0]).toBeGreaterThan(0);
+  expect(turned).toMatchObject({ kind: 'WAIT', face: 90 });
+  // On the face (its forward span), the capsule clear of it after the stop's slide: about 0.22 m
+  // from the walk, a few cm from the slow step
+  for (const [[left, forward], slide] of [
+    [WALL_SPOT, WALL_STOP_SLIDE],
+    [BRACE_SPOT, 0.03],
+  ] as const) {
+    expect(forward).toBeGreaterThan(LEDGE.minForward + 0.5);
+    expect(forward).toBeLessThan(LEDGE.maxForward - 0.5);
+    expect(LEDGE.minLeft - left - slide).toBeGreaterThan(LOCOMOTION_RADIUS - 0.05);
+  }
+  // The face over the shoulders (about 1.44 m up on the 1.8 m capsule)
+  expect(LEDGE.height).toBeGreaterThan(1.45);
+  // Beside: the toolkit graph's wall (0.1 m along and down, at least 0.35 of the arm) from the
+  // outer shoulder the rigs' sweep measured (HandWallRigs.test.ts: 19 cm out, the arm 52-55 cm),
+  // after the stop's slide
+  const distance = LEDGE.minLeft - WALL_SPOT[0] - WALL_STOP_SLIDE - 0.19;
+  for (const arm of [0.518, 0.547]) {
+    const reach = Math.sqrt(distance ** 2 + 0.1 ** 2 + 0.1 ** 2) / arm;
+    expect(reach).toBeGreaterThan(0.4);
+    expect(reach).toBeLessThan(0.9);
+  }
 });

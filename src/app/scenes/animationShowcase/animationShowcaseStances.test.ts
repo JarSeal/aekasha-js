@@ -9,23 +9,27 @@ import {
   writeAimTargetOffset,
 } from './animationShowcaseStances';
 
-/** Each turn's start from the visit's, round the four from unarmed */
+/** Each turn's start from the visit's, round the five from unarmed */
 const STARTS = LOCOMOTION_STANCES.map((_, turn) =>
   LOCOMOTION_STANCES.slice(0, turn).reduce((sum, s) => sum + LOCOMOTION_STANCE_SECONDS[s], 0)
 );
-const ROUND = STARTS[3] + LOCOMOTION_STANCE_SECONDS.CARRY_ONE_HAND;
+const COUNT = LOCOMOTION_STANCES.length;
+const ROUND = STARTS[COUNT - 1] + LOCOMOTION_STANCE_SECONDS.RIFLE;
 
 describe('getLocomotionStance', () => {
-  it('goes round the four stances from unarmed, each for its seconds', () => {
+  it('goes round the five stances from unarmed, each for its seconds', () => {
     const at = (turn: number, into = 0.5) =>
-      getLocomotionStance(Math.floor(turn / 4) * ROUND + STARTS[turn % 4] + into, false);
-    expect([0, 1, 2, 3, 4].map((turn) => at(turn))).toEqual([
+      getLocomotionStance(Math.floor(turn / COUNT) * ROUND + STARTS[turn % COUNT] + into, false);
+    expect([0, 1, 2, 3, 4, 5].map((turn) => at(turn))).toEqual([
       'UNARMED',
       'PISTOL',
       'CARRY',
       'CARRY_ONE_HAND',
+      'RIFLE',
       'UNARMED',
     ]);
+    // The rifle last (p404 Phase 5): the others' turns keep their times
+    expect(STARTS.slice(0, 4)).toEqual([0, 21, 33, 45]);
     // The unarmed turn's actions take longer
     expect(LOCOMOTION_STANCE_SECONDS.UNARMED).toBeGreaterThan(LOCOMOTION_STANCE_SECONDS.PISTOL);
     expect(at(0, LOCOMOTION_STANCE_SECONDS.UNARMED - 0.01)).toBe('UNARMED');
@@ -33,8 +37,8 @@ describe('getLocomotionStance', () => {
   });
 
   it('starts at the pistol when armed first, the same order after', () => {
-    const turns = [0, 12, 24, 36].map((seconds) => getLocomotionStance(seconds, true));
-    expect(turns).toEqual(['PISTOL', 'CARRY', 'CARRY_ONE_HAND', 'UNARMED']);
+    const turns = [0, 12, 24, 36, 48].map((seconds) => getLocomotionStance(seconds, true));
+    expect(turns).toEqual(['PISTOL', 'CARRY', 'CARRY_ONE_HAND', 'RIFLE', 'UNARMED']);
     expect(getLocomotionStance(0, true)).toBe('PISTOL');
   });
 
@@ -50,10 +54,10 @@ describe('getLocomotionTurn', () => {
     expect(pistol).toMatchObject({ stance: 'PISTOL', turn: 1 });
     expect(pistol.into).toBeCloseTo(2);
     const next = getLocomotionTurn(ROUND + STARTS[3] + 1, false);
-    expect(next).toMatchObject({ stance: 'CARRY_ONE_HAND', turn: 7 });
+    expect(next).toMatchObject({ stance: 'CARRY_ONE_HAND', turn: 8 });
     expect(next.into).toBeCloseTo(1);
     // Armed first: the pistol's turn is the first, the unarmed one the last of a round
-    expect(getLocomotionTurn(ROUND - 1, true)).toMatchObject({ stance: 'UNARMED', turn: 3 });
+    expect(getLocomotionTurn(ROUND - 1, true)).toMatchObject({ stance: 'UNARMED', turn: 4 });
   });
 
   it('repeats a held stance’s turn', () => {
@@ -68,7 +72,8 @@ describe('parseHeldStance', () => {
   it('holds a stance by its name, none for anything else', () => {
     expect(parseHeldStance('PISTOL')).toBe('PISTOL');
     expect(parseHeldStance('CARRY_ONE_HAND')).toBe('CARRY_ONE_HAND');
-    expect(parseHeldStance('RIFLE')).toBeNull();
+    expect(parseHeldStance('RIFLE')).toBe('RIFLE');
+    expect(parseHeldStance('BOW')).toBeNull();
     expect(parseHeldStance('pistol')).toBeNull();
     expect(parseHeldStance(null)).toBeNull();
   });

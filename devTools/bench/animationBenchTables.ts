@@ -48,6 +48,12 @@ export type AnimationBenchFeet = 'casts' | 'ray';
 /** `toolkit`'s look and aim (p403 Phase 3): the graph's `LOOK_AT` and `AIM_IK` targets unset (both
  * at weight 0), or set (`?animBenchIk=true`) */
 export type AnimationBenchIk = 'off' | 'on';
+/** `toolkit`'s and `characters`' hands (p404 Phase 7): a copy of the toolkit graph without its
+ * `HAND_IK`s (`off`), the graph as it is with no hand target set (`on`: what a game setting none
+ * pays, the wall hands' casts on bodies included), or with the pistol's (`set`: `holster` and
+ * `supportGrip`, as the Armed character example sets them) */
+export type AnimationBenchHands = 'off' | 'on' | 'set';
+const HANDS: readonly string[] = ['off', 'on', 'set'];
 
 /** The `toolkit` path's test characters (`?animBenchModel=`) */
 export type AnimationBenchModel = 'aekasha' | 'ual' | 'mpfb';
@@ -105,6 +111,8 @@ export type AnimationBenchArgs = {
   feet: AnimationBenchFeet[];
   /** `toolkit`: the look's and the aim's targets unset or set, each a case (p403 Phase 3) */
   ik: AnimationBenchIk[];
+  /** `toolkit` and `characters`: the hands, each a case (p404 Phase 7) */
+  hands: AnimationBenchHands[];
   /** `toolkit`: the sun casts, and the characters */
   shadow: boolean;
   spread: AnimationBenchSpread;
@@ -146,6 +154,7 @@ export const parseAnimationBenchArgs = (
     workers: ['worker'],
     feet: ['casts'],
     ik: ['off'],
+    hands: ['on'],
     shadow: false,
     spread: 'grid',
     lods: ['none'],
@@ -170,6 +179,7 @@ export const parseAnimationBenchArgs = (
     '--worker',
     '--feet',
     '--ik',
+    '--hands',
     '--lod',
     '--lod-def',
     '--pad-ms',
@@ -236,6 +246,12 @@ export const parseAnimationBenchArgs = (
         return { error: `--ik: off, on, comma separated (${value})` };
       }
       args.ik = ik as AnimationBenchIk[];
+    } else if (arg === '--hands') {
+      const hands = value!.split(',');
+      if (!hands.every((h) => HANDS.includes(h))) {
+        return { error: `--hands: ${HANDS.join(', ')}, comma separated (${value})` };
+      }
+      args.hands = hands as AnimationBenchHands[];
     } else if (arg === '--spread') {
       if (value !== 'grid' && value !== 'crowd')
         return { error: `--spread: grid or crowd (${value})` };
@@ -300,6 +316,8 @@ export type AnimationBenchCase = {
   feet?: AnimationBenchFeet;
   /** `toolkit`'s: the look's and the aim's targets set ('off' or left out: unset) */
   ik?: AnimationBenchIk;
+  /** `toolkit`'s and `characters`': the hands ('on' or left out: the graph's own, no target set) */
+  hands?: AnimationBenchHands;
   /** `toolkit`'s and `characters`': the animation LOD ('none' or left out: none), `custom`'s def
    * as JSON, and the frame's CPU pad (ms) */
   lod?: AnimationBenchLod;
@@ -311,7 +329,8 @@ export type AnimationBenchCase = {
 
 /** Every case: the workloads' paths by workload, then count, then path; then the toolkit graph's
  * (`TOOLKIT_PATHS`, no workload) by path, count, model, (`characters`) worker target and feet's
- * floor, LOD, mesh level and (`toolkit`) the look's and aim's targets */
+ * floor, LOD, mesh level, (`toolkit`) the look's and aim's targets and (but `worker-spike`) the
+ * hands */
 export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenchCase[] => [
   ...args.workloads.flatMap((workload) =>
     args.counts.flatMap((count) =>
@@ -327,22 +346,25 @@ export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenc
           (path === 'characters' ? args.feet : (['casts'] as const)).flatMap((feet) =>
             (path === 'worker-spike' ? (['none'] as const) : args.lods).flatMap((lod) =>
               args.meshLevels.flatMap((meshLevel) =>
-                (path === 'toolkit' ? args.ik : (['off'] as const)).map(
-                  (ik): AnimationBenchCase => ({
-                    count,
-                    path,
-                    workload: 'full',
-                    model,
-                    shadow: args.shadow,
-                    spread: args.spread,
-                    ...(worker ? { worker } : {}),
-                    ...(feet !== 'casts' ? { feet } : {}),
-                    ...(lod !== 'none' ? { lod } : {}),
-                    ...(lod === 'custom' ? { lodDef: args.lodDef! } : {}),
-                    ...(args.padMs > 0 ? { padMs: args.padMs } : {}),
-                    ...(meshLevel > 0 ? { meshLevel } : {}),
-                    ...(ik === 'on' ? { ik } : {}),
-                  })
+                (path === 'toolkit' ? args.ik : (['off'] as const)).flatMap((ik) =>
+                  (path === 'worker-spike' ? (['on'] as const) : args.hands).map(
+                    (hands): AnimationBenchCase => ({
+                      count,
+                      path,
+                      workload: 'full',
+                      model,
+                      shadow: args.shadow,
+                      spread: args.spread,
+                      ...(worker ? { worker } : {}),
+                      ...(feet !== 'casts' ? { feet } : {}),
+                      ...(lod !== 'none' ? { lod } : {}),
+                      ...(lod === 'custom' ? { lodDef: args.lodDef! } : {}),
+                      ...(args.padMs > 0 ? { padMs: args.padMs } : {}),
+                      ...(meshLevel > 0 ? { meshLevel } : {}),
+                      ...(ik === 'on' ? { ik } : {}),
+                      ...(hands !== 'on' ? { hands } : {}),
+                    })
+                  )
                 )
               )
             )
@@ -374,6 +396,7 @@ export const buildAnimationBenchUrl = (baseUrl: string, c: AnimationBenchCase) =
     if (c.meshLevel) params.set('animBenchMeshLevel', String(c.meshLevel));
     if (c.feet === 'ray') params.set('animBenchFeet', 'ray');
     if (c.ik === 'on') params.set('animBenchIk', 'true');
+    if (c.hands && c.hands !== 'on') params.set('animBenchHands', c.hands);
   }
   return `${baseUrl.replace(/\/$/, '')}/?${params}`;
 };
@@ -417,6 +440,8 @@ export type AnimationBenchSummary = {
   feet?: string;
   /** Whether the toolkit path's characters looked and aimed by IK */
   ik?: boolean;
+  /** The toolkit graph's hands the page ran (`OFF`, `ON`, `SET`) */
+  hands?: string;
   /** With an animation LOD: its instances a frame (means) on screen at each level and off screen,
    * and the evaluations' share (each instance's 1 / its rate, summed: posed and advanced a
    * frame) */
