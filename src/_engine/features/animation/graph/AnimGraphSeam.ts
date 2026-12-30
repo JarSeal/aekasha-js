@@ -237,9 +237,13 @@ export const ANIM_MODIFIER = {
  * up in the world, × the weight; 0 over its margin, NaN not clamped: no floor, not in its `bones`
  * or not mapped); a `LOOK_AT`'s target's angle from the visual's forward (radians, NaN unset), its
  * eased weight (0-1), its head's miss (radians from where the head looks to the goal, after the
- * chain: what the limits left) and its eyes' larger miss (NaN without eyes). An IK modifier's, a
- * `LIMB_CLAMP`'s and a `LOOK_AT`'s weight is the applied one: × its layer's (a `LIMB_CLAMP`'s × its
- * states' share too, a `LOOK_AT`'s × its eased weight), 0 while an IK modifier's target is unset.
+ * chain: what the limits left) and its eyes' larger miss (NaN without eyes); an `AIM_IK`'s
+ * barrel's error before it (the angle from the barrel to the direction from the muzzle to the aim
+ * point, and its yaw and pitch, positive left and up), the correction it turned the barrel by
+ * and the barrel's miss after it (before the weight's blend), radians, NaN while not run. An IK
+ * modifier's, a `LIMB_CLAMP`'s, a `LOOK_AT`'s and an `AIM_IK`'s weight is the applied one: × its
+ * layer's (a `LIMB_CLAMP`'s × its states' share too, a `LOOK_AT`'s × its eased weight), 0 while an
+ * IK modifier's target is unset (an `AIM_IK`'s barrel too, or on a bone its spine doesn't move).
  * @internal
  */
 export const MODIFIER_VALUE = {
@@ -266,6 +270,11 @@ export const MODIFIER_VALUE = {
   LOOK_EASE: 2,
   LOOK_MISS: 3,
   LOOK_EYE_MISS: 4,
+  AIM_ERROR: 1,
+  AIM_ERROR_YAW: 2,
+  AIM_ERROR_PITCH: 3,
+  AIM_CORRECTION: 4,
+  AIM_MISS: 5,
 } as const;
 
 /**

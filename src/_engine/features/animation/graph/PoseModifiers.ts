@@ -23,11 +23,13 @@
 //   isn't clamped).
 // - `LOOK_AT` (p403): `LookAt.ts`, the head required, the spine, the neck and the eyes optional; its
 //   limits and its look's axes made here at the attach.
+// - `AIM_IK` (p403): `AimIk.ts`, `AIM_YAW`'s spine, after it: a held item's barrel onto the aim.
 // The direction a `STRIDE_WARP` scales along is the clips' turned by the `ORIENTATION_WARP`s before
 // it, so the two go in either order. Nothing allocates, and no double crosses a call (each
 // modifier's weight and results go through its `values`).
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import type { AnimationData, AnimationRig } from '../AnimationTypes';
+import { applyAimIk } from './AimIk';
 import { ANIM_YAW } from './AnimGraphCompile';
 import {
   ANIM_MODIFIER,
@@ -605,6 +607,8 @@ export const applyPoseModifiers = (
       applyLimbClamp(world, data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.LOOK_AT) {
       applyLookAt(world, data, instance, modifier, mesh);
+    } else if (type === ANIM_MODIFIER.AIM_IK) {
+      applyAimIk(world, data, instance, modifier, mesh);
     }
   }
 };

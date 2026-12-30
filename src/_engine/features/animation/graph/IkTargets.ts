@@ -11,6 +11,8 @@
 //   transforms composed up to the top), × the offset: already in the rig's space.
 // - An entity attached to a bone (`attachToBone`) is read from its socket, as the socket writer
 //   will place it after the animation: its Object3D still holds last frame's place.
+// A read of this instance's bone (a bone target, or an entity attached to one) gives the bone too
+// (`IK_TARGET.BONE`, p403: an `AIM_IK`'s barrel turns with the spine only on a bone below it).
 // An entity or an instance not alive reads as unset. Another instance's bones are this frame's
 // when it was posed first: the evaluator poses an instance with such targets (`lateTargets`) after
 // the others (two instances reading each other: one of them a frame behind). Nothing allocates, and
@@ -25,16 +27,17 @@ const TRS_FLOATS = 10;
 
 /**
  * `ikTarget`'s slots: the target's position and rotation in the rig's space (the rotation the
- * identity for a target without one).
+ * identity for a target without one), and the bone of this instance it was read from (-1: a world
+ * place, an entity not attached to one of its bones, another instance's bone).
  * @internal
  */
-export const IK_TARGET = { X: 0, Y: 1, Z: 2, QX: 3, QY: 4, QZ: 5, QW: 6 } as const;
+export const IK_TARGET = { X: 0, Y: 1, Z: 2, QX: 3, QY: 4, QZ: 5, QW: 6, BONE: 7 } as const;
 
 /**
  * The last target read (`readIkTarget`), in the rig's space.
  * @internal
  */
-export const ikTarget = new Float64Array(7);
+export const ikTarget = new Float64Array(8);
 
 /** The target's transform in the world (or the rig's space, for this instance's bone), a 4 × 4
  * column-major */
@@ -251,8 +254,10 @@ const writeEntity = (
     const isOwn = socket.instanceId === instance.entityId;
     const other = isOwn ? data : ecs.getComponent(socket.instanceId, ComponentType.ANIMATION);
     if (!other) return null;
-    if (isOwn) writeOwnBone(data, socket.bone);
-    else writeOtherBone(other, socket.bone);
+    if (isOwn) {
+      writeOwnBone(data, socket.bone);
+      ikTarget[IK_TARGET.BONE] = socket.bone;
+    } else writeOtherBone(other, socket.bone);
     if (socket.offset) writeProduct(world, 0, socket.offset, 0);
     return isOwn;
   }
@@ -266,8 +271,9 @@ const writeEntity = (
 
 /**
  * Reads an instance's target `t` (an index into its graph's `targets`) into `ikTarget`, in the
- * rig's space, and where it was in the world into its slot: false (`ikTarget` as it was) while
- * it's unset or its entity or instance isn't alive.
+ * rig's space, with the bone of this instance it hangs from (-1 none), and where it was in the
+ * world into its slot: false (`ikTarget` as it was) while it's unset or its entity or instance
+ * isn't alive.
  * @internal
  */
 export const readIkTarget = (
@@ -291,6 +297,7 @@ export const readIkTarget = (
     const owner = targets[o + TARGET.ENTITY];
     if (owner < 0) {
       writeOwnBone(data, targets[o + TARGET.BONE]);
+      ikTarget[IK_TARGET.BONE] = targets[o + TARGET.BONE];
       isRig = true;
     } else {
       const other = ecs.isAlive(owner) ? ecs.getComponent(owner, ComponentType.ANIMATION) : null;
@@ -299,6 +306,8 @@ export const readIkTarget = (
     }
     applyOffset(targets, o);
   } else return false;
+  // Read from this instance's pose exactly when it's in the rig's space already
+  if (!isRig) ikTarget[IK_TARGET.BONE] = -1;
   writeVisualFrame(data);
   writeRigFromWorld(targets, o, isRig);
   return true;
