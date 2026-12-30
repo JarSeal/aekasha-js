@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-4 implemented
+Status: implemented (Phases 1-5)
 Category: Animation
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Blocks: p404_hand-ik-grips-and-rifle-stance.md
@@ -210,7 +210,9 @@ What the code has, and where it differs from the scope above:
 - **The intro** (the orb, L, the laser; the barrel exact, the head to the orb), the page's tags and description.
 - `yarn hub:build --no-embed` clean, lint, `tsc --noEmit` and `yarn test` (815 files) pass. **Left to the user:** the Hub image (`exampleArmedCharacter.hub.png`) saved again in the debugger's snapshot window, since the scene now shows the orb.
 
-### Phase 5: Versions, changelog, done
+### Phase 5: Versions, changelog, done — done
+
+**As built (2026-12-30):** engine 6.55.0, toolkit 3.16.0, app 1.58.0 (the project 6.55.0) and the branch's `CHANGELOG.md` entry; `yarn sbp` (every budget within; `AnimGraphRuntime.js` 53.2 → 57.7 kB gzip, `AnimTargetApi.js` a new 2.5 kB chunk) and `yarn verify:baselines --update` (the bundle, the API's two new definitions and the internal modules' exports, docs 100 %); the readme (Animation, the performance table, the showcase, the armed character example) and the root `CLAUDE.md` (the animation feature's and the toolkit graph's lines); the plan renamed `_DONE_`, its references updated (p404's `Blocked by` dropped).
 
 ## Verification
 

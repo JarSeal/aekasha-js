@@ -2,8 +2,8 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 6125,
-      "total": 6125
+      "documented": 6144,
+      "total": 6144
     },
     "members": {
       "documented": 1551,
@@ -13,8 +13,8 @@
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 5569,
-        "total": 5569
+        "documented": 5588,
+        "total": 5588
       },
       "members": {
         "documented": 1375,
@@ -77,8 +77,8 @@
     },
     "engine/features/animation/graph": {
       "exports": {
-        "documented": 356,
-        "total": 356
+        "documented": 375,
+        "total": 375
       },
       "members": {
         "documented": 7,

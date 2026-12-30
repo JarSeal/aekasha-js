@@ -38,12 +38,12 @@
       "gzip": 2477
     },
     "assets/banner.embed.js": {
-      "bytes": 983323,
-      "gzip": 275649
+      "bytes": 983322,
+      "gzip": 275646
     },
     "assets/banner.js": {
       "bytes": 483,
-      "gzip": 339
+      "gzip": 340
     },
     "assets/bannerAether.tsl.js": {
       "bytes": 407,
@@ -75,7 +75,7 @@
     },
     "assets/DeviceObserver.js": {
       "bytes": 2731,
-      "gzip": 1469
+      "gzip": 1470
     },
     "assets/draco_decoder.js": {
       "bytes": 719410,
@@ -99,7 +99,7 @@
     },
     "assets/DRACOLoader.js": {
       "bytes": 7637,
-      "gzip": 3099
+      "gzip": 3100
     },
     "assets/Fullscreen.js": {
       "bytes": 880,
@@ -107,7 +107,7 @@
     },
     "assets/GeometryMerge.js": {
       "bytes": 8253,
-      "gzip": 3428
+      "gzip": 3429
     },
     "assets/GeometryTransfer.js": {
       "bytes": 1934,
@@ -123,11 +123,11 @@
     },
     "assets/HDRLoader.js": {
       "bytes": 3407,
-      "gzip": 1633
+      "gzip": 1634
     },
     "assets/ImportRegistry.js": {
       "bytes": 20843,
-      "gzip": 8350
+      "gzip": 8348
     },
     "assets/InputMapLoad.js": {
       "bytes": 21668,
@@ -163,7 +163,7 @@
     },
     "assets/three.module.js": {
       "bytes": 220,
-      "gzip": 182
+      "gzip": 183
     },
     "assets/three.module.js@AssetsWorker": {
       "bytes": 218,
@@ -177,8 +177,8 @@
   "main": {
     "chunk": "assets/banner.embed.js",
     "modules": 70,
-    "minified": 1008018,
-    "gzip": 281991
+    "minified": 1008017,
+    "gzip": 281989
   },
   "mainGroups": {
     "_engine/kernel/assets": {
@@ -193,8 +193,8 @@
     },
     "_engine/kernel/config": {
       "modules": 1,
-      "minified": 2429,
-      "gzip": 1079
+      "minified": 2428,
+      "gzip": 1077
     },
     "_engine/kernel/ecs": {
       "modules": 6,

@@ -604,6 +604,11 @@
       "sampleReferencePose": "Function",
       "sampleStateReferences": "Function"
     },
+    "src/_engine/features/animation/graph/AimIk.ts": {
+      "AIM_STATE": "Variable",
+      "AIM_STATE_FLOATS": "Variable",
+      "applyAimIk": "Function"
+    },
     "src/_engine/features/animation/graph/AnimActions.ts": {
       "ACTION_EVENT": "Variable",
       "beginActionFrame": "Function",
@@ -718,20 +723,25 @@
       "GRAPH_TEST_CHARACTER": "Variable",
       "GRAPH_TEST_CLIPS": "Variable",
       "GRAPH_TEST_HUMANOID": "Variable",
+      "GRAPH_TEST_HUMANOID_EYES": "Variable",
       "GRAPH_TEST_HUMANOID_FULL": "Variable",
       "GRAPH_TEST_HUMANOID_TOES": "Variable",
       "graphTestRuntime": "Variable",
       "HUMANOID": "Variable",
+      "HUMANOID_EYES": "Variable",
+      "HUMANOID_EYES_ROLES": "Variable",
       "HUMANOID_FULL": "Variable",
       "HUMANOID_FULL_ROLES": "Variable",
       "HUMANOID_ROLES": "Variable",
       "HUMANOID_TOES": "Variable",
       "HUMANOID_TOES_ROLES": "Variable",
       "LEG": "Variable",
+      "registerGraphTestImport": "Function",
       "SPINE": "Variable",
       "turn": "Function"
     },
     "src/_engine/features/animation/graph/AnimGraphTypes.ts": {
+      "AnimAimIkDef": "TypeAlias",
       "AnimAimYawDef": "TypeAlias",
       "AnimBlend1DPoint": "TypeAlias",
       "AnimBlend2DPoint": "TypeAlias",
@@ -748,6 +758,7 @@
       "AnimLayerDef": "TypeAlias",
       "AnimLimbClampBone": "TypeAlias",
       "AnimLimbClampDef": "TypeAlias",
+      "AnimLookAtDef": "TypeAlias",
       "AnimModifierDef": "TypeAlias",
       "AnimModifierType": "TypeAlias",
       "AnimMotionDef": "TypeAlias",
@@ -882,8 +893,10 @@
     "src/_engine/features/animation/graph/IkModifiers.ts": {
       "applyChainIk": "Function",
       "applyTwoBoneIk": "Function",
+      "blendRotations": "Function",
       "createIkModifierParts": "Function",
-      "IkRigData": "TypeAlias"
+      "IkRigData": "TypeAlias",
+      "keepRotations": "Function"
     },
     "src/_engine/features/animation/graph/IkTargets.ts": {
       "IK_TARGET": "Variable",
@@ -907,13 +920,21 @@
       "ResolvedJointLimit": "TypeAlias",
       "resolveRigJointLimits": "Function",
       "toJointLimitInput": "Function",
-      "writeBoneLengthAxis": "Function"
+      "writeBoneLengthAxis": "Function",
+      "writeRigForwardIn": "Function"
     },
     "src/_engine/features/animation/graph/LimbClamp.ts": {
       "applyLimbClamp": "Function",
       "LIMB_FLOOR": "Variable",
       "LIMB_FLOOR_FLOATS": "Variable",
       "LIMB_FLOOR_KIND": "Variable"
+    },
+    "src/_engine/features/animation/graph/LookAt.ts": {
+      "applyLookAt": "Function",
+      "createLookAtParts": "Function",
+      "LOOK_REST": "Variable",
+      "LOOK_STATE": "Variable",
+      "LOOK_STATE_FLOATS": "Variable"
     },
     "src/_engine/features/animation/graph/PhaseMatch.ts": {
       "advancePhaseMatches": "Function",
@@ -988,7 +1009,9 @@
       "IK_SOLVER": "Variable",
       "LIMB": "Variable",
       "LIMB_BONE": "Variable",
-      "LIMB_COUNT": "Variable"
+      "LIMB_COUNT": "Variable",
+      "LOOK_BEHIND": "Variable",
+      "LOOK_BONE": "Variable"
     },
     "src/_engine/features/animation/graph/PoseModifiers.ts": {
       "applyPoseModifiers": "Function",
@@ -8472,6 +8495,7 @@
     "aekasha/animation": [
       "ANIMATION_LOD_PRESET",
       "AimAngles",
+      "AnimAimIkDef",
       "AnimAimYawDef",
       "AnimBlend1DPoint",
       "AnimBlend2DPoint",
@@ -8488,6 +8512,7 @@
       "AnimLayerDef",
       "AnimLimbClampBone",
       "AnimLimbClampDef",
+      "AnimLookAtDef",
       "AnimModifierDef",
       "AnimModifierType",
       "AnimMotionDef",
