@@ -54,6 +54,7 @@ import {
   getCrowdPositions,
   spawnToolkitCharactersAsync,
   startToolkitAnimating,
+  type ToolkitHands,
   type ToolkitModel,
 } from './animationBenchToolkit';
 import { startBenchView } from './animationBenchView';
@@ -170,6 +171,10 @@ export const animationBenchSettings = {
   /** CHARACTERS: the floor of the graph's `FOOT_IK` and `LIMB_CLAMP` (`CASTS` the toolkit graph's
    * own; `RAY` a copy on the floor ray's plane, for the casts' cost: p402 Phase 5) */
   feet: 'CASTS' as 'CASTS' | 'RAY',
+  /** TOOLKIT and CHARACTERS: the graph's hands (p404 Phase 7): `OFF` a copy without its `HAND_IK`s,
+   * `ON` the graph as it is with no hand target set, `SET` with the pistol's (`holster`,
+   * `supportGrip`) */
+  hands: 'ON' as ToolkitHands,
 };
 
 /** Whether the path is on the toolkit graph (TOOLKIT, CHARACTERS, WORKER_SPIKE) */
@@ -253,6 +258,13 @@ const readUrlOverrides = () => {
   const meshLevel = Number(params.get('animBenchMeshLevel'));
   s.meshLevel = isToolkitPath() && Number.isInteger(meshLevel) && meshLevel > 0 ? meshLevel : 0;
   s.feet = s.path === 'CHARACTERS' && params.get('animBenchFeet') === 'ray' ? 'RAY' : 'CASTS';
+  const hands = params.get('animBenchHands');
+  s.hands =
+    (s.path === 'TOOLKIT' || s.path === 'CHARACTERS') && (hands === 'off' || hands === 'set')
+      ? hands === 'off'
+        ? 'OFF'
+        : 'SET'
+      : 'ON';
 };
 
 /** A LOD on an instance's root whose every screen size picks mesh level `level` (p388 Phase 5:

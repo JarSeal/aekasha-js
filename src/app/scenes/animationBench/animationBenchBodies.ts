@@ -1,7 +1,7 @@
 import type * as THREE from 'three/webgpu';
 import { getGroupByAppId, spawnImportedAsset } from 'aekasha';
 import type { ECSWorld } from 'aekasha';
-import { type AnimGraphDef, getSceneAnimGraph, setAnimationGraphAsync } from 'aekasha/animation';
+import { setAnimationGraphAsync } from 'aekasha/animation';
 import { createDynamicCharacter } from 'aekasha/character';
 import { createPhysicsEntity } from 'aekasha/physics';
 import type { EngineCharacter } from './animationBenchEngine';
@@ -9,7 +9,7 @@ import { BODY_MAX_VELOCITY, createBodyRunner } from './animationBenchBodiesScrip
 import {
   BENCH_MATERIAL_ID,
   finishToolkitCharacters,
-  TOOLKIT_GRAPH_ID,
+  getToolkitGraph,
   TOOLKIT_MODELS,
   type ToolkitSettings,
 } from './animationBenchToolkit';
@@ -41,25 +41,8 @@ export const BODY_SPACING = 6;
 type BodySettings = ToolkitSettings & { feet: 'CASTS' | 'RAY' };
 
 /**
- * The graph the characters get: the toolkit graph's id, or with `RAY` a copy whose `FOOT_IK` and
- * `LIMB_CLAMP` stand on the floor ray's plane (p402 Phase 5: the casts' cost against it). A new
- * object a load: one compile for every character.
- */
-const getBodyGraph = (feet: BodySettings['feet']): string | AnimGraphDef => {
-  if (feet === 'CASTS') return TOOLKIT_GRAPH_ID;
-  const graph = getSceneAnimGraph(TOOLKIT_GRAPH_ID);
-  if (!graph) throw new Error(`Animation bench: the scene has no graph "${TOOLKIT_GRAPH_ID}".`);
-  return {
-    ...graph,
-    modifiers: graph.modifiers?.map((m) =>
-      m.type === 'FOOT_IK' || m.type === 'LIMB_CLAMP' ? { ...m, floor: 'RAY' as const } : m
-    ),
-  };
-};
-
-/**
  * Makes the ground body and the characters at `positions` (their feet), attaches the toolkit graph
- * (or its `RAY` copy, `settings.feet`) to each with its character, and finishes them as TOOLKIT's (`finishToolkitCharacters`).
+ * (or its copy, `getToolkitGraph`: `settings.feet`, `settings.hands`) to each with its character, and finishes them as TOOLKIT's (`finishToolkitCharacters`).
  * @returns the characters, the script's runners and their reach, or null when the scene was left
  * meanwhile (`isCurrent`)
  */
@@ -70,7 +53,7 @@ export const spawnBodyCharactersAsync = async (
   opts: { isCurrent: () => boolean; skeletonMs: Float64Array }
 ) => {
   const model = TOOLKIT_MODELS[settings.model];
-  const graph = getBodyGraph(settings.feet);
+  const graph = getToolkitGraph(settings);
   const ground = createPhysicsEntity({
     colliders: { type: 'BOX', hx: 120, hy: 0.1, hz: 120 },
     body: { rigidType: 'FIXED', translation: { x: 0, y: -0.1, z: 0 } },

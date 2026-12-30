@@ -2718,8 +2718,8 @@ saved over it (see [Edits, drafts and saving](#edits-drafts-and-saving)).
 
 ## Performance
 
-What an animated character costs, what its IK and its feet's casts cost, how near the ground the
-casts keep its feet, and how to make a crowd cheaper: an **animation LOD** that
+What an animated character costs, what its IK, its hands and its feet's casts cost, how near the
+ground the casts keep its feet, and how to make a crowd cheaper: an **animation LOD** that
 evaluates distant and off-screen characters less often and stops posing their small bones, and a
 **distant mesh level** that draws a far character with fewer triangles and draws.
 
@@ -2826,6 +2826,46 @@ matter.
 `npx tsx devTools/bench/animationBench.ts --paths toolkit --counts 100 --models ual,mpfb --ik
 off,on --runs 3 --build`. The allocations need the dev server: `--runs 1 --warmup 1200`, no
 `--build`.
+:::
+
+**The hands**, measured on 2026-12-30 on the same desktop (a minified build, the median of three
+runs): 100 characters on the toolkit's [locomotion graph](#the-hands) with the
+[script above](#what-a-character-costs), against a copy of the graph without its twelve
+[`HAND_IK`](#hand-ik)s, and with the pistol's hand targets set (`holster`, and `supportGrip` on the
+pistol's two-hand grip, so the third that aim hold it with the left hand too). On bodies they walk
+circles on flat ground, as in [What the casts cost](#feet-on-stairs-and-rocks). The figures are a
+character's animation. That day the machine ran the graph slower than for the tables above (the
+same build of the graph, without hands, measured again: 28.0 µs on the UAL mannequin against
+20.2), so compare within a row:
+
+| Model, physics                     | Without hands | The graph's hands, no target set | With the pistol's targets |
+| ---------------------------------- | ------------: | -------------------------------: | ------------------------: |
+| UAL mannequin, no bodies           |       31.2 µs |                          29.8 µs |                   29.1 µs |
+| MPFB human, no bodies              |       46.3 µs |                          47.7 µs |                   48.6 µs |
+| UAL mannequin, physics on a worker |       29.4 µs |                          30.0 µs |                   29.9 µs |
+| MPFB human, physics on a worker    |       42.9 µs |                          44.4 µs |                   45.9 µs |
+| UAL mannequin, on the main thread  |       33.0 µs |                          37.8 µs |                   37.6 µs |
+| MPFB human, on the main thread     |       45.9 µs |                          48.9 µs |                   48.7 µs |
+
+- **Without bodies the hands cost nothing measurable:** the three columns are within the runs' own
+  spread. Most of the twelve are at weight 0 at any moment, and one whose target isn't set stays
+  off. The off hand's solve on the pistol is a two-bone solve, well under a microsecond.
+- **The wall hands cast** three rays each while their weight is on (an unarmed character under 0.8
+  m/s, a wall near or not), and only on a character with a body. On a worker (the default) the rays
+  go into the feet's request: about 1 µs a character. On the main thread they're cast in the
+  animation, 3-5 µs a character: 0.6 ms more of the whole CPU frame for the 100 mannequins (6.13 →
+  6.70 ms), and Rapier's answer to each ray is an object of its own, as with the feet's
+  ([an open issue](hub:issues/main-thread-foot-casts-allocate-in-rapier)). With many characters and
+  physics on the main thread, the Fact `leanOnWalls` set to false for those far from the camera
+  stops their casts.
+- **Nothing is allocated** by the hands: on the dev server, after 1200 frames, the engine's
+  animation allocates the same bytes a frame with and without them.
+
+::: dev-only Measuring the hands
+`npx tsx devTools/bench/animationBench.ts --paths toolkit,characters --counts 100 --models ual,mpfb
+--worker main,worker --hands off,on,set --runs 3 --build`: `--hands off` runs a copy of the toolkit
+graph without its `HAND_IK`s, `set` sets the pistol's `holster` and `supportGrip`. The allocations:
+`--runs 1 --warmup 1200`, no `--build`.
 :::
 
 ### Feet on stairs and rocks

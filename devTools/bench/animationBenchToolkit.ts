@@ -285,6 +285,7 @@ const caseLabel = (r: AnimationBenchResult) =>
   `${r.path === 'worker-spike' ? ', in a worker' : ''}` +
   `${r.feet === 'ray' ? ', feet on the ray' : ''}` +
   `${r.ik === 'on' ? ', looking and aiming (IK)' : ''}` +
+  `${r.hands === 'off' ? ', no hands' : r.hands === 'set' ? ', hand targets set' : ''}` +
   `${r.shadow ? ', shadow' : ''}${r.spread === 'crowd' ? ', crowd' : ''}` +
   `${r.lod && r.lod !== 'none' ? `, LOD ${r.lod}` : ''}${r.padMs ? `, pad ${r.padMs} ms` : ''}` +
   `${r.meshLevel ? `, mesh level ${r.meshLevel}` : ''}`;
