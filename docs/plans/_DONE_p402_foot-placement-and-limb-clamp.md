@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-5 implemented
+Status: implemented (Phases 0-6)
 Category: Animation, Characters
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Related: `src/_engine/features/animation/CLAUDE.md` (Pose modifiers: `FOOT_LOCK`, `FOOT_IK`; The drift's height), `src/_engine/features/character/CLAUDE.md` (the floor ray, `probes`), `src/_engine/features/physics/CLAUDE.md` (the queries in both worker targets), p421_kinematic-character-controller.md (its floor for the fact source), `docs/issues/i050_dynamic-character-hops-down-slopes.md` (the body's hops the visual hides)
@@ -224,7 +224,7 @@ At a run every place: `CASTS` 5.1 / 10.7 / 18.5 (-3.3), `RAY` 3.8 / 9.1 / 20.4 (
 - The terrain showcase's player as the mannequin: `features/terrain/intro.md`'s panel, `techniques/terrain-decals/guide.md` (the prints at the footstep notifies) and `techniques/terrain-blocks-blender/guide.md`. None of them said "capsule"; they said "a character".
 - The issue: `docs/issues/i125_main-thread-foot-casts-allocate-in-rapier.md`, linked from the Hub's What the casts cost.
 
-### Phase 6: Versions, changelog, done
+### Phase 6: Versions, changelog, done — done
 
 - From Phase 5: the app's change is the bench's `--feet` (`src/app/scenes/animationBench/`) and the gym's `feet-only-steps` region; the root `CLAUDE.md`'s bench line has `--feet` already (its modifiers line is still this phase's).
 - Sections (as p401's Phase 7): 1 the docs (the root `CLAUDE.md`, the nested ones, `readme.md`); 2 the versions (p400 D14: the engine, toolkit and app minors), `CHANGELOG.md`, `yarn checkVersions --against main`, the plan marked done (`git mv`, the references, p400's status and table).
@@ -234,6 +234,12 @@ At a run every place: `CASTS` 5.1 / 10.7 / 18.5 (-3.3), `RAY` 3.8 / 9.1 / 20.4 (
 - The root `CLAUDE.md`: the Architecture map's animation line adds the feet's casts (`FOOT_IK`'s `CASTS`, the plant predicted, `drift.ground`) and `LIMB_CLAMP`, the editor's line p402's Graph data fields, physics' line the ray batch and the reserved groups (in its Physics objects in JSON). Bootstrap flow's `animation()` gets a p402 clause (the casts, the drop, the prediction, `drift.ground`, the clamp). The Physics section names `RESERVED_INTERACTION_GROUPS` (the gym's stairs the example) and `castRayBatch`. The toolkit's `humanoidLocomotion/` line names the casts and the clamp; Terrain's `terrainShowcase` its mannequin player.
 - The nested files were kept current by Phases 1-5 (animation's, its editor's, character's, physics', verify's; no new `##`, so no `aek:covers`); the editor's first line names p402.
 - `readme.md`: the Physics API's ray batch and the engine's groups; Animation's `floor: 'CASTS'` and `LIMB_CLAMP`; the casts' cost in the performance table (the Hub's What the casts cost); the terrain showcase walked by the mannequin (its section and the scenes paragraph); the animation showcase's hill; the gym's stairs.
+
+**As built (section 2, versions and done):**
+
+- Engine 6.53.0 → 6.54.0, toolkit 3.14.0 → 3.15.0, app 1.56.0 → 1.57.0: minors (p400 D14), codenames kept. The character colliders' groups (Phase 1) are in the engine's Changed as a behaviour change, not a major: a collider filtering only an app's own groups no longer meets a character, and none of the app's scenes has one.
+- `CHANGELOG.md`'s entry (with a Fixed for Phase 4's `stateMask` and a Known for i085 and i125).
+- The plan's `git mv` to `_DONE_`. p402 taken out of p409's `Blocked by` (no other plan's named only p402); the `_DONE_` name in p401's and p400's `Blocks` and p400's child plans table; p400's status (p401-p402 implemented).
 
 ## Verification
 

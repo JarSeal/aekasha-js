@@ -4,6 +4,88 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-30 — p402_foot-placement-and-limb-clamp (p402 Phases 0-6)
+
+The procedural animation epic's second plan (p400's child p402): feet on the ground they stand on. Until now `FOOT_IK` put both feet on the plane through the character's single floor ray. With `floor: 'CASTS'` each foot casts its own three rays (heel, ball and toe tip), so on stairs, a kerb or a rock each foot stands on its own step, turned to its ground, with the pelvis lowered for the lower foot. A foot in the air comes down onto the step its next contact lands on. `LIMB_CLAMP` keeps the head, the hands and the feet over the floor in the tumbles, landings and get-ups that showed them through it. Under them, physics gets a ray batch (many rays as one worker request) and three interaction groups of the engine's own. Those let stairs have a smooth ramp the body walks and steps under it that only the feet see. The toolkit's locomotion graph uses both modifiers. The gym's stairs, the terrain showcase's rocks (its player is now the Ækasha mannequin) and the animation showcase's hill show them.
+
+### Engine 6.54.0 (Sunset)
+
+**Added**
+
+- **`FOOT_IK`'s `floor: 'CASTS'`** (`AnimFootIkDef`; `'RAY'`, the old behaviour, stays the default), with `castUp` (0.5 m), `castDown` (by default the leg's length) and `floorHalfLife` (0.05 s):
+  - three rays a foot, from above its animated place to under it, the highest hit its support (a rig without toe roles casts at the ankle);
+  - each foot's floor plane eased by the half-life, so a one-frame miss at an edge doesn't pop, without lagging a foot on a uniform slope;
+  - the foot turned to its hit's normal by its planted share, and the pelvis lowered by the most a leg needs, never raised over the pose;
+  - a foot held by `FOOT_LOCK` cast where it's held, taking its cast's height and normal;
+  - **the plant predicted:** a foot in the last half of its swing toward its next contact (from the clip set's `contacts`) also casts where that contact lands on the clip's root path, and the higher of the two hits wins. Up a step, the foot lifts onto it mid-swing; down one, it keeps the step it leaves until its own rays pass the edge;
+  - the fallbacks, per foot: rays that miss take the floor ray's plane, then the pose (no lift). A normal steeper than 60° counts as level, and a support over 1 m away (a teleport's reply still in flight) is ignored. A character that isn't a physics object (the editor's sandbox) doesn't cast.
+
+  On `MAIN_THREAD` the casts run in the frame. On `WORKER_THREAD` one request a frame carries every foot of every instance, and a foot uses the last reply, a frame late (Phase 0 measured the replies at 0.9 ms p50, 1.4 ms p95).
+- **`drift.ground`** (`AnimDriftDef`): `'RAY'` (the default) or `'FEET'`. With `'FEET'` a `GROUND` AnimState stands the visual on the lower of the casting feet's floors instead of the body's ray.
+- **`LIMB_CLAMP`** (`AnimLimbClampDef`, `AnimLimbClampBone`): the head, the hands and the feet (`bones`, by default all five) kept a `margin` over the floor (a number, or `{ head, hands, feet }`; by default 0.1 m for the head, 0.04 m for the hands, the rest heights for the feet).
+  - A hand or a foot is lifted by a two-bone solve with its end's rotation kept, pulled in at the height wanted when the floor is out of reach. The head is lifted by turning the neck (at most 60°).
+  - Its weight is the AnimStates' it names (`states`, by default every one) × their share of the layer's blend, so it fades with the crossfade.
+  - Its floor is `'RAY'` (the floor ray's plane, the default) or `'CASTS'`, a ray per end in the feet's batch (`castUp`, `castDown`). A foot on a casting `FOOT_IK`'s floor takes that floor.
+- **The ray batch** (on `aekasha/physics`): `WorldAPI.castRayBatch(rays, count, filter?)` and `castRayBatchSync(rays, count, out, filter?)`, plain `Float32Array`s (`RAY_BATCH_IN_STRIDE`, `RAY_BATCH_OUT_STRIDE`) with one `RayBatchFilter` for every ray. On `WORKER_THREAD` it's one request, the arrays transferred both ways. The query statistics count each ray.
+- **The engine's reserved interaction groups** (on `aekasha/physics`): `RESERVED_INTERACTION_GROUPS` (`CHARACTER` 15, `FEET_ONLY` 14, `BODY_ONLY` 13), and the packed presets `CHARACTER_COLLISION_GROUPS`, `FEET_ONLY_COLLISION_GROUPS` and `BODY_ONLY_COLLISION_GROUPS`. A `FEET_ONLY` collider (a step) is one the feet stand on and no character touches. A `BODY_ONLY` one (a ramp over the steps) is walked by bodies and not seen by the feet's casts.
+- The debugger:
+  - The Graph data tab edits the new keys: `FOOT_IK`'s floor keys, `drift.ground`, and `LIMB_CLAMP`'s ends, AnimStates, margins and floor. An AnimState's rename goes through a `LIMB_CLAMP`'s `states`.
+  - The Animation section reports each clamped end's lift.
+  - The Draw toggles (and `setPoseModifierDebugDraw`) draw each foot's own floor (its support a cross, a predicted landing another), and a clamped limb, its floor and its lift.
+- The docs:
+  - the Hub's Animation page: `FOOT_IK`'s "Each foot on its own ground", a step's edge as a known limit, `LIMB_CLAMP`, `drift.ground`, Humanoid locomotion's feet on stairs and rocks, Performance's figures and What the casts cost, Debugging, Key APIs;
+  - the Characters page: what the animation reads of a controller, so a kinematic controller reports the same probe fields;
+  - the Physics page: Reserved groups and the ray batch;
+  - two Techniques guides: the locomotion graph and debugging animation;
+  - the nested `CLAUDE.md` files for animation, the animation editor, characters and physics.
+
+**Changed**
+
+- **A character's colliders are in `CHARACTER_COLLISION_GROUPS`** (in `CHARACTER` alone, filtering every group but `FEET_ONLY`), unless its body plan gives its own groups. The floor ray, the wall cast and the stand-up cast use the same groups. Before, a character's colliders were in every group: now a collider whose filter names only an app's own groups no longer meets a character. None of the app's scenes has one, and every probe and path hash stayed the same.
+- The animation graph's runtime chunk, `AnimGraphRuntime.js`, grew from 47.1 to 53.2 kB gzip (the casts, the prediction and the clamp); `EngineRapier.js` grew 0.3 kB (the ray batch). The first download is unchanged.
+
+**Fixed**
+
+- A pose modifier's AnimState mask (`LIMB_CLAMP`'s `states`) is indexed by the compiled layer's AnimStates, where a Phrase is its parts. Indexing by the definition's put the mask on the wrong AnimStates after a Phrase. A Phrase named in `states` covers every part.
+
+**Known**
+
+- `docs/issues/i085_foot-over-a-step-edge-floats.md`: a foot straddling a step's nosing stands level on the upper step, its sole hanging up to a riser over the lower tread.
+- `docs/issues/i125_main-thread-foot-casts-allocate-in-rapier.md`: on `MAIN_THREAD` the casts allocate in Rapier's JS API (about 3.7 KB a character a frame).
+
+### Toolkit 3.15.0 (Gibbous)
+
+**Changed**
+
+- **`humanoidLocomotion.animGraph.json`:** its `FOOT_IK` casts (`floor: 'CASTS'`) on the move, idle, crouch, turns, pivots, hard landings and rolls. A `LIMB_CLAMP` (`floor: 'CASTS'`) holds the ends over the floor in `tumbleBrace`, `landHard`, `roll`, `tumble`, `getUpFront` and `getUpBack`. `drift.ground` stays `'RAY'`. The description says so. The UAL and MPFB clip sets are unchanged.
+
+### App 1.57.0 (Preschooler)
+
+**Changed**
+
+- **The gym's stairs** (`gymStairsAndWall.ts`): the ramp the body walks is `BODY_ONLY`, and the nine steps under it are `FEET_ONLY` colliders on a fixed body of their own, created last in the load so every earlier handle stays put. Shown in the Hub's physics page (region `feet-only-steps`).
+- The gym's box stack (`test_multi_box`) spawns at (-12, 2, 6), on the ground west of the wall, instead of inside the cube at (2, 2, 2), from where it was thrown across the stairs. The gym's probe hash and paths changed once. The worker targets and `MAIN_THREAD` no longer hash alike (the cube now rests where a character meets it, p428), which the gym's `unstableHash` names.
+- **The terrain showcase's player** is the Ækasha mannequin on the toolkit's locomotion graph, as the gym's is. Its footprints follow the animation's footstep notifies at the foot bone, in place of the capsule's stride system.
+- The animation showcase: `?animationShowcaseLegs=hill` starts the locomotion row's legs at the wait before the hill, where the copies walk its steps.
+- The animation bench scene: `animBenchFeet=ray` gives the bodies a copy of the toolkit graph with both foot modifiers on `'RAY'`, for the bench's `--feet`.
+- The player inputs work in the debug camera view (`enabledInDebugCam: 'ENABLED_IN_DEBUG'` on `tankPlayer.inputMap.json` and `thirdPersonGymArrowsPlayer.inputMap.json`), to watch the feet. The debug camera's Shift / Ctrl + drag also toggles run and crouch there.
+
+### Project
+
+**Added**
+
+- The scene runner's gym variants: `thirdPersonGymScene@course` (the old run and script, with the debugger) and `@stairs` (`devTools/verify/inputs/thirdPersonGymStairs.json`, 570 steps: up the stairs, down, a run up and a walk down, the probe mid-flight). A variant can take its own `inputScript` and `debugger: false` (`SceneTarget.skipDebugger`). Also `animationShowcase@locomotionHill` (530 steps, the copies on the hill's steps).
+- The animation bench's `--feet casts,ray` on its `characters` path: the casts' cost. Over 100 Ækasha mannequins on bodies (desktop, minified build), a character's animation is 30.0 µs against the floor ray's 21.5 on `MAIN_THREAD` (CPU frame 5.08 against 4.25 ms), and 26.3 against 24.1 on `WORKER_THREAD`.
+- Phase 0's spike (in git history): rays against sphere casts and the worker's frame of latency on a stairs, kerb, slope and rubble course. Three rays a foot was the only shape whose p95 error was 0 cm (the worst 2.9 cm); a sphere misses the same edges as one ray, and predicting from the velocity moves the misses rather than removing them. Its re-run on the real casts: over the course, the casts' p95 is 7.0 cm against the floor ray's 11.9.
+- `docs/issues/i085_foot-over-a-step-edge-floats.md` and `docs/issues/i125_main-thread-foot-casts-allocate-in-rapier.md`.
+
+**Changed**
+
+- `devTools/animation/humanoidLocomotionGraph.test.ts`: the modifiers' order, the `FOOT_IK`'s floor, and the clamp's ends, floor and AnimStates.
+- The readme: the ray batch and the engine's groups, `floor: 'CASTS'` and `LIMB_CLAMP` in Animation, the casts' cost in the performance table, the mannequin in the terrain showcase, the animation showcase's hill, the gym's stairs.
+- The root `CLAUDE.md`: the bench's `--feet`, the feet's casts and `LIMB_CLAMP` in the animation feature's lines, the reserved groups and the ray batch in Physics. `devTools/verify/CLAUDE.md`: the scene runner's variants.
+- `devTools/verify/baselines/`: `api.json` (the ray batch, the groups and the clamp's types on their entries), `bundle.json` (`AnimGraphRuntime.js` +6.1 kB gzip, `EngineRapier.js` +0.3 kB) and `docs.json` (100 % throughout).
+
 ## 2026-12-29 — p401_ik-solvers-limits-and-targets (p401 Phases 0-7)
 
 The procedural animation epic's first plan (p400's child p401): inverse kinematics on the animation graph. There are three solvers of our own (two-bone with a pole, FABRIK and CCD), joint limits in the rig JSON with defaults for every humanoid bone, IK targets an app points at a place, an entity or a bone, and the first two IK pose modifiers, `TWO_BONE_IK` and `CHAIN_IK`. A debug draw shows what every modifier did. The robot arm reaches for blocks, grabs them and sets them down in the new Hub example `ikReach`. Everything the epic's later plans solve (feet, look-at, hands, springs, ragdolls) builds on this.
