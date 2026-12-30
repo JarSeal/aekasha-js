@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../.schemas/importedAsset.schema.json",
+  "id": "ualHumanoid_rifleClips",
+  "fileName": "./ualHumanoid_rifleClips.glb",
+  "debugData": {
+    "name": "UAL humanoid rifle clips",
+    "description": "Test quality: the rifle stance's clips (Rifle_Idle_Loop, Rifle_Shoot, Rifle_Reload), the toolkit's rifle shouldered on Pistol_Idle_Loop's body (the chest turned further right, the head down to the stock), both hands on it (the right hand where the rig's weaponR holds its grip, the left palm, palmL, under its handguard), the shot's kick and the reload's turns from the rifle's path in KayKit Character Animations 1.1's two-hand clips (CC0, Kay Lousberg), the reload's left hand our own (the magazine out, a new one from the belt, seated), on the library's 65-bone skeleton (no mesh, no root motion). Our own work, CC0 like the library. Built by devTools/blender/buildUalHumanoid.py (rifleClips; the clips in rifleClips.py)."
+  }
+}
