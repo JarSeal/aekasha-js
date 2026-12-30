@@ -6,8 +6,9 @@
 //   its clips (`ClipPlayback.ik`, the clip set's `ik`) at their times, by the clips' blend weights
 //   (a clip without one counts 0): each curve 0 before `from`, a smoothstep up to 1 at `peak` and
 //   back down to 0 at `to`, a clip's curves of one name added up to 1. 1 without either.
-// - The weight: the modifier's × its layer's applied weight × the share; 0, or its target unset,
-//   it does nothing.
+// - The weight: the modifier's × the share, eased together by its `weightBlendTime` (p404 Phase 3,
+//   `applyPoseModifiers`: an `INERTIALIZE` switch in or out of its `states` puts the share at 1 or
+//   0 at once), × its layer's applied weight; 0, or its target unset, it does nothing.
 // - The hand's goal: the target's rotation × the tip's inverse (the hand turned so its tip takes
 //   the target's rotation), or the pose's own with `matchRotation` off; its position the target's
 //   less the tip's offset turned by that rotation and scaled by the hand's scale (the socket's
@@ -69,9 +70,13 @@ const curveAt = (time: number, from: number, peak: number, to: number) => {
   return x * x * (3 - 2 * x);
 };
 
-/** The modifier's share into `values` (`HAND_SHARE`): its states' weights in its layer's blend,
- * each × its clips' curves of its `curve` by their blend weights (1 without a curve) */
-const writeShare = (instance: AnimGraphInstance, modifier: AnimModifierInstance) => {
+/**
+ * A `HAND_IK`'s share into its `values` (`HAND_SHARE`): its states' weights in its layer's blend,
+ * each × its clips' curves of its `curve` by their blend weights (1 without a curve), before its
+ * weight's ease.
+ * @internal
+ */
+export const writeHandShare = (instance: AnimGraphInstance, modifier: AnimModifierInstance) => {
   const { values } = modifier;
   const { stateMask, curve } = modifier.modifier;
   values[MODIFIER_VALUE.HAND_SHARE] = 1;
@@ -129,9 +134,10 @@ const writeTurned = (
 };
 
 /**
- * A `HAND_IK` for the frame: its share and weight, its target read, the hand's goal from the
- * target and the tip, the arm solved to it toward its pole, blended by the weight; `values` its
- * weight, the solve's miss, the pose's gap and the share.
+ * A `HAND_IK` for the frame, its weight (its own × its share, `writeHandShare`'s) eased already:
+ * × its layer's, its target read, the hand's goal from the target and the tip, the arm solved to
+ * it toward its pole, blended by the weight; `values` its weight, the solve's miss and the pose's
+ * gap.
  * @internal
  */
 export const applyHandIk = (
@@ -148,10 +154,8 @@ export const applyHandIk = (
   values[MODIFIER_VALUE.IK_MISS] = NaN;
   values[MODIFIER_VALUE.HAND_GAP] = NaN;
   state[HAND_STATE.HAS_RUN] = 0;
-  writeShare(instance, modifier);
   const layerWeight = instance.layers[compiled.layer].values[LAYER_VALUE.WEIGHT];
-  values[MODIFIER_VALUE.WEIGHT] *=
-    (layerWeight > 1 ? 1 : layerWeight > 0 ? layerWeight : 0) * values[MODIFIER_VALUE.HAND_SHARE];
+  values[MODIFIER_VALUE.WEIGHT] *= layerWeight > 1 ? 1 : layerWeight > 0 ? layerWeight : 0;
   if (
     !(values[MODIFIER_VALUE.WEIGHT] > 0) ||
     !readIkTarget(world, data, instance, compiled.target)

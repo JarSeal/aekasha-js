@@ -340,9 +340,7 @@ describe('the humanoid locomotion graph', () => {
       'FOOT_IK',
       'AIM_IK',
       'LOOK_AT',
-      'HAND_IK',
-      'HAND_IK',
-      'HAND_IK',
+      ...Array<string>(7).fill('HAND_IK'),
       'LIMB_CLAMP',
     ]);
     // Each foot on its own floor: its rays at the heel, the ball and the toe's tip (p402 Phase 4),
@@ -378,7 +376,10 @@ describe('the humanoid locomotion graph', () => {
       aim: { type: 'POINT' },
       barrel: { type: 'TRANSFORM' },
       holster: { type: 'TRANSFORM' },
-      itemPlace: { type: 'TRANSFORM' },
+      itemHandle: { type: 'TRANSFORM' },
+      supportGrip: { type: 'TRANSFORM' },
+      carryHandleL: { type: 'TRANSFORM' },
+      carryHandleR: { type: 'TRANSFORM' },
     });
     const valueOf = (type: string, set: Values) => {
       const expression = graph.expressions.find(({ slot }) => slot === modifierOf(type).weightSlot);
@@ -419,52 +420,99 @@ describe('the humanoid locomotion graph', () => {
     expect(order.indexOf('LOOK_AT')).toBe(order.indexOf('AIM_IK') + 1);
   });
 
-  // p404 Phase 2
-  it("puts the right hand on the holster and the items around the clips' grips, after the look and before the clamp", () => {
+  // p404 Phases 2-3
+  it("puts the hands on the holster, the items' handles and the pistol's support grip, after the look and before the clamp", () => {
     const hands = graph.modifiers.filter(({ typeName }) => typeName === 'HAND_IK');
     const order = graph.modifiers.map(({ typeName }) => typeName);
     expect(order.indexOf('HAND_IK')).toBe(order.indexOf('LOOK_AT') + 1);
     expect(order.indexOf('LIMB_CLAMP')).toBe(order.lastIndexOf('HAND_IK') + 1);
-    expect(graph.ikCurves).toEqual(['grip']);
+    expect(graph.ikCurves).toEqual(['grip', 'hold']);
     /** A modifier's AnimStates by name, from its mask over its layer's */
     const statesOf = ({ layer, stateMask }: (typeof hands)[number]) =>
       graph.layers[layer].states.filter((_, s) => stateMask?.[s]).map(({ name }) => name);
+    const arm = (side: 'LEFT' | 'RIGHT') => [
+      `${side}_UPPER_ARM`,
+      `${side}_LOWER_ARM`,
+      `${side}_HAND`,
+    ];
     expect(
       hands.map((hand) => ({
         layer: graph.layers[hand.layer].name,
         target: graph.targets[hand.target].name,
         tip: hand.tipSocket,
         states: statesOf(hand),
+        curve: hand.curve < 0 ? null : graph.ikCurves[hand.curve],
         bones: hand.boneNames,
       }))
     ).toEqual([
+      // The right hand onto the holster and the floor's items around the grips (Phase 2)
       {
         layer: 'upper',
         target: 'holster',
         tip: 'weaponR',
         states: ['pistolEquip', 'pistolUnequip'],
-        bones: ['RIGHT_UPPER_ARM', 'RIGHT_LOWER_ARM', 'RIGHT_HAND'],
+        curve: 'grip',
+        bones: arm('RIGHT'),
       },
       {
         layer: 'base',
-        target: 'itemPlace',
-        tip: 'carryFrontR',
+        target: 'itemHandle',
+        tip: 'carrySideR',
         states: ['carryPickUp', 'carryPutDown'],
-        bones: ['RIGHT_UPPER_ARM', 'RIGHT_LOWER_ARM', 'RIGHT_HAND'],
+        curve: 'grip',
+        bones: arm('RIGHT'),
       },
       {
         layer: 'base',
-        target: 'itemPlace',
+        target: 'itemHandle',
         tip: 'carryR',
         states: ['carryOneHandPickUp', 'carryOneHandPutDown'],
-        bones: ['RIGHT_UPPER_ARM', 'RIGHT_LOWER_ARM', 'RIGHT_HAND'],
+        curve: 'grip',
+        bones: arm('RIGHT'),
+      },
+      // The off hand on the pistol in its idle and shots (Phase 3)
+      {
+        layer: 'upper',
+        target: 'supportGrip',
+        tip: 'weaponL',
+        states: ['pistolIdle', 'pistolFire'],
+        curve: null,
+        bones: arm('LEFT'),
+      },
+      // The crate's handles: the left hand through the pick-up and the put-down (after the right
+      // hand's, which the crate rides), both in the idle
+      {
+        layer: 'base',
+        target: 'carryHandleL',
+        tip: 'carrySideL',
+        states: ['carryPickUp', 'carryPutDown'],
+        curve: 'hold',
+        bones: arm('LEFT'),
+      },
+      {
+        layer: 'upper',
+        target: 'carryHandleL',
+        tip: 'carrySideL',
+        states: ['carryIdle'],
+        curve: null,
+        bones: arm('LEFT'),
+      },
+      {
+        layer: 'upper',
+        target: 'carryHandleR',
+        tip: 'carrySideR',
+        states: ['carryIdle'],
+        curve: null,
+        bones: arm('RIGHT'),
       },
     ]);
-    for (const hand of hands) {
+    for (const [h, hand] of hands.entries()) {
       // Its weight its AnimStates' and their clips' curves alone, the hand turned with the item,
-      // the elbow where the pose bends it
-      expect(hand).toMatchObject({ weight: 1, weightSlot: -1, curve: 0, matchRotation: true });
+      // the elbow where the pose bends it; Phase 3's eased over 0.15 s (their switches are
+      // INERTIALIZE: the share would jump), Phase 2's at once (their curves are 0 there)
+      expect(hand).toMatchObject({ weight: 1, weightSlot: -1, matchRotation: true });
       expect(hand.softReach).toBe(0);
+      expect(hand.weightRate).toBeCloseTo(h < 3 ? Infinity : 1 / 0.15);
     }
   });
 

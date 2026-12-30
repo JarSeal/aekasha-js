@@ -74,10 +74,12 @@ const TURN = new THREE.Quaternion().setFromEuler(
 );
 
 /** The base layer's two AnimStates (`still` and `reach`, both `sink`), crossed over 0.5 s by the
- * Fact `reach`, and the `HAND_IK`s given (each at the Fact `w`'s weight by default) */
+ * Fact `reach` (or switched by `INERTIALIZE`: the target at weight 1 at once), and the `HAND_IK`s
+ * given (each at the Fact `w`'s weight by default) */
 const attachHands = (
   hands: readonly Partial<AnimHandIkDef>[],
-  clipSets?: Record<string, ClipSetDef>
+  clipSets?: Record<string, ClipSetDef>,
+  kind?: 'INERTIALIZE'
 ) =>
   setAnimationGraphAsync(
     entityId,
@@ -98,8 +100,8 @@ const attachHands = (
             { name: 'reach', motion: { slot: 'reach' } },
           ],
           transitions: [
-            { from: 'still', to: 'reach', when: 'reach', duration: 0.5 },
-            { from: 'reach', to: 'still', when: '!reach', duration: 0.5 },
+            { from: 'still', to: 'reach', when: 'reach', duration: 0.5, ...(kind && { kind }) },
+            { from: 'reach', to: 'still', when: '!reach', duration: 0.5, ...(kind && { kind }) },
           ],
         },
       ],
@@ -366,6 +368,42 @@ describe('HAND_IK', () => {
     expect(shares[5]).toBeLessThan(0.5);
     expect(shares.at(-1)).toBe(1);
     expect(placeOf(BONE.handL).position.distanceTo(point)).toBeLessThan(1e-5);
+  });
+
+  test('weightBlendTime eases the share too: an INERTIALIZE switch in and out of its states', async () => {
+    expect(
+      await attachHands(
+        [{ states: ['reach'], weightBlendTime: 0.25 }, { states: ['reach'] }],
+        undefined,
+        'INERTIALIZE'
+      )
+    ).toBe(true);
+    frame();
+    expect(setAnimationTarget(entityId, 'grip', { position: reachable(), rotation: TURN })).toBe(
+      true
+    );
+    frame();
+    // Out of its AnimStates: skipped, its share kept and its gap NaN (the section's reason)
+    expect(handValues()).toMatchObject({ weight: 0, share: 0 });
+    expect(handValues().gap).toBeNaN();
+    setAnimationFact(entityId, 'reach', true);
+    const rises: number[] = [];
+    for (let i = 0; i < 20; i++) {
+      frame();
+      // The switch puts `reach` at 1 at once: the unblended one jumps, the eased one rises
+      expect(handValues(1)).toMatchObject({ weight: 1, share: 1 });
+      expect(handValues().share).toBe(1);
+      rises.push(handValues().weight);
+    }
+    // At 1 / 0.25 s, a 60th of a second each frame
+    expect(rises[0]).toBeCloseTo(4 / 60, 9);
+    expect(rises[5]).toBeCloseTo(24 / 60, 9);
+    expect(rises.at(-1)).toBe(1);
+    setAnimationFact(entityId, 'reach', false);
+    frame();
+    expect(handValues(1).weight).toBe(0);
+    expect(handValues().share).toBe(0);
+    expect(handValues().weight).toBeCloseTo(1 - 4 / 60, 9);
   });
 
   test("a curve: the weight follows the clip's time, up to its peak and back", async () => {

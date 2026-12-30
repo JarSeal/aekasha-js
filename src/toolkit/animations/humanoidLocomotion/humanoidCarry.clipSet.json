@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.schemas/clipSet.schema.json",
   "name": "Humanoid carry (UAL)",
-  "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotion with setAnimationClipSet under the name 'carry', once, when the character gets the item. The pick-up's grip where the hands take the item, the put-down's release where they leave it, so an app attaches it to the rig's socket (carryFrontR) and detaches it there; the same clip and notifies in both layers' slots. Edit this file, by hand or in the animation editor, and keep its MPFB copy in step: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames).",
+  "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotion with setAnimationClipSet under the name 'carry', once, when the character gets the item. The pick-up's grip where the hands take the item, the put-down's release where they leave it, so an app attaches it to the rig's socket (carryFrontR) and detaches it there; the same clip and notifies in both layers' slots. Edit this file, by hand or in the animation editor, and keep its MPFB copy in step: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The pick-up's and the put-down's ik curves grip hold the right hand on the crate's right handle on the floor around the grip and the release (two curves sharing an edge), so the graph's HAND_IK puts the rig's carrySideR on the graph's target itemHandle, where the app stands the crate; their curves hold hold the left hand on the crate's left handle (the target carryHandleL, the crate on the floor and then on the right hand) from its reach to the pick-up's end and from the put-down's start past the release, where the clip's left hand comes late and leaves early: the right hand within 2 cm and 4°, the left 5-7 cm off the crate at the grip and the release (there the arm is straight: the IK takes it as far as it reaches).",
   "importId": "ualHumanoid",
   "clips": {
     "carryIdle": {
@@ -19,6 +19,32 @@
           "time": 0.767,
           "bone": "RIGHT_HAND"
         }
+      ],
+      "ik": [
+        {
+          "name": "grip",
+          "from": 0.433,
+          "peak": 0.733,
+          "to": 0.8
+        },
+        {
+          "name": "grip",
+          "from": 0.733,
+          "peak": 0.8,
+          "to": 1.1
+        },
+        {
+          "name": "hold",
+          "from": 0.433,
+          "peak": 0.733,
+          "to": 1.933
+        },
+        {
+          "name": "hold",
+          "from": 0.733,
+          "peak": 1.933,
+          "to": 1.933
+        }
       ]
     },
     "carryUnequip": {
@@ -31,6 +57,32 @@
           "name": "release",
           "time": 1.167,
           "bone": "RIGHT_HAND"
+        }
+      ],
+      "ik": [
+        {
+          "name": "grip",
+          "from": 0.833,
+          "peak": 1.133,
+          "to": 1.2
+        },
+        {
+          "name": "grip",
+          "from": 1.133,
+          "peak": 1.2,
+          "to": 1.5
+        },
+        {
+          "name": "hold",
+          "from": 0,
+          "peak": 0,
+          "to": 1.2
+        },
+        {
+          "name": "hold",
+          "from": 0,
+          "peak": 1.2,
+          "to": 1.5
         }
       ]
     },
@@ -45,6 +97,32 @@
           "time": 0.767,
           "bone": "RIGHT_HAND"
         }
+      ],
+      "ik": [
+        {
+          "name": "grip",
+          "from": 0.433,
+          "peak": 0.733,
+          "to": 0.8
+        },
+        {
+          "name": "grip",
+          "from": 0.733,
+          "peak": 0.8,
+          "to": 1.1
+        },
+        {
+          "name": "hold",
+          "from": 0.433,
+          "peak": 0.733,
+          "to": 1.933
+        },
+        {
+          "name": "hold",
+          "from": 0.733,
+          "peak": 1.933,
+          "to": 1.933
+        }
       ]
     },
     "carryPutDown": {
@@ -57,6 +135,32 @@
           "name": "release",
           "time": 1.167,
           "bone": "RIGHT_HAND"
+        }
+      ],
+      "ik": [
+        {
+          "name": "grip",
+          "from": 0.833,
+          "peak": 1.133,
+          "to": 1.2
+        },
+        {
+          "name": "grip",
+          "from": 1.133,
+          "peak": 1.2,
+          "to": 1.5
+        },
+        {
+          "name": "hold",
+          "from": 0,
+          "peak": 0,
+          "to": 1.2
+        },
+        {
+          "name": "hold",
+          "from": 0,
+          "peak": 1.2,
+          "to": 1.5
         }
       ]
     }

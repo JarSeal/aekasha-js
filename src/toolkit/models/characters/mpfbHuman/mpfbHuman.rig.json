@@ -131,6 +131,45 @@
         "y": 22.2,
         "z": 135
       }
+    },
+    "weaponL": {
+      "role": "LEFT_HAND",
+      "position": {
+        "x": 0.0188,
+        "y": 0.0618,
+        "z": -0.0056
+      },
+      "rotation": {
+        "x": -104.2,
+        "y": 1.7,
+        "z": 177.9
+      }
+    },
+    "carrySideL": {
+      "role": "LEFT_HAND",
+      "position": {
+        "x": 0.0273,
+        "y": 0.0147,
+        "z": 0.0111
+      },
+      "rotation": {
+        "x": -72.8,
+        "y": -17.5,
+        "z": -125.6
+      }
+    },
+    "carrySideR": {
+      "role": "RIGHT_HAND",
+      "position": {
+        "x": -0.017,
+        "y": 0.0009,
+        "z": -0.0372
+      },
+      "rotation": {
+        "x": -69.9,
+        "y": 22.2,
+        "z": 135
+      }
     }
   },
   "limits": {

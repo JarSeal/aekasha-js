@@ -1012,7 +1012,10 @@ export type AnimHandIkDef = {
    * expression over them (default 1; 0 skips it). */
   weight?: number | string;
   /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
-   * eased linearly, as a layer's (default 0: at once). */
+   * eased linearly, as a layer's (default 0: at once); the value is its weight × its `states`'
+   * and `curve`'s share, so a switch in or out of its AnimStates eases too (an `INERTIALIZE` one
+   * puts the share at 1 or 0 at once), and a curve changing no faster than 1 / this a second is
+   * followed exactly. */
   weightBlendTime?: number;
   /** The layer whose applied weight it's scaled by and whose AnimStates and clips `states` and
    * `curve` read (default the base, always 1). */
@@ -1035,7 +1038,7 @@ export type AnimHandIkDef = {
    * 1 (default 0: exact). */
   softReach?: number;
   /** The AnimStates of its layer it applies in: its weight × their share of the layer's blend, so
-   * it fades in and out with them (default every AnimState). */
+   * it fades in and out with them (default every AnimState; with `weightBlendTime`, eased). */
   states?: readonly string[];
   /** A name of its layer's clips' `ik` curves (their clip sets'): its weight × their value at the
    * clips' times, by the clips' weights, so it follows the clip (a clip without one counts 0;

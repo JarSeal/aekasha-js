@@ -275,7 +275,16 @@
     "holster": {
       "type": "TRANSFORM"
     },
-    "itemPlace": {
+    "itemHandle": {
+      "type": "TRANSFORM"
+    },
+    "supportGrip": {
+      "type": "TRANSFORM"
+    },
+    "carryHandleL": {
+      "type": "TRANSFORM"
+    },
+    "carryHandleR": {
       "type": "TRANSFORM"
     }
   },
@@ -3419,18 +3428,54 @@
     {
       "type": "HAND_IK",
       "side": "RIGHT",
-      "target": "itemPlace",
-      "tip": "carryFrontR",
+      "target": "itemHandle",
+      "tip": "carrySideR",
       "states": ["carryPickUp", "carryPutDown"],
       "curve": "grip"
     },
     {
       "type": "HAND_IK",
       "side": "RIGHT",
-      "target": "itemPlace",
+      "target": "itemHandle",
       "tip": "carryR",
       "states": ["carryOneHandPickUp", "carryOneHandPutDown"],
       "curve": "grip"
+    },
+    {
+      "type": "HAND_IK",
+      "layer": "upper",
+      "side": "LEFT",
+      "target": "supportGrip",
+      "tip": "weaponL",
+      "states": ["pistolIdle", "pistolFire"],
+      "weightBlendTime": 0.15
+    },
+    {
+      "type": "HAND_IK",
+      "side": "LEFT",
+      "target": "carryHandleL",
+      "tip": "carrySideL",
+      "states": ["carryPickUp", "carryPutDown"],
+      "curve": "hold",
+      "weightBlendTime": 0.15
+    },
+    {
+      "type": "HAND_IK",
+      "layer": "upper",
+      "side": "LEFT",
+      "target": "carryHandleL",
+      "tip": "carrySideL",
+      "states": ["carryIdle"],
+      "weightBlendTime": 0.15
+    },
+    {
+      "type": "HAND_IK",
+      "layer": "upper",
+      "side": "RIGHT",
+      "target": "carryHandleR",
+      "tip": "carrySideR",
+      "states": ["carryIdle"],
+      "weightBlendTime": 0.15
     },
     {
       "type": "LIMB_CLAMP",

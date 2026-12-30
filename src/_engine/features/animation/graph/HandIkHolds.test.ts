@@ -42,12 +42,14 @@ import {
   setAnimationFact,
   setAnimationGraphAsync,
 } from './AnimGraphApi';
+import { MODIFIER_VALUE } from './AnimGraphSeam';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
 import {
   createGraphTestInstance,
   graphTestRuntime,
   registerGraphTestImport,
 } from './AnimGraphTestRig';
+import { setAnimationTarget } from './AnimTargetApi';
 import { clearClipSetMetadata } from './ClipSets';
 import { resetRandomStreams } from '../../../utils/RandomStreams';
 
@@ -163,19 +165,6 @@ const gapOf = (a: THREE.Matrix4, b: THREE.Matrix4) => ({
   degrees: rotation(a).angleTo(rotation(b)) / DEGREES,
 });
 
-/** A frame as a rig JSON's socket on its bone's role (metres to 0.1 mm, degrees to 0.1°) */
-const asSocket = (role: string, m: THREE.Matrix4) => {
-  const at = position(m);
-  const angles = new THREE.Euler().setFromQuaternion(rotation(m));
-  const mm = (x: number) => Math.round(x * 1e4) / 1e4 + 0;
-  const tenth = (x: number) => Math.round((x / DEGREES) * 10) / 10 + 0;
-  return {
-    role,
-    position: { x: mm(at.x), y: mm(at.y), z: mm(at.z) },
-    rotation: { x: tenth(angles.x), y: tenth(angles.y), z: tenth(angles.z) },
-  };
-};
-
 /** A crate's handle on a side in its frame: its side's centre (+x the rig's left), its rotation
  * the crate's */
 const handleOf = (side: 'L' | 'R', width: number) =>
@@ -261,6 +250,9 @@ const createRunAsync = async (
   };
   return {
     entityId,
+    data: data as AnimationData,
+    instance,
+    rig,
     left: boneOf('LEFT_HAND'),
     right: boneOf('RIGHT_HAND'),
     boneAt,
@@ -306,54 +298,131 @@ const mirrorWeaponR = (
   return { weaponL, symmetry };
 };
 
-/** Per label, a gap's frames: their count, mean and largest (cm) and largest angle (°) */
-const summarizeGaps = (gaps: { label: string; cm: number; degrees: number }[]) => {
-  const rows: Record<
-    string,
-    { frames: number; 'mean cm': string; 'max cm': string; 'max °': string }
-  > = {};
-  const sums: Record<string, number> = {};
-  for (const { label, cm, degrees } of gaps) {
-    const row = (rows[label] ??= { frames: 0, 'mean cm': '0', 'max cm': '0', 'max °': '0' });
-    row.frames++;
-    sums[label] = (sums[label] ?? 0) + cm;
-    row['mean cm'] = (sums[label] / row.frames).toFixed(2);
-    row['max cm'] = Math.max(Number(row['max cm']), cm).toFixed(2);
-    row['max °'] = Math.max(Number(row['max °']), degrees).toFixed(1);
+/** The pistol's support grip in its frame (`weaponR`'s): the UAL mannequin's left hand's `weaponL`
+ * in the idle at the aim's neutral (the sweep measures it again on its first rig: within
+ * `SOCKET_TOLERANCE`), what an app's `supportGrip` target gives as its offset on the pistol */
+const PISTOL_SUPPORT = {
+  position: { x: 0.0174, y: -0.0519, z: -0.0444 },
+  rotation: { x: -3.4, y: -32.1, z: -50.2 },
+} as const;
+const pistolSupport = socketMatrix(PISTOL_SUPPORT);
+/** How near a socket the sweep works out must be to the rig JSON's (its rounding): cm, degrees */
+const SOCKET_TOLERANCE = { cm: 0.01, degrees: 0.1 };
+/** How much faster than the clip's own the tip's path may change with the IK (HandIkRigs.test.ts'
+ * bound) */
+const MAX_JERK_RATIO = 1.3;
+/** A hold's gap at its full weight, cm and degrees: the solve's, or the arm's reach (its miss);
+ * the MPFB human's off hand walking at the aim's down pose turns 0.14° off with its place exact,
+ * not explained yet (no joint limit in the two-bone solve, its bones' scales 1) */
+const HELD = { cm: 0.1, degrees: 0.2 };
+
+/** A matrix as a bone socket's offset, unrounded */
+const offsetOf = (m: THREE.Matrix4) => {
+  const at = position(m);
+  const angles = new THREE.Euler().setFromQuaternion(rotation(m));
+  return {
+    position: { x: at.x, y: at.y, z: at.z },
+    rotation: { x: angles.x / DEGREES, y: angles.y / DEGREES, z: angles.z / DEGREES },
+  };
+};
+
+/** A gap's frame: its label, the gap, the `HAND_IK`'s weight and miss (cm), the tip's place */
+type Gap = { label: string; cm: number; degrees: number; weight: number; miss: number };
+
+/** Per label, a gap's frames: their count, mean and largest (cm) and largest angle (°); with
+ * `afters`, the same frames after, `before → after` */
+const summarizeGaps = (befores: readonly Gap[], afters?: readonly Gap[]) => {
+  const rows: Record<string, Record<string, string | number>> = {};
+  const sum = (gaps: readonly Gap[], label: string) => {
+    const of = gaps.filter((gap) => gap.label === label);
+    const mean = of.reduce((total, { cm }) => total + cm, 0) / of.length;
+    const max = Math.max(...of.map(({ cm }) => cm));
+    const degrees = Math.max(...of.map(({ degrees: d }) => d));
+    return {
+      frames: of.length,
+      mean: mean.toFixed(2),
+      max: max.toFixed(2),
+      degrees: degrees.toFixed(1),
+    };
+  };
+  for (const label of new Set(befores.map((gap) => gap.label))) {
+    const was = sum(befores, label);
+    const is = afters && sum(afters, label);
+    rows[label] = {
+      frames: was.frames,
+      'mean cm': is ? `${was.mean} → ${is.mean}` : was.mean,
+      'max cm': is ? `${was.max} → ${is.max}` : was.max,
+      'max °': is ? `${was.degrees} → ${is.degrees}` : was.degrees,
+    };
   }
   return rows;
 };
 
-/** The pistol's support grip in its frame (`weaponR`'s): the UAL mannequin's left hand's
- * `weaponL` in the idle at the aim's neutral, its first rig's run, the others measured against */
-let pistolSupport: THREE.Matrix4 | null = null;
+/** Asserts a hold's frames at its full weight are on the target (or at the arm's reach) */
+const expectHeld = (gaps: readonly Gap[], what: string) => {
+  let held = 0;
+  for (const gap of gaps) {
+    if (!(gap.weight >= 0.999) || gap.label.endsWith('(switch)')) continue;
+    held++;
+    expect.soft(gap.degrees, `${what} ${gap.label}`).toBeLessThan(HELD.degrees);
+    if (gap.cm >= HELD.cm) {
+      expect
+        .soft(Math.abs(gap.cm - gap.miss), `${what} ${gap.label}: at the reach`)
+        .toBeLessThan(0.05);
+    }
+  }
+  return held;
+};
+
+/** A `HAND_IK` of the run's graph by its tip and layer, or null (none: the graph without them) */
+const findHand = (run: Run, tip: string, layer: string) =>
+  run.instance.modifiers.find(
+    ({ modifier }) =>
+      modifier.tipSocket === tip && run.instance.graph.layers[modifier.layer].name === layer
+  ) ?? null;
+const weightOf = (hand: ReturnType<typeof findHand>) => hand?.values[MODIFIER_VALUE.WEIGHT] ?? 0;
+const missOf = (hand: ReturnType<typeof findHand>) =>
+  (hand?.values[MODIFIER_VALUE.IK_MISS] ?? NaN) * 100;
 
 /** The pistol's ways, standing or walking: the draw, the idle and the aim, shots, a reload, the
- * holster; the off hand's gap to the support grip each frame and the holster's at the grips */
-const measurePistol = (run: Run, weaponL: THREE.Matrix4, isWalking: boolean) => {
+ * holster; the off hand's `weaponL` from the support grip each frame, `weaponR` from `holsterR` at
+ * the grips, and (`measured`) the left hand's `weaponL` in the pistol's frame in the idle; with
+ * the graph's `HAND_IK`s, `supportGrip` set as an app sets it on the pistol */
+const measurePistol = (run: Run, isWalking: boolean) => {
   const { entityId, step } = run;
   const pistol = run.socketAt('weaponR');
   const holster = run.socketAt('holsterR');
-  const offHand = () => run.boneAt(run.left).multiply(weaponL);
+  const offHand = run.socketAt('weaponL');
+  const hand = findHand(run, 'weaponL', 'upper');
+  if (hand) {
+    const weaponR = run.rig.sockets.weaponR;
+    expect(
+      setAnimationTarget(entityId, 'supportGrip', {
+        bone: run.rig.roles.RIGHT_HAND!,
+        offset: offsetOf(socketMatrix(weaponR).multiply(pistolSupport)),
+      })
+    ).toBe(true);
+  }
   const grips: Record<string, string> = {};
   const off = onAnimationNotify((event) => {
     if (event.entityId !== entityId || event.notify !== 'grip') return;
     const { cm, degrees } = gapOf(pistol(), holster());
-    grips[event.clip] = `${cm.toFixed(1)} cm ${degrees.toFixed(1)}°`;
+    grips[event.clip] = `${cm.toFixed(2)} cm ${degrees.toFixed(2)}°`;
   });
-  const gaps: { label: string; cm: number; degrees: number }[] = [];
-  const supports: THREE.Matrix4[] = [];
+  const gaps: Gap[] = [];
+  const measured: THREE.Matrix4[] = [];
   const record = (label: string, frames: number) => {
     for (let f = 0; f < frames; f++) {
       step();
       const { state } = run.currentOf('upper');
       if (label === 'idle' && state === 'pistolIdle') {
-        supports.push(pistol().invert().multiply(offHand()));
+        measured.push(pistol().invert().multiply(offHand()));
       }
-      if (!pistolSupport) continue;
       gaps.push({
         label: `${label}: ${state}`,
         ...gapOf(offHand(), pistol().multiply(pistolSupport)),
+        weight: weightOf(hand),
+        miss: missOf(hand),
       });
     }
   };
@@ -363,18 +432,6 @@ const measurePistol = (run: Run, weaponL: THREE.Matrix4, isWalking: boolean) => 
     setAnimationFact(entityId, 'stance', 'PISTOL');
     record('draw', FPS * 1.5);
     record('idle', FPS * 2);
-    if (!pistolSupport) {
-      // The mean of the idle's frames (their spread is 0.2 cm): the support grip
-      const at = new THREE.Vector3();
-      for (const m of supports) at.add(position(m));
-      at.divideScalar(supports.length);
-      pistolSupport = new THREE.Matrix4().compose(
-        at,
-        rotation(supports[0]),
-        new THREE.Vector3(1, 1, 1)
-      );
-      record('idle', FPS);
-    }
     setAnimationFact(entityId, 'aimPitch', AIM_PITCH_DOWN);
     record('pitch down', FPS);
     setAnimationFact(entityId, 'aimPitch', AIM_PITCH_UP);
@@ -394,100 +451,193 @@ const measurePistol = (run: Run, weaponL: THREE.Matrix4, isWalking: boolean) => 
   } finally {
     off();
   }
-  return { gaps, grips };
+  return { gaps, grips, measured };
 };
 
-/** One frame of a carry's way: its clip's time and the frames the crate's place is worked out of */
-type CarryFrame = {
-  time: number;
-  left: THREE.Matrix4;
-  right: THREE.Matrix4;
-  /** The crate on the right hand (`carryFrontR`) and on the chest (`carryFront`) */
-  onHand: THREE.Matrix4;
-  onChest: THREE.Matrix4;
-};
+/** Where the crate is, which the hands' gaps are against: on the floor before the pick-up's grip
+ * and after the put-down's release, on the right hand between (by its right handle), on the chest
+ * (`carryFront`) in the idle */
+type CratePhase = 'FLOOR' | 'HAND' | 'CHEST';
 
-/** The crate's ways, standing: the pick-up (the step into it), the idle standing and walking, the
- * put-down; each frame's hands and the crate's sockets */
-const measureCrate = (run: Run) => {
+/** The crate's floor places (its centre, upright, facing the rig's forward) for the pick-up and
+ * the put-down: where the right hand's `carryFrontR` is at their notifies without the HAND_IKs */
+type CratePlaces = { pickUp: THREE.Matrix4; putDown: THREE.Matrix4 };
+
+/**
+ * The crate's ways, standing, for a crate `width` wide: the step into the pick-up, the pick-up,
+ * the idle standing and walking, the put-down. Each frame the hands' `carrySide` tips from the
+ * crate's handles where it is, and the left and right `HAND_IK`s' weights. With the graph's
+ * `HAND_IK`s, its targets set as an app sets them: `itemHandle` the right handle on the floor at
+ * each way's start (`places`, the run before's), `carryHandleL` the left one where the crate is,
+ * `carryHandleR` the right one in the idle.
+ */
+const measureCrate = (run: Run, width: number, places?: CratePlaces) => {
   const { entityId, step } = run;
-  const onHand = run.socketAt('carryFrontR');
+  const left = run.socketAt('carrySideL');
+  const right = run.socketAt('carrySideR');
   const onChest = run.socketAt('carryFront');
-  let notifyFrame = -1;
-  const frames = { pickUp: [] as CarryFrame[], putDown: [] as CarryFrame[] };
-  const notifies = { pickUp: -1, putDown: -1 };
-  const off = onAnimationNotify((event) => {
-    if (event.entityId !== entityId || notifyFrame >= 0) return;
-    if (event.notify === 'grip' && event.clip === 'PickUp_Carry') {
-      setAnimationFact(entityId, 'stance', 'CARRY');
-    } else if (event.notify === 'release' && event.clip === 'PutDown_Carry') {
-      setAnimationFact(entityId, 'stance', 'UNARMED');
-    } else return;
-    notifyFrame = 0;
-  });
-  const frameNow = (time: number): CarryFrame => ({
-    time,
-    left: run.boneAt(run.left),
-    right: run.boneAt(run.right),
-    onHand: onHand(),
-    onChest: onChest(),
-  });
-  const recordWay = (way: 'pickUp' | 'putDown', state: string, clip: string) => {
-    notifyFrame = -1;
-    for (let f = 0; f < FPS * 3; f++) {
-      step();
-      const time = run.clipTime('base', state, clip);
-      if (time < 0) {
-        if (frames[way].length > 0) break;
-        continue;
+  const handleL = handleOf('L', width);
+  const handleR = handleOf('R', width);
+  /** The crate on the right hand by its right handle */
+  const onHand = () => right().multiply(handleR.clone().invert());
+  const holdL = findHand(run, 'carrySideL', 'base');
+  const idleL = findHand(run, 'carrySideL', 'upper');
+  const idleR = findHand(run, 'carrySideR', 'upper');
+  const rightBone = run.rig.roles.RIGHT_HAND!;
+  const chest = run.rig.sockets.carryFront;
+  const chestBone = chest.bone ?? run.rig.roles[chest.role!]!;
+  let phase: CratePhase = 'FLOOR';
+  let floor = places?.pickUp ?? null;
+  /** The targets an app sets for where the crate is now */
+  const setTargets = () => {
+    if (!holdL || !floor) return;
+    if (phase === 'FLOOR') {
+      const at = floor.clone().multiply(handleL);
+      setAnimationTarget(entityId, 'carryHandleL', {
+        position: position(at),
+        rotation: rotation(at),
+      });
+    } else if (phase === 'HAND') {
+      const inHand = socketMatrix(run.rig.sockets.carrySideR).multiply(handleR.clone().invert());
+      setAnimationTarget(entityId, 'carryHandleL', {
+        bone: rightBone,
+        offset: offsetOf(inHand.multiply(handleL)),
+      });
+    } else {
+      for (const [target, handle] of [
+        ['carryHandleL', handleL],
+        ['carryHandleR', handleR],
+      ] as const) {
+        setAnimationTarget(entityId, target, {
+          bone: chestBone,
+          offset: offsetOf(socketMatrix(chest).multiply(handle)),
+        });
       }
-      if (notifyFrame === 0) {
-        notifies[way] = frames[way].length;
-        notifyFrame = 1;
-      }
-      frames[way].push(frameNow(time));
     }
   };
-  const idle: CarryFrame[] = [];
-  const idleWalking: CarryFrame[] = [];
-  /** The right hand's move a frame round the step into the pick-up (cm), and the idle's clip */
+  const setItemHandle = (place: THREE.Matrix4 | undefined) => {
+    if (!holdL || !place) return;
+    const at = place.clone().multiply(handleR);
+    setAnimationTarget(entityId, 'itemHandle', { position: position(at), rotation: rotation(at) });
+  };
+  /** The notifies' frames (the first of a carry's two layers) and the crate's centre then */
+  const notified: Record<string, THREE.Matrix4> = {};
+  const off = onAnimationNotify((event) => {
+    if (event.entityId !== entityId || notified[event.clip]) return;
+    if (event.notify === 'grip' && event.clip === 'PickUp_Carry') {
+      notified[event.clip] = onHand();
+      setAnimationFact(entityId, 'stance', 'CARRY');
+      phase = 'HAND';
+    } else if (event.notify === 'release' && event.clip === 'PutDown_Carry') {
+      notified[event.clip] = onHand();
+      setAnimationFact(entityId, 'stance', 'UNARMED');
+      phase = 'FLOOR';
+      floor = places?.putDown ?? null;
+    } else return;
+    setTargets();
+  });
+  const crateNow = () =>
+    phase === 'HAND' ? onHand() : phase === 'CHEST' ? onChest() : floor ?? onHand();
+  const gaps: { left: Gap[]; right: Gap[] } = { left: [], right: [] };
+  /** The left tip's places in the pick-up and the put-down (their change of move) */
+  const paths: Record<string, THREE.Vector3[]> = { pickUp: [], putDown: [] };
+  let recordedPhase: CratePhase | null = null;
+  const record = (label: string, path?: string) => {
+    // The frame that tells a notify: the app moves the crate after it, its target the next frame's
+    const isSwitch = path !== undefined && recordedPhase !== null && phase !== recordedPhase;
+    recordedPhase = phase;
+    if (isSwitch) label = `${label} (switch)`;
+    const crate = crateNow();
+    const tipL = left();
+    const isIdle = phase === 'CHEST';
+    gaps.left.push({
+      label,
+      ...gapOf(tipL, crate.clone().multiply(handleL)),
+      weight: Math.max(weightOf(holdL), weightOf(idleL)),
+      miss: isIdle ? missOf(idleL) : missOf(holdL),
+    });
+    gaps.right.push({
+      label,
+      ...gapOf(right(), crate.clone().multiply(handleR)),
+      weight: isIdle ? weightOf(idleR) : 0,
+      miss: missOf(idleR),
+    });
+    if (path) paths[path].push(position(tipL));
+  };
+  const recordWay = (way: 'pickUp' | 'putDown', state: string, clip: string) => {
+    recordedPhase = null;
+    for (let f = 0; f < FPS * 3; f++) {
+      step();
+      if (run.clipTime('base', state, clip) < 0) {
+        if (paths[way].length > 0) break;
+        continue;
+      }
+      record(`${way}: ${phase.toLowerCase()}`, way);
+    }
+  };
   const step0: number[] = [];
   let idleClip = '';
   try {
     step(FPS);
     idleClip = run.currentOf('base').clip;
-    let last = position(onHand());
-    for (let f = 0; f < 3; f++) {
+    let last = position(right());
+    const stepOnce = () => {
       step();
-      step0.push(position(onHand()).distanceTo(last) * 100);
-      last = position(onHand());
-    }
+      step0.push(position(right()).distanceTo(last) * 100);
+      last = position(right());
+    };
+    for (let f = 0; f < 3; f++) stepOnce();
+    setItemHandle(places?.pickUp);
+    setTargets();
     requestAnimationAction(entityId, 'pickUpCarry', { wait: 2 });
-    for (let f = 0; f < 6; f++) {
-      step();
-      step0.push(position(onHand()).distanceTo(last) * 100);
-      last = position(onHand());
-    }
+    for (let f = 0; f < 6; f++) stepOnce();
     recordWay('pickUp', 'carryPickUp', 'PickUp_Carry');
+    // Its end: the crate on the chest
+    phase = 'CHEST';
+    setTargets();
     step(FPS);
     for (let f = 0; f < FPS * 2; f++) {
       step();
-      idle.push(frameNow(0));
+      record('idle standing');
     }
     run.setWalking(true);
     step(FPS);
     for (let f = 0; f < FPS * 2; f++) {
       step();
-      idleWalking.push(frameNow(0));
+      record('idle walking');
     }
     run.setWalking(false);
     step(FPS * 1.5);
+    // The put-down's start: the crate on the right hand
+    phase = 'HAND';
+    setTargets();
+    setItemHandle(places?.putDown);
     requestAnimationAction(entityId, 'putDownCarry', { wait: 2 });
     recordWay('putDown', 'carryPutDown', 'PutDown_Carry');
   } finally {
     off();
   }
-  return { frames, notifies, idle, idleWalking, step0, idleClip };
+  expect(notified.PickUp_Carry, "the pick-up's grip").toBeDefined();
+  expect(notified.PutDown_Carry, "the put-down's release").toBeDefined();
+  const placeOf = (clip: string) => floorPlace(notified[clip], CRATE_HALF_HEIGHT);
+  return {
+    gaps,
+    paths,
+    step0,
+    idleClip,
+    places: { pickUp: placeOf('PickUp_Carry'), putDown: placeOf('PutDown_Carry') } as CratePlaces,
+  };
+};
+
+/** A path's largest change of move a frame (its second difference), cm */
+const jerkOf = (path: readonly THREE.Vector3[]) => {
+  let jerk = 0;
+  for (let f = 2; f < path.length; f++) {
+    const a = path[f].clone().sub(path[f - 1]);
+    const b = path[f - 1].clone().sub(path[f - 2]);
+    jerk = Math.max(jerk, a.sub(b).length() * 100);
+  }
+  return jerk;
 };
 
 describe.runIf(isSwept)("the toolkit's stance holds on its three rigs", () => {
@@ -497,6 +647,10 @@ describe.runIf(isSwept)("the toolkit's stance holds on its three rigs", () => {
   const without: AnimGraphDef = {
     ...graph,
     modifiers: graph.modifiers!.filter(({ type }) => type !== 'HAND_IK'),
+  };
+  const log = (...lines: unknown[]) => {
+    // eslint-disable-next-line no-console -- the measurement's tables, run only by hand
+    for (const line of lines) (typeof line === 'string' ? console.log : console.table)(line);
   };
 
   beforeAll(() => {
@@ -510,139 +664,106 @@ describe.runIf(isSwept)("the toolkit's stance holds on its three rigs", () => {
       // A clip's metadata is the first set's naming it: each rig's sets register their own
       clearClipSetMetadata();
       const toolkitRig = await readRigAsync(id, suffix);
-      const log = (...lines: unknown[]) => {
-        // eslint-disable-next-line no-console -- the measurement's tables, run only by hand
-        for (const line of lines) (typeof line === 'string' ? console.log : console.table)(line);
+      const { sockets } = toolkitRig.rig;
+      const runAsync = async <T>(def: AnimGraphDef, measure: (run: Run) => T) => {
+        const run = await createRunAsync(world, id, toolkitRig, def);
+        try {
+          return measure(run);
+        } finally {
+          run.dispose();
+        }
       };
 
-      // The sockets: weaponL mirrored, the carry's sides from the idle
-      const standing = await createRunAsync(world, id, toolkitRig, without);
-      const instanceData = getAnimationInstances(world).data[0] as AnimationData;
-      const { weaponL, symmetry } = mirrorWeaponR(
-        instanceData,
-        toolkitRig.rig,
-        standing.left,
-        standing.right
-      );
-      // The rest pose is symmetric: the mirror is a left hand's grip
-      expect(symmetry.cm).toBeLessThan(0.01);
-      const pistolStanding = measurePistol(standing, weaponL, false);
-      standing.dispose();
-      const walking = await createRunAsync(world, id, toolkitRig, without);
-      const pistolWalking = measurePistol(walking, weaponL, true);
-      walking.dispose();
-      const carry = await createRunAsync(world, id, toolkitRig, without);
-      const crate = measureCrate(carry);
-      carry.dispose();
-      expect(crate.notifies.pickUp, "the pick-up's grip").toBeGreaterThanOrEqual(0);
-      expect(crate.notifies.putDown, "the put-down's release").toBeGreaterThanOrEqual(0);
+      // The sockets as the rig JSON has them: weaponL mirrored, the carry's sides from the idle
+      await runAsync(without, (run) => {
+        const { weaponL, symmetry } = mirrorWeaponR(run.data, toolkitRig.rig, run.left, run.right);
+        // The rest pose is symmetric: the mirror is a left hand's grip
+        expect(symmetry.cm).toBeLessThan(0.01);
+        return weaponL;
+      }).then((weaponL) => {
+        const gap = gapOf(weaponL, socketMatrix(sockets.weaponL));
+        expect(gap.cm, 'weaponL').toBeLessThan(SOCKET_TOLERANCE.cm);
+        expect(gap.degrees, 'weaponL').toBeLessThan(SOCKET_TOLERANCE.degrees);
+      });
 
-      // The carry's sides: where each side's handle of the 0.38 m crate sits in its hand in the
-      // idle (its first frame; the hands don't move against the chest there)
-      const [first] = crate.idle;
-      const carrySideL = first.left
-        .clone()
-        .invert()
-        .multiply(first.onChest)
-        .multiply(handleOf('L', 0.38));
-      const carrySideR = first.right
-        .clone()
-        .invert()
-        .multiply(first.onChest)
-        .multiply(handleOf('R', 0.38));
-      const support = pistolSupport!;
-      log(
-        `\n${id}: the hand sockets (rest symmetry ${symmetry.cm.toFixed(3)} cm ${symmetry.degrees.toFixed(3)}°)`,
-        JSON.stringify({
-          weaponL: asSocket('LEFT_HAND', weaponL),
-          carrySideL: asSocket('LEFT_HAND', carrySideL),
-          carrySideR: asSocket('RIGHT_HAND', carrySideR),
-        }),
-        `pistol support grip (the UAL mannequin's): ${JSON.stringify(asSocket('', support))}`
-      );
-
-      // The off hand on the pistol
-      for (const [name, { gaps, grips }] of [
-        ['standing', pistolStanding],
-        ['walking', pistolWalking],
-      ] as const) {
+      // The off hand on the pistol, before and after
+      for (const isWalking of [false, true]) {
+        const name = isWalking ? 'walking' : 'standing';
+        const before = await runAsync(without, (run) => measurePistol(run, isWalking));
+        const after = await runAsync(graph, (run) => measurePistol(run, isWalking));
+        if (id === 'ualMannequin' && !isWalking) {
+          // The support grip is the UAL mannequin's hold: the idle's mean
+          const at = new THREE.Vector3();
+          for (const m of before.measured) at.add(position(m));
+          at.divideScalar(before.measured.length);
+          const measured = new THREE.Matrix4().compose(
+            at,
+            rotation(before.measured[0]),
+            new THREE.Vector3(1, 1, 1)
+          );
+          const gap = gapOf(measured, pistolSupport);
+          expect(gap.cm, 'the support grip').toBeLessThan(SOCKET_TOLERANCE.cm);
+          expect(gap.degrees, 'the support grip').toBeLessThan(SOCKET_TOLERANCE.degrees);
+        }
         log(
-          `\n${id} ${name}: the left hand's weaponL from the pistol's support grip`,
-          summarizeGaps(gaps),
-          `${id} ${name}: weaponR from holsterR at the grips: ${JSON.stringify(grips)}`
+          `\n${id} ${name}: the left hand's weaponL from the pistol's support grip, before → after`,
+          summarizeGaps(before.gaps, after.gaps),
+          `${id} ${name}: weaponR from holsterR at the grips: before ${JSON.stringify(before.grips)}, after ${JSON.stringify(after.grips)}`
         );
-      }
-
-      // The crate's hands in the idle, standing and walking, at both widths
-      const idleGaps = [];
-      for (const [name, frames] of [
-        ['standing', crate.idle],
-        ['walking', crate.idleWalking],
-      ] as const) {
-        for (const width of CRATE_WIDTHS) {
-          for (const frame of frames) {
-            idleGaps.push({
-              label: `${name}, ${width} m: left`,
-              ...gapOf(
-                frame.left.clone().multiply(carrySideL),
-                frame.onChest.clone().multiply(handleOf('L', width))
-              ),
-            });
-            idleGaps.push({
-              label: `${name}, ${width} m: right`,
-              ...gapOf(
-                frame.right.clone().multiply(carrySideR),
-                frame.onChest.clone().multiply(handleOf('R', width))
-              ),
-            });
+        // On the grip at its full weight in the idle, the aim and the shots; off the pistol in the
+        // draw, the reload and the holster (their switches eased)
+        expect(expectHeld(after.gaps, `${name} pistol`)).toBeGreaterThan(FPS * 5);
+        for (const gap of after.gaps) {
+          if (/pistolEquip|pistolReload|pistolUnequip|holstered/.test(gap.label)) {
+            if (gap.weight > 0) expect.soft(gap.weight, gap.label).toBeLessThan(1);
+          } else if (/pistolIdle|pistolFire/.test(gap.label) && gap.weight < 0.999) {
+            // Easing in (the draw's end, a reload's): 0.15 s
+            expect.soft(gap.label).not.toMatch(/pitch|yaw/);
           }
         }
       }
-      log(
-        `\n${id}: the crate's hands in the idle (carrySide to the handle)`,
-        summarizeGaps(idleGaps)
-      );
 
-      // The step into the pick-up
-      log(
-        `\n${id}: the right hand's move a frame round the step from the idle (${crate.idleClip}) into the pick-up (cm; the request after the third)`,
-        crate.step0.map((cm) => cm.toFixed(1)).join(' ')
+      // The crate's hands, before and after, at both widths
+      const places = await runAsync(without, (run) => measureCrate(run, 0.38)).then(
+        ({ places: found }) => found
       );
-
-      // The left hand per frame through the pick-up and the put-down: the crate on the floor
-      // before the grip and after the release (where the right hand's crate was at the notify),
-      // on the right hand between
-      for (const way of ['pickUp', 'putDown'] as const) {
-        const frames = crate.frames[way];
-        const notify = crate.notifies[way];
-        const floor = floorPlace(frames[notify].onHand, CRATE_HALF_HEIGHT);
-        const crateAt = (f: number) =>
-          (way === 'pickUp' ? f < notify : f >= notify) ? floor : frames[f].onHand;
-        const rows = frames.map((frame, f) => {
-          const tip = frame.left.clone().multiply(carrySideL);
-          const at = (width: number) =>
-            gapOf(tip, crateAt(f).clone().multiply(handleOf('L', width)));
-          const moved =
-            f > 0
-              ? position(tip).distanceTo(
-                  position(frames[f - 1].left.clone().multiply(carrySideL))
-                ) * 100
-              : 0;
-          const narrow = at(0.38);
-          const wide = at(0.5);
-          return {
-            frame: f - notify,
-            time: frame.time.toFixed(3),
-            '0.38 m cm': narrow.cm.toFixed(1),
-            '0.38 m °': narrow.degrees.toFixed(1),
-            '0.5 m cm': wide.cm.toFixed(1),
-            'left cm/frame': moved.toFixed(1),
-          };
-        });
-        log(
-          `\n${id}, the crate's ${way}: the left hand's carrySideL from the crate's left handle (frame 0 tells the notify)`,
-          rows
+      for (const width of CRATE_WIDTHS) {
+        const before = await runAsync(without, (run) => measureCrate(run, width, places));
+        const after = await runAsync(graph, (run) => measureCrate(run, width, places));
+        if (width === 0.38) {
+          log(
+            `\n${id}: the right hand's move a frame round the step from the idle (${before.idleClip}) into the pick-up (cm; the request after the third): ${before.step0.map((cm) => cm.toFixed(1)).join(' ')}`
+          );
+        }
+        for (const side of ['left', 'right'] as const) {
+          // The rig JSON's carrySide sockets are the idle's hold of the 0.38 m crate
+          if (width === 0.38) {
+            for (const gap of before.gaps[side]) {
+              if (gap.label.startsWith('idle'))
+                expect.soft(gap.cm, `${side} carrySide`).toBeLessThan(SOCKET_TOLERANCE.cm * 5);
+            }
+          }
+          log(
+            `\n${id}, the ${width} m crate: the ${side} hand's carrySide from its handle, before → after`,
+            summarizeGaps(before.gaps[side], after.gaps[side])
+          );
+          expectHeld(after.gaps[side], `${width} m ${side}`);
+        }
+        // The left hand held on the crate in the idle and over each way's hold
+        expect(after.gaps.left.filter(({ weight }) => weight >= 0.999).length).toBeGreaterThan(
+          FPS * 4
         );
+        expect(after.gaps.right.filter(({ weight }) => weight >= 0.999).length).toBeGreaterThan(
+          FPS * 3
+        );
+        for (const way of ['pickUp', 'putDown'] as const) {
+          const was = jerkOf(before.paths[way]);
+          const is = jerkOf(after.paths[way]);
+          log(
+            `${id}, the ${width} m crate's ${way}: the left tip's largest change of move ${was.toFixed(1)} → ${is.toFixed(1)} cm a frame²`
+          );
+          expect.soft(is, `${width} m ${way}`).toBeLessThan(Math.max(was, 1) * MAX_JERK_RATIO);
+        }
       }
     },
     120_000

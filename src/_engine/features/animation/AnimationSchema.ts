@@ -976,8 +976,11 @@ const HAND_IK_SHAPE = {
   type: z.literal('HAND_IK'),
   /** How much of it applies. */
   weight: modifierWeight,
-  /** The seconds its applied weight takes to follow its value. */
-  weightBlendTime: modifierWeightBlendTime,
+  /** The seconds its applied weight (its weight × its states' and curve's share) takes to follow
+   * its value. */
+  weightBlendTime: seconds(
+    "The seconds its applied weight takes to go from 0 to 1 or back when its value changes, eased linearly (default 0: at once); the value is its weight × its states' and curve's share, so a switch in or out of its AnimStates eases too."
+  ).optional(),
   /** The layer whose applied weight it's scaled by and whose AnimStates and clips it reads. */
   layer: name(
     "The layer whose applied weight it's scaled by and whose AnimStates (states) and clips' curves (curve) it reads (default the base)."

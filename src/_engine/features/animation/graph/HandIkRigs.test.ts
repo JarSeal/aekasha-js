@@ -31,22 +31,24 @@ import { resetRandomStreams } from '../../../utils/RandomStreams';
 
 // p404 Phase 2's measurement: the holds the toolkit's `humanoidLocomotion` graph's clips give on
 // its three rigs (each GLB and its clip libraries read in Node and extracted as the import does,
-// as `AimIk.test.ts`' sweep reads them; the reader stays in the test that uses it), standing, no
-// character, and what its `HAND_IK`s make of them. Six ways: the pistol's draw and holster (the
-// `stance` Fact), and the crate's and the lantern's pick-up and put-down (the actions, the Fact set
-// at `grip` and back at `release`, as an app does). Each way's figure is its tip socket on the
-// right hand (`weaponR`, `carryFrontR`, `carryR`) against its target in the frame whose evaluation
-// tells its notify (the frame an app moves the item: its jump), in cm and degrees between the two
-// frames: the pistol's `holsterR`; an item stood upright on the floor (its half height, the
-// showcase's: the crate 0.15 m, the lantern 0.1 m) facing the rig's forward, at the x and z the
-// socket has in that frame without the `HAND_IK`s (what the showcase's `CARRY_FLOOR_PLACES` are,
-// rounded), so its gap is the height and the tilt. Each rig runs twice: before, the graph without
-// its `HAND_IK`s; after, the graph with its targets set as an app sets them (`holster` once,
-// `itemPlace` at an item way's start to the place the run before found). On a rig whose sets have
-// the curves (MPFB's) the tip is on its target at the switch, at the full weight, and its path
-// changes no faster than the clip's own (its largest second difference a frame, `MAX_JERK_RATIO`);
-// on the others the `HAND_IK`s do nothing. Per frame over the clip too (`--silent=false` prints
-// the tables), what the `ik` curves were chosen from. Reading the GLBs takes some seconds, so it
+// as `AimIk.test.ts`' sweep reads them; the reader stays in the test that uses it), no character,
+// and what its `HAND_IK`s make of them. Eight ways: the pistol's draw and holster (the `stance`
+// Fact), and the crate's and the lantern's pick-up and put-down (the actions, the Fact set at
+// `grip` and back at `release`, as an app does), standing; then the draw and the holster at a walk
+// (p404 Phase 3: the legs' Facts set, the legs walking in place). Each way's figure is its tip
+// socket on the right hand (`weaponR`, `carrySideR`, `carryR`) against its target in the frame
+// whose evaluation tells its notify (the frame an app moves the item: its jump), in cm and degrees
+// between the two frames: the pistol's `holsterR`; an item stood upright on the floor (its half
+// height, the showcase's: the crate 0.15 m, the lantern 0.1 m) facing the rig's forward, at the x
+// and z its frame has in that frame without the `HAND_IK`s (what the showcase's
+// `CARRY_FLOOR_PLACES` are, rounded), so its gap is the height and the tilt; the crate's target its
+// right handle there (its side's centre: the tip `carrySideR` holds it). Each rig runs twice:
+// before, the graph without its `HAND_IK`s; after, the graph with its targets set as an app sets
+// them (`holster` once, `itemHandle` at an item way's start to the place the run before found).
+// Every rig's sets have the curves (the UAL ones since Phase 3): the tip is on its target at the
+// switch, at the full weight, and its path changes no faster than the clip's own (its largest
+// second difference a frame, `MAX_JERK_RATIO`). Per frame over the clip too (`--silent=false`
+// prints the tables), what the `ik` curves were chosen from. Reading the GLBs takes some seconds, so it
 // runs on `AEK_HAND_IK_RIGS=1`: `AEK_HAND_IK_RIGS=1 npx vitest run
 // src/_engine/features/animation/graph/HandIkRigs.test.ts --silent=false`.
 
@@ -90,10 +92,22 @@ type Way = {
   layer: string;
   states: readonly string[];
   tip: string;
-  /** The holster's socket, or an item's half height (stood on the floor) */
-  target: { socket: string } | { halfHeight: number };
+  /** The holster's socket, or an item's half height (stood on the floor) and the handle the tip
+   * takes in its frame (none: its frame) */
+  target: { socket: string } | { halfHeight: number; handle?: THREE.Matrix4 };
   stanceAtNotify?: string;
 };
+
+/** The legs' Facts at a walk, 1.4 m/s ahead, or standing */
+const walk = (entityId: number, isWalking: boolean) => {
+  for (const fact of ['speed', 'targetSpeed', 'velocityForward']) {
+    setAnimationFact(entityId, fact, isWalking ? 1.4 : 0);
+  }
+  setAnimationFact(entityId, 'intentForward', isWalking ? 1 : 0);
+  setAnimationFact(entityId, 'intentAmount', isWalking ? 1 : 0);
+};
+/** The crate's right handle in its frame: its right side's centre (+x its left) */
+const CRATE_HANDLE_R = new THREE.Matrix4().makeTranslation(-0.19, 0, 0);
 
 const WAYS: readonly Way[] = [
   {
@@ -123,8 +137,8 @@ const WAYS: readonly Way[] = [
     notify: 'grip',
     layer: 'base',
     states: ['carryPickUp'],
-    tip: 'carryFrontR',
-    target: { halfHeight: 0.15 },
+    tip: 'carrySideR',
+    target: { halfHeight: 0.15, handle: CRATE_HANDLE_R },
     stanceAtNotify: 'CARRY',
   },
   {
@@ -134,8 +148,8 @@ const WAYS: readonly Way[] = [
     notify: 'release',
     layer: 'base',
     states: ['carryPutDown'],
-    tip: 'carryFrontR',
-    target: { halfHeight: 0.15 },
+    tip: 'carrySideR',
+    target: { halfHeight: 0.15, handle: CRATE_HANDLE_R },
     stanceAtNotify: 'UNARMED',
   },
   {
@@ -159,6 +173,29 @@ const WAYS: readonly Way[] = [
     tip: 'carryR',
     target: { halfHeight: 0.1 },
     stanceAtNotify: 'UNARMED',
+  },
+  {
+    name: 'draw walking',
+    start: (id) => {
+      walk(id, true);
+      setAnimationFact(id, 'stance', 'PISTOL');
+    },
+    clip: 'Pistol_Draw',
+    notify: 'grip',
+    layer: 'upper',
+    states: ['pistolEquip'],
+    tip: 'weaponR',
+    target: { socket: 'holsterR' },
+  },
+  {
+    name: 'holster walking',
+    start: (id) => setAnimationFact(id, 'stance', 'UNARMED'),
+    clip: 'Pistol_Holster',
+    notify: 'grip',
+    layer: 'upper',
+    states: ['pistolUnequip'],
+    tip: 'weaponR',
+    target: { socket: 'holsterR' },
   },
 ];
 /** How long each way runs, s: past its clip's end and into the idle after */
@@ -232,6 +269,8 @@ type WayFrame = {
   target: THREE.Matrix4 | null;
   weight: number;
   share: number;
+  /** The solve's miss, cm (NaN where it didn't run): the arm at its reach */
+  miss: number;
 };
 /** A way's run: its frames while its clip played, the one that told the notify, and an item's
  * place (the run's own from its notify frame, or the one it was given) */
@@ -244,10 +283,13 @@ const angleBetween = (a: THREE.Matrix4, b: THREE.Matrix4) => {
   return qa.angleTo(qb) / DEGREES;
 };
 
-/** An item stood upright on the floor facing the rig's forward (+z), at the tip's x and z */
-const floorPlace = (tip: THREE.Matrix4, halfHeight: number) => {
-  const at = new THREE.Vector3().setFromMatrixPosition(tip);
-  return new THREE.Matrix4().makeTranslation(at.x, halfHeight, at.z);
+/** An item stood upright on the floor facing the rig's forward (+z), at the x and z of the item's
+ * frame the tip holds (the tip × the handle's inverse), and the handle there */
+const floorPlace = (tip: THREE.Matrix4, halfHeight: number, handle?: THREE.Matrix4) => {
+  const item = handle ? tip.clone().multiply(handle.clone().invert()) : tip;
+  const at = new THREE.Vector3().setFromMatrixPosition(item);
+  const place = new THREE.Matrix4().makeTranslation(at.x, halfHeight, at.z);
+  return handle ? place.multiply(handle) : place;
 };
 
 /** A way's target in a frame: the holster as the frame has it, or the item's place */
@@ -274,7 +316,7 @@ type ToolkitRig = Awaited<ReturnType<typeof readRigAsync>>;
 
 /**
  * Runs the six ways in turn on a fresh instance of the rig on `graph`, recording each. Its targets
- * as an app sets them: `holster` once, the rig's `holsterR`; `itemPlace` at a pick-up's or a
+ * as an app sets them: `holster` once, the rig's `holsterR`; `itemHandle` at a pick-up's or a
  * put-down's start, the way's place in `places` (none given: unset, and each item way's place is
  * its own, by its notify frame's tip).
  */
@@ -362,7 +404,7 @@ const runWaysAsync = async (
       if (place) {
         const position = new THREE.Vector3().setFromMatrixPosition(place);
         const rotation = new THREE.Quaternion().setFromRotationMatrix(place);
-        expect(setAnimationTarget(entityId, 'itemPlace', { position, rotation })).toBe(true);
+        expect(setAnimationTarget(entityId, 'itemHandle', { position, rotation })).toBe(true);
       }
       way.start(entityId);
       for (let f = 0; f < WAY_SECONDS * FPS; f++) {
@@ -380,12 +422,17 @@ const runWaysAsync = async (
           target: holster?.() ?? null,
           weight: hand?.values[MODIFIER_VALUE.WEIGHT] ?? 0,
           share: hand?.values[MODIFIER_VALUE.HAND_SHARE] ?? 0,
+          miss: (hand?.values[MODIFIER_VALUE.IK_MISS] ?? NaN) * 100,
         });
       }
       current = null;
       expect(run.notifyFrame, `${id} ${way.name}: its ${way.notify}`).toBeGreaterThanOrEqual(0);
       if (!('socket' in way.target) && !run.place) {
-        run.place = floorPlace(run.frames[run.notifyFrame].tip, way.target.halfHeight);
+        run.place = floorPlace(
+          run.frames[run.notifyFrame].tip,
+          way.target.halfHeight,
+          way.target.handle
+        );
       }
       runs.push(run);
     }
@@ -405,8 +452,14 @@ const TABLE_SPAN = 0.6;
 type Figure = { cm: number; degrees: number; step: number; jerk: number };
 
 /** How much faster than the clip's own the tip's path may change with the IK: the crate's fall
- * takes the hand from the floor while its clip lifts it (3.2 cm a frame² against its 2.8) */
-const MAX_JERK_RATIO = 1.25;
+ * takes the hand from the floor while its clip lifts it (3.2 cm a frame² against its 2.8), the
+ * walking draw's rise meets its hand's turn at 0.17 s while the holster sways with the hips (MPFB's
+ * 5.2 against 4.1) */
+const MAX_JERK_RATIO = 1.3;
+/** The most a hand may stop short of its target at its arm's reach, cm: the UAL rigs' arms are
+ * straight at the crate's release (the clip's crate set down tilted 4°: its handle upright 1.6 cm
+ * lower), the lantern's floor and the walking holster's hip */
+const MAX_REACH_GAP = 2;
 
 /** The tip's change of move at a frame (its second difference: an acceleration, cm a frame a
  * frame; 0 for the first two) */
@@ -485,7 +538,6 @@ describe.runIf(isSwept)("the toolkit's holds on its three rigs", () => {
         befores.flatMap(({ way, place }) => (place ? [[way.name, place]] : []))
       );
       const afters = await runWaysAsync(world, id, toolkitRig, graph, places);
-      const hasCurves = suffix === 'Mpfb';
       figures[id] = {};
       for (const [r, before] of befores.entries()) {
         const after = afters[r];
@@ -500,21 +552,21 @@ describe.runIf(isSwept)("the toolkit's holds on its three rigs", () => {
         });
         figures[id][way.name] = { before: figureOf(before), after: figureOf(after) };
         const { after: fit } = figures[id][way.name];
-        if (hasCurves) {
-          // On its target at the switch, at its full weight: the item jumps by nothing
-          expect.soft(after.frames[notifyFrame].weight, way.name).toBeCloseTo(1, 6);
-          expect.soft(fit.cm, way.name).toBeLessThan(0.1);
-          expect.soft(fit.degrees, way.name).toBeLessThan(0.1);
-          // Eased in and out: the hand's path changes no faster than the clip's own does
+        // On its target at the switch, at its full weight: the item jumps by nothing, or by what the
+        // arm can't reach (the solve's miss: the gap left)
+        const switched = after.frames[notifyFrame];
+        expect.soft(switched.weight, way.name).toBeCloseTo(1, 6);
+        expect.soft(fit.degrees, way.name).toBeLessThan(0.1);
+        if (fit.cm >= 0.1) {
           expect
-            .soft(fit.jerk, way.name)
-            .toBeLessThan(figures[id][way.name].before.jerk * MAX_JERK_RATIO);
-        } else {
-          // No curves (Phase 3's): the HAND_IKs do nothing
-          for (const frame of after.frames) expect(frame.weight).toBe(0);
-          expect(fit.cm).toBeCloseTo(figures[id][way.name].before.cm, 6);
+            .soft(Math.abs(fit.cm - switched.miss), `${way.name}: at the arm's reach`)
+            .toBeLessThan(0.05);
+          expect.soft(fit.cm, way.name).toBeLessThan(MAX_REACH_GAP);
         }
-        if (!hasCurves) continue;
+        // Eased in and out: the hand's path changes no faster than the clip's own does
+        expect
+          .soft(fit.jerk, way.name)
+          .toBeLessThan(figures[id][way.name].before.jerk * MAX_JERK_RATIO);
         const rows = before.frames
           .map((frame, f) => {
             const was = gapOf(before, frame);

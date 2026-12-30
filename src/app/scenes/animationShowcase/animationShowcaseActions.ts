@@ -79,6 +79,9 @@ export type CarryWay = {
   gripSocket: string;
   holdSocket: string;
   halfHeight: number;
+  /** Where the right hand takes the item, in its frame (m; +x its left): the graph's `itemHandle`
+   * target on the floor (the crate's right handle, at its side's centre) */
+  handle: { x: number; y: number; z: number };
   /** How far under its socket the item hangs in the carry's idle, m: the clips carry it at the
    * socket (on the floor at the grip), so the hang comes in over `CARRY_HANG_SECONDS` after the grip
    * and goes over as long from the put-down's start (the lantern by its handle) */
@@ -100,6 +103,7 @@ export const CARRY_WAYS: Readonly<Record<'CARRY' | 'CARRY_ONE_HAND', CarryWay>> 
     gripSocket: 'carryFrontR',
     holdSocket: 'carryFront',
     halfHeight: 0.15,
+    handle: { x: -0.19, y: 0, z: 0 },
     hang: 0,
   },
   CARRY_ONE_HAND: {
@@ -112,6 +116,7 @@ export const CARRY_WAYS: Readonly<Record<'CARRY' | 'CARRY_ONE_HAND', CarryWay>> 
     gripSocket: 'carryR',
     holdSocket: 'carryR',
     halfHeight: 0.1,
+    handle: { x: 0, y: 0, z: 0 },
     hang: 0.14,
   },
 };

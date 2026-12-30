@@ -28,7 +28,9 @@
 //   (`IkModifiers.ts`): a hand onto a grip, weighted by its AnimStates and its clips' curves.
 // - Each modifier's applied weight (p403 Phase 3, `applied`): its value eased linearly toward the
 //   weight's value at its `weightBlendTime`'s rate (at once without one, after a settle and the
-//   first time), so a gate on a Var or a Fact fades it in and out; skipped while it's 0.
+//   first time), so a gate on a Var or a Fact fades it in and out; skipped while it's 0. A
+//   `HAND_IK`'s value is its weight × its share (p404 Phase 3), so its AnimStates' switches ease
+//   too; skipped, it keeps the share and its gap NaN (the Animation section's reason).
 // The direction a `STRIDE_WARP` scales along is the clips' turned by the `ORIENTATION_WARP`s before
 // it, so the two go in either order. Nothing allocates, and no double crosses a call (each
 // modifier's weight and results go through its `values`).
@@ -48,7 +50,7 @@ import {
 import type { CompiledAnimGraph } from './AnimGraphCompile';
 import type { BoneRoleMap } from './AnimGraphTypes';
 import { createFootCast } from './FootCasts';
-import { applyHandIk, HAND_STATE_FLOATS } from './HandIk';
+import { applyHandIk, HAND_STATE_FLOATS, writeHandShare } from './HandIk';
 import { applyFootIk, applyFootLock, createFootModifierState } from './FootModifiers';
 import { applyChainIk, applyTwoBoneIk, createIkModifierParts, type IkRigData } from './IkModifiers';
 import { applyLimbClamp, LIMB_FLOOR_FLOATS } from './LimbClamp';
@@ -617,6 +619,11 @@ export const applyPoseModifiers = (
     }
     const value = weightSlot >= 0 ? instance.values[weightSlot] : weight;
     values[MODIFIER_VALUE.WEIGHT] = value > 1 ? 1 : value > 0 ? value : 0;
+    const isHand = type === ANIM_MODIFIER.HAND_IK;
+    if (isHand) {
+      writeHandShare(instance, modifier);
+      values[MODIFIER_VALUE.WEIGHT] *= values[MODIFIER_VALUE.HAND_SHARE];
+    }
     // The applied weight eased toward it (p403 Phase 3); each double stored, not merged in a local:
     // V8's mid tier boxes a double assigned on two paths where they meet
     if (weightRate === Infinity || !(applied[0] >= 0)) {
@@ -630,7 +637,11 @@ export const applyPoseModifiers = (
     }
     values[MODIFIER_VALUE.WEIGHT] = applied[0];
     if (!(values[MODIFIER_VALUE.WEIGHT] > 0)) {
-      for (let v = 1; v < MODIFIER_VALUE_COUNT; v++) values[v] = 0;
+      for (let v = 1; v < MODIFIER_VALUE_COUNT; v++) {
+        if (!isHand || v !== MODIFIER_VALUE.HAND_SHARE) values[v] = 0;
+      }
+      // Its own weight on: out of its AnimStates or its curve at 0, not skipped
+      if (isHand && value > 0) values[MODIFIER_VALUE.HAND_GAP] = NaN;
       modifier.state?.fill(0);
       continue;
     }

@@ -38,7 +38,7 @@ import type { LocomotionStance } from './animationShowcaseStances';
 // and the ball a throw lets go of at its `release`, flying a presentation arc; and the dart of a
 // hit (p386 Phase 5), on the side it comes from; the pistol as the graph's `barrel` (p403 Phase 3:
 // its AIM_IK puts the barrel on the copy's `aim` target); the graph's hand targets (p404 Phase 2:
-// `holster` at the rig's `holsterR`, `itemPlace` where a carry item stands on the floor, from a
+// `holster` at the rig's `holsterR`, `itemHandle` where a carry item's handle is on the floor, from a
 // pick-up's or a put-down's START, which its HAND_IKs put the right hand on through the grip and
 // the release on a rig whose clip sets have the curves). A look, on the frame clock: nothing here
 // is a physics body.
@@ -67,7 +67,8 @@ export type CopyItems = {
   /** The socket each carry item is attached to, null on the floor or hidden */
   attached: Record<CarryItem, string | null>;
   /** Where the carry's item stands on the floor (its centre and yaw), set at its pick-up's or
-   * put-down's START: the graph's `itemPlace` target, where the put-down's release stands it */
+   * put-down's START (the graph's `itemHandle` target its handle there), where the put-down's
+   * release stands it */
   floorPlace: { x: number; y: number; z: number; yaw: number };
   /** The carry being got, held or left, and how far */
   way: CarryWay | null;
@@ -242,15 +243,15 @@ const readVisualFrame = (
 const origin = { x: 0, y: 0, z: 0 };
 const forward = { x: 0, z: 1 };
 
-/** The graph's `itemPlace` target's source, reused (a call copies it) */
-const itemPlaceSource = {
+/** The graph's `itemHandle` target's source, reused (a call copies it) */
+const itemHandleSource = {
   position: { x: 0, y: 0, z: 0 },
   rotation: { x: 0, y: 0, z: 0, w: 1 },
 };
 
 /** Where the carry's item stands on the floor for the copy's hands (`CARRY_FLOOR_PLACES`), upright
- * and facing the copy's way, into `floorPlace` and the graph's `itemPlace` target; false (both
- * kept) without the visual's frame */
+ * and facing the copy's way, into `floorPlace`, and its handle there the graph's `itemHandle`
+ * target; false (both kept) without the visual's frame */
 const writeFloorPlace = (items: CopyItems, way: CarryWay) => {
   if (!readVisualFrame(items, origin, forward)) return false;
   const place = CARRY_FLOOR_PLACES[items.character]?.[way.item] ?? { x: 0, z: 0.6 };
@@ -262,14 +263,16 @@ const writeFloorPlace = (items: CopyItems, way: CarryWay) => {
   floorPlace.y = origin.y + way.halfHeight;
   floorPlace.z = origin.z + leftZ * place.x + forward.z * place.z;
   floorPlace.yaw = Math.atan2(forward.x, forward.z);
-  // The item hangs at its grip socket with no offset at the grip and the release (the lantern's
-  // hang 0 there), so the socket's frame is the item's
-  itemPlaceSource.position.x = floorPlace.x;
-  itemPlaceSource.position.y = floorPlace.y;
-  itemPlaceSource.position.z = floorPlace.z;
-  itemPlaceSource.rotation.y = Math.sin(floorPlace.yaw / 2);
-  itemPlaceSource.rotation.w = Math.cos(floorPlace.yaw / 2);
-  setAnimationTarget(items.instance, 'itemPlace', itemPlaceSource);
+  // The handle in the item's frame, which faces the copy's way (its +x the copy's left); the item
+  // hangs at its grip socket with no offset at the grip and the release (the lantern's hang 0
+  // there), so the socket's frame is the item's
+  const { handle } = way;
+  itemHandleSource.position.x = floorPlace.x + leftX * handle.x + forward.x * handle.z;
+  itemHandleSource.position.y = floorPlace.y + handle.y;
+  itemHandleSource.position.z = floorPlace.z + leftZ * handle.x + forward.z * handle.z;
+  itemHandleSource.rotation.y = Math.sin(floorPlace.yaw / 2);
+  itemHandleSource.rotation.w = Math.cos(floorPlace.yaw / 2);
+  setAnimationTarget(items.instance, 'itemHandle', itemHandleSource);
   return true;
 };
 
