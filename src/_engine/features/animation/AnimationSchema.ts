@@ -13,6 +13,7 @@ import {
   type AnimLayerDef,
   type AnimLimbClampDef,
   type AnimLookAtDef,
+  type AnimAimIkDef,
   type AnimOrientationWarpDef,
   type AnimPhraseDef,
   type AnimPhraseStartDef,
@@ -912,6 +913,30 @@ const LOOK_AT_SHAPE = {
     ),
 } satisfies Record<keyof AnimLookAtDef, z.ZodType>;
 
+// p403 Phase 2
+const AIM_IK_SHAPE = {
+  type: z.literal('AIM_IK'),
+  /** How much of the correction applies. */
+  weight: modifierWeight,
+  /** The layer whose applied weight it's scaled by. */
+  layer: name(
+    "The layer whose applied weight it's scaled by (default the base): the aim layer's, so it eases with the aim."
+  ).optional(),
+  /** The aim point. */
+  target: name("The aim point: one of the graph's targets (its position)."),
+  /** The barrel: a TRANSFORM target set to the held item. */
+  barrel: name(
+    "The barrel: one of the graph's TRANSFORM targets, set to the held item (its position the muzzle, its +z the barrel)."
+  ),
+  /** The largest correction, degrees. */
+  maxCorrection: z
+    .number()
+    .positive()
+    .max(180)
+    .optional()
+    .describe('The largest correction, degrees, 0-180 (default 10).'),
+} satisfies Record<keyof AnimAimIkDef, z.ZodType>;
+
 /** An IK target a graph declares (`AnimTargetDef`) */
 const AnimTargetSchema = z
   .strictObject({
@@ -971,6 +996,11 @@ const AnimModifierSchema = z
       .strictObject(LOOK_AT_SHAPE)
       .describe(
         'LOOK_AT: the spine, the neck and the head turned toward a target, each by its share and within its joint limit, the head upright, the eyes taking the rest; eased in and out as the target is set and cleared, held or let go past maxAngle (roles HEAD, and SPINE_1-SPINE_3, NECK, LEFT_EYE, RIGHT_EYE when mapped).'
+      ),
+    z
+      .strictObject(AIM_IK_SHAPE)
+      .describe(
+        "AIM_IK: a held item's barrel (a TRANSFORM target set to the item) put on the aim point after AIM_YAW and the aim poses, the spine turned by what's left in even shares, the yaw and the pitch, at most maxCorrection (roles SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");

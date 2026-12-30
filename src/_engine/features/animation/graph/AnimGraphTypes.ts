@@ -910,11 +910,43 @@ export type AnimLookAtDef = {
   eyes?: boolean;
 };
 
+// p403 Phase 2
+/**
+ * An `AIM_IK` pose modifier: a held item's barrel put exactly on an aim point, after `AIM_YAW` and
+ * an additive aim layer have brought it close. The spine is turned by what's left between the
+ * barrel's direction and the direction from its muzzle to the point (a yaw about the visual's up
+ * and a pitch, in even shares like `AIM_YAW`'s, so the hips and legs stay), at most
+ * `maxCorrection`. The barrel is a `TRANSFORM` target the game sets once to the item (its position
+ * the muzzle, its +z the barrel): `setAnimationTarget(hero, 'barrel', { entity: pistol, offset })`,
+ * or a socket of the rig with an offset. It follows the item between sockets by itself; an item
+ * on a bone the spine doesn't move (a holster on the hips), an item not attached to a bone or a
+ * world place gives no correction. Its weight is the modifier's × its layer's applied weight, so
+ * it eases with an aim layer. Bones by role: `SPINE_1`, and `SPINE_2` and `SPINE_3` when the rig
+ * has them.
+ */
+export type AnimAimIkDef = {
+  type: 'AIM_IK';
+  /** How much of the correction applies, 0-1: a number, a numeric or boolean Fact's or Var's
+   * name, or an expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The layer whose applied weight it's scaled by (default the base, always 1): the aim layer's,
+   * so it eases in and out with the aim. */
+  layer?: string;
+  /** The aim point: one of the graph's `targets` (its position). */
+  target: string;
+  /** The barrel: one of the graph's `TRANSFORM` targets, set to the held item (its position the
+   * muzzle, its +z the barrel's direction). */
+  barrel: string;
+  /** The largest correction, degrees, 0-180 (default 10): the coarse aim gets the barrel near,
+   * so a larger miss is the pose's, not this modifier's. */
+  maxCorrection?: number;
+};
+
 /**
  * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
- * bones are written. The first five, `LIMB_CLAMP` and `LOOK_AT` name their bones by role (the rig's
- * `*.rig.json`): a rig without one the modifier needs refuses the graph. The IK modifiers name
- * theirs by role or bone name.
+ * bones are written. The first five, `LIMB_CLAMP`, `LOOK_AT` and `AIM_IK` name their bones by role
+ * (the rig's `*.rig.json`): a rig without one the modifier needs refuses the graph. The IK
+ * modifiers name theirs by role or bone name.
  */
 export type AnimModifierDef =
   | AnimStrideWarpDef
@@ -925,7 +957,8 @@ export type AnimModifierDef =
   | AnimTwoBoneIkDef
   | AnimChainIkDef
   | AnimLimbClampDef
-  | AnimLookAtDef;
+  | AnimLookAtDef
+  | AnimAimIkDef;
 
 /** A pose modifier's type (see {@link AnimModifierDef}). */
 export type AnimModifierType = AnimModifierDef['type'];

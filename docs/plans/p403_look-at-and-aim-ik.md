@@ -88,6 +88,18 @@ What the code has, and where it differs from the scope above:
 ### Phase 2: `AIM_IK`
 - The modifier and its tests (the barrel on the point within 0.1° after `AIM_YAW` and the pitch blend; the correction's clamp; an item moved by its socket). Measured in the engine: the barrel's error on the pistol's whole pitch range before and after, on all three rigs.
 - **Decided (the user, 2026-12-30):** the aim frame is a target of the graph the app sets once, `barrel`, to the held item: `setAnimationTarget(hero, 'barrel', { entity: pistol, offset: muzzle })` (or `{ socket: 'weaponR', offset }`), the barrel along its +z. It reuses p401's reads (an attached entity from its socket in the pose as `AIM_YAW` left it), follows the item between sockets by itself, and an item on a bone outside the chain (the holster on the hips) or a world target gives no correction (weight 0).
+- Sections:
+  1. The definition: `AnimAimIkDef` (`target` the aim point, `barrel` a `TRANSFORM` target, `maxCorrection`), the schema, the compile (`ANIM_MODIFIER.AIM_IK` 9, defaults, problems), the roles (`AIM_YAW`'s), the Graph data tab's fields, the Add list and the target renames (the type-checked minimum; the frame does nothing yet).
+  2. The frame (`AimIk.ts`): the barrel read with the bone it hangs from, the chain's check, the residual (yaw and pitch), the shared turn repeated until the barrel is on the point, the clamp, the weight; `values`; tests on the test humanoid (an item attached to the hand, a socket target, after `AIM_YAW` and a pitch, the clamp, the item moved to the hips, the weight, no allocation).
+  3. The draw, the Animation section's line, the measurement (the barrel's error over the pistol's pitch range before and after, on the three rigs), the docs.
+
+**As built (section 1, the definition; 2026-12-30):**
+
+- **The definition** (`AnimAimIkDef`, public, on the entry): `target` (the aim point, any target's position), `barrel` (a `TRANSFORM` target: its position the muzzle, its +z the barrel), `maxCorrection` (degrees, default 10), `weight`, `layer`. The same in the schema (`AIM_IK_SHAPE`, `satisfies` the type).
+- **The compile** (`compileAimIk`): `ANIM_MODIFIER.AIM_IK` 9; `target` the shared key; new `barrelTarget` (-1 for another type); the correction in the shared `maxAngle` (radians). Problems: an unknown target or barrel, a `POINT` barrel ("a barrel's direction is a TRANSFORM's rotation"), the barrel the aim point's own target, the angle out of 0-180°.
+- **The roles:** `ANIM_MODIFIER_ROLES.AIM_IK` is `AIM_YAW`'s (`SPINE_1` required, `SPINE_2`, `SPINE_3` optional), so the attach's spine order check and the gather's count take it with no change; no `state`.
+- **The editor:** the Graph data tab's Target, Barrel (a select of the graph's targets) and Max correction; `AIM_IK` in the Add list (`target: 'target'`, `barrel: 'barrel'`); a target's rename renames a barrel too.
+- **Tests:** `AnimGraphCompile.test.ts`, `AnimationSchema.test.ts`, `PoseModifiers.test.ts` (the attach, the refusals), `_dbg__GraphEdit.test.ts`, `_dbg__AnimationEditorGraphDataTab.test.ts` (every key a field), `devTools/gather/animation.test.ts` (the roles counted).
 
 ### Phase 3: The toolkit graph, the example and the showcase
 - The graph's two targets, the example's laser and look, and the animation showcase's front stage.

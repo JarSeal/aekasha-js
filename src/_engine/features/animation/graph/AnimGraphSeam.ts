@@ -216,6 +216,7 @@ export const ANIM_MODIFIER = {
   CHAIN_IK: 6,
   LIMB_CLAMP: 7,
   LOOK_AT: 8,
+  AIM_IK: 9,
 } as const;
 
 /**

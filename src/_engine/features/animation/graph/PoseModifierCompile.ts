@@ -5,6 +5,7 @@
 import { ANIM_MODIFIER } from './AnimGraphSeam';
 import type { AnimGraphPath } from './AnimGraphCompile';
 import type {
+  AnimAimIkDef,
   AnimFootIkDef,
   AnimGraphDef,
   AnimLimbClampDef,
@@ -75,6 +76,8 @@ export const ANIM_MODIFIER_ROLES = {
   CHAIN_IK: { required: [], optional: [] },
   LIMB_CLAMP: { required: [], optional: LIMB_CLAMP_ROLES },
   LOOK_AT: { required: ['HEAD'], optional: LOOK_AT_OPTIONAL },
+  // p403 Phase 2: the spine `AIM_YAW` turns
+  AIM_IK: { required: ['SPINE_1'], optional: ['SPINE_2', 'SPINE_3'] },
 } as const satisfies Record<
   AnimModifierType,
   { required: readonly BoneRole[]; optional: readonly BoneRole[] }
@@ -102,8 +105,8 @@ export type CompiledAnimModifier = {
   readonly forwardSlot: number;
   /** An `AIM_YAW`'s aim: its value slot (-1 for another type). */
   readonly yawSlot: number;
-  /** An `ORIENTATION_WARP`'s, an `AIM_YAW`'s or a `LOOK_AT`'s largest turn, radians (0 for another
-   * type). */
+  /** An `ORIENTATION_WARP`'s, an `AIM_YAW`'s or a `LOOK_AT`'s largest turn, an `AIM_IK`'s largest
+   * correction, radians (0 for another type). */
   readonly maxAngle: number;
   /** A `FOOT_LOCK`'s farthest the pose's foot may get from its lock (metres) and its release's
    * blend (seconds; a `LOOK_AT`'s weight's ease); 0 for another type. */
@@ -123,9 +126,12 @@ export type CompiledAnimModifier = {
    * bone's name: a `TWO_BONE_IK`'s root, mid and end, a `CHAIN_IK`'s from and to; empty for
    * another type. */
   readonly boneNames: readonly string[];
-  /** An IK modifier's or a `LOOK_AT`'s target, an index into the graph's `targets` (-1 for another
-   * type). */
+  /** An IK modifier's, a `LOOK_AT`'s or an `AIM_IK`'s target, an index into the graph's `targets`
+   * (-1 for another type). */
   readonly target: number;
+  /** An `AIM_IK`'s barrel, an index into the graph's `targets` (a `TRANSFORM` one; -1 for another
+   * type). */
+  readonly barrelTarget: number;
   /** A `TWO_BONE_IK`'s pole: `TWO_BONE_POLE`'s kind (`NONE`, `POINT`: a target's position,
    * `DIRECTION`), the target (an index, -1 without) and the direction in the visual's frame. */
   readonly poleKind: number;
@@ -278,6 +284,10 @@ const DEFAULT_NECK_SHARE = 0.25;
 const DEFAULT_LOOK_MAX_ANGLE = 100;
 const DEFAULT_LOOK_BLEND_TIME = 0.3;
 const DEFAULT_TURN_RATE = 360;
+// p403 Phase 2
+/** An `AIM_IK`'s default largest correction, degrees: past it the coarse aim missed, and the
+ * correction's turn of the spine would show */
+const DEFAULT_MAX_CORRECTION = 10;
 /** Another type's margins: none (never written) */
 const NO_MARGINS = new Float64Array(0);
 
@@ -428,6 +438,33 @@ const compileLookAt = (
   };
 };
 
+// p403 Phase 2
+/** An `AIM_IK`'s barrel (its target index) and largest correction (radians), its problems told to
+ * `problem` */
+const compileAimIk = (
+  modifier: AnimAimIkDef,
+  targets: readonly CompiledAnimTarget[],
+  findTarget: (path: AnimGraphPath, name: string) => number,
+  path: AnimGraphPath,
+  problem: (path: AnimGraphPath, message: string) => void
+) => {
+  const barrel = findTarget([...path, 'barrel'], modifier.barrel);
+  if (barrel >= 0 && !targets[barrel].isTransform) {
+    problem(
+      [...path, 'barrel'],
+      `the target '${modifier.barrel}' is a POINT: a barrel's direction is a TRANSFORM's rotation`
+    );
+  }
+  if (modifier.barrel === modifier.target) {
+    problem([...path, 'barrel'], 'the barrel and the aim point are one target');
+  }
+  const degrees = modifier.maxCorrection ?? DEFAULT_MAX_CORRECTION;
+  if (!(degrees > 0 && degrees <= 180)) {
+    problem([...path, 'maxCorrection'], 'an angle is 0-180°');
+  }
+  return { barrel, maxAngle: (degrees * Math.PI) / 180 };
+};
+
 /**
  * A graph's pose modifiers compiled, each layer's `STRIDE_WARP` (its index in `modifiers`, by the
  * layer's) and its IK targets (with their indices by name), its problems told to `problem`.
@@ -488,6 +525,7 @@ export const compileAnimModifiers = (
     let floorHalfLife = 0;
     let boneNames: readonly string[] = [];
     let target = -1;
+    let barrelTarget = -1;
     let poleKind: number = IK_POLE.NONE;
     let poleTarget = -1;
     let poleDirection: readonly [number, number, number] = NO_DIRECTION;
@@ -596,6 +634,11 @@ export const compileAnimModifiers = (
       lookAt = compileLookAt(modifier, layerIndex, path, problem);
       maxAngle = lookAt.maxAngle;
       blendTime = lookAt.blendTime;
+    } else if (modifier.type === 'AIM_IK') {
+      target = findTarget([...path, 'target'], modifier.target);
+      const aim = compileAimIk(modifier, targets, findTarget, path, problem);
+      barrelTarget = aim.barrel;
+      maxAngle = aim.maxAngle;
     }
     return {
       type,
@@ -619,6 +662,7 @@ export const compileAnimModifiers = (
       floorHalfLife,
       boneNames,
       target,
+      barrelTarget,
       poleKind,
       poleTarget,
       poleDirection,

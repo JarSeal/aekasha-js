@@ -1209,6 +1209,62 @@ describe('compileAnimGraph', () => {
     ]);
   });
 
+  // p403 Phase 2
+  test("an AIM_IK's target, barrel, correction and layer, and their problems", () => {
+    const layers = [
+      { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'idle' } }] },
+      { name: 'aim', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'aim' } }] },
+    ];
+    const targets = {
+      aim: { type: 'POINT' },
+      barrel: { type: 'TRANSFORM' },
+      other: { type: 'TRANSFORM' },
+    } as const;
+    const graph = compileAnimGraph({
+      facts: {},
+      layers,
+      targets,
+      modifiers: [
+        { type: 'AIM_IK', target: 'aim', barrel: 'barrel' },
+        { type: 'AIM_IK', target: 'other', barrel: 'barrel', layer: 'aim', maxCorrection: 4 },
+        { type: 'LOOK_AT', target: 'aim' },
+      ],
+    });
+    expect(graph.modifiers[0]).toMatchObject({
+      type: ANIM_MODIFIER.AIM_IK,
+      typeName: 'AIM_IK',
+      target: 0,
+      barrelTarget: 1,
+      layer: 0,
+    });
+    expect(graph.modifiers[0].maxAngle).toBeCloseTo((10 * Math.PI) / 180);
+    // A TRANSFORM target is aimed at by its position
+    expect(graph.modifiers[1]).toMatchObject({ target: 2, barrelTarget: 1, layer: 1 });
+    expect(graph.modifiers[1].maxAngle).toBeCloseTo((4 * Math.PI) / 180);
+    // Another type's: none
+    expect(graph.modifiers[2]).toMatchObject({ barrelTarget: -1 });
+    expect(
+      problemsOf({
+        facts: {},
+        layers,
+        targets,
+        modifiers: [
+          { type: 'AIM_IK', target: 'gone', barrel: 'lost' },
+          { type: 'AIM_IK', target: 'barrel', barrel: 'aim' },
+          { type: 'AIM_IK', target: 'aim', barrel: 'barrel', maxCorrection: 0 },
+          { type: 'AIM_IK', target: 'barrel', barrel: 'barrel', maxCorrection: 181 },
+        ],
+      })
+    ).toEqual([
+      "- modifiers[0].target: no target 'gone' (the graph's targets)",
+      "- modifiers[0].barrel: no target 'lost' (the graph's targets)",
+      "- modifiers[1].barrel: the target 'aim' is a POINT: a barrel's direction is a TRANSFORM's rotation",
+      '- modifiers[2].maxCorrection: an angle is 0-180°',
+      '- modifiers[3].barrel: the barrel and the aim point are one target',
+      '- modifiers[3].maxCorrection: an angle is 0-180°',
+    ]);
+  });
+
   // p402 Phase 4: the toolkit graph's mask was by the definition's index, shifted past its Phrase
   test("a LIMB_CLAMP's states by the compiled AnimStates, a Phrase's every part", () => {
     const graph = compileAnimGraph({

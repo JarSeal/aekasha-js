@@ -108,6 +108,7 @@ const GRAPH = {
     { type: 'CHAIN_IK', from: 'arm1', to: 'wrist', solver: 'CCD', target: 'reach', tip: 'grip' },
     { type: 'LIMB_CLAMP', states: ['walk'], bones: ['HEAD'], margin: 0.05 },
     { type: 'LOOK_AT', target: 'reach', shares: { spine: 0.05 } },
+    { type: 'AIM_IK', target: 'reach', barrel: 'grip', maxCorrection: 5 },
   ],
   targets: { grip: { type: 'TRANSFORM' }, reach: { type: 'POINT' } },
   layers: [
@@ -297,6 +298,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     { layers: 'hit', states: 'none', modifiers: '6' },
     { modifiers: '7' },
     { modifiers: '8' },
+    { modifiers: '9' },
   ];
   for (const selected of selections) {
     tab.selected = { ...selected };

@@ -192,6 +192,15 @@ const GRAPH = {
       turnRate: 240,
       eyes: false,
     },
+    { type: 'AIM_IK', target: 'reach', barrel: 'grip' },
+    {
+      type: 'AIM_IK',
+      weight: 'isAiming',
+      layer: 'lean',
+      target: 'reach',
+      barrel: 'grip',
+      maxCorrection: 5,
+    },
   ],
   targets: { grip: { type: 'TRANSFORM' }, elbow: { type: 'POINT' }, reach: { type: 'POINT' } },
 };
@@ -226,6 +235,19 @@ describe('AnimGraphAssetSchema', () => {
     ]);
     expect(getIssues(AnimGraphAssetSchema, withLook({ behind: 'TURN' }))).toHaveLength(1);
     expect(getIssues(AnimGraphAssetSchema, withLook({ target: undefined }))).toHaveLength(1);
+  });
+
+  // p403 Phase 2
+  it('refuses an AIM_IK without a barrel and a correction out of 0-180', () => {
+    const withAim = (aim: object) => ({
+      ...GRAPH,
+      modifiers: [{ type: 'AIM_IK', target: 'reach', barrel: 'grip', ...aim }],
+    });
+    expect(getIssues(AnimGraphAssetSchema, withAim({ barrel: undefined }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withAim({ maxCorrection: 200 }))).toEqual([
+      'modifiers.0.maxCorrection: Too big: expected number to be <=180',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withAim({ maxCorrection: 0 }))).toHaveLength(1);
   });
 
   it("takes the machine view's layout: [x, y] per AnimState by layer (p387 N13)", () => {

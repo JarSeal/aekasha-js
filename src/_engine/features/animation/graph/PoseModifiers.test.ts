@@ -390,6 +390,39 @@ describe('the attach', () => {
   });
 });
 
+// p403 Phase 2
+describe("an AIM_IK's attach", () => {
+  const rig = GRAPH_TEST_HUMANOID_FULL.rig as AnimationRig;
+  const aiming = compileAnimGraph({
+    facts: {},
+    layers: [{ name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'walk' } }] }],
+    targets: { aim: { type: 'POINT' }, barrel: { type: 'TRANSFORM' } },
+    modifiers: [{ type: 'AIM_IK', target: 'aim', barrel: 'barrel' }],
+  });
+
+  test('takes the spine as AIM_YAW does, SPINE_1 alone enough', () => {
+    const made = createPoseModifiers(aiming, rig, HUMANOID_FULL_ROLES);
+    expect(typeof made).not.toBe('string');
+    const { bones, state } = (made as Exclude<typeof made, string>).modifiers[0];
+    const { spine1, spine2, chest } = HUMANOID_FULL;
+    expect(bones).toEqual(Int16Array.of(spine1, spine2, chest));
+    expect(state).toBeNull();
+    const { SPINE_1 } = HUMANOID_FULL_ROLES;
+    expect(typeof createPoseModifiers(aiming, rig, { SPINE_1 })).not.toBe('string');
+  });
+
+  test('refuses a rig without SPINE_1, and a spine out of order', () => {
+    const { SPINE_1, ...spineless } = HUMANOID_FULL_ROLES;
+    expect(SPINE_1).toBeDefined();
+    expect(createPoseModifiers(aiming, rig, spineless)).toBe(
+      'modifiers[0] (AIM_IK) needs the bone role(s) SPINE_1'
+    );
+    expect(createPoseModifiers(aiming, rig, { ...HUMANOID_FULL_ROLES, SPINE_2: 'handL' })).toBe(
+      "modifiers[0] (AIM_IK): the spine's bones aren't each below the one before"
+    );
+  });
+});
+
 // p403 Phase 1
 describe("a LOOK_AT's attach", () => {
   const rig = GRAPH_TEST_HUMANOID_FULL.rig as AnimationRig;

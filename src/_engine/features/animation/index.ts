@@ -76,6 +76,7 @@ export type {
 export { BONE_ROLES } from './graph/AnimGraphTypes';
 export { HUMANOID_JOINT_LIMITS } from './graph/JointLimits';
 export type {
+  AnimAimIkDef,
   AnimAimYawDef,
   AnimBlend1DPoint,
   AnimBlend2DPoint,

@@ -56,6 +56,8 @@ export const MODIFIER_LABELS = {
   behind: 'Behind',
   turnRate: 'Turn rate',
   eyes: 'Eyes',
+  barrel: 'Barrel',
+  maxCorrection: 'Max correction',
 } satisfies Record<KeysOfUnion<AnimModifierDef>, string>;
 
 // p403 Phase 1
@@ -95,6 +97,7 @@ const MODIFIER_HINTS: Record<AnimModifierType, string> = {
   CHAIN_IK: 'A line of bones turned so its tip reaches a target, within the rig’s limits',
   LIMB_CLAMP: 'The head, the hands and the feet kept over the floor in the AnimStates it names',
   LOOK_AT: 'The spine, the neck, the head and the eyes turned toward a target, eased',
+  AIM_IK: 'The spine turned by what’s left so a held item’s barrel lands on the aim point',
 };
 
 /** A `FOOT_IK` on the floor ray's plane: its casts' fields hidden */
@@ -491,6 +494,27 @@ const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): FieldSpec[] 
           hint: 'The eyes take the rest of the turn when the rig maps LEFT_EYE and RIGHT_EYE',
           kind: 'switch',
           default: true,
+        },
+      ];
+    // p403 Phase 2
+    case 'AIM_IK':
+      return [
+        { ...getTargetSpec(host), hint: 'One of the graph’s targets: the aim point' },
+        {
+          ...getTargetSpec(host),
+          key: 'barrel',
+          label: MODIFIER_LABELS.barrel,
+          hint: 'A TRANSFORM target the game sets to the held item: its position the muzzle, its +z the barrel',
+        },
+        {
+          key: 'maxCorrection',
+          label: MODIFIER_LABELS.maxCorrection,
+          hint: 'The largest correction past what the coarse aim did',
+          kind: 'number',
+          min: 0,
+          max: 180,
+          unit: '°',
+          default: 10,
         },
       ];
   }

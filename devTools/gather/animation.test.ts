@@ -302,6 +302,15 @@ describe('the checks against an import’s animation manifest', () => {
       required: ['HEAD'],
       optional: ['SPINE_1', 'SPINE_2', 'SPINE_3', 'NECK', 'LEFT_EYE', 'RIGHT_EYE'],
     });
+    // p403 Phase 2: an AIM_IK the spine, as AIM_YAW
+    const aiming = {
+      ...reg.animGraphs.reaching,
+      modifiers: [{ type: 'AIM_IK', target: 't', barrel: 'b' }],
+    };
+    expect(getAnimGraphModifierRoles(aiming as never)).toEqual({
+      required: ['SPINE_1'],
+      optional: ['SPINE_2', 'SPINE_3'],
+    });
     expect(getAnimGraphModifierBones(reg.animGraphs.reaching)).toEqual({
       bones: ['spine_01', 'hand', 'pelvis', 'arm'],
       sockets: ['grip'],

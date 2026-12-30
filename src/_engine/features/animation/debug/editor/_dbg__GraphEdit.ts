@@ -406,6 +406,7 @@ export const MODIFIER_TYPES = [
   'CHAIN_IK',
   'LIMB_CLAMP',
   'LOOK_AT',
+  'AIM_IK',
 ] as const satisfies readonly AnimModifierType[];
 
 /** A pose modifier of a type, its required fields the character's Facts' names (an IK one's
@@ -428,12 +429,13 @@ export const createModifier = (type: AnimModifierType): AnimModifierDef => {
     return { type, from: 'SPINE_1', to: 'HEAD', solver: 'FABRIK', target: 'target' };
   }
   if (type === 'LOOK_AT') return { type, target: 'target' };
+  if (type === 'AIM_IK') return { type, target: 'target', barrel: 'barrel' };
   return { type };
 };
 
 // p401
-/** The graph with a target renamed, and the modifiers naming it (an IK modifier's or a `LOOK_AT`'s
- * target, a pole's) */
+/** The graph with a target renamed, and the modifiers naming it (an IK modifier's, a `LOOK_AT`'s or
+ * an `AIM_IK`'s target, a pole's, an `AIM_IK`'s barrel) */
 export const renameTarget = (doc: GraphDoc, from: string, to: string): GraphDoc => {
   const next = copy(doc);
   next.targets = renameKey(next.targets ?? {}, from, to);
@@ -441,7 +443,8 @@ export const renameTarget = (doc: GraphDoc, from: string, to: string): GraphDoc 
     if (
       modifier.type !== 'TWO_BONE_IK' &&
       modifier.type !== 'CHAIN_IK' &&
-      modifier.type !== 'LOOK_AT'
+      modifier.type !== 'LOOK_AT' &&
+      modifier.type !== 'AIM_IK'
     ) {
       return modifier;
     }
@@ -449,6 +452,8 @@ export const renameTarget = (doc: GraphDoc, from: string, to: string): GraphDoc 
     if (renamed.type === 'TWO_BONE_IK' && renamed.pole && 'target' in renamed.pole) {
       if (renamed.pole.target === from) renamed.pole = { target: to };
     }
+    // p403 Phase 2
+    if (renamed.type === 'AIM_IK' && renamed.barrel === from) renamed.barrel = to;
     return renamed;
   });
   return next;

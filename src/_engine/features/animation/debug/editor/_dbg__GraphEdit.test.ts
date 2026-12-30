@@ -347,6 +347,7 @@ describe('the edits', () => {
           },
           { type: 'CHAIN_IK', from: 'a', to: 'c', solver: 'CCD', target: 'other' },
           { type: 'LOOK_AT', target: 'hand' },
+          { type: 'AIM_IK', target: 'other', barrel: 'hand' },
         ],
       },
       'hand',
@@ -358,6 +359,13 @@ describe('the edits', () => {
     // p403: a LOOK_AT's too, and a new one looks at `target`
     expect(renamed.modifiers?.[2]).toMatchObject({ target: 'grip' });
     expect(createModifier('LOOK_AT')).toEqual({ type: 'LOOK_AT', target: 'target' });
+    // p403 Phase 2: an AIM_IK's barrel too
+    expect(renamed.modifiers?.[3]).toMatchObject({ target: 'other', barrel: 'grip' });
+    expect(createModifier('AIM_IK')).toEqual({
+      type: 'AIM_IK',
+      target: 'target',
+      barrel: 'barrel',
+    });
     expect(getFreeName('idle', (n) => ['idle', 'idle2'].includes(n))).toBe('idle3');
     expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
     expect(parseOnEnter('airborne = false, dip=0.5')).toEqual({

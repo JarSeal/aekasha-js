@@ -33,16 +33,16 @@
       "$ref": "#/definitions/__schema102"
     },
     "targets": {
-      "$ref": "#/definitions/__schema215"
+      "$ref": "#/definitions/__schema222"
     },
     "drift": {
-      "$ref": "#/definitions/__schema218"
-    },
-    "__layout": {
       "$ref": "#/definitions/__schema225"
     },
+    "__layout": {
+      "$ref": "#/definitions/__schema232"
+    },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema229"
+      "$ref": "#/definitions/__schema236"
     }
   },
   "required": [
@@ -1569,6 +1569,9 @@
           },
           {
             "$ref": "#/definitions/__schema197"
+          },
+          {
+            "$ref": "#/definitions/__schema215"
           }
         ],
         "description": "A pose modifier, run on the layers' pose before the bones are written."
@@ -2609,14 +2612,76 @@
       "type": "boolean"
     },
     "__schema215": {
-      "description": "The IK targets by name, which the game sets and the IK modifiers reach for.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema216"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema106"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema217"
+        },
+        "target": {
+          "$ref": "#/definitions/__schema218"
+        },
+        "barrel": {
+          "$ref": "#/definitions/__schema219"
+        },
+        "maxCorrection": {
+          "$ref": "#/definitions/__schema220"
+        }
+      },
+      "required": [
+        "type",
+        "target",
+        "barrel"
+      ],
+      "additionalProperties": false,
+      "description": "AIM_IK: a held item's barrel (a TRANSFORM target set to the item) put on the aim point after AIM_YAW and the aim poses, the spine turned by what's left in even shares, the yaw and the pitch, at most maxCorrection (roles SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
+    },
+    "__schema216": {
+      "type": "string",
+      "const": "AIM_IK"
+    },
+    "__schema217": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose applied weight it's scaled by (default the base): the aim layer's, so it eases with the aim."
+    },
+    "__schema218": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The aim point: one of the graph's targets (its position)."
+    },
+    "__schema219": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The barrel: one of the graph's TRANSFORM targets, set to the held item (its position the muzzle, its +z the barrel)."
+    },
+    "__schema220": {
+      "description": "The largest correction, degrees, 0-180 (default 10).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema216"
+          "$ref": "#/definitions/__schema221"
         }
       ]
     },
-    "__schema216": {
+    "__schema221": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 180
+    },
+    "__schema222": {
+      "description": "The IK targets by name, which the game sets and the IK modifiers reach for.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema223"
+        }
+      ]
+    },
+    "__schema223": {
       "type": "object",
       "propertyNames": {
         "type": "string",
@@ -2626,7 +2691,7 @@
         "type": "object",
         "properties": {
           "type": {
-            "$ref": "#/definitions/__schema217"
+            "$ref": "#/definitions/__schema224"
           }
         },
         "required": [
@@ -2636,7 +2701,7 @@
         "description": "An IK target: the game sets it on an instance (setAnimationTarget)."
       }
     },
-    "__schema217": {
+    "__schema224": {
       "type": "string",
       "enum": [
         "POINT",
@@ -2644,86 +2709,8 @@
       ],
       "description": "POINT: a position; TRANSFORM: a position and a rotation (matchRotation reads it)."
     },
-    "__schema218": {
-      "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema219"
-        }
-      ]
-    },
-    "__schema219": {
-      "type": "object",
-      "properties": {
-        "yawRate": {
-          "description": "Degrees a second a BODY AnimState's drift eases back at (default 180).",
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema220"
-            }
-          ]
-        },
-        "maxYaw": {
-          "description": "The most a HOLD AnimState lets the visual lag the body, degrees (default 120).",
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema221"
-            }
-          ]
-        },
-        "heightHalfLife": {
-          "description": "The seconds the visual's height takes to go half the way to its target (a step's edge, a switch between BODY and GROUND; default 0.05).",
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema222"
-            }
-          ]
-        },
-        "groundReach": {
-          "description": "How far the floor may be under the capsule's bottom, metres, for a GROUND AnimState to stand the visual on it (default 0.8: a hop, not a fall).",
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema223"
-            }
-          ]
-        },
-        "ground": {
-          "description": "The floor a GROUND AnimState stands the visual on: RAY the plane the character's floor ray sees under it (the default), FEET the lower of its feet's floors from a FOOT_IK with floor CASTS (on stairs, the lower step), the ray's while neither foot has one.",
-          "allOf": [
-            {
-              "$ref": "#/definitions/__schema224"
-            }
-          ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "__schema220": {
-      "type": "number",
-      "exclusiveMinimum": 0
-    },
-    "__schema221": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 180
-    },
-    "__schema222": {
-      "type": "number",
-      "exclusiveMinimum": 0
-    },
-    "__schema223": {
-      "type": "number",
-      "minimum": 0
-    },
-    "__schema224": {
-      "type": "string",
-      "enum": [
-        "RAY",
-        "FEET"
-      ]
-    },
     "__schema225": {
-      "description": "The animation editor's machine view: each layer's AnimStates' places by layer name (editor-only, left out of a production build).",
+      "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema226"
@@ -2732,24 +2719,102 @@
     },
     "__schema226": {
       "type": "object",
+      "properties": {
+        "yawRate": {
+          "description": "Degrees a second a BODY AnimState's drift eases back at (default 180).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema227"
+            }
+          ]
+        },
+        "maxYaw": {
+          "description": "The most a HOLD AnimState lets the visual lag the body, degrees (default 120).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema228"
+            }
+          ]
+        },
+        "heightHalfLife": {
+          "description": "The seconds the visual's height takes to go half the way to its target (a step's edge, a switch between BODY and GROUND; default 0.05).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema229"
+            }
+          ]
+        },
+        "groundReach": {
+          "description": "How far the floor may be under the capsule's bottom, metres, for a GROUND AnimState to stand the visual on it (default 0.8: a hop, not a fall).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema230"
+            }
+          ]
+        },
+        "ground": {
+          "description": "The floor a GROUND AnimState stands the visual on: RAY the plane the character's floor ray sees under it (the default), FEET the lower of its feet's floors from a FOOT_IK with floor CASTS (on stairs, the lower step), the ray's while neither foot has one.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema231"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema227": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema228": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 180
+    },
+    "__schema229": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema230": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema231": {
+      "type": "string",
+      "enum": [
+        "RAY",
+        "FEET"
+      ]
+    },
+    "__schema232": {
+      "description": "The animation editor's machine view: each layer's AnimStates' places by layer name (editor-only, left out of a production build).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema233"
+        }
+      ]
+    },
+    "__schema233": {
+      "type": "object",
       "propertyNames": {
         "type": "string"
       },
       "additionalProperties": {
         "type": "object",
         "propertyNames": {
-          "$ref": "#/definitions/__schema227"
+          "$ref": "#/definitions/__schema234"
         },
         "additionalProperties": {
-          "$ref": "#/definitions/__schema228"
+          "$ref": "#/definitions/__schema235"
         },
         "description": "An AnimState's place by its name ('*' the any-state node): [x, y], px."
       }
     },
-    "__schema227": {
+    "__schema234": {
       "type": "string"
     },
-    "__schema228": {
+    "__schema235": {
       "type": "array",
       "items": [
         {
@@ -2763,7 +2828,7 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema229": {
+    "__schema236": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }
