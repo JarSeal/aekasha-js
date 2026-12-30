@@ -2,7 +2,7 @@
   "scenes": {
     "exampleArmedCharacter": {
       "name": "Example: Armed character",
-      "description": "The Ækasha mannequin on the toolkit's humanoidLocomotion graph with a pistol: F draws and holsters it (the stance Fact, the clip set humanoidPistol, the pistol moved between the rig's holsterR and weaponR sockets at the clips' grip notifies), and while it's out the body turns to one of three targets in a step system (the intent's faceYaw) and the spine and arms aim at it each frame (getAimAngles from the right hand into aimYaw and aimPitch), so it strafes with W A S D (Shift runs) and the gun stays on the target. T picks the next target, the left button or Space fires (a muzzle flash at the shot notify), R reloads, G takes a hit from the target's side; the HUD shows the last animation.action event. ?exampleArmedCharacterDrawn=true starts with the pistol drawn.",
+      "description": "The Ækasha mannequin on the toolkit's humanoidLocomotion graph with a pistol: F draws and holsters it (the stance Fact, the clip set humanoidPistol, the pistol moved between the rig's holsterR and weaponR sockets at the clips' grip notifies), and while it's out the body turns to one of three targets in a step system (the intent's faceYaw) and the spine and arms aim at it each frame (getAimAngles from the right hand into aimYaw and aimPitch), so it strafes with W A S D (Shift runs) and the gun stays on the target; the graph's AIM_IK puts the barrel exactly on it (its targets aim, set each frame to the target, and barrel, set once to the pistol with its muzzle offset), which a laser along the barrel, as long as the target is far, shows by ending on it. The head follows an orb circling the floor on the physics' step clock (the graph's LOOK_AT on its lookAt target; with the pistol out the chest stays on the aim), easing back while the orb is behind; L turns the look off and on. T picks the next target, the left button or Space fires (a muzzle flash at the shot notify), R reloads, G takes a hit from the target's side; the HUD shows the last animation.action event. ?exampleArmedCharacterDrawn=true starts with the pistol drawn.",
       "backgroundColor": "#1c212b",
       "cameras": [
         {
@@ -113,6 +113,15 @@
           }
         },
         {
+          "id": "exampleArmedCharacterOrbGeo",
+          "type": "SPHERE",
+          "params": {
+            "radius": 0.1,
+            "widthSegments": 16,
+            "heightSegments": 12
+          }
+        },
+        {
           "id": "exampleArmedCharacterFlashGeo",
           "type": "SPHERE",
           "params": {
@@ -151,6 +160,13 @@
           "id": "exampleArmedCharacterMarker",
           "params": {
             "color": "#f2c14e"
+          },
+          "type": "BASIC"
+        },
+        {
+          "id": "exampleArmedCharacterOrb",
+          "params": {
+            "color": "#7fd8ff"
           },
           "type": "BASIC"
         },
@@ -6426,7 +6442,7 @@
       "inputMaps": [
         {
           "name": "Armed character",
-          "description": "Moves North, West, South and East, and handles the pistol.",
+          "description": "Moves North, West, South and East, handles the pistol, and turns the head's look on and off.",
           "actions": {
             "move": {
               "type": "AXIS_2D",
@@ -6457,6 +6473,11 @@
               "type": "BUTTON",
               "name": "Take a hit",
               "description": "A hit on the chest from the target's side."
+            },
+            "look": {
+              "type": "BUTTON",
+              "name": "Look at the orb or not",
+              "description": "The head follows the orb circling the floor, or doesn't."
             }
           },
           "bindings": {
@@ -6541,6 +6562,14 @@
                 "device": "KEYBOARD",
                 "keys": [
                   "g"
+                ]
+              }
+            ],
+            "look": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "l"
                 ]
               }
             ]

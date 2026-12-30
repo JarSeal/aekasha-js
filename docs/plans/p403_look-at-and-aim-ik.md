@@ -164,6 +164,15 @@ What the code has, and where it differs from the scope above:
 - **The sweep** runs on the graph's own `AIM_IK` (its helpers `readSweepRigAsync`, `aimPistolAsync`); the pitch table is Phase 2's to the hundredth.
 - **Tests:** `devTools/animation/humanoidLocomotionGraph.test.ts` (the order, the targets, `aimHold` per `upper` AnimState, each weight's gates, `keepChest`, the eases), `AimIk.test.ts`' sweep (opt-in). `yarn test` passes.
 
+**As built (section 3, the Armed character example; 2026-12-30):**
+
+- **The barrel and the aim** (`exampleArmedCharacter.ts`' `startAiming`): `setAnimationTarget(hero, 'barrel', { entity: pistol, offset: { position: MUZZLE } })` once (`MUZZLE` (0, 0.064, 0.22), the flash's offset, now a constant both use), and `setAnimationTarget(hero, 'aim', { position: target })` each frame beside the Facts while armed (the `TARGETS` entry itself: nothing allocated). `createPistolAsync` returns the pistol and keeps `isInHand` (the `grip` notifies).
+- **The laser** (`createLaser`): a `createLines` line, red, 2 px (the thick backend), one segment (0, 0, 0)-(0, 0, 1) parented to the pistol (`attach: { to: 'ENTITY' }`) at the muzzle, its `localTransform` scale z set each frame to the muzzle's distance from the target, in an `APP_RENDER_SYNC` system at `POSE_CONSUMERS` (after the bone sockets placed the pistol; the muzzle from the pistol's world matrix, updated there, by hand: no three import); shown while armed and in the hand. It ends on the target when the barrel points at it.
+- **The look** (`startLooking`): an orb (`exampleArmedCharacterOrb`, a 0.1 m light-blue sphere in the scene JSON) circling the floor's centre (4.5 m, 1.5-2.3 m up, a round in 1200 steps from `ORB_START`), placed in `APP_LOGIC` from `getPhysicsSimClock()` (steps), so it's in the same place at the probe on every run and target; the `lookAt` target set to it each frame while looking. The key L (`look`, in the input map) clears the target (`null`) or sets it again: the look eases out and in over its `blendTime`. At the probe (2 s) the orb is ahead and to the left of the drawn variant's facing, 47° off it.
+- **The scene JSON** (the orb's geometry and material, the description) and the HUD's keys line.
+- New `#region`s `laser` and `look`, for Phase 4's page.
+- **Checked** (2026-12-30): `yarn verify:scenes --only exampleArmedCharacter` fails only on the system order (the two new systems, `exampleArmedCharacter:look@0` in `APP_LOGIC` and `:laser@-0.5` in `APP_RENDER_SYNC`); every snapshot is within its tolerance (holstered 0.02 % changed, drawn 0.18 %: the laser, the orb and a head about 10 px tall), the probe hash and the character paths unchanged. The baselines are recorded in section 4 with the showcase's. In the page (the dev server, read through its modules every 3 s): `LOOK_AT` at weight 1 with the orb 0.68 rad off forward and no miss, easing out to 0 while the orb is behind (2.1-2.8 rad); `AIM_IK` at weight 1, an error of 2.0° (mostly pitch) turned by 1.5° to a miss of 0.000.
+
 ### Phase 4: Hub
 - Aiming (`AIM_IK`, the figures), Pose modifiers (`LOOK_AT`), the Armed character example's page.
 
