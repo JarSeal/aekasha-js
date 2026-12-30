@@ -8692,6 +8692,15 @@
         "out": 117248
       }
     },
+    "1b220eceb263627f387ffe78375796a2315b37472a1fd8e11aaf22082872d726": {
+      "source": "src/toolkit/models/props/rifle/rifle.glb",
+      "url": "/aek-assets/toolkit/models/props/rifle/rifle.b18b3d22.glb",
+      "bytes": 7148,
+      "geometryBytes": {
+        "in": 32088,
+        "out": 24942
+      }
+    },
     "1b3b7e914756e85da87ae26846e38db7a1d1605fb9cf5733bfd35fc063e51df1": {
       "source": "src/app/scenes/lodShowcase/lodShowcaseKnotImpostor.textureAtlas.json",
       "url": "/aek-assets/app/scenes/lodShowcase/lodShowcaseKnotImpostor.atlas.albedo.0d91eb26.ktx2",
