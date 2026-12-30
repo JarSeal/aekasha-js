@@ -10,7 +10,8 @@ picks and blends them itself from what the game knows (a speed, a landing, a sta
 layers, state machines, blend spaces, feet kept in step and switches that react at once,
 written as JSON or in code. Its [IK](#reaching-with-ik) bends the pose to reach for what the game
 points at: a limb by an exact two-bone solve, a chain of any length by FABRIK or CCD within the
-rig's joint limits.
+rig's joint limits, a head and its eyes that [look at](#pose-modifiers) something, and a gun whose
+barrel [lands on its aim](#the-barrel-on-the-point).
 
 A crowd costs less with the opt-in [animation LOD](#animation-lod): distant characters are posed
 every 2nd or 4th frame and stop posing their fingers and faces, off-screen ones only advance, and

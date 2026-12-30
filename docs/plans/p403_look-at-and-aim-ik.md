@@ -184,6 +184,18 @@ What the code has, and where it differs from the scope above:
 
 ### Phase 4: Hub
 - Aiming (`AIM_IK`, the figures), Pose modifiers (`LOOK_AT`), the Armed character example's page.
+- **Decided at the start (2026-12-30), Phase 3's open point on the per-frame points:** the example keeps its `{ x, y, z }` literals (a few boxed stores a frame for one character are nothing, and a class only for V8's sake would cloud the example), its comments saying what holds ("the call copies it, so nothing is allocated for it"); the trap goes once into the feature page's Performance, where it matters (many targets a frame: a class of its own, the bench's 4.7 KB a frame for 133 calls).
+- Sections:
+  1. The feature page's reference: Pose modifiers (`weightBlendTime` on every modifier, a `LOOK_AT` entry), Aiming (`AIM_IK`: the barrel target set once, the order after `AIM_YAW`, the figures), the eye and jaw roles, Joint limits (the eyes' axis and defaults); Humanoid locomotion (its modifiers in order, The aim's three targets, `aimHold` and the shot's kick); the page's intro, tags and description, Key APIs.
+  2. The tools and the figures: Debugging (the two rows' lines, the draws), the animation editor (an IK target on a rig socket, the new Graph data fields), Performance (the look and the aim on the toolkit graph, the bench's figures, a per-frame point's class), the Techniques pages that state the aim (`animation-upper-body`, `animation-locomotion-graph`'s table, `animation-debugging`'s showcase rows), the showcase's panel text.
+  3. The Armed character example's page: the `laser` and `look` regions walked through, the aim's text (`barrel` once, `aim` each frame), the intro's keys (L), tags and description, Try it; the flash on the `MUZZLE` constant; `yarn hub:build`; the Hub image saved again (by the user, in the debugger's snapshot window).
+
+**As built (section 1, the feature page's reference; 2026-12-30):** `hub/pages/features/animation/guide.md`:
+- **Pose modifiers:** the intro names the look and the barrel; a `weightBlendTime` bullet after `weight`/`layer`; `AIM_IK` named beside `AIM_YAW` (to Aiming); a **`LOOK_AT`** entry after `LIMB_CLAMP` (the graph's target and the modifier, the app's `{ entity, offset }` and `null`; the shares and the limits' pass-on, upright; the eyes' roles; `maxAngle` and `behind`; `blendTime`, `turnRate` and the weight; `keepChest`; unset costs nothing).
+- **Aiming:** a new `#### The barrel on the point` after the body's turn: why the coarse aim misses, the graph's `aim` and `barrel` targets with `AIM_IK` after `AIM_YAW` and the feet, the app's `barrel` once and `aim` each frame; the barrel only on a bone the spine carries; the shortest turn, shared, up to four passes; `maxCorrection`; the shot's kick (15.7° / 16.3° / 7.0°); Phase 2's table (the three rigs before, the worst after per pitch); `AIM_IK` beside `AIM_YAW`, not instead; the sweep's command in `::: dev-only`.
+- **Roles and limits:** the roles bullet names the eyes and the jaw; Joint limits: an eye's length axis (the rig's forward), the eyes' defaults (30°, 35°, no roll), the jaw free, `LOOK_AT` holding its joints like `CHAIN_IK`.
+- **Humanoid locomotion:** its modifiers in order with the `AIM_IK` and `LOOK_AT`; the layers table's `aim` row; The aim: the two targets and their code, `aimHold`, the shot and reload kept, the holster correcting nothing, p386's 1-2° kept as the figure without the targets; a new `#### The look` (`lookAt` once or `null`, 100°, `keepChest`, the eases out).
+- The intro's IK sentence, the tags, the description, Key APIs (`AnimLookAtDef`, `AnimAimIkDef`). `yarn hub:build --no-embed` clean.
 
 ### Phase 5: Versions, changelog, done
 
