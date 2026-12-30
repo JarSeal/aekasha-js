@@ -774,7 +774,7 @@ describe('compileAnimGraph', () => {
         },
         { type: 'FOOT_LOCK' },
         { type: 'FOOT_LOCK', maxDistance: 0.2, blendTime: 0 },
-        { type: 'FOOT_IK', weight: 'on', maxDrop: 0.1 },
+        { type: 'FOOT_IK', weight: 'on', weightBlendTime: 0.25, maxDrop: 0.1 },
         { type: 'AIM_YAW', layer: 'upper', yaw: 'left' },
         { type: 'AIM_YAW', yaw: 'left - forward', maxAngle: 60 },
         { type: 'FOOT_IK', floor: 'CASTS' },
@@ -834,6 +834,10 @@ describe('compileAnimGraph', () => {
     expect(graph.modifiers[6].maxAngle).toBeCloseTo(Math.PI / 3);
     expect(graph.modifiers[0].yawSlot).toBe(-1);
     expect(graph.layers.map((l) => l.strideWarp)).toEqual([0, -1]);
+    // p403 Phase 3: a weight's ease, at once without one
+    expect(graph.modifiers.map((m) => m.weightRate)).toEqual(
+      graph.modifiers.map((_, m) => (m === 4 ? 4 : Infinity))
+    );
     expect(
       problemsOf({
         facts: { mode: { type: 'ENUM', names: ['A'] } },
@@ -855,6 +859,7 @@ describe('compileAnimGraph', () => {
           { type: 'AIM_YAW', yaw: 'phase + 1' },
           { type: 'FOOT_IK', floor: 'CASTS', castUp: 0, castDown: -1, floorHalfLife: 0 },
           { type: 'FOOT_IK', floor: 'PLANE' as 'RAY' },
+          { type: 'STRIDE_WARP', layer: 'base', weightBlendTime: -1 },
         ],
       })
     ).toEqual([
@@ -878,6 +883,9 @@ describe('compileAnimGraph', () => {
       '- modifiers[9].castDown: a distance is over 0',
       '- modifiers[9].floorHalfLife: a time is over 0',
       "- modifiers[10].floor: unknown floor 'PLANE'",
+      // p403 Phase 3
+      '- modifiers[11].weightBlendTime: a blend time is 0 or more seconds',
+      "- modifiers[11]: the layer 'base' has a STRIDE_WARP already",
     ]);
   });
 

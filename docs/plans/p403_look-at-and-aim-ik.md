@@ -137,6 +137,21 @@ What the code has, and where it differs from the scope above:
 
 ### Phase 3: The toolkit graph, the example and the showcase
 - The graph's two targets, the example's laser and look, and the animation showcase's front stage.
+- **Found at the start (2026-12-30):** the pistol's shot kicks its barrel 11° on average and its reload tips it 36° (p386, kept on purpose); an `AIM_IK` on the aim layer would turn up to its 10° of that back. And a `LOOK_AT` through the tumble, the roll and the get-ups would pull the head against their clips. Both need a gate that eases: a modifier's weight applies at once, so `!fullBody` or a Var would pop. Hence **`weightBlendTime` on every pose modifier** (a layer's key, the same meaning: its applied weight follows its value linearly, default 0 at once), additive.
+- **Open question 2 answered:** `AIM_IK` doesn't replace `AIM_YAW`; it runs after it (the coarse turn stays the crowd's cheap path, and `AIM_IK` takes the last 1-7°).
+- Sections:
+  1. The modifiers' `weightBlendTime`: the definitions (every type), the schema, the compile (`weightRate`), the run (the applied weight eased per modifier, skipped at an applied 0, a settle at its value), the Graph data tab's field; tests.
+  2. The toolkit graph: its targets `lookAt` (`POINT`), `aim` (`POINT`) and `barrel` (`TRANSFORM`); a Var `aimHold` (true in the guns' idles, false in their shots and reloads); an `AIM_IK` (`layer: 'aim'`, weight `aimHold`, eased) and a `LOOK_AT` (`keepChest: 'aim'`, weight `!fullBody`, eased) after the `FOOT_IK` (its pelvis drop moves the muzzle), before the `LIMB_CLAMP`; its description; the graph's tests, the `AIM_IK` sweep on the graph's own modifier.
+  3. The Armed character example: `barrel` set once to the pistol with its muzzle, `aim` to the aim point each frame (the barrel exactly on it: a laser line from the muzzle), the head looking at a second target; its runner configuration and baseline.
+  4. The animation showcase's front stage (the upper body block's pistols and looks; the locomotion row's pistol copies' `aim`), `yarn verify:scenes --only exampleArmedCharacter,animationShowcase`, the bench's `toolkit` path for the cost, the docs.
+
+**As built (section 1, the modifiers' `weightBlendTime`; 2026-12-30):**
+
+- **The definition:** `weightBlendTime?: number` (seconds, default 0) on all ten modifier types, after `weight`; the schema's `modifierWeightBlendTime` (non-negative) on each shape.
+- **The compile:** `CompiledAnimModifier.weightRate` (1 / the time, Infinity at once); a negative time is "a blend time is 0 or more seconds" (the layer's message).
+- **The run:** `AnimModifierInstance.applied` (one slot, NaN at the attach): `applyPoseModifiers` writes the clamped value into `values[WEIGHT]`, eases `applied` toward it at `weightRate` × the frame's `dt` (`syncNumbers[DT]`; at once without a time or while NaN), then `values[WEIGHT]` is the applied weight, and the skip (values zeroed, `state` cleared) comes only at an applied 0. `resetPoseModifiers` (a settle, an animation LOD's advance) sets it to NaN: its value at once. Each step a store into the typed array, never a double merged in a local.
+- **The editor:** the Graph data tab's Weight blend time (s) after Weight, for every type; a type changed keeps it with the weight and the layer.
+- **Tests:** `PoseModifiers.test.ts` (an `AIM_YAW` eased off over a second at 0.25 s a frame, skipped at 0, back to a half weight and no further, a settle at its value; without a time at once), `AnimGraphCompile.test.ts` (`weightRate`, the problem), `AnimationSchema.test.ts`. `yarn test` passes.
 
 ### Phase 4: Hub
 - Aiming (`AIM_IK`, the figures), Pose modifiers (`LOOK_AT`), the Armed character example's page.

@@ -134,7 +134,7 @@ const GRAPH = {
       maxAngle: 30,
     },
     { type: 'FOOT_LOCK', weight: 'lean', maxDistance: 0.25, blendTime: 0.2 },
-    { type: 'FOOT_IK', weight: 'lean', maxDrop: 0.2, dropHalfLife: 0.1 },
+    { type: 'FOOT_IK', weight: 'lean', weightBlendTime: 0.25, maxDrop: 0.2, dropHalfLife: 0.1 },
     { type: 'FOOT_IK', floor: 'CASTS', castUp: 0.4, castDown: 1.1, floorHalfLife: 0.06 },
     { type: 'AIM_YAW', weight: 'lean', layer: 'lean', yaw: 'speed - yawDrift', maxAngle: 75 },
     {
@@ -347,6 +347,7 @@ describe('AnimGraphAssetSchema', () => {
           { type: 'STRIDE_WARP', maxAngle: 30 },
           { type: 'FOOT_LOCK', maxDistance: 0 },
           { type: 'AIM_YAW', maxAngle: 270 },
+          { type: 'STRIDE_WARP', weightBlendTime: -0.1 },
         ],
       })
     ).toEqual([
@@ -355,6 +356,7 @@ describe('AnimGraphAssetSchema', () => {
       'modifiers.2.maxDistance: Too small: expected number to be >0',
       'modifiers.3.yaw: Invalid input: expected string, received undefined',
       'modifiers.3.maxAngle: Too big: expected number to be <=180',
+      'modifiers.4.weightBlendTime: Too small: expected number to be >=0',
     ]);
     // p401: the IK modifiers and the targets
     expect(

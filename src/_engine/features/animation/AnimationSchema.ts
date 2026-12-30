@@ -524,10 +524,17 @@ const modifierWeight = z
     "How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an expression (default 1; 0 skips it)."
   );
 
+/** A pose modifier's weight's ease, seconds */
+const modifierWeightBlendTime = seconds(
+  "The seconds its applied weight takes to go from 0 to 1 or back when its value changes, eased linearly (default 0: at once); skipped while it's 0."
+).optional();
+
 const STRIDE_WARP_SHAPE = {
   type: z.literal('STRIDE_WARP'),
   /** How much of the stride it takes. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose speed matches it reads. */
   layer: name(
     "The layer whose AnimStates' speed matches it reads (default the base). One a layer."
@@ -545,6 +552,8 @@ const ORIENTATION_WARP_SHAPE = {
   type: z.literal('ORIENTATION_WARP'),
   /** How much of the angle it turns. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose clips' direction it turns from. */
   layer: name("The layer whose clips' direction it turns from (default the base).").optional(),
   /** The move in the facing's frame. */
@@ -569,6 +578,8 @@ const FOOT_LOCK_SHAPE = {
   type: z.literal('FOOT_LOCK'),
   /** How much of the lock applies. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose clips' contacts it reads. */
   layer: name("The layer whose clips' contacts it reads (default the base).").optional(),
   /** How far the pose's foot may get from its lock, metres. */
@@ -591,6 +602,8 @@ const FOOT_IK_SHAPE = {
   type: z.literal('FOOT_IK'),
   /** How much of it applies. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose clips' contacts tilt the feet. */
   layer: name("The layer whose clips' contacts tilt the feet (default the base).").optional(),
   /** The most the pelvis lowers, metres. */
@@ -644,6 +657,8 @@ const AIM_YAW_SHAPE = {
   type: z.literal('AIM_YAW'),
   /** How much of the angle it turns. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose applied weight it turns by. */
   layer: name(
     "The layer whose applied weight it turns by (default the base): an aim layer's, so the turn eases with it."
@@ -685,6 +700,8 @@ const TWO_BONE_IK_SHAPE = {
   type: z.literal('TWO_BONE_IK'),
   /** How much of it applies. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose applied weight it's scaled by. */
   layer: ikLayer,
   /** The limb's top bone. */
@@ -733,6 +750,8 @@ const CHAIN_IK_SHAPE = {
   type: z.literal('CHAIN_IK'),
   /** How much of it applies. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose applied weight it's scaled by. */
   layer: ikLayer,
   /** The chain's top bone. */
@@ -789,6 +808,8 @@ const LIMB_CLAMP_SHAPE = {
   type: z.literal('LIMB_CLAMP'),
   /** How much of it applies. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose AnimStates `states` names. */
   layer: name(
     "The layer whose AnimStates states names and whose applied weight it's scaled by (default the base)."
@@ -856,6 +877,8 @@ const LOOK_AT_SHAPE = {
   type: z.literal('LOOK_AT'),
   /** How much of it applies. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose applied weight it's scaled by. */
   layer: ikLayer,
   /** The target it looks at. */
@@ -918,6 +941,8 @@ const AIM_IK_SHAPE = {
   type: z.literal('AIM_IK'),
   /** How much of the correction applies. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose applied weight it's scaled by. */
   layer: name(
     "The layer whose applied weight it's scaled by (default the base): the aim layer's, so it eases with the aim."

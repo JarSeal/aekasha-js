@@ -2,7 +2,7 @@
 /**
  * The Graph data tab's pose modifiers: the graph's ordered list (added after the selected one,
  * removed, reordered: the order they run in) and the selected modifier's fields, its type's own
- * (a type changed keeps the weight and the layer, the rest its new type's defaults), each left
+ * (a type changed keeps the weight, its blend time and the layer, the rest its new type's defaults), each left
  * out at its default. Each type's keys have a field (`MODIFIER_LABELS`).
  */
 import type { DebuggerPaneItem } from '../../../../debug/DebuggerGUI';
@@ -21,6 +21,7 @@ import { createModifier, moveItem, MODIFIER_TYPES } from './_dbg__GraphEdit';
 export const MODIFIER_LABELS = {
   type: 'Type',
   weight: 'Weight',
+  weightBlendTime: 'Weight blend time',
   layer: 'Layer',
   clamp: 'Clamp',
   direction: 'Direction',
@@ -547,6 +548,7 @@ const getSelectedModifierItems = (host: GraphDataHost): DebuggerPaneItem[] => {
         if (!old || old.type === value) return null;
         const next: Record<string, unknown> = { ...createModifier(value as AnimModifierType) };
         if (old.weight !== undefined) next.weight = old.weight;
+        if (old.weightBlendTime !== undefined) next.weightBlendTime = old.weightBlendTime;
         if (old.layer !== undefined) next.layer = old.layer;
         host.edit(['modifiers', now], next, `${what()} type`);
         return null;
@@ -559,6 +561,15 @@ const getSelectedModifierItems = (host: GraphDataHost): DebuggerPaneItem[] => {
       kind: 'value',
       allowBool: true,
       default: 1,
+    },
+    {
+      key: 'weightBlendTime',
+      label: MODIFIER_LABELS.weightBlendTime,
+      hint: 'Seconds its applied weight takes to follow its value (0: at once)',
+      kind: 'number',
+      min: 0,
+      unit: 's',
+      default: 0,
     },
     {
       key: 'layer',

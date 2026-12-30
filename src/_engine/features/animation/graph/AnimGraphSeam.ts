@@ -338,6 +338,9 @@ export type AnimModifierInstance = {
   readonly chain: Int16Array;
   /** {@link MODIFIER_VALUE}'s slots. */
   readonly values: Float64Array;
+  /** Its applied weight, one slot: its weight's value eased by its `weightBlendTime` (NaN before
+   * its first frame and after a settle: its value at once). */
+  readonly applied: Float64Array;
   /** What it keeps from frame to frame (a `FOOT_LOCK`'s locks, a `FOOT_IK`'s drop, a `LOOK_AT`'s
    * eases; an `AIM_IK`'s barrel as the frame left it, the draw's), null for a stateless one. */
   readonly state: Float64Array | null;

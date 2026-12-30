@@ -24,6 +24,9 @@
 // - `LOOK_AT` (p403): `LookAt.ts`, the head required, the spine, the neck and the eyes optional; its
 //   limits and its look's axes made here at the attach.
 // - `AIM_IK` (p403): `AimIk.ts`, `AIM_YAW`'s spine, after it: a held item's barrel onto the aim.
+// - Each modifier's applied weight (p403 Phase 3, `applied`): its value eased linearly toward the
+//   weight's value at its `weightBlendTime`'s rate (at once without one, after a settle and the
+//   first time), so a gate on a Var or a Fact fades it in and out; skipped while it's 0.
 // The direction a `STRIDE_WARP` scales along is the clips' turned by the `ORIENTATION_WARP`s before
 // it, so the two go in either order. Nothing allocates, and no double crosses a call (each
 // modifier's weight and results go through its `values`).
@@ -65,6 +68,7 @@ import {
   LOOK_BONE,
   type CompiledAnimModifier,
 } from './PoseModifierCompile';
+import { SYNC_NUMBER, syncNumbers } from './SyncGroups';
 
 /** Clips whose directions' weighted sum is shorter than this have no direction (an idle) */
 const MIN_SHARE = 1e-3;
@@ -226,6 +230,7 @@ const createIkModifier = (
     bones,
     chain: listChain(rig.parents, bones),
     values: new Float64Array(MODIFIER_VALUE_COUNT),
+    applied: new Float64Array([NaN]),
     state: null,
     rest: null,
     solve: typeof parts === 'string' ? null : parts.solve,
@@ -281,6 +286,7 @@ export const createPoseModifiers = (
       bones,
       chain: listChain(parents, bones),
       values: new Float64Array(MODIFIER_VALUE_COUNT),
+      applied: new Float64Array([NaN]),
       state:
         modifier.type === ANIM_MODIFIER.LIMB_CLAMP
           ? new Float64Array(LIMB_COUNT * LIMB_FLOOR_FLOATS)
@@ -560,13 +566,16 @@ const applyAimYaw = (
  * @internal
  */
 export const resetPoseModifiers = (instance: AnimGraphInstance) => {
-  for (const { state } of instance.modifiers) state?.fill(0);
+  for (const { state, applied } of instance.modifiers) {
+    state?.fill(0);
+    applied[0] = NaN;
+  }
 };
 
 /**
  * Runs an instance's pose modifiers on its pose (the layers' combined), in their order, each at its
- * weight (a number, or its Fact's or Var's value, 0-1; skipped at 0, a `FOOT_LOCK`'s locks
- * dropped), into `values` what each did.
+ * applied weight (a number, or its Fact's or Var's value, 0-1, eased by its `weightBlendTime`;
+ * skipped at 0, a `FOOT_LOCK`'s locks dropped), into `values` what each did.
  * @internal
  */
 export const applyPoseModifiers = (
@@ -582,10 +591,22 @@ export const applyPoseModifiers = (
   const { modifiers } = instance;
   for (let m = 0; m < modifiers.length; m++) {
     const modifier = modifiers[m];
-    const { weight, weightSlot, type } = modifier.modifier;
-    const { values } = modifier;
+    const { weight, weightSlot, weightRate, type } = modifier.modifier;
+    const { values, applied } = modifier;
     const value = weightSlot >= 0 ? instance.values[weightSlot] : weight;
     values[MODIFIER_VALUE.WEIGHT] = value > 1 ? 1 : value > 0 ? value : 0;
+    // The applied weight eased toward it (p403 Phase 3); each double stored, not merged in a local:
+    // V8's mid tier boxes a double assigned on two paths where they meet
+    if (weightRate === Infinity || !(applied[0] >= 0)) {
+      applied[0] = values[MODIFIER_VALUE.WEIGHT];
+    } else if (applied[0] < values[MODIFIER_VALUE.WEIGHT]) {
+      applied[0] += weightRate * syncNumbers[SYNC_NUMBER.DT];
+      if (applied[0] > values[MODIFIER_VALUE.WEIGHT]) applied[0] = values[MODIFIER_VALUE.WEIGHT];
+    } else if (applied[0] > values[MODIFIER_VALUE.WEIGHT]) {
+      applied[0] -= weightRate * syncNumbers[SYNC_NUMBER.DT];
+      if (applied[0] < values[MODIFIER_VALUE.WEIGHT]) applied[0] = values[MODIFIER_VALUE.WEIGHT];
+    }
+    values[MODIFIER_VALUE.WEIGHT] = applied[0];
     if (!(values[MODIFIER_VALUE.WEIGHT] > 0)) {
       for (let v = 1; v < MODIFIER_VALUE_COUNT; v++) values[v] = 0;
       modifier.state?.fill(0);

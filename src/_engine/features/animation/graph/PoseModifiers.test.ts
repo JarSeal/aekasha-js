@@ -332,6 +332,50 @@ describe('AIM_YAW', () => {
     expect(yawOf(HUMANOID.chest)).toBeCloseTo(0, 4);
   });
 
+  // p403 Phase 3
+  test('weightBlendTime eases its applied weight toward its value; a settle takes it at once', async () => {
+    expect(await attachAim([{ ...AIM, weightBlendTime: 1 }])).toBe(true);
+    pose({ aim: Math.PI / 6 });
+    // The settle: at its value (1) at once
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBe(1);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(30, 4);
+
+    // Off over a second: 0.25 s a frame
+    setAnimationFact(entityId, 'warp', 0);
+    animationSystem(world, 0.25);
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBeCloseTo(0.75);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(22.5, 4);
+    animationSystem(world, 0.25);
+    animationSystem(world, 0.25);
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBeCloseTo(0.25);
+    animationSystem(world, 0.25);
+    // At an applied 0 it's skipped
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBe(0);
+    expect(values(0)[MODIFIER_VALUE.AIM_TURN]).toBe(0);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(0, 4);
+
+    // Back toward a half weight, and no further
+    setAnimationFact(entityId, 'warp', 0.5);
+    animationSystem(world, 0.25);
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBeCloseTo(0.25);
+    animationSystem(world, 0.25);
+    animationSystem(world, 0.25);
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBeCloseTo(0.5);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(15, 4);
+
+    // A settle with the value changed: at the new value at once
+    pose({ warp: 1 });
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBe(1);
+  });
+
+  test('without weightBlendTime its weight applies at once', async () => {
+    expect(await attachAim([AIM])).toBe(true);
+    pose({ aim: Math.PI / 6 });
+    setAnimationFact(entityId, 'warp', 0.5);
+    animationSystem(world, 0.25);
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBe(0.5);
+  });
+
   test("takes the aim against the visual: the drift out of the body's", async () => {
     expect(await attachAim([AIM], 'HOLD')).toBe(true);
     pose({ aim: 0 });

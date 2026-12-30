@@ -95,6 +95,9 @@ export type CompiledAnimModifier = {
   /** Its weight, or the value slot it reads (-1: the number). */
   readonly weight: number;
   readonly weightSlot: number;
+  /** How fast its applied weight follows its value, a second (1 / `weightBlendTime`; Infinity: at
+   * once). */
+  readonly weightRate: number;
   /** The layer it reads. */
   readonly layer: number;
   /** A `STRIDE_WARP`'s stride ratio range (1, 1 for another type). */
@@ -509,6 +512,11 @@ export const compileAnimModifiers = (
     }
     const weightSlot =
       typeof weight === 'string' ? numericSlot([...path, 'weight'], weight, true) : -1;
+    // p403 Phase 3
+    const weightBlendTime = modifier.weightBlendTime ?? 0;
+    if (!(weightBlendTime >= 0)) {
+      problem([...path, 'weightBlendTime'], 'a blend time is 0 or more seconds');
+    }
     const layer = modifier.layer === undefined ? 0 : layerIndex.get(modifier.layer) ?? -1;
     if (layer < 0) problem([...path, 'layer'], `no layer '${modifier.layer}'`);
     let strideMin = 1;
@@ -645,6 +653,7 @@ export const compileAnimModifiers = (
       typeName,
       weight: typeof weight === 'number' ? weight : 1,
       weightSlot,
+      weightRate: weightBlendTime > 0 ? 1 / weightBlendTime : Infinity,
       layer,
       strideMin,
       strideMax,

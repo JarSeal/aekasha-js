@@ -581,6 +581,9 @@ export type AnimStrideWarpDef = {
   /** How much of the stride it takes, 0-1: a number, a numeric or boolean Fact's or Var's name,
    * or an expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose AnimStates' speed matches it reads (default the base). One a layer. */
   layer?: string;
   /** The stride ratio's range, `[min, max]`, 0 < min ≤ 1 ≤ max (default `[0.5, 1.5]`). */
@@ -600,6 +603,9 @@ export type AnimOrientationWarpDef = {
   /** How much of the angle it turns, 0-1: a number, a numeric or boolean Fact's or Var's name,
    * or an expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose clips' direction it turns from (default the base). */
   layer?: string;
   /** The move in the facing's frame: two numeric Facts' or Vars' names (the character's
@@ -627,6 +633,9 @@ export type AnimFootLockDef = {
   /** How much of the lock applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or
    * an expression over them (default 1; 0 skips it and drops the locks). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose clips' contacts it reads (default the base). */
   layer?: string;
   /** How far (metres, in the world) the pose's foot may get from its lock before it lets go
@@ -661,6 +670,9 @@ export type AnimFootIkDef = {
   /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
    * expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose clips' contacts tilt the feet (default the base). */
   layer?: string;
   /** The most the pelvis lowers, metres in the world (default 0.25). */
@@ -698,6 +710,9 @@ export type AnimAimYawDef = {
   /** How much of the angle it turns, 0-1: a number, a numeric or boolean Fact's or Var's name,
    * or an expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose applied weight it turns by (default the base, always 1): an aim layer's, so
    * the turn eases in and out with the layer. */
   layer?: string;
@@ -753,6 +768,9 @@ export type AnimTwoBoneIkDef = {
   /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
    * expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose applied weight it's scaled by (default the base, always 1): a hands layer's,
    * so it eases in and out with the layer. */
   layer?: string;
@@ -790,6 +808,9 @@ export type AnimChainIkDef = {
   /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
    * expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose applied weight it's scaled by (default the base, always 1). */
   layer?: string;
   /** The chain's top bone (it turns; its parent doesn't): a role or a bone name. */
@@ -842,6 +863,9 @@ export type AnimLimbClampDef = {
   /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
    * expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose AnimStates `states` names and whose applied weight it's scaled by (default
    * the base, always 1). */
   layer?: string;
@@ -885,6 +909,9 @@ export type AnimLookAtDef = {
   /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
    * expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose applied weight it's scaled by (default the base, always 1). */
   layer?: string;
   /** The target it looks at: one of the graph's `targets` (its position). */
@@ -929,6 +956,9 @@ export type AnimAimIkDef = {
   /** How much of the correction applies, 0-1: a number, a numeric or boolean Fact's or Var's
    * name, or an expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose applied weight it's scaled by (default the base, always 1): the aim layer's,
    * so it eases in and out with the aim. */
   layer?: string;
