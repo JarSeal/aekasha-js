@@ -6,13 +6,45 @@
 //   modifier's `solve` (`SPRING_SOLVE`), the app's gravity × its scale among them; the state's size
 //   (`SPRING_STATE`: per point its place, its last place and the pose's place last frame, per
 //   collider its ends last frame).
-// Nothing allocates a frame; no double crosses a call.
+// - The frame (`applySpringChain`): the pose's points in the world (the visual's frame,
+//   `FootModifiers.ts`' `writeVisualFrame`: the body's motion is the chain's inertia); a teleport
+//   (the first point over min(1 m, 25 m/s × dt) in a frame) or no state starts afresh from the pose
+//   at rest; else the frame's time (at most `MAX_ADVANCE`) into the accumulator and a fixed step
+//   for each `step` of it, the pose's points at each step's time lerped between last frame's and
+//   this one's. A step: the first point on the pose's; each other its verlet move (its velocity ×
+//   the damping's keep, the gravity and the wind × step²); then from the first out (follow the
+//   leader) each pulled by the stiffness toward the point before it + the pose's segment carried
+//   by the chain (turned by the rotation from the pose's segments to the simulated ones so far:
+//   a bending stiffness, the first segment pulled to the pose's direction), then put at its
+//   segment's length (the pose's, in the world) from the point before it. The shown points are the
+//   last step advanced by the accumulator's remainder in a step not kept (the chain at the frame's
+//   time at any rate), taken into the rig's space, and the path turned onto them by FABRIK's
+//   forward pass (`PoseIK.ts`' `alignChainToPoints`: each bone within its limit; the points aren't
+//   moved back by the limits). Its weight is its own × its layer's applied weight, the rotations
+//   nlerped from the pose's under 1.
+// Nothing allocates a frame; no double crosses a call (`numbers`, `solve`, `state`).
+import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import { getConfig } from '../../../kernel/config/Config';
-import type { AnimationRig } from '../AnimationTypes';
+import type { AnimationData, AnimationRig } from '../AnimationTypes';
+import {
+  LAYER_VALUE,
+  MODIFIER_VALUE,
+  type AnimGraphInstance,
+  type AnimModifierInstance,
+} from './AnimGraphSeam';
 import type { BoneRoleMap } from './AnimGraphTypes';
-import { createChainParts, findBone, type IkRigData } from './IkModifiers';
-import { IK_SOLVE } from './PoseIK';
+import { visualFrame, visualInverse, writeVisualFrame } from './FootModifiers';
+import {
+  blendRotations,
+  createChainParts,
+  findBone,
+  keepRotations,
+  type IkRigData,
+} from './IkModifiers';
+import { alignChainToPoints, IK_SOLVE, MAX_IK_CHAIN } from './PoseIK';
+import { MESH_FLOATS, writeChainMesh } from './PoseMath';
 import type { CompiledAnimModifier } from './PoseModifierCompile';
+import { SYNC_NUMBER, syncNumbers } from './SyncGroups';
 
 const TRS_FLOATS = 10;
 
@@ -199,4 +231,346 @@ export const createSpringChainParts = (
     getSpringCollidersAt(bones.length) + spring.colliders.length * COLLIDER_END_FLOATS
   );
   return { bones, colliderBones: Int16Array.from(colliderBones), solve, limits: limits!, state };
+};
+
+// --- The frame ---
+
+/** A first point moving farther in a frame (metres), or faster (m/s), teleported (`FOOT_LOCK`'s
+ * rule): the chain starts afresh from the pose */
+const TELEPORT = 1;
+const TELEPORT_SPEED = 25;
+/** The most of a frame's time stepped through (seconds: 15 steps at 60 Hz; the rest dropped): a
+ * hitch's or an animation LOD's held frames */
+const MAX_ADVANCE = 0.25;
+/** The stiffness and damping are shares of a step this long (seconds) */
+const SHARE_STEP = 1 / 60;
+/** A step's time short of a whole one by less than this (seconds) is a whole one: the
+ * accumulator's rounding */
+const STEP_EPSILON = 1e-9;
+/** A vector shorter than this (metres, squared) has no direction */
+const EPSILON = 1e-18;
+
+/** The most points a chain has: its bones and the tip */
+const MAX_POINTS = MAX_IK_CHAIN + 1;
+/** This frame's pose's points in the world (3 a point: the path's bones' origins, then the tip) */
+const posePoints = new Float64Array(MAX_POINTS * 3);
+/** A step's pose's points: lerped from last frame's to this one's at its time */
+const stepPose = new Float64Array(MAX_POINTS * 3);
+/** Each segment's length in the world, this frame's pose's */
+const lengths = new Float64Array(MAX_IK_CHAIN);
+/** A step's points (the world) */
+const next = new Float64Array(MAX_POINTS * 3);
+/** The shown points in the rig's space, for the rotations */
+const wanted = new Float64Array(MAX_POINTS * 3);
+
+/** The doubles a step reads (none crosses a call): the pose's share of this frame's (0 last
+ * frame's, 1 this one's), the share of a whole step it moves, its velocities' keep and the
+ * stiffness's pull, its acceleration × step² */
+const STEP_NUMBER = { POSE_SHARE: 0, SHARE: 1, KEEP: 2, PULL: 3, AX: 4, AY: 5, AZ: 6 } as const;
+const numbers = new Float64Array(7);
+
+/** The pose's points in the world into `posePoints` (the bones' origins from the chain's mesh,
+ * the tip in the end's frame), and its segments' lengths into `lengths` */
+const writePosePoints = (mesh: Float64Array, bones: Int16Array, solve: Float64Array) => {
+  const n = bones.length;
+  const f = visualFrame;
+  for (let i = 0; i < n; i++) {
+    const o = bones[i] * MESH_FLOATS;
+    const x = mesh[o + 4];
+    const y = mesh[o + 5];
+    const z = mesh[o + 6];
+    posePoints[i * 3] = f[0] * x + f[3] * y + f[6] * z + f[9];
+    posePoints[i * 3 + 1] = f[1] * x + f[4] * y + f[7] * z + f[10];
+    posePoints[i * 3 + 2] = f[2] * x + f[5] * y + f[8] * z + f[11];
+  }
+  // The tip: the end's position + its rotation × its scale × the tip (t + 2w(u × t) + 2u × (u × t))
+  const o = bones[n - 1] * MESH_FLOATS;
+  const qx = mesh[o];
+  const qy = mesh[o + 1];
+  const qz = mesh[o + 2];
+  const qw = mesh[o + 3];
+  const s = mesh[o + 7];
+  const tx = solve[SPRING_SOLVE.TIP_X];
+  const ty = solve[SPRING_SOLVE.TIP_Y];
+  const tz = solve[SPRING_SOLVE.TIP_Z];
+  const cx = 2 * (qy * tz - qz * ty);
+  const cy = 2 * (qz * tx - qx * tz);
+  const cz = 2 * (qx * ty - qy * tx);
+  const x = mesh[o + 4] + s * (tx + qw * cx + qy * cz - qz * cy);
+  const y = mesh[o + 5] + s * (ty + qw * cy + qz * cx - qx * cz);
+  const z = mesh[o + 6] + s * (tz + qw * cz + qx * cy - qy * cx);
+  posePoints[n * 3] = f[0] * x + f[3] * y + f[6] * z + f[9];
+  posePoints[n * 3 + 1] = f[1] * x + f[4] * y + f[7] * z + f[10];
+  posePoints[n * 3 + 2] = f[2] * x + f[5] * y + f[8] * z + f[11];
+  for (let i = 0; i < n; i++) {
+    const dx = posePoints[i * 3 + 3] - posePoints[i * 3];
+    const dy = posePoints[i * 3 + 4] - posePoints[i * 3 + 1];
+    const dz = posePoints[i * 3 + 5] - posePoints[i * 3 + 2];
+    lengths[i] = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  }
+};
+
+/** The state's points all at the pose's, at rest, its accumulator empty */
+const startAtRest = (state: Float64Array, count: number) => {
+  for (let i = 0; i < count; i++) {
+    const o = SPRING_STATE.POINTS + i * POINT_FLOATS;
+    for (let c = 0; c < 3; c++) {
+      const value = posePoints[i * 3 + c];
+      state[o + SPRING_POINT.X + c] = value;
+      state[o + SPRING_POINT.PREV_X + c] = value;
+      state[o + SPRING_POINT.POSE_X + c] = value;
+    }
+  }
+  state[SPRING_STATE.ACCUMULATOR] = 0;
+  state[SPRING_STATE.HAS_STATE] = 1;
+};
+
+/**
+ * A step from the state's points into `next` (`numbers`' shares, keep, pull and acceleration; the
+ * pose at its share of this frame's), kept into the state (`isKept`: its last place the place it
+ * was) or not (the shown remainder's).
+ */
+const stepPoints = (state: Float64Array, count: number, isKept: boolean) => {
+  const u = numbers[STEP_NUMBER.POSE_SHARE];
+  const share = numbers[STEP_NUMBER.SHARE];
+  const keep = numbers[STEP_NUMBER.KEEP];
+  const pull = numbers[STEP_NUMBER.PULL];
+  const ax = numbers[STEP_NUMBER.AX] * share;
+  const ay = numbers[STEP_NUMBER.AY] * share;
+  const az = numbers[STEP_NUMBER.AZ] * share;
+  for (let i = 0; i < count; i++) {
+    const o = SPRING_STATE.POINTS + i * POINT_FLOATS;
+    for (let c = 0; c < 3; c++) {
+      const last = state[o + SPRING_POINT.POSE_X + c];
+      stepPose[i * 3 + c] = last + (posePoints[i * 3 + c] - last) * u;
+    }
+  }
+  // The first point on the pose's; the others their verlet move
+  next[0] = stepPose[0];
+  next[1] = stepPose[1];
+  next[2] = stepPose[2];
+  for (let i = 1; i < count; i++) {
+    const o = SPRING_STATE.POINTS + i * POINT_FLOATS;
+    const x = state[o + SPRING_POINT.X];
+    const y = state[o + SPRING_POINT.X + 1];
+    const z = state[o + SPRING_POINT.X + 2];
+    next[i * 3] = x + (x - state[o + SPRING_POINT.PREV_X]) * keep * share + ax;
+    next[i * 3 + 1] = y + (y - state[o + SPRING_POINT.PREV_X + 1]) * keep * share + ay;
+    next[i * 3 + 2] = z + (z - state[o + SPRING_POINT.PREV_X + 2]) * keep * share + az;
+  }
+  // Follow the leader: each toward the point before it + the pose's segment carried by the chain
+  // (the rotation r from the pose's segments to the simulated ones so far), then at its length
+  let rx = 0;
+  let ry = 0;
+  let rz = 0;
+  let rw = 1;
+  for (let i = 1; i < count; i++) {
+    const a = (i - 1) * 3;
+    const b = i * 3;
+    const sx = stepPose[b] - stepPose[a];
+    const sy = stepPose[b + 1] - stepPose[a + 1];
+    const sz = stepPose[b + 2] - stepPose[a + 2];
+    // r × s
+    const kx = 2 * (ry * sz - rz * sy);
+    const ky = 2 * (rz * sx - rx * sz);
+    const kz = 2 * (rx * sy - ry * sx);
+    const cx = sx + rw * kx + ry * kz - rz * ky;
+    const cy = sy + rw * ky + rz * kx - rx * kz;
+    const cz = sz + rw * kz + rx * ky - ry * kx;
+    next[b] += (next[a] + cx - next[b]) * pull;
+    next[b + 1] += (next[a + 1] + cy - next[b + 1]) * pull;
+    next[b + 2] += (next[a + 2] + cz - next[b + 2]) * pull;
+    let dx = next[b] - next[a];
+    let dy = next[b + 1] - next[a + 1];
+    let dz = next[b + 2] - next[a + 2];
+    let d2 = dx * dx + dy * dy + dz * dz;
+    // On the point before it (no direction): along the carried segment
+    if (d2 < EPSILON) {
+      dx = cx;
+      dy = cy;
+      dz = cz;
+      d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < EPSILON) continue;
+    }
+    const k = lengths[i - 1] / Math.sqrt(d2);
+    dx *= k;
+    dy *= k;
+    dz *= k;
+    next[b] = next[a] + dx;
+    next[b + 1] = next[a + 1] + dy;
+    next[b + 2] = next[a + 2] + dz;
+    // r turned on by the shortest arc from the carried segment to the simulated one
+    const c2 = cx * cx + cy * cy + cz * cz;
+    if (c2 < EPSILON) continue;
+    const scale = Math.sqrt(c2 * (dx * dx + dy * dy + dz * dz));
+    let qx = cy * dz - cz * dy;
+    let qy = cz * dx - cx * dz;
+    let qz = cx * dy - cy * dx;
+    let qw = scale + cx * dx + cy * dy + cz * dz;
+    const q2 = qx * qx + qy * qy + qz * qz + qw * qw;
+    // Opposite: no shortest arc, r kept
+    if (q2 < EPSILON * scale * scale) continue;
+    const ql = 1 / Math.sqrt(q2);
+    qx *= ql;
+    qy *= ql;
+    qz *= ql;
+    qw *= ql;
+    const nx = qw * rx + qx * rw + qy * rz - qz * ry;
+    const ny = qw * ry - qx * rz + qy * rw + qz * rx;
+    const nz = qw * rz + qx * ry - qy * rx + qz * rw;
+    const nw = qw * rw - qx * rx - qy * ry - qz * rz;
+    rx = nx;
+    ry = ny;
+    rz = nz;
+    rw = nw;
+  }
+  if (!isKept) return;
+  for (let i = 0; i < count; i++) {
+    const o = SPRING_STATE.POINTS + i * POINT_FLOATS;
+    for (let c = 0; c < 3; c++) {
+      state[o + SPRING_POINT.PREV_X + c] = state[o + SPRING_POINT.X + c];
+      state[o + SPRING_POINT.X + c] = next[i * 3 + c];
+    }
+  }
+};
+
+/** The fixed steps this frame's time takes (its count into `values`), the pose lerped to each
+ * step's time; the accumulator left with the remainder */
+const stepFrame = (
+  instance: AnimGraphInstance,
+  modifier: AnimModifierInstance,
+  state: Float64Array,
+  count: number
+) => {
+  const solve = modifier.solve!;
+  const spring = modifier.modifier.spring!;
+  const step = solve[SPRING_SOLVE.STEP];
+  const dt = syncNumbers[SYNC_NUMBER.DT];
+  const advance = dt > MAX_ADVANCE ? MAX_ADVANCE : dt > 0 ? dt : 0;
+  const before = state[SPRING_STATE.ACCUMULATOR];
+  state[SPRING_STATE.ACCUMULATOR] = before + advance;
+  const shares = step / SHARE_STEP;
+  numbers[STEP_NUMBER.KEEP] = Math.pow(1 - solve[SPRING_SOLVE.DAMPING], shares);
+  const stiffness = solve[SPRING_SOLVE.STIFFNESS];
+  numbers[STEP_NUMBER.PULL] = stiffness >= 1 ? 1 : 1 - Math.pow(1 - stiffness, shares);
+  numbers[STEP_NUMBER.SHARE] = 1;
+  // The gravity and the wind (its slots read each frame over its constants), × step²
+  const { wind, windSlots } = spring;
+  const step2 = step * step;
+  numbers[STEP_NUMBER.AX] =
+    (solve[SPRING_SOLVE.GRAVITY_X] +
+      (windSlots[0] >= 0 ? instance.values[windSlots[0]] : wind[0])) *
+    step2;
+  numbers[STEP_NUMBER.AY] =
+    (solve[SPRING_SOLVE.GRAVITY_Y] +
+      (windSlots[1] >= 0 ? instance.values[windSlots[1]] : wind[1])) *
+    step2;
+  numbers[STEP_NUMBER.AZ] =
+    (solve[SPRING_SOLVE.GRAVITY_Z] +
+      (windSlots[2] >= 0 ? instance.values[windSlots[2]] : wind[2])) *
+    step2;
+  let steps = 0;
+  while (state[SPRING_STATE.ACCUMULATOR] > step - STEP_EPSILON) {
+    steps++;
+    // The step's time in this frame's: 0 last frame's, 1 this one's
+    const u = advance > 0 ? (steps * step - before) / advance : 1;
+    numbers[STEP_NUMBER.POSE_SHARE] = u > 1 ? 1 : u > 0 ? u : 0;
+    stepPoints(state, count, true);
+    state[SPRING_STATE.ACCUMULATOR] -= step;
+  }
+  if (state[SPRING_STATE.ACCUMULATOR] < 0) state[SPRING_STATE.ACCUMULATOR] = 0;
+  modifier.values[MODIFIER_VALUE.SPRING_STEPS] = steps;
+};
+
+/**
+ * A `SPRING_CHAIN` for the frame (see the header): its fixed steps, the shown points (the last step
+ * advanced by the remainder), its path turned onto them within its limits, at its weight × its
+ * layer's applied weight (0: its state cleared).
+ * @internal
+ */
+export const applySpringChain = (
+  _world: ECSWorld,
+  data: AnimationData,
+  instance: AnimGraphInstance,
+  modifier: AnimModifierInstance,
+  mesh: Float64Array
+) => {
+  const { values, bones, chain } = modifier;
+  const state = modifier.state!;
+  const solve = modifier.solve!;
+  const layerWeight = instance.layers[modifier.modifier.layer].values[LAYER_VALUE.WEIGHT];
+  values[MODIFIER_VALUE.WEIGHT] *= layerWeight > 1 ? 1 : layerWeight > 0 ? layerWeight : 0;
+  values[MODIFIER_VALUE.SPRING_STEPS] = 0;
+  values[MODIFIER_VALUE.SPRING_OFFSET] = 0;
+  values[MODIFIER_VALUE.SPRING_HITS] = 0;
+  values[MODIFIER_VALUE.SPRING_RESET] = 0;
+  if (!(values[MODIFIER_VALUE.WEIGHT] > 0)) {
+    values[MODIFIER_VALUE.WEIGHT] = 0;
+    state.fill(0);
+    return;
+  }
+  const { pose, rig } = data;
+  const count = bones.length + 1;
+  writeVisualFrame(data);
+  writeChainMesh(pose, rig.parents, chain, mesh);
+  writePosePoints(mesh, bones, solve);
+
+  // A teleport: the first point moved too far for the frame
+  if (state[SPRING_STATE.HAS_STATE]) {
+    const o = SPRING_STATE.POINTS + SPRING_POINT.POSE_X;
+    const dx = posePoints[0] - state[o];
+    const dy = posePoints[1] - state[o + 1];
+    const dz = posePoints[2] - state[o + 2];
+    const reach = Math.min(TELEPORT, TELEPORT_SPEED * syncNumbers[SYNC_NUMBER.DT]);
+    if (dx * dx + dy * dy + dz * dz > reach * reach) state[SPRING_STATE.HAS_STATE] = 0;
+  }
+  if (!state[SPRING_STATE.HAS_STATE]) {
+    startAtRest(state, count);
+    values[MODIFIER_VALUE.SPRING_RESET] = 1;
+  } else stepFrame(instance, modifier, state, count);
+
+  // The shown points: the remainder's step, the pose this frame's, not kept (after a reset an
+  // empty remainder: the pose); its pull the remainder's share of the stiffness
+  const step = solve[SPRING_SOLVE.STEP];
+  const remainder = state[SPRING_STATE.ACCUMULATOR];
+  numbers[STEP_NUMBER.POSE_SHARE] = 1;
+  numbers[STEP_NUMBER.SHARE] = remainder / step;
+  const stiffness = solve[SPRING_SOLVE.STIFFNESS];
+  numbers[STEP_NUMBER.PULL] =
+    stiffness >= 1 ? 1 : 1 - Math.pow(1 - stiffness, remainder / SHARE_STEP);
+  stepPoints(state, count, false);
+  for (let i = 0; i < count; i++) {
+    const o = SPRING_STATE.POINTS + i * POINT_FLOATS + SPRING_POINT.POSE_X;
+    for (let c = 0; c < 3; c++) state[o + c] = posePoints[i * 3 + c];
+  }
+  const t = (count - 1) * 3;
+  const ox = next[t] - posePoints[t];
+  const oy = next[t + 1] - posePoints[t + 1];
+  const oz = next[t + 2] - posePoints[t + 2];
+  values[MODIFIER_VALUE.SPRING_OFFSET] = Math.sqrt(ox * ox + oy * oy + oz * oz);
+
+  // Into the rig's space, the path turned onto them
+  const v = visualInverse;
+  for (let i = 0; i < count; i++) {
+    const x = next[i * 3];
+    const y = next[i * 3 + 1];
+    const z = next[i * 3 + 2];
+    wanted[i * 3] = v[0] * x + v[3] * y + v[6] * z + v[9];
+    wanted[i * 3 + 1] = v[1] * x + v[4] * y + v[7] * z + v[10];
+    wanted[i * 3 + 2] = v[2] * x + v[5] * y + v[8] * z + v[11];
+  }
+  const isBlended = values[MODIFIER_VALUE.WEIGHT] < 1;
+  if (isBlended) keepRotations(pose, bones);
+  alignChainToPoints(
+    pose,
+    rig.parents,
+    rig.restTRS,
+    mesh,
+    bones,
+    modifier.limits!,
+    wanted,
+    solve,
+    SPRING_SOLVE.TIP_X
+  );
+  if (isBlended) blendRotations(pose, bones, values);
 };

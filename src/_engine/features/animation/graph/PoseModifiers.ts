@@ -27,7 +27,8 @@
 // - `HAND_IK` (p404): `HandIk.ts`, an arm by side, made as a `TWO_BONE_IK` with its tip socket
 //   (`IkModifiers.ts`): a hand onto a grip, weighted by its AnimStates and its clips' curves.
 // - `SPRING_CHAIN` (p405): `SpringChain.ts`, `CHAIN_IK`'s path and limits, its colliders' bones in
-//   its chain's mesh: a tail, a tentacle, a strap following the motion.
+//   its chain's mesh: a tail, a tentacle, a strap following the motion, its points a verlet chain
+//   in the world at a fixed rate, its bones turned onto them by FABRIK's forward pass.
 // - Each modifier's applied weight (p403 Phase 3, `applied`): its value eased linearly toward the
 //   weight's value at its `weightBlendTime`'s rate (at once without one, after a settle and the
 //   first time), so a gate on a Var or a Fact fades it in and out; skipped while it's 0. A
@@ -66,7 +67,7 @@ import { applyFootIk, applyFootLock, createFootModifierState } from './FootModif
 import { applyChainIk, applyTwoBoneIk, createIkModifierParts, type IkRigData } from './IkModifiers';
 import { applyLimbClamp, LIMB_FLOOR_FLOATS } from './LimbClamp';
 import { applyLookAt, createLookAtParts, LOOK_STATE_FLOATS } from './LookAt';
-import { createSpringChainParts } from './SpringChain';
+import { applySpringChain, createSpringChainParts } from './SpringChain';
 import {
   LEG_DROP,
   legDrop,
@@ -733,6 +734,8 @@ export const applyPoseModifiers = (
       applyAimIk(world, data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.HAND_IK) {
       applyHandIk(world, data, instance, modifier, mesh);
+    } else if (type === ANIM_MODIFIER.SPRING_CHAIN) {
+      applySpringChain(world, data, instance, modifier, mesh);
     }
   }
 };

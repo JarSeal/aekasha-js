@@ -3,6 +3,7 @@ import vm from 'node:vm';
 import * as THREE from 'three/webgpu';
 import { describe, expect, test } from 'vitest';
 import {
+  alignChainToPoints,
   IK_SOLVE,
   IK_SOLVE_FLOATS,
   JOINT_LIMIT_FLOATS,
@@ -338,6 +339,75 @@ describe('solveFabrik', () => {
       solve
     );
     expect(solve[IK_SOLVE.MISS]).toBeNaN();
+  });
+});
+
+// p405 Phase 1
+describe('alignChainToPoints', () => {
+  const free = createLimits(4, { kind: 'FREE' });
+  /** The chain's pose and mesh, and a solve with its tip 0.5 m on along the end at `TIP` */
+  const TIP = 5;
+  const setUp = (pose = createChainPose()) => {
+    const mesh = new Float64Array(4 * MESH_FLOATS);
+    writeChainMesh(pose, chainParents, chainPath, mesh);
+    const solve = new Float64Array(8);
+    solve[TIP + 1] = 0.5;
+    return { pose, mesh, solve };
+  };
+  /** A bone's origin from the pose alone (a fresh mesh), and the tip */
+  const pointsOf = (pose: Float32Array) => {
+    const check = new Float64Array(4 * MESH_FLOATS);
+    writeChainMesh(pose, chainParents, chainPath, check);
+    const tip = new THREE.Vector3(0, 0.5, 0)
+      .applyQuaternion(rotationOf(check, 3))
+      .add(positionOf(check, 3));
+    return [0, 1, 2, 3].map((b) => positionOf(check, b)).concat(tip);
+  };
+
+  test('the bones and the tip onto points at their lengths; the mesh kept current', () => {
+    const { pose, mesh, solve } = setUp();
+    // An arc in the x-y plane, each point 0.5 m from the one before
+    const wanted = new Float64Array(15);
+    let angle = 0;
+    for (let i = 1; i < 5; i++) {
+      angle += 20 * DEG;
+      wanted[i * 3] = wanted[i * 3 - 3] + 0.5 * Math.sin(angle);
+      wanted[i * 3 + 1] = wanted[i * 3 - 2] + 0.5 * Math.cos(angle);
+    }
+    const before = Float64Array.from(wanted);
+    alignChainToPoints(pose, chainParents, chainRest, mesh, chainPath, free, wanted, solve, TIP);
+    const points = pointsOf(pose);
+    for (let i = 0; i < 5; i++) {
+      expect(points[i].distanceTo(new THREE.Vector3().fromArray(wanted, i * 3))).toBeLessThan(1e-6);
+    }
+    for (let b = 0; b < 4; b++) {
+      expect(positionOf(mesh, b).distanceTo(points[b])).toBeLessThan(1e-6);
+    }
+    expect(wanted).toEqual(before);
+  });
+
+  test("points on the pose's turn nothing; a limit holds, the points left where they are", () => {
+    const { pose, mesh, solve } = setUp();
+    const wanted = new Float64Array(15);
+    for (let i = 0; i < 5; i++) wanted[i * 3 + 1] = i * 0.5;
+    const unchanged = Float32Array.from(pose);
+    alignChainToPoints(pose, chainParents, chainRest, mesh, chainPath, free, wanted, solve, TIP);
+    expect(pose).toEqual(unchanged);
+
+    const cones = createLimits(4, { kind: 'SWING_TWIST', swing: 10 * DEG });
+    // Bent 40° a joint: past the cones
+    for (let i = 1; i < 5; i++) {
+      wanted[i * 3] = wanted[i * 3 - 3] + 0.5 * Math.sin(i * 40 * DEG);
+      wanted[i * 3 + 1] = wanted[i * 3 - 2] + 0.5 * Math.cos(i * 40 * DEG);
+    }
+    alignChainToPoints(pose, chainParents, chainRest, mesh, chainPath, cones, wanted, solve, TIP);
+    for (let b = 0; b < 4; b++) {
+      const split = splitSwingTwist(localOf(pose, b), localOf(chainRest, b), Y);
+      expect(split.swing).toBeLessThanOrEqual(10 * DEG + 1e-5);
+    }
+    expect(pointsOf(pose)[4].distanceTo(new THREE.Vector3().fromArray(wanted, 12))).toBeGreaterThan(
+      0.5
+    );
   });
 });
 

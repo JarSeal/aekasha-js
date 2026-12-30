@@ -1,12 +1,33 @@
-import { afterEach, describe, expect, test } from 'vitest';
+import v8 from 'node:v8';
+import vm from 'node:vm';
+import * as THREE from 'three/webgpu';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+// The main camera and the main loop's frame, the test's (animation LOD's gate)
+const lodState = vi.hoisted(() => ({ camera: undefined as THREE.Camera | undefined, frame: 0 }));
+vi.mock(import('../../../kernel/camera/Camera'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getMainCamera: () => lodState.camera,
+}));
+vi.mock(import('../../../kernel/loop/MainLoop'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getMainLoopFrame: () => lodState.frame,
+}));
 import { loadConfig } from '../../../kernel/config/Config';
-import type { AnimationRig } from '../AnimationTypes';
+import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
+import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
+import { setAnimationLod } from '../AnimationLodApi';
+import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
+import type { AnimationData, AnimationRig } from '../AnimationTypes';
+import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
 import { compileAnimGraph } from './AnimGraphCompile';
+import { MODIFIER_VALUE } from './AnimGraphSeam';
 import type { AnimSpringChainDef } from './AnimGraphTypes';
 import {
   CHAIN,
+  createGraphTestInstance,
   GRAPH_TEST_CHAIN,
   GRAPH_TEST_HUMANOID_FULL,
+  graphTestRuntime,
   HUMANOID_FULL,
   HUMANOID_FULL_ROLES,
 } from './AnimGraphTestRig';
@@ -17,12 +38,13 @@ import {
   getSpringCollidersAt,
   POINT_FLOATS,
   SPRING_COLLIDER,
+  SPRING_POINT,
   SPRING_SOLVE,
   SPRING_STATE,
 } from './SpringChain';
 
 // p405 Phase 1: the SPRING_CHAIN's attach on the test chain (bones by name) and the full test
-// humanoid (by role).
+// humanoid (by role); its frame on the test chain through the animation system, as a game runs it.
 
 const chainRig = GRAPH_TEST_CHAIN.rig as AnimationRig;
 const humanoidRig = GRAPH_TEST_HUMANOID_FULL.rig as AnimationRig;
@@ -177,5 +199,363 @@ describe("a SPRING_CHAIN's attach", () => {
     expect(problemOf({ from: 'link4' }, flat)).toBe(
       'modifiers[0] (SPRING_CHAIN) its end "link4" has no child and no length of its own: give it a tip'
     );
+  });
+});
+
+// --- The frame ---
+
+const world = new ECSWorld({ id: DEFAULT_ECS_WORLD_ID, maxEntities: 8 });
+let entityId = -1;
+let data: AnimationData;
+let root: THREE.Group;
+
+/** The test chain on one AnimState and a spring from `base` to `link4` (its default tip 0.25 m on
+ * up `link4`) at the Fact `w`'s weight, the Fact `gust` for its wind */
+const springGraph = (spring: Partial<AnimSpringChainDef>) =>
+  defineAnimGraph({
+    facts: { w: { type: 'NUMBER', default: 1 }, gust: { type: 'NUMBER', default: 0 } },
+    layers: [
+      { name: 'base', entry: 'hold', states: [{ name: 'hold', motion: { slot: 'still' } }] },
+    ],
+    modifiers: [{ weight: 'w', ...spring, type: 'SPRING_CHAIN', from: 'base', to: 'link4' }],
+  });
+
+const attachAsync = async (
+  spring: Partial<AnimSpringChainDef>,
+  opts: Parameters<typeof setAnimationGraphAsync>[2] = {}
+) => {
+  ({ id: entityId, instance: data, root } = createGraphTestInstance(world, undefined, 'chain'));
+  const isAttached = await setAnimationGraphAsync(entityId, springGraph(spring), {
+    clips: { still: 'still' },
+    ...opts,
+  });
+  expect(isAttached).toBe(true);
+};
+
+const values = () => data.graph!.modifiers[0].values;
+const stateOf = () => data.graph!.modifiers[0].state!;
+const rootMatrix = () => {
+  root.updateWorldMatrix(true, false);
+  return root.matrixWorld;
+};
+/** A point in a bone's frame, in the world */
+const boneAt = (bone: number, y = 0) =>
+  new THREE.Vector3(0, y, 0)
+    .applyMatrix4(new THREE.Matrix4().fromArray(data.worldMatrices, bone * 16))
+    .applyMatrix4(rootMatrix());
+/** The shown points: the bones' origins and the tip */
+const pointsOf = () => [
+  ...[CHAIN.base, CHAIN.link1, CHAIN.link2, CHAIN.link3, CHAIN.link4].map((bone) => boneAt(bone)),
+  boneAt(CHAIN.link4, 0.25),
+];
+const tipOf = () => boneAt(CHAIN.link4, 0.25);
+/** The pose's tip: the chain straight up its root's +y */
+const poseTipOf = () => new THREE.Vector3(0, 1.25, 0).applyMatrix4(rootMatrix());
+/** The state's tip: the last step's */
+const stepTipOf = () =>
+  new THREE.Vector3().fromArray(stateOf(), SPRING_STATE.POINTS + 5 * POINT_FLOATS + SPRING_POINT.X);
+
+/** Frames over `seconds` at `dt` a frame, `each` first with the time the frame shows */
+const run = (seconds: number, dt = 1 / 60, each?: (t: number) => void) => {
+  const frames = Math.round(seconds / dt);
+  for (let i = 0; i < frames; i++) {
+    each?.((i + 1) * dt);
+    lodState.frame++;
+    animationSystem(world, dt);
+  }
+};
+
+/** The chain along the world's +x: its root turned a quarter about z */
+const lieDown = () => {
+  root.rotation.z = -Math.PI / 2;
+};
+
+describe("a SPRING_CHAIN's frame", () => {
+  beforeEach(() => {
+    setAnimationRuntime(graphTestRuntime);
+    lodState.frame = 0;
+  });
+  afterEach(() => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+  });
+
+  test('hangs under gravity at stiffness 0, each segment its length, the bones on its points', async () => {
+    await attachAsync({ stiffness: 0, damping: 0.1 });
+    lieDown();
+    run(1 / 60);
+    // The first frame starts at rest on the pose
+    expect(values()[MODIFIER_VALUE.SPRING_RESET]).toBe(1);
+    expect(values()[MODIFIER_VALUE.SPRING_STEPS]).toBe(0);
+    expect(tipOf().distanceTo(new THREE.Vector3(1.25, 0, 0))).toBeLessThan(1e-5);
+    run(1 / 60);
+    expect(values()[MODIFIER_VALUE.SPRING_RESET]).toBe(0);
+    expect(values()[MODIFIER_VALUE.SPRING_STEPS]).toBe(1);
+    run(6);
+    const points = pointsOf();
+    expect(points[0].length()).toBeLessThan(1e-6);
+    expect(points[5].distanceTo(new THREE.Vector3(0, -1.25, 0))).toBeLessThan(0.01);
+    for (let i = 0; i < 5; i++) expect(points[i + 1].distanceTo(points[i])).toBeCloseTo(0.25, 5);
+    // Free joints: the bones' tip is the shown one
+    expect(points[5].distanceTo(poseTipOf())).toBeCloseTo(
+      values()[MODIFIER_VALUE.SPRING_OFFSET],
+      5
+    );
+  });
+
+  test('back to the pose by its stiffness; at 0 it stays where it swung', async () => {
+    for (const stiffness of [0.3, 0]) {
+      await attachAsync({ stiffness, damping: 0.2, gravity: 0 });
+      run(0.5);
+      expect(tipOf().distanceTo(poseTipOf())).toBeLessThan(1e-5);
+      // The root turned a quarter at once: its origin, the first point, stays, the chain lags
+      lieDown();
+      run(1 / 60);
+      expect(values()[MODIFIER_VALUE.SPRING_RESET]).toBe(0);
+      expect(values()[MODIFIER_VALUE.SPRING_OFFSET]).toBeGreaterThan(1);
+      run(4);
+      if (stiffness) {
+        expect(values()[MODIFIER_VALUE.SPRING_OFFSET]).toBeLessThan(1e-3);
+        expect(tipOf().distanceTo(poseTipOf())).toBeLessThan(1e-3);
+      } else {
+        // Straight up still, the pose along +x
+        expect(tipOf().distanceTo(new THREE.Vector3(0, 1.25, 0))).toBeLessThan(1e-4);
+      }
+      world.deleteEntity(entityId);
+    }
+  });
+
+  test('the damping: the less, the farther the chain swings about the pose', async () => {
+    const swingFor = async (damping: number) => {
+      await attachAsync({ stiffness: 0.2, damping, gravity: 0 });
+      run(1 / 60);
+      lieDown();
+      let path = 0;
+      let last = tipOf();
+      run(3, 1 / 60, () => {
+        const tip = tipOf();
+        path += tip.distanceTo(last);
+        last = tip;
+      });
+      world.deleteEntity(entityId);
+      return path;
+    };
+    const loose = await swingFor(0.01);
+    const damped = await swingFor(0.3);
+    // The pose is 1.77 m from where the tip starts
+    expect(damped).toBeGreaterThan(1.7);
+    expect(loose).toBeGreaterThan(damped * 1.5);
+  });
+
+  test('the wind: a constant, and a Fact read each frame', async () => {
+    await attachAsync({ stiffness: 0, damping: 0.1, gravity: 0, wind: { x: 4, z: 'gust' } });
+    run(5);
+    expect(tipOf().distanceTo(new THREE.Vector3(1.25, 0, 0))).toBeLessThan(0.01);
+    // The Fact over a constant 0 on z, the x left at 4: the chain along their sum
+    expect(setAnimationFact(entityId, 'gust', 4)).toBe(true);
+    run(5);
+    const along = new THREE.Vector3(1, 0, 1).normalize().multiplyScalar(1.25);
+    expect(tipOf().distanceTo(along)).toBeLessThan(0.01);
+  });
+
+  test('a teleport starts afresh on the pose; a fast move under it swings', async () => {
+    await attachAsync({ stiffness: 0.01, damping: 0.1 });
+    lieDown();
+    run(0.5);
+    expect(values()[MODIFIER_VALUE.SPRING_OFFSET]).toBeGreaterThan(0.1);
+    // 0.3 m in a 60 Hz frame: 18 m/s
+    root.position.x += 0.3;
+    run(1 / 60);
+    expect(values()[MODIFIER_VALUE.SPRING_RESET]).toBe(0);
+    // 0.3 m in a 144 Hz frame: 43 m/s
+    root.position.x += 0.3;
+    run(1 / 144, 1 / 144);
+    expect(values()[MODIFIER_VALUE.SPRING_RESET]).toBe(1);
+    expect(tipOf().distanceTo(poseTipOf())).toBeLessThan(1e-5);
+    run(0.5);
+    // 5 m in a long frame
+    root.position.x += 5;
+    run(0.5, 0.5);
+    expect(values()[MODIFIER_VALUE.SPRING_RESET]).toBe(1);
+    expect(values()[MODIFIER_VALUE.SPRING_OFFSET]).toBe(0);
+    expect(tipOf().distanceTo(poseTipOf())).toBeLessThan(1e-5);
+  });
+
+  test('a settle and weight 0 start afresh; under 1 the rotations blend from the pose’s', async () => {
+    await attachAsync({ stiffness: 0.1, damping: 0.1 });
+    lieDown();
+    run(0.5);
+    // Hidden, shown again: settled
+    root.visible = false;
+    run(1 / 60);
+    root.visible = true;
+    run(1 / 60);
+    expect(values()[MODIFIER_VALUE.SPRING_RESET]).toBe(1);
+    expect(tipOf().distanceTo(poseTipOf())).toBeLessThan(1e-5);
+
+    run(0.5);
+    setAnimationFact(entityId, 'w', 0);
+    run(1 / 60);
+    expect(values()[MODIFIER_VALUE.WEIGHT]).toBe(0);
+    expect(stateOf().every((value) => value === 0)).toBe(true);
+    expect(tipOf().distanceTo(poseTipOf())).toBeLessThan(1e-5);
+    setAnimationFact(entityId, 'w', 0.5);
+    run(1 / 60);
+    expect(values()[MODIFIER_VALUE.SPRING_RESET]).toBe(1);
+    run(0.3);
+    expect(values()[MODIFIER_VALUE.WEIGHT]).toBe(0.5);
+    const shown = tipOf().distanceTo(poseTipOf());
+    expect(shown).toBeGreaterThan(0.05);
+    expect(shown).toBeLessThan(values()[MODIFIER_VALUE.SPRING_OFFSET] - 0.05);
+  });
+
+  test('the same chain at 30, 60 and 144 Hz frames, its root moving', async () => {
+    // Still for 0.5 s (each rate's start at rest the same), then swinging
+    const swing = (t: number) => {
+      const s = t > 0.5 ? t - 0.5 : 0;
+      root.position.set(0.4 * Math.sin(Math.PI * s), 0, 0.3 * Math.sin(2 * Math.PI * s));
+      root.rotation.x = 0.5 * Math.sin(Math.PI * s);
+    };
+    const pointsAt = async (hz: number) => {
+      await attachAsync({ stiffness: 0.05, damping: 0.05 });
+      run(2.5, 1 / hz, swing);
+      const points = pointsOf();
+      world.deleteEntity(entityId);
+      return points;
+    };
+    const at60 = await pointsAt(60);
+    const at30 = await pointsAt(30);
+    const at144 = await pointsAt(144);
+    // Swinging: the tip well off the pose's
+    expect(
+      at60[5].distanceTo(new THREE.Vector3(0, 1.25, 0).applyMatrix4(rootMatrix()))
+    ).toBeGreaterThan(0.1);
+    // Measured: the tip 1.5 mm from the 60 Hz frames' at 30 Hz, 4.5 mm at 144 Hz (its steps' grid
+    // starts at its first frame, 1/144 s, not 1/60), the root's lerp between frames the rest
+    for (let i = 0; i < 6; i++) {
+      expect(at30[i].distanceTo(at60[i])).toBeLessThan(0.01);
+      expect(at144[i].distanceTo(at60[i])).toBeLessThan(0.01);
+    }
+  });
+
+  test('a long frame is stepped through, at most 0.25 s of it', async () => {
+    await attachAsync({ stiffness: 0.1, damping: 0.1, rate: 120 });
+    lieDown();
+    run(1 / 60);
+    run(0.1, 0.1);
+    expect(values()[MODIFIER_VALUE.SPRING_STEPS]).toBe(12);
+    run(1, 1);
+    expect(values()[MODIFIER_VALUE.SPRING_STEPS]).toBe(30);
+  });
+
+  test('a limit holds the shown bones; the points swing past it', async () => {
+    // Five joints of ±10°: at most 50° of the 90° the chain hangs through
+    const hinge = { hinge: 'Z', twist: [-10, 10] } as const;
+    const limits = { base: hinge, link1: hinge, link2: hinge, link3: hinge, link4: hinge };
+    await attachAsync({ stiffness: 0, damping: 0.1 }, { limits });
+    lieDown();
+    run(3);
+    for (const bone of [CHAIN.base, CHAIN.link1, CHAIN.link2, CHAIN.link3, CHAIN.link4]) {
+      const local = new THREE.Quaternion().fromArray(data.pose, bone * 10 + 3);
+      expect(Math.abs(local.x) + Math.abs(local.y)).toBeLessThan(1e-6);
+      expect(2 * Math.asin(Math.abs(local.z))).toBeLessThanOrEqual((10 * Math.PI) / 180 + 1e-5);
+    }
+    // The simulated chain hangs; the bones can't follow it
+    expect(stepTipOf().distanceTo(new THREE.Vector3(0, -1.25, 0))).toBeLessThan(0.02);
+    expect(tipOf().distanceTo(stepTipOf())).toBeGreaterThan(0.1);
+  });
+});
+
+describe('a SPRING_CHAIN under animation LOD', () => {
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
+  beforeEach(() => {
+    setAnimationRuntime(graphTestRuntime);
+    lodState.camera = camera;
+    lodState.frame = 0;
+  });
+  afterEach(() => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+    lodState.camera = undefined;
+  });
+
+  test("its held frames' time stepped through at the next pose", async () => {
+    await attachAsync({ stiffness: 0, damping: 0.1 });
+    // A skinned mesh a metre round, for the LOD's screen size; posed every third frame
+    const meshId = world.createEntity();
+    const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
+    root.add(mesh);
+    world.addComponent(meshId, ComponentType.OBJECT3D, { value: mesh, _lastVersion: 0 });
+    (data.meshEntityIds as number[]).push(meshId);
+    (data as { skinFrame: THREE.Object3D }).skinFrame = mesh;
+    expect(setAnimationLod(entityId, { levels: [{ screenSize: 0, rate: 3 }] })).toBe(true);
+    root.position.set(0, 0, -5);
+    lieDown();
+    run(0.5);
+    // Each frame's count: -1 left untouched, a held frame
+    const counts: number[] = [];
+    const held = (n: number) => n === -1;
+    for (let frame = 0; frame < 30; frame++) {
+      values()[MODIFIER_VALUE.SPRING_STEPS] = -1;
+      run(1 / 60);
+      counts.push(values()[MODIFIER_VALUE.SPRING_STEPS]);
+    }
+    expect(counts.filter(held)).toHaveLength(20);
+    expect(counts.filter((n) => !held(n)).every((n) => n === 3)).toBe(true);
+    // And it hangs as at full rate
+    run(5);
+    expect(tipOf().distanceTo(new THREE.Vector3(0, -1.25, -5))).toBeLessThan(0.01);
+    world.deleteEntity(meshId);
+  });
+});
+
+describe('no allocation', () => {
+  const FRAMES = 10_000;
+  /** The heap's growth over `FRAMES` frames after as many to warm up, collected before (`gc`
+   * exposed) */
+  const measure = (frameOnce: (i: number) => void) => {
+    v8.setFlagsFromString('--expose-gc');
+    const gc = vm.runInNewContext('gc') as () => void;
+    for (let i = 0; i < FRAMES; i++) frameOnce(i);
+    gc();
+    const before = process.memoryUsage().heapUsed;
+    for (let i = 0; i < FRAMES; i++) frameOnce(i);
+    return process.memoryUsage().heapUsed - before;
+  };
+  // A boxed double a frame would be 10 000 × 16 B: 160 KB
+  const MAX_GROWTH = 64 * 1024;
+
+  afterEach(() => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+  });
+
+  test('a spring adds nothing to a frame: a moving root, the wind from a Fact, blended, a limit', async () => {
+    setAnimationRuntime(graphTestRuntime);
+    const cone = { swing: 30 } as const;
+    await attachAsync(
+      { stiffness: 0.1, damping: 0.1, wind: { x: 1, z: 'gust' } },
+      { limits: { link2: cone, link3: cone } }
+    );
+    // The driver's own (a Fact's double and the root's setters box): its growth at weight 0, the
+    // spring skipped, against at 0.7
+    const frameOnce = (i: number) => {
+      const t = (i % 1000) * 0.011;
+      root.position.set(0.5 * Math.sin(t), 0, 0);
+      root.rotation.set(0, t * 0.3, 0);
+      setAnimationFact(entityId, 'gust', Math.sin(t * 2));
+      animationSystem(world, i % 3 ? 1 / 144 : 1 / 30);
+    };
+    setAnimationFact(entityId, 'w', 0);
+    const skipped = measure(frameOnce);
+    setAnimationFact(entityId, 'w', 0.7);
+    const sprung = measure(frameOnce);
+    expect(values()[MODIFIER_VALUE.WEIGHT]).toBeCloseTo(0.7);
+    expect(values()[MODIFIER_VALUE.SPRING_OFFSET]).toBeGreaterThan(0);
+    expect(sprung - skipped).toBeLessThan(MAX_GROWTH);
   });
 });
