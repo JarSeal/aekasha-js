@@ -75,7 +75,8 @@ export const getAnimGraphMaskRoles = (graph: SceneAnimGraphDef) => [
 type AnimModifier = NonNullable<SceneAnimGraphDef['modifiers']>[number];
 
 /** An IK modifier's bones as it names them (p401: each a role, or else a bone name; p404: a
- * `HAND_IK`'s side's arm, roles); none for another type */
+ * `HAND_IK`'s side's arm, roles; p405: a `SPRING_CHAIN`'s from and to and its colliders' bones);
+ * none for another type */
 const getIkBones = (modifier: AnimModifier): readonly string[] =>
   modifier.type === 'TWO_BONE_IK'
     ? [modifier.root, modifier.mid, modifier.end]
@@ -83,13 +84,22 @@ const getIkBones = (modifier: AnimModifier): readonly string[] =>
       ? [modifier.from, modifier.to]
       : modifier.type === 'HAND_IK'
         ? HAND_IK_ROLES[modifier.side]
-        : [];
+        : modifier.type === 'SPRING_CHAIN'
+          ? [
+              modifier.from,
+              modifier.to,
+              ...(modifier.colliders ?? []).flatMap(({ bone, end }) =>
+                end === undefined ? [bone] : [bone, end]
+              ),
+            ]
+          : [];
 
-/** Whether a graph has an IK modifier (p401; p404's `HAND_IK`): its scene then lists its imports'
- * rigs, whose limits and sockets the IK reads */
+/** Whether a graph has an IK modifier (p401; p404's `HAND_IK`, p405's `SPRING_CHAIN`): its scene
+ * then lists its imports' rigs, whose limits and sockets the IK reads */
 const hasIkModifier = (graph: SceneAnimGraphDef) =>
   (graph.modifiers ?? []).some(
-    ({ type }) => type === 'TWO_BONE_IK' || type === 'CHAIN_IK' || type === 'HAND_IK'
+    ({ type }) =>
+      type === 'TWO_BONE_IK' || type === 'CHAIN_IK' || type === 'HAND_IK' || type === 'SPRING_CHAIN'
   );
 
 /** The roles a graph's pose modifiers read (p385 L12): the ones they need (an IK modifier's
@@ -109,7 +119,7 @@ export const getAnimGraphModifierRoles = (graph: SceneAnimGraphDef) => {
 
 /**
  * What a graph's IK modifiers name on the rig beyond roles (p401): the bones they name by name,
- * the sockets their `CHAIN_IK`s' tips name (a rig without one is refused) and those their
+ * the sockets their `CHAIN_IK`s' and `SPRING_CHAIN`s' tips name (a rig without one is refused) and those their
  * `HAND_IK`s' tips name (p404 Phase 2: a rig without one leaves that hand off, warned).
  * @internal
  */
@@ -119,7 +129,8 @@ export const getAnimGraphModifierBones = (graph: SceneAnimGraphDef) => {
   const handSockets = new Set<string>();
   for (const modifier of graph.modifiers ?? []) {
     for (const bone of getIkBones(modifier)) if (!ROLES.has(bone)) bones.add(bone);
-    if (modifier.type === 'CHAIN_IK' && typeof modifier.tip === 'string') sockets.add(modifier.tip);
+    const isChain = modifier.type === 'CHAIN_IK' || modifier.type === 'SPRING_CHAIN';
+    if (isChain && typeof modifier.tip === 'string') sockets.add(modifier.tip);
     if (modifier.type === 'HAND_IK' && modifier.tip) handSockets.add(modifier.tip);
   }
   return { bones: [...bones], sockets: [...sockets], handSockets: [...handSockets] };
@@ -232,7 +243,9 @@ const getIkBoneProblems = (
   const describe = (lacking: string[]) =>
     `${where}animation: ${rigId ? `the rig "${rigId}"` : `"${importId}" has no *.rig.json, so it`} has no socket ${lacking.map((socket) => `"${socket}"`).join(', ')}`;
   const lacking = lackingOf(sockets);
-  if (lacking.length) errors.push(`${describe(lacking)}, which a CHAIN_IK's tip names`);
+  if (lacking.length) {
+    errors.push(`${describe(lacking)}, which a CHAIN_IK's or a SPRING_CHAIN's tip names`);
+  }
   const handLacking = lackingOf(handSockets);
   if (handLacking.length) {
     warnings.push(`${describe(handLacking)}, which a HAND_IK's tip names (that HAND_IK is off)`);

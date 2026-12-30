@@ -52,6 +52,7 @@ import {
   MODIFIER_LABELS,
   SHARE_LABELS,
   WALL_LABELS,
+  WIND_LABELS,
 } from './_dbg__GraphDataModifierItems';
 import {
   BLEND_LABELS,
@@ -111,6 +112,14 @@ const GRAPH = {
     { type: 'LOOK_AT', target: 'reach', shares: { spine: 0.05 } },
     { type: 'AIM_IK', target: 'reach', barrel: 'grip', maxCorrection: 5 },
     { type: 'HAND_IK', side: 'RIGHT', target: 'grip', tip: 'weaponR', curve: 'handR' },
+    {
+      type: 'SPRING_CHAIN',
+      from: 'tail_01',
+      to: 'tail_05',
+      stiffness: 0.2,
+      wind: { x: 'speed' },
+      colliders: [{ bone: 'LEFT_UPPER_LEG', end: 'LEFT_LOWER_LEG', radius: 0.08 }],
+    },
   ],
   targets: { grip: { type: 'TRANSFORM' }, reach: { type: 'POINT' } },
   layers: [
@@ -302,6 +311,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     { modifiers: '8' },
     { modifiers: '9' },
     { modifiers: '10' },
+    { modifiers: '11' },
   ];
   for (const selected of selections) {
     tab.selected = { ...selected };
@@ -325,6 +335,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     MARGIN_LABELS,
     SHARE_LABELS,
     WALL_LABELS,
+    WIND_LABELS,
     DIRECTION_LABELS,
     TARGET_LABELS,
   ].flatMap((labelsOf) => Object.values(labelsOf));

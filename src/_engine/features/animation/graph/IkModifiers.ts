@@ -94,8 +94,11 @@ export type IkRigData = {
   readonly sockets?: Readonly<Record<string, RigSocketDef>>;
 };
 
-/** A bone a definition names (a role, else a name) in the rig, or why not */
-const findBone = (rig: AnimationRig, roles: BoneRoleMap | undefined, key: string) => {
+/**
+ * A bone a definition names (a role, else a name) in the rig, or why not.
+ * @internal
+ */
+export const findBone = (rig: AnimationRig, roles: BoneRoleMap | undefined, key: string) => {
   if (ROLES.has(key)) {
     const name = roles?.[key as BoneRole];
     if (name === undefined) {
@@ -146,8 +149,13 @@ const createTwoBoneParts = (
   return { bones: Int16Array.of(root, mid, end), solve, limits: null };
 };
 
-/** A `CHAIN_IK`'s path, limits and solve settings, or why not */
-const createChainParts = (
+/**
+ * A `CHAIN_IK`'s path (its `from` and `to` in `boneNames`, top first), limits and solve settings
+ * (its tip, a point or a socket's position on the end, at `IK_SOLVE.TIP_*`), or why not: a
+ * `SPRING_CHAIN`'s too.
+ * @internal
+ */
+export const createChainParts = (
   rig: AnimationRig,
   roles: BoneRoleMap | undefined,
   compiled: CompiledAnimModifier,

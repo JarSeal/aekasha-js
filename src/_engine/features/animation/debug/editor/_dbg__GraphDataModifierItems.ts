@@ -11,6 +11,7 @@ import type {
   AnimHandWallDef,
   AnimModifierDef,
   AnimModifierType,
+  AnimSpringChainDef,
 } from '../../graph/AnimGraphTypes';
 import { HAND_WALL_DEFAULTS } from '../../graph/HandIkCompile';
 import {
@@ -30,6 +31,13 @@ import {
 import { createModifier, moveItem, MODIFIER_TYPES } from './_dbg__GraphEdit';
 
 export { MODIFIER_LABELS } from './_dbg__GraphDataModifierSpecs';
+
+// p405 Phase 1
+/** A `SPRING_CHAIN`'s wind's own keys' labels */
+export const WIND_LABELS = { x: 'Wind x', y: 'Wind y', z: 'Wind z' } satisfies Record<
+  keyof NonNullable<AnimSpringChainDef['wind']>,
+  string
+>;
 
 // p403 Phase 1
 /** A `LOOK_AT`'s shares' own keys' labels */
@@ -186,8 +194,80 @@ const getSelectedModifierItems = (host: GraphDataHost): DebuggerPaneItem[] => {
       content: getWallItems(host, getPath, what),
     });
   }
+  if (type === 'SPRING_CHAIN') {
+    items.push(
+      {
+        type: 'folder',
+        title: MODIFIER_LABELS.wind,
+        content: getSpecItems(host, getPath, getWindSpecs(host, getPath, what), what),
+      },
+      {
+        label: MODIFIER_LABELS.colliders,
+        hint: 'The spheres and capsules its points are kept out of: edited in the graph’s JSON',
+        kind: 'monitor',
+        readonly: true,
+        interval: 'refresh',
+        get: () => {
+          const path = getPath();
+          const modifier = path && getModifiers(host)[path[1] as number];
+          const colliders = modifier?.type === 'SPRING_CHAIN' ? modifier.colliders ?? [] : [];
+          return formatColliders(colliders);
+        },
+      }
+    );
+  }
   return items;
 };
+
+// p405 Phase 1
+/** A `SPRING_CHAIN`'s colliders in a line: "a sphere on LEFT_UPPER_LEG · a capsule …" */
+const formatColliders = (colliders: NonNullable<AnimSpringChainDef['colliders']>) =>
+  colliders.length
+    ? colliders
+        .map(({ bone, end, radius }) =>
+          end === undefined
+            ? `a sphere on ${bone} (${radius} m)`
+            : `a capsule ${bone} to ${end} (${radius} m)`
+        )
+        .join(' · ')
+    : 'none';
+
+// p405 Phase 1
+/** A `SPRING_CHAIN`'s wind per axis: a number, a Fact's or Var's name or an expression, each
+ * edit writing the whole `wind` object (empty or 0 leaves an axis out, none left the key out) */
+const getWindSpecs = (
+  host: GraphDataHost,
+  getPath: () => JsonPath | null,
+  what: () => string
+): FieldSpec[] =>
+  (['x', 'y', 'z'] as const).map((axis) => {
+    const readWind = () => {
+      const path = getPath();
+      const modifier = path && getModifiers(host)[path[1] as number];
+      return modifier?.type === 'SPRING_CHAIN' ? modifier.wind : undefined;
+    };
+    return {
+      key: `__wind.${axis}`,
+      label: WIND_LABELS[axis],
+      hint: `The wind’s push along the world’s ${axis}, m/s²: a number or a value`,
+      kind: 'value',
+      read: () => {
+        const value = readWind()?.[axis];
+        return value === undefined ? '' : String(value);
+      },
+      write: (value) => {
+        const path = getPath();
+        if (!path) return null;
+        const text = String(value ?? '').trim();
+        const next = { ...(readWind() ?? {}) };
+        if (!text || Number(text) === 0) delete next[axis];
+        else next[axis] = Number.isFinite(Number(text)) ? Number(text) : text;
+        const label = `${what()} wind ${axis}`;
+        host.edit([...path, 'wind'], Object.keys(next).length ? next : undefined, label);
+        return null;
+      },
+    };
+  });
 
 // p404 Phase 4
 /** Each wall key's hint, unit and range (its default the compile's) */

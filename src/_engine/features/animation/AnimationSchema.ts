@@ -21,6 +21,8 @@ import {
   type AnimPhraseStartDef,
   type AnimPhraseStopDef,
   type AnimSpeedMatchDef,
+  type AnimSpringChainDef,
+  type AnimSpringColliderDef,
   type AnimDistanceMatchDef,
   type AnimPhaseMatchDef,
   type AnimDriftDef,
@@ -1091,6 +1093,108 @@ const HAND_IK_SHAPE = {
   ).optional(),
 } satisfies Record<keyof AnimHandIkDef, z.ZodType>;
 
+// p405 Phase 1
+/** A spring chain's value: a number, a numeric Fact's or Var's name, or an expression */
+const springValue = (description: string) =>
+  z
+    .union([z.number(), z.string().min(1)])
+    .optional()
+    .describe(description);
+
+const SPRING_COLLIDER_SHAPE = {
+  /** The bone it's on. */
+  bone: ikBone(
+    "The bone it's on (a sphere's centre, a capsule's first end, at its origin + offset)"
+  ),
+  /** A capsule's second end. */
+  end: ikBone("A capsule's second end, its bone's origin (default none: a sphere)").optional(),
+  /** Its radius, metres. */
+  radius: z.number().positive().describe('Its radius, metres in the world.'),
+  /** Its centre from the bone's origin. */
+  offset: vector3(
+    "Its centre (a capsule's first end) from the bone's origin, in its own frame, in the rig's units (default [0, 0, 0])."
+  ).optional(),
+} satisfies Record<keyof AnimSpringColliderDef, z.ZodType>;
+
+const SPRING_CHAIN_SHAPE = {
+  type: z.literal('SPRING_CHAIN'),
+  /** How much of it applies. */
+  weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
+  /** The layer whose applied weight it's scaled by. */
+  layer: ikLayer,
+  /** The chain's top bone. */
+  from: ikBone("The chain's top bone (its origin stays on the pose; it and the bones below swing)"),
+  /** The chain's end. */
+  to: ikBone("The chain's end, from or below it"),
+  /** The chain's last point: a point in the end's frame, or a socket's name. */
+  tip: z
+    .union([
+      vector3("A point in the end bone's own frame."),
+      name("A socket of the rig (its *.rig.json's sockets) on the end bone."),
+    ])
+    .optional()
+    .describe(
+      "The chain's last point: a point in the end bone's frame, [x, y, z], or the name of a rig socket on it (default the end's first child's origin, else its own segment continued)."
+    ),
+  /** How much the chain keeps the clip's shape. */
+  stiffness: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe(
+      "How much the chain keeps the clip's shape, 0-1: each point pulled toward where the clip has it from the point before it by this share a 1/60 s step (default 0.1; 0 hangs, 1 is the clip)."
+    ),
+  /** The share of the velocity lost a 1/60 s step. */
+  damping: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe("The share of the points' velocity lost a 1/60 s step, 0-1 (default 0.1)."),
+  /** The gravity, × the app's. */
+  gravity: z
+    .number()
+    .optional()
+    .describe("The gravity on its points, × the app's (AppConfig.physics.gravity; default 1)."),
+  /** The wind's push, m/s². */
+  wind: z
+    .strictObject({
+      /** Along the world's x. */
+      x: springValue('Along x: a number, a numeric Fact or Var, or an expression (default 0).'),
+      /** Along the world's y. */
+      y: springValue('Along y: a number, a numeric Fact or Var, or an expression (default 0).'),
+      /** Along the world's z. */
+      z: springValue('Along z: a number, a numeric Fact or Var, or an expression (default 0).'),
+    } satisfies Record<keyof NonNullable<AnimSpringChainDef['wind']>, z.ZodType>)
+    .optional()
+    .describe("The wind's push on its points, m/s² in the world, read each frame (default none)."),
+  /** The chain's thickness against its colliders. */
+  radius: z
+    .number()
+    .nonnegative()
+    .optional()
+    .describe("The chain's thickness against its colliders, metres in the world (default 0)."),
+  /** The spheres and capsules it's kept out of. */
+  colliders: z
+    .array(
+      z
+        .strictObject(SPRING_COLLIDER_SHAPE)
+        .describe('A sphere on a bone, or with end a capsule between two bones.')
+    )
+    .optional()
+    .describe('The spheres and capsules on the rig its points are kept out of (default none).'),
+  /** The steps a second. */
+  rate: z
+    .number()
+    .min(10)
+    .max(240)
+    .optional()
+    .describe('The steps a second, 10-240 (default 60): the same steps at any frame rate.'),
+} satisfies Record<keyof AnimSpringChainDef, z.ZodType>;
+
 /** An IK target a graph declares (`AnimTargetDef`) */
 const AnimTargetSchema = z
   .strictObject({
@@ -1163,6 +1267,11 @@ const AnimModifierSchema = z
       })
       .describe(
         "HAND_IK: an arm's hand (or a socket on it, tip) put on a TRANSFORM target by a two-bone solve, taking its rotation, the elbow toward the pole or as the pose bends it, or flat on a wall its casts find (wall); weighted by its states' share of its layer's blend and its clips' ik curves named curve (roles the side's UPPER_ARM, LOWER_ARM, HAND)."
+      ),
+    z
+      .strictObject(SPRING_CHAIN_SHAPE)
+      .describe(
+        "SPRING_CHAIN: a line of bones (from down to to: roles or bone names) simulated as a verlet chain in the world at a fixed rate, swinging under gravity, the wind and the body's motion, damped, kept out of its colliders and pulled back toward the clip's shape by stiffness; each bone turned toward its next point within the rig's limits."
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");

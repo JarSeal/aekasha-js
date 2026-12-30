@@ -410,6 +410,7 @@ export const MODIFIER_TYPES = [
   'LOOK_AT',
   'AIM_IK',
   'HAND_IK',
+  'SPRING_CHAIN',
 ] as const satisfies readonly AnimModifierType[];
 
 /** A pose modifier of a type, its required fields the character's Facts' names (an IK one's
@@ -434,6 +435,8 @@ export const createModifier = (type: AnimModifierType): AnimModifierDef => {
   if (type === 'LOOK_AT') return { type, target: 'target' };
   if (type === 'AIM_IK') return { type, target: 'target', barrel: 'barrel' };
   if (type === 'HAND_IK') return { type, side: 'LEFT', target: 'target' };
+  // p405: a humanoid's spine, a placeholder an app's tail or tentacle replaces
+  if (type === 'SPRING_CHAIN') return { type, from: 'SPINE_1', to: 'HEAD' };
   return { type };
 };
 

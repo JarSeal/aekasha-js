@@ -216,6 +216,27 @@ const GRAPH = {
       states: ['lean'],
       curve: 'handR',
     },
+    { type: 'SPRING_CHAIN', from: 'tail_01', to: 'tail_05' },
+    {
+      type: 'SPRING_CHAIN',
+      weight: 'isAiming',
+      weightBlendTime: 0.2,
+      layer: 'lean',
+      from: 'HIPS',
+      to: 'strap_03',
+      tip: [0, 0.1, 0],
+      stiffness: 0.4,
+      damping: 0.2,
+      gravity: 0.5,
+      wind: { x: 1.5, z: 'gust' },
+      radius: 0.02,
+      colliders: [
+        { bone: 'SPINE_2', radius: 0.15, offset: [0, 0.05, 0.1] },
+        { bone: 'LEFT_UPPER_LEG', end: 'LEFT_LOWER_LEG', radius: 0.08 },
+      ],
+      rate: 120,
+    },
+    { type: 'SPRING_CHAIN', from: 'a', to: 'b', tip: 'tailTip' },
   ],
   targets: { grip: { type: 'TRANSFORM' }, elbow: { type: 'POINT' }, reach: { type: 'POINT' } },
 };
@@ -314,6 +335,32 @@ describe('AnimGraphAssetSchema', () => {
     expect(getIssues(AnimGraphAssetSchema, withHand({ chain: 'arm' }))).toEqual([
       'modifiers.0: Unrecognized key: "chain"',
     ]);
+  });
+
+  // p405 Phase 1
+  it("refuses a SPRING_CHAIN's shares out of 0-1, a rate out of 10-240 and a collider without a radius", () => {
+    const withSpring = (spring: object) => ({
+      ...GRAPH,
+      modifiers: [{ type: 'SPRING_CHAIN', from: 'a', to: 'b', ...spring }],
+    });
+    expect(getIssues(AnimGraphAssetSchema, withSpring({ to: undefined }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withSpring({ stiffness: 1.5 }))).toEqual([
+      'modifiers.0.stiffness: Too big: expected number to be <=1',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withSpring({ damping: -0.1 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withSpring({ rate: 5 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withSpring({ radius: -1 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withSpring({ wind: { w: 1 } }))).toEqual([
+      'modifiers.0.wind: Unrecognized key: "w"',
+    ]);
+    expect(
+      getIssues(AnimGraphAssetSchema, withSpring({ colliders: [{ bone: 'a' }] })).map(
+        (issue) => issue.split(':')[0]
+      )
+    ).toEqual(['modifiers.0.colliders.0.radius']);
+    expect(
+      getIssues(AnimGraphAssetSchema, withSpring({ colliders: [{ bone: 'a', radius: 0 }] }))
+    ).toHaveLength(1);
   });
 
   it("takes the machine view's layout: [x, y] per AnimState by layer (p387 N13)", () => {

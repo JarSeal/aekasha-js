@@ -218,6 +218,7 @@ export const ANIM_MODIFIER = {
   LOOK_AT: 8,
   AIM_IK: 9,
   HAND_IK: 10,
+  SPRING_CHAIN: 11,
 } as const;
 
 /**
@@ -246,7 +247,10 @@ export const ANIM_MODIFIER = {
  * target before the solve: how far the pose missed; NaN while not run) and its share (its states'
  * share of the layer's blend × its curves', 0-1), and with a wall where it is against it (`HAND_WALL`,
  * `HandIk.ts`') and its place's distance from the shoulder in the arm's lengths (`HAND_REACH`, NaN
- * without a wall). An IK modifier's, a `LIMB_CLAMP`'s, a
+ * without a wall); a `SPRING_CHAIN`'s steps this frame (its fixed rate's), its shown tip's
+ * distance from the pose's (metres in the world), the points a collider pushed in its last step and
+ * whether it started afresh this frame (1: a settle, a teleport, weight 0 before). An IK
+ * modifier's, a `SPRING_CHAIN`'s, a `LIMB_CLAMP`'s, a
  * `LOOK_AT`'s and an `AIM_IK`'s weight is the applied one: × its layer's (a `LIMB_CLAMP`'s × its
  * states' share too, a `HAND_IK`'s × its share, a `LOOK_AT`'s × its eased weight), 0 while an IK
  * modifier's target is unset (an `AIM_IK`'s barrel too, or on a bone its spine doesn't move).
@@ -285,6 +289,10 @@ export const MODIFIER_VALUE = {
   HAND_SHARE: 4,
   HAND_WALL: 5,
   HAND_REACH: 6,
+  SPRING_STEPS: 1,
+  SPRING_OFFSET: 2,
+  SPRING_HITS: 3,
+  SPRING_RESET: 4,
 } as const;
 
 /**
@@ -353,7 +361,8 @@ export type AnimModifierInstance = {
   readonly applied: Float64Array;
   /** What it keeps from frame to frame (a `FOOT_LOCK`'s locks, a `FOOT_IK`'s drop, a `LOOK_AT`'s
    * eases; an `AIM_IK`'s barrel as the frame left it, the draw's; a `HAND_IK`'s tip and target,
-   * with a wall its plane and contact, `HandIk.ts`' `HAND_STATE` and `HAND_WALL_STATE`), null for a
+   * with a wall its plane and contact, `HandIk.ts`' `HAND_STATE` and `HAND_WALL_STATE`; a
+   * `SPRING_CHAIN`'s points and colliders' ends, `SpringChain.ts`' `SPRING_STATE`), null for a
    * stateless one. */
   readonly state: Float64Array | null;
   /** What it measured on the rig's rest pose at the attach (a `FOOT_IK`'s feet's and toes'
@@ -362,10 +371,11 @@ export type AnimModifierInstance = {
    * wall's arm's length), null for none. */
   readonly rest: Float64Array | null;
   /** An IK modifier's solve array, its settings written at the attach (`PoseIK.ts`' `TWO_BONE`
-   * for a `TWO_BONE_IK`, `IK_SOLVE` for a `CHAIN_IK`: its tip, iterations, tolerance, step), null
-   * for another type. */
+   * for a `TWO_BONE_IK`, `IK_SOLVE` for a `CHAIN_IK`: its tip, iterations, tolerance, step;
+   * `SpringChain.ts`' `SPRING_SOLVE` for a `SPRING_CHAIN`: its gravity, stiffness, damping, step,
+   * radius, tip and colliders), null for another type. */
   readonly solve: Float64Array | null;
-  /** A `CHAIN_IK`'s joint limit records in its path's order, a `LOOK_AT`'s in its bones' order
+  /** A `CHAIN_IK`'s (a `SPRING_CHAIN`'s) joint limit records in its path's order, a `LOOK_AT`'s in its bones' order
    * (`PoseIK.ts`' `JOINT_LIMIT_FLOATS` a bone: the rig's `limits` over the humanoid defaults), null
    * for another type. */
   readonly limits: Float64Array | null;

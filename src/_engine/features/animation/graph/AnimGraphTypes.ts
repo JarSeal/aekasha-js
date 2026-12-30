@@ -1088,11 +1088,81 @@ export type AnimHandIkDef = {
   curve?: string;
 };
 
+// p405 Phase 1
+/**
+ * A collider a `SPRING_CHAIN` is kept out of (see {@link AnimSpringChainDef}): a sphere on a bone,
+ * or a capsule between two bones (a leg for a tail, the body for a strap).
+ */
+export type AnimSpringColliderDef = {
+  /** The bone it's on: a role (one of `BONE_ROLES`) or else a bone's name. A sphere's centre, or
+   * a capsule's first end, is its origin + `offset`. */
+  bone: string;
+  /** A capsule's second end, its bone's origin: a role or a bone's name (default none: a
+   * sphere). */
+  end?: string;
+  /** Its radius, metres in the world. */
+  radius: number;
+  /** Its centre (a capsule's first end) from `bone`'s origin, in its own frame, in the rig's units
+   * (default `[0, 0, 0]`). */
+  offset?: readonly [number, number, number];
+};
+
+// p405 Phase 1
+/**
+ * A `SPRING_CHAIN` pose modifier: a line of bones (a tail, a tentacle, an antenna, a strap) that
+ * follows the motion: its points (the bones' origins and the tip) simulated in the world as a
+ * verlet chain at a fixed rate, the first held on the pose, the rest swinging under gravity, the
+ * wind and the body's motion, damped, kept at their lengths and out of the colliders, and pulled
+ * back toward the clip's shape by `stiffness` (0 hangs, 1 is the clip). Each bone is then turned
+ * the shortest way toward its next point, its twist kept, within its joint limit (the rig's
+ * `*.rig.json`'s `limits` over the humanoid defaults). No physics bodies: presentation on the
+ * animation clock, started afresh at a settle, a teleport and weight 0. Blended by the weight ×
+ * its layer's applied weight, each bone's rotation from the pose's toward the spring's. Each bone
+ * is a role (one of `BONE_ROLES`) or else a bone's name in the import.
+ */
+export type AnimSpringChainDef = {
+  type: 'SPRING_CHAIN';
+  /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
+   * expression over them (default 1; 0 skips it, and its chain starts again at rest). */
+  weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
+  /** The layer whose applied weight it's scaled by (default the base, always 1). */
+  layer?: string;
+  /** The chain's top bone: its origin stays on the pose, it and every bone below it to `to`
+   * swing (its parent doesn't). A role or a bone name. */
+  from: string;
+  /** The chain's end, `from` or below it: a role or a bone name. */
+  to: string;
+  /** The chain's last point: a point in the end bone's own frame, `[x, y, z]`, or the name of a
+   * socket of the rig (its `*.rig.json`'s `sockets`) on the end bone (default: the end's first
+   * child's origin, else its own segment continued past it). */
+  tip?: readonly [number, number, number] | string;
+  /** How much the chain keeps the clip's shape, 0-1: each point pulled toward where the clip has
+   * it from the point before it by this share a 1/60 s step (default 0.1; 0 hangs, 1 is the
+   * clip). */
+  stiffness?: number;
+  /** The share of the points' velocity lost a 1/60 s step, 0-1 (default 0.1). */
+  damping?: number;
+  /** The gravity on its points, × the app's (`AppConfig.physics.gravity`; default 1). */
+  gravity?: number;
+  /** The wind's push on its points, m/s² in the world: each a number, a numeric Fact's or Var's
+   * name, or an expression over them, read each frame (default none). */
+  wind?: { x?: number | string; y?: number | string; z?: number | string };
+  /** The chain's thickness against its colliders, metres in the world (default 0). */
+  radius?: number;
+  /** The spheres and capsules on the rig its points are kept out of (default none). */
+  colliders?: readonly AnimSpringColliderDef[];
+  /** The steps a second, 10-240 (default 60): the same steps at any frame rate. */
+  rate?: number;
+};
+
 /**
  * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
  * bones are written. The first five, `LIMB_CLAMP`, `LOOK_AT`, `AIM_IK` and `HAND_IK` name their
  * bones by role (the rig's `*.rig.json`): a rig without one the modifier needs refuses the graph.
- * `TWO_BONE_IK` and `CHAIN_IK` name theirs by role or bone name.
+ * `TWO_BONE_IK`, `CHAIN_IK` and `SPRING_CHAIN` name theirs by role or bone name.
  */
 export type AnimModifierDef =
   | AnimStrideWarpDef
@@ -1105,7 +1175,8 @@ export type AnimModifierDef =
   | AnimLimbClampDef
   | AnimLookAtDef
   | AnimAimIkDef
-  | AnimHandIkDef;
+  | AnimHandIkDef
+  | AnimSpringChainDef;
 
 /** A pose modifier's type (see {@link AnimModifierDef}). */
 export type AnimModifierType = AnimModifierDef['type'];

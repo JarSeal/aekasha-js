@@ -105,6 +105,8 @@ export type {
   AnimPhraseStartDef,
   AnimPhraseStopDef,
   AnimSpeedMatchDef,
+  AnimSpringChainDef,
+  AnimSpringColliderDef,
   AnimStateDef,
   AnimStrideWarpDef,
   AnimSyncGroupDef,

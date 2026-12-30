@@ -26,6 +26,8 @@
 // - `AIM_IK` (p403): `AimIk.ts`, `AIM_YAW`'s spine, after it: a held item's barrel onto the aim.
 // - `HAND_IK` (p404): `HandIk.ts`, an arm by side, made as a `TWO_BONE_IK` with its tip socket
 //   (`IkModifiers.ts`): a hand onto a grip, weighted by its AnimStates and its clips' curves.
+// - `SPRING_CHAIN` (p405): `SpringChain.ts`, `CHAIN_IK`'s path and limits, its colliders' bones in
+//   its chain's mesh: a tail, a tentacle, a strap following the motion.
 // - Each modifier's applied weight (p403 Phase 3, `applied`): its value eased linearly toward the
 //   weight's value at its `weightBlendTime`'s rate (at once without one, after a settle and the
 //   first time), so a gate on a Var or a Fact fades it in and out; skipped while it's 0. A
@@ -64,6 +66,7 @@ import { applyFootIk, applyFootLock, createFootModifierState } from './FootModif
 import { applyChainIk, applyTwoBoneIk, createIkModifierParts, type IkRigData } from './IkModifiers';
 import { applyLimbClamp, LIMB_FLOOR_FLOATS } from './LimbClamp';
 import { applyLookAt, createLookAtParts, LOOK_STATE_FLOATS } from './LookAt';
+import { createSpringChainParts } from './SpringChain';
 import {
   LEG_DROP,
   legDrop,
@@ -265,6 +268,35 @@ const createIkModifier = (
   };
 };
 
+// p405 Phase 1
+/** A `SPRING_CHAIN` on the rig (`SpringChain.ts`' parts), its problem told to `problems` */
+const createSpringChain = (
+  modifier: CompiledAnimModifier,
+  where: string,
+  rig: AnimationRig,
+  roles: BoneRoleMap | undefined,
+  ikData: IkRigData,
+  problems: string[]
+): AnimModifierInstance => {
+  const parts = createSpringChainParts(rig, roles, modifier, ikData);
+  if (typeof parts === 'string') problems.push(`${where} ${parts}`);
+  const isMade = typeof parts !== 'string';
+  const bones = isMade ? parts.bones : new Int16Array(0);
+  return {
+    modifier,
+    bones,
+    // The path's and the colliders' bones, whose transforms its frame reads
+    chain: listChain(rig.parents, isMade ? Int16Array.of(...bones, ...parts.colliderBones) : bones),
+    values: new Float64Array(MODIFIER_VALUE_COUNT),
+    applied: new Float64Array([NaN]),
+    state: isMade ? parts.state : null,
+    rest: null,
+    solve: isMade ? parts.solve : null,
+    limits: isMade ? parts.limits : null,
+    casts: null,
+  };
+};
+
 /**
  * A graph's pose modifiers on an instance's rig, by its role map (an IK modifier's bones by role
  * or name, a chain's limits and tip socket from `ikData`), and the scratch they share; or why not
@@ -292,6 +324,10 @@ export const createPoseModifiers = (
     ) {
       const where = `modifiers[${m}] (${modifier.typeName})`;
       return createIkModifier(modifier, where, rig, roles, ikData, problems, warnings);
+    }
+    if (modifier.type === ANIM_MODIFIER.SPRING_CHAIN) {
+      const where = `modifiers[${m}] (${modifier.typeName})`;
+      return createSpringChain(modifier, where, rig, roles, ikData, problems);
     }
     const { required, optional } = ANIM_MODIFIER_ROLES[modifier.typeName];
     const lacking: string[] = [];
