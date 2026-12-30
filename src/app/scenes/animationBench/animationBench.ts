@@ -150,6 +150,8 @@ export const animationBenchSettings = {
   model: 'UAL' as ToolkitModel,
   /** TOOLKIT: the sun casts, and the characters */
   shadow: false,
+  /** TOOLKIT: the graph's AIM_IK and LOOK_AT run, their targets written each frame */
+  ik: false,
   spread: 'GRID' as BenchSpread,
   /** The physics worker target the page booted with (CHARACTERS): the debug boot override's, else
    * the app's config (`src/CONFIG.ts`'s, the worker) */
@@ -232,6 +234,7 @@ const readUrlOverrides = () => {
   s.notifies = params.get('animBenchNotifies') === 'true';
   s.model = BENCH_MODELS[params.get('animBenchModel') ?? ''] ?? 'UAL';
   s.shadow = params.get('animBenchShadow') === 'true';
+  s.ik = s.path === 'TOOLKIT' && params.get('animBenchIk') === 'true';
   s.spread = isToolkitPath() && params.get('animBenchSpread') === 'crowd' ? 'CROWD' : 'GRID';
   s.physicsTarget = readPhysicsTarget();
   const lod = isToolkitPath() ? params.get('animBenchLod') ?? 'none' : 'none';
@@ -523,7 +526,9 @@ const startToolkitAsync = async (world: ECSWorld, positions: THREE.Vector3[]) =>
   state.engineCharacters = characters;
   onAnimationBenchExit(() => (state.engineCharacters = []));
   startLodExtras(world, characters);
-  onAnimationBenchExit(startToolkitAnimating(world, characters, state.frame, false));
+  onAnimationBenchExit(
+    startToolkitAnimating(world, characters, state.frame, false, animationBenchSettings.ik)
+  );
   await installProbeAsync(world);
 };
 

@@ -12,6 +12,7 @@ import {
 } from '../../src/_engine/features/animation/AnimationAssetChecks';
 import {
   getAnimGraphModifierBones,
+  getAnimGraphModifierRoles,
   getAnimGraphRoles,
   getCharacterAnimationProblems,
 } from './animation';
@@ -295,6 +296,21 @@ describe('the checks against an import’s animation manifest', () => {
     ]);
     // p401: an IK modifier's roles counted, its bones by name in the manifest, its tip's socket
     expect(getAnimGraphRoles(reg.animGraphs.reaching)).toEqual(['HIPS']);
+    // p403: a LOOK_AT needs the head, the rest when mapped (the eyes too)
+    const looking = { ...reg.animGraphs.reaching, modifiers: [{ type: 'LOOK_AT', target: 't' }] };
+    expect(getAnimGraphModifierRoles(looking as never)).toEqual({
+      required: ['HEAD'],
+      optional: ['SPINE_1', 'SPINE_2', 'SPINE_3', 'NECK', 'LEFT_EYE', 'RIGHT_EYE'],
+    });
+    // p403 Phase 2: an AIM_IK the spine, as AIM_YAW
+    const aiming = {
+      ...reg.animGraphs.reaching,
+      modifiers: [{ type: 'AIM_IK', target: 't', barrel: 'b' }],
+    };
+    expect(getAnimGraphModifierRoles(aiming as never)).toEqual({
+      required: ['SPINE_1'],
+      optional: ['SPINE_2', 'SPINE_3'],
+    });
     expect(getAnimGraphModifierBones(reg.animGraphs.reaching)).toEqual({
       bones: ['spine_01', 'hand', 'pelvis', 'arm'],
       sockets: ['grip'],

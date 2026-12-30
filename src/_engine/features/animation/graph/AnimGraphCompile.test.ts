@@ -14,7 +14,7 @@ import {
   getAnimGraphProblems,
 } from './AnimGraphCompile';
 import { ANIM_MODIFIER, ANIM_VALUE_KIND } from './AnimGraphSeam';
-import { FOOT_FLOOR, IK_POLE, IK_SOLVER, LIMB } from './PoseModifierCompile';
+import { FOOT_FLOOR, IK_POLE, IK_SOLVER, LIMB, LOOK_BEHIND } from './PoseModifierCompile';
 import type { AnimGraphDef, AnimLayerDef, AnimStateDef } from './AnimGraphTypes';
 
 /** A base layer of idle, a walk-run blend and a jump, and an upper-body layer */
@@ -774,7 +774,7 @@ describe('compileAnimGraph', () => {
         },
         { type: 'FOOT_LOCK' },
         { type: 'FOOT_LOCK', maxDistance: 0.2, blendTime: 0 },
-        { type: 'FOOT_IK', weight: 'on', maxDrop: 0.1 },
+        { type: 'FOOT_IK', weight: 'on', weightBlendTime: 0.25, maxDrop: 0.1 },
         { type: 'AIM_YAW', layer: 'upper', yaw: 'left' },
         { type: 'AIM_YAW', yaw: 'left - forward', maxAngle: 60 },
         { type: 'FOOT_IK', floor: 'CASTS' },
@@ -834,6 +834,10 @@ describe('compileAnimGraph', () => {
     expect(graph.modifiers[6].maxAngle).toBeCloseTo(Math.PI / 3);
     expect(graph.modifiers[0].yawSlot).toBe(-1);
     expect(graph.layers.map((l) => l.strideWarp)).toEqual([0, -1]);
+    // p403 Phase 3: a weight's ease, at once without one
+    expect(graph.modifiers.map((m) => m.weightRate)).toEqual(
+      graph.modifiers.map((_, m) => (m === 4 ? 4 : Infinity))
+    );
     expect(
       problemsOf({
         facts: { mode: { type: 'ENUM', names: ['A'] } },
@@ -855,6 +859,7 @@ describe('compileAnimGraph', () => {
           { type: 'AIM_YAW', yaw: 'phase + 1' },
           { type: 'FOOT_IK', floor: 'CASTS', castUp: 0, castDown: -1, floorHalfLife: 0 },
           { type: 'FOOT_IK', floor: 'PLANE' as 'RAY' },
+          { type: 'STRIDE_WARP', layer: 'base', weightBlendTime: -1 },
         ],
       })
     ).toEqual([
@@ -878,6 +883,9 @@ describe('compileAnimGraph', () => {
       '- modifiers[9].castDown: a distance is over 0',
       '- modifiers[9].floorHalfLife: a time is over 0',
       "- modifiers[10].floor: unknown floor 'PLANE'",
+      // p403 Phase 3
+      '- modifiers[11].weightBlendTime: a blend time is 0 or more seconds',
+      "- modifiers[11]: the layer 'base' has a STRIDE_WARP already",
     ]);
   });
 
@@ -1122,6 +1130,146 @@ describe('compileAnimGraph', () => {
       '- modifiers[4].castUp: a distance is over 0',
       '- modifiers[4].castDown: a distance is over 0',
       "- modifiers[5].floor: unknown floor 'PLANE'",
+    ]);
+  });
+
+  // p403 Phase 1
+  test("a LOOK_AT's target, shares, chest layer, angle, behind, eases and eyes, and their problems", () => {
+    const layers = [
+      { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'idle' } }] },
+      { name: 'aim', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'aim' } }] },
+    ];
+    const targets = { look: { type: 'POINT' }, grip: { type: 'TRANSFORM' } } as const;
+    const graph = compileAnimGraph({
+      facts: {},
+      layers,
+      targets,
+      modifiers: [
+        { type: 'LOOK_AT', target: 'look' },
+        {
+          type: 'LOOK_AT',
+          target: 'grip',
+          layer: 'aim',
+          shares: { spine: 0.2, neck: 0.3 },
+          keepChest: 'aim',
+          maxAngle: 60,
+          behind: 'HOLD',
+          blendTime: 0,
+          turnRate: 90,
+          eyes: false,
+        },
+        { type: 'FOOT_IK' },
+      ],
+    });
+    expect(graph.modifiers[0]).toMatchObject({
+      type: ANIM_MODIFIER.LOOK_AT,
+      typeName: 'LOOK_AT',
+      target: 0,
+      layer: 0,
+      spineShare: 0.1,
+      neckShare: 0.25,
+      chestLayer: -1,
+      behind: LOOK_BEHIND.RELEASE,
+      blendTime: 0.3,
+      hasEyes: true,
+    });
+    expect(graph.modifiers[0].maxAngle).toBeCloseTo((100 * Math.PI) / 180);
+    expect(graph.modifiers[0].turnRate).toBeCloseTo(2 * Math.PI);
+    // A TRANSFORM target is looked at by its position
+    expect(graph.modifiers[1]).toMatchObject({
+      target: 1,
+      layer: 1,
+      spineShare: 0.2,
+      neckShare: 0.3,
+      chestLayer: 1,
+      behind: LOOK_BEHIND.HOLD,
+      blendTime: 0,
+      hasEyes: false,
+    });
+    expect(graph.modifiers[1].maxAngle).toBeCloseTo(Math.PI / 3);
+    expect(graph.modifiers[1].turnRate).toBeCloseTo(Math.PI / 2);
+    // Another type's: none
+    expect(graph.modifiers[2]).toMatchObject({ spineShare: 0, chestLayer: -1, hasEyes: false });
+    expect(
+      problemsOf({
+        facts: {},
+        layers,
+        targets,
+        modifiers: [
+          { type: 'LOOK_AT', target: 'gone' },
+          { type: 'LOOK_AT', target: 'look', shares: { spine: 0.3, neck: 0.2 } },
+          { type: 'LOOK_AT', target: 'look', shares: { spine: -0.1, neck: 2 } },
+          { type: 'LOOK_AT', target: 'look', keepChest: 'legs', maxAngle: 0, blendTime: -1 },
+          { type: 'LOOK_AT', target: 'look', behind: 'TURN' as 'HOLD', turnRate: 0 },
+        ],
+      })
+    ).toEqual([
+      "- modifiers[0].target: no target 'gone' (the graph's targets)",
+      '- modifiers[1].shares: three spine bones and the neck take at most 1 (the head the rest)',
+      '- modifiers[2].shares.spine: a share is 0-1',
+      '- modifiers[2].shares.neck: a share is 0-1',
+      '- modifiers[2].shares: three spine bones and the neck take at most 1 (the head the rest)',
+      "- modifiers[3].keepChest: no layer 'legs'",
+      '- modifiers[3].maxAngle: an angle is 0-180°',
+      '- modifiers[3].blendTime: a time is 0 or more',
+      "- modifiers[4].behind: unknown behind 'TURN'",
+      '- modifiers[4].turnRate: a rate is over 0',
+    ]);
+  });
+
+  // p403 Phase 2
+  test("an AIM_IK's target, barrel, correction and layer, and their problems", () => {
+    const layers = [
+      { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'idle' } }] },
+      { name: 'aim', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'aim' } }] },
+    ];
+    const targets = {
+      aim: { type: 'POINT' },
+      barrel: { type: 'TRANSFORM' },
+      other: { type: 'TRANSFORM' },
+    } as const;
+    const graph = compileAnimGraph({
+      facts: {},
+      layers,
+      targets,
+      modifiers: [
+        { type: 'AIM_IK', target: 'aim', barrel: 'barrel' },
+        { type: 'AIM_IK', target: 'other', barrel: 'barrel', layer: 'aim', maxCorrection: 4 },
+        { type: 'LOOK_AT', target: 'aim' },
+      ],
+    });
+    expect(graph.modifiers[0]).toMatchObject({
+      type: ANIM_MODIFIER.AIM_IK,
+      typeName: 'AIM_IK',
+      target: 0,
+      barrelTarget: 1,
+      layer: 0,
+    });
+    expect(graph.modifiers[0].maxAngle).toBeCloseTo((10 * Math.PI) / 180);
+    // A TRANSFORM target is aimed at by its position
+    expect(graph.modifiers[1]).toMatchObject({ target: 2, barrelTarget: 1, layer: 1 });
+    expect(graph.modifiers[1].maxAngle).toBeCloseTo((4 * Math.PI) / 180);
+    // Another type's: none
+    expect(graph.modifiers[2]).toMatchObject({ barrelTarget: -1 });
+    expect(
+      problemsOf({
+        facts: {},
+        layers,
+        targets,
+        modifiers: [
+          { type: 'AIM_IK', target: 'gone', barrel: 'lost' },
+          { type: 'AIM_IK', target: 'barrel', barrel: 'aim' },
+          { type: 'AIM_IK', target: 'aim', barrel: 'barrel', maxCorrection: 0 },
+          { type: 'AIM_IK', target: 'barrel', barrel: 'barrel', maxCorrection: 181 },
+        ],
+      })
+    ).toEqual([
+      "- modifiers[0].target: no target 'gone' (the graph's targets)",
+      "- modifiers[0].barrel: no target 'lost' (the graph's targets)",
+      "- modifiers[1].barrel: the target 'aim' is a POINT: a barrel's direction is a TRANSFORM's rotation",
+      '- modifiers[2].maxCorrection: an angle is 0-180°',
+      '- modifiers[3].barrel: the barrel and the aim point are one target',
+      '- modifiers[3].maxCorrection: an angle is 0-180°',
     ]);
   });
 

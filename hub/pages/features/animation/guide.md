@@ -513,8 +513,9 @@ const graph = defineAnimGraph({
 - **A mask's entries** name a bone by its `role` or by `bone` name, with the weight the layer has
   on it and on every bone under it (`children: false`: on it alone). A later entry overrides an
   earlier one.
-- **Roles** are a rig's bones by what they are (`HIPS`, `SPINE_1`, `LEFT_HAND`: the list is
-  [`BONE_ROLES`](api:BONE_ROLES)), so one mask fits every rig. A model's `*.rig.json` names its
+- **Roles** are a rig's bones by what they are (`HIPS`, `SPINE_1`, `LEFT_HAND`, the eyes'
+  `LEFT_EYE` and `RIGHT_EYE`, `JAW`: the list is [`BONE_ROLES`](api:BONE_ROLES)), so one mask fits
+  every rig. A model's `*.rig.json` names its
   bone for each role (the toolkit's mannequins have one), and an instance takes its import's rig
   from the scene's data, which carries the rigs only when one of the scene's graphs names a role.
   Code can pass `roles` instead.
@@ -911,9 +912,9 @@ graph that uses none of them costs nothing for them. The graph's `drift`
 
 The layers make a pose from clips; **pose modifiers** then bend it to fit the body, the ground
 and the game: legs that stride further than their clip, hips turned toward the move, a chest
-turned to an aim, feet held where they landed and stood on the ground under each, hands and a head
-kept out of the floor in a tumble, a hand or a claw reaching for a point
-([Reaching with IK](#reaching-with-ik)). They're the graph's `modifiers`
+turned to an aim and a gun's barrel put on it, feet held where they landed and stood on the ground
+under each, hands and a head kept out of the floor in a tumble, a head turned to look at something,
+a hand or a claw reaching for a point ([Reaching with IK](#reaching-with-ik)). They're the graph's `modifiers`
 ([`AnimModifierDef`](api:AnimModifierDef)), run in their order on the layers' pose before the
 bones are written:
 
@@ -945,6 +946,10 @@ const graph = defineAnimGraph({
 - **`weight`**, 0-1: a number, a numeric or boolean Fact or Var, or an expression (default 1). At
   0 a modifier is skipped and costs nothing. **`layer`** is the layer whose clips it reads (their
   speed match, their travel, their contacts), the base by default.
+- **`weightBlendTime`:** the seconds its weight takes from 0 to 1, or back, when its value changes,
+  linearly, as a [layer's](#layers-and-bone-masks) (default 0: at once). Give it to a modifier whose
+  weight a `BOOL` switches, so it fades in and out instead of popping; it's skipped once the eased
+  weight is 0. A new or settled instance starts at the value.
 - **Bones by role:** each names the bones it moves by their
   [roles](#layers-and-bone-masks) (the hips, each side's upper leg, lower leg and foot, the
   spine), so it fits any rig with a role map. A rig missing a role it needs refuses the graph,
@@ -969,7 +974,8 @@ any. An idle, which doesn't travel, isn't turned.
 
 **`AIM_YAW`** ([`AnimAimYawDef`](api:AnimAimYawDef)): turns the chest toward an aim, the arms, the
 neck and the head with it and the hips and legs not at all, so a gun stays on its target over any
-gait. See [Aiming](#aiming).
+gait. **`AIM_IK`** ([`AnimAimIkDef`](api:AnimAimIkDef)) then turns the spine by what's left, so a
+held gun's barrel lands exactly on the point. See [Aiming](#aiming).
 
 **Contacts:** where each foot is down in a clip, from its plant to its lift, is the clip's data
 like its markers: a clip set's clip gives `contacts`
@@ -1116,6 +1122,55 @@ by a step its hands, its head or its feet go through the floor. Put it last, aft
   eased: a clamp is a limit, and an end crossing a step's edge takes the new height at once (a
   frame late with physics on a worker).
 
+**`LOOK_AT`** ([`AnimLookAtDef`](api:AnimLookAtDef)): turns the spine, the neck, the head and the
+eyes toward a point, each by its share of the turn and within its [joint limit](#joint-limits),
+eased in and out. The point is an [IK target](#reaching-with-ik) of the graph:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  targets: { lookAt: { type: 'POINT' } },
+  modifiers: [
+    // Last but a LIMB_CLAMP: after an AIM_YAW, so the head looks from where the chest aims
+    { type: 'LOOK_AT', target: 'lookAt', keepChest: 'aim' },
+  ],
+  layers: [
+    // Whatever plays, and an aim layer named 'aim'
+  ],
+});
+```
+
+```ts
+import { setAnimationTarget } from 'aekasha/animation';
+
+// Once: someone's head, wherever they go
+setAnimationTarget(hero, 'lookAt', { entity: npcId, offset: { position: { x: 0, y: 1.6, z: 0 } } });
+// Look away: the head eases back to its clip
+setAnimationTarget(hero, 'lookAt', null);
+```
+
+- **The shares:** each spine bone takes 0.1 of the turn, the neck 0.25 and the head the rest
+  (`shares: { spine, neck }`; the three spine bones and the neck at most 1). A bone its limit holds
+  passes what it couldn't take on to the bones after it, so a stiff neck gives the head more; past
+  the head's limit, the look falls short. Each bone turns about the visual's up, then up or down:
+  the head stays upright, never rolled.
+- **The eyes** (the roles `LEFT_EYE` and `RIGHT_EYE`, which the toolkit's MPFB human maps) each turn
+  the rest of the way onto the point, up to their own limits. A rig without them looks with its
+  head; `eyes: false` leaves them to the clip.
+- **In front only:** a point more than `maxAngle` (degrees, default 100) from the visual's forward
+  is let go, the look easing back (`behind: 'RELEASE'`, the default), or held at that edge, on the
+  side toward it (`'HOLD'`). The body is yours to turn, as for an aim.
+- **Nothing pops:** the look eases in over `blendTime` (default 0.3 s) once its target is set and
+  in front, and out when it's unset or let go, holding where it last looked; the direction it looks
+  in turns at most `turnRate` (degrees a second, default 360), so a point that jumps is followed,
+  not snapped to. Its weight is its own × its `layer`'s applied weight × that ease.
+- **`keepChest`** names a layer (an aim's) whose applied weight keeps the chest where it is: the
+  spine's shares × (1 − that weight), the neck and the head taking the rest. With a gun out the
+  chest stays on its aim and the head looks; as the aim layer fades, the chest joins in again.
+- Unset, it costs nothing: it returns before it builds a bone. The toolkit's
+  [locomotion graph](#the-look) has one, off until your code sets `lookAt`.
+
 ### Aiming
 
 An aim is two angles, and each has its own means: **up and down** from poses, on an additive layer
@@ -1208,6 +1263,96 @@ aim.
 // In APP_PHYSICS_STEP: a character's yaw 0 faces +X, and π/2 faces -Z
 intent.faceYaw = isAiming ? Math.atan2(-(target.z - body.z), target.x - body.x) : null;
 ```
+
+#### The barrel on the point
+
+The poses and `AIM_YAW` get a gun near its target, not onto it: a blend of bone rotations isn't
+exactly its share between two poses, the angles are from the hand while the muzzle is ahead of it
+and above, and another rig's hands hold the gun a little differently. **`AIM_IK`**
+([`AnimAimIkDef`](api:AnimAimIkDef)) closes what's left: it turns the spine until the barrel points
+at the aim point. Two more [IK targets](#reaching-with-ik): the point, and the barrel, which is the
+gun itself:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  targets: {
+    aim: { type: 'POINT' },
+    // Its position the muzzle, its +z the barrel's direction
+    barrel: { type: 'TRANSFORM' },
+  },
+  modifiers: [
+    { type: 'AIM_YAW', yaw: 'aimYaw', layer: 'aim' },
+    // After the coarse aim and the feet (a FOOT_IK's pelvis drop moves the muzzle)
+    { type: 'AIM_IK', target: 'aim', barrel: 'barrel', layer: 'aim' },
+  ],
+  layers: [
+    // The aim layers above
+  ],
+});
+```
+
+```ts
+import { getAimAngles, setAnimationFact, setAnimationTarget } from 'aekasha/animation';
+
+// Once: the pistol, with its muzzle in its own frame (its barrel along its +z)
+setAnimationTarget(hero, 'barrel', { entity: pistol, offset: { position: { x: 0, y: 0.064, z: 0.22 } } });
+
+// Kept: the call copies the point, so nothing is allocated for it
+const aimAt = { position: target };
+
+// Each frame, beside the Facts
+if (getAimAngles(hero, target, aim, FROM_HAND)) {
+  setAnimationFact(hero, 'aimYaw', aim.yaw);
+  setAnimationFact(hero, 'aimPitch', aim.pitch);
+  setAnimationTarget(hero, 'aim', aimAt);
+}
+```
+
+- **The barrel is set once**, to the entity [attached](#bones-sockets-and-attachments) to the hand:
+  it's read at its socket in this frame's pose, after the coarse aim, and it follows the gun from
+  the holster to the hand by itself. Without an item, a rig socket with an offset does too
+  (`{ socket: 'weaponR', offset }`).
+- **Only a gun the spine carries:** an item on a bone under `SPINE_1` (a hand, a shoulder) is
+  corrected; one in a holster on the hips, a world place or an entity on no bone gives no
+  correction (its weight 0).
+- **The turn** is the shortest one from the barrel's direction to the line from its muzzle to the
+  point, shared evenly over the spine bones as `AIM_YAW`'s, so the arms and the gun turn with the
+  chest and the hips and legs not at all. The muzzle moves as the chest turns, so it reads the
+  barrel again and turns again, up to four times: the barrel ends within a hundredth of a degree.
+- **`maxCorrection`** (degrees, default 10) is the most it turns: a larger miss is the pose's to
+  fix. Its weight is its own × its `layer`'s applied weight, so it eases with the aim layer.
+- **A shot's kick:** a clip that kicks the gun up is the aim's error too, and `AIM_IK` turns up to
+  `maxCorrection` of it back. Give it a weight that's off while the shot plays, eased
+  (`weightBlendTime`): the toolkit's graph turns it off in its shots and reloads over 0.1 s. Its
+  pistol's kick peaks 15.7° from the aim without an `AIM_IK`, 16.3° with the graph's (its ease out),
+  and 7.0° with one always on.
+
+The coarse aim's miss and `AIM_IK`'s, measured on 2026-12-30 on the toolkit's humanoids standing
+(their GLBs in Node, the toolkit's graph, its pistol in `weaponR`, the angles from the right hand,
+a point 6 m out), the barrel's angle from the line to the point in degrees:
+
+| Aim's pitch | Ækasha mannequin | UAL mannequin | MPFB human | With `AIM_IK` |
+| ----------: | ---------------: | ------------: | ---------: | ------------: |
+|        −80° |             6.32 |          6.32 |       6.47 |      ≤ 0.002 |
+|        −60° |             3.26 |          3.26 |       3.35 |      ≤ 0.001 |
+|        −40° |             1.19 |          1.19 |       1.29 |      ≤ 0.001 |
+|        −20° |             0.68 |          0.68 |       0.77 |      ≤ 0.001 |
+|          0° |             0.86 |          0.86 |       0.96 |      ≤ 0.001 |
+|         20° |             0.72 |          0.73 |       0.86 |      ≤ 0.001 |
+|         40° |             1.37 |          1.36 |       1.57 |      ≤ 0.001 |
+|         60° |             3.49 |          3.48 |       3.74 |      ≤ 0.004 |
+|         80° |             6.61 |          6.59 |       6.89 |      ≤ 0.007 |
+
+So the default 10° covers the pistol's whole range with room for a clip's own wander. `AIM_IK`
+doesn't replace `AIM_YAW`: the coarse aim stays a crowd's cheap path, and `AIM_IK` takes its last
+degrees.
+
+::: dev-only The sweep
+`AEK_AIM_IK_RIGS=1 npx vitest run src/_engine/features/animation/graph/AimIk.test.ts -t toolkit
+--silent=false` (about 4 s): the table above, then the shot's kick frame by frame.
+:::
 
 ### Reaching with IK
 
@@ -1371,18 +1516,20 @@ frame. The toolkit's robot arm:
   +y, a knee or an elbow bends about +X, positive.
 - **The bone's length** (a swing's rest direction, a twist's axis) is measured from the rest pose:
   toward its next role's bone (the lower leg to the foot, through a twist bone), else toward its
-  child, else along the line from its parent.
+  child, else along the line from its parent. An eye's (`LEFT_EYE`, `RIGHT_EYE`) is where it looks
+  in the rest pose: the rig's forward.
 - **A key is a role** when it's one of `BONE_ROLES`, else a bone's name. The gather fails on a role
   the rig hasn't, a name its model hasn't, and two keys on one bone.
 - **The humanoid defaults:** a rig with roles gets [`HUMANOID_JOINT_LIMITS`](api:HUMANOID_JOINT_LIMITS)
   for each role its `limits` doesn't name: hinges at the elbows and knees, swing-twist for the
-  spine, neck, head, shoulders, limbs, hands, fingers, feet and toes, the hips free. An empty limit,
+  spine, neck, head, eyes (30° up or down, 35° aside, no roll), shoulders, limbs, hands, fingers,
+  feet and toes, the hips and the jaw free. An empty limit,
   `"HEAD": {}`, frees a joint. They were checked against the toolkit's clips: at most 1.6 % of a
   joint's keys go past them by more than 2°. They're made for limbs straight at rest: a rig whose
   rest pose bends an elbow gives that joint's range itself (the toolkit's MPFB human does).
 
-`CHAIN_IK` holds each joint it turns within its limit; a joint it doesn't turn keeps the clip's
-rotation, past its limit or not. `TWO_BONE_IK` limits nothing. `setAnimationGraphAsync`'s `limits`
+`CHAIN_IK` and [`LOOK_AT`](#pose-modifiers) hold each joint they turn within its limit; a joint
+they don't turn keeps the clip's rotation, past its limit or not. `TWO_BONE_IK` limits nothing. `setAnimationGraphAsync`'s `limits`
 and `sockets` ([`SetAnimationGraphOptions`](api:SetAnimationGraphOptions)) replace the rig JSON's
 for one instance; by default they're the rig JSON's of the scene that lists the model. The
 animation editor shows and edits them: see [Editing a rig](#editing-a-rig).
@@ -1472,9 +1619,11 @@ the [Armed character example](hub:examples/armed-character) has a pistol over it
 - **Its pose modifiers**, in this order: a `STRIDE_WARP`, an `ORIENTATION_WARP` over the body's
   velocity, the aim's `AIM_YAW` (off without a gun), a `FOOT_LOCK` weighted `!airborne && groundGap <= 0.8` and a `FOOT_IK` weighted
   `(isGrounded || !airborne) && groundGap <= 0.8`, both 0 while sliding, tumbling or getting up
-  (the Var `airborne` is set by the air's AnimStates and cleared by a landing), and last a
-  `LIMB_CLAMP` in `tumbleBrace`, `landHard`, `roll`, `tumble`, `getUpFront` and `getUpBack`, every
-  end at its default margin.
+  (the Var `airborne` is set by the air's AnimStates and cleared by a landing), then an
+  [`AIM_IK`](#the-barrel-on-the-point) and a [`LOOK_AT`](#pose-modifiers) (both off until your
+  code sets their targets: [The aim](#the-aim), [The look](#the-look)), and last a `LIMB_CLAMP` in
+  `tumbleBrace`, `landHard`, `roll`, `tumble`, `getUpFront` and `getUpBack`, every end at its
+  default margin.
 - **The feet on stairs and rocks:** its `FOOT_IK` and `LIMB_CLAMP` have `floor: 'CASTS'`, so each
   foot stands on the step or the rock under it, a foot coming down onto a step finds it before it
   lands, and a hand or a head in a tumble or a get-up stays out of a slope. The visual stands on
@@ -1503,7 +1652,7 @@ until then they're at weight 0 and aren't sampled.
 | `impact`       | A landing's dip. Under the rest, so a held gun stays on its aim through a landing.                 |
 | `upper`        | The stance on the spine, the head and both arms: the pistol, a rifle, the two-hand carry.          |
 | `upperOneHand` | The one-hand carry: as `upper`, the left arm left to swing with the legs.                          |
-| `aim`          | A gun's pitch, additive. Its yaw is the `AIM_YAW`.                                                 |
+| `aim`          | A gun's pitch, additive. Its yaw is the `AIM_YAW`, its last degree the `AIM_IK`.                   |
 | `gesture`      | The left arm and the head: an interact, a nod.                                                     |
 | `breath`       | A heavy breath, additive, by how tired the body is.                                                |
 | `hit`          | A hit's reaction, additive, on the spine and the head. The arms follow the chest, so a hold stays. |
@@ -1552,8 +1701,54 @@ setAnimationFact(hero, 'stance', 'UNARMED');
 While a gun is out, the Facts `aimYaw` and `aimPitch` point it: radians against the body's facing,
 positive left and up, from [`getAimAngles`](#aiming) with the role `RIGHT_HAND`. The pistol's poses
 cover straight down to straight up, the yaw 90° either way. Turning the body past that is yours, and
-the turns in place follow it. Measured over the showcase's whole course, the barrel stays 1-2° off
-the target on average, and a pivot's fast turn puts it about 10° off for a moment.
+the turns in place follow it.
+
+The graph's [`AIM_IK`](#the-barrel-on-the-point) then puts the barrel on the point, given its two
+targets: `barrel`, set once to the gun, and `aim`, the point, set each frame with the Facts:
+
+```ts
+import { getAimAngles, setAnimationFact, setAnimationTarget } from 'aekasha/animation';
+
+// Once, when the pistol spawns: its muzzle in its own frame, its barrel along its +z
+setAnimationTarget(hero, 'barrel', { entity: pistol, offset: { position: { x: 0, y: 0.064, z: 0.22 } } });
+
+// Each frame while it's out
+const aimAt = { position: target };
+if (getAimAngles(hero, target, aim, FROM_HAND)) {
+  setAnimationFact(hero, 'aimYaw', aim.yaw);
+  setAnimationFact(hero, 'aimPitch', aim.pitch);
+  setAnimationTarget(hero, 'aim', aimAt);
+}
+```
+
+- It corrects in the guns' idles (the Var `aimHold`), whatever the legs do, by the aim layer's
+  weight. A shot's kick and a reload's tip are the clips' and stay: it eases out over 0.1 s as they
+  start and back in after, and out through a hit.
+- The pistol in its holster corrects nothing, so `barrel` can stay set for the whole visit.
+- Without the two targets the Facts alone aim it: measured over the showcase's whole course, the
+  barrel stays 1-2° off the target on average, and a pivot's fast turn puts it about 10° off for a
+  moment.
+
+#### The look
+
+The target `lookAt` turns the head toward a point, with the spine, the neck and, on the MPFB human,
+the eyes: the graph's [`LOOK_AT`](#pose-modifiers), at its defaults.
+
+```ts
+import { setAnimationTarget } from 'aekasha/animation';
+
+// Once, for an entity: an NPC's head, wherever it goes
+setAnimationTarget(hero, 'lookAt', { entity: npcId, offset: { position: { x: 0, y: 1.6, z: 0 } } });
+// Done looking: the head eases back to its clip
+setAnimationTarget(hero, 'lookAt', null);
+```
+
+- A point more than 100° off the visual's forward is let go, the head easing back over 0.3 s, and
+  looked at again once it's in front.
+- **With a gun out the chest stays on the aim**, and the neck and head take the look (its
+  `keepChest` is the aim layer).
+- It eases out over 0.2 s through the full-body moves (a roll, a tumble, a get-up), a gesture and a
+  hit, whose heads it would hold still, and comes back after.
 
 #### Its actions
 
@@ -1720,14 +1915,14 @@ set's, 1.4 MB and 0.7 MB for the MPFB human's. The graph's code is the [lazy chu
 - The app's `animationShowcase` scene shows it in its locomotion row: the Ækasha mannequin and the
   MPFB human, one on each clip set, walking a scripted course of every move above, each labelled
   with its AnimState and its feet's locks. Their upper bodies go through the stances meanwhile, with
-  the actions, a moving target to aim at and hits from every side. Open it with
+  the actions, a moving target their barrels stay on and hits from every side. Open it with
   `?isDebug=true&startScene=animationShowcase`, and add `&animationShowcaseStance=PISTOL` (or
   `UNARMED`, `CARRY`, `CARRY_ONE_HAND`) to hold one stance, `&animationShowcaseLegs=hold` to keep
   them standing, `&animationShowcaseLegs=hill` to start them just before the course's hill (a 25°
   slope up one side, 0.2 m steps without a ramp down the other: the feet on each step), or
   `&animationShowcaseExertion=1` to tire them. In front of that row, on the scene's front stage:
   every stance over the idle, the walk, the jog and the crouch walk side by
-  side (key `u`), six characters dropped from 1, 3 and 5.5 m landing together (`l`), and a crowd on
+  side, every head following an orb across them (key `u`), six characters dropped from 1, 3 and 5.5 m landing together (`l`), and a crowd on
   the [animation LOD](#animation-lod) (`c`). The debugging guide's
   [table of the rows](hub:techniques/animation-debugging#the-showcase-s-rows) lists each with its
   key and what it shows done right.
@@ -1989,7 +2184,10 @@ Under it:
   point on the stage while it's on. It starts where its first modifier reaches (a limb's end, a
   chain's tip); drag the point, or type its **Position (m)** and a `TRANSFORM` target's **Rotation
   (°)**. It turns with the turntable and stays put while the body walks off. Off, the target is
-  unset and the clip shows. The places are kept per graph.
+  unset and the clip shows. **On** puts it on the stage or on a socket of the model's rig JSON,
+  with an **Offset (m)** and an **Offset turn (°)** after the socket's own: an `AIM_IK`'s barrel
+  at the hand's weapon socket, its +z along the barrel, with no gun in the hand. The places are
+  kept per graph.
 - **Bone masks:** a mask of the graph's on the skeleton, each bone in its weight's colour.
 - **One AnimState:** a blend space on a pad, its clips as points sized by their weights, live as the
   graph runs; with **Play it alone** you drag through the space yourself. An additive AnimState
@@ -2136,7 +2334,9 @@ The **Graph data** tab edits a graph: the one you pick, else the sandbox's. In o
   the weights are the Skeleton tab's) and **IK targets** (their types): each a list to add to,
   remove from and reorder, the selected one's fields under it.
 - **Drift** (the rates of [the visual against the body](#the-visual-against-the-body)) and the
-  **Pose modifiers** in their order, each type's own fields.
+  **Pose modifiers** in their order: each one's weight and its blend time, its layer, and its
+  type's own fields (a `LOOK_AT`'s shares in a folder, an `AIM_IK`'s barrel a pick of the graph's
+  targets).
 - **Layers**, the base first: name, mask, blend, space, weight, its blend time, an additive
   layer's reference, the entry, and **Edit its rows…**, its Transition table.
 - The selected layer's **AnimStates**: added, duplicated, removed with their rows and reordered;
@@ -2289,6 +2489,37 @@ toolkit's rigs read from their GLBs, in Node, then bundled into a blank headless
 dev server). `--iterations` gives every chain that many, `--cone` the tentacle's cones. The
 allocation checks are tests: `PoseIK.test.ts` (the solvers) and `IkModifiers.test.ts` (the
 modifiers in the animation system, every target source).
+:::
+
+**The look and the aim**, measured on 2026-12-30 on the same desktop (Chrome on WebGPU, an AMD
+RDNA 3 GPU, a minified build, the median of three runs): 100 characters on a grid on the toolkit's
+[locomotion graph](#humanoid-locomotion) with the [script above](#what-a-character-costs), a third
+of them aiming the pistol and every one looking at a point wandering ahead (while no gesture,
+full-body move or hit plays), against the same without the targets set:
+
+| Model                     | Animation a character | With the look and the aim | Whole CPU frame | With the look and the aim |
+| ------------------------- | --------------------: | ------------------------: | --------------: | ------------------------: |
+| UAL mannequin, 65 bones   |               20.2 µs |                   24.0 µs |         3.59 ms |                   3.91 ms |
+| MPFB human, 164 bones     |               29.0 µs |                   35.8 µs |         9.68 ms |                  10.44 ms |
+
+- **A look and an aim** add about 4 µs to a mannequin's animation (19 %) and 7 µs to the MPFB
+  human's (23 %: its eyes, and the longer chain to them). Unset, a `LOOK_AT` costs nothing, and an
+  `AIM_IK` off its gun is skipped by its weight.
+- **Setting the targets** costs little: the 133 `setAnimationTarget` calls a frame took 0.023 ms.
+- **Nothing is allocated** by the two modifiers, nor by a world target's `setAnimationTarget`.
+
+::: tip A point you write each frame
+Give it a class of its own: `class TargetPoint { x = 0; y = 0; z = 0; }`. Every `{ x, y, z }`
+literal in a program shares one hidden class, and once some code has widened its fields, each
+number stored into one of them is boxed: an allocation a store. The bench's driver allocated
+4.7 KB a frame so for its 133 calls, and nothing with the class. For a few characters it doesn't
+matter.
+:::
+
+::: dev-only Measuring the look and the aim
+`npx tsx devTools/bench/animationBench.ts --paths toolkit --counts 100 --models ual,mpfb --ik
+off,on --runs 3 --build`. The allocations need the dev server: `--runs 1 --warmup 1200`, no
+`--build`.
 :::
 
 ### Feet on stairs and rocks
@@ -2593,15 +2824,26 @@ starts from the question and leads to the tool, the cause and the fix.
     `LIMB_CLAMP`'s lifts ("L hand +4.2 cm · head +1.0 cm": the ends it lifted), "every end over its
     margin" or "no floor"; outside its `states` it reads "skipped (weight 0)". An
     `AIM_YAW`'s turn and the aim it follows ("chest 57.3° left (aim 57.3° left)"), "clamped" past
-    its `maxAngle`. A `TWO_BONE_IK`'s or `CHAIN_IK`'s weight, its miss and the iterations its solve
-    took ("weight 1.00 · miss 0.1 cm · 7 iterations"), or "its target grip is unset".
+    its `maxAngle`. An `AIM_IK`'s barrel before it, the turn and what's left ("weight 1.00 · barrel
+    3.4° off (2.9° left, 1.8° up) · turned 3.4° · misses 0.0°", ", at the max" past its
+    `maxCorrection`), or at weight 0 why: its target or barrel unset, its layer out, or its barrel
+    not on a bone its spine turns (a holster). A `LOOK_AT`'s ease, the target's angle off the
+    visual's forward and what the head and the eyes miss ("weight 0.80 · ease 0.80 · target 45.0°
+    off forward · head misses 2.0° · eyes 0.0°", ", held at the edge" with `'HOLD'`), "let go:
+    target 150.0° off forward, past 100.0°" or "its target lookAt is unset". A `TWO_BONE_IK`'s or
+    `CHAIN_IK`'s weight, its miss and the iterations its solve took ("weight 1.00 · miss 0.1 cm · 7
+    iterations"), or "its target grip is unset". A modifier with a `weightBlendTime` shows its
+    weight as eased.
     **Draw**, under each row, draws the modifier in the scene, through the model: an IK chain's
     bones to its tip, its target (a cross, with its axes for a `matchRotation`), the miss from the
     tip to the target and each joint's limit; a two-bone limb's pole; a `FOOT_LOCK`'s holds; a
     `FOOT_IK`'s floor under each foot (a square on the plane, with casts each foot's own, its
     support a cross and a predicted landing another) and the gap to it; a `LIMB_CLAMP`'s ends, each
     one's floor and support, and its lift down to where the pose had it; the warps' and the aim's
-    angles. It needs [lines](hub:features/lines).
+    angles; an `AIM_IK`'s spine and, from the muzzle, the barrel before its turn and after it, to
+    the point, and the miss; a `LOOK_AT`'s chain to the head, its `maxAngle` cone, the head's look,
+    the direction it eases toward, the target and the miss, and each eye's look as far as the
+    target. It needs [lines](hub:features/lines).
   - **IK targets**, for a graph that declares some: each one's source and where it was last read
     ("world at (0.41, 0.06, 0.62)", "entity crate at (…)", "bone hand_l of hero at (…) · offset",
     "unset").
@@ -2694,7 +2936,8 @@ isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, 
   `FOOT_IK` [`AnimFootIkDef`](api:AnimFootIkDef), `TWO_BONE_IK`
   [`AnimTwoBoneIkDef`](api:AnimTwoBoneIkDef) with [`AnimTwoBonePoleDef`](api:AnimTwoBonePoleDef),
   `CHAIN_IK` [`AnimChainIkDef`](api:AnimChainIkDef), `LIMB_CLAMP`
-  [`AnimLimbClampDef`](api:AnimLimbClampDef) with [`AnimLimbClampBone`](api:AnimLimbClampBone));
+  [`AnimLimbClampDef`](api:AnimLimbClampDef) with [`AnimLimbClampBone`](api:AnimLimbClampBone),
+  `LOOK_AT` [`AnimLookAtDef`](api:AnimLookAtDef), `AIM_IK` [`AnimAimIkDef`](api:AnimAimIkDef));
   the IK targets
   [`AnimTargetDef`](api:AnimTargetDef).
 - IK targets on an instance: [`setAnimationTarget`](api:setAnimationTarget) with

@@ -1,5 +1,5 @@
 import type { ECSWorld } from 'aekasha';
-import { requestAnimationAction, setAnimationFact } from 'aekasha/animation';
+import { requestAnimationAction, setAnimationFact, setAnimationTarget } from 'aekasha/animation';
 import { SPIKE_FACT } from './animationBenchSpikeLayout';
 
 // The TOOLKIT path's script (p388 Phase 1): what each character does, by its index (a group of
@@ -17,7 +17,10 @@ import { SPIKE_FACT } from './animationBenchSpikeLayout';
 // move by `animationBenchBodiesScript.ts`' intents: this writes only the app's Facts (the stance,
 // the exertion, the aim and the hits), the groups the same. The WORKER_SPIKE path (p388 Phase 6)
 // writes the same frame as values into shared memory (`writeToolkitFactValues`), which its worker
-// sets: keep the two alike.
+// sets: keep the two alike. With `ik` (`?animBenchIk=true`, TOOLKIT only; p403 Phase 3) the graph's
+// `AIM_IK` and `LOOK_AT` run too: the aimers' `aim` target follows their Facts' sweep 5 m out
+// (their pistol's muzzle the `barrel`, set once by the toolkit path), and everyone's `lookAt` is
+// a point ahead that wanders, so each character turns its head every frame.
 
 /** The six groups, `index % 6` */
 export const TOOLKIT_GROUPS = ['IDLE', 'WALK', 'JOG', 'AIM', 'AIM_WALK', 'JOG_TIRED'] as const;
@@ -33,6 +36,13 @@ const AIM_YAW = 0.8;
 const AIM_PITCH = 0.4;
 const AIM_RATE = 0.7;
 const HIT_PERIOD = 3;
+/** The IK targets (`ik`): the aim's distance and height over the root, and the look's point
+ * ahead, its sweep and height (m) */
+const AIM_DISTANCE = 5;
+const AIM_HEIGHT = 1.35;
+const LOOK_AHEAD = 3;
+const LOOK_SWEEP = 2;
+const LOOK_HEIGHT = 1.6;
 /** The hits' areas, in turn */
 export const TOOLKIT_HIT_AREAS = [
   'CHEST',
@@ -86,6 +96,15 @@ export const writeToolkitStartFacts = (
   );
 };
 
+/** The IK targets' point: a class of its own, since an `{ x, y, z }` literal shares its hidden
+ * class with every other in the program, whose fields some code widens, and a double stored in a
+ * widened field is boxed (an allocation a store; the engine's `FootPoint` is the same fix) */
+class TargetPoint {
+  x = 0;
+  y = 0;
+  z = 0;
+}
+
 /** The script's state: the clock (s, set by the driver), each character's last hit cycle, and
  * whether bodies move them (their fact source writes the locomotion Facts) */
 export type ToolkitScript = {
@@ -94,23 +113,69 @@ export type ToolkitScript = {
   hitCycles: Int32Array;
   world: ECSWorld;
   hitOptions: { world: ECSWorld };
+  /** Whether the IK targets are written (`ik`) */
+  isIk: boolean;
+  /** The world target the IK writes reuse */
+  target: { position: TargetPoint };
 };
 
-/** A script for `count` characters */
+/** A script for `count` characters, writing the IK targets with `isIk` */
 export const createToolkitScript = (
   count: number,
   world: ECSWorld,
-  hasBodies: boolean
+  hasBodies: boolean,
+  isIk = false
 ): ToolkitScript => ({
   time: new Float64Array(1),
   hasBodies,
   hitCycles: new Int32Array(count).fill(-1),
   world,
   hitOptions: { world },
+  isIk,
+  target: { position: new TargetPoint() },
 });
 
-/** A character's frame: its velocity and intent, its aim, and its hit when one is due */
-export const writeToolkitFacts = (script: ToolkitScript, entityId: number, index: number) => {
+/**
+ * A character's IK targets (`ik`): an aimer's `aim` along its Facts' sweep, `AIM_DISTANCE` out
+ * from `AIM_HEIGHT` over its root (facing +z, the yaw positive left), and everyone's `lookAt`
+ * `LOOK_AHEAD` in front, wandering `LOOK_SWEEP` either side. No allocation: `script.target` is
+ * written in place and copied by the call.
+ */
+const writeToolkitIkTargets = (
+  script: ToolkitScript,
+  entityId: number,
+  index: number,
+  root: { x: number; y: number; z: number }
+) => {
+  const { world, target } = script;
+  const time = script.time[0];
+  const at = target.position;
+  const group = groupOf(index);
+  if (group === 'AIM' || group === 'AIM_WALK') {
+    const phase = AIM_RATE * time + index;
+    const yaw = AIM_YAW * Math.sin(phase);
+    const pitch = AIM_PITCH * Math.sin(phase * 0.6);
+    at.x = root.x + AIM_DISTANCE * Math.sin(yaw) * Math.cos(pitch);
+    at.y = root.y + AIM_HEIGHT + AIM_DISTANCE * Math.sin(pitch);
+    at.z = root.z + AIM_DISTANCE * Math.cos(yaw) * Math.cos(pitch);
+    setAnimationTarget(entityId, 'aim', target, world);
+  }
+  at.x = root.x + LOOK_SWEEP * Math.sin(0.5 * time + index);
+  at.y = root.y + LOOK_HEIGHT;
+  at.z = root.z + LOOK_AHEAD;
+  setAnimationTarget(entityId, 'lookAt', target, world);
+};
+
+/**
+ * A character's frame: its velocity and intent, its aim (and with `isIk` its IK targets, from
+ * `root`, its place), and its hit when one is due
+ */
+export const writeToolkitFacts = (
+  script: ToolkitScript,
+  entityId: number,
+  index: number,
+  root?: { x: number; y: number; z: number }
+) => {
   const { world } = script;
   const time = script.time[0];
   const group = groupOf(index);
@@ -129,6 +194,7 @@ export const writeToolkitFacts = (script: ToolkitScript, entityId: number, index
     setAnimationFact(entityId, 'aimYaw', AIM_YAW * Math.sin(phase), world);
     setAnimationFact(entityId, 'aimPitch', AIM_PITCH * Math.sin(phase * 0.6), world);
   }
+  if (script.isIk && root) writeToolkitIkTargets(script, entityId, index, root);
   const cycle = Math.floor((time + ((index * 0.37) % HIT_PERIOD)) / HIT_PERIOD);
   if (cycle !== script.hitCycles[index]) {
     const isFirst = script.hitCycles[index] < 0;

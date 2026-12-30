@@ -4,6 +4,82 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-30 — p403_look-at-and-aim-ik (p403 Phases 1-5)
+
+The procedural animation epic's third plan (p400's child p403): a character that looks at things, and a gun that hits what it aims at. `LOOK_AT` turns the spine, the neck, the head and (on a rig with eyes) the eyes toward a target, each by its share and within its joint limit, eased in and out. `AIM_IK` takes the last degrees the aim's poses and `AIM_YAW` leave, turning the spine until a held item's barrel points exactly at the aim point. Every pose modifier can now ease its weight. The toolkit's locomotion graph has both, off until an app sets their targets. The Armed character example shows them with a laser from the muzzle and an orb its head follows.
+
+### Engine 6.55.0 (Sunset)
+
+**Added**
+
+- **`LOOK_AT`** (`AnimLookAtDef`, on `aekasha/animation`): the spine, the neck, the head and the eyes turned toward a `POINT` target.
+  - The shares: each spine bone 0.1, the neck 0.25, the head the rest (`shares: { spine, neck }`). A bone its limit holds (the rig's `limits` over `HUMANOID_JOINT_LIMITS`) passes what's left on to the bones after it. Each turns about the visual's up, then up or down, so the head stays upright.
+  - The eyes (`eyes`, default true) each turn the rest of the way onto the point, within their own limits. A rig without them looks with its head.
+  - `maxAngle` (100°) off the visual's forward, past which `behind: 'RELEASE'` (the default) lets go and `'HOLD'` holds at the edge.
+  - `blendTime` (0.3 s) eases it in while its target is set and in front, and out while it's unset or let go, holding its last look. `turnRate` (360°/s) is the fastest the look's direction turns.
+  - `keepChest` names a layer (an aim's) whose weight keeps the chest where it is, so a gun stays on its aim while the neck and the head look.
+  - Unset, it returns before it builds a bone. Tested on MPFB's GLB in Node: the head and the eyes on a point within 0.05°.
+- **`AIM_IK`** (`AnimAimIkDef`): a held item's barrel put exactly on an aim point after `AIM_YAW` and the additive aim.
+  - Its `target` is the point, and its `barrel` is a `TRANSFORM` target the app sets once to the item (`{ entity, offset }`: the offset is the muzzle, its +z the barrel), or to a rig socket with an offset.
+  - The barrel follows the item between sockets. One on a bone the spine doesn't carry (a holster on the hips), a world place or a free entity gives no correction.
+  - The spine turns by the shortest arc from the barrel's direction to the line from the muzzle to the point, shared evenly like `AIM_YAW`, the barrel read again and the turn repeated up to four times. `maxCorrection` (10°) caps the turn.
+  - Measured on the toolkit's three humanoids with the pistol: the coarse aim misses by 0.7-0.9° level and 6.3-6.9° at ±80° of pitch, and with `AIM_IK` by 0.007° at most.
+- **`weightBlendTime` on every pose modifier:** its applied weight follows its value linearly over that many seconds, as a layer's (default 0: at once). A modifier is skipped only once the eased weight is 0, so a `BOOL` gate fades it instead of popping.
+- **The roles `LEFT_EYE`, `RIGHT_EYE` and `JAW`** in `BONE_ROLES`, after `HEAD`. An eye's length axis is the rig's forward in its rest pose, and `HUMANOID_JOINT_LIMITS` gives the eyes 30° up or down, 35° aside and no roll. The animation editor's role guess finds them.
+- The debugger:
+  - The Animation section's rows for both: `AIM_IK`'s error before its turn (its yaw and pitch), the turn and the miss; `LOOK_AT`'s ease, the target's angle and the head's and the eyes' misses. At weight 0 each row says why.
+  - Their Draw (and `setPoseModifierDebugDraw`): the barrel before and after the turn, the point and the miss; the look's chain, its `maxAngle` cone, the head's look and the eyes', and the direction it eases toward.
+  - The Graph data tab edits both types and every modifier's `weightBlendTime`. A target's rename renames a barrel, and a layer's rename a `keepChest`.
+  - The animation editor's sandbox puts an IK target on a rig socket with an offset, to preview an `AIM_IK` without an item in the hand.
+- The docs:
+  - the Hub's Animation page: `LOOK_AT` and `weightBlendTime` in Pose modifiers, The barrel on the point (with the figures and the shot's kick), the eyes in the roles and Joint limits, the toolkit graph's aim and look, Debugging, the animation editor, the look's and the aim's cost, Key APIs;
+  - the Armed character example's page, and the upper body, locomotion graph and debugging guides;
+  - the nested `CLAUDE.md` files for animation and the animation editor.
+
+**Changed**
+
+- An IK target's read records the bone it came from, for `AIM_IK`'s check of the barrel.
+- The modifiers' debug draw is split: the shapes every draw shares are their own module, and each new type's draw is one too.
+- The animation graph's runtime chunk, `AnimGraphRuntime.js`, grew from 53.2 to 57.7 kB gzip. `setAnimationTarget` and `getAnimationTarget` are a chunk of their own, `AnimTargetApi.js` (2.5 kB), now that more scenes call them. The first download is unchanged.
+
+### Toolkit 3.16.0 (Gibbous)
+
+**Changed**
+
+- **`humanoidLocomotion.animGraph.json`:**
+  - its `targets`: `lookAt` and `aim` (`POINT`) and `barrel` (`TRANSFORM`);
+  - the Var `aimHold`, true in the guns' idles and false in every other `upper` AnimState;
+  - after the `FOOT_IK`, an `AIM_IK` on the aim layer (weight `aimHold && !hitOn`, eased 0.1 s, so a shot's kick and a reload's tip stay the clips'), then a `LOOK_AT` (weight `!fullBody && !gestureOn && !hitOn`, eased 0.2 s, `keepChest` the aim layer).
+
+  Both are at weight 0 until an app sets their targets, so no scene's pose changes without them. The description says so. Measured through a shot, the barrel peaks 16.3° from its aim with the graph's `AIM_IK`, 15.7° without one.
+- **`mpfbHuman.rig.json`:** the MPFB human's `eye.L`, `eye.R` and `jaw` mapped to the new roles.
+
+### App 1.58.0 (Preschooler)
+
+**Changed**
+
+- **The Armed character example:**
+  - the graph's `barrel` set once to the pistol with its muzzle (`MUZZLE`, which the flash uses too), and `aim` to the target each frame, so the barrel lands on it;
+  - a laser from the muzzle (a line parented to the pistol), which ends on the target when the barrel points at it;
+  - an orb circling the floor on the physics' step clock, which the head follows through `lookAt`. The key L clears or sets it again.
+  - Its Hub page walks through the laser and the look.
+- **The animation showcase:** the locomotion row's pistols are the copies' `barrel`, and their red sphere their `aim`. In the upper body block, the pistol copies aim through `AIM_IK`, and every copy's head follows an orb sweeping across the block. Every per-frame target is one object written in place. Setting a `barrel` before a copy's first evaluation moves the crowd's animation LOD phases, so the crowd's events and snapshot at the probe shift, as deterministically as before.
+- The animation bench scene: `?animBenchIk=true` sets the aimers' `barrel` at `weaponR` and their `aim` along the sweep, and everyone's `lookAt` a point wandering ahead. Its point is a class of its own, since an `{ x, y, z }` literal's stores were boxed.
+
+### Project
+
+**Added**
+
+- The animation bench's `--ik off,on` on its `toolkit` path. Over 100 characters (desktop, minified build), a UAL mannequin's animation is 24.0 µs with the look and the aim against 20.2 without, an MPFB human's 35.8 against 29.0. The CPU frame goes from 3.59 to 3.91 ms and from 9.68 to 10.44 ms.
+- `AimIk.test.ts`' opt-in sweep (`AEK_AIM_IK_RIGS=1`): the barrel's error before and after over the pistol's pitch range on the three rigs, and the shot's kick frame by frame.
+
+**Changed**
+
+- `devTools/animation/humanoidLocomotionGraph.test.ts`: the targets, `aimHold` per `upper` AnimState, the two modifiers' order, weights, eases and `keepChest`. `devTools/gather/animation.test.ts`: the roles counted.
+- The readme: the look and the aim in Animation and its cost in the performance table, the armed character example, the animation showcase.
+- The root `CLAUDE.md`: the bench's `--ik`, the look and the aim in the animation feature's lines and the toolkit graph's.
+- `devTools/verify/baselines/`: `api.json` (the two definitions on `aekasha/animation`), `bundle.json` (`AnimGraphRuntime.js` +4.4 kB gzip, `AnimTargetApi.js` new) and `docs.json` (100 % throughout).
+
 ## 2026-12-30 — p402_foot-placement-and-limb-clamp (p402 Phases 0-6)
 
 The procedural animation epic's second plan (p400's child p402): feet on the ground they stand on. Until now `FOOT_IK` put both feet on the plane through the character's single floor ray. With `floor: 'CASTS'` each foot casts its own three rays (heel, ball and toe tip), so on stairs, a kerb or a rock each foot stands on its own step, turned to its ground, with the pelvis lowered for the lower foot. A foot in the air comes down onto the step its next contact lands on. `LIMB_CLAMP` keeps the head, the hands and the feet over the floor in the tumbles, landings and get-ups that showed them through it. Under them, physics gets a ray batch (many rays as one worker request) and three interaction groups of the engine's own. Those let stairs have a smooth ramp the body walks and steps under it that only the feet see. The toolkit's locomotion graph uses both modifiers. The gym's stairs, the terrain showcase's rocks (its player is now the Ækasha mannequin) and the animation showcase's hill show them.

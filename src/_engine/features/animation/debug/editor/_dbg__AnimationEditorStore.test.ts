@@ -126,6 +126,16 @@ test('what is written is read back', () => {
             isOn: true,
             position: { x: 0.4, y: 1.2, z: 0.6 },
             rotation: { x: 0, y: 90, z: 0 },
+            socket: null,
+            offset: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } },
+          },
+          // p403 Phase 2: on a socket, with an offset in its frame
+          barrel: {
+            isOn: true,
+            position: { x: 0, y: 1, z: 0.4 },
+            rotation: { x: 0, y: 0, z: 0 },
+            socket: 'weaponR',
+            offset: { position: { x: 0, y: 0.06, z: 0.2 }, rotation: { x: 0, y: 3, z: 0 } },
           },
         },
       },
@@ -165,7 +175,10 @@ test('values of another type are left out, the others kept', () => {
     },
     sandbox: {
       targets: {
-        arm: { reach: { position: 'here' }, grip: { isOn: 1, position: { x: 1, y: 2, z: 3 } } },
+        arm: {
+          reach: { position: 'here' },
+          grip: { isOn: 1, position: { x: 1, y: 2, z: 3 }, socket: '', offset: { position: 2 } },
+        },
         empty: { reach: 3 },
       },
     },
@@ -193,7 +206,13 @@ test('values of another type are left out, the others kept', () => {
       ...DEFAULTS.sandbox,
       targets: {
         arm: {
-          grip: { isOn: false, position: { x: 1, y: 2, z: 3 }, rotation: { x: 0, y: 0, z: 0 } },
+          grip: {
+            isOn: false,
+            position: { x: 1, y: 2, z: 3 },
+            rotation: { x: 0, y: 0, z: 0 },
+            socket: null,
+            offset: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 } },
+          },
         },
       },
     },

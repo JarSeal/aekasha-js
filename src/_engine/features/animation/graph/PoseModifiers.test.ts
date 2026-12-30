@@ -2,16 +2,21 @@ import * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
-import type { AnimationData } from '../AnimationTypes';
+import type { AnimationData, AnimationRig } from '../AnimationTypes';
 import { defineAnimGraph, setAnimationFact, setAnimationGraphAsync } from './AnimGraphApi';
+import { compileAnimGraph } from './AnimGraphCompile';
 import { DRIFT, MODIFIER_VALUE } from './AnimGraphSeam';
 import type { AnimModifierDef } from './AnimGraphTypes';
 import {
   createGraphTestInstance,
+  GRAPH_TEST_HUMANOID_FULL,
   graphTestRuntime,
   HUMANOID,
+  HUMANOID_FULL,
+  HUMANOID_FULL_ROLES,
   HUMANOID_ROLES,
 } from './AnimGraphTestRig';
+import { createPoseModifiers } from './PoseModifiers';
 
 // p385 L12: the pose modifiers on the test humanoid (its `walk` a held stride, 1 m/s forward),
 // through the animation system as a game runs them.
@@ -327,6 +332,50 @@ describe('AIM_YAW', () => {
     expect(yawOf(HUMANOID.chest)).toBeCloseTo(0, 4);
   });
 
+  // p403 Phase 3
+  test('weightBlendTime eases its applied weight toward its value; a settle takes it at once', async () => {
+    expect(await attachAim([{ ...AIM, weightBlendTime: 1 }])).toBe(true);
+    pose({ aim: Math.PI / 6 });
+    // The settle: at its value (1) at once
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBe(1);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(30, 4);
+
+    // Off over a second: 0.25 s a frame
+    setAnimationFact(entityId, 'warp', 0);
+    animationSystem(world, 0.25);
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBeCloseTo(0.75);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(22.5, 4);
+    animationSystem(world, 0.25);
+    animationSystem(world, 0.25);
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBeCloseTo(0.25);
+    animationSystem(world, 0.25);
+    // At an applied 0 it's skipped
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBe(0);
+    expect(values(0)[MODIFIER_VALUE.AIM_TURN]).toBe(0);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(0, 4);
+
+    // Back toward a half weight, and no further
+    setAnimationFact(entityId, 'warp', 0.5);
+    animationSystem(world, 0.25);
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBeCloseTo(0.25);
+    animationSystem(world, 0.25);
+    animationSystem(world, 0.25);
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBeCloseTo(0.5);
+    expect(yawOf(HUMANOID.chest)).toBeCloseTo(15, 4);
+
+    // A settle with the value changed: at the new value at once
+    pose({ warp: 1 });
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBe(1);
+  });
+
+  test('without weightBlendTime its weight applies at once', async () => {
+    expect(await attachAim([AIM])).toBe(true);
+    pose({ aim: Math.PI / 6 });
+    setAnimationFact(entityId, 'warp', 0.5);
+    animationSystem(world, 0.25);
+    expect(values(0)[MODIFIER_VALUE.WEIGHT]).toBe(0.5);
+  });
+
   test("takes the aim against the visual: the drift out of the body's", async () => {
     expect(await attachAim([AIM], 'HOLD')).toBe(true);
     pose({ aim: 0 });
@@ -381,6 +430,76 @@ describe('the attach', () => {
     expect(yawOf(HUMANOID.spine1)).toBeCloseTo(0, 4);
     expect(data.graph!.modifiers[0].bones).toEqual(
       Int16Array.of(HUMANOID.hips, HUMANOID.spine1, -1, -1)
+    );
+  });
+});
+
+// p403 Phase 2
+describe("an AIM_IK's attach", () => {
+  const rig = GRAPH_TEST_HUMANOID_FULL.rig as AnimationRig;
+  const aiming = compileAnimGraph({
+    facts: {},
+    layers: [{ name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'walk' } }] }],
+    targets: { aim: { type: 'POINT' }, barrel: { type: 'TRANSFORM' } },
+    modifiers: [{ type: 'AIM_IK', target: 'aim', barrel: 'barrel' }],
+  });
+
+  test('takes the spine as AIM_YAW does, SPINE_1 alone enough', () => {
+    const made = createPoseModifiers(aiming, rig, HUMANOID_FULL_ROLES);
+    expect(typeof made).not.toBe('string');
+    const { bones, state } = (made as Exclude<typeof made, string>).modifiers[0];
+    const { spine1, spine2, chest } = HUMANOID_FULL;
+    expect(bones).toEqual(Int16Array.of(spine1, spine2, chest));
+    // The barrel as the last frame left it, for the draw
+    expect(state).toHaveLength(10);
+    const { SPINE_1 } = HUMANOID_FULL_ROLES;
+    expect(typeof createPoseModifiers(aiming, rig, { SPINE_1 })).not.toBe('string');
+  });
+
+  test('refuses a rig without SPINE_1, and a spine out of order', () => {
+    const { SPINE_1, ...spineless } = HUMANOID_FULL_ROLES;
+    expect(SPINE_1).toBeDefined();
+    expect(createPoseModifiers(aiming, rig, spineless)).toBe(
+      'modifiers[0] (AIM_IK) needs the bone role(s) SPINE_1'
+    );
+    expect(createPoseModifiers(aiming, rig, { ...HUMANOID_FULL_ROLES, SPINE_2: 'handL' })).toBe(
+      "modifiers[0] (AIM_IK): the spine's bones aren't each below the one before"
+    );
+  });
+});
+
+// p403 Phase 1
+describe("a LOOK_AT's attach", () => {
+  const rig = GRAPH_TEST_HUMANOID_FULL.rig as AnimationRig;
+  const looking = compileAnimGraph({
+    facts: {},
+    layers: [{ name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'walk' } }] }],
+    targets: { look: { type: 'POINT' } },
+    modifiers: [{ type: 'LOOK_AT', target: 'look' }],
+  });
+
+  test('takes the head, then the spine, the neck and the eyes when mapped', () => {
+    const made = createPoseModifiers(looking, rig, HUMANOID_FULL_ROLES);
+    expect(typeof made).not.toBe('string');
+    const { bones } = (made as Exclude<typeof made, string>).modifiers[0];
+    const { head, spine1, spine2, chest, neck } = HUMANOID_FULL;
+    expect(bones).toEqual(Int16Array.of(head, spine1, spine2, chest, neck, -1, -1));
+    // The head alone is enough
+    const { HEAD } = HUMANOID_FULL_ROLES;
+    expect(typeof createPoseModifiers(looking, rig, { HEAD })).not.toBe('string');
+  });
+
+  test('refuses a rig without a head, a head not under the neck, an eye not under the head', () => {
+    const { HEAD, ...headless } = HUMANOID_FULL_ROLES;
+    expect(HEAD).toBe('head');
+    expect(createPoseModifiers(looking, rig, headless)).toBe(
+      'modifiers[0] (LOOK_AT) needs the bone role(s) HEAD'
+    );
+    expect(createPoseModifiers(looking, rig, { ...HUMANOID_FULL_ROLES, NECK: 'handL' })).toBe(
+      "modifiers[0] (LOOK_AT): the head isn't below the spine and the neck"
+    );
+    expect(createPoseModifiers(looking, rig, { ...HUMANOID_FULL_ROLES, LEFT_EYE: 'chest' })).toBe(
+      "modifiers[0] (LOOK_AT): an eye isn't below the head"
     );
   });
 });

@@ -345,6 +345,10 @@ const DRAW_HINTS: Record<string, string> = {
     'The path and its tip, the target (magenta), the miss (red) and each joint’s limit (cyan)',
   LIMB_CLAMP:
     'Each clamped limb, the floor under its end (grey) and the gap to it (green), the lift (orange, down to where the pose had it)',
+  LOOK_AT:
+    "The spine, neck and head; the maxAngle cone (cyan), the head's and eyes' looks (orange), the direction it eases toward (violet), the target (magenta) and the miss (red)",
+  AIM_IK:
+    'The spine; from the muzzle the barrel (orange) and where it pointed before the turn (violet), the aim point (magenta) and the miss (red)',
 };
 
 /**

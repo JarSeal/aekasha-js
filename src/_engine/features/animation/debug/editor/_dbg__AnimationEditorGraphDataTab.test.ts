@@ -46,7 +46,12 @@ import type { GraphDataTabState } from './_dbg__AnimationEditorStore';
 import { type AssetDrafts, createAssetDrafts } from './_dbg__AssetDraft';
 import { GRAPH_PATH_ATTR } from './_dbg__GraphDataFields';
 import { LAYER_LABELS } from './_dbg__GraphDataLayerItems';
-import { DIRECTION_LABELS, MARGIN_LABELS, MODIFIER_LABELS } from './_dbg__GraphDataModifierItems';
+import {
+  DIRECTION_LABELS,
+  MARGIN_LABELS,
+  MODIFIER_LABELS,
+  SHARE_LABELS,
+} from './_dbg__GraphDataModifierItems';
 import {
   BLEND_LABELS,
   CLIP_MOTION_LABELS,
@@ -102,6 +107,8 @@ const GRAPH = {
     },
     { type: 'CHAIN_IK', from: 'arm1', to: 'wrist', solver: 'CCD', target: 'reach', tip: 'grip' },
     { type: 'LIMB_CLAMP', states: ['walk'], bones: ['HEAD'], margin: 0.05 },
+    { type: 'LOOK_AT', target: 'reach', shares: { spine: 0.05 } },
+    { type: 'AIM_IK', target: 'reach', barrel: 'grip', maxCorrection: 5 },
   ],
   targets: { grip: { type: 'TRANSFORM' }, reach: { type: 'POINT' } },
   layers: [
@@ -290,6 +297,8 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     { states: 'crouch', modifiers: '5', targets: 'grip' },
     { layers: 'hit', states: 'none', modifiers: '6' },
     { modifiers: '7' },
+    { modifiers: '8' },
+    { modifiers: '9' },
   ];
   for (const selected of selections) {
     tab.selected = { ...selected };
@@ -311,6 +320,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     MATCH_LABELS,
     MODIFIER_LABELS,
     MARGIN_LABELS,
+    SHARE_LABELS,
     DIRECTION_LABELS,
     TARGET_LABELS,
   ].flatMap((labelsOf) => Object.values(labelsOf));
@@ -444,6 +454,22 @@ test("a LIMB_CLAMP's margin: one number spread over the ends at an end's edit, a
   // The lists by commas
   change(find(find(build(), 'Selected modifier').content!, 'Bones'), 'HEAD, LEFT_HAND');
   expect(clamp()).toMatchObject({ bones: ['HEAD', 'LEFT_HAND'] });
+});
+
+// p403 Phase 1
+test("a LOOK_AT's shares: each written into the object, a default left out", () => {
+  tab.selected = { modifiers: '8' };
+  const shares = () => find(find(build(), 'Selected modifier').content!, 'Shares').content!;
+  const look = () => doc().modifiers?.[8];
+  expect((findShown(shares(), 'Each spine bone') as { get: () => unknown }).get()).toBe(0.05);
+  change(find(shares(), 'Neck'), 0.3);
+  expect(look()).toMatchObject({ shares: { spine: 0.05, neck: 0.3 } });
+  // The defaults (0.1, 0.25) leave their keys out, and none left the key
+  change(find(shares(), 'Neck'), 0.25);
+  change(find(shares(), 'Each spine bone'), 0.1);
+  expect(look()).not.toHaveProperty('shares');
+  change(find(find(build(), 'Selected modifier').content!, 'Behind'), 'HOLD');
+  expect(look()).toMatchObject({ behind: 'HOLD' });
 });
 
 test('problems by path, each a link to its field', () => {

@@ -21,11 +21,18 @@
 // - `TWO_BONE_IK` and `CHAIN_IK` (p401 D2): `IkModifiers.ts`, their bones by role or by name.
 // - `LIMB_CLAMP` (p402): `LimbClamp.ts`, its roles all optional (a limb the rig doesn't map whole
 //   isn't clamped).
+// - `LOOK_AT` (p403): `LookAt.ts`, the head required, the spine, the neck and the eyes optional; its
+//   limits and its look's axes made here at the attach.
+// - `AIM_IK` (p403): `AimIk.ts`, `AIM_YAW`'s spine, after it: a held item's barrel onto the aim.
+// - Each modifier's applied weight (p403 Phase 3, `applied`): its value eased linearly toward the
+//   weight's value at its `weightBlendTime`'s rate (at once without one, after a settle and the
+//   first time), so a gate on a Var or a Fact fades it in and out; skipped while it's 0.
 // The direction a `STRIDE_WARP` scales along is the clips' turned by the `ORIENTATION_WARP`s before
 // it, so the two go in either order. Nothing allocates, and no double crosses a call (each
 // modifier's weight and results go through its `values`).
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import type { AnimationData, AnimationRig } from '../AnimationTypes';
+import { AIM_STATE_FLOATS, applyAimIk } from './AimIk';
 import { ANIM_YAW } from './AnimGraphCompile';
 import {
   ANIM_MODIFIER,
@@ -42,6 +49,7 @@ import { createFootCast } from './FootCasts';
 import { applyFootIk, applyFootLock, createFootModifierState } from './FootModifiers';
 import { applyChainIk, applyTwoBoneIk, createIkModifierParts, type IkRigData } from './IkModifiers';
 import { applyLimbClamp, LIMB_FLOOR_FLOATS } from './LimbClamp';
+import { applyLookAt, createLookAtParts, LOOK_STATE_FLOATS } from './LookAt';
 import {
   LEG_DROP,
   legDrop,
@@ -57,8 +65,10 @@ import {
   FOOT_FLOOR,
   LIMB_BONE,
   LIMB_COUNT,
+  LOOK_BONE,
   type CompiledAnimModifier,
 } from './PoseModifierCompile';
+import { SYNC_NUMBER, syncNumbers } from './SyncGroups';
 
 /** Clips whose directions' weighted sum is shorter than this have no direction (an idle) */
 const MIN_SHARE = 1e-3;
@@ -132,11 +142,37 @@ const getLimbOrderProblem = (parents: Int16Array, bones: Int16Array) => {
   return null;
 };
 
+// p403 Phase 1
+/** What's wrong with a `LOOK_AT`'s bones' order: the spine, the neck and the head not each below
+ * the one before (those mapped), or an eye not below the head */
+const getLookOrderProblem = (parents: Int16Array, bones: Int16Array) => {
+  const head = bones[LOOK_BONE.HEAD];
+  let last = -1;
+  for (let i = LOOK_BONE.SPINE_1; i <= LOOK_BONE.NECK; i++) {
+    const bone = bones[i];
+    if (bone < 0) continue;
+    if (last >= 0 && (bone === last || !isBelow(parents, bone, last))) {
+      return "the spine's and neck's bones aren't each below the one before";
+    }
+    last = bone;
+  }
+  if (last >= 0 && (head === last || !isBelow(parents, head, last))) {
+    return "the head isn't below the spine and the neck";
+  }
+  for (const eye of [LOOK_BONE.LEFT_EYE, LOOK_BONE.RIGHT_EYE]) {
+    if (bones[eye] >= 0 && (bones[eye] === head || !isBelow(parents, bones[eye], head))) {
+      return "an eye isn't below the head";
+    }
+  }
+  return null;
+};
+
 /** What's wrong with a modifier's bones' order: a leg's or the spine's bones not each below the
  * one before */
 const getOrderProblem = (typeName: string, parents: Int16Array, bones: Int16Array) => {
   const below = (bone: number, ancestor: number) => bone < 0 || isBelow(parents, bone, ancestor);
   if (typeName === 'LIMB_CLAMP') return getLimbOrderProblem(parents, bones);
+  if (typeName === 'LOOK_AT') return getLookOrderProblem(parents, bones);
   if (typeName === 'STRIDE_WARP' || typeName === 'FOOT_LOCK' || typeName === 'FOOT_IK') {
     for (let side = 0; side < 2; side++) {
       const [upper, lower, foot] = bones.subarray(1 + side * 3, 4 + side * 3);
@@ -194,6 +230,7 @@ const createIkModifier = (
     bones,
     chain: listChain(rig.parents, bones),
     values: new Float64Array(MODIFIER_VALUE_COUNT),
+    applied: new Float64Array([NaN]),
     state: null,
     rest: null,
     solve: typeof parts === 'string' ? null : parts.solve,
@@ -249,14 +286,23 @@ export const createPoseModifiers = (
       bones,
       chain: listChain(parents, bones),
       values: new Float64Array(MODIFIER_VALUE_COUNT),
+      applied: new Float64Array([NaN]),
       state:
         modifier.type === ANIM_MODIFIER.LIMB_CLAMP
           ? new Float64Array(LIMB_COUNT * LIMB_FLOOR_FLOATS)
-          : createFootModifierState(modifier.type),
+          : modifier.type === ANIM_MODIFIER.LOOK_AT
+            ? new Float64Array(LOOK_STATE_FLOATS)
+            : modifier.type === ANIM_MODIFIER.AIM_IK
+              ? new Float64Array(AIM_STATE_FLOATS)
+              : createFootModifierState(modifier.type),
       rest: null,
       solve: null,
       limits: null,
       casts: createModifierCasts(modifier),
+      // p403: a `LOOK_AT`'s limits and look's axes, once its bones are known
+      ...(modifier.type === ANIM_MODIFIER.LOOK_AT && !lacking.length
+        ? createLookAtParts(rig, roles, bones, ikData)
+        : null),
     };
   });
   if (problems.length) return problems.join('; ');
@@ -520,13 +566,16 @@ const applyAimYaw = (
  * @internal
  */
 export const resetPoseModifiers = (instance: AnimGraphInstance) => {
-  for (const { state } of instance.modifiers) state?.fill(0);
+  for (const { state, applied } of instance.modifiers) {
+    state?.fill(0);
+    applied[0] = NaN;
+  }
 };
 
 /**
  * Runs an instance's pose modifiers on its pose (the layers' combined), in their order, each at its
- * weight (a number, or its Fact's or Var's value, 0-1; skipped at 0, a `FOOT_LOCK`'s locks
- * dropped), into `values` what each did.
+ * applied weight (a number, or its Fact's or Var's value, 0-1, eased by its `weightBlendTime`;
+ * skipped at 0, a `FOOT_LOCK`'s locks dropped), into `values` what each did.
  * @internal
  */
 export const applyPoseModifiers = (
@@ -542,10 +591,22 @@ export const applyPoseModifiers = (
   const { modifiers } = instance;
   for (let m = 0; m < modifiers.length; m++) {
     const modifier = modifiers[m];
-    const { weight, weightSlot, type } = modifier.modifier;
-    const { values } = modifier;
+    const { weight, weightSlot, weightRate, type } = modifier.modifier;
+    const { values, applied } = modifier;
     const value = weightSlot >= 0 ? instance.values[weightSlot] : weight;
     values[MODIFIER_VALUE.WEIGHT] = value > 1 ? 1 : value > 0 ? value : 0;
+    // The applied weight eased toward it (p403 Phase 3); each double stored, not merged in a local:
+    // V8's mid tier boxes a double assigned on two paths where they meet
+    if (weightRate === Infinity || !(applied[0] >= 0)) {
+      applied[0] = values[MODIFIER_VALUE.WEIGHT];
+    } else if (applied[0] < values[MODIFIER_VALUE.WEIGHT]) {
+      applied[0] += weightRate * syncNumbers[SYNC_NUMBER.DT];
+      if (applied[0] > values[MODIFIER_VALUE.WEIGHT]) applied[0] = values[MODIFIER_VALUE.WEIGHT];
+    } else if (applied[0] > values[MODIFIER_VALUE.WEIGHT]) {
+      applied[0] -= weightRate * syncNumbers[SYNC_NUMBER.DT];
+      if (applied[0] < values[MODIFIER_VALUE.WEIGHT]) applied[0] = values[MODIFIER_VALUE.WEIGHT];
+    }
+    values[MODIFIER_VALUE.WEIGHT] = applied[0];
     if (!(values[MODIFIER_VALUE.WEIGHT] > 0)) {
       for (let v = 1; v < MODIFIER_VALUE_COUNT; v++) values[v] = 0;
       modifier.state?.fill(0);
@@ -567,6 +628,10 @@ export const applyPoseModifiers = (
       applyChainIk(world, data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.LIMB_CLAMP) {
       applyLimbClamp(world, data, instance, modifier, mesh);
+    } else if (type === ANIM_MODIFIER.LOOK_AT) {
+      applyLookAt(world, data, instance, modifier, mesh);
+    } else if (type === ANIM_MODIFIER.AIM_IK) {
+      applyAimIk(world, data, instance, modifier, mesh);
     }
   }
 };

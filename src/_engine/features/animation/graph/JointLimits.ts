@@ -26,9 +26,10 @@ import { JOINT_LIMIT_FLOATS, writeJointLimit, type JointLimitInput } from './Pos
 /**
  * The engine's joint limits per humanoid role, in degrees against each bone's rest rotation: what a
  * rig with roles gets for each role its `*.rig.json`'s `limits` doesn't name. Hinges about +X for
- * the elbows and knees; swing-twist joints for the rest (the spine, neck, head, shoulders, upper
- * limbs, hands, fingers, feet and toes), the twist bones twisting only. The hips and the root are
- * free.
+ * the elbows and knees; swing-twist joints for the rest (the spine, neck, head, eyes, shoulders,
+ * upper limbs, hands, fingers, feet and toes), the twist bones twisting only. The hips, the root and
+ * the jaw are free. An eye's length is where it looks at rest, the rig's forward: its swing turns it
+ * 30° up or down and 35° aside.
  * @remarks Made for Blender-made rigs (each bone along its +y, a knee bending about +X, positive)
  * whose limbs are straight at rest; a rig whose rest bends a limb gives that joint's range itself.
  * The swings are symmetric about the rest: a finger may bend back as far as it curls. A hinge keeps
@@ -50,6 +51,10 @@ export const HUMANOID_JOINT_LIMITS: Readonly<
   SPINE_3: { swing: [60, 35], twist: [-40, 40] },
   NECK: { swing: [60, 35], twist: [-50, 50] },
   HEAD: { swing: [65, 35], twist: [-65, 65] },
+  // p403: an eye looks along the rig's forward at rest (its length, `writeBoneLengthAxis`), up and
+  // down about its x, aside about its z, and doesn't roll
+  LEFT_EYE: { swing: [30, 35], twist: [-5, 5] },
+  RIGHT_EYE: { swing: [30, 35], twist: [-5, 5] },
   LEFT_SHOULDER: { swing: 35, twist: [-20, 20] },
   LEFT_UPPER_ARM: { swing: 120, twist: [-90, 90] },
   LEFT_UPPER_ARM_TWIST: { swing: 0, twist: [-90, 90] },
@@ -260,6 +265,41 @@ const writeParentLine = (rig: JointLimitRig, bone: number, out: [number, number,
   out[2] = z + 2 * (qx * cy - qy * cx);
 };
 
+// p403
+/**
+ * Writes the rig's forward (+z in the root's space, where a rig faces) in a bone's own frame at the
+ * rest pose into `out` (its rest rotations composed up to the top, inverted; scales left out): where
+ * an eye looks at rest, the look's axis of a `LOOK_AT`'s head and eyes.
+ * @internal
+ */
+export const writeRigForwardIn = (
+  rig: JointLimitRig,
+  bone: number,
+  out: [number, number, number]
+) => {
+  out[0] = 0;
+  out[1] = 0;
+  out[2] = 1;
+  // Down the chain from the top: each rotation's inverse in turn, the top's first
+  const path: number[] = [];
+  for (let n = bone; n >= 0; n = rig.parents[n]) path.push(n);
+  for (let i = path.length - 1; i >= 0; i--) {
+    const o = path[i] * TRS_FLOATS;
+    const qx = -rig.restTRS[o + 3];
+    const qy = -rig.restTRS[o + 4];
+    const qz = -rig.restTRS[o + 5];
+    const qw = rig.restTRS[o + 6];
+    const [x, y, z] = out;
+    const cx = qy * z - qz * y + qw * x;
+    const cy = qz * x - qx * z + qw * y;
+    const cz = qx * y - qy * x + qw * z;
+    out[0] = x + 2 * (qy * cz - qz * cy);
+    out[1] = y + 2 * (qz * cx - qx * cz);
+    out[2] = z + 2 * (qx * cy - qy * cx);
+  }
+  return out;
+};
+
 /** Normalizes `v` in place; false (left alone) when it has no length */
 const normalize = (v: [number, number, number]) => {
   const length = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
@@ -274,8 +314,9 @@ const normalize = (v: [number, number, number]) => {
  * Writes a bone's length into `out` (a unit vector in its own frame, its rest pose's): a role's,
  * the direction to the first of its next roles' bones the rig maps below it (the lower leg's to the
  * foot); a role ending a chain (the head, the toes, a finger's tip), the line from its parent
- * continued; else the direction to its child, to the mean of its children, the line from its parent
- * continued, else +y. A swing-twist limit's twist axis.
+ * continued; an eye, the rig's forward (where it looks at rest); else the direction to its child,
+ * to the mean of its children, the line from its parent continued, else +y. A swing-twist limit's
+ * twist axis.
  * @internal
  */
 export const writeBoneLengthAxis = (
@@ -285,6 +326,9 @@ export const writeBoneLengthAxis = (
   out: [number, number, number]
 ) => {
   const name = rig.names[bone];
+  if (roles && (roles.LEFT_EYE === name || roles.RIGHT_EYE === name)) {
+    if (normalize(writeRigForwardIn(rig, bone, out))) return out;
+  }
   const role = roles && BONE_ROLES.find((r) => roles[r] === name && getNextRoles(r) !== undefined);
   const next = role ? getNextRoles(role) : undefined;
   if (next) {

@@ -2,8 +2,8 @@
 // `ClipSets.test.ts`; p384 Phases 2-3): its rig and clips, an instance of it in a world, and the
 // clip lookup the tests set as the animation runtime's; and a small humanoid with legs and a spine
 // for the pose modifiers' (`PoseModifiers.test.ts`, p385 L12; with toes for a `FOOT_IK`'s casts,
-// p402; with a head and arms for a `LIMB_CLAMP`, p402 Phase 3), and a chain of five bones for the IK
-// modifiers' (p401). Imported by tests only.
+// p402; with a head and arms for a `LIMB_CLAMP`, p402 Phase 3; with eyes for a `LOOK_AT`, p403), and
+// a chain of five bones for the IK modifiers' (p401). Imported by tests only.
 import * as THREE from 'three/webgpu';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
@@ -428,6 +428,48 @@ export const GRAPH_TEST_HUMANOID_FULL: TransferableAnimation = {
   ],
 };
 
+// p403 Phase 1
+/**
+ * The eyed test humanoid's bones' indices, by name: the full humanoid's, then each eye.
+ * @internal
+ */
+export const HUMANOID_EYES = { ...HUMANOID_FULL, eyeL: 21, eyeR: 22 } as const;
+
+/**
+ * The eyed test humanoid's bones by role: the full humanoid's and the eyes.
+ * @internal
+ */
+export const HUMANOID_EYES_ROLES: BoneRoleMap = {
+  ...HUMANOID_FULL_ROLES,
+  LEFT_EYE: 'eyeL',
+  RIGHT_EYE: 'eyeR',
+};
+
+/**
+ * The full test humanoid (import `humanoidEyes`) with eyes for a `LOOK_AT`: each 0.03 m to its side
+ * of the head (+x the left), 0.05 m up and 0.08 m forward, at rest looking along +z.
+ * @internal
+ */
+export const GRAPH_TEST_HUMANOID_EYES: TransferableAnimation = {
+  ...GRAPH_TEST_HUMANOID_FULL,
+  rig: {
+    ...GRAPH_TEST_HUMANOID_FULL.rig,
+    names: Object.keys(HUMANOID_EYES),
+    nodeIndices: Int32Array.from(Object.values(HUMANOID_EYES), (bone) => bone + 1),
+    parents: Int16Array.of(
+      ...GRAPH_TEST_HUMANOID_FULL.rig.parents,
+      HUMANOID_FULL.head,
+      HUMANOID_FULL.head
+    ),
+    restTRS: Float32Array.of(
+      ...GRAPH_TEST_HUMANOID_FULL.rig.restTRS,
+      ...[0.03, 0.05, 0.08, 0, 0, 0, 1, 1, 1, 1],
+      ...[-0.03, 0.05, 0.08, 0, 0, 0, 1, 1, 1, 1]
+    ),
+    morphOffsets: new Uint16Array(24),
+  },
+};
+
 // p401 Phase 3
 /**
  * The test chain's bones' indices, by name.
@@ -469,13 +511,24 @@ const TEST_IMPORTS: Record<string, TransferableAnimation> = {
   humanoid: GRAPH_TEST_HUMANOID,
   humanoidToes: GRAPH_TEST_HUMANOID_TOES,
   humanoidFull: GRAPH_TEST_HUMANOID_FULL,
+  humanoidEyes: GRAPH_TEST_HUMANOID_EYES,
   chain: GRAPH_TEST_CHAIN,
+};
+
+// p403 Phase 1
+/**
+ * Adds an import to the test runtime's (a rig a test read from a toolkit GLB), so
+ * `createGraphTestInstance` makes an instance of it.
+ * @internal
+ */
+export const registerGraphTestImport = (importId: string, animation: TransferableAnimation) => {
+  TEST_IMPORTS[importId] = animation;
 };
 
 /**
  * The animation runtime with the test character's clips as the import `character`'s, the test
  * humanoid's as `humanoid`'s (with toes as `humanoidToes`'s, with a head and arms too as
- * `humanoidFull`'s) and the test chain's as `chain`'s.
+ * `humanoidFull`'s, with eyes as `humanoidEyes`') and the test chain's as `chain`'s.
  * @internal
  */
 export const graphTestRuntime: AnimationRuntime = {
@@ -489,7 +542,7 @@ export const graphTestRuntime: AnimationRuntime = {
 
 /**
  * An instance of the test character (import `character`, or `importId`'s: `humanoid`,
- * `humanoidToes`, `humanoidFull`, `chain`) in
+ * `humanoidToes`, `humanoidFull`, `humanoidEyes`, `chain`, or one `registerGraphTestImport` added) in
  * `world`,
  * tracked by its animation system: on a new entity, or on `entityId`, its object the root (an
  * import's group).
@@ -498,7 +551,7 @@ export const graphTestRuntime: AnimationRuntime = {
 export const createGraphTestInstance = (
   world: ECSWorld,
   entityId?: number,
-  importId: 'character' | 'humanoid' | 'humanoidToes' | 'humanoidFull' | 'chain' = 'character'
+  importId: string = 'character'
 ) => {
   const id = entityId ?? world.createEntity();
   const existing =

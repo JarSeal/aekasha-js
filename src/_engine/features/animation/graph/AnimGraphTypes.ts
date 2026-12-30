@@ -8,7 +8,8 @@ import type { AnimationClipRef, AnimationLoop } from '../AnimationTypes';
 /**
  * Ækasha's humanoid bone roles: what a Bone mask names, so a graph's masks work on every rig
  * whose `*.rig.json` maps the roles to its bone names. The twist roles are optional (a rig with
- * twist bones, as MPFB's).
+ * twist bones, as MPFB's), and so are the eyes and the jaw (a rig with a face, as MPFB's: a
+ * `LOOK_AT` turns the eyes when the rig maps them).
  */
 export const BONE_ROLES = [
   'ROOT',
@@ -18,6 +19,9 @@ export const BONE_ROLES = [
   'SPINE_3',
   'NECK',
   'HEAD',
+  'LEFT_EYE',
+  'RIGHT_EYE',
+  'JAW',
   'LEFT_SHOULDER',
   'LEFT_UPPER_ARM',
   'LEFT_UPPER_ARM_TWIST',
@@ -577,6 +581,9 @@ export type AnimStrideWarpDef = {
   /** How much of the stride it takes, 0-1: a number, a numeric or boolean Fact's or Var's name,
    * or an expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose AnimStates' speed matches it reads (default the base). One a layer. */
   layer?: string;
   /** The stride ratio's range, `[min, max]`, 0 < min ≤ 1 ≤ max (default `[0.5, 1.5]`). */
@@ -596,6 +603,9 @@ export type AnimOrientationWarpDef = {
   /** How much of the angle it turns, 0-1: a number, a numeric or boolean Fact's or Var's name,
    * or an expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose clips' direction it turns from (default the base). */
   layer?: string;
   /** The move in the facing's frame: two numeric Facts' or Vars' names (the character's
@@ -623,6 +633,9 @@ export type AnimFootLockDef = {
   /** How much of the lock applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or
    * an expression over them (default 1; 0 skips it and drops the locks). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose clips' contacts it reads (default the base). */
   layer?: string;
   /** How far (metres, in the world) the pose's foot may get from its lock before it lets go
@@ -657,6 +670,9 @@ export type AnimFootIkDef = {
   /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
    * expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose clips' contacts tilt the feet (default the base). */
   layer?: string;
   /** The most the pelvis lowers, metres in the world (default 0.25). */
@@ -694,6 +710,9 @@ export type AnimAimYawDef = {
   /** How much of the angle it turns, 0-1: a number, a numeric or boolean Fact's or Var's name,
    * or an expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose applied weight it turns by (default the base, always 1): an aim layer's, so
    * the turn eases in and out with the layer. */
   layer?: string;
@@ -749,6 +768,9 @@ export type AnimTwoBoneIkDef = {
   /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
    * expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose applied weight it's scaled by (default the base, always 1): a hands layer's,
    * so it eases in and out with the layer. */
   layer?: string;
@@ -786,6 +808,9 @@ export type AnimChainIkDef = {
   /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
    * expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose applied weight it's scaled by (default the base, always 1). */
   layer?: string;
   /** The chain's top bone (it turns; its parent doesn't): a role or a bone name. */
@@ -838,6 +863,9 @@ export type AnimLimbClampDef = {
   /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
    * expression over them (default 1; 0 skips it). */
   weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
   /** The layer whose AnimStates `states` names and whose applied weight it's scaled by (default
    * the base, always 1). */
   layer?: string;
@@ -861,11 +889,94 @@ export type AnimLimbClampDef = {
   castDown?: number;
 };
 
+// p403 Phase 1
+/**
+ * A `LOOK_AT` pose modifier: the spine, the neck and the head turned toward a target, each by its
+ * share of the turn and within its joint limit (the rig's `*.rig.json`'s `limits` over the humanoid
+ * defaults), the eyes taking the rest up to their own limits. The head stays upright: each bone
+ * turns about the visual's up toward the target, then up or down. A target past `maxAngle` from the
+ * visual's forward is held at that edge (`behind: 'HOLD'`) or let go (`'RELEASE'`, the default).
+ * Its own weight eases in over `blendTime` while its target is set and in front, and out while it's
+ * unset or let go (the look held where it last was), and the look's direction turns toward the
+ * target at most `turnRate`, so a target set, moved or cleared doesn't pop. Its weight is the
+ * modifier's × its layer's applied weight × that eased weight. Run after an `AIM_YAW` with
+ * `keepChest` naming the aim's layer, a held gun's chest stays on its aim and the neck and head
+ * look. Bones by role: `HEAD`, and `SPINE_1`-`SPINE_3`, `NECK`, `LEFT_EYE` and `RIGHT_EYE` when the
+ * rig has them (a rig without eyes looks with its head).
+ */
+export type AnimLookAtDef = {
+  type: 'LOOK_AT';
+  /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
+   * expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
+  /** The layer whose applied weight it's scaled by (default the base, always 1). */
+  layer?: string;
+  /** The target it looks at: one of the graph's `targets` (its position). */
+  target: string;
+  /** Each bone's share of the turn, 0-1: each spine bone's and the neck's (default 0.1 and 0.25);
+   * the head takes the rest, so three spine bones and the neck together are at most 1. A bone held
+   * by its limit passes what it couldn't take on to the bones after it. */
+  shares?: { spine?: number; neck?: number };
+  /** A layer (an aim's) whose applied weight keeps the chest where it is: the spine's shares × (1 −
+   * its weight), the neck and the head taking the rest, so the look's chest eases with the layer
+   * (default none). */
+  keepChest?: string;
+  /** The widest the look turns from the visual's forward, degrees, 0-180 (default 100). */
+  maxAngle?: number;
+  /** A target past `maxAngle`: `'HOLD'` looks at the edge toward it, `'RELEASE'` eases the look out
+   * (the default). */
+  behind?: 'HOLD' | 'RELEASE';
+  /** The seconds its weight takes to ease from 0 to 1 or back (default 0.3). */
+  blendTime?: number;
+  /** The fastest the look's direction turns, degrees a second (default 360). */
+  turnRate?: number;
+  /** Whether the eyes take the rest of the turn when the rig maps them (default true). */
+  eyes?: boolean;
+};
+
+// p403 Phase 2
+/**
+ * An `AIM_IK` pose modifier: a held item's barrel put exactly on an aim point, after `AIM_YAW` and
+ * an additive aim layer have brought it close. The spine is turned by what's left between the
+ * barrel's direction and the direction from its muzzle to the point (a yaw about the visual's up
+ * and a pitch, in even shares like `AIM_YAW`'s, so the hips and legs stay), at most
+ * `maxCorrection`. The barrel is a `TRANSFORM` target the game sets once to the item (its position
+ * the muzzle, its +z the barrel): `setAnimationTarget(hero, 'barrel', { entity: pistol, offset })`,
+ * or a socket of the rig with an offset. It follows the item between sockets by itself; an item
+ * on a bone the spine doesn't move (a holster on the hips), an item not attached to a bone or a
+ * world place gives no correction. Its weight is the modifier's × its layer's applied weight, so
+ * it eases with an aim layer. Bones by role: `SPINE_1`, and `SPINE_2` and `SPINE_3` when the rig
+ * has them.
+ */
+export type AnimAimIkDef = {
+  type: 'AIM_IK';
+  /** How much of the correction applies, 0-1: a number, a numeric or boolean Fact's or Var's
+   * name, or an expression over them (default 1; 0 skips it). */
+  weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
+  /** The layer whose applied weight it's scaled by (default the base, always 1): the aim layer's,
+   * so it eases in and out with the aim. */
+  layer?: string;
+  /** The aim point: one of the graph's `targets` (its position). */
+  target: string;
+  /** The barrel: one of the graph's `TRANSFORM` targets, set to the held item (its position the
+   * muzzle, its +z the barrel's direction). */
+  barrel: string;
+  /** The largest correction, degrees, 0-180 (default 10): the coarse aim gets the barrel near,
+   * so a larger miss is the pose's, not this modifier's. */
+  maxCorrection?: number;
+};
+
 /**
  * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
- * bones are written. The first five and `LIMB_CLAMP` name their bones by role (the rig's
- * `*.rig.json`): a rig without one the modifier needs refuses the graph. The IK modifiers name
- * theirs by role or bone name.
+ * bones are written. The first five, `LIMB_CLAMP`, `LOOK_AT` and `AIM_IK` name their bones by role
+ * (the rig's `*.rig.json`): a rig without one the modifier needs refuses the graph. The IK
+ * modifiers name theirs by role or bone name.
  */
 export type AnimModifierDef =
   | AnimStrideWarpDef
@@ -875,7 +986,9 @@ export type AnimModifierDef =
   | AnimAimYawDef
   | AnimTwoBoneIkDef
   | AnimChainIkDef
-  | AnimLimbClampDef;
+  | AnimLimbClampDef
+  | AnimLookAtDef
+  | AnimAimIkDef;
 
 /** A pose modifier's type (see {@link AnimModifierDef}). */
 export type AnimModifierType = AnimModifierDef['type'];

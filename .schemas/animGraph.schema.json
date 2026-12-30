@@ -33,16 +33,16 @@
       "$ref": "#/definitions/__schema102"
     },
     "targets": {
-      "$ref": "#/definitions/__schema197"
+      "$ref": "#/definitions/__schema223"
     },
     "drift": {
-      "$ref": "#/definitions/__schema200"
+      "$ref": "#/definitions/__schema226"
     },
     "__layout": {
-      "$ref": "#/definitions/__schema207"
+      "$ref": "#/definitions/__schema233"
     },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema211"
+      "$ref": "#/definitions/__schema237"
     }
   },
   "required": [
@@ -364,6 +364,9 @@
         "SPINE_3",
         "NECK",
         "HEAD",
+        "LEFT_EYE",
+        "RIGHT_EYE",
+        "JAW",
         "LEFT_SHOULDER",
         "LEFT_UPPER_ARM",
         "LEFT_UPPER_ARM_TWIST",
@@ -1544,25 +1547,31 @@
             "$ref": "#/definitions/__schema104"
           },
           {
-            "$ref": "#/definitions/__schema111"
+            "$ref": "#/definitions/__schema112"
           },
           {
-            "$ref": "#/definitions/__schema119"
+            "$ref": "#/definitions/__schema120"
           },
           {
-            "$ref": "#/definitions/__schema126"
+            "$ref": "#/definitions/__schema127"
           },
           {
-            "$ref": "#/definitions/__schema141"
+            "$ref": "#/definitions/__schema142"
           },
           {
-            "$ref": "#/definitions/__schema147"
+            "$ref": "#/definitions/__schema148"
           },
           {
-            "$ref": "#/definitions/__schema163"
+            "$ref": "#/definitions/__schema164"
           },
           {
-            "$ref": "#/definitions/__schema179"
+            "$ref": "#/definitions/__schema180"
+          },
+          {
+            "$ref": "#/definitions/__schema198"
+          },
+          {
+            "$ref": "#/definitions/__schema216"
           }
         ],
         "description": "A pose modifier, run on the layers' pose before the bones are written."
@@ -1577,11 +1586,14 @@
         "weight": {
           "$ref": "#/definitions/__schema106"
         },
-        "layer": {
+        "weightBlendTime": {
           "$ref": "#/definitions/__schema108"
         },
-        "clamp": {
+        "layer": {
           "$ref": "#/definitions/__schema109"
+        },
+        "clamp": {
+          "$ref": "#/definitions/__schema110"
         }
       },
       "required": [
@@ -1616,19 +1628,24 @@
       ]
     },
     "__schema108": {
+      "type": "number",
+      "minimum": 0,
+      "description": "The seconds its applied weight takes to go from 0 to 1 or back when its value changes, eased linearly (default 0: at once); skipped while it's 0."
+    },
+    "__schema109": {
       "type": "string",
       "minLength": 1,
       "description": "The layer whose AnimStates' speed matches it reads (default the base). One a layer."
     },
-    "__schema109": {
+    "__schema110": {
       "description": "The stride ratio's range, [min, max], 0 < min ≤ 1 ≤ max (default [0.5, 1.5]); past it the rate leaves its match clamp.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema110"
+          "$ref": "#/definitions/__schema111"
         }
       ]
     },
-    "__schema110": {
+    "__schema111": {
       "type": "array",
       "items": [
         {
@@ -1644,23 +1661,26 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema111": {
+    "__schema112": {
       "type": "object",
       "properties": {
         "type": {
-          "$ref": "#/definitions/__schema112"
+          "$ref": "#/definitions/__schema113"
         },
         "weight": {
           "$ref": "#/definitions/__schema106"
         },
-        "layer": {
-          "$ref": "#/definitions/__schema113"
+        "weightBlendTime": {
+          "$ref": "#/definitions/__schema108"
         },
-        "direction": {
+        "layer": {
           "$ref": "#/definitions/__schema114"
         },
+        "direction": {
+          "$ref": "#/definitions/__schema115"
+        },
         "maxAngle": {
-          "$ref": "#/definitions/__schema117"
+          "$ref": "#/definitions/__schema118"
         }
       },
       "required": [
@@ -1670,23 +1690,23 @@
       "additionalProperties": false,
       "description": "ORIENTATION_WARP: the hips and legs turned toward the move from the direction the clips travel, the spine turned back so the chest keeps the facing (roles HIPS, SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
     },
-    "__schema112": {
+    "__schema113": {
       "type": "string",
       "const": "ORIENTATION_WARP"
     },
-    "__schema113": {
+    "__schema114": {
       "type": "string",
       "minLength": 1,
       "description": "The layer whose clips' direction it turns from (default the base)."
     },
-    "__schema114": {
+    "__schema115": {
       "type": "object",
       "properties": {
         "left": {
-          "$ref": "#/definitions/__schema115"
+          "$ref": "#/definitions/__schema116"
         },
         "forward": {
-          "$ref": "#/definitions/__schema116"
+          "$ref": "#/definitions/__schema117"
         }
       },
       "required": [
@@ -1696,46 +1716,49 @@
       "additionalProperties": false,
       "description": "The move in the facing's frame, from two numeric Facts or Vars."
     },
-    "__schema115": {
+    "__schema116": {
       "type": "string",
       "minLength": 1,
       "description": "The move's leftward part: a numeric Fact's or Var's name (velocityLeft)."
     },
-    "__schema116": {
+    "__schema117": {
       "type": "string",
       "minLength": 1,
       "description": "The move's forward part: a numeric Fact's or Var's name (velocityForward)."
     },
-    "__schema117": {
+    "__schema118": {
       "description": "The largest turn, degrees, 0-180 (default 45).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema118"
+          "$ref": "#/definitions/__schema119"
         }
       ]
     },
-    "__schema118": {
+    "__schema119": {
       "type": "number",
       "exclusiveMinimum": 0,
       "maximum": 180
     },
-    "__schema119": {
+    "__schema120": {
       "type": "object",
       "properties": {
         "type": {
-          "$ref": "#/definitions/__schema120"
+          "$ref": "#/definitions/__schema121"
         },
         "weight": {
           "$ref": "#/definitions/__schema106"
         },
-        "layer": {
-          "$ref": "#/definitions/__schema121"
+        "weightBlendTime": {
+          "$ref": "#/definitions/__schema108"
         },
-        "maxDistance": {
+        "layer": {
           "$ref": "#/definitions/__schema122"
         },
+        "maxDistance": {
+          "$ref": "#/definitions/__schema123"
+        },
         "blendTime": {
-          "$ref": "#/definitions/__schema124"
+          "$ref": "#/definitions/__schema125"
         }
       },
       "required": [
@@ -1744,68 +1767,71 @@
       "additionalProperties": false,
       "description": "FOOT_LOCK: a foot its clips have down (their clip sets' contacts) held where it went down in the world, the leg bent to reach it, released when the clips lift it or the pose's foot gets past maxDistance (roles HIPS and each side's UPPER_LEG, LOWER_LEG, FOOT)."
     },
-    "__schema120": {
+    "__schema121": {
       "type": "string",
       "const": "FOOT_LOCK"
     },
-    "__schema121": {
+    "__schema122": {
       "type": "string",
       "minLength": 1,
       "description": "The layer whose clips' contacts it reads (default the base)."
     },
-    "__schema122": {
+    "__schema123": {
       "description": "How far (metres, in the world) the pose's foot may get from its lock before it lets go (default 0.15).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema123"
+          "$ref": "#/definitions/__schema124"
         }
       ]
     },
-    "__schema123": {
+    "__schema124": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema124": {
+    "__schema125": {
       "description": "The seconds a released foot takes to blend back to the pose (default 0.15).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema125"
+          "$ref": "#/definitions/__schema126"
         }
       ]
     },
-    "__schema125": {
+    "__schema126": {
       "type": "number",
       "minimum": 0
     },
-    "__schema126": {
+    "__schema127": {
       "type": "object",
       "properties": {
         "type": {
-          "$ref": "#/definitions/__schema127"
+          "$ref": "#/definitions/__schema128"
         },
         "weight": {
           "$ref": "#/definitions/__schema106"
         },
-        "layer": {
-          "$ref": "#/definitions/__schema128"
+        "weightBlendTime": {
+          "$ref": "#/definitions/__schema108"
         },
-        "maxDrop": {
+        "layer": {
           "$ref": "#/definitions/__schema129"
         },
+        "maxDrop": {
+          "$ref": "#/definitions/__schema130"
+        },
         "dropHalfLife": {
-          "$ref": "#/definitions/__schema131"
+          "$ref": "#/definitions/__schema132"
         },
         "floor": {
-          "$ref": "#/definitions/__schema133"
+          "$ref": "#/definitions/__schema134"
         },
         "castUp": {
-          "$ref": "#/definitions/__schema135"
+          "$ref": "#/definitions/__schema136"
         },
         "castDown": {
-          "$ref": "#/definitions/__schema137"
+          "$ref": "#/definitions/__schema138"
         },
         "floorHalfLife": {
-          "$ref": "#/definitions/__schema139"
+          "$ref": "#/definitions/__schema140"
         }
       },
       "required": [
@@ -1814,107 +1840,110 @@
       "additionalProperties": false,
       "description": "FOOT_IK: the feet on the floor the character's floor ray sees (or with floor 'CASTS' each foot's own rays), at their height over the visual's ground in the pose and never under their rest height, the pelvis lowered as a leg needs, each planted foot turned to the floor's normal (roles HIPS, each side's UPPER_LEG, LOWER_LEG, FOOT, and TOES when mapped)."
     },
-    "__schema127": {
+    "__schema128": {
       "type": "string",
       "const": "FOOT_IK"
     },
-    "__schema128": {
+    "__schema129": {
       "type": "string",
       "minLength": 1,
       "description": "The layer whose clips' contacts tilt the feet (default the base)."
     },
-    "__schema129": {
+    "__schema130": {
       "description": "The most the pelvis lowers, metres in the world (default 0.25).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema130"
+          "$ref": "#/definitions/__schema131"
         }
       ]
     },
-    "__schema130": {
+    "__schema131": {
       "type": "number",
       "minimum": 0
     },
-    "__schema131": {
+    "__schema132": {
       "description": "The seconds the pelvis' drop takes to go half the way to where the legs need it (default 0.08).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema132"
+          "$ref": "#/definitions/__schema133"
         }
       ]
     },
-    "__schema132": {
+    "__schema133": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema133": {
+    "__schema134": {
       "description": "The floor under the feet: 'RAY' the plane the character's floor ray sees (the default), 'CASTS' each foot's own rays (heel, ball, toe tip), the highest hit its support.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema134"
+          "$ref": "#/definitions/__schema135"
         }
       ]
     },
-    "__schema134": {
+    "__schema135": {
       "type": "string",
       "enum": [
         "RAY",
         "CASTS"
       ]
     },
-    "__schema135": {
+    "__schema136": {
       "description": "With floor 'CASTS': how far over each point (metres in the world) its ray starts, the highest step a foot finds (default 0.5).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema136"
+          "$ref": "#/definitions/__schema137"
         }
       ]
     },
-    "__schema136": {
+    "__schema137": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema137": {
+    "__schema138": {
       "description": "With floor 'CASTS': how far under each point (metres in the world) its ray reaches (default the leg's length).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema138"
+          "$ref": "#/definitions/__schema139"
         }
       ]
     },
-    "__schema138": {
+    "__schema139": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema139": {
+    "__schema140": {
       "description": "With floor 'CASTS': the seconds a foot's floor takes to go half the way to a new one, a step's edge or a frame's miss (default 0.05).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema140"
+          "$ref": "#/definitions/__schema141"
         }
       ]
     },
-    "__schema140": {
+    "__schema141": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema141": {
+    "__schema142": {
       "type": "object",
       "properties": {
         "type": {
-          "$ref": "#/definitions/__schema142"
+          "$ref": "#/definitions/__schema143"
         },
         "weight": {
           "$ref": "#/definitions/__schema106"
         },
-        "layer": {
-          "$ref": "#/definitions/__schema143"
+        "weightBlendTime": {
+          "$ref": "#/definitions/__schema108"
         },
-        "yaw": {
+        "layer": {
           "$ref": "#/definitions/__schema144"
         },
-        "maxAngle": {
+        "yaw": {
           "$ref": "#/definitions/__schema145"
+        },
+        "maxAngle": {
+          "$ref": "#/definitions/__schema146"
         }
       },
       "required": [
@@ -1924,65 +1953,68 @@
       "additionalProperties": false,
       "description": "AIM_YAW: the chest turned about the vertical toward the aim (its yaw less the drift, up to maxAngle, × its layer's applied weight), the spine taking it in even shares, the hips and legs not at all (roles SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
     },
-    "__schema142": {
-      "type": "string",
-      "const": "AIM_YAW"
-    },
     "__schema143": {
       "type": "string",
-      "minLength": 1,
-      "description": "The layer whose applied weight it turns by (default the base): an aim layer's, so the turn eases with it."
+      "const": "AIM_YAW"
     },
     "__schema144": {
       "type": "string",
       "minLength": 1,
-      "description": "The aim against the body's facing, radians, positive left: a numeric Fact's or Var's name (aimYaw) or an expression."
+      "description": "The layer whose applied weight it turns by (default the base): an aim layer's, so the turn eases with it."
     },
     "__schema145": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The aim against the body's facing, radians, positive left: a numeric Fact's or Var's name (aimYaw) or an expression."
+    },
+    "__schema146": {
       "description": "The largest turn from the visual's facing, degrees, 0-180 (default 90).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema146"
+          "$ref": "#/definitions/__schema147"
         }
       ]
     },
-    "__schema146": {
+    "__schema147": {
       "type": "number",
       "exclusiveMinimum": 0,
       "maximum": 180
     },
-    "__schema147": {
+    "__schema148": {
       "type": "object",
       "properties": {
         "type": {
-          "$ref": "#/definitions/__schema148"
+          "$ref": "#/definitions/__schema149"
         },
         "weight": {
           "$ref": "#/definitions/__schema106"
         },
-        "layer": {
-          "$ref": "#/definitions/__schema149"
+        "weightBlendTime": {
+          "$ref": "#/definitions/__schema108"
         },
-        "root": {
+        "layer": {
           "$ref": "#/definitions/__schema150"
         },
-        "mid": {
+        "root": {
           "$ref": "#/definitions/__schema151"
         },
-        "end": {
+        "mid": {
           "$ref": "#/definitions/__schema152"
         },
-        "target": {
+        "end": {
           "$ref": "#/definitions/__schema153"
         },
-        "pole": {
+        "target": {
           "$ref": "#/definitions/__schema154"
         },
+        "pole": {
+          "$ref": "#/definitions/__schema155"
+        },
         "matchRotation": {
-          "$ref": "#/definitions/__schema159"
+          "$ref": "#/definitions/__schema160"
         },
         "softReach": {
-          "$ref": "#/definitions/__schema161"
+          "$ref": "#/definitions/__schema162"
         }
       },
       "required": [
@@ -1995,44 +2027,44 @@
       "additionalProperties": false,
       "description": "TWO_BONE_IK: a limb of three bones (root, mid, end: roles or bone names) bent analytically so its end reaches a target, its middle joint toward the pole, its end matching the target's rotation or keeping its own."
     },
-    "__schema148": {
-      "type": "string",
-      "const": "TWO_BONE_IK"
-    },
     "__schema149": {
       "type": "string",
-      "minLength": 1,
-      "description": "The layer whose applied weight it's scaled by (default the base): a hands layer's, so it eases with it."
+      "const": "TWO_BONE_IK"
     },
     "__schema150": {
       "type": "string",
       "minLength": 1,
-      "description": "The limb's top bone (an upper leg, an upper arm): a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
+      "description": "The layer whose applied weight it's scaled by (default the base): a hands layer's, so it eases with it."
     },
     "__schema151": {
       "type": "string",
       "minLength": 1,
-      "description": "Its middle bone (a lower leg, a forearm), below root: a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
+      "description": "The limb's top bone (an upper leg, an upper arm): a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
     },
     "__schema152": {
       "type": "string",
       "minLength": 1,
-      "description": "Its end (a foot, a hand), below mid: a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
+      "description": "Its middle bone (a lower leg, a forearm), below root: a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
     },
     "__schema153": {
       "type": "string",
       "minLength": 1,
-      "description": "The target it reaches: one of the graph's targets."
+      "description": "Its end (a foot, a hand), below mid: a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
     },
     "__schema154": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The target it reaches: one of the graph's targets."
+    },
+    "__schema155": {
       "description": "The side the middle joint (a knee, an elbow) points to: { direction } or { target } (default: where it points now).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema155"
+          "$ref": "#/definitions/__schema156"
         }
       ]
     },
-    "__schema155": {
+    "__schema156": {
       "anyOf": [
         {
           "type": "object",
@@ -2041,13 +2073,13 @@
               "type": "array",
               "items": [
                 {
-                  "$ref": "#/definitions/__schema156"
-                },
-                {
                   "$ref": "#/definitions/__schema157"
                 },
                 {
                   "$ref": "#/definitions/__schema158"
+                },
+                {
+                  "$ref": "#/definitions/__schema159"
                 }
               ],
               "description": "A direction in the visual's frame (+z forward, +y up, +x left).",
@@ -2077,9 +2109,6 @@
         }
       ]
     },
-    "__schema156": {
-      "type": "number"
-    },
     "__schema157": {
       "type": "number"
     },
@@ -2087,64 +2116,70 @@
       "type": "number"
     },
     "__schema159": {
+      "type": "number"
+    },
+    "__schema160": {
       "description": "Whether the end takes the target's rotation (a TRANSFORM target's; default false: it keeps its own).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema160"
+          "$ref": "#/definitions/__schema161"
         }
       ]
     },
-    "__schema160": {
+    "__schema161": {
       "type": "boolean"
     },
-    "__schema161": {
+    "__schema162": {
       "description": "The share of the limb's length over which the reach eases toward full extension, 0 to under 1 (default 0: exact).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema162"
+          "$ref": "#/definitions/__schema163"
         }
       ]
     },
-    "__schema162": {
+    "__schema163": {
       "type": "number",
       "minimum": 0,
       "exclusiveMaximum": 1
     },
-    "__schema163": {
+    "__schema164": {
       "type": "object",
       "properties": {
         "type": {
-          "$ref": "#/definitions/__schema164"
+          "$ref": "#/definitions/__schema165"
         },
         "weight": {
           "$ref": "#/definitions/__schema106"
         },
+        "weightBlendTime": {
+          "$ref": "#/definitions/__schema108"
+        },
         "layer": {
-          "$ref": "#/definitions/__schema149"
+          "$ref": "#/definitions/__schema150"
         },
         "from": {
-          "$ref": "#/definitions/__schema165"
-        },
-        "to": {
           "$ref": "#/definitions/__schema166"
         },
-        "solver": {
+        "to": {
           "$ref": "#/definitions/__schema167"
         },
-        "target": {
-          "$ref": "#/definitions/__schema153"
-        },
-        "tip": {
+        "solver": {
           "$ref": "#/definitions/__schema168"
         },
+        "target": {
+          "$ref": "#/definitions/__schema154"
+        },
+        "tip": {
+          "$ref": "#/definitions/__schema169"
+        },
         "iterations": {
-          "$ref": "#/definitions/__schema173"
+          "$ref": "#/definitions/__schema174"
         },
         "tolerance": {
-          "$ref": "#/definitions/__schema175"
+          "$ref": "#/definitions/__schema176"
         },
         "maxStep": {
-          "$ref": "#/definitions/__schema177"
+          "$ref": "#/definitions/__schema178"
         }
       },
       "required": [
@@ -2157,21 +2192,21 @@
       "additionalProperties": false,
       "description": "CHAIN_IK: a line of bones (from down to to: roles or bone names) turned by FABRIK or CCD so its tip reaches a target, each joint within the rig's limits."
     },
-    "__schema164": {
-      "type": "string",
-      "const": "CHAIN_IK"
-    },
     "__schema165": {
       "type": "string",
-      "minLength": 1,
-      "description": "The chain's top bone (it turns; its parent doesn't): a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
+      "const": "CHAIN_IK"
     },
     "__schema166": {
       "type": "string",
       "minLength": 1,
-      "description": "The chain's end, from or below it: a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
+      "description": "The chain's top bone (it turns; its parent doesn't): a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
     },
     "__schema167": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The chain's end, from or below it: a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
+    },
+    "__schema168": {
       "type": "string",
       "enum": [
         "FABRIK",
@@ -2179,27 +2214,27 @@
       ],
       "description": "FABRIK for free chains (a tentacle, a tail), CCD for hinged ones (a robot arm)."
     },
-    "__schema168": {
+    "__schema169": {
       "description": "The tip that reaches the target: a point in the end bone's frame, [x, y, z], or the name of a rig socket on it (default the end's origin).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema169"
+          "$ref": "#/definitions/__schema170"
         }
       ]
     },
-    "__schema169": {
+    "__schema170": {
       "anyOf": [
         {
           "type": "array",
           "items": [
             {
-              "$ref": "#/definitions/__schema170"
-            },
-            {
               "$ref": "#/definitions/__schema171"
             },
             {
               "$ref": "#/definitions/__schema172"
+            },
+            {
+              "$ref": "#/definitions/__schema173"
             }
           ],
           "description": "A point in the end bone's own frame.",
@@ -2214,9 +2249,6 @@
         }
       ]
     },
-    "__schema170": {
-      "type": "number"
-    },
     "__schema171": {
       "type": "number"
     },
@@ -2224,72 +2256,78 @@
       "type": "number"
     },
     "__schema173": {
+      "type": "number"
+    },
+    "__schema174": {
       "description": "The most iterations a frame, 1-100 (default 10).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema174"
+          "$ref": "#/definitions/__schema175"
         }
       ]
     },
-    "__schema174": {
+    "__schema175": {
       "type": "integer",
       "minimum": 1,
       "maximum": 100
     },
-    "__schema175": {
+    "__schema176": {
       "description": "Done when the tip is this near the target, metres (default 0.001).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema176"
+          "$ref": "#/definitions/__schema177"
         }
       ]
     },
-    "__schema176": {
+    "__schema177": {
       "type": "number",
       "minimum": 0
     },
-    "__schema177": {
+    "__schema178": {
       "description": "The largest turn a joint takes in one step, degrees (default 0: any): CCD's damping.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema178"
+          "$ref": "#/definitions/__schema179"
         }
       ]
     },
-    "__schema178": {
+    "__schema179": {
       "type": "number",
       "minimum": 0,
       "maximum": 180
     },
-    "__schema179": {
+    "__schema180": {
       "type": "object",
       "properties": {
         "type": {
-          "$ref": "#/definitions/__schema180"
+          "$ref": "#/definitions/__schema181"
         },
         "weight": {
           "$ref": "#/definitions/__schema106"
         },
-        "layer": {
-          "$ref": "#/definitions/__schema181"
+        "weightBlendTime": {
+          "$ref": "#/definitions/__schema108"
         },
-        "states": {
+        "layer": {
           "$ref": "#/definitions/__schema182"
         },
+        "states": {
+          "$ref": "#/definitions/__schema183"
+        },
         "bones": {
-          "$ref": "#/definitions/__schema184"
+          "$ref": "#/definitions/__schema185"
         },
         "margin": {
-          "$ref": "#/definitions/__schema186"
+          "$ref": "#/definitions/__schema187"
         },
         "floor": {
-          "$ref": "#/definitions/__schema191"
+          "$ref": "#/definitions/__schema192"
         },
         "castUp": {
-          "$ref": "#/definitions/__schema193"
+          "$ref": "#/definitions/__schema194"
         },
         "castDown": {
-          "$ref": "#/definitions/__schema195"
+          "$ref": "#/definitions/__schema196"
         }
       },
       "required": [
@@ -2298,24 +2336,24 @@
       "additionalProperties": false,
       "description": "LIMB_CLAMP: the head, the hands and the feet kept a margin over the floor (the character's floor ray's, or with floor CASTS a ray of its own per end), a hand or foot lifted by a two-bone solve on its limb, the head by turning the neck, in the AnimStates it names (roles NECK, HEAD, each side's UPPER_ARM, LOWER_ARM, HAND, UPPER_LEG, LOWER_LEG, FOOT and TOES, each limb when mapped)."
     },
-    "__schema180": {
+    "__schema181": {
       "type": "string",
       "const": "LIMB_CLAMP"
     },
-    "__schema181": {
+    "__schema182": {
       "type": "string",
       "minLength": 1,
       "description": "The layer whose AnimStates states names and whose applied weight it's scaled by (default the base)."
     },
-    "__schema182": {
+    "__schema183": {
       "description": "The AnimStates of its layer it applies in: its weight × their share of the layer's blend, so it fades with them (default every AnimState).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema183"
+          "$ref": "#/definitions/__schema184"
         }
       ]
     },
-    "__schema183": {
+    "__schema184": {
       "type": "array",
       "items": {
         "type": "string",
@@ -2323,15 +2361,15 @@
         "description": "An AnimState of the modifier's layer."
       }
     },
-    "__schema184": {
+    "__schema185": {
       "description": "The ends it keeps over the floor, by role (default all five).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema185"
+          "$ref": "#/definitions/__schema186"
         }
       ]
     },
-    "__schema185": {
+    "__schema186": {
       "type": "array",
       "items": {
         "type": "string",
@@ -2344,15 +2382,15 @@
         ]
       }
     },
-    "__schema186": {
+    "__schema187": {
       "description": "The height kept between the floor and an end, metres in the world: one for all, or { head, hands, feet } (default 0.1, 0.04, 0).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema187"
+          "$ref": "#/definitions/__schema188"
         }
       ]
     },
-    "__schema187": {
+    "__schema188": {
       "anyOf": [
         {
           "type": "number",
@@ -2365,7 +2403,7 @@
               "description": "The head's, from its bone's origin, the skull's base (default 0.1).",
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema188"
+                  "$ref": "#/definitions/__schema189"
                 }
               ]
             },
@@ -2373,7 +2411,7 @@
               "description": "The hands', from the wrist (default 0.04).",
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema189"
+                  "$ref": "#/definitions/__schema190"
                 }
               ]
             },
@@ -2381,7 +2419,7 @@
               "description": "The feet's, over their rest heights (default 0).",
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema190"
+                  "$ref": "#/definitions/__schema191"
                 }
               ]
             }
@@ -2389,10 +2427,6 @@
           "additionalProperties": false
         }
       ]
-    },
-    "__schema188": {
-      "type": "number",
-      "minimum": 0
     },
     "__schema189": {
       "type": "number",
@@ -2403,53 +2437,286 @@
       "minimum": 0
     },
     "__schema191": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema192": {
       "description": "The floor under the ends: 'RAY' the plane the character's floor ray sees (the default), 'CASTS' each end's own ray straight down.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema192"
+          "$ref": "#/definitions/__schema193"
         }
       ]
     },
-    "__schema192": {
+    "__schema193": {
       "type": "string",
       "enum": [
         "RAY",
         "CASTS"
       ]
     },
-    "__schema193": {
+    "__schema194": {
       "description": "With floor 'CASTS': how far over each end (metres in the world) its ray starts, the deepest an end may be through the floor and still find it (default 0.5).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema194"
+          "$ref": "#/definitions/__schema195"
         }
       ]
     },
-    "__schema194": {
+    "__schema195": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema195": {
+    "__schema196": {
       "description": "With floor 'CASTS': how far under each end (metres in the world) its ray reaches; an end higher over any floor isn't clamped (default 1).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema196"
+          "$ref": "#/definitions/__schema197"
         }
       ]
     },
-    "__schema196": {
+    "__schema197": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema197": {
-      "description": "The IK targets by name, which the game sets and the IK modifiers reach for.",
+    "__schema198": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema199"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema106"
+        },
+        "weightBlendTime": {
+          "$ref": "#/definitions/__schema108"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema150"
+        },
+        "target": {
+          "$ref": "#/definitions/__schema200"
+        },
+        "shares": {
+          "$ref": "#/definitions/__schema201"
+        },
+        "keepChest": {
+          "$ref": "#/definitions/__schema205"
+        },
+        "maxAngle": {
+          "$ref": "#/definitions/__schema206"
+        },
+        "behind": {
+          "$ref": "#/definitions/__schema208"
+        },
+        "blendTime": {
+          "$ref": "#/definitions/__schema210"
+        },
+        "turnRate": {
+          "$ref": "#/definitions/__schema212"
+        },
+        "eyes": {
+          "$ref": "#/definitions/__schema214"
+        }
+      },
+      "required": [
+        "type",
+        "target"
+      ],
+      "additionalProperties": false,
+      "description": "LOOK_AT: the spine, the neck and the head turned toward a target, each by its share and within its joint limit, the head upright, the eyes taking the rest; eased in and out as the target is set and cleared, held or let go past maxAngle (roles HEAD, and SPINE_1-SPINE_3, NECK, LEFT_EYE, RIGHT_EYE when mapped)."
+    },
+    "__schema199": {
+      "type": "string",
+      "const": "LOOK_AT"
+    },
+    "__schema200": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The target it looks at: one of the graph's targets (its position)."
+    },
+    "__schema201": {
+      "description": "Each bone's share of the turn: { spine, neck } (default 0.1 each spine bone, 0.25 the neck); the head takes the rest.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema198"
+          "$ref": "#/definitions/__schema202"
         }
       ]
     },
-    "__schema198": {
+    "__schema202": {
+      "type": "object",
+      "properties": {
+        "spine": {
+          "description": "Each spine bone's share of the turn, 0-1 (default 0.1).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema203"
+            }
+          ]
+        },
+        "neck": {
+          "description": "The neck's share of the turn, 0-1 (default 0.25).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema204"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema203": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema204": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema205": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A layer (an aim's) whose applied weight keeps the chest where it is: the spine's shares × (1 − its weight), the neck and head taking the rest (default none)."
+    },
+    "__schema206": {
+      "description": "The widest the look turns from the visual's forward, degrees (default 100).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema207"
+        }
+      ]
+    },
+    "__schema207": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 180
+    },
+    "__schema208": {
+      "description": "A target past maxAngle: 'HOLD' looks at the edge toward it, 'RELEASE' eases the look out (the default).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema209"
+        }
+      ]
+    },
+    "__schema209": {
+      "type": "string",
+      "enum": [
+        "HOLD",
+        "RELEASE"
+      ]
+    },
+    "__schema210": {
+      "description": "The seconds its weight takes to ease from 0 to 1 or back, as its target is set or cleared (default 0.3).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema211"
+        }
+      ]
+    },
+    "__schema211": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema212": {
+      "description": "The fastest the look's direction turns, degrees a second (default 360).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema213"
+        }
+      ]
+    },
+    "__schema213": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema214": {
+      "description": "Whether the eyes (LEFT_EYE, RIGHT_EYE) take the rest of the turn when the rig maps them (default true).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema215"
+        }
+      ]
+    },
+    "__schema215": {
+      "type": "boolean"
+    },
+    "__schema216": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema217"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema106"
+        },
+        "weightBlendTime": {
+          "$ref": "#/definitions/__schema108"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema218"
+        },
+        "target": {
+          "$ref": "#/definitions/__schema219"
+        },
+        "barrel": {
+          "$ref": "#/definitions/__schema220"
+        },
+        "maxCorrection": {
+          "$ref": "#/definitions/__schema221"
+        }
+      },
+      "required": [
+        "type",
+        "target",
+        "barrel"
+      ],
+      "additionalProperties": false,
+      "description": "AIM_IK: a held item's barrel (a TRANSFORM target set to the item) put on the aim point after AIM_YAW and the aim poses, the spine turned by what's left in even shares, the yaw and the pitch, at most maxCorrection (roles SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
+    },
+    "__schema217": {
+      "type": "string",
+      "const": "AIM_IK"
+    },
+    "__schema218": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The layer whose applied weight it's scaled by (default the base): the aim layer's, so it eases with the aim."
+    },
+    "__schema219": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The aim point: one of the graph's targets (its position)."
+    },
+    "__schema220": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The barrel: one of the graph's TRANSFORM targets, set to the held item (its position the muzzle, its +z the barrel)."
+    },
+    "__schema221": {
+      "description": "The largest correction, degrees, 0-180 (default 10).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema222"
+        }
+      ]
+    },
+    "__schema222": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 180
+    },
+    "__schema223": {
+      "description": "The IK targets by name, which the game sets and the IK modifiers reach for.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema224"
+        }
+      ]
+    },
+    "__schema224": {
       "type": "object",
       "propertyNames": {
         "type": "string",
@@ -2459,7 +2726,7 @@
         "type": "object",
         "properties": {
           "type": {
-            "$ref": "#/definitions/__schema199"
+            "$ref": "#/definitions/__schema225"
           }
         },
         "required": [
@@ -2469,7 +2736,7 @@
         "description": "An IK target: the game sets it on an instance (setAnimationTarget)."
       }
     },
-    "__schema199": {
+    "__schema225": {
       "type": "string",
       "enum": [
         "POINT",
@@ -2477,22 +2744,22 @@
       ],
       "description": "POINT: a position; TRANSFORM: a position and a rotation (matchRotation reads it)."
     },
-    "__schema200": {
+    "__schema226": {
       "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema201"
+          "$ref": "#/definitions/__schema227"
         }
       ]
     },
-    "__schema201": {
+    "__schema227": {
       "type": "object",
       "properties": {
         "yawRate": {
           "description": "Degrees a second a BODY AnimState's drift eases back at (default 180).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema202"
+              "$ref": "#/definitions/__schema228"
             }
           ]
         },
@@ -2500,7 +2767,7 @@
           "description": "The most a HOLD AnimState lets the visual lag the body, degrees (default 120).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema203"
+              "$ref": "#/definitions/__schema229"
             }
           ]
         },
@@ -2508,7 +2775,7 @@
           "description": "The seconds the visual's height takes to go half the way to its target (a step's edge, a switch between BODY and GROUND; default 0.05).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema204"
+              "$ref": "#/definitions/__schema230"
             }
           ]
         },
@@ -2516,7 +2783,7 @@
           "description": "How far the floor may be under the capsule's bottom, metres, for a GROUND AnimState to stand the visual on it (default 0.8: a hop, not a fall).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema205"
+              "$ref": "#/definitions/__schema231"
             }
           ]
         },
@@ -2524,46 +2791,46 @@
           "description": "The floor a GROUND AnimState stands the visual on: RAY the plane the character's floor ray sees under it (the default), FEET the lower of its feet's floors from a FOOT_IK with floor CASTS (on stairs, the lower step), the ray's while neither foot has one.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema206"
+              "$ref": "#/definitions/__schema232"
             }
           ]
         }
       },
       "additionalProperties": false
     },
-    "__schema202": {
+    "__schema228": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema203": {
+    "__schema229": {
       "type": "number",
       "minimum": 0,
       "maximum": 180
     },
-    "__schema204": {
+    "__schema230": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema205": {
+    "__schema231": {
       "type": "number",
       "minimum": 0
     },
-    "__schema206": {
+    "__schema232": {
       "type": "string",
       "enum": [
         "RAY",
         "FEET"
       ]
     },
-    "__schema207": {
+    "__schema233": {
       "description": "The animation editor's machine view: each layer's AnimStates' places by layer name (editor-only, left out of a production build).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema208"
+          "$ref": "#/definitions/__schema234"
         }
       ]
     },
-    "__schema208": {
+    "__schema234": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -2571,18 +2838,18 @@
       "additionalProperties": {
         "type": "object",
         "propertyNames": {
-          "$ref": "#/definitions/__schema209"
+          "$ref": "#/definitions/__schema235"
         },
         "additionalProperties": {
-          "$ref": "#/definitions/__schema210"
+          "$ref": "#/definitions/__schema236"
         },
         "description": "An AnimState's place by its name ('*' the any-state node): [x, y], px."
       }
     },
-    "__schema209": {
+    "__schema235": {
       "type": "string"
     },
-    "__schema210": {
+    "__schema236": {
       "type": "array",
       "items": [
         {
@@ -2596,7 +2863,7 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema211": {
+    "__schema237": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

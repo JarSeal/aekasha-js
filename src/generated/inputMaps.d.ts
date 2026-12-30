@@ -38,6 +38,7 @@ declare module 'aekasha' {
       fire: { type: 'BUTTON' };
       reload: { type: 'BUTTON' };
       hit: { type: 'BUTTON' };
+      look: { type: 'BUTTON' };
     };
     exampleBlenderProp: {
       drop: { type: 'BUTTON' };

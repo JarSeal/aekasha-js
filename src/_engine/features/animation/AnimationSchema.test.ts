@@ -134,7 +134,7 @@ const GRAPH = {
       maxAngle: 30,
     },
     { type: 'FOOT_LOCK', weight: 'lean', maxDistance: 0.25, blendTime: 0.2 },
-    { type: 'FOOT_IK', weight: 'lean', maxDrop: 0.2, dropHalfLife: 0.1 },
+    { type: 'FOOT_IK', weight: 'lean', weightBlendTime: 0.25, maxDrop: 0.2, dropHalfLife: 0.1 },
     { type: 'FOOT_IK', floor: 'CASTS', castUp: 0.4, castDown: 1.1, floorHalfLife: 0.06 },
     { type: 'AIM_YAW', weight: 'lean', layer: 'lean', yaw: 'speed - yawDrift', maxAngle: 75 },
     {
@@ -178,6 +178,29 @@ const GRAPH = {
       margin: { head: 0.12, feet: 0.01 },
     },
     { type: 'LIMB_CLAMP', margin: 0.05, floor: 'CASTS', castUp: 0.4, castDown: 0.8 },
+    { type: 'LOOK_AT', target: 'reach' },
+    {
+      type: 'LOOK_AT',
+      weight: 0.5,
+      layer: 'lean',
+      target: 'grip',
+      shares: { spine: 0.05, neck: 0.3 },
+      keepChest: 'lean',
+      maxAngle: 80,
+      behind: 'HOLD',
+      blendTime: 0.2,
+      turnRate: 240,
+      eyes: false,
+    },
+    { type: 'AIM_IK', target: 'reach', barrel: 'grip' },
+    {
+      type: 'AIM_IK',
+      weight: 'isAiming',
+      layer: 'lean',
+      target: 'reach',
+      barrel: 'grip',
+      maxCorrection: 5,
+    },
   ],
   targets: { grip: { type: 'TRANSFORM' }, elbow: { type: 'POINT' }, reach: { type: 'POINT' } },
 };
@@ -196,6 +219,35 @@ describe('AnimGraphAssetSchema', () => {
     expect(getIssues(AnimGraphAssetSchema, withClamp({ bones: ['LEFT_TOES'] }))).toHaveLength(1);
     expect(getIssues(AnimGraphAssetSchema, withClamp({ margin: -0.1 }))).toHaveLength(1);
     expect(getIssues(AnimGraphAssetSchema, withClamp({ margin: { arms: 0.1 } }))).toHaveLength(1);
+  });
+
+  // p403 Phase 1
+  it("refuses a LOOK_AT's shares out of 0-1, another behind and no target", () => {
+    const withLook = (look: object) => ({
+      ...GRAPH,
+      modifiers: [{ type: 'LOOK_AT', target: 'reach', ...look }],
+    });
+    expect(getIssues(AnimGraphAssetSchema, withLook({ shares: { spine: 1.5 } }))).toEqual([
+      'modifiers.0.shares.spine: Too big: expected number to be <=1',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withLook({ shares: { head: 0.5 } }))).toEqual([
+      'modifiers.0.shares: Unrecognized key: "head"',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withLook({ behind: 'TURN' }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withLook({ target: undefined }))).toHaveLength(1);
+  });
+
+  // p403 Phase 2
+  it('refuses an AIM_IK without a barrel and a correction out of 0-180', () => {
+    const withAim = (aim: object) => ({
+      ...GRAPH,
+      modifiers: [{ type: 'AIM_IK', target: 'reach', barrel: 'grip', ...aim }],
+    });
+    expect(getIssues(AnimGraphAssetSchema, withAim({ barrel: undefined }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withAim({ maxCorrection: 200 }))).toEqual([
+      'modifiers.0.maxCorrection: Too big: expected number to be <=180',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withAim({ maxCorrection: 0 }))).toHaveLength(1);
   });
 
   it("takes the machine view's layout: [x, y] per AnimState by layer (p387 N13)", () => {
@@ -295,6 +347,7 @@ describe('AnimGraphAssetSchema', () => {
           { type: 'STRIDE_WARP', maxAngle: 30 },
           { type: 'FOOT_LOCK', maxDistance: 0 },
           { type: 'AIM_YAW', maxAngle: 270 },
+          { type: 'STRIDE_WARP', weightBlendTime: -0.1 },
         ],
       })
     ).toEqual([
@@ -303,6 +356,7 @@ describe('AnimGraphAssetSchema', () => {
       'modifiers.2.maxDistance: Too small: expected number to be >0',
       'modifiers.3.yaw: Invalid input: expected string, received undefined',
       'modifiers.3.maxAngle: Too big: expected number to be <=180',
+      'modifiers.4.weightBlendTime: Too small: expected number to be >=0',
     ]);
     // p401: the IK modifiers and the targets
     expect(
@@ -387,6 +441,13 @@ describe('RigAssetSchema', () => {
       getIssues(RigAssetSchema, {
         importedAsset: 'aekashaMannequin',
         roles: { HIPS: 'pelvis', LEFT_FOOT: 'foot_l' },
+      })
+    ).toEqual([]);
+    // p403: the eyes and the jaw
+    expect(
+      getIssues(RigAssetSchema, {
+        importedAsset: 'mpfbHuman',
+        roles: { HEAD: 'head', LEFT_EYE: 'eye.L', RIGHT_EYE: 'eye.R', JAW: 'jaw' },
       })
     ).toEqual([]);
     expect(

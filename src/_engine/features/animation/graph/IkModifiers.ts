@@ -210,18 +210,28 @@ const readIk = (
   return true;
 };
 
-/** The bones' local rotations into `before` */
-const keepRotations = (pose: Float32Array, bones: Int16Array) => {
+/**
+ * The bones' local rotations into the module's scratch (at most `MAX_IK_CHAIN`; a -1 skipped), for
+ * `blendRotations` after a solve.
+ * @internal
+ */
+export const keepRotations = (pose: Float32Array, bones: Int16Array) => {
   for (let i = 0; i < bones.length; i++) {
+    if (bones[i] < 0) continue;
     const p = bones[i] * TRS_FLOATS + 3;
     for (let c = 0; c < 4; c++) before[i * 4 + c] = pose[p + c];
   }
 };
 
-/** Each bone's local rotation nlerped from `before` toward the solve's by the weight (`values`) */
-const blendRotations = (pose: Float32Array, bones: Int16Array, values: Float64Array) => {
+/**
+ * Each bone's local rotation nlerped from what `keepRotations` kept toward the solve's by the
+ * weight (`values`; a -1 skipped).
+ * @internal
+ */
+export const blendRotations = (pose: Float32Array, bones: Int16Array, values: Float64Array) => {
   const t = values[MODIFIER_VALUE.WEIGHT];
   for (let i = 0; i < bones.length; i++) {
+    if (bones[i] < 0) continue;
     const p = bones[i] * TRS_FLOATS + 3;
     const ax = before[i * 4];
     const ay = before[i * 4 + 1];

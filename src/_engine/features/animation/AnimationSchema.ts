@@ -12,6 +12,8 @@ import {
   type AnimGraphDef,
   type AnimLayerDef,
   type AnimLimbClampDef,
+  type AnimLookAtDef,
+  type AnimAimIkDef,
   type AnimOrientationWarpDef,
   type AnimPhraseDef,
   type AnimPhraseStartDef,
@@ -522,10 +524,17 @@ const modifierWeight = z
     "How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an expression (default 1; 0 skips it)."
   );
 
+/** A pose modifier's weight's ease, seconds */
+const modifierWeightBlendTime = seconds(
+  "The seconds its applied weight takes to go from 0 to 1 or back when its value changes, eased linearly (default 0: at once); skipped while it's 0."
+).optional();
+
 const STRIDE_WARP_SHAPE = {
   type: z.literal('STRIDE_WARP'),
   /** How much of the stride it takes. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose speed matches it reads. */
   layer: name(
     "The layer whose AnimStates' speed matches it reads (default the base). One a layer."
@@ -543,6 +552,8 @@ const ORIENTATION_WARP_SHAPE = {
   type: z.literal('ORIENTATION_WARP'),
   /** How much of the angle it turns. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose clips' direction it turns from. */
   layer: name("The layer whose clips' direction it turns from (default the base).").optional(),
   /** The move in the facing's frame. */
@@ -567,6 +578,8 @@ const FOOT_LOCK_SHAPE = {
   type: z.literal('FOOT_LOCK'),
   /** How much of the lock applies. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose clips' contacts it reads. */
   layer: name("The layer whose clips' contacts it reads (default the base).").optional(),
   /** How far the pose's foot may get from its lock, metres. */
@@ -589,6 +602,8 @@ const FOOT_IK_SHAPE = {
   type: z.literal('FOOT_IK'),
   /** How much of it applies. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose clips' contacts tilt the feet. */
   layer: name("The layer whose clips' contacts tilt the feet (default the base).").optional(),
   /** The most the pelvis lowers, metres. */
@@ -642,6 +657,8 @@ const AIM_YAW_SHAPE = {
   type: z.literal('AIM_YAW'),
   /** How much of the angle it turns. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose applied weight it turns by. */
   layer: name(
     "The layer whose applied weight it turns by (default the base): an aim layer's, so the turn eases with it."
@@ -683,6 +700,8 @@ const TWO_BONE_IK_SHAPE = {
   type: z.literal('TWO_BONE_IK'),
   /** How much of it applies. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose applied weight it's scaled by. */
   layer: ikLayer,
   /** The limb's top bone. */
@@ -731,6 +750,8 @@ const CHAIN_IK_SHAPE = {
   type: z.literal('CHAIN_IK'),
   /** How much of it applies. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose applied weight it's scaled by. */
   layer: ikLayer,
   /** The chain's top bone. */
@@ -787,6 +808,8 @@ const LIMB_CLAMP_SHAPE = {
   type: z.literal('LIMB_CLAMP'),
   /** How much of it applies. */
   weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
   /** The layer whose AnimStates `states` names. */
   layer: name(
     "The layer whose AnimStates states names and whose applied weight it's scaled by (default the base)."
@@ -845,6 +868,100 @@ const LIMB_CLAMP_SHAPE = {
     ),
 } satisfies Record<keyof AnimLimbClampDef, z.ZodType>;
 
+// p403 Phase 1
+/** A `LOOK_AT`'s share of the turn */
+const lookShare = (description: string) =>
+  z.number().min(0).max(1).optional().describe(description);
+
+const LOOK_AT_SHAPE = {
+  type: z.literal('LOOK_AT'),
+  /** How much of it applies. */
+  weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
+  /** The layer whose applied weight it's scaled by. */
+  layer: ikLayer,
+  /** The target it looks at. */
+  target: name("The target it looks at: one of the graph's targets (its position)."),
+  /** Each spine bone's and the neck's share of the turn. */
+  shares: z
+    .strictObject({
+      /** Each spine bone's share. */
+      spine: lookShare("Each spine bone's share of the turn, 0-1 (default 0.1)."),
+      /** The neck's share. */
+      neck: lookShare("The neck's share of the turn, 0-1 (default 0.25)."),
+    })
+    .optional()
+    .describe(
+      "Each bone's share of the turn: { spine, neck } (default 0.1 each spine bone, 0.25 the neck); the head takes the rest."
+    ),
+  /** A layer whose applied weight keeps the chest. */
+  keepChest: name(
+    "A layer (an aim's) whose applied weight keeps the chest where it is: the spine's shares × (1 − its weight), the neck and head taking the rest (default none)."
+  ).optional(),
+  /** The widest the look turns from the visual's forward, degrees. */
+  maxAngle: z
+    .number()
+    .positive()
+    .max(180)
+    .optional()
+    .describe("The widest the look turns from the visual's forward, degrees (default 100)."),
+  /** A target past maxAngle: held at the edge or let go. */
+  behind: z
+    .enum(['HOLD', 'RELEASE'])
+    .optional()
+    .describe(
+      "A target past maxAngle: 'HOLD' looks at the edge toward it, 'RELEASE' eases the look out (the default)."
+    ),
+  /** The seconds its weight eases over. */
+  blendTime: z
+    .number()
+    .nonnegative()
+    .optional()
+    .describe(
+      'The seconds its weight takes to ease from 0 to 1 or back, as its target is set or cleared (default 0.3).'
+    ),
+  /** The fastest the look's direction turns. */
+  turnRate: z
+    .number()
+    .positive()
+    .optional()
+    .describe("The fastest the look's direction turns, degrees a second (default 360)."),
+  /** Whether the eyes take the rest of the turn. */
+  eyes: z
+    .boolean()
+    .optional()
+    .describe(
+      'Whether the eyes (LEFT_EYE, RIGHT_EYE) take the rest of the turn when the rig maps them (default true).'
+    ),
+} satisfies Record<keyof AnimLookAtDef, z.ZodType>;
+
+// p403 Phase 2
+const AIM_IK_SHAPE = {
+  type: z.literal('AIM_IK'),
+  /** How much of the correction applies. */
+  weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
+  /** The layer whose applied weight it's scaled by. */
+  layer: name(
+    "The layer whose applied weight it's scaled by (default the base): the aim layer's, so it eases with the aim."
+  ).optional(),
+  /** The aim point. */
+  target: name("The aim point: one of the graph's targets (its position)."),
+  /** The barrel: a TRANSFORM target set to the held item. */
+  barrel: name(
+    "The barrel: one of the graph's TRANSFORM targets, set to the held item (its position the muzzle, its +z the barrel)."
+  ),
+  /** The largest correction, degrees. */
+  maxCorrection: z
+    .number()
+    .positive()
+    .max(180)
+    .optional()
+    .describe('The largest correction, degrees, 0-180 (default 10).'),
+} satisfies Record<keyof AnimAimIkDef, z.ZodType>;
+
 /** An IK target a graph declares (`AnimTargetDef`) */
 const AnimTargetSchema = z
   .strictObject({
@@ -899,6 +1016,16 @@ const AnimModifierSchema = z
       .strictObject(LIMB_CLAMP_SHAPE)
       .describe(
         "LIMB_CLAMP: the head, the hands and the feet kept a margin over the floor (the character's floor ray's, or with floor CASTS a ray of its own per end), a hand or foot lifted by a two-bone solve on its limb, the head by turning the neck, in the AnimStates it names (roles NECK, HEAD, each side's UPPER_ARM, LOWER_ARM, HAND, UPPER_LEG, LOWER_LEG, FOOT and TOES, each limb when mapped)."
+      ),
+    z
+      .strictObject(LOOK_AT_SHAPE)
+      .describe(
+        'LOOK_AT: the spine, the neck and the head turned toward a target, each by its share and within its joint limit, the head upright, the eyes taking the rest; eased in and out as the target is set and cleared, held or let go past maxAngle (roles HEAD, and SPINE_1-SPINE_3, NECK, LEFT_EYE, RIGHT_EYE when mapped).'
+      ),
+    z
+      .strictObject(AIM_IK_SHAPE)
+      .describe(
+        "AIM_IK: a held item's barrel (a TRANSFORM target set to the item) put on the aim point after AIM_YAW and the aim poses, the spine turned by what's left in even shares, the yaw and the pitch, at most maxCorrection (roles SPINE_1, and SPINE_2 and SPINE_3 when mapped)."
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");

@@ -5,9 +5,11 @@
 import { ANIM_MODIFIER } from './AnimGraphSeam';
 import type { AnimGraphPath } from './AnimGraphCompile';
 import type {
+  AnimAimIkDef,
   AnimFootIkDef,
   AnimGraphDef,
   AnimLimbClampDef,
+  AnimLookAtDef,
   AnimModifierDef,
   AnimModifierType,
   BoneRole,
@@ -46,6 +48,18 @@ const LIMB_CLAMP_ROLES = [
   'RIGHT_TOES',
 ] as const;
 
+// p403 Phase 1
+/** A `LOOK_AT`'s roles: the head, then the spine, the neck and the eyes when mapped (`LOOK_BONE`'s
+ * indices) */
+const LOOK_AT_OPTIONAL = [
+  'SPINE_1',
+  'SPINE_2',
+  'SPINE_3',
+  'NECK',
+  'LEFT_EYE',
+  'RIGHT_EYE',
+] as const;
+
 /**
  * The bone roles each pose modifier reads, in the order its instance's `bones` holds them: the
  * required ones (a rig without one refuses the graph), then the optional ones (-1 without).
@@ -61,6 +75,9 @@ export const ANIM_MODIFIER_ROLES = {
   TWO_BONE_IK: { required: [], optional: [] },
   CHAIN_IK: { required: [], optional: [] },
   LIMB_CLAMP: { required: [], optional: LIMB_CLAMP_ROLES },
+  LOOK_AT: { required: ['HEAD'], optional: LOOK_AT_OPTIONAL },
+  // p403 Phase 2: the spine `AIM_YAW` turns
+  AIM_IK: { required: ['SPINE_1'], optional: ['SPINE_2', 'SPINE_3'] },
 } as const satisfies Record<
   AnimModifierType,
   { required: readonly BoneRole[]; optional: readonly BoneRole[] }
@@ -78,6 +95,9 @@ export type CompiledAnimModifier = {
   /** Its weight, or the value slot it reads (-1: the number). */
   readonly weight: number;
   readonly weightSlot: number;
+  /** How fast its applied weight follows its value, a second (1 / `weightBlendTime`; Infinity: at
+   * once). */
+  readonly weightRate: number;
   /** The layer it reads. */
   readonly layer: number;
   /** A `STRIDE_WARP`'s stride ratio range (1, 1 for another type). */
@@ -88,10 +108,11 @@ export type CompiledAnimModifier = {
   readonly forwardSlot: number;
   /** An `AIM_YAW`'s aim: its value slot (-1 for another type). */
   readonly yawSlot: number;
-  /** An `ORIENTATION_WARP`'s or an `AIM_YAW`'s largest turn, radians (0 for another type). */
+  /** An `ORIENTATION_WARP`'s, an `AIM_YAW`'s or a `LOOK_AT`'s largest turn, an `AIM_IK`'s largest
+   * correction, radians (0 for another type). */
   readonly maxAngle: number;
   /** A `FOOT_LOCK`'s farthest the pose's foot may get from its lock (metres) and its release's
-   * blend (seconds); 0 for another type. */
+   * blend (seconds; a `LOOK_AT`'s weight's ease); 0 for another type. */
   readonly maxDistance: number;
   readonly blendTime: number;
   /** A `FOOT_IK`'s most drop (metres) and its ease's half-life (seconds); 0 for another type. */
@@ -108,8 +129,12 @@ export type CompiledAnimModifier = {
    * bone's name: a `TWO_BONE_IK`'s root, mid and end, a `CHAIN_IK`'s from and to; empty for
    * another type. */
   readonly boneNames: readonly string[];
-  /** An IK modifier's target, an index into the graph's `targets` (-1 for another type). */
+  /** An IK modifier's, a `LOOK_AT`'s or an `AIM_IK`'s target, an index into the graph's `targets`
+   * (-1 for another type). */
   readonly target: number;
+  /** An `AIM_IK`'s barrel, an index into the graph's `targets` (a `TRANSFORM` one; -1 for another
+   * type). */
+  readonly barrelTarget: number;
   /** A `TWO_BONE_IK`'s pole: `TWO_BONE_POLE`'s kind (`NONE`, `POINT`: a target's position,
    * `DIRECTION`), the target (an index, -1 without) and the direction in the visual's frame. */
   readonly poleKind: number;
@@ -133,6 +158,16 @@ export type CompiledAnimModifier = {
   readonly limbs: number;
   readonly margins: Float64Array;
   readonly stateMask: Uint8Array | null;
+  /** A `LOOK_AT`'s shares of the turn: each spine bone's and the neck's (the head the rest; 0 for
+   * another type), the layer whose applied weight keeps the chest (-1 none), what a target past its
+   * `maxAngle` does (`LOOK_BEHIND`), its direction's fastest turn (radians a second) and whether its
+   * eyes turn; its `target`, `maxAngle` and `blendTime` (its weight's ease) are the shared keys'. */
+  readonly spineShare: number;
+  readonly neckShare: number;
+  readonly chestLayer: number;
+  readonly behind: number;
+  readonly turnRate: number;
+  readonly hasEyes: boolean;
 };
 
 // p402 Phase 3
@@ -162,6 +197,21 @@ export const LIMB_BONE = {
   LEFT_TOES: 14,
   RIGHT_TOES: 15,
 } as const;
+
+// p403 Phase 1
+/**
+ * A `LOOK_AT`'s bones in its instance's `bones` (`ANIM_MODIFIER_ROLES.LOOK_AT`'s order): the head,
+ * the three spine bones from `SPINE_1`, the neck, the eyes.
+ * @internal
+ */
+export const LOOK_BONE = { HEAD: 0, SPINE_1: 1, NECK: 4, LEFT_EYE: 5, RIGHT_EYE: 6 } as const;
+
+/**
+ * What a `LOOK_AT` does with a target past its `maxAngle`, as a compiled modifier holds it: let it
+ * go (eased out) or hold the look at the edge toward it.
+ * @internal
+ */
+export const LOOK_BEHIND = { RELEASE: 0, HOLD: 1 } as const;
 
 /**
  * A `CHAIN_IK`'s solver, as a compiled modifier holds it.
@@ -228,6 +278,19 @@ const DEFAULT_FOOT_MARGIN = 0;
 /** A `LIMB_CLAMP`'s casts' default reach under each end, metres: an end farther over any floor
  * needs no clamp */
 const DEFAULT_LIMB_CAST_DOWN = 1;
+// p403 Phase 1
+/** A `LOOK_AT`'s defaults: each spine bone's and the neck's share (the head the rest), its widest
+ * turn (degrees: a person's head and eyes past a right angle), its weight's ease (seconds) and its
+ * direction's fastest turn (degrees a second: a quick but not a snapped glance) */
+const DEFAULT_SPINE_SHARE = 0.1;
+const DEFAULT_NECK_SHARE = 0.25;
+const DEFAULT_LOOK_MAX_ANGLE = 100;
+const DEFAULT_LOOK_BLEND_TIME = 0.3;
+const DEFAULT_TURN_RATE = 360;
+// p403 Phase 2
+/** An `AIM_IK`'s default largest correction, degrees: past it the coarse aim missed, and the
+ * correction's turn of the spine would show */
+const DEFAULT_MAX_CORRECTION = 10;
 /** Another type's margins: none (never written) */
 const NO_MARGINS = new Float64Array(0);
 
@@ -332,6 +395,79 @@ const compileLimbClamp = (
   return { limbs, margins, stateMask };
 };
 
+// p403 Phase 1
+/** A `LOOK_AT`'s keys but its target, its problems told to `problem` */
+const compileLookAt = (
+  modifier: AnimLookAtDef,
+  layerIndex: ReadonlyMap<string, number>,
+  path: AnimGraphPath,
+  problem: (path: AnimGraphPath, message: string) => void
+) => {
+  const spineShare = modifier.shares?.spine ?? DEFAULT_SPINE_SHARE;
+  const neckShare = modifier.shares?.neck ?? DEFAULT_NECK_SHARE;
+  if (!(spineShare >= 0 && spineShare <= 1))
+    problem([...path, 'shares', 'spine'], 'a share is 0-1');
+  if (!(neckShare >= 0 && neckShare <= 1)) problem([...path, 'shares', 'neck'], 'a share is 0-1');
+  if (spineShare * 3 + neckShare > 1 + 1e-9) {
+    problem(
+      [...path, 'shares'],
+      'three spine bones and the neck take at most 1 (the head the rest)'
+    );
+  }
+  const chestLayer =
+    modifier.keepChest === undefined ? -1 : layerIndex.get(modifier.keepChest) ?? -1;
+  if (modifier.keepChest !== undefined && chestLayer < 0) {
+    problem([...path, 'keepChest'], `no layer '${modifier.keepChest}'`);
+  }
+  const degrees = modifier.maxAngle ?? DEFAULT_LOOK_MAX_ANGLE;
+  if (!(degrees > 0 && degrees <= 180)) problem([...path, 'maxAngle'], 'an angle is 0-180°');
+  const behindName = modifier.behind ?? 'RELEASE';
+  if (behindName !== 'RELEASE' && behindName !== 'HOLD') {
+    problem([...path, 'behind'], `unknown behind '${behindName as string}'`);
+  }
+  const blendTime = modifier.blendTime ?? DEFAULT_LOOK_BLEND_TIME;
+  if (!(blendTime >= 0)) problem([...path, 'blendTime'], 'a time is 0 or more');
+  const rate = modifier.turnRate ?? DEFAULT_TURN_RATE;
+  if (!(rate > 0)) problem([...path, 'turnRate'], 'a rate is over 0');
+  return {
+    spineShare,
+    neckShare,
+    chestLayer,
+    maxAngle: (degrees * Math.PI) / 180,
+    behind: behindName === 'HOLD' ? LOOK_BEHIND.HOLD : LOOK_BEHIND.RELEASE,
+    blendTime,
+    turnRate: (rate * Math.PI) / 180,
+    hasEyes: modifier.eyes ?? true,
+  };
+};
+
+// p403 Phase 2
+/** An `AIM_IK`'s barrel (its target index) and largest correction (radians), its problems told to
+ * `problem` */
+const compileAimIk = (
+  modifier: AnimAimIkDef,
+  targets: readonly CompiledAnimTarget[],
+  findTarget: (path: AnimGraphPath, name: string) => number,
+  path: AnimGraphPath,
+  problem: (path: AnimGraphPath, message: string) => void
+) => {
+  const barrel = findTarget([...path, 'barrel'], modifier.barrel);
+  if (barrel >= 0 && !targets[barrel].isTransform) {
+    problem(
+      [...path, 'barrel'],
+      `the target '${modifier.barrel}' is a POINT: a barrel's direction is a TRANSFORM's rotation`
+    );
+  }
+  if (modifier.barrel === modifier.target) {
+    problem([...path, 'barrel'], 'the barrel and the aim point are one target');
+  }
+  const degrees = modifier.maxCorrection ?? DEFAULT_MAX_CORRECTION;
+  if (!(degrees > 0 && degrees <= 180)) {
+    problem([...path, 'maxCorrection'], 'an angle is 0-180°');
+  }
+  return { barrel, maxAngle: (degrees * Math.PI) / 180 };
+};
+
 /**
  * A graph's pose modifiers compiled, each layer's `STRIDE_WARP` (its index in `modifiers`, by the
  * layer's) and its IK targets (with their indices by name), its problems told to `problem`.
@@ -376,6 +512,11 @@ export const compileAnimModifiers = (
     }
     const weightSlot =
       typeof weight === 'string' ? numericSlot([...path, 'weight'], weight, true) : -1;
+    // p403 Phase 3
+    const weightBlendTime = modifier.weightBlendTime ?? 0;
+    if (!(weightBlendTime >= 0)) {
+      problem([...path, 'weightBlendTime'], 'a blend time is 0 or more seconds');
+    }
     const layer = modifier.layer === undefined ? 0 : layerIndex.get(modifier.layer) ?? -1;
     if (layer < 0) problem([...path, 'layer'], `no layer '${modifier.layer}'`);
     let strideMin = 1;
@@ -392,6 +533,7 @@ export const compileAnimModifiers = (
     let floorHalfLife = 0;
     let boneNames: readonly string[] = [];
     let target = -1;
+    let barrelTarget = -1;
     let poleKind: number = IK_POLE.NONE;
     let poleTarget = -1;
     let poleDirection: readonly [number, number, number] = NO_DIRECTION;
@@ -404,6 +546,7 @@ export const compileAnimModifiers = (
     let tolerance = 0;
     let maxStep = 0;
     let limbClamp: ReturnType<typeof compileLimbClamp> | null = null;
+    let lookAt: ReturnType<typeof compileLookAt> | null = null;
     if (modifier.type === 'STRIDE_WARP') {
       [strideMin, strideMax] = modifier.clamp ?? DEFAULT_STRIDE_CLAMP;
       if (!(strideMin > 0 && strideMin <= 1 && strideMax >= 1)) {
@@ -494,12 +637,23 @@ export const compileAnimModifiers = (
     } else if (modifier.type === 'LIMB_CLAMP') {
       limbClamp = compileLimbClamp(def, modifier, layer, path, problem);
       floors = compileFloor(modifier, DEFAULT_LIMB_CAST_DOWN, path, problem);
+    } else if (modifier.type === 'LOOK_AT') {
+      target = findTarget([...path, 'target'], modifier.target);
+      lookAt = compileLookAt(modifier, layerIndex, path, problem);
+      maxAngle = lookAt.maxAngle;
+      blendTime = lookAt.blendTime;
+    } else if (modifier.type === 'AIM_IK') {
+      target = findTarget([...path, 'target'], modifier.target);
+      const aim = compileAimIk(modifier, targets, findTarget, path, problem);
+      barrelTarget = aim.barrel;
+      maxAngle = aim.maxAngle;
     }
     return {
       type,
       typeName,
       weight: typeof weight === 'number' ? weight : 1,
       weightSlot,
+      weightRate: weightBlendTime > 0 ? 1 / weightBlendTime : Infinity,
       layer,
       strideMin,
       strideMax,
@@ -517,6 +671,7 @@ export const compileAnimModifiers = (
       floorHalfLife,
       boneNames,
       target,
+      barrelTarget,
       poleKind,
       poleTarget,
       poleDirection,
@@ -531,6 +686,12 @@ export const compileAnimModifiers = (
       limbs: limbClamp?.limbs ?? 0,
       margins: limbClamp?.margins ?? NO_MARGINS,
       stateMask: limbClamp?.stateMask ?? null,
+      spineShare: lookAt?.spineShare ?? 0,
+      neckShare: lookAt?.neckShare ?? 0,
+      chestLayer: lookAt?.chestLayer ?? -1,
+      behind: lookAt?.behind ?? LOOK_BEHIND.RELEASE,
+      turnRate: lookAt?.turnRate ?? 0,
+      hasEyes: lookAt?.hasEyes ?? false,
     };
   };
   return {

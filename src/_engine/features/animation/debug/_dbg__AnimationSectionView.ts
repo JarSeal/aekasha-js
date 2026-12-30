@@ -29,6 +29,7 @@ import {
   type AnimLayerInstance,
 } from '../graph/AnimGraphSeam';
 import { INERTIA_INPUT, isInertializing } from '../graph/Inertialization';
+import { LOOK_BEHIND } from '../graph/PoseModifierCompile';
 import { getSyncMarker } from '../graph/SyncGroups';
 import type { EventRecord } from '../../../kernel/events/debug/_dbg__EventRecorder';
 
@@ -503,6 +504,8 @@ export const formatModifier = (view: AnimationView, m: number) => {
   if (type === ANIM_MODIFIER.TWO_BONE_IK || type === ANIM_MODIFIER.CHAIN_IK) {
     return formatIkModifier(view, m);
   }
+  if (type === ANIM_MODIFIER.LOOK_AT) return formatLookAt(view, m);
+  if (type === ANIM_MODIFIER.AIM_IK) return formatAimIk(view, m);
   const o = m * MODIFIER_VALUE_COUNT;
   const values = view.modifierValues;
   const weight = values[o + MODIFIER_VALUE.WEIGHT];
@@ -565,6 +568,96 @@ export const formatIkModifier = (view: AnimationView, m: number) => {
       ? ` · ${values[o + MODIFIER_VALUE.IK_ITERATIONS]} iteration${values[o + MODIFIER_VALUE.IK_ITERATIONS] === 1 ? '' : 's'}`
       : '';
   return `weight ${weight.toFixed(2)} · ${missText}${iterations}`;
+};
+
+// p403 Phase 1
+/** Radians as degrees: "12.5°" */
+const formatDegrees = (radians: number) => `${((radians * 180) / Math.PI).toFixed(1)}°`;
+
+/**
+ * What a `LOOK_AT` did in the last frame read: "weight 0.80 · ease 0.80 · target 45.0° off forward
+ * · head misses 2.0° · eyes 0.0°" (its applied weight, × its layer's and its ease; the target's
+ * angle from the visual's forward; the head's look from the point after its turn, and the eyes'
+ * when it has them), with ", held at the edge" past `maxAngle` with `HOLD`, "target unset, easing
+ * out" while it eases out without one; at weight 0 "its target look is unset", "let go: target
+ * 150.0° off forward, past 100.0°" (`RELEASE`), or "skipped (weight 0)".
+ * @internal
+ */
+export const formatLookAt = (view: AnimationView, m: number) => {
+  const { modifier } = view.graph!.modifiers[m];
+  const isUnset =
+    view.targets[modifier.target * TARGET_FLOATS + TARGET.SOURCE] === TARGET_SOURCE.NONE;
+  const o = m * MODIFIER_VALUE_COUNT;
+  const values = view.modifierValues;
+  const weight = values[o + MODIFIER_VALUE.WEIGHT];
+  const angle = values[o + MODIFIER_VALUE.LOOK_ANGLE];
+  const isPast = angle > modifier.maxAngle;
+  if (!(weight > 0)) {
+    if (isUnset) {
+      const target = view.graph!.graph.targets[modifier.target];
+      return `its target ${target?.name ?? modifier.target} is unset`;
+    }
+    if (isPast && modifier.behind === LOOK_BEHIND.RELEASE) {
+      return `let go: target ${formatDegrees(angle)} off forward, past ${formatDegrees(modifier.maxAngle)}`;
+    }
+    return 'skipped (weight 0)';
+  }
+  const head = `weight ${weight.toFixed(2)} · ease ${values[o + MODIFIER_VALUE.LOOK_EASE].toFixed(2)}`;
+  if (isUnset || Number.isNaN(angle)) return `${head} · target unset, easing out`;
+  const edge = isPast ? ', held at the edge' : '';
+  const miss = values[o + MODIFIER_VALUE.LOOK_MISS];
+  const eyes = values[o + MODIFIER_VALUE.LOOK_EYE_MISS];
+  const eyesText = Number.isNaN(eyes) ? '' : ` · eyes ${formatDegrees(eyes)}`;
+  return `${head} · target ${formatDegrees(angle)} off forward${edge} · head misses ${formatDegrees(miss)}${eyesText}`;
+};
+
+// p403 Phase 2
+/** A yaw and a pitch as "2.9° left, 1.8° up" (one that rounds to 0.0° left or up) */
+const formatYawPitch = (yaw: number, pitch: number) => {
+  const side = (radians: number, negative: string, positive: string) =>
+    (radians * 180) / Math.PI <= -0.05 ? negative : positive;
+  return `${formatDegrees(Math.abs(yaw))} ${side(yaw, 'right', 'left')}, ${formatDegrees(Math.abs(pitch))} ${side(pitch, 'down', 'up')}`;
+};
+
+/**
+ * What an `AIM_IK` did in the last frame read: "weight 1.00 · barrel 3.4° off (2.9° left, 1.8° up)
+ * · turned 3.4° · misses 0.0°" (its applied weight; the barrel's error before it, and its yaw and
+ * pitch toward the point; the correction; the miss after, before the weight's blend), with ", at
+ * the max" when the correction is held at `maxCorrection`; at weight 0 "its target aim is unset",
+ * "its barrel barrel is unset", "its layer aim is out", "its barrel isn't on a bone its spine
+ * turns (a holster, a world place, a free entity)", or "skipped (weight 0)".
+ * @internal
+ */
+export const formatAimIk = (view: AnimationView, m: number) => {
+  const { modifier } = view.graph!.modifiers[m];
+  const { targets } = view.graph!.graph;
+  const isUnset = (t: number) =>
+    view.targets[t * TARGET_FLOATS + TARGET.SOURCE] === TARGET_SOURCE.NONE;
+  const o = m * MODIFIER_VALUE_COUNT;
+  const values = view.modifierValues;
+  const weight = values[o + MODIFIER_VALUE.WEIGHT];
+  const error = values[o + MODIFIER_VALUE.AIM_ERROR];
+  if (!(weight > 0)) {
+    // Skipped before its run (its own weight 0): its values zeroed, not NaN
+    if (!Number.isNaN(error)) return 'skipped (weight 0)';
+    if (isUnset(modifier.target)) return `its target ${targets[modifier.target]?.name} is unset`;
+    if (isUnset(modifier.barrelTarget)) {
+      return `its barrel ${targets[modifier.barrelTarget]?.name} is unset`;
+    }
+    const layer = view.layers[modifier.layer];
+    if (layer && !(layer.layerWeight > 0)) return `its layer ${layer.layer.name} is out`;
+    return "its barrel isn't on a bone its spine turns (a holster, a world place, a free entity)";
+  }
+  const head = `weight ${weight.toFixed(2)}`;
+  if (Number.isNaN(error)) return head;
+  const yawPitch = formatYawPitch(
+    values[o + MODIFIER_VALUE.AIM_ERROR_YAW],
+    values[o + MODIFIER_VALUE.AIM_ERROR_PITCH]
+  );
+  const correction = values[o + MODIFIER_VALUE.AIM_CORRECTION];
+  const miss = values[o + MODIFIER_VALUE.AIM_MISS];
+  const isAtMax = miss > 1e-4 && correction >= modifier.maxAngle - 1e-4;
+  return `${head} · barrel ${formatDegrees(error)} off (${yawPitch}) · turned ${formatDegrees(correction)}${isAtMax ? ', at the max' : ''} · misses ${formatDegrees(miss)}`;
 };
 
 /** A point as "(0.40, 1.20, -0.60)" */

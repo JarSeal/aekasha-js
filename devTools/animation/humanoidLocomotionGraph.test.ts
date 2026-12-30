@@ -23,7 +23,7 @@ import { SRC_DIR } from '../paths';
 // L37): its crouch and the ground ahead; p386 Phase 1 (U2, U4, U5): its upper layer, and Phase 2
 // (U9, U10): the stances' machine and the one-hand carry's layer, Phase 3 (U13-U15): the aim
 // layer and the AIM_YAW, Phase 4 (U17, U21-U24): the actions and the gesture layer, and Phase 5
-// (U29-U32): the hits, the breath and the rifle's aim; its compiled rows and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
+// (U29-U32): the hits, the breath and the rifle's aim; p403 Phase 3: the AIM_IK and the LOOK_AT; its compiled rows and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
 // checks the graph's data says what the plan decided)
 
 const HUMANOID_LOCOMOTION_DIR = path.join(SRC_DIR, 'toolkit/animations/humanoidLocomotion');
@@ -338,6 +338,8 @@ describe('the humanoid locomotion graph', () => {
       'AIM_YAW',
       'FOOT_LOCK',
       'FOOT_IK',
+      'AIM_IK',
+      'LOOK_AT',
       'LIMB_CLAMP',
     ]);
     // Each foot on its own floor: its rays at the heel, the ball and the toe's tip (p402 Phase 4),
@@ -364,6 +366,52 @@ describe('the humanoid locomotion graph', () => {
     for (const locomotionState of ['SLIDE', 'TUMBLE', 'GET_UP']) {
       expect(weightOf({ isGrounded: true, locomotionState }), locomotionState).toBe(0);
     }
+  });
+
+  // p403 Phase 3
+  it("closes the aim with an AIM_IK in the guns' idles alone, and looks with a LOOK_AT outside the full-body AnimStates", () => {
+    expect(definition.targets).toEqual({
+      lookAt: { type: 'POINT' },
+      aim: { type: 'POINT' },
+      barrel: { type: 'TRANSFORM' },
+    });
+    const valueOf = (type: string, set: Values) => {
+      const expression = graph.expressions.find(({ slot }) => slot === modifierOf(type).weightSlot);
+      evaluateAnimValue(expression!.program, valuesOf(set), stack);
+      return stack[0];
+    };
+    // AIM_IK: on the aim layer (its weight), the aim point onto the barrel, the default 10°
+    const aimIk = modifierOf('AIM_IK');
+    expect(aimIk.layer).toBe(graph.layers.indexOf(aim));
+    expect(aimIk.target).toBe(graph.targetIndex.get('aim'));
+    expect(aimIk.barrelTarget).toBe(graph.targetIndex.get('barrel'));
+    expect(aimIk.maxAngle).toBeCloseTo((10 * Math.PI) / 180);
+    expect(aimIk.weightRate).toBeCloseTo(10);
+    // aimHold: the guns' idles alone, so a shot's kick and a reload's tip stay the clips'
+    for (const state of upper.states) {
+      const isIdle = state.name === 'pistolIdle' || state.name === 'rifleIdle';
+      expect(writesVar(upper, state.name, 'aimHold'), state.name).toBe(isIdle ? 1 : 0);
+    }
+    expect(valueOf('AIM_IK', { aimHold: true })).toBe(1);
+    expect(valueOf('AIM_IK', { aimHold: false })).toBe(0);
+    expect(valueOf('AIM_IK', { aimHold: true, hitOn: true })).toBe(0);
+    // LOOK_AT: its target unset until the app's, the chest kept by the aim layer's weight
+    const look = modifierOf('LOOK_AT');
+    expect(look.target).toBe(graph.targetIndex.get('lookAt'));
+    expect(look.chestLayer).toBe(graph.layers.indexOf(aim));
+    expect(look.layer).toBe(0);
+    expect(look.weightRate).toBeCloseTo(5);
+    expect(look.hasEyes).toBe(true);
+    expect(valueOf('LOOK_AT', {})).toBe(1);
+    expect(valueOf('LOOK_AT', { aimOn: true, upperOn: true })).toBe(1);
+    for (const off of ['fullBody', 'gestureOn', 'hitOn']) {
+      expect(valueOf('LOOK_AT', { [off]: true }), off).toBe(0);
+    }
+    // After the feet (whose pelvis drop moves the muzzle and the head), before the clamp
+    const order = graph.modifiers.map(({ typeName }) => typeName);
+    expect(order.indexOf('AIM_IK')).toBeGreaterThan(order.indexOf('FOOT_IK'));
+    expect(order.indexOf('AIM_IK')).toBeGreaterThan(order.indexOf('AIM_YAW'));
+    expect(order.indexOf('LOOK_AT')).toBe(order.indexOf('AIM_IK') + 1);
   });
 
   it('clamps every end over the floor in the full-body AnimStates alone, each end casting', () => {

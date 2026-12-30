@@ -86,7 +86,7 @@ import {
   registerEditorGraphTable,
   showEditorGraphTableRow,
 } from './_dbg__AnimationEditorTableWindow';
-import { findItemSocket, getPreviewItem } from './_dbg__AnimationEditorSocketItem';
+import { findItemSocket, getModelSockets, getPreviewItem } from './_dbg__AnimationEditorSocketItem';
 import { getManifestBones } from '../_dbg__GuessBoneRoles';
 import { getMomentControls, getMomentFacts, type InstanceGraph } from './_dbg__InstanceMoment';
 import { createEditorSandbox } from './_dbg__AnimationEditorSandbox';
@@ -266,12 +266,13 @@ const getGraphInstance = (): SandboxInstance | null => {
  * context) */
 const ikControls: Pick<
   EditorIk,
-  'getTarget' | 'setOn' | 'setTarget' | 'putAtEnd' | 'modifierDraw'
+  'getTarget' | 'setOn' | 'setTarget' | 'putAtEnd' | 'getSockets' | 'modifierDraw'
 > = {
   getTarget: (name) => ui?.ik.getTarget(name),
   setOn: (name, isOn) => ui?.ik.setOn(name, isOn),
   setTarget: (name, changes, last) => ui?.ik.setTarget(name, changes, last),
   putAtEnd: (name) => ui?.ik.putAtEnd(name),
+  getSockets: () => ui?.ik.getSockets() ?? [],
   modifierDraw: {
     canDraw: () => ui?.ik.modifierDraw.canDraw() ?? false,
     isDrawn: (m) => ui?.ik.modifierDraw.isDrawn(m) ?? false,
@@ -1015,6 +1016,7 @@ const createUI = () => {
     getInstance: getGraphInstance,
     getGraphId: () => sandbox.getSetup()?.graph ?? null,
     getTargets: () => state.sandbox.targets,
+    getSockets: () => getModelSockets(getData(), state.modelId),
     onChange: (last) => {
       if (last) persist();
       ui?.drawer.refresh();

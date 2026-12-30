@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.schemas/inputMap.schema.json",
   "name": "Armed character",
-  "description": "Moves North, West, South and East, and handles the pistol.",
+  "description": "Moves North, West, South and East, handles the pistol, and turns the head's look on and off.",
   "actions": {
     "move": { "type": "AXIS_2D", "name": "Move" },
     "run": { "type": "BUTTON", "name": "Run", "description": "Runs while held." },
@@ -13,6 +13,11 @@
       "type": "BUTTON",
       "name": "Take a hit",
       "description": "A hit on the chest from the target's side."
+    },
+    "look": {
+      "type": "BUTTON",
+      "name": "Look at the orb or not",
+      "description": "The head follows the orb circling the floor, or doesn't."
     }
   },
   "bindings": {
@@ -34,6 +39,7 @@
       { "device": "KEYBOARD", "keys": [" "] }
     ],
     "reload": [{ "device": "KEYBOARD", "keys": ["r"] }],
-    "hit": [{ "device": "KEYBOARD", "keys": ["g"] }]
+    "hit": [{ "device": "KEYBOARD", "keys": ["g"] }],
+    "look": [{ "device": "KEYBOARD", "keys": ["l"] }]
   }
 }

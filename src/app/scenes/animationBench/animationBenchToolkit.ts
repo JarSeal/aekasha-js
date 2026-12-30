@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { ComponentType, createSeededRandom, spawnImportedAsset } from 'aekasha';
 import type { ECSWorld } from 'aekasha';
-import { setAnimationClipSet, setAnimationGraphAsync } from 'aekasha/animation';
+import { setAnimationClipSet, setAnimationGraphAsync, setAnimationTarget } from 'aekasha/animation';
 import {
   startEngineBrackets,
   type EngineCharacter,
@@ -9,6 +9,7 @@ import {
 } from './animationBenchEngine';
 import {
   createToolkitScript,
+  groupOf,
   writeToolkitFacts,
   writeToolkitStartFacts,
 } from './animationBenchToolkitScript';
@@ -23,6 +24,9 @@ import {
 // since p388 Phase 3, three's before) is timed per call by a wrapper on each instance's skeletons (`skeletonMs`: two `performance.now()` a call, about 0.1 µs, in it).
 // `?animBenchShadow=true` makes the sun cast (each shadow pass skins the meshes again);
 // `?animBenchSpread=crowd` places them as a third-person crowd (`getCrowdPositions`).
+// `?animBenchIk=true` (p403 Phase 3) runs the graph's `AIM_IK` and `LOOK_AT` too: the aimers'
+// `barrel` the pistol's muzzle at `weaponR` (no pistol is drawn: the socket stands in for it),
+// their `aim` and everyone's `lookAt` written by the script each frame.
 
 /** A test character: its import, its locomotion clip set and its pistol stance's set */
 export type ToolkitModel = 'AEKASHA' | 'UAL' | 'MPFB';
@@ -121,8 +125,15 @@ export const castSun = (world: ECSWorld, sunId: number | undefined, reach: numbe
   camera.updateProjectionMatrix();
 };
 
-/** TOOLKIT's settings (`animationBench.ts`' URL parameters) */
-export type ToolkitSettings = { model: ToolkitModel; shadow: boolean };
+/** TOOLKIT's settings (`animationBench.ts`' URL parameters; `ik` TOOLKIT's alone) */
+export type ToolkitSettings = { model: ToolkitModel; shadow: boolean; ik?: boolean };
+
+/** The pistol's muzzle in `weaponR`'s space (the Armed character example's), the aimers' `barrel`
+ * with `ik` */
+const PISTOL_BARREL = {
+  socket: 'weaponR',
+  offset: { position: { x: 0, y: 0.064, z: 0.22 } },
+} as const;
 
 /**
  * Spawns the characters at `positions`, attaches the toolkit graph with the model's clip sets,
@@ -195,6 +206,10 @@ export const finishToolkitCharacters = (
       throw new Error(`Animation bench: the clip set "${model.pistol}" was refused.`);
     }
     writeToolkitStartFacts(entityId, index, world, opts.hasBodies);
+    const group = groupOf(index);
+    if (settings.ik && (group === 'AIM' || group === 'AIM_WALK')) {
+      setAnimationTarget(entityId, 'barrel', PISTOL_BARREL, world);
+    }
     reach = Math.max(reach, Math.abs(position.x), Math.abs(position.z));
     const root = world.getComponent(entityId, ComponentType.OBJECT3D)?.value;
     root?.traverse((object) => {
@@ -210,20 +225,23 @@ export const finishToolkitCharacters = (
 
 /**
  * Starts the script's Facts (the driver; with bodies the app's only) in the brackets
- * (`startEngineBrackets`).
+ * (`startEngineBrackets`), and with `isIk` the IK targets from each character's spawn place
+ * (TOOLKIT's characters don't move).
  * @returns the remover of its systems
  */
 export const startToolkitAnimating = (
   world: ECSWorld,
   characters: EngineCharacter[],
   frame: EngineFrame,
-  hasBodies: boolean
+  hasBodies: boolean,
+  isIk = false
 ) => {
-  const script = createToolkitScript(characters.length, world, hasBodies);
+  const script = createToolkitScript(characters.length, world, hasBodies, isIk);
   return startEngineBrackets(world, frame, (clock) => {
     script.time[0] = clock[0];
     for (let i = 0; i < characters.length; i++) {
-      writeToolkitFacts(script, characters[i].entityId, characters[i].index);
+      const character = characters[i];
+      writeToolkitFacts(script, character.entityId, character.index, character.position);
     }
   });
 };

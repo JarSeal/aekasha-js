@@ -15,9 +15,11 @@ import {
   getUpperBodyCopy,
   getUpperBodyHeaders,
   HEADER_SIZE,
+  LOOK_ORB,
   UPPER_BODY_LABEL_FADE,
   UPPER_BODY_GAITS,
   UPPER_BODY_STANCES,
+  writeLookOrb,
 } from './animationShowcaseUpperBody';
 
 const row = SHOWCASE_ROWS.find(({ id }) => id === 'upperBody')!;
@@ -114,4 +116,37 @@ test('the labels whole within the preset, gone from the landings row’s', () =>
     expect(distance(own), `copy ${i}`).toBeLessThan(UPPER_BODY_LABEL_FADE.near);
     expect(distance(landings), `copy ${i}`).toBeGreaterThan(UPPER_BODY_LABEL_FADE.far);
   }
+});
+
+// p403 Phase 3
+test('the look’s orb: across the block in front of the front line, in the preset, ahead of every copy', () => {
+  const area = row.area!;
+  const left = getCopyX(row, 0);
+  const right = getCopyX(row, UPPER_BODY_GAITS.length - 1);
+  const front = getCopyZ(row, 0);
+  const at = { x: 0, y: 0, z: 0 };
+  let least = Infinity;
+  let most = -Infinity;
+  for (let time = 0; time < LOOK_ORB.period; time += 0.05) {
+    writeLookOrb(row, time, at);
+    least = Math.min(least, at.x);
+    most = Math.max(most, at.x);
+    const where = `${time.toFixed(2)} s: ${at.x.toFixed(2)}`;
+    expect(at.z, where).toBeGreaterThan(front);
+    // Short of the pistols' targets, so it never passes in front of one's laser-straight line
+    expect(at.z, where).toBeLessThan(front + AIM_TARGET.ahead);
+    expect(at.x >= area.minX && at.x <= area.maxX, where).toBe(true);
+    for (const aspect of [16 / 9, 4 / 3]) {
+      expect(isInRowView(row, 50, aspect, at.x, at.y, at.z), where).toBe(true);
+    }
+    // Ahead of every copy (within LOOK_AT's 100° of its forward, +z): none lets it go
+    for (let i = 0; i < row.copies.length; i++) {
+      const angle = Math.atan2(Math.abs(at.x - getCopyX(row, i)), at.z - getCopyZ(row, i));
+      expect(angle, `${where}, copy ${i}`).toBeLessThan((100 * Math.PI) / 180);
+    }
+  }
+  expect(least).toBeCloseTo(left - LOOK_ORB.beyond, 1);
+  expect(most).toBeCloseTo(right + LOOK_ORB.beyond, 1);
+  // At the scene runner's probe (2 s), right of the centre
+  expect(writeLookOrb(row, 2, at).x).toBeGreaterThan((left + right) / 2);
 });
