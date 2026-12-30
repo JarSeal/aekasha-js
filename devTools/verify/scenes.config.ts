@@ -917,6 +917,12 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         params: { exampleArmedCharacterDrawn: 'true' },
         reason: 'The stance, the aim layer, AIM_YAW and the body turned in the step',
       },
+      // p404 Phase 5
+      {
+        id: 'rifle',
+        params: { exampleArmedCharacterDrawn: 'true', exampleArmedCharacterGun: 'rifle' },
+        reason: 'The rifle drawn from the back, shouldered, the left palm on its handguard',
+      },
     ],
   },
   // p401 Phase 5: the IK example. At the probe (2 s) the claw has eased from the idle's grip point

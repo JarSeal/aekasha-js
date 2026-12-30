@@ -85,8 +85,9 @@ import {
 // locomotion row (p385: two JSON characters on the toolkit's `humanoidLocomotion` graph, run by a
 // script on the physics steps, `animationShowcaseLocomotion.ts`, each labelled with its AnimState,
 // its Phrase part, its drift, its tilt, its feet's locks and its leg; p386: its stances on the
-// graph's upper layers every 12 s, unarmed, pistol, carry and one-hand carry, holding the toolkit's
-// pistol, a crate or a lantern box at its rig's sockets, `?animationShowcaseArmed=true` from the
+// graph's upper layers every 12 s, unarmed, pistol, carry, one-hand carry and (p404 Phase 5) rifle,
+// holding the toolkit's pistol, a crate, a lantern box or the toolkit's rifle (slung on the back
+// outside its turn) at its rig's sockets, `?animationShowcaseArmed=true` from the
 // pistol, `?animationShowcaseStance=<name>` one stance held; armed, each aims at a target sweeping
 // round it, its aim Facts from `getAimAngles`; p386 Phase 4: each stance turn's actions requested
 // on the frame clock, the carries got and left by their pick-ups and put-downs, a thrown ball,
@@ -390,6 +391,7 @@ const LOCOMOTION_SET_SUFFIXES: Record<string, string> = {
  * toolkit graph's upper layers play them for the `stance` Fact */
 const STANCE_SETS = {
   pistol: 'humanoidPistol',
+  rifle: 'humanoidRifle',
   carry: 'humanoidCarry',
   carryOneHand: 'humanoidCarryOneHand',
 } as const;
@@ -433,7 +435,7 @@ const updateCopyAim = (
   if (!getAimAngles(entityId, aimTarget, aimAngles, AIM_FROM)) return '';
   setAnimationFact(entityId, 'aimYaw', aimAngles.yaw);
   setAnimationFact(entityId, 'aimPitch', aimAngles.pitch);
-  // The graph's AIM_IK puts the barrel (the pistol, `createCopyItems`) on it (p403 Phase 3)
+  // The graph's AIM_IK puts the barrel (the gun in the hand, `createCopyItems`) on it (p403 Phase 3)
   setAnimationTarget(entityId, 'aim', aimSource);
   return `aim ${describeAngle(aimAngles.yaw, 'left', 'right')} ${describeAngle(aimAngles.pitch, 'up', 'down')}`;
 };
@@ -449,7 +451,7 @@ const describeUpperState = (upper: string | undefined, oneHand: string | undefin
  * `animation`): the script on the steps, and a label over each, its stance and upper AnimState,
  * its base AnimState, its last action event, its feet's locks and its leg. Their stance on the
  * frame clock (a look, not the simulation; `animationShowcaseStances.ts`): each copy's library's
- * stance sets put on once under their names (`pistol`, `carry`, `carryOneHand`; unseen while the
+ * stance sets put on once under their names (`pistol`, `rifle`, `carry`, `carryOneHand`; unseen while the
  * upper layers are at 0), its `stance` Fact set at each turn (the graph draws, holsters and
  * switches, the layers easing in and out by themselves), a carry got and left by its actions, and
  * each turn's actions requested on the clock (p386 Phase 4, `animationShowcaseActions.ts`) and its
@@ -487,7 +489,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       align: 'LEFT',
       fade: LOCOMOTION_LABEL_FADE,
     });
-    const items = createCopyItems(character!, entityId, () => visit.isCurrent);
+    const items = createCopyItems(character!, entityId, () => visit.isCurrent, 'CLIP', true);
     itemsByInstance.set(entityId, items);
     // The copy running its script mirrored aims round the other way
     const isMirrored = getCopyX(row, i) < 0;
@@ -545,7 +547,8 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
             | undefined
         )?.velocity.length ?? 0;
       setCopyExertion(items, visit.heldExertion ?? stepExertion(items.exertion, speed, dt));
-      const aim = updateCopyAim(items, entityId, stance === 'PISTOL', visit.time, isMirrored);
+      const isArmed = stance === 'PISTOL' || stance === 'RIFLE';
+      const aim = updateCopyAim(items, entityId, isArmed, visit.time, isMirrored);
       const word = stance ? LOCOMOTION_STANCE_LABELS[stance] : '';
       const upperState = describeUpperState(upper, oneHand);
       // The stance on a line of its own (none unarmed and holstered): on the first, the two

@@ -34,6 +34,7 @@ declare module 'aekasha' {
       move: { type: 'AXIS_2D' };
       run: { type: 'BUTTON' };
       draw: { type: 'BUTTON' };
+      switchGun: { type: 'BUTTON' };
       nextTarget: { type: 'BUTTON' };
       fire: { type: 'BUTTON' };
       reload: { type: 'BUTTON' };

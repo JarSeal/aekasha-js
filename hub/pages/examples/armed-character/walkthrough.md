@@ -26,7 +26,7 @@ libraries they name.
 
 ## The pistol
 
-<<< src/app/examples/armedCharacter/exampleArmedCharacter.ts#pistol
+<<< src/app/examples/armedCharacter/exampleArmedCharacter.ts#guns
 
 - **Two sockets.** `holsterR` and `weaponR` are named places in the mannequin's rig JSON, on its hip
   and in its right hand. [`attachToBone`](api:attachToBone) puts the pistol on one, and attaching it

@@ -25,7 +25,7 @@ const SHOT_WAIT = 0.3;
 export const LOCOMOTION_ACTIONS: Readonly<
   Record<LocomotionStance, readonly ShowcaseActionRequest[]>
 > = {
-  // After the one-hand carry's put-down (about 2 s; none on the visit's first turn): the gestures,
+  // After the rifle's holster (about 1.5 s; none on the visit's first turn): the gestures,
   // then the full-body ones, the dance stopped by the trigger. The first at 2.5 s: the scene runner's
   // probe at 2 s sees the row standing
   UNARMED: [
@@ -54,6 +54,16 @@ export const LOCOMOTION_ACTIONS: Readonly<
   CARRY: [{ at: 7, action: 'interact' }],
   // After the crate's put-down and the lantern's pick-up (about 4.5 s): the free hand's gesture
   CARRY_ONE_HAND: [{ at: 7, action: 'yes', wait: WAIT }],
+  // After the lantern's put-down and the draw from the back (about 4 s): shots, a reload, shots
+  // (p404 Phase 5: the left palm on the handguard through them, off it for the magazine)
+  RIFLE: [
+    { at: 5, action: 'fire', wait: SHOT_WAIT },
+    { at: 5.5, action: 'fire', wait: SHOT_WAIT },
+    { at: 6, action: 'fire', wait: SHOT_WAIT },
+    { at: 7, action: 'reload', wait: WAIT },
+    { at: 9.5, action: 'fire', wait: SHOT_WAIT },
+    { at: 10, action: 'fire', wait: SHOT_WAIT },
+  ],
 };
 
 /**

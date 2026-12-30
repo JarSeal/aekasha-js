@@ -45,9 +45,13 @@ import type { LocomotionStance } from './animationShowcaseStances';
 // `carryHandleL` and `carryHandleR` on the crate's sides, the left hand's through the crate's ways
 // and both in the carry's idle, so a crate of another width is held by its sides). The items hang
 // from the hand by their handles (`CarryWay.handle`): the crate by its right side, the lantern 14 cm
-// under the fist. A look, on the frame clock: nothing here is a physics body.
+// under the fist. p404 Phase 5: the toolkit's rifle, slung on the rig's `rifleBack` and in
+// `weaponR` from the draw's `grip` to the holster's, the graph's `rifleSling` the socket and its
+// `handguard` the rifle (the left palm's hold on it); the graph's `barrel` follows whichever gun is
+// in the hand. A look, on the frame clock: nothing here is a physics body.
 
 type PistolSocket = 'weaponR' | 'holsterR';
+type RifleSocket = 'weaponR' | 'rifleBack';
 
 /** The pistol's muzzle in its frame (the `weaponR` socket's), its barrel along +z: the graph's
  * `barrel` target's offset (the Armed character example's) */
@@ -59,6 +63,18 @@ const PISTOL_MUZZLE = { position: { x: 0, y: 0.064, z: 0.22 } } as const;
 const PISTOL_SUPPORT = {
   position: { x: 0.0174, y: -0.0519, z: -0.0444 },
   rotation: { x: -3.4, y: -32.1, z: -50.2 },
+} as const;
+
+/** The rifle's muzzle in its frame (the `weaponR` socket's, the pistol's), its barrel along +z: the
+ * graph's `barrel` target's offset while the rifle is in the hand (its import JSON's description) */
+const RIFLE_MUZZLE = { position: { x: 0, y: 0.076, z: 0.599 } } as const;
+
+/** Where the left palm (the rig's `palmL`) holds the rifle's handguard, in the rifle's frame (m,
+ * degrees): the graph's `handguard` target's offset, the rifle clips' hold (`HandIkHolds.test.ts`
+ * measures it; the Armed character example's) */
+const RIFLE_HANDGUARD = {
+  position: { x: 0.0172, y: 0.0514, z: 0.25 },
+  rotation: { x: -90, y: -35, z: 90 },
 } as const;
 
 /** Where a copy is in a carry's way: none, its pick-up asked or playing, holding the item, its
@@ -74,6 +90,11 @@ export type CopyItems = {
   /** Where the pistol is to be, and where it's attached (null: not yet) */
   pistolSocket: PistolSocket;
   pistolAttached: PistolSocket | null;
+  /** The rifle (none without one, or until it's spawned), where it's to be and where it's
+   * attached */
+  rifle: number | undefined;
+  rifleSocket: RifleSocket;
+  rifleAttached: RifleSocket | null;
   crate: number;
   /** The crate's width (m, `CRATES`), its handles at its sides' centres */
   crateWidth: number;
@@ -120,25 +141,42 @@ const setVisible = (entityId: number, isVisible: boolean) => {
   if (object) object.visible = isVisible;
 };
 
-/** Puts the copy's pistol in a socket (attached once it's spawned; again only on a change) */
+/** Puts the copy's pistol in a socket (attached once it's spawned; again only on a change); in the
+ * hand, the graph's `barrel` */
 const placePistol = (items: CopyItems, socket: PistolSocket) => {
   items.pistolSocket = socket;
   if (items.pistol === undefined || items.pistolAttached === socket) return;
   items.pistolAttached = socket;
   attachToBone(items.pistol, { instance: items.instance, socket });
+  if (socket === 'weaponR') {
+    setAnimationTarget(items.instance, 'barrel', { entity: items.pistol, offset: PISTOL_MUZZLE });
+  }
+};
+
+/** Puts the copy's rifle in a socket, as `placePistol` the pistol */
+const placeRifle = (items: CopyItems, socket: RifleSocket) => {
+  items.rifleSocket = socket;
+  if (items.rifle === undefined || items.rifleAttached === socket) return;
+  items.rifleAttached = socket;
+  attachToBone(items.rifle, { instance: items.instance, socket });
+  if (socket === 'weaponR') {
+    setAnimationTarget(items.instance, 'barrel', { entity: items.rifle, offset: RIFLE_MUZZLE });
+  }
 };
 
 /**
  * A copy's items, the crate (the clips' by default; another held only from the start, as its
  * pick-up's floor places and handle are the clips' crate's), the lantern box, the target, the ball
  * and the dart made hidden and the pistol spawned (in its holster till the graph says otherwise),
- * then set as its graph's `barrel` and `supportGrip` targets.
+ * then set as its graph's `barrel` and `supportGrip` targets; with `hasRifle` the rifle too (on its
+ * back), its `handguard` target.
  */
 export const createCopyItems = (
   character: string,
   instance: number,
   isCurrent: () => boolean,
-  crate: CrateKind = 'CLIP'
+  crate: CrateKind = 'CLIP',
+  hasRifle = false
 ): CopyItems => {
   const hidden = (appId: string, geo: string, mat: string) => {
     const entityId = createMeshEntity({ geo, mat, castShadow: true }, { appId });
@@ -151,6 +189,9 @@ export const createCopyItems = (
     pistol: undefined,
     pistolSocket: 'holsterR',
     pistolAttached: null,
+    rifle: undefined,
+    rifleSocket: 'rifleBack',
+    rifleAttached: null,
     crate: hidden(`${character}:crate`, CRATES[crate].geo, 'animationShowcaseCrate'),
     crateWidth: CRATES[crate].width,
     lantern: hidden(
@@ -189,20 +230,38 @@ export const createCopyItems = (
     placePistol(items, items.pistolSocket);
     // The barrel and the off hand's grip follow the pistol between its sockets: in the holster the
     // AIM_IK corrects nothing, and the left HAND_IK is on in the pistol's idle and shots alone
-    setAnimationTarget(instance, 'barrel', { entity: items.pistol, offset: PISTOL_MUZZLE });
+    if (items.rifleAttached !== 'weaponR') {
+      setAnimationTarget(instance, 'barrel', { entity: items.pistol, offset: PISTOL_MUZZLE });
+    }
     setAnimationTarget(instance, 'supportGrip', { entity: items.pistol, offset: PISTOL_SUPPORT });
   });
+  if (hasRifle) {
+    void spawnImportedAsset('rifle', {
+      material: 'animationShowcaseVertexColors',
+      castShadow: true,
+      entityOpts: { appId: `${character}:rifle` },
+    }).then(({ meshEntityIds }) => {
+      if (!isCurrent() || meshEntityIds[0] === undefined) return;
+      items.rifle = meshEntityIds[0];
+      placeRifle(items, items.rifleSocket);
+      // The left palm's hold follows the rifle: its HAND_IKs are on where the rifle's clips have
+      // the palm on it
+      setAnimationTarget(instance, 'handguard', { entity: items.rifle, offset: RIFLE_HANDGUARD });
+    });
+  }
   return items;
 };
 
 /**
  * Sets the copy's graph's hand targets that follow the rig or the items, once its graph is on:
  * `holster` the rig's `holsterR` socket (the draw's and the holster's HAND_IK put the right hand's
- * `weaponR` on it at the grip), `carryHandleL` and `carryHandleR` the crate's sides wherever it is
- * (on the floor, the right hand, the chest; the crate's frame's +x its left).
+ * `weaponR` on it at the grip), `rifleSling` the rig's `rifleBack` (the rifle's alike), and
+ * `carryHandleL` and `carryHandleR` the crate's sides wherever it is (on the floor, the right hand,
+ * the chest; the crate's frame's +x its left).
  */
 export const setHandTargets = (items: CopyItems) => {
   setAnimationTarget(items.instance, 'holster', { socket: 'holsterR' });
+  setAnimationTarget(items.instance, 'rifleSling', { socket: 'rifleBack' });
   const half = items.crateWidth / 2;
   setAnimationTarget(items.instance, 'carryHandleL', {
     entity: items.crate,
@@ -432,7 +491,7 @@ export const onCopyAction = (items: CopyItems, type: string, action: string) => 
 const handMatrix = new Matrix4();
 const arc = { ahead: 0, up: 0 };
 
-/** A copy's `animation.notify`: the pistol at a draw's or a holster's `grip`, an item at a
+/** A copy's `animation.notify`: a gun at its draw's or its holster's `grip`, an item at a
  * pick-up's `grip` and a put-down's `release` (each told by both layers playing the clip: the second
  * changes nothing), the ball at a throw's `release` */
 export const onCopyNotify = (
@@ -445,6 +504,8 @@ export const onCopyNotify = (
   const { way } = items;
   if (notify === 'grip' && clip === 'Pistol_Draw') placePistol(items, 'weaponR');
   else if (notify === 'grip' && clip === 'Pistol_Holster') placePistol(items, 'holsterR');
+  else if (notify === 'grip' && clip === 'Rifle_Draw') placeRifle(items, 'weaponR');
+  else if (notify === 'grip' && clip === 'Rifle_Holster') placeRifle(items, 'rifleBack');
   else if (way && notify === 'grip' && clip === way.pickUpClip && items.phase === 'PICKING') {
     if (items.isGripped) return;
     items.isGripped = true;
@@ -467,15 +528,18 @@ export const onCopyNotify = (
 };
 
 /**
- * A copy's items by its upper layer's AnimState and the clock, each frame: the pistol in the hand
- * while its idle, a shot or a reload plays and in the holster outside the draw and the holster
- * (whose `grip` notifies move it: a draw or a holster under a full-body AnimState, the layer at 0,
- * tells none), and the thrown ball along its arc.
+ * A copy's items by its upper layer's AnimState and the clock, each frame: a gun in the hand while
+ * its idle, a shot or a reload plays and in its holster (the pistol's `holsterR`, the rifle's
+ * `rifleBack`) outside its draw and its holster (whose `grip` notifies move it: a draw or a holster
+ * under a full-body AnimState, the layer at 0, tells none), and the thrown ball along its arc.
  */
 export const updateCopyItems = (items: CopyItems, upper: string | undefined, time: number) => {
   if (upper === 'pistolIdle' || upper === 'pistolFire' || upper === 'pistolReload') {
     placePistol(items, 'weaponR');
   } else if (upper !== 'pistolEquip' && upper !== 'pistolUnequip') placePistol(items, 'holsterR');
+  if (upper === 'rifleIdle' || upper === 'rifleFire' || upper === 'rifleReload') {
+    placeRifle(items, 'weaponR');
+  } else if (upper !== 'rifleEquip' && upper !== 'rifleUnequip') placeRifle(items, 'rifleBack');
   if (items.ballSince < 0) return;
   const t = time - items.ballSince;
   writeThrowArc(t, arc);

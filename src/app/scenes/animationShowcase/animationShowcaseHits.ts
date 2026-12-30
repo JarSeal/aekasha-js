@@ -56,6 +56,12 @@ export const LOCOMOTION_HITS: Readonly<Record<LocomotionStance, readonly Showcas
     { at: 9.8, area: 'STOMACH', from: 0 },
     { at: 11, area: 'CHEST', from: 90 },
   ],
+  // The rifle shouldered: over the aim, the reload and a shot
+  RIFLE: [
+    { at: 6.6, area: 'CHEST', from: 0 },
+    { at: 8.2, area: 'RIGHT_SHOULDER', from: 0 },
+    { at: 10.05, area: 'CHEST', from: -90 },
+  ],
 };
 
 /** The dart marking a hit: its middle's distance from the body's axis (m), how long it shows (s),
