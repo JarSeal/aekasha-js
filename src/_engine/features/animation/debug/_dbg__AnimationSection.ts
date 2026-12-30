@@ -351,6 +351,8 @@ const DRAW_HINTS: Record<string, string> = {
     'The spine; from the muzzle the barrel (orange) and where it pointed before the turn (violet), the aim point (magenta) and the miss (red)',
   HAND_IK:
     'The arm and its tip, the pole (violet), the target (magenta; the frame the tip takes when it matches the rotation), where the pose had the tip (orange) and the miss (red)',
+  SPRING_CHAIN:
+    "The chain to its tip, the pose's chain (violet), the simulated points (magenta), the colliders where they stop the points (cyan) and the tip's offset from the pose's (red)",
 };
 
 /**

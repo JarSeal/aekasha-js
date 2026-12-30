@@ -654,7 +654,10 @@ const stepFrame = (
     // The step's time in this frame's: 0 last frame's, 1 this one's
     const u = advance > 0 ? (steps * step - before) / advance : 1;
     numbers[STEP_NUMBER.POSE_SHARE] = u > 1 ? 1 : u > 0 ? u : 0;
-    stepPoints(state, solve, count, true);
+    const hits = stepPoints(state, solve, count, true);
+    if (hits > modifier.values[MODIFIER_VALUE.SPRING_HITS]) {
+      modifier.values[MODIFIER_VALUE.SPRING_HITS] = hits;
+    }
     state[SPRING_STATE.ACCUMULATOR] -= step;
   }
   if (state[SPRING_STATE.ACCUMULATOR] < 0) state[SPRING_STATE.ACCUMULATOR] = 0;
@@ -720,7 +723,9 @@ export const applySpringChain = (
   const stiffness = solve[SPRING_SOLVE.STIFFNESS];
   numbers[STEP_NUMBER.PULL] =
     stiffness >= 1 ? 1 : 1 - Math.pow(1 - stiffness, remainder / SHARE_STEP);
-  values[MODIFIER_VALUE.SPRING_HITS] = stepPoints(state, solve, count, false);
+  // The most points a step of the frame pushed (a whole step's shown one moves nothing)
+  const hits = stepPoints(state, solve, count, false);
+  if (hits > values[MODIFIER_VALUE.SPRING_HITS]) values[MODIFIER_VALUE.SPRING_HITS] = hits;
   for (let i = 0; i < count; i++) {
     const o = SPRING_STATE.POINTS + i * POINT_FLOATS + SPRING_POINT.POSE_X;
     for (let c = 0; c < 3; c++) state[o + c] = posePoints[i * 3 + c];

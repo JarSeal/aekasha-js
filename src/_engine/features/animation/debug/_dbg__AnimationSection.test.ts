@@ -753,6 +753,53 @@ describe('the IK modifiers (p401 Phase 4)', () => {
   });
 });
 
+// p405 Phase 1
+describe('a SPRING_CHAIN', () => {
+  test('its steps, its tip off the pose and the points on colliders; afresh, or skipped', async () => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+    ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, 'chain'));
+    const graph = defineAnimGraph({
+      facts: { w: { type: 'NUMBER', default: 1 } },
+      layers: [
+        { name: 'base', entry: 'hold', states: [{ name: 'hold', motion: { slot: 'still' } }] },
+      ],
+      modifiers: [
+        {
+          type: 'SPRING_CHAIN',
+          from: 'base',
+          to: 'link4',
+          weight: 'w',
+          stiffness: 0,
+          // Where its second link hangs once laid level (0.5 m under the pivot): it rests on it
+          colliders: [{ bone: 'base', radius: 0.1, offset: [0.5, 0, 0] }],
+        },
+      ],
+    });
+    expect(await setAnimationGraphAsync(entityId, graph, { clips: { still: 'still' } })).toBe(true);
+    data.root.rotation.z = -Math.PI / 2;
+    run(1);
+    const { root, update } = openSections();
+    expect(getText(root, '1. SPRING_CHAIN')).toBe('weight 1.00 · started afresh on the pose');
+    // 0.1 s frames: 6 steps at 60 Hz
+    run(1);
+    update();
+    expect(getText(root, '1. SPRING_CHAIN')).toMatch(
+      /^weight 1\.00 · 6 steps · tip \d+\.\d cm off the pose$/
+    );
+    run(20);
+    update();
+    expect(getText(root, '1. SPRING_CHAIN')).toMatch(
+      /^weight 1\.00 · 6 steps · tip \d+\.\d cm off the pose · \d+ points? on colliders$/
+    );
+    setAnimationFact(entityId, 'w', 0);
+    run(1);
+    update();
+    expect(getText(root, '1. SPRING_CHAIN')).toBe('skipped (weight 0)');
+  });
+});
+
 describe('the animated instance window', () => {
   test("opens for an animated instance, after a character's window", () => {
     registerAnimationInstanceWindow();

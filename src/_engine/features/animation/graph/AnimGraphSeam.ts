@@ -248,7 +248,7 @@ export const ANIM_MODIFIER = {
  * share of the layer's blend × its curves', 0-1), and with a wall where it is against it (`HAND_WALL`,
  * `HandIk.ts`') and its place's distance from the shoulder in the arm's lengths (`HAND_REACH`, NaN
  * without a wall); a `SPRING_CHAIN`'s steps this frame (its fixed rate's), its shown tip's
- * distance from the pose's (metres in the world), the points a collider pushed in its last step and
+ * distance from the pose's (metres in the world), the most points a collider pushed in one of its steps this frame and
  * whether it started afresh this frame (1: a settle, a teleport, weight 0 before). An IK
  * modifier's, a `SPRING_CHAIN`'s, a `LIMB_CLAMP`'s, a
  * `LOOK_AT`'s and an `AIM_IK`'s weight is the applied one: × its layer's (a `LIMB_CLAMP`'s × its

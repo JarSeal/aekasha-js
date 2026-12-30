@@ -497,13 +497,30 @@ const formatLimbLifts = (values: Float64Array, o: number) => {
   return lifts.length ? lifts.join(' · ') : 'every end over its margin';
 };
 
+// p405 Phase 1
+/** A `SPRING_CHAIN`'s last frame past its weight: "2 steps · tip 12.3 cm off the pose · 3 points
+ * on colliders" (its fixed steps this frame, its shown tip from the pose's, the points its
+ * colliders pushed), "started afresh" its first frame back from the pose */
+const formatSpring = (values: Float64Array, o: number) => {
+  if (values[o + MODIFIER_VALUE.SPRING_RESET] === 1) return 'started afresh on the pose';
+  const steps = values[o + MODIFIER_VALUE.SPRING_STEPS];
+  const hits = values[o + MODIFIER_VALUE.SPRING_HITS];
+  const offset = values[o + MODIFIER_VALUE.SPRING_OFFSET];
+  const parts = [
+    `${steps} step${steps === 1 ? '' : 's'}`,
+    `tip ${(offset * 100).toFixed(1)} cm off the pose`,
+  ];
+  if (hits > 0) parts.push(`${hits} point${hits === 1 ? '' : 's'} on colliders`);
+  return parts.join(' · ');
+};
+
 /** What a pose modifier did in the last frame read: a `STRIDE_WARP`'s "weight 1.00 · stride 1.32
  * · pelvis 4.1 cm down", an `ORIENTATION_WARP`'s "weight 1.00 · hips 12.5° left (move 30.0° left,
  * clips 17.5° left)", a `FOOT_LOCK`'s "weight 1.00 · L held 0.80 · 3.2 cm · R free 0.20" (each
  * foot's planted share, then its stretch held or its weight blending back; the pelvis' drop when
  * a held leg needed one), a `FOOT_IK`'s "weight 1.00 · L +3.2 cm 25.0° · R -1.0 cm · pelvis 4.1 cm
- * down" (each foot's lift onto the floor and its tilt; the pelvis' eased drop) or "no floor", or
- * why it did nothing */
+ * down" (each foot's lift onto the floor and its tilt; the pelvis' eased drop) or "no floor", a
+ * `SPRING_CHAIN`'s "weight 1.00 · 2 steps · tip 12.3 cm off the pose", or why it did nothing */
 export const formatModifier = (view: AnimationView, m: number) => {
   const { type } = view.graph!.modifiers[m].modifier;
   if (type === ANIM_MODIFIER.TWO_BONE_IK || type === ANIM_MODIFIER.CHAIN_IK) {
@@ -536,6 +553,7 @@ export const formatModifier = (view: AnimationView, m: number) => {
     return `${head} · ${formatFoot(values, o, 0)} · ${formatFoot(values, o, 1)}${pelvis}`;
   }
   if (type === ANIM_MODIFIER.LIMB_CLAMP) return `${head} · ${formatLimbLifts(values, o)}`;
+  if (type === ANIM_MODIFIER.SPRING_CHAIN) return `${head} · ${formatSpring(values, o)}`;
   if (type === ANIM_MODIFIER.AIM_YAW) {
     const turn = values[o + MODIFIER_VALUE.AIM_TURN];
     const aim = values[o + MODIFIER_VALUE.AIM_ANGLE];
