@@ -43,6 +43,7 @@ const TURN_SYSTEM_ID = 'exampleArmedCharacter:turn';
 const AIM_SYSTEM_ID = 'exampleArmedCharacter:aim';
 const LASER_SYSTEM_ID = 'exampleArmedCharacter:laser';
 const LOOK_SYSTEM_ID = 'exampleArmedCharacter:look';
+// #region gun-data (shown in the Hub: hub/pages/examples/armed-character/)
 /**
  * The two guns, each in the frame the `weaponR` socket holds it by (the grip at its origin, the
  * barrel along +z): its asset, its stance, the rig's socket it rests in and the graph's target set
@@ -59,7 +60,7 @@ const GUNS = {
     restTarget: 'holster',
     draw: 'Pistol_Draw',
     holster: 'Pistol_Holster',
-    muzzle: { x: 0, y: 0.064, z: 0.22 },
+    muzzle: { x: 0, y: 0.064, z: 0.181 },
     hold: {
       target: 'supportGrip',
       offset: {
@@ -84,6 +85,7 @@ const GUNS = {
 } as const;
 type GunName = keyof typeof GUNS;
 const GUN_NAMES = Object.keys(GUNS) as GunName[];
+// #endregion gun-data
 
 /** The orb's circle round the floor's centre: its radius (metres), the steps a round takes (20 s at
  * 60 steps a second) and where it starts (radians from +x toward +z) */
@@ -180,9 +182,9 @@ const createGunsAsync = async (hero: number, armed: ArmedState) => {
 // #endregion guns
 
 // #region turn (shown in the Hub: hub/pages/examples/armed-character/)
-/** The body's half of the aim, in the simulation: while the pistol is out the character faces its
- * target, so its moves are strafes. In the holster the facing is the brain's again, which turns it
- * to its move. */
+/** The body's half of the aim, in the simulation: while a gun is out the character faces its
+ * target, so its moves are strafes. Holstered, the facing is the brain's again, which turns it to
+ * its move. */
 const startTurning = (armed: Readonly<ArmedState>) => {
   const world = getECSWorld();
   world.addSystem(ECSSystemStage.APP_PHYSICS_STEP, TURN_SYSTEM_ID, () => {
@@ -270,7 +272,7 @@ const createLaser = (gunEntity: number, name: GunName, armed: Readonly<ArmedStat
 
 // #region look (shown in the Hub: hub/pages/examples/armed-character/)
 /** An orb circling the floor, which the head follows: the graph's LOOK_AT turns the spine, the
- * neck and the head toward its `lookAt` target (with the pistol out, the chest stays on the aim and
+ * neck and the head toward its `lookAt` target (with a gun out, the chest stays on the aim and
  * the neck and head turn), and eases back when it's past 100° off the visual's forward or cleared.
  * Its place comes from the physics' step clock, so it's the same at a given step on every run. */
 const startLooking = (hero: number, armed: Readonly<ArmedState>) => {

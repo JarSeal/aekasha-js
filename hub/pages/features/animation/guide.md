@@ -272,11 +272,12 @@ A clip set fills a graph's slots. The showcase's:
   [`playClip`](api:playClip) takes it (the walk's start and stops are `ualHumanoid_gapClips`').
 - **A slot:** a clip, the clip with its `markers` (its sync markers), `notifies` (as
   [`registerClipNotifies`](api:registerClipNotifies) takes them, a `bone` each by name or role),
-  `speed` (see [Matching the body](#matching-the-body)) and `contacts` (see
-  [Pose modifiers](#pose-modifiers)), or `variants`: the idle draws one of its two each time it
+  `speed` (see [Matching the body](#matching-the-body)), `contacts` (see
+  [Pose modifiers](#pose-modifiers)) and `ik`, its hand IK curves (see [`HAND_IK`](#hand-ik)), or
+  `variants`: the idle draws one of its two each time it
   starts, `Idle_Loop` twice as often, from the seeded random stream `anim:<id>` (the character's
   id, else the instance's), so a scene draws the same idles on every visit.
-- **Markers, notifies, speed and contacts are the clip's**, whichever set names them: the first
+- **Markers, notifies, speed, contacts and curves are the clip's**, whichever set names them: the first
   set of a scene naming a clip gives it them, and a later set giving it others is warned and
   ignored. They last until that scene exits, so each scene's sets give their own, whichever scene
   was visited first; notifies registered by code stay until the code unregisters them.
@@ -914,7 +915,8 @@ The layers make a pose from clips; **pose modifiers** then bend it to fit the bo
 and the game: legs that stride further than their clip, hips turned toward the move, a chest
 turned to an aim and a gun's barrel put on it, feet held where they landed and stood on the ground
 under each, hands and a head kept out of the floor in a tumble, a head turned to look at something,
-a hand or a claw reaching for a point ([Reaching with IK](#reaching-with-ik)). They're the graph's `modifiers`
+a hand on the grip of what it holds or flat on a wall, a claw reaching for a point
+([Reaching with IK](#reaching-with-ik)). They're the graph's `modifiers`
 ([`AnimModifierDef`](api:AnimModifierDef)), run in their order on the layers' pose before the
 bones are written:
 
@@ -1297,7 +1299,7 @@ const graph = defineAnimGraph({
 import { getAimAngles, setAnimationFact, setAnimationTarget } from 'aekasha/animation';
 
 // Once: the pistol, with its muzzle in its own frame (its barrel along its +z)
-setAnimationTarget(hero, 'barrel', { entity: pistol, offset: { position: { x: 0, y: 0.064, z: 0.22 } } });
+setAnimationTarget(hero, 'barrel', { entity: pistol, offset: { position: { x: 0, y: 0.064, z: 0.181 } } });
 
 // Kept: the call copies the point, so nothing is allocated for it
 const aimAt = { position: target };
@@ -1356,11 +1358,12 @@ degrees.
 
 ### Reaching with IK
 
-Two pose modifiers bend a pose so that a bone reaches a point your game gives it: a hand on a door
+Three pose modifiers bend a pose so that a bone reaches a point your game gives it: a hand on a door
 handle, a foot on a step, a robot arm's claw on an item. **`TWO_BONE_IK`** bends a limb of three
-bones (an arm, a leg) exactly and at a fixed cost. **`CHAIN_IK`** turns a line of bones of any
-length (a robot arm, a tentacle, a tail, a spine) toward the point, within each joint's
-[limits](#joint-limits).
+bones (an arm, a leg) exactly and at a fixed cost. **`HAND_IK`** is that solve made for a hand: the
+grip of what it holds on the target, while some AnimStates or some part of a clip plays, or the
+palm flat on a wall it finds. **`CHAIN_IK`** turns a line of bones of any length (a robot arm, a
+tentacle, a tail, a spine) toward the point, within each joint's [limits](#joint-limits).
 
 The points are the graph's **IK targets**: it declares them by name, its modifiers name them, and
 your code sets them on the instance. The [IK reach example](hub:examples/ik-reach) is the
@@ -1454,6 +1457,174 @@ analytically: the end is on the target when the limb can reach it.
 - A bone between two of the three (a twist bone between the upper and lower arm) keeps its own
   rotation. Joint limits don't apply: the hinge is the limit.
 
+#### `HAND_IK`
+
+[`AnimHandIkDef`](api:AnimHandIkDef): a `TWO_BONE_IK` on one arm, by `side` (`'LEFT'` or
+`'RIGHT'`: that side's `UPPER_ARM`, `LOWER_ARM` and `HAND` roles), with what a hand needs on top:
+the grip it holds by, and a weight from the AnimStates or the clips that want it. The toolkit's
+[locomotion graph](#the-hands) holds its guns and its carried items with twelve of them. Two from
+it, a rifle's:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  targets: { rifleSling: { type: 'TRANSFORM' }, handguard: { type: 'TRANSFORM' } },
+  modifiers: [
+    // The right hand's grip on the rifle where it hangs, over the part of the draw its clip says
+    {
+      type: 'HAND_IK',
+      side: 'RIGHT',
+      layer: 'upper',
+      target: 'rifleSling',
+      tip: 'weaponR',
+      states: ['rifleEquip'],
+      curve: 'grip',
+    },
+    // The left palm under the handguard while the rifle is held
+    {
+      type: 'HAND_IK',
+      side: 'LEFT',
+      layer: 'upper',
+      target: 'handguard',
+      tip: 'palmL',
+      states: ['rifleIdle', 'rifleFire'],
+      weightBlendTime: 0.15,
+    },
+  ],
+  layers: [
+    // A base layer, and an upper one playing rifleEquip, rifleIdle and rifleFire
+  ],
+});
+```
+
+```ts
+import { setAnimationTarget } from 'aekasha/animation';
+
+// Once each, when the rifle spawns: where it hangs, and where the left palm holds it on the rifle
+setAnimationTarget(hero, 'rifleSling', { socket: 'rifleBack' });
+setAnimationTarget(hero, 'handguard', {
+  entity: rifle,
+  offset: { position: { x: 0.0172, y: 0.0514, z: 0.25 }, rotation: { x: -90, y: -35, z: 90 } },
+});
+```
+
+- **`tip`:** a [socket](#bones-sockets-and-attachments) of the rig on the hand. The hand is placed so
+  that the socket lands on the target, its rotation too, so the target can be the item's own frame:
+  `weaponR`, where the rig holds a gun, onto the rifle's rest place. Without it, the hand bone's
+  origin and frame. On a rig without that socket this `HAND_IK` stays off with a warning (the gather
+  warns for a JSON character) and the rest of the graph runs; a socket on another bone than the
+  hand refuses the graph.
+- **`matchRotation`** is on by default: the hand takes the target's rotation, so the target is a
+  `TRANSFORM`. Off, it keeps its own and the target may be a `POINT`. `pole` and `softReach` are
+  [`TWO_BONE_IK`](#two-bone-ik)'s: by default the elbow bends the way the pose bends it.
+- **`states`:** the AnimStates of its `layer` it applies in (default every one, a
+  [Phrase](#phrases) covering its parts). Its weight is × their share of the layer's blend.
+- **`curve`:** a name of the clips' [`ik` curves](#a-hand-s-curves). Its weight is × their value at
+  the clips' times, by the clips' weights, so the clip says when the hand reaches. A clip without
+  one counts 0.
+- **Its weight** is its own × its layer's applied weight × that share, and **`weightBlendTime`**
+  eases the whole of it. A switch into its AnimStates by `INERTIALIZE` puts the share at 1 at once;
+  with 0.15 s the hand goes onto the handguard over 0.15 s instead of in a frame. A curve that
+  changes no faster than 1 / the blend time a second is followed exactly.
+- **An item on a bone is read where its socket holds it this frame**, after the modifiers before
+  this one: put the off hand's `HAND_IK` after the one that moves the hand holding the item, and
+  it meets the item. A target that hangs from this arm's own hand moves nothing: the hand is on it
+  already.
+- No joint limits, as for `TWO_BONE_IK`: the elbow is a hinge.
+
+::: warning Meeting an item: target where it rests, not the item
+A hand that takes an item (a gun from its holster, a crate from the floor) reaches for the place
+the item is at, not the item. From the frame your code attaches the item to the hand, an entity
+target reads where the hand already is, and the curve's fall would take the hand back to the
+clip's place with the item in it: the jump you wanted gone, a frame later. A place stays put while
+the curve eases the hand back onto its clip, the item riding it: the toolkit graph's `holster` is
+the rig's `holsterR` socket, and its `itemHandle` a world place you set as the pick-up starts.
+:::
+
+#### A hand's curves
+
+A clip's `ik` ([`ClipIkCurve`](api:ClipIkCurve)) in its clip set: when a `HAND_IK` naming the curve
+applies over the clip's time. The toolkit rifle's draw, whose right hand takes the rifle off the
+back at its `grip` notify:
+
+```json
+"rifleEquip": {
+  "clip": "Rifle_Draw",
+  "notifies": [{ "name": "grip", "time": 0.4, "bone": "RIGHT_HAND" }],
+  "ik": [
+    { "name": "grip", "from": 0.2, "peak": 0.367, "to": 0.467 },
+    { "name": "grip", "from": 0.367, "peak": 0.467, "to": 0.533 }
+  ]
+}
+```
+
+- **A curve** is 0 before `from`, eases up to 1 at `peak` and back down to 0 at `to` (seconds from
+  the clip's start, `from ≤ peak ≤ to`, within the clip: the gather refuses one past its end).
+- **A clip's curves of one name add**, up to 1, so two sharing an edge hold 1 between their peaks:
+  above, the hand is on the sling from 0.367 to 0.467 s, the notify inside, so the rifle goes from
+  the back into the hand without a jump.
+- **Hold it over the frames the clip's hand is still** at the item, which the
+  [animation editor](#the-timeline) shows frame by frame: a single peak would move an IK'd hand
+  through them. To hold 1 to the clip's end, end the last curve at its length rounded up (the
+  gather takes 1 ms past it): rounded down, it's 0 on the last frame.
+- They're the clip's, as its markers are: the first set naming it gives them. The animation
+  editor's Clip tab neither shows nor edits them: write them in the JSON (its saves keep them).
+
+#### A hand on a wall
+
+With **`wall`** ([`AnimHandWallDef`](api:AnimHandWallDef)) in the target's place, the hand goes flat
+on a wall it finds itself: a stop at a wall, a lean on one. The toolkit graph's two, on `idle` and
+`move` under a walk's speed:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+// The wall's keys at their defaults
+const lean = {
+  wall: {},
+  states: ['idle', 'move'],
+  weight: 'speed < 0.8',
+  weightBlendTime: 0.3,
+} as const;
+const graph = defineAnimGraph({
+  facts: { speed: { type: 'NUMBER' } },
+  modifiers: [
+    // Each palm on a wall its own casts find, standing or walking slowly
+    { type: 'HAND_IK', side: 'LEFT', tip: 'palmL', ...lean },
+    { type: 'HAND_IK', side: 'RIGHT', tip: 'palmR', ...lean },
+  ],
+  layers: [
+    // Whatever plays
+  ],
+});
+```
+
+- **The casts:** three level rays from the shoulder, the visual's forward, 45° out to the hand's
+  side and straight out to it, from `castBack` behind the shoulder (default 0.1 m) as far as the
+  hand can reach. The wall is the nearest one the rays hit facing within `maxAngle` of the ray back
+  (default 60°): a wall grazed isn't leaned on. They go in one batch with a casting `FOOT_IK`'s, so
+  a frame late with physics on a worker, and only on a character that's a physics object.
+- **The place:** level with the shoulder's foot on the wall, `drop` under it (default 0.1 m) and
+  `along` it toward the visual's forward and the hand's side (default 0.1 m). The palm faces into
+  the wall, the fingers up it, turned `fingers` (default 30°) toward `along`'s way.
+- **In reach:** the hand goes on the wall while that place is between `minReach` and `reach` of the
+  arm's length from the shoulder (defaults 0.35 and 0.9; nearer, the body is against the wall). Once
+  on, it lets go only 0.05 of the arm past either, so a body sliding to a stop doesn't flicker the
+  hand on and off.
+- **Eased:** the contact goes into the weight, so `weightBlendTime` eases the hand on and off the
+  wall. The wall's plane is eased too (`halfLife`, default 0.08 s), and a wall that's gone (a
+  doorway) lets the hand ease off where it was, then the next wall is taken at once.
+- **`tip`** is a palm socket: its +z out of the palm, its +y along the fingers, on the palm's skin.
+  The toolkit's humanoids have `palmL` and `palmR`; give your rig's its own.
+- Each hand casts for itself, so a wall straight ahead takes both (a brace) and a wall beside the
+  near one. To keep one off, put a Fact of yours in its weight.
+- **Only the arm moves:** the fingers keep the clip's pose (a loose fist on an idle), and the
+  elbow bends the way the pose does, so braced it hangs down. A `pole` out to the side opens it.
+
+**A ledge** is a target, not a wall: a `HAND_IK` with `tip: 'palmL'` and a `TRANSFORM` your game (or
+its climbing) sets on the edge, the palm's +z down into the top, its +y over the edge.
+
 #### `CHAIN_IK`
 
 [`AnimChainIkDef`](api:AnimChainIkDef): `from` down to `to`, each the parent of the next, at most
@@ -1529,7 +1700,8 @@ frame. The toolkit's robot arm:
   rest pose bends an elbow gives that joint's range itself (the toolkit's MPFB human does).
 
 `CHAIN_IK` and [`LOOK_AT`](#pose-modifiers) hold each joint they turn within its limit; a joint
-they don't turn keeps the clip's rotation, past its limit or not. `TWO_BONE_IK` limits nothing. `setAnimationGraphAsync`'s `limits`
+they don't turn keeps the clip's rotation, past its limit or not. `TWO_BONE_IK` and `HAND_IK` limit
+nothing. `setAnimationGraphAsync`'s `limits`
 and `sockets` ([`SetAnimationGraphOptions`](api:SetAnimationGraphOptions)) replace the rig JSON's
 for one instance; by default they're the rig JSON's of the scene that lists the model. The
 animation editor shows and edits them: see [Editing a rig](#editing-a-rig).
@@ -1537,7 +1709,7 @@ animation editor shows and edits them: see [Editing a rig](#editing-a-rig).
 ::: note Why a knee is a hinge
 A hinge keeps no twist about its bone, and the toolkit's clips twist the legs and arms at the calves
 and forearms. A CCD or FABRIK chain through a knee would drop that twist: solve legs and arms with
-`TWO_BONE_IK`, which limits nothing.
+`TWO_BONE_IK` or `HAND_IK`, which limit nothing.
 :::
 
 ## Humanoid locomotion
@@ -1545,7 +1717,8 @@ and forearms. A CCD or FABRIK chain through a knee would drop that twist: solve 
 The toolkit's `humanoidLocomotion` graph is a character's locomotion, ready to use: idle, walk,
 jog and sprint in any direction with their starts, stops and turns, the crouch, jumps, landings,
 slides, tumbles and getting up, all driven by the body. Over the legs goes [the upper
-body](#the-upper-body): a pistol aimed at a target, something carried, a shot, a hit. It fits any character whose model has
+body](#the-upper-body): a pistol or a rifle aimed at a target in both hands, something carried, a
+shot, a hit, and [the hands](#the-hands) on what they hold or on a wall. It fits any character whose model has
 the humanoid [roles](#layers-and-bone-masks) (the toolkit's mannequins and MPFB human have them)
 on a [dynamic character](hub:features/characters#controllers). A character asset takes it by id:
 
@@ -1581,7 +1754,7 @@ if (visual) {
 The scene lists the model, the graph and its clip set (the JSON character's are added by the
 gather); the set's clip libraries are added to its imports. The
 [Character example](hub:examples/character#the-second-look) switches between a capsule and the mannequin on it, and
-the [Armed character example](hub:examples/armed-character) has a pistol over it.
+the [Armed character example](hub:examples/armed-character) has a pistol and a rifle over it.
 
 ### What it plays
 
@@ -1621,7 +1794,9 @@ the [Armed character example](hub:examples/armed-character) has a pistol over it
   `(isGrounded || !airborne) && groundGap <= 0.8`, both 0 while sliding, tumbling or getting up
   (the Var `airborne` is set by the air's AnimStates and cleared by a landing), then an
   [`AIM_IK`](#the-barrel-on-the-point) and a [`LOOK_AT`](#pose-modifiers) (both off until your
-  code sets their targets: [The aim](#the-aim), [The look](#the-look)), and last a `LIMB_CLAMP` in
+  code sets their targets: [The aim](#the-aim), [The look](#the-look)), twelve
+  [`HAND_IK`](#hand-ik)s ([The hands](#the-hands): ten on targets your code sets, two on walls),
+  and last a `LIMB_CLAMP` in
   `tumbleBrace`, `landHard`, `roll`, `tumble`, `getUpFront` and `getUpBack`, every end at its
   default margin.
 - **The feet on stairs and rocks:** its `FOOT_IK` and `LIMB_CLAMP` have `floor: 'CASTS'`, so each
@@ -1641,8 +1816,8 @@ and stops, turns, the feet, jumps) and then
 
 ### The upper body
 
-The [Armed character example](hub:examples/armed-character) is a pistol on this graph, start to
-end, and [Add a weapon stance to the upper body](hub:techniques/animation-upper-body) makes a
+The [Armed character example](hub:examples/armed-character) is a pistol and a rifle on this
+graph, start to end, and [Add a weapon stance to the upper body](hub:techniques/animation-upper-body) makes a
 stance of your own, from its clips in Blender to its aim measured in the engine. Seven layers go
 over the legs' `base`, in this order. All but the landing's dip wait for the Facts your code sets:
 until then they're at weight 0 and aren't sampled.
@@ -1650,7 +1825,7 @@ until then they're at weight 0 and aren't sampled.
 | Layer          | What it plays                                                                                      |
 | -------------- | -------------------------------------------------------------------------------------------------- |
 | `impact`       | A landing's dip. Under the rest, so a held gun stays on its aim through a landing.                 |
-| `upper`        | The stance on the spine, the head and both arms: the pistol, a rifle, the two-hand carry.          |
+| `upper`        | The stance on the spine, the head and both arms: the pistol, the rifle, the two-hand carry.        |
 | `upperOneHand` | The one-hand carry: as `upper`, the left arm left to swing with the legs.                          |
 | `aim`          | A gun's pitch, additive. Its yaw is the `AIM_YAW`, its last degree the `AIM_IK`.                   |
 | `gesture`      | The left arm and the head: an interact, a nod.                                                     |
@@ -1676,16 +1851,16 @@ setAnimationFact(hero, 'stance', 'PISTOL');
 setAnimationFact(hero, 'stance', 'UNARMED');
 ```
 
-| `stance`           | Clip set               | In and out                                  | The item's sockets                                                     |
-| ------------------ | ---------------------- | ------------------------------------------- | ---------------------------------------------------------------------- |
-| `'UNARMED'`        |                        |                                             |                                                                        |
-| `'PISTOL'`         | `humanoidPistol`       | A draw and a holster, on the Fact           | `holsterR`, and `weaponR` in the hand                                  |
-| `'CARRY'`          | `humanoidCarry`        | `pickUpCarry`, `putDownCarry`               | `carryFrontR` while picked up and put down, `carryFront` while carried |
-| `'CARRY_ONE_HAND'` | `humanoidCarryOneHand` | `pickUpCarryOneHand`, `putDownCarryOneHand` | `carryR`                                                               |
-| `'RIFLE'`          | Yours                  | Yours                                       | [A rifle of your own](#a-rifle-of-your-own)                            |
+| `stance`           | Clip set               | In and out                                  | The item's sockets                                                                   |
+| ------------------ | ---------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `'UNARMED'`        |                        |                                             |                                                                                      |
+| `'PISTOL'`         | `humanoidPistol`       | A draw and a holster, on the Fact           | `holsterR`, and `weaponR` in the hand                                                |
+| `'RIFLE'`          | `humanoidRifle`        | A draw and a holster, on the Fact           | `rifleBack`, and `weaponR` in the hand ([The rifle](#the-rifle))                     |
+| `'CARRY'`          | `humanoidCarry`        | `pickUpCarry`, `putDownCarry`               | `carrySideR` by its handle while picked up and put down, `carryFront` while carried |
+| `'CARRY_ONE_HAND'` | `humanoidCarryOneHand` | `pickUpCarryOneHand`, `putDownCarryOneHand` | `carryR`, by its handle                                                              |
 
 - The MPFB human's sets are the same names with `Mpfb` after them. The toolkit's three humanoids have
-  all five sockets.
+  these sockets and [the hands'](#the-hands).
 - List the sets in the scene's `clipSets`. A character that always has the item can have its set from
   the start, after the locomotion's: `"clipSets": ["humanoidLocomotion", "humanoidPistol"]` in a
   character asset, or two in `setAnimationGraphAsync`'s.
@@ -1694,13 +1869,13 @@ setAnimationFact(hero, 'stance', 'UNARMED');
 - **The item moves at the `grip` notify**, which the draw and the holster tell in the frame the
   hand takes or leaves it: [attach it](#bones-sockets-and-attachments) to the other socket there. A
   draw during a roll is faded out and tells none, so also check where the item should be once
-  [`getAnimState`](api:getAnimState)`(hero, 'upper')` is `'pistolIdle'`.
+  [`getAnimState`](api:getAnimState)`(hero, 'upper')` is `'pistolIdle'` (or `'rifleIdle'`).
 
 #### The aim
 
 While a gun is out, the Facts `aimYaw` and `aimPitch` point it: radians against the body's facing,
 positive left and up, from [`getAimAngles`](#aiming) with the role `RIGHT_HAND`. The pistol's poses
-cover straight down to straight up, the yaw 90° either way. Turning the body past that is yours, and
+cover straight down to straight up, the rifle's 80° down to 80° up, the yaw 90° either way. Turning the body past that is yours, and
 the turns in place follow it.
 
 The graph's [`AIM_IK`](#the-barrel-on-the-point) then puts the barrel on the point, given its two
@@ -1710,7 +1885,7 @@ targets: `barrel`, set once to the gun, and `aim`, the point, set each frame wit
 import { getAimAngles, setAnimationFact, setAnimationTarget } from 'aekasha/animation';
 
 // Once, when the pistol spawns: its muzzle in its own frame, its barrel along its +z
-setAnimationTarget(hero, 'barrel', { entity: pistol, offset: { position: { x: 0, y: 0.064, z: 0.22 } } });
+setAnimationTarget(hero, 'barrel', { entity: pistol, offset: { position: { x: 0, y: 0.064, z: 0.181 } } });
 
 // Each frame while it's out
 const aimAt = { position: target };
@@ -1724,7 +1899,10 @@ if (getAimAngles(hero, target, aim, FROM_HAND)) {
 - It corrects in the guns' idles (the Var `aimHold`), whatever the legs do, by the aim layer's
   weight. A shot's kick and a reload's tip are the clips' and stay: it eases out over 0.1 s as they
   start and back in after, and out through a hit.
-- The pistol in its holster corrects nothing, so `barrel` can stay set for the whole visit.
+- A gun in its holster or on the back corrects nothing, so `barrel` can stay set for the whole
+  visit. With two guns, set it to the one in the hand at each draw's `grip` (the rifle's muzzle is
+  at (0, 0.076, 0.599) in its frame), as the [Armed character example](hub:examples/armed-character)
+  does.
 - Without the two targets the Facts alone aim it: measured over the showcase's whole course, the
   barrel stays 1-2° off the target on average, and a pivot's fast turn puts it about 10° off for a
   moment.
@@ -1750,6 +1928,61 @@ setAnimationTarget(hero, 'lookAt', null);
 - It eases out over 0.2 s through the full-body moves (a roll, a tumble, a get-up), a gesture and a
   hit, whose heads it would hold still, and comes back after.
 
+#### The hands
+
+Ten of the graph's [`HAND_IK`](#hand-ik)s put the hands on what they hold, once your code says where
+it is. Set each target once, when the item spawns (`itemHandle` at each pick-up and put-down);
+unset, a hand plays its clip.
+
+| Target                         | Set it to                                | What reaches for it                                                                                                                                        |
+| ------------------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `holster`                      | `{ socket: 'holsterR' }`                 | The right hand's `weaponR`, over the pistol's draw and holster: the hand takes the pistol where it sits, and leaves it there.                              |
+| `supportGrip`                  | `{ entity: pistol, offset }`             | The left hand's `weaponL` through the pistol's idle and shots: both hands on it, through the aim and the `AIM_IK`'s turn.                                  |
+| `rifleSling`                   | `{ socket: 'rifleBack' }`                | The right hand's `weaponR`, over the rifle's draw and holster.                                                                                             |
+| `handguard`                    | `{ entity: rifle, offset }`              | The left palm (`palmL`) under the handguard through the rifle's idle and shots, and through the draw, the holster and the reload where the clip's is on it. |
+| `itemHandle`                   | `{ position, rotation }`, in the world   | The right hand onto the crate's or the lantern's handle on the floor, over the pick-up's `grip` and the put-down's `release`.                              |
+| `carryHandleL`, `carryHandleR` | `{ entity: crate, offset }`, each a side | The left hand on the crate's side through the pick-up and the put-down, and both hands on its sides in the carry.                                          |
+
+```ts
+import { setAnimationTarget } from 'aekasha/animation';
+
+// Where the guns rest: the hand takes and leaves each there
+setAnimationTarget(hero, 'holster', { socket: 'holsterR' });
+setAnimationTarget(hero, 'rifleSling', { socket: 'rifleBack' });
+// Where the off hand holds each, in the gun's own frame (also in its import JSON's description)
+setAnimationTarget(hero, 'supportGrip', {
+  entity: pistol,
+  offset: {
+    position: { x: 0.0174, y: -0.0519, z: -0.0444 },
+    rotation: { x: -3.4, y: -32.1, z: -50.2 },
+  },
+});
+setAnimationTarget(hero, 'handguard', {
+  entity: rifle,
+  offset: { position: { x: 0.0172, y: 0.0514, z: 0.25 }, rotation: { x: -90, y: -35, z: 90 } },
+});
+// A crate's sides at its half width, its +x its left: the clips' crate is 0.38 m wide
+const side = (x: number) => ({ entity: crate, offset: { position: { x, y: 0, z: 0 } } });
+setAnimationTarget(hero, 'carryHandleL', side(0.19));
+setAnimationTarget(hero, 'carryHandleR', side(-0.19));
+```
+
+- **What they fix:** the MPFB human plays clips made for the mannequins' skeleton, and without the
+  targets its hand misses the pistol in its holster by 10.7 cm and the crate and the lantern on the
+  floor by 8-9 cm, so each jumps as the hand takes it. On every rig the off hand comes 1.5-7 cm off
+  a gun at the aim's ends. With them, measured on the three rigs standing and walking, the hands are
+  on their targets to the millimetre, but where an arm is straight: a mannequin's left hand
+  reaching for the crate's side on the floor misses by up to 7 cm at the put-down's release.
+- **Your own humanoid** on the graph needs the sockets the hands use, in its rig JSON beside the
+  stances': `weaponL` (a grip in the left hand, `weaponR` mirrored), `carrySideL` and `carrySideR`
+  (a crate's side in each hand), `palmL` and `palmR` (the palms, for the walls) and `rifleBack`. A
+  `HAND_IK` whose socket the rig lacks stays off, with a warning, and the rest of the graph runs.
+- **On a wall:** standing or under 0.8 m/s, with no stance, action or gesture on, a hand whose casts
+  find a wall within its reach goes flat on it, over 0.3 s ([A hand on a wall](#a-hand-on-a-wall)): a
+  stop beside a wall leans the near hand on it, a stop facing one braces both. Only on a character
+  with a physics body. The `BOOL` Fact `leanOnWalls` (default true) turns it off; to keep only one
+  hand off, add a Fact of yours to that `HAND_IK`'s weight in a copy of the graph.
+
 #### Its actions
 
 Asked for with [`requestAnimationAction`](#actions):
@@ -1757,7 +1990,7 @@ Asked for with [`requestAnimationAction`](#actions):
 | Action                                | When it plays                                                      | Notifies                                            |
 | ------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------- |
 | `fire`                                | A gun held; during a shot, again                                   | `shot`: the flash and the sound                     |
-| `reload`                              | A gun held, or after a shot                                        | `magIn`: the magazine in                            |
+| `reload`                              | A gun held, or after a shot                                        | `magIn`: the magazine in (the rifle's `magOut` too) |
 | `interact`, `take`                    | Any stance but the two-hand carry, whatever the legs do            | `reach`, `take`: the left hand furthest ahead       |
 | `yes`, `no`                           | As `interact`                                                      |                                                     |
 | `interactLow`, `throw`                | Standing, unarmed                                                  | `lid`: the hand lowest. `release`: the hand lets go |
@@ -1768,7 +2001,7 @@ Asked for with [`requestAnimationAction`](#actions):
 
 - The standing ones are cut by a move, a crouch or a fall. The trigger `stopAction`
   (`setAnimationFact(hero, 'stopAction', true)`) ends those and the gestures.
-- With a pistol out, holster it first: set `'UNARMED'` and give the request a `wait` of 1.5 s, past the
+- With a gun out, holster it first: set `'UNARMED'` and give the request a `wait` of 1.5 s, past the
   holster.
 - The clips are only the pose: the flash, the sound, the ball and the crate are yours.
 
@@ -1776,16 +2009,28 @@ Asked for with [`requestAnimationAction`](#actions):
 middle 0.65 m ahead of a mannequin of the rig's own 1.8 m, a lantern's 0.55 m ahead and 0.15 m
 right; less on a smaller body). Then:
 
-1. Request `pickUpCarry`. The legs kneel and both hands go down together.
-2. At `grip`, attach the item to `carryFrontR` and set the stance to `'CARRY'`. Cut before the grip,
-   the item is still on the floor; cut after it, the character goes on carrying it.
-3. At the action's `END` (or a `CUT` after the grip), attach it to `carryFront`.
-4. To put it down, request `putDownCarry` and attach it to `carryFrontR` at its `START`. At `release`,
-   detach it and set `'UNARMED'`.
+1. Set the graph's target `itemHandle` to where the item's handle is (`{ position, rotation }`: the
+   crate's right side's centre, a lantern's handle 0.14 m over its centre, the item's rotation), and
+   request `pickUpCarry`. The legs kneel and both hands go down together, the right one onto the
+   handle ([The hands](#the-hands)).
+2. At `grip`, attach the item to `carrySideR` by its handle (the handle's place in the item, negated,
+   as the `offset`) and set the stance to `'CARRY'`. Cut before the grip, the item is still on the
+   floor; cut after it, the character goes on carrying it.
+3. At the action's `END` (or a `CUT` after the grip), attach the crate to `carryFront`, no offset.
+4. To put it down, set `itemHandle` to where its handle will stand on the floor, request
+   `putDownCarry`, and at its `START` attach the crate to `carrySideR` by its handle again. At
+   `release`, detach it, stand it on that place and set `'UNARMED'`.
 
-The one-hand pair is the same with `carryR` throughout. Both layers playing the clip tell `grip` and
-`release`, so each comes twice. An item got on the move (the pick-up `REFUSED`) can go straight into
-the hands: attach it and set the stance.
+The one-hand pair is the same with `carryR`, the lantern on its handle throughout. Both layers
+playing the clip tell `grip` and `release`, so each comes twice. An item got on the move (the
+pick-up `REFUSED`) can go straight into the hands: attach it and set the stance.
+
+- **The crate's sides** are the targets `carryHandleL` and `carryHandleR`, set once to the crate
+  ([The hands](#the-hands)): the left hand takes its side through the pick-up and the put-down,
+  and both hands hold them in the carry, so a crate of another width is held by its own sides.
+- **A crate of another width** rides the right hand by its right handle up to the pick-up's end,
+  then `carryFront` by its centre: ease its offset between the two over that switch, or it moves by
+  half the difference from the clips' 0.38 m.
 
 #### Hits and breath
 
@@ -1823,10 +2068,43 @@ if (getAimAngles(hero, from, angles)) {
   chest swings 8° either way at 37 breaths a minute; with a gun aimed it's 0.4 of that, so a tired aim
   sways.
 
+#### The rifle
+
+The toolkit has a rifle, `rifle` (a 0.9 m carbine whose frame is the pistol's, so `weaponR` holds
+it), and the stance's clips for it: `humanoidRifle` (`humanoidRifleMpfb` on the MPFB human), the
+rifle shouldered, the cheek on the stock and both hands on it.
+
+```ts
+import { spawnImportedAsset } from 'aekasha';
+import { attachToBone, setAnimationClipSet, setAnimationFact } from 'aekasha/animation';
+
+const { meshEntityIds } = await spawnImportedAsset('rifle', { material: 'rifleMaterial' });
+const rifle = meshEntityIds[0];
+// Slung on the back, until the draw's grip moves it to weaponR (the hands' targets: The hands)
+attachToBone(rifle, { instance: hero, socket: 'rifleBack' });
+setAnimationClipSet(hero, 'rifle', 'humanoidRifle');
+
+// Drawn: the right hand reaches back for it, brings it round and shoulders it
+setAnimationFact(hero, 'stance', 'RIFLE');
+```
+
+- **On the back** (`rifleBack`, on `SPINE_3`): its grip by the right hip, where the hand
+  reaches back for it, its muzzle up past the left shoulder. The draw's `grip` (0.4 s) and the
+  holster's (0.97 s) move it between there and `weaponR`, as the pistol's do.
+- **The actions:** `fire` kicks the muzzle 10° up and back by 0.3 s (`shot` at its start). `reload`
+  tips the rifle down across the chest while the left hand takes the magazine out (`magOut`),
+  goes to the belt and seats another (`magIn`). The magazine is part of the rifle's mesh: a
+  dropped one is yours to spawn at `magOut`.
+- **The aim:** its poses point 80° down and up, where the graph's `rifleAim` puts its points; the
+  poses alone point within 4.5° of `aimPitch` on the mannequins, and the `AIM_IK` closes the rest.
+- The clips are made by script on the UAL rig for this rifle, test quality as the gap clips, with
+  the path of KayKit's CC0 rifle animations as their data (the kick and its recovery, the reload's
+  tips).
+
 #### A rifle of your own
 
-The graph has a `'RIFLE'` stance, with everything the pistol's does, and the toolkit has no clips
-for it. Give it eight in a clip set of yours:
+Another rifle, or another way of holding one, is a clip set of yours over the same eight slots,
+put on under the same name in place of the toolkit's:
 
 ```json
 {
@@ -1836,7 +2114,13 @@ for it. Give it eight in a clip set of yours:
   "clips": {
     "rifleEquip": {
       "clip": "Rifle_Draw",
-      "notifies": [{ "name": "grip", "time": 0.4, "bone": "RIGHT_HAND" }]
+      "notifies": [{ "name": "grip", "time": 0.4, "bone": "RIGHT_HAND" }],
+      "ik": [
+        { "name": "grip", "from": 0.2, "peak": 0.35, "to": 0.45 },
+        { "name": "grip", "from": 0.35, "peak": 0.45, "to": 0.55 },
+        { "name": "support", "from": 1.0, "peak": 1.2, "to": 1.234 },
+        { "name": "support", "from": 1.2, "peak": 1.234, "to": 1.234 }
+      ]
     },
     "rifleIdle": "Rifle_Idle",
     "rifleUnequip": {
@@ -1855,22 +2139,27 @@ for it. Give it eight in a clip set of yours:
 }
 ```
 
-Put it on with `setAnimationClipSet(hero, 'rifle', 'myRifle')`, and add sockets for the rifle to your
-model's rig JSON.
+Put it on with `setAnimationClipSet(hero, 'rifle', 'myRifle')`, and give your model's rig JSON the
+rifle's sockets.
 
 - **Fill all eight.** A slot you leave out plays the idle: a draw or a shot then holds still for the
   idle's 2.5 s, and the aim doesn't go up or down.
 - The shot, the reload and the draw should start or end on `rifleIdle`'s first frame, and
   `rifleAimNeutral` should be that frame.
-- **The pitch:** the three aim poses are taken as straight down, level and straight up. If yours reach
-  less, move the points of `rifleAim` in a copy of the graph.
+- **The pitch:** the three aim poses are taken as 80° down, level and 80° up. If yours reach
+  elsewhere, move the points of `rifleAim` in a copy of the graph.
 - **The yaw:** the rifle's idle is taken as pointing straight ahead. The graph takes how far a
   gun's idle points off the visual's forward from `aimYaw`: the Var `aimYawOffset`, 0.115 rad
   (6.6° left) in the pistol's AnimStates and 0 in the rifle's (`rifleIdle`, `rifleFire`,
   `rifleReload` write it). If your rifle's idle points elsewhere, set those three in a copy of the
   graph.
-- The left hand is where the clips put it: nothing fits it to the weapon yet, so make the clips with
-  your rifle in the hands.
+- **The hands** hold your rifle as they hold the toolkit's: set `handguard` to where your rifle's
+  left palm goes, in its frame, and `rifleSling` to your rig's `rifleBack`
+  ([The hands](#the-hands)). In the idle and the shots the palm is on it whatever your clips do.
+  Over the draw, the holster and the reload they follow your clips' curves: `grip` 1 while the
+  right hand is on the slung rifle, around the `grip` notify, and `support` 1 while the left palm
+  is on the handguard ([A hand's curves](#a-hand-s-curves)). Without them, the hands there are your
+  clips'.
 
 [Add a weapon stance to the upper body](hub:techniques/animation-upper-body) does all of it from
 start to end: the eight clips keyed in Blender against the rifle, the notifies placed, the sockets
@@ -1887,7 +2176,13 @@ for the copy of the graph.
 
 - `humanoidPistol`, `humanoidCarry` and `humanoidCarryOneHand`, and each with `Mpfb` after it: the
   [stances'](#stances) clips, put on over the first two. They load nothing more: their clips are in
-  the same files.
+  the same files. The pistol's and the carries' hold the hands' curves (`grip`, and the crate's
+  `hold`), which the graph's `HAND_IK`s follow over the draws, the holsters, the pick-ups and the
+  put-downs.
+- `humanoidRifle` and `humanoidRifleMpfb`: the [rifle's](#the-rifle), from clip files of their own,
+  `ualHumanoid_rifleClips` and `mpfbHumanRifleClips` (0.11 MB and 0.16 MB), which a scene listing
+  the set loads. Its curves are `grip` (the right hand on the slung rifle) and `support` (the left
+  palm on the handguard).
 
 The first two fill the same slots with the same foot plants: `footL` and `footR` markers and notifies at
 the `LEFT_FOOT` and `RIGHT_FOOT` roles (footstep sounds and decals hear them: the
@@ -1895,8 +2190,8 @@ the `LEFT_FOOT` and `RIGHT_FOOT` roles (footstep sounds and decals hear them: th
 times were found by `devTools/animation/findSyncMarkers.ts` and corrected by hand where each set's
 `description` says, and the [animation editor](#markers-notifies-and-contacts) edits them. Edit a set and its
 MPFB copy together: `devTools/animation/humanoidLocomotionClipSets.test.ts`
-fails when the two disagree by more than two frames, or a plant isn't a marker and a footstep notify
-inside a contact of its foot.
+fails when the two disagree by more than two frames (their curves too), or a plant isn't a marker
+and a footstep notify inside a contact of its foot.
 
 A scene on it loads the clip libraries with the model: about 1.2 MB and 0.6 MB for the UAL
 set's, 1.4 MB and 0.7 MB for the MPFB human's. The graph's code is the [lazy chunk](#installing-it) every graph shares.
@@ -1917,10 +2212,13 @@ set's, 1.4 MB and 0.7 MB for the MPFB human's. The graph's code is the [lazy chu
   with its AnimState and its feet's locks. Their upper bodies go through the stances meanwhile, with
   the actions, a moving target their barrels stay on and hits from every side. Open it with
   `?isDebug=true&startScene=animationShowcase`, and add `&animationShowcaseStance=PISTOL` (or
-  `UNARMED`, `CARRY`, `CARRY_ONE_HAND`) to hold one stance, `&animationShowcaseLegs=hold` to keep
+  `UNARMED`, `RIFLE`, `CARRY`, `CARRY_ONE_HAND`) to hold one stance, `&animationShowcaseLegs=hold` to keep
   them standing, `&animationShowcaseLegs=hill` to start them just before the course's hill (a 25°
-  slope up one side, 0.2 m steps without a ramp down the other: the feet on each step), or
-  `&animationShowcaseExertion=1` to tire them. In front of that row, on the scene's front stage:
+  slope up one side, 0.2 m steps without a ramp down the other: the feet on each step),
+  `&animationShowcaseLegs=wall&animationShowcaseActions=off` to start them at the course's wall (a
+  strafe to a stop beside it, the near hand on it, then a step to face it and brace both; without
+  the actions and hits: a gesture or a standing action takes the hands off the wall), or `&animationShowcaseExertion=1` to tire
+  them. In front of that row, on the scene's front stage:
   every stance over the idle, the walk, the jog and the crouch walk side by
   side, every head following an orb across them (key `u`), six characters dropped from 1, 3 and 5.5 m landing together (`l`), and a crowd on
   the [animation LOD](#animation-lod) (`c`). The debugging guide's
@@ -1970,6 +2268,13 @@ Where on the rig is one of three:
 
 `offset` ([`BoneSocketOffset`](api:BoneSocketOffset)) moves it from there, after the socket's own: how
 this item is held, where the socket says where the hand is.
+
+**The hand onto the item, too.** An attachment puts the item where the clip puts the hand. On a rig
+whose clips were made for another (the MPFB human plays clips retargeted from the UAL mannequin's
+skeleton), that isn't quite where the item is: its pistol jumped 10.7 cm as the draw took it from
+the holster. A [`HAND_IK`](#hand-ik) whose `tip` is the socket takes the hand onto the item for the
+frames around the swap, and it jumps by nothing. A second hand on an item the first holds (the off
+hand on a rifle) is a `HAND_IK` too, to the item with an offset: an item has no sockets of its own.
 
 - **It's for what's shown.** An attachment follows the frame clock, so an entity with a physics
   body is refused, as is a socket, role or bone the model hasn't (false, with a warning saying
@@ -2336,7 +2641,8 @@ The **Graph data** tab edits a graph: the one you pick, else the sandbox's. In o
 - **Drift** (the rates of [the visual against the body](#the-visual-against-the-body)) and the
   **Pose modifiers** in their order: each one's weight and its blend time, its layer, and its
   type's own fields (a `LOOK_AT`'s shares in a folder, an `AIM_IK`'s barrel a pick of the graph's
-  targets).
+  targets, a `HAND_IK`'s side, target, tip, pole, rotation, soft reach, AnimStates and curve, and
+  its **Wall** folder: "On a wall" takes the target's place and shows the wall's keys).
 - **Layers**, the base first: name, mask, blend, space, weight, its blend time, an additive
   layer's reference, the entry, and **Edit its rows…**, its Transition table.
 - The selected layer's **AnimStates**: added, duplicated, removed with their rows and reordered;
@@ -2346,8 +2652,8 @@ The **Graph data** tab edits a graph: the one you pick, else the sandbox's. In o
   `yaw` on a base layer's AnimState, `turn` on an additive one's.
 
 **A rename goes through the graph:** a Fact renamed is renamed in every condition and value that
-reads it, an AnimState in its layer's entry and rows, a mask, a sync group or an IK target wherever
-it's named, in one undo step. A name taken is refused.
+reads it, an AnimState in its layer's entry and rows and the `states` of a `LIMB_CLAMP` or a
+`HAND_IK`, a mask, a sync group or an IK target wherever it's named, in one undo step. A name taken is refused.
 
 ### Typing a condition
 
@@ -2832,8 +3138,13 @@ starts from the question and leads to the tool, the cause and the fix.
     off forward · head misses 2.0° · eyes 0.0°", ", held at the edge" with `'HOLD'`), "let go:
     target 150.0° off forward, past 100.0°" or "its target lookAt is unset". A `TWO_BONE_IK`'s or
     `CHAIN_IK`'s weight, its miss and the iterations its solve took ("weight 1.00 · miss 0.1 cm · 7
-    iterations"), or "its target grip is unset". A modifier with a `weightBlendTime` shows its
-    weight as eased.
+    iterations"), or "its target grip is unset". A `HAND_IK`'s weight, its share of its AnimStates
+    and curve, how far the clip's hand was from the target and what the solve missed ("weight 0.80
+    · share 0.80 · gap 12.3 cm · miss 0.0 cm"), or at weight 0 why: its target unset, its layer out,
+    "out of its AnimStates", "its curve grip is at 0", or "off: its tip names the socket …" the rig
+    hasn't. On a wall, where the wall is ("on the wall (0.62 of the arm)", "the wall out of reach
+    (0.95 of the arm)", "too near the wall (0.20 of the arm)", "no wall within reach", "not cast (no
+    physics body)"). A modifier with a `weightBlendTime` shows its weight as eased.
     **Draw**, under each row, draws the modifier in the scene, through the model: an IK chain's
     bones to its tip, its target (a cross, with its axes for a `matchRotation`), the miss from the
     tip to the target and each joint's limit; a two-bone limb's pole; a `FOOT_LOCK`'s holds; a
@@ -2843,7 +3154,10 @@ starts from the question and leads to the tool, the cause and the fix.
     angles; an `AIM_IK`'s spine and, from the muzzle, the barrel before its turn and after it, to
     the point, and the miss; a `LOOK_AT`'s chain to the head, its `maxAngle` cone, the head's look,
     the direction it eases toward, the target and the miss, and each eye's look as far as the
-    target. It needs [lines](hub:features/lines).
+    target; a `HAND_IK`'s arm and pole, its target (with the frame the tip takes there), its tip
+    now and where the clip had it, and on a wall its three rays to their hits and the wall's plane
+    at the shoulder (in the feet's colour while the hand is on it). It needs
+    [lines](hub:features/lines).
   - **IK targets**, for a graph that declares some: each one's source and where it was last read
     ("world at (0.41, 0.06, 0.62)", "entity crate at (…)", "bone hand_l of hero at (…) · offset",
     "unset").
@@ -2937,7 +3251,8 @@ isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, 
   [`AnimTwoBoneIkDef`](api:AnimTwoBoneIkDef) with [`AnimTwoBonePoleDef`](api:AnimTwoBonePoleDef),
   `CHAIN_IK` [`AnimChainIkDef`](api:AnimChainIkDef), `LIMB_CLAMP`
   [`AnimLimbClampDef`](api:AnimLimbClampDef) with [`AnimLimbClampBone`](api:AnimLimbClampBone),
-  `LOOK_AT` [`AnimLookAtDef`](api:AnimLookAtDef), `AIM_IK` [`AnimAimIkDef`](api:AnimAimIkDef));
+  `LOOK_AT` [`AnimLookAtDef`](api:AnimLookAtDef), `AIM_IK` [`AnimAimIkDef`](api:AnimAimIkDef),
+  `HAND_IK` [`AnimHandIkDef`](api:AnimHandIkDef) with [`AnimHandWallDef`](api:AnimHandWallDef));
   the IK targets
   [`AnimTargetDef`](api:AnimTargetDef).
 - IK targets on an instance: [`setAnimationTarget`](api:setAnimationTarget) with
@@ -2952,8 +3267,8 @@ isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, 
   [`PoseModifierDebugDrawOptions`](api:PoseModifierDebugDrawOptions).
 - Clip sets and rigs: [`defineClipSet`](api:defineClipSet) with [`ClipSetDef`](api:ClipSetDef),
   its slots [`ClipSlotDef`](api:ClipSlotDef) (a [`ClipDef`](api:ClipDef) or
-  [`ClipVariantDef`](api:ClipVariantDef)s), a clip's [`ClipMarker`](api:ClipMarker)s and
-  [`ClipContact`](api:ClipContact)s; [`setAnimationClipSet`](api:setAnimationClipSet) with
+  [`ClipVariantDef`](api:ClipVariantDef)s), a clip's [`ClipMarker`](api:ClipMarker)s,
+  [`ClipContact`](api:ClipContact)s and [`ClipIkCurve`](api:ClipIkCurve)s; [`setAnimationClipSet`](api:setAnimationClipSet) with
   [`SetAnimationClipSetOptions`](api:SetAnimationClipSetOptions); [`BONE_ROLES`](api:BONE_ROLES)
   with [`BoneRole`](api:BoneRole) and [`BoneRoleMap`](api:BoneRoleMap), a rig JSON's `roles`.
 - Performance: [`setAnimationLod`](api:setAnimationLod), [`ANIMATION_LOD_PRESET`](api:ANIMATION_LOD_PRESET),

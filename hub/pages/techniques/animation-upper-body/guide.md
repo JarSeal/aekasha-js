@@ -1,8 +1,9 @@
 The toolkit's [locomotion graph](hub:features/animation#humanoid-locomotion) plays a stance on the
 upper body over whatever the legs do: a pistol held and aimed while the character walks, strafes,
-crouches or lands. It ships with the pistol's clips. Its `'RIFLE'` stance has every AnimState and
-row the pistol's has, and no clips: this guide makes them, from start to end, and puts a rifle in the
-character's hands. Any two-hand weapon of yours fits the same slots. Its steps:
+crouches or lands. It ships with the clips of the pistol and of the toolkit's own rifle
+([The rifle](hub:features/animation#the-rifle)). This guide makes a stance's clips of your own, from
+start to end: a rifle of yours in the `'RIFLE'` stance's eight slots, in place of the toolkit's set,
+and in the character's hands. Any two-hand weapon of yours fits the same slots. Its steps:
 
 1. [The rifle model](#1-the-rifle-model), its origin at the grip.
 2. [Key the eight clips](#2-key-the-eight-clips) in Blender, each joining the idle's first frame.
@@ -48,11 +49,15 @@ The eight slots, and how each joins the others:
 | `rifleFire`       | A shot's kick                         | `rifleIdle`'s first | `rifleIdle`'s first     | `shot`  |
 | `rifleReload`     | A reload                              | `rifleIdle`'s first | `rifleIdle`'s first     | `magIn` |
 | `rifleAimNeutral` | A still pose: `rifleIdle`'s first     |                     |                         |         |
-| `rifleAimUp`      | A still pose: the rifle straight up   |                     |                         |         |
-| `rifleAimDown`    | A still pose: the rifle straight down |                     |                         |         |
+| `rifleAimUp`      | A still pose: the rifle pitched up    |                     |                         |         |
+| `rifleAimDown`    | A still pose: the rifle pitched down  |                     |                         |         |
 
-`Idle_Loop` is the library's unarmed idle, which the layer's `holstered` plays. Until a clip set of
-yours fills the slots, each one plays `Idle_Loop`: a draw or a shot holds still for its 2.5 s.
+`Idle_Loop` is the library's unarmed idle, which the layer's `holstered` plays. The library's set
+fills each slot with it (a draw or a shot then holds still for its 2.5 s), the toolkit's
+`humanoidRifle` with its rifle's clips, and your set goes on in that one's place.
+
+The graph takes the up and down poses as 80° up and down, the toolkit rifle's: step 7 measures
+yours and moves the graph's points to them.
 
 ## 1. The rifle model
 
@@ -199,31 +204,54 @@ double-click the lane to add one; the **Clip** tab has its name, its time and it
   sound; the game's count of rounds waits for the action's end
   ([What became of an action](hub:examples/armed-character#what-became-of-an-action)).
 
+**The left hand's curves.** The graph keeps the left palm on the handguard in the idle and the
+shots ([The hands](hub:features/animation#the-hands), step 5). Over the draw, the holster and the
+reload it follows the clip's `support` curves, 1 where your clip's palm is on the handguard: the
+draw's end, the holster's start, the reload's start and end, the hand away at the magazine between.
+Add them to those three slots, in seconds, over the frames you noted
+([A hand's curves](hub:features/animation#a-hand-s-curves)):
+
+```json
+"rifleReload": {
+  "clip": "Rifle_Reload",
+  "notifies": [{ "name": "magIn", "time": 1.2, "bone": "LEFT_HAND" }],
+  "ik": [
+    { "name": "support", "from": 0, "peak": 0, "to": 0.2 },
+    { "name": "support", "from": 1.3, "peak": 1.6, "to": 1.6 }
+  ]
+}
+```
+
+Without them the left hand is your clips' there. Leave out the `grip` curves the toolkit's set has:
+they put the hand's `weaponR` on the rifle's rest, for a rifle held by `weaponR`, and yours is held
+by `myRifleR` (step 4).
+
 ## 4. The sockets
 
 A socket is a named place on the rig: a bone, and where the item sits on it, in the bone's own space
 ([Bones: sockets and attachments](hub:features/animation#bones-sockets-and-attachments)). The rifle
-needs two, in your model's rig JSON:
+needs two, in your model's rig JSON. The toolkit's humanoids already have a `rifleBack` and hold their
+rifle by `weaponR`, for the toolkit's rifle: name yours apart, and theirs stays as it is.
 
-- **`rifleR`** on the `RIGHT_HAND`: the grip in the closed hand, the barrel along the forearm's aim.
+- **`myRifleR`** on the `RIGHT_HAND`: the grip in the closed hand, the barrel along the forearm's aim.
   Not the pistol's `weaponR`: the pistol's draw and holster were made against that socket, and moving
   it moves the pistol out of its clips' hand.
-- **`rifleBack`** on `SPINE_3` (the chest): where the rifle hangs between the shoulder blades, the
+- **`myRifleBack`** on `SPINE_3` (the chest): where the rifle hangs between the shoulder blades, the
   muzzle up or down as your draw takes it.
 
 Fit them in the animation editor, where the rifle shows at a socket while the clips play
 ([Editing a rig](hub:features/animation#editing-a-rig)):
 
 1. On the **Skeleton** tab, select `hand_r` (click its joint, or in the bone tree) and **Add at the
-   selected bone** in the Sockets folder. Name it `rifleR`; **On** is its role, `RIGHT_HAND`, so it
+   selected bone** in the Sockets folder. Name it `myRifleR`; **On** is its role, `RIGHT_HAND`, so it
    fits every rig with that role.
 2. Open **Item at a socket** and pick `myRifle`: it sits at the selected socket.
 3. Play `Rifle_Idle`, and turn **Position (m)** and **Rotation (°)** until the grip is in the fist
    and the barrel along the forearm, as it was in Blender. Each value moves the rifle as you type.
-4. Add `rifleBack` at `spine_03` the same way, with `Idle_Loop` playing: the rifle on the back.
-5. **The handover:** play `Rifle_Draw` to its grip frame and select `rifleR`, then `rifleBack`, and
+4. Add `myRifleBack` at `spine_03` the same way, with `Idle_Loop` playing: the rifle on the back.
+5. **The handover:** play `Rifle_Draw` to its grip frame and select `myRifleR`, then `myRifleBack`, and
    back. The rifle jumps between the two by what's off: what jumps here jumps in the game. Move
-   `rifleBack` until it stays put. Do the same at the holster's grip frame.
+   `myRifleBack` until it stays put. Do the same at the holster's grip frame.
 
 **Save scene** writes the sockets into the rig JSON, which a scene that lists the model carries.
 
@@ -231,7 +259,7 @@ Fit them in the animation editor, where the rifle shows at a socket while the cl
 
 The stance's clips go on once, when the character gets the rifle, under the name `'rifle'`; the Fact
 `stance` then draws and holsters it. The rifle itself is yours to move between its sockets, at the
-`grip` notify, as the example's pistol is ([The pistol](hub:examples/armed-character#the-pistol)):
+`grip` notify, as the example's guns are ([The guns](hub:examples/armed-character#the-guns)):
 
 ```ts
 import { getEventChannel, onEvent, spawnImportedAsset } from 'aekasha';
@@ -242,14 +270,14 @@ const { meshEntityIds } = await spawnImportedAsset('myRifle', {
   castShadow: true,
 });
 const rifle = meshEntityIds[0];
-attachToBone(rifle, { instance: hero, socket: 'rifleBack' });
+attachToBone(rifle, { instance: hero, socket: 'myRifleBack' });
 onEvent(
   getEventChannel('animation.notify'),
   ({ notify, clip }) => {
     if (notify !== 'grip') return;
     // A pistol's draw and holster tell `grip` too: answer the rifle's clips only
-    if (clip === 'Rifle_Draw') attachToBone(rifle, { instance: hero, socket: 'rifleR' });
-    if (clip === 'Rifle_Holster') attachToBone(rifle, { instance: hero, socket: 'rifleBack' });
+    if (clip === 'Rifle_Draw') attachToBone(rifle, { instance: hero, socket: 'myRifleR' });
+    if (clip === 'Rifle_Holster') attachToBone(rifle, { instance: hero, socket: 'myRifleBack' });
   },
   { entityId: hero, untilSceneExit: true }
 );
@@ -266,13 +294,16 @@ setAnimationFact(hero, 'stance', 'RIFLE');
   `aimYaw` and `aimPitch` from [`getAimAngles`](api:getAimAngles) from the right hand each frame
   with the target as the graph's `aim`, the graph's `barrel` set once to the rifle with its muzzle as
   the offset, `fire` and `reload` asked for with
-  [`requestAnimationAction`](api:requestAnimationAction), the muzzle flash at `rifleR` with the
+  [`requestAnimationAction`](api:requestAnimationAction), the muzzle flash at `myRifleR` with the
   muzzle as its `offset`
   ([Facing the target](hub:examples/armed-character#facing-the-target),
   [Aiming](hub:examples/armed-character#aiming),
   [The muzzle flash](hub:examples/armed-character#the-muzzle-flash)).
 - **From the pistol to the rifle** the graph holsters the pistol first, then draws the rifle: set the
   Fact, and each item moves at its own clips' `grip`.
+- **The left hand:** set the graph's `handguard` once, to the rifle with an offset in its frame,
+  where the left palm's socket `palmL` goes on the handguard (`{ entity: rifle, offset }`); step 6
+  fits it. Leave `rifleSling` unset: its `HAND_IK` is the toolkit rifle's grip (step 3).
 
 ## 6. Watch it in the sandbox
 
@@ -284,10 +315,15 @@ The animation editor's **Graph** tab runs the graph on your model without a scen
   degrees) up and down: the rifle follows on the three poses.
 - **The Body:** `W` `A` `S` `D` walk and strafe under the held rifle, `C` crouches, `J` jumps.
 - **State:** each layer's AnimState and weight, and **Actions**, which ask for `fire` and `reload`.
-- **Item at a socket** on `rifleR` shows the rifle in the hand meanwhile.
-- **IK targets:** put `barrel` on the socket `rifleR` with the muzzle as its **Offset (m)**, and
+- **Item at a socket** on `myRifleR` shows the rifle in the hand meanwhile.
+- **IK targets:** put `barrel` on the socket `myRifleR` with the muzzle as its **Offset (m)**, and
   turn `aim` on, a point on the stage: drag it, and the `AIM_IK` turns the barrel onto it. Its row
   in **State** says how far the poses missed and what it turned.
+- **The palm's offset:** put `handguard` on the socket `myRifleR` too, its **Offset (m)** and
+  **Offset turn (°)** a first guess under the handguard, with `Rifle_Idle` playing. The left hand's `HAND_IK` row in **State** gives
+  its gap, how far your clip's palm is from the target: turn the offset's position and rotation
+  until it's near 0 cm, and the IK then holds the palm where you keyed it. The same offset goes on
+  the rifle entity in the game, since the rifle at `myRifleR` is in that socket's frame.
 
 What to look for: the draw landing on the idle without a jump, the shot and the reload back on it,
 the rifle level on the move, and the left hand on the handguard while the legs walk under it. An
@@ -295,9 +331,9 @@ edit of the set or the rig reaches the running graph at once, and **Save scene**
 
 ## 7. Measure the aim
 
-The graph takes the rifle's three poses as straight down, level and straight up, at −90°, 0° and
-90°, and its idle as pointing straight ahead. Yours reach less, and the barrel then misses the
-target by the difference: up to 9° with the pistol's own poses in the rifle's slots. The graph's
+The graph takes the rifle's three poses as 80° down, level and 80° up, the toolkit rifle's, and its
+idle as pointing straight ahead. Yours reach elsewhere, and the barrel then misses the target by the
+difference. The graph's
 `AIM_IK` would close up to 10° of that in the idle, but not through a shot or a reload, and not for
 a character whose game sets no targets. So measure where the barrel points, in the engine, and put
 the numbers into a copy of the graph: the `AIM_IK` then takes only the last degree.
@@ -347,7 +383,7 @@ setAnimationFact(hero, 'aimPitch', 0);
 
 ### The pitch's points
 
-1. **Read each pose alone:** set `aimPitch` to each point's place in turn, `-1.571`, `0` and `1.571`
+1. **Read each pose alone:** set `aimPitch` to each point's place in turn, `-1.396`, `0` and `1.396`
    (radians), so the blend plays that pose alone, and note the barrel's pitch. The pistol's poses in
    the rifle's slots read −81.0°, 4.7° and 83.4°.
 2. **Put the points there,** in radians, in your copy of the graph (below): the `aim` layer's
@@ -440,7 +476,7 @@ in your copy of the graph:
 | The rifle aims a few degrees beside the target               | The yaw's offset, if the miss grows with the distance: step 7. A miss the same at any distance is the aim's origin: the pistol's, from the hand, 8-9 cm. |
 | Off the target with `aim` and `barrel` set                   | The `barrel` offset isn't the muzzle, or the rifle's +z isn't its barrel. The `AIM_IK`'s row in the Animation section says the miss; "at the max": step 7. |
 | The aim adds a twist or a shrug                              | The aim poses change more than the neutral's angle: anything a pose changes from the neutral is added.                                                   |
-| The left hand leaves the handguard on the move               | Nothing fits it to the weapon: the clips hold it. Key the idle with the rifle in the hands, and keep the aim poses' hands as the neutral's.              |
+| The left hand leaves the handguard                           | `handguard` unset (step 5), or in the draw, the holster or the reload no `support` curve there (step 3). Its offset off: its gap in step 6.                |
 | A miss of 20 cm or more, at any distance                     | The aim is taken from the chest, `getAimAngles`' default: the pistol misses by 22-26 cm so. Give it `{ role: 'RIGHT_HAND' }`.                            |
 
 ::: dev-only In this repo
@@ -451,13 +487,17 @@ import JSON's description), its draw and holster are
 rig with the hand's IK target put where the holstered pistol's grip is from the rig JSON's sockets
 (`socket_matrix`), so its handover is 1.3 mm. The sockets were fitted from the clips' bones by a
 scratch script and tuned by eye. The barrel measures behind the points and this page's table were
-scratch browser scripts on the dev server, not committed.
+scratch browser scripts on the dev server, not committed. The toolkit's rifle is made by script
+throughout: [`weaponProps.py`](repo:devTools/blender/weaponProps.py)'s `rifle` and
+[`rifleClips.py`](repo:devTools/blender/rifleClips.py), both hands put on the rifle by IK in the
+bake.
 :::
 
 ## Read next
 
 - The Animation feature's [The upper body](hub:features/animation#the-upper-body): the stances, the
-  aim, the actions, the hits and the breath, and [A rifle of your own](hub:features/animation#a-rifle-of-your-own).
+  aim, the actions, the hits and the breath, [the hands](hub:features/animation#the-hands) and
+  [A rifle of your own](hub:features/animation#a-rifle-of-your-own).
 - [The Armed character example](hub:examples/armed-character): an app's side of a gun, start to end.
 - [Layers and Bone masks](hub:features/animation#layers-and-bone-masks) and
   [Additive layers](hub:features/animation#additive-layers): every option of the two layers.

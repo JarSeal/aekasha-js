@@ -132,7 +132,7 @@ export type ToolkitSettings = { model: ToolkitModel; shadow: boolean; ik?: boole
  * with `ik` */
 const PISTOL_BARREL = {
   socket: 'weaponR',
-  offset: { position: { x: 0, y: 0.064, z: 0.22 } },
+  offset: { position: { x: 0, y: 0.064, z: 0.181 } },
 } as const;
 
 /**

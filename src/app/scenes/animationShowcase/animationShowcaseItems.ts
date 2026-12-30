@@ -55,7 +55,7 @@ type RifleSocket = 'weaponR' | 'rifleBack';
 
 /** The pistol's muzzle in its frame (the `weaponR` socket's), its barrel along +z: the graph's
  * `barrel` target's offset (the Armed character example's) */
-const PISTOL_MUZZLE = { position: { x: 0, y: 0.064, z: 0.22 } } as const;
+const PISTOL_MUZZLE = { position: { x: 0, y: 0.064, z: 0.181 } } as const;
 
 /** Where the left hand holds the pistol in the two-hand grip, in its frame (the `weaponR` socket's;
  * m, degrees): the graph's `supportGrip` target's offset, the UAL mannequin's left hand in the
