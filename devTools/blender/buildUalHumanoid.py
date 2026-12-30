@@ -449,7 +449,9 @@ def build_rifle_clips():
     rifle = load_sibling("rifleClips")
     kaykit = rifle.sample_kaykit(KAYKIT_RANGED, progress)
     sources = append_actions(list(rifle.SOURCES))
-    clips, report, made = rifle.build(armature, {a.name: a for a in sources}, progress, read_rig_json(), kaykit)
+    clips, report, made = rifle.build(armature, mannequin, {a.name: a for a in sources}, progress, read_rig_json(), kaykit)
+    # The slung rifle's offset from spine_03: the rig JSONs' rifleBack (both UAL rigs' alike)
+    progress(f"rifleClips: rifleBack {json.dumps(to_rig_socket(made['rifleBack']))}")
     kept = set(clips)
     for action in [a for a in bpy.data.actions if a not in kept]:
         bpy.data.actions.remove(action)
@@ -463,7 +465,7 @@ def build_rifle_clips():
     progress(f"rifleClips: {len(clips)} clips, {os.path.getsize(RIFLE_CLIPS_GLB) / 1e6:.2f} MB -> {RIFLE_CLIPS_GLB}")
     if RENDERS:
         # The left palm's hold on the handguard in the rifle's frame: the offset an app gives a target
-        report["holds"] = {"handguard": to_rig_socket(made["handguard"])}
+        report["holds"] = {"handguard": to_rig_socket(made["handguard"]), "rifleBack": to_rig_socket(made["rifleBack"])}
         with open(os.path.join(RENDERS, "rifleClips.json"), "w", encoding="utf-8") as file:
             json.dump(report, file, indent=1)
         render_rifle_sheets(armature, clips, made["rifles"])

@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../../.schemas/importedAsset.schema.json",
+  "id": "mpfbHumanRifleClips",
+  "fileName": "./mpfbHumanRifleClips.glb",
+  "debugData": {
+    "name": "MPFB human rifle clips",
+    "description": "Test quality: ualHumanoid_rifleClips' clips (the rifle stance's idle, shot, reload, aim poses, draw and holster, our own work, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame, as mpfbHumanClips is: the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid_rifleClips.glb by devTools/blender/buildMpfbHuman.py (rifleClips or clips; the retarget in retarget.py)."
+  }
+}

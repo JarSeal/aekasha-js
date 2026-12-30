@@ -42,16 +42,35 @@ rifle by (`made`: each clip's rifle frame per frame).
 """
 
 import math
+from collections import namedtuple
 
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
 from clipSynthesis import CHANNEL, SIDES, Frame, Rig, compose, evaluate, local_foot, split, weighted_rotation
-from gapClips import Sockets, bone_side, bone_matrices, is_finger, posed, set_deform_hands, set_rotation, turned_bone, window
+from gapClips import (
+    FK_ARM,
+    GET_UP_FOOT_LIFT,
+    GET_UP_FOOT_MOVE,
+    IK_SWITCH,
+    Posed,
+    Sockets,
+    arc,
+    blend_bones,
+    bone_matrices,
+    bone_side,
+    is_finger,
+    posed,
+    set_deform_hands,
+    set_hand_ik,
+    set_rotation,
+    turned_bone,
+    window,
+)
 
 # The library's clips the rifle's are made from
-SOURCES = ("Pistol_Idle_Loop",)
-BODY = "Pistol_Idle_Loop"
+SOURCES = ("Pistol_Idle_Loop", "Idle_Loop")
+BODY, UNARMED = "Pistol_Idle_Loop", "Idle_Loop"
 # KayKit's clips sampled, and its held aim: Ranged_2H_Aiming's frames once it's raised (0.4 s on)
 KAYKIT_CLIPS = ("Ranged_2H_Aiming", "Ranged_2H_Shoot", "Ranged_2H_Reload")
 HELD = range(12, 49)
@@ -111,6 +130,41 @@ ARC_TO_MAG = Vector((0.04, 0.0, -0.03))
 ARC_TO_POUCH = Vector((0.06, 0.0, 0.0))
 # The right eye in the `Head` bone's rest (armature space): to the right of its head, forward and up
 EYE_FROM_HEAD = Vector((-0.032, -0.085, 0.1))
+# The aim's poses (the graph's rifleAim blends them over aimPitch against the neutral): the hold's
+# first frame with the barrel pitched AIM_PITCH down and up, the chest taking AIM_CHEST of it (about
+# its own head) and the rifle the rest about its butt, the neck AIM_NECK and the head all of it (the
+# cheek stays on the stock); AIM_FRAMES frames each, as the library's pistol poses are
+AIM_PITCH = math.radians(80)
+AIM_CHEST, AIM_NECK = 0.5, 0.75
+AIM_FRAMES = 6
+# The rifle slung on the back (`rifleBack`, a socket on spine_03): flat against it, its grip by the
+# right hip at RIFLE_BACK_GRIP (x, z in armature space at Idle_Loop's first frame; its depth the
+# mesh's back there and BACK_CLEARANCE), its barrel up over the left shoulder blade along
+# RIFLE_BACK_BARREL (in the body's frontal plane, then leaned back to clear the back's surface
+# BACK_ALONG along it), its top toward the left hip (so its grip points up and right, where the hand
+# comes from)
+RIFLE_BACK_GRIP = (-0.15, 1.08)
+RIFLE_BACK_BARREL = Vector((0.55, 0.0, 0.83)).normalized()
+RIFLE_BACK_TOP = Vector((0.83, 0.0, -0.55)).normalized()
+BACK_CLEARANCE = 0.035
+BACK_ALONG = 0.45
+# The surface search: the mesh's vertices within this of a point's x and z
+BACK_PROBE = 0.04
+# The draw and the holster, as Pistol_Draw's (gapClips.py): from Idle_Loop's first frame the right
+# arm into IK and its hand to the slung rifle's grip, a hold, the rifle pulled RIFLE_PULL off the back
+# (out of the sling: out to the right, back and up, armature space; along its barrel would take the
+# grip down out of the arm's reach), then lifted on an arc (RIFLE_ARC off the straight line: out to
+# the right, forward and up) into the hold, the left arm into IK and its hand onto the handguard over the
+# lift's second half; the body blending into the hold's from the grip on. Each in frames.
+DrawTiming = namedtuple("DrawTiming", "reach hold pull lift")
+RIFLE_DRAW = DrawTiming(reach=12, hold=2, pull=5, lift=18)
+RIFLE_HOLSTER = DrawTiming(reach=14, hold=3, pull=6, lift=20)
+RIFLE_PULL = Vector((-1.0, 0.3, 0.3)).normalized() * 0.08
+RIFLE_ARC = Vector((-0.2, -0.1, 0.1))
+# The right hand's way back to the grip: out and back off the straight line
+REACH_ARC = Vector((-0.06, 0.06, 0.0))
+IK_FRAMES = 4
+FINGER_FRAMES = 4
 WEAPON_R, WEAPON_L, PALM_L = "weaponR", "weaponL", "palmL"
 
 
@@ -212,17 +266,19 @@ def mirror_fingers(values):
             values[key] = value * flip
 
 
-def body(rig, source, frame, recoil=0.0):
+def body(rig, source, frame, recoil=0.0, pitch=0.0):
     """The body at `source`'s `frame` (its channels) with the chest turned, pushed back `recoil`
-    radians, and the neck and the head toward the stock"""
+    radians, and the neck and the head toward the stock; `pitch` (radians, up positive) the aim's:
+    the chest's share and the neck's and the head's"""
     values = {key: source.value(key, frame) for key in source.channels}
     before = bone_matrices(rig, values, Matrix(), ("neck", "head"))
     turn = Quaternion((0, 0, 1), CHEST_TURN)
-    if recoil:
-        turn = Quaternion((1, 0, 0), -recoil) @ turn
+    if recoil or pitch:
+        turn = Quaternion((1, 0, 0), -recoil - AIM_CHEST * pitch) @ turn
     world_turn(rig, values, "chest", turn)
-    set_world_rotation(rig, values, "neck", Quaternion((1, 0, 0), NECK_PITCH) @ before["neck"].to_quaternion())
-    tilt = Quaternion((1, 0, 0), HEAD_PITCH) @ Quaternion((0, -1, 0), HEAD_ROLL)
+    neck = Quaternion((1, 0, 0), NECK_PITCH - AIM_NECK * pitch)
+    set_world_rotation(rig, values, "neck", neck @ before["neck"].to_quaternion())
+    tilt = Quaternion((1, 0, 0), HEAD_PITCH - pitch) @ Quaternion((0, -1, 0), HEAD_ROLL)
     set_world_rotation(rig, values, "head", tilt @ before["head"].to_quaternion())
     mirror_fingers(values)
     return values
@@ -335,11 +391,23 @@ class Hands:
         """The left hand's matrix with weaponL on the magazine `down` out of the well"""
         return rifle @ magazine_hold(down) @ self.weapon["L"].inverted()
 
-    def place(self, rig, values, rifle, left):
-        """`values` with the right hand on the rifle's grip and the left hand at `left` (armature
-        space); returns the values and the frame's figures"""
-        targets = {"R": rifle @ self.weapon["R"].inverted() @ self.ik_offset["R"], "L": left @ self.ik_offset["L"]}
-        values = set_deform_hands(rig, values, Matrix(), targets, self.ik_offset)
+    def on_grip(self, rifle):
+        """The right hand's matrix with weaponR on the rifle's grip"""
+        return rifle @ self.weapon["R"].inverted()
+
+    def place(self, rig, values, rifle, left, right=None, settled=("R", "L")):
+        """`values` with the right hand at `right` (on the rifle's grip when None) and the left hand at
+        `left` (armature space): the `settled` sides' deform hands exactly (`set_deform_hands`), the
+        others' IK controls there (`set_hand_ik`: an arm switching into IK); returns the values and
+        the frame's figures"""
+        hands = {"R": right if right is not None else self.on_grip(rifle), "L": left}
+        targets = {s: hand @ self.ik_offset[s] for s, hand in hands.items()}
+        loose = {s: m for s, m in targets.items() if s not in settled}
+        if loose:
+            values = set_hand_ik(rig, values, Matrix(), loose)
+        exact = {s: m for s, m in targets.items() if s in settled}
+        if exact:
+            values = set_deform_hands(rig, values, Matrix(), exact, self.ik_offset)
         names = ("hand_r", "hand_l", "upperarm_r", "upperarm_l", "Head")
         have = bone_matrices(rig, values, Matrix(), names)
         figures = {}
@@ -384,6 +452,143 @@ def clip(rig, source, hands, hold, name, frames, move_at, weight_at, recoil_at, 
     return made, rifles, report
 
 
+def aim_pose(rig, source, hands, hold, pitch):
+    """An aim pose (AIM_FRAMES alike): the hold's first frame with the barrel at `pitch` (radians, up
+    positive), the chest's share about its own head and the rest turned about the rifle's butt"""
+    values = body(rig, source, source.start, pitch=pitch)
+    spine = bone_matrices(rig, values, Matrix(), ("spine_03",))["spine_03"]
+    rifle = spine @ hold
+    have = math.asin(max(-1.0, min(1.0, rifle.col[2].xyz.normalized().z)))
+    butt = rifle @ RIFLE_BUTT
+    # About the rifle's +x (its left) a positive angle turns the barrel down
+    turn = Quaternion(rifle.col[0].xyz.normalized(), have - pitch).to_matrix().to_4x4()
+    rifle = Matrix.Translation(butt) @ turn @ Matrix.Translation(-butt) @ rifle
+    values, figures = hands.place(rig, values, rifle, hands.on_handguard(rifle))
+    feet = {s: split(local_foot(source, s, source.start)) for s in SIDES}
+    return [Frame(values, Matrix(), feet)] * AIM_FRAMES, [rifle] * AIM_FRAMES, [figures] * AIM_FRAMES
+
+
+def slung_rifle(rig, idle, mesh):
+    """The rifle on the back (`rifleBack`) as an offset from spine_03: placed at `idle`'s first frame
+    against `mesh`'s back (its posed vertices)"""
+    values = {key: idle.value(key, idle.start) for key in idle.channels}
+    posed(rig, values, Matrix())
+    evaluated = mesh.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    data = evaluated.to_mesh()
+    to_armature = rig.armature.matrix_world.inverted() @ mesh.matrix_world
+    points = [to_armature @ v.co for v in data.vertices]
+    evaluated.to_mesh_clear()
+    spine = rig.bones["spine_03"].matrix.copy()
+    rig.clear_pose()
+
+    def back(x, z):
+        near = [p.y for p in points if abs(p.x - x) < BACK_PROBE and abs(p.z - z) < BACK_PROBE]
+        if not near:
+            raise SystemExit(f"rifleBack: no vertex of {mesh.name} near x {x:.2f}, z {z:.2f}")
+        return max(near)
+
+    x, z = RIFLE_BACK_GRIP
+    grip = Vector((x, back(x, z) + BACK_CLEARANCE, z))
+    along = grip + RIFLE_BACK_BARREL * BACK_ALONG
+    along.y = back(along.x, along.z) + BACK_CLEARANCE
+    barrel = (along - grip).normalized()
+    top = (RIFLE_BACK_TOP - barrel * RIFLE_BACK_TOP.dot(barrel)).normalized()
+    rifle = Matrix((top.cross(barrel), top, barrel)).transposed().to_4x4()
+    rifle.translation = grip
+    return spine.inverted() @ rifle
+
+
+def fk_hands(rig, values):
+    """The deform hands where the FK arms put them (both switches at FK)"""
+    fk = dict(values)
+    for side in SIDES:
+        fk[(f'pose.bones["upper_arm_parent.{side}"]["{IK_SWITCH}"]', 0)] = 1.0
+    found = bone_matrices(rig, fk, Matrix(), ("hand_r", "hand_l"))
+    return {"R": found["hand_r"], "L": found["hand_l"]}
+
+
+def draw_count(timing):
+    return sum(timing) + 1
+
+
+def rifle_draw(rig, idle, source, hands, hold, back, timing):
+    """`Rifle_Draw`'s frames (`timing` a DrawTiming), as Pistol_Draw's are made: from `idle`'s first
+    frame into the hold's (the body `source`'s first frame with `body`'s changes). The right arm into
+    IK while its target is where the FK hand is, its hand to the slung rifle's grip (spine_03 by
+    `back`, followed as the chest moves), a hold, the rifle pulled off the back, then lifted
+    on an arc into the hold; the left arm into IK as its hand starts for the handguard (the lift's
+    second half), from where its FK hand is. The channels blend by bone (`blend_bones`): the FK arms
+    stay the idle's, the right fingers close before the grip, the left ones and the shoulders move
+    over the lift, the rest from the grip on; the feet with the body"""
+    reach, held, pull, lift = timing
+    grip_end, out = reach + held, reach + held + pull
+    count = draw_count(timing)
+    end = count - 1
+    meet = out + lift // 2
+    target_values = body(rig, source, source.start)
+    target = Posed(BODY, target_values)
+    aim = bone_matrices(rig, target_values, Matrix(), ("spine_03",))["spine_03"] @ hold
+    start_feet = {s: split(local_foot(idle, s, idle.start)) for s in SIDES}
+    end_feet = {s: split(local_foot(source, s, source.start)) for s in SIDES}
+    switches = {s: (f'pose.bones["upper_arm_parent.{s}"]["{IK_SWITCH}"]', 0) for s in SIDES}
+
+    def weight_of(t):
+        def weight(bone):
+            if bone in FK_ARM:
+                return 0.0
+            side = bone_side(bone)
+            if is_finger(bone):
+                return window(t, reach - FINGER_FRAMES, reach) if side == "R" else window(t, meet, end)
+            if side and bone.startswith(("shoulder", "upper_arm_ik", "upper_arm_parent")):
+                return window(t, out, end)
+            return window(t, reach, end)
+
+        return weight
+
+    frames, rifles, report = [], [], []
+    pulled, reach_from, meet_from = None, None, None
+    for t in range(count):
+        values = blend_bones(rig, idle, idle.start, target, 0, weight_of(t))
+        values[switches["R"]] = 1 - window(t, 0, IK_FRAMES)
+        values[switches["L"]] = 1 - window(t, meet - IK_FRAMES, meet)
+        fk = fk_hands(rig, values)
+        if reach_from is None:
+            reach_from = fk["R"]
+        slung = bone_matrices(rig, values, Matrix(), ("spine_03",))["spine_03"] @ back
+        if t <= grip_end:
+            rifle = slung
+            right = between(reach_from, hands.on_grip(slung), window(t, 0, reach), REACH_ARC) if t <= reach else None
+        elif t <= out:
+            rifle = Matrix.Translation(RIFLE_PULL * window(t, grip_end, out)) @ slung
+            right = None
+            if t == out:
+                pulled = rifle.copy()
+        else:
+            rifle = between(pulled, aim, window(t, out, end), RIFLE_ARC)
+            right = None
+        if t < meet - IK_FRAMES:
+            left = fk["L"]
+        else:
+            if meet_from is None:
+                meet_from = fk["L"]
+            left = between(meet_from, hands.on_handguard(rifle), window(t, meet, end))
+        settled = ("R",) if t >= IK_FRAMES else ()
+        settled += ("L",) if t >= meet else ()
+        values, figures = hands.place(rig, values, rifle, left, right, settled)
+        w = window(t, reach, end)
+        feet = {}
+        for s in SIDES:
+            (p0, q0), (p1, q1) = start_feet[s], end_feet[s]
+            position = p0.lerp(p1, w)
+            if (p1 - p0).length > GET_UP_FOOT_MOVE:
+                position.z += GET_UP_FOOT_LIFT * math.sin(math.pi * w)
+            feet[s] = (position, q0.slerp(q1, w))
+        frames.append(Frame(values, Matrix(), feet))
+        rifles.append(rifle)
+        report.append(figures)
+    return frames, rifles, report
+
+
 def summary(report):
     """The largest of each figure over a clip's frames"""
     keys = [k for k in report[0] if k != "eye"]
@@ -394,12 +599,13 @@ def summary(report):
     return out
 
 
-def build(armature, actions, progress, rig_json, kaykit):
+def build(armature, mesh, actions, progress, rig_json, kaykit):
     """The rifle clips: `actions` the library's SOURCES by name, `rig_json` the UAL rigs' (their
-    weaponR and weaponL), `kaykit` `sample_kaykit`'s moves; returns the actions, the report and
-    `made` (each clip's rifle per frame, its notifies' frames)"""
+    weaponR, weaponL and palmL), `kaykit` `sample_kaykit`'s moves, `mesh` the character the slung
+    rifle is placed against; returns the actions, the report and `made` (each clip's rifle per frame,
+    the hold, the handguard's hold, the slung rifle's offset from spine_03)"""
     rig = Rig(armature, actions, progress)
-    source = rig.sources[BODY]
+    source, idle = rig.sources[BODY], rig.sources[UNARMED]
     hands = Hands(rig, Sockets(rig_json))
     hold = hold_offset(rig, source)
     none = Matrix()
@@ -449,6 +655,15 @@ def build(armature, actions, progress, rig_json, kaykit):
         reload_hand,
         RELOAD_SHIFT,
     ) + ({"magOut": MAG_OUT_FRAME, "magIn": MAG_IN_FRAME},)
+    for name, pitch in (("Rifle_Aim_Down", -AIM_PITCH), ("Rifle_Aim_Neutral", 0.0), ("Rifle_Aim_Up", AIM_PITCH)):
+        made[name] = aim_pose(rig, source, hands, hold, pitch) + ({},)
+        progress(f"{name}: {AIM_FRAMES} frames")
+    back = slung_rifle(rig, idle, mesh)
+    draw = rifle_draw(rig, idle, source, hands, hold, back, RIFLE_DRAW)
+    made["Rifle_Draw"] = draw + ({"grip": RIFLE_DRAW.reach},)
+    holster = rifle_draw(rig, idle, source, hands, hold, back, RIFLE_HOLSTER)
+    made["Rifle_Holster"] = tuple(part[::-1] for part in holster) + ({"grip": draw_count(RIFLE_HOLSTER) - 1 - RIFLE_HOLSTER.reach},)
+    progress(f"Rifle_Draw: {len(draw[0])} frames, Rifle_Holster: {len(holster[0])}")
     clips, report, rifles = [], {}, {}
     for name, (frames, rifle, figures, notifies) in made.items():
         action = rig.bake(name, frames)
@@ -456,4 +671,4 @@ def build(armature, actions, progress, rig_json, kaykit):
         report[name] = {"summary": summary(figures), "notifies": notifies, "frames": figures}
         rifles[name] = rifle
         progress(f"{name}: {report[name]['summary']}")
-    return clips, report, {"rifles": rifles, "hold": hold, "handguard": handguard_hold()}
+    return clips, report, {"rifles": rifles, "hold": hold, "handguard": handguard_hold(), "rifleBack": back}
