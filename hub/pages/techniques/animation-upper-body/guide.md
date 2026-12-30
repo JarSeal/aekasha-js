@@ -33,6 +33,10 @@ Two layers of the graph hold a gun. The reference for each part is the Animation
   their difference from the neutral pose, so the rifle goes up and down from wherever the idle
   holds it. The yaw needs no clips: the pose modifier `AIM_YAW` turns the spine by `aimYaw`
   ([Aiming](hub:features/animation#aiming)).
+- **`AIM_IK`** then turns the spine by the last few degrees, so the barrel lands on the target, once
+  your game sets the graph's targets `barrel` (the rifle, once) and `aim` (the point)
+  ([The barrel on the point](hub:features/animation#the-barrel-on-the-point)). It corrects at most
+  10°, in the idle: the poses still have to aim close, which is step 7.
 
 The eight slots, and how each joins the others:
 
@@ -259,9 +263,11 @@ setAnimationFact(hero, 'stance', 'RIFLE');
   adds the set's clip library. A character that always has the rifle takes the set from the start,
   after the locomotion's: `"clipSets": ["humanoidLocomotion", "myRifle"]` in its character asset.
 - **The rest is the pistol's,** word for word: the body turned to the target in the physics step,
-  `aimYaw` and `aimPitch` from [`getAimAngles`](api:getAimAngles) from the right hand each frame,
-  `fire` and `reload` asked for with [`requestAnimationAction`](api:requestAnimationAction), the muzzle
-  flash at `rifleR` with the muzzle as its `offset`
+  `aimYaw` and `aimPitch` from [`getAimAngles`](api:getAimAngles) from the right hand each frame
+  with the target as the graph's `aim`, the graph's `barrel` set once to the rifle with its muzzle as
+  the offset, `fire` and `reload` asked for with
+  [`requestAnimationAction`](api:requestAnimationAction), the muzzle flash at `rifleR` with the
+  muzzle as its `offset`
   ([Facing the target](hub:examples/armed-character#facing-the-target),
   [Aiming](hub:examples/armed-character#aiming),
   [The muzzle flash](hub:examples/armed-character#the-muzzle-flash)).
@@ -279,6 +285,9 @@ The animation editor's **Graph** tab runs the graph on your model without a scen
 - **The Body:** `W` `A` `S` `D` walk and strafe under the held rifle, `C` crouches, `J` jumps.
 - **State:** each layer's AnimState and weight, and **Actions**, which ask for `fire` and `reload`.
 - **Item at a socket** on `rifleR` shows the rifle in the hand meanwhile.
+- **IK targets:** put `barrel` on the socket `rifleR` with the muzzle as its **Offset (m)**, and
+  turn `aim` on, a point on the stage: drag it, and the `AIM_IK` turns the barrel onto it. Its row
+  in **State** says how far the poses missed and what it turned.
 
 What to look for: the draw landing on the idle without a jump, the shot and the reload back on it,
 the rifle level on the move, and the left hand on the handguard while the legs walk under it. An
@@ -288,8 +297,10 @@ edit of the set or the rig reaches the running graph at once, and **Save scene**
 
 The graph takes the rifle's three poses as straight down, level and straight up, at −90°, 0° and
 90°, and its idle as pointing straight ahead. Yours reach less, and the barrel then misses the
-target by the difference: up to 9° with the pistol's own poses in the rifle's slots. So measure
-where the barrel points, in the engine, and put the numbers into a copy of the graph.
+target by the difference: up to 9° with the pistol's own poses in the rifle's slots. The graph's
+`AIM_IK` would close up to 10° of that in the idle, but not through a shot or a reload, and not for
+a character whose game sets no targets. So measure where the barrel points, in the engine, and put
+the numbers into a copy of the graph: the `AIM_IK` then takes only the last degree.
 
 **The measure** reads the barrel as the aim's Facts read a target: [`getAimAngles`](api:getAimAngles)
 from the right hand to a point a kilometre down the barrel, its yaw against the body's facing and
@@ -326,7 +337,8 @@ const logBarrel = (hero: number, rifle: number) => {
 ```
 
 Draw the rifle, let the character stand, and hold the Facts by hand: a Fact keeps its value until
-it's set again.
+it's set again. Leave the graph's `aim` target unset meanwhile: its `AIM_IK` would put the barrel
+on a point and hide what the poses miss.
 
 ```ts
 setAnimationFact(hero, 'aimYaw', 0);
@@ -426,6 +438,7 @@ in your copy of the graph:
 | A pop at the draw's end, or after a shot                     | The clip doesn't end on `Rifle_Idle`'s first frame: paste the pose again.                                                                                |
 | The rifle aims too high or too low between level and the end | The pitch's points: step 7.                                                                                                                              |
 | The rifle aims a few degrees beside the target               | The yaw's offset, if the miss grows with the distance: step 7. A miss the same at any distance is the aim's origin: the pistol's, from the hand, 8-9 cm. |
+| Off the target with `aim` and `barrel` set                   | The `barrel` offset isn't the muzzle, or the rifle's +z isn't its barrel. The `AIM_IK`'s row in the Animation section says the miss; "at the max": step 7. |
 | The aim adds a twist or a shrug                              | The aim poses change more than the neutral's angle: anything a pose changes from the neutral is added.                                                   |
 | The left hand leaves the handguard on the move               | Nothing fits it to the weapon: the clips hold it. Key the idle with the rifle in the hands, and keep the aim poses' hands as the neutral's.              |
 | A miss of 20 cm or more, at any distance                     | The aim is taken from the chest, `getAimAngles`' default: the pistol misses by 22-26 cm so. Give it `{ role: 'RIGHT_HAND' }`.                            |

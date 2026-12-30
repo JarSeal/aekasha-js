@@ -197,6 +197,13 @@ What the code has, and where it differs from the scope above:
 - **Humanoid locomotion:** its modifiers in order with the `AIM_IK` and `LOOK_AT`; the layers table's `aim` row; The aim: the two targets and their code, `aimHold`, the shot and reload kept, the holster correcting nothing, p386's 1-2° kept as the figure without the targets; a new `#### The look` (`lookAt` once or `null`, 100°, `keepChest`, the eases out).
 - The intro's IK sentence, the tags, the description, Key APIs (`AnimLookAtDef`, `AnimAimIkDef`). `yarn hub:build --no-embed` clean.
 
+**As built (section 2, the tools and the figures; 2026-12-30):**
+- **The feature page's Debugging:** the Pose modifiers rows of `AIM_IK` and `LOOK_AT` (their lines and weight-0 reasons, a `weightBlendTime`'s eased weight) and their Draw.
+- **The animation editor:** Running a graph's IK targets on a rig socket (On, Offset, Offset turn: a barrel with no gun); Editing a graph's modifier fields (the weight and its blend time, a `LOOK_AT`'s shares, an `AIM_IK`'s barrel pick).
+- **Performance:** "The look and the aim" after What IK costs: Phase 3's bench table (UAL 20.2 → 24.0 µs, MPFB 29.0 → 35.8; the CPU frames), the 133 calls' 0.023 ms, nothing allocated; a tip "A point you write each frame" (a class of its own, the 4.7 KB a frame); the bench's command in `::: dev-only`.
+- **Techniques:** `animation-upper-body` (How the upper body plays: an `AIM_IK` bullet; step 5's targets; step 6's sandbox targets on `rifleR`; step 7: why measure still, `aim` unset while measuring; a When it looks wrong row for a barrel off with the targets set); `animation-locomotion-graph`'s modifiers row; `animation-debugging` (a bullet for a head that doesn't look or a barrel beside its target; the `u` row).
+- **The showcase's text:** the intro's panel (every head following an orb), Making it yours (the barrels on the target, the heads after the orb). `yarn hub:build --no-embed` clean.
+
 ### Phase 5: Versions, changelog, done
 
 ## Verification

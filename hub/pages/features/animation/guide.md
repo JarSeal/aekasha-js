@@ -1915,14 +1915,14 @@ set's, 1.4 MB and 0.7 MB for the MPFB human's. The graph's code is the [lazy chu
 - The app's `animationShowcase` scene shows it in its locomotion row: the Ækasha mannequin and the
   MPFB human, one on each clip set, walking a scripted course of every move above, each labelled
   with its AnimState and its feet's locks. Their upper bodies go through the stances meanwhile, with
-  the actions, a moving target to aim at and hits from every side. Open it with
+  the actions, a moving target their barrels stay on and hits from every side. Open it with
   `?isDebug=true&startScene=animationShowcase`, and add `&animationShowcaseStance=PISTOL` (or
   `UNARMED`, `CARRY`, `CARRY_ONE_HAND`) to hold one stance, `&animationShowcaseLegs=hold` to keep
   them standing, `&animationShowcaseLegs=hill` to start them just before the course's hill (a 25°
   slope up one side, 0.2 m steps without a ramp down the other: the feet on each step), or
   `&animationShowcaseExertion=1` to tire them. In front of that row, on the scene's front stage:
   every stance over the idle, the walk, the jog and the crouch walk side by
-  side (key `u`), six characters dropped from 1, 3 and 5.5 m landing together (`l`), and a crowd on
+  side, every head following an orb across them (key `u`), six characters dropped from 1, 3 and 5.5 m landing together (`l`), and a crowd on
   the [animation LOD](#animation-lod) (`c`). The debugging guide's
   [table of the rows](hub:techniques/animation-debugging#the-showcase-s-rows) lists each with its
   key and what it shows done right.
@@ -2184,7 +2184,10 @@ Under it:
   point on the stage while it's on. It starts where its first modifier reaches (a limb's end, a
   chain's tip); drag the point, or type its **Position (m)** and a `TRANSFORM` target's **Rotation
   (°)**. It turns with the turntable and stays put while the body walks off. Off, the target is
-  unset and the clip shows. The places are kept per graph.
+  unset and the clip shows. **On** puts it on the stage or on a socket of the model's rig JSON,
+  with an **Offset (m)** and an **Offset turn (°)** after the socket's own: an `AIM_IK`'s barrel
+  at the hand's weapon socket, its +z along the barrel, with no gun in the hand. The places are
+  kept per graph.
 - **Bone masks:** a mask of the graph's on the skeleton, each bone in its weight's colour.
 - **One AnimState:** a blend space on a pad, its clips as points sized by their weights, live as the
   graph runs; with **Play it alone** you drag through the space yourself. An additive AnimState
@@ -2331,7 +2334,9 @@ The **Graph data** tab edits a graph: the one you pick, else the sandbox's. In o
   the weights are the Skeleton tab's) and **IK targets** (their types): each a list to add to,
   remove from and reorder, the selected one's fields under it.
 - **Drift** (the rates of [the visual against the body](#the-visual-against-the-body)) and the
-  **Pose modifiers** in their order, each type's own fields.
+  **Pose modifiers** in their order: each one's weight and its blend time, its layer, and its
+  type's own fields (a `LOOK_AT`'s shares in a folder, an `AIM_IK`'s barrel a pick of the graph's
+  targets).
 - **Layers**, the base first: name, mask, blend, space, weight, its blend time, an additive
   layer's reference, the entry, and **Edit its rows…**, its Transition table.
 - The selected layer's **AnimStates**: added, duplicated, removed with their rows and reordered;
@@ -2484,6 +2489,37 @@ toolkit's rigs read from their GLBs, in Node, then bundled into a blank headless
 dev server). `--iterations` gives every chain that many, `--cone` the tentacle's cones. The
 allocation checks are tests: `PoseIK.test.ts` (the solvers) and `IkModifiers.test.ts` (the
 modifiers in the animation system, every target source).
+:::
+
+**The look and the aim**, measured on 2026-12-30 on the same desktop (Chrome on WebGPU, an AMD
+RDNA 3 GPU, a minified build, the median of three runs): 100 characters on a grid on the toolkit's
+[locomotion graph](#humanoid-locomotion) with the [script above](#what-a-character-costs), a third
+of them aiming the pistol and every one looking at a point wandering ahead (while no gesture,
+full-body move or hit plays), against the same without the targets set:
+
+| Model                     | Animation a character | With the look and the aim | Whole CPU frame | With the look and the aim |
+| ------------------------- | --------------------: | ------------------------: | --------------: | ------------------------: |
+| UAL mannequin, 65 bones   |               20.2 µs |                   24.0 µs |         3.59 ms |                   3.91 ms |
+| MPFB human, 164 bones     |               29.0 µs |                   35.8 µs |         9.68 ms |                  10.44 ms |
+
+- **A look and an aim** add about 4 µs to a mannequin's animation (19 %) and 7 µs to the MPFB
+  human's (23 %: its eyes, and the longer chain to them). Unset, a `LOOK_AT` costs nothing, and an
+  `AIM_IK` off its gun is skipped by its weight.
+- **Setting the targets** costs little: the 133 `setAnimationTarget` calls a frame took 0.023 ms.
+- **Nothing is allocated** by the two modifiers, nor by a world target's `setAnimationTarget`.
+
+::: tip A point you write each frame
+Give it a class of its own: `class TargetPoint { x = 0; y = 0; z = 0; }`. Every `{ x, y, z }`
+literal in a program shares one hidden class, and once some code has widened its fields, each
+number stored into one of them is boxed: an allocation a store. The bench's driver allocated
+4.7 KB a frame so for its 133 calls, and nothing with the class. For a few characters it doesn't
+matter.
+:::
+
+::: dev-only Measuring the look and the aim
+`npx tsx devTools/bench/animationBench.ts --paths toolkit --counts 100 --models ual,mpfb --ik
+off,on --runs 3 --build`. The allocations need the dev server: `--runs 1 --warmup 1200`, no
+`--build`.
 :::
 
 ### Feet on stairs and rocks
@@ -2788,15 +2824,26 @@ starts from the question and leads to the tool, the cause and the fix.
     `LIMB_CLAMP`'s lifts ("L hand +4.2 cm · head +1.0 cm": the ends it lifted), "every end over its
     margin" or "no floor"; outside its `states` it reads "skipped (weight 0)". An
     `AIM_YAW`'s turn and the aim it follows ("chest 57.3° left (aim 57.3° left)"), "clamped" past
-    its `maxAngle`. A `TWO_BONE_IK`'s or `CHAIN_IK`'s weight, its miss and the iterations its solve
-    took ("weight 1.00 · miss 0.1 cm · 7 iterations"), or "its target grip is unset".
+    its `maxAngle`. An `AIM_IK`'s barrel before it, the turn and what's left ("weight 1.00 · barrel
+    3.4° off (2.9° left, 1.8° up) · turned 3.4° · misses 0.0°", ", at the max" past its
+    `maxCorrection`), or at weight 0 why: its target or barrel unset, its layer out, or its barrel
+    not on a bone its spine turns (a holster). A `LOOK_AT`'s ease, the target's angle off the
+    visual's forward and what the head and the eyes miss ("weight 0.80 · ease 0.80 · target 45.0°
+    off forward · head misses 2.0° · eyes 0.0°", ", held at the edge" with `'HOLD'`), "let go:
+    target 150.0° off forward, past 100.0°" or "its target lookAt is unset". A `TWO_BONE_IK`'s or
+    `CHAIN_IK`'s weight, its miss and the iterations its solve took ("weight 1.00 · miss 0.1 cm · 7
+    iterations"), or "its target grip is unset". A modifier with a `weightBlendTime` shows its
+    weight as eased.
     **Draw**, under each row, draws the modifier in the scene, through the model: an IK chain's
     bones to its tip, its target (a cross, with its axes for a `matchRotation`), the miss from the
     tip to the target and each joint's limit; a two-bone limb's pole; a `FOOT_LOCK`'s holds; a
     `FOOT_IK`'s floor under each foot (a square on the plane, with casts each foot's own, its
     support a cross and a predicted landing another) and the gap to it; a `LIMB_CLAMP`'s ends, each
     one's floor and support, and its lift down to where the pose had it; the warps' and the aim's
-    angles. It needs [lines](hub:features/lines).
+    angles; an `AIM_IK`'s spine and, from the muzzle, the barrel before its turn and after it, to
+    the point, and the miss; a `LOOK_AT`'s chain to the head, its `maxAngle` cone, the head's look,
+    the direction it eases toward, the target and the miss, and each eye's look as far as the
+    target. It needs [lines](hub:features/lines).
   - **IK targets**, for a graph that declares some: each one's source and where it was last read
     ("world at (0.41, 0.06, 0.62)", "entity crate at (…)", "bone hand_l of hero at (…) · offset",
     "unset").

@@ -215,6 +215,10 @@ landing together from 1, 3 and 5.5 m.
 - **A held item lags the hand by a frame.** Read a bone's place in `APP_RENDER_SYNC` after the
   animation, or later, with [`getBoneWorldMatrix`](api:getBoneWorldMatrix): a bone's own matrix is
   in the instance's space, not the world's.
+- **A head that doesn't look, or a barrel beside its target.** The section's `LOOK_AT` and
+  `AIM_IK` rows say why: a target unset, a look let go past its `maxAngle` ("let go: target 150.0°
+  off forward"), an aim layer out, a barrel not on a bone the spine turns (a holster), a correction
+  "at the max". Their Draw shows the head's look and the barrel before and after the turn.
 - **The upper body or a held gun** has its own guide:
   [Add a weapon stance to the upper body](hub:techniques/animation-upper-body#when-it-looks-wrong).
 
@@ -235,7 +239,7 @@ Each row is a reference for its part. Its key moves the camera there (in debug m
 | `8` | `aekashaMannequin` × `ualHumanoid` (`aekashaMannequin`) | The same clips on another mesh skinned to the same skeleton.                                                                |
 | `9` | `mpfbHuman` × `mpfbHumanClips` (`mpfbHuman`)            | The library retargeted onto another skeleton.                                                                               |
 | `-` | `horse` (`horse`)                                       | A quadruped.                                                                                                                |
-| `u` | Upper body over each gait (`upperBody`)                 | The pistol and the two carries over the idle, the walk, the jog and the crouch walk, side by side.                          |
+| `u` | Upper body over each gait (`upperBody`)                 | The pistol and the two carries over each gait side by side, the barrels on their targets, every head after a moving orb.    |
 | `l` | Landings from heights (`landings`)                      | Drops from 1, 3 and 5.5 m, standing and at a jog.                                                                           |
 | `c` | Animation LOD: a crowd (`crowd`)                        | Sixty characters tinted by how often each is posed.                                                                         |
 
