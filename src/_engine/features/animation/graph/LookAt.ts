@@ -37,6 +37,9 @@ import type { AnimationData, AnimationRig } from '../AnimationTypes';
 import {
   LAYER_VALUE,
   MODIFIER_VALUE,
+  TARGET,
+  TARGET_FLOATS,
+  TARGET_SOURCE,
   type AnimGraphInstance,
   type AnimModifierInstance,
 } from './AnimGraphSeam';
@@ -495,6 +498,16 @@ export const applyLookAt = (
   values[MODIFIER_VALUE.WEIGHT] = 0;
   values[MODIFIER_VALUE.LOOK_MISS] = NaN;
   values[MODIFIER_VALUE.LOOK_EYE_MISS] = NaN;
+  // Unset and eased out (p403 Phase 3: the toolkit graph's look on every character until an app
+  // sets it): nothing to read nor turn, so not even the chain's transforms
+  if (
+    instance.targets[compiled.target * TARGET_FLOATS + TARGET.SOURCE] === TARGET_SOURCE.NONE &&
+    !(state[LOOK_STATE.EASE] > 0)
+  ) {
+    values[MODIFIER_VALUE.LOOK_ANGLE] = NaN;
+    values[MODIFIER_VALUE.LOOK_EASE] = 0;
+    return;
+  }
   writeChainMesh(pose, parents, chain, mesh);
   if (!updateEases(world, data, instance, modifier, mesh)) return;
   const weight = own * state[LOOK_STATE.EASE];

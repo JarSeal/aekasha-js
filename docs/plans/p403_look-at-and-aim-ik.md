@@ -153,6 +153,17 @@ What the code has, and where it differs from the scope above:
 - **The editor:** the Graph data tab's Weight blend time (s) after Weight, for every type; a type changed keeps it with the weight and the layer.
 - **Tests:** `PoseModifiers.test.ts` (an `AIM_YAW` eased off over a second at 0.25 s a frame, skipped at 0, back to a half weight and no further, a settle at its value; without a time at once), `AnimGraphCompile.test.ts` (`weightRate`, the problem), `AnimationSchema.test.ts`. `yarn test` passes.
 
+**As built (section 2, the toolkit graph; 2026-12-30):**
+
+- **`humanoidLocomotion.animGraph.json`:** `targets` (after `syncGroups`) `lookAt` and `aim` (`POINT`), `barrel` (`TRANSFORM`); the Var `aimHold` (`BOOL`), written beside `aimOn` by every `upper` AnimState: true in `pistolIdle` and `rifleIdle`, false in the rest (the draws, the holsters, the shots, the reloads, the carries, `holstered`); after the `FOOT_IK`, before the `LIMB_CLAMP`:
+  - `AIM_IK`: `layer: 'aim'`, `weight: 'aimHold && !hitOn'` (a hit's lean on the gun stays too), `weightBlendTime: 0.1`, `target: 'aim'`, `barrel: 'barrel'`, the default 10°.
+  - `LOOK_AT`: `weight: '!fullBody && !gestureOn && !hitOn'` (at weight 1 the head points at the target, so a nod or a head hit would be held still), `weightBlendTime: 0.2`, `target: 'lookAt'`, `keepChest: 'aim'`, the rest at the defaults (eyes on: MPFB's).
+  - The description says so after its `AIM_YAW` sentence. Both are at weight 0 until an app sets the targets: no scene's pose changes in this section.
+- **`LOOK_AT` unset costs nothing:** with its target's source `NONE` and its ease at 0 it returns before building its chain's transforms (`LookAt.ts`), since every character on the toolkit graph now carries one. `AIM_IK` off the gun is skipped by its weight (`aimHold` 0).
+- **The shot's kick, measured** (`AimIk.test.ts`' sweep, its second test, the same command): level at 6 m, one `fire`, the barrel's angle from its aim before the shot, frame by frame. Peak with the graph's `AIM_IK` 16.3°, without one 15.7°, with one always on (weight 1, no ease) 7.0°, on all three rigs (within 0.15°). The first frame shows the 0.1 s ease out (11.8° against 14.0° at 67 ms); after the clip's kick the coarse aim's residual (0.7°) until the clip ends, closed 0.1 s after it.
+- **The sweep** runs on the graph's own `AIM_IK` (its helpers `readSweepRigAsync`, `aimPistolAsync`); the pitch table is Phase 2's to the hundredth.
+- **Tests:** `devTools/animation/humanoidLocomotionGraph.test.ts` (the order, the targets, `aimHold` per `upper` AnimState, each weight's gates, `keepChest`, the eases), `AimIk.test.ts`' sweep (opt-in). `yarn test` passes.
+
 ### Phase 4: Hub
 - Aiming (`AIM_IK`, the figures), Pose modifiers (`LOOK_AT`), the Armed character example's page.
 

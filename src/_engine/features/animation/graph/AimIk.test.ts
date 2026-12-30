@@ -22,6 +22,7 @@ import { attachToBone } from '../BoneSockets';
 import {
   defineAnimGraph,
   getAimAngles,
+  requestAnimationAction,
   setAnimationFact,
   setAnimationGraphAsync,
 } from './AnimGraphApi';
@@ -500,69 +501,103 @@ const composeMuzzle = (socket: RigSocketDef): BoneSocketOffset => {
   };
 };
 
+/** What the sweep's runs share on a rig: its clip sets and rig JSON, read once */
+type SweepRig = {
+  id: string;
+  clipSets: ClipSetDef[];
+  rig: {
+    roles: BoneRoleMap;
+    limits?: Record<string, RigJointLimitDef>;
+    sockets: Record<string, RigSocketDef>;
+  };
+};
+
+/** A rig's imports read and its sets and rig JSON */
+const readSweepRigAsync = async (id: string, sets: readonly string[]): Promise<SweepRig> => {
+  const sources = new Set<string>([id]);
+  const clipSets = sets.map((set) => readJson<ClipSetDef>(`${SETS}${set}.clipSet.json`));
+  for (const set of clipSets) {
+    for (const [importId] of JSON.stringify(set).matchAll(/"importId":"([^"]+)"/g)) {
+      sources.add(importId.slice(12, -1));
+    }
+  }
+  for (const importId of sources) await readImportAsync(importId);
+  const rig = readJson<SweepRig['rig']>(`models/characters/${id}/${id}.rig.json`);
+  return { id, clipSets, rig };
+};
+
+/** A fresh instance of `id` on `graph` with the pistol drawn, aimed at `target` from the right
+ * hand each frame (its Facts and the `aim` target); its `run(seconds)` at 30 fps */
+const aimPistolAsync = async (
+  { id, clipSets, rig }: SweepRig,
+  graph: AnimGraphDef,
+  target: { x: number; y: number; z: number }
+) => {
+  world.deleteEntity(entityId);
+  getAnimationInstances(world).entityIds.length = 0;
+  getAnimationInstances(world).data.length = 0;
+  ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, id));
+  expect(
+    await setAnimationGraphAsync(entityId, graph, {
+      clipSets: { locomotion: clipSets[0], pistol: clipSets[1] },
+      roles: rig.roles,
+      ...(rig.limits && { limits: rig.limits }),
+      sockets: rig.sockets,
+    })
+  ).toBe(true);
+  const socket = rig.sockets.weaponR;
+  const hand = socket.bone ?? rig.roles[socket.role!]!;
+  const muzzle = composeMuzzle(socket);
+  expect(setAnimationTarget(entityId, 'barrel', { bone: hand, offset: muzzle })).toBe(true);
+  setAnimationFact(entityId, 'stance', 'PISTOL');
+  const angles = { yaw: 0, pitch: 0 };
+  const run = (seconds: number, each?: () => void) => {
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      setAnimationTarget(entityId, 'aim', { position: target });
+      if (getAimAngles(entityId, target, angles, { role: 'RIGHT_HAND' })) {
+        setAnimationFact(entityId, 'aimYaw', angles.yaw);
+        setAnimationFact(entityId, 'aimPitch', angles.pitch);
+      }
+      animationSystem(world, 1 / 30);
+      each?.();
+    }
+  };
+  const boneAt = (role: keyof BoneRoleMap) => data.rig.names.indexOf(rig.roles[role]!);
+  const offset = new THREE.Matrix4().compose(
+    new THREE.Vector3(muzzle.position!.x, muzzle.position!.y, muzzle.position!.z),
+    new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(
+        muzzle.rotation!.x * DEGREES,
+        muzzle.rotation!.y * DEGREES,
+        muzzle.rotation!.z * DEGREES
+      )
+    ),
+    new THREE.Vector3().setScalar(muzzle.scale ?? 1)
+  );
+  const handBone = data.rig.names.indexOf(hand);
+  /** The barrel's direction in the root's space (the world here) */
+  const barrel = () =>
+    new THREE.Vector3(0, 0, 1)
+      .transformDirection(
+        new THREE.Matrix4().fromArray(data.worldMatrices, handBone * 16).multiply(offset)
+      )
+      .normalize();
+  const chest = () =>
+    new THREE.Vector3().fromArray(data.worldMatrices, boneAt('SPINE_3') * 16 + 12);
+  return { run, barrel, chest };
+};
+
 describe.runIf(isSwept)("AIM_IK on the toolkit's rigs: the pistol's pitch range", () => {
   test.each(RIGS)(
     '$id',
     async ({ id, sets }) => {
-      const sources = new Set<string>([id]);
-      const clipSets = sets.map((set) => readJson<ClipSetDef>(`${SETS}${set}.clipSet.json`));
-      for (const set of clipSets) {
-        for (const [importId] of JSON.stringify(set).matchAll(/"importId":"([^"]+)"/g)) {
-          sources.add(importId.slice(12, -1));
-        }
-      }
-      for (const importId of sources) await readImportAsync(importId);
-      const rig = readJson<{
-        roles: BoneRoleMap;
-        limits?: Record<string, RigJointLimitDef>;
-        sockets: Record<string, RigSocketDef>;
-      }>(`models/characters/${id}/${id}.rig.json`);
-      const def = readJson<AnimGraphDef>(`${SETS}humanoidLocomotion.animGraph.json`);
-      const aimYaw = def.modifiers!.findIndex(({ type }) => type === 'AIM_YAW');
-      const graph: AnimGraphDef = {
-        ...def,
-        targets: { aim: { type: 'POINT' }, barrel: { type: 'TRANSFORM' } },
-        modifiers: [
-          ...def.modifiers!.slice(0, aimYaw + 1),
-          { type: 'AIM_IK', layer: 'aim', target: 'aim', barrel: 'barrel' },
-          ...def.modifiers!.slice(aimYaw + 1),
-        ],
-      };
-      world.deleteEntity(entityId);
-      getAnimationInstances(world).entityIds.length = 0;
-      getAnimationInstances(world).data.length = 0;
-      ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, id));
-      expect(
-        await setAnimationGraphAsync(entityId, graph, {
-          clipSets: { locomotion: clipSets[0], pistol: clipSets[1] },
-          roles: rig.roles,
-          ...(rig.limits && { limits: rig.limits }),
-          sockets: rig.sockets,
-        })
-      ).toBe(true);
-      const socket = rig.sockets.weaponR;
-      const hand = socket.bone ?? rig.roles[socket.role!]!;
-      expect(
-        setAnimationTarget(entityId, 'barrel', { bone: hand, offset: composeMuzzle(socket) })
-      ).toBe(true);
-      setAnimationFact(entityId, 'stance', 'PISTOL');
-      const run = (seconds: number) => {
-        for (let t = 0; t < seconds; t += 1 / 30) {
-          setAnimationTarget(entityId, 'aim', { position: target });
-          if (getAimAngles(entityId, target, angles, { role: 'RIGHT_HAND' })) {
-            setAnimationFact(entityId, 'aimYaw', angles.yaw);
-            setAnimationFact(entityId, 'aimPitch', angles.pitch);
-          }
-          animationSystem(world, 1 / 30);
-        }
-      };
-      const angles = { yaw: 0, pitch: 0 };
-      const chest = () =>
-        new THREE.Vector3().fromArray(
-          data.worldMatrices,
-          data.rig.names.indexOf(rig.roles.SPINE_3!) * 16 + 12
-        );
+      const sweepRig = await readSweepRigAsync(id, sets);
+      // p403 Phase 3: the graph's own AIM_IK (Phase 2 added one after its AIM_YAW)
+      const graph = readJson<AnimGraphDef>(`${SETS}humanoidLocomotion.animGraph.json`);
+      const aimIk = graph.modifiers!.findIndex(({ type }) => type === 'AIM_IK');
+      expect(aimIk).toBeGreaterThan(0);
       const target = { x: 0, y: 1.3, z: 6 };
+      const { run, chest } = await aimPistolAsync(sweepRig, graph, target);
       // Drawn: the equip played out, the aim layer in
       run(3);
       const origin = chest();
@@ -574,7 +609,7 @@ describe.runIf(isSwept)("AIM_IK on the toolkit's rigs: the pistol's pitch range"
         target.y = origin.y + 6 * Math.sin(pitch * DEGREES);
         target.z = origin.z + 6 * Math.cos(pitch * DEGREES);
         run(0.5);
-        const values = aimValues(aimYaw + 1);
+        const values = aimValues(aimIk);
         rows.push({
           pitch,
           before: values.error.toFixed(2),
@@ -592,6 +627,65 @@ describe.runIf(isSwept)("AIM_IK on the toolkit's rigs: the pistol's pitch range"
       console.table(rows);
       for (const weight of weights) expect(weight).toBeGreaterThan(0.99);
       for (const miss of misses) expect(miss).toBeLessThan(0.1);
+    },
+    120_000
+  );
+
+  // p403 Phase 3: the graph's AIM_IK eases out in a shot (`aimHold`), so the clip's kick stays.
+  // Each run aims level at a point 6 m ahead of the chest, fires once and records the barrel's
+  // angle from its direction before the shot, frame by frame: the graph as it is, its AIM_IK
+  // always on (weight 1, no ease), and without it
+  test.each(RIGS)(
+    "$id: a shot's kick",
+    async ({ id, sets }) => {
+      const sweepRig = await readSweepRigAsync(id, sets);
+      const def = readJson<AnimGraphDef>(`${SETS}humanoidLocomotion.animGraph.json`);
+      const variants: Record<string, AnimGraphDef> = {
+        graph: def,
+        'always on': {
+          ...def,
+          modifiers: def.modifiers!.map((modifier) =>
+            modifier.type === 'AIM_IK'
+              ? { ...modifier, weight: 1, weightBlendTime: undefined }
+              : modifier
+          ),
+        },
+        none: { ...def, modifiers: def.modifiers!.filter(({ type }) => type !== 'AIM_IK') },
+      };
+      const kicks: Record<string, number[]> = {};
+      for (const [name, graph] of Object.entries(variants)) {
+        const target = { x: 0, y: 1.3, z: 6 };
+        const { run, barrel, chest } = await aimPistolAsync(sweepRig, graph, target);
+        run(3);
+        const origin = chest();
+        target.x = origin.x;
+        target.y = origin.y;
+        target.z = origin.z + 6;
+        run(1);
+        const before = barrel();
+        const angles: number[] = [];
+        expect(requestAnimationAction(entityId, 'fire')).toBe(true);
+        run(1, () => angles.push(barrel().angleTo(before) / DEGREES));
+        kicks[name] = angles;
+      }
+      const peak = (name: string) => Math.max(...kicks[name]);
+      const rows = kicks.graph
+        .map((_, frame) => ({
+          ms: Math.round((frame * 1000) / 30),
+          graph: kicks.graph[frame].toFixed(2),
+          'always on': kicks['always on'][frame].toFixed(2),
+          none: kicks.none[frame].toFixed(2),
+        }))
+        .filter((_, frame) => frame % 2 === 0);
+      // eslint-disable-next-line no-console -- the measurement's table, run only by hand
+      console.log(
+        `\nA shot on ${id}: the barrel from its aim (degrees), peak graph ${peak('graph').toFixed(2)}, always on ${peak('always on').toFixed(2)}, none ${peak('none').toFixed(2)}`
+      );
+      // eslint-disable-next-line no-console -- the measurement's table, run only by hand
+      console.table(rows);
+      // The graph keeps the clip's kick, which an AIM_IK always on takes most of back
+      expect(peak('graph')).toBeGreaterThan(peak('none') - 1);
+      expect(peak('always on')).toBeLessThan(peak('none') - 5);
     },
     120_000
   );
