@@ -140,6 +140,11 @@
       "params": { "width": 0.38, "height": 0.3, "depth": 0.32 }
     },
     {
+      "id": "animationShowcaseWideCrateGeo",
+      "type": "BOX",
+      "params": { "width": 0.5, "height": 0.3, "depth": 0.32 }
+    },
+    {
       "id": "animationShowcaseLanternGeo",
       "type": "BOX",
       "params": { "width": 0.12, "height": 0.2, "depth": 0.12 }

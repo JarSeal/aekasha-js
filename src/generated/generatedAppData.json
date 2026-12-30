@@ -199,7 +199,7 @@
           "fileName": "./pistol.glb",
           "debugData": {
             "name": "Pistol",
-            "description": "A compact low-poly pistol (our own, CC0), the upper-body overlays' held prop: 376 triangles, 0.22 m long, 0.15 m tall. Its frame is the hand's grip: the origin where the hand closes on the grip, the barrel along +z, its top +y, so a rig's socket (weaponR in its *.rig.json) holds it with attachToBone; the muzzle at (0, 0.064, 0.181). One node, one material whose colour is the vertex colours; the rear sight's cyan dot faces the shooter. Built by devTools/blender/weaponProps.py (pistol)."
+            "description": "A compact low-poly pistol (our own, CC0), the upper-body overlays' held prop: 376 triangles, 0.22 m long, 0.15 m tall. Its frame is the hand's grip: the origin where the hand closes on the grip, the barrel along +z, its top +y, so a rig's socket (weaponR in its *.rig.json) holds it with attachToBone; the muzzle at (0, 0.064, 0.181). The two-hand grip's left hand (a rig's weaponL socket, the toolkit graph's supportGrip target) is at (0.0174, -0.0519, -0.0444), turned (-3.4°, -32.1°, -50.2°) XYZ, in this frame. One node, one material whose colour is the vertex colours; the rear sight's cyan dot faces the shooter. Built by devTools/blender/weaponProps.py (pistol)."
           },
           "__fileSize": 22424,
           "__sourceUrl": "/toolkit/models/props/pistol/pistol.glb",
@@ -43085,6 +43085,15 @@
           }
         },
         {
+          "id": "animationShowcaseWideCrateGeo",
+          "type": "BOX",
+          "params": {
+            "width": 0.5,
+            "height": 0.3,
+            "depth": 0.32
+          }
+        },
+        {
           "id": "animationShowcaseLanternGeo",
           "type": "BOX",
           "params": {
@@ -66558,7 +66567,7 @@
           "fileName": "./pistol.glb",
           "debugData": {
             "name": "Pistol",
-            "description": "A compact low-poly pistol (our own, CC0), the upper-body overlays' held prop: 376 triangles, 0.22 m long, 0.15 m tall. Its frame is the hand's grip: the origin where the hand closes on the grip, the barrel along +z, its top +y, so a rig's socket (weaponR in its *.rig.json) holds it with attachToBone; the muzzle at (0, 0.064, 0.181). One node, one material whose colour is the vertex colours; the rear sight's cyan dot faces the shooter. Built by devTools/blender/weaponProps.py (pistol)."
+            "description": "A compact low-poly pistol (our own, CC0), the upper-body overlays' held prop: 376 triangles, 0.22 m long, 0.15 m tall. Its frame is the hand's grip: the origin where the hand closes on the grip, the barrel along +z, its top +y, so a rig's socket (weaponR in its *.rig.json) holds it with attachToBone; the muzzle at (0, 0.064, 0.181). The two-hand grip's left hand (a rig's weaponL socket, the toolkit graph's supportGrip target) is at (0.0174, -0.0519, -0.0444), turned (-3.4°, -32.1°, -50.2°) XYZ, in this frame. One node, one material whose colour is the vertex colours; the rear sight's cyan dot faces the shooter. Built by devTools/blender/weaponProps.py (pistol)."
           },
           "__fileSize": 22424,
           "__sourceUrl": "/toolkit/models/props/pistol/pistol.glb",
@@ -167408,7 +167417,7 @@
       "fileName": "./pistol.glb",
       "debugData": {
         "name": "Pistol",
-        "description": "A compact low-poly pistol (our own, CC0), the upper-body overlays' held prop: 376 triangles, 0.22 m long, 0.15 m tall. Its frame is the hand's grip: the origin where the hand closes on the grip, the barrel along +z, its top +y, so a rig's socket (weaponR in its *.rig.json) holds it with attachToBone; the muzzle at (0, 0.064, 0.181). One node, one material whose colour is the vertex colours; the rear sight's cyan dot faces the shooter. Built by devTools/blender/weaponProps.py (pistol)."
+        "description": "A compact low-poly pistol (our own, CC0), the upper-body overlays' held prop: 376 triangles, 0.22 m long, 0.15 m tall. Its frame is the hand's grip: the origin where the hand closes on the grip, the barrel along +z, its top +y, so a rig's socket (weaponR in its *.rig.json) holds it with attachToBone; the muzzle at (0, 0.064, 0.181). The two-hand grip's left hand (a rig's weaponL socket, the toolkit graph's supportGrip target) is at (0.0174, -0.0519, -0.0444), turned (-3.4°, -32.1°, -50.2°) XYZ, in this frame. One node, one material whose colour is the vertex colours; the rear sight's cyan dot faces the shooter. Built by devTools/blender/weaponProps.py (pistol)."
       },
       "__sourcePath": "src/toolkit/models/props/pistol/pistol.importedAsset.json",
       "__fileSize": 22424,
@@ -173431,7 +173440,7 @@
     },
     "humanoidCarry": {
       "name": "Humanoid carry (UAL)",
-      "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotion with setAnimationClipSet under the name 'carry', once, when the character gets the item. The pick-up's grip where the hands take the item, the put-down's release where they leave it, so an app attaches it to the rig's socket (carryFrontR) and detaches it there; the same clip and notifies in both layers' slots. Edit this file, by hand or in the animation editor, and keep its MPFB copy in step: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The pick-up's and the put-down's ik curves grip hold the right hand on the crate's right handle on the floor around the grip and the release (two curves sharing an edge), so the graph's HAND_IK puts the rig's carrySideR on the graph's target itemHandle, where the app stands the crate; their curves hold hold the left hand on the crate's left handle (the target carryHandleL, the crate on the floor and then on the right hand) from its reach to the pick-up's end and from the put-down's start past the release, where the clip's left hand comes late and leaves early: the right hand within 2 cm and 4°, the left 5-7 cm off the crate at the grip and the release (there the arm is straight: the IK takes it as far as it reaches).",
+      "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotion with setAnimationClipSet under the name 'carry', once, when the character gets the item. The pick-up's grip where the hands take the item, the put-down's release where they leave it, so an app attaches it to the rig's socket carrySideR by the crate's right handle (for the clips' 0.38 m crate the same place as carryFrontR) and detaches it there; the same clip and notifies in both layers' slots. Edit this file, by hand or in the animation editor, and keep its MPFB copy in step: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The pick-up's and the put-down's ik curves grip hold the right hand on the crate's right handle on the floor around the grip and the release (two curves sharing an edge), held until the clip's hand is back over the handle's height (0.6-1.033 s in the pick-up, 0.9-1.367 s in the put-down) so the crate on the hand never dips into the floor, so the graph's HAND_IK puts the rig's carrySideR on the graph's target itemHandle, where the app stands the crate; their curves hold hold the left hand on the crate's left handle (the target carryHandleL, the crate on the floor and then on the right hand) from its reach to the pick-up's end and from the put-down's start past the release, where the clip's left hand comes late and leaves early: the right hand within 2 cm and 4°, the left 5-7 cm off the crate at the grip and the release (there the arm is straight: the IK takes it as far as it reaches).",
       "importId": "ualHumanoid",
       "clips": {
         "carryIdle": {
@@ -173453,15 +173462,15 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.433,
-              "peak": 0.733,
-              "to": 0.8
+              "from": 0.3,
+              "peak": 0.6,
+              "to": 1.033
             },
             {
               "name": "grip",
-              "from": 0.733,
-              "peak": 0.8,
-              "to": 1.1
+              "from": 0.6,
+              "peak": 1.033,
+              "to": 1.633
             },
             {
               "name": "hold",
@@ -173492,13 +173501,13 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.833,
-              "peak": 1.133,
+              "from": 0.4,
+              "peak": 0.9,
               "to": 1.2
             },
             {
               "name": "grip",
-              "from": 1.133,
+              "from": 0.9,
               "peak": 1.2,
               "to": 1.5
             },
@@ -173531,15 +173540,15 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.433,
-              "peak": 0.733,
-              "to": 0.8
+              "from": 0.3,
+              "peak": 0.6,
+              "to": 1.033
             },
             {
               "name": "grip",
-              "from": 0.733,
-              "peak": 0.8,
-              "to": 1.1
+              "from": 0.6,
+              "peak": 1.033,
+              "to": 1.633
             },
             {
               "name": "hold",
@@ -173570,13 +173579,13 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.833,
-              "peak": 1.133,
+              "from": 0.4,
+              "peak": 0.9,
               "to": 1.2
             },
             {
               "name": "grip",
-              "from": 1.133,
+              "from": 0.9,
               "peak": 1.2,
               "to": 1.5
             },
@@ -173600,7 +173609,7 @@
     },
     "humanoidCarryMpfb": {
       "name": "Humanoid carry (MPFB human)",
-      "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carry', once, when the character gets the item. The pick-up's grip where the hands take the item, the put-down's release where they leave it, so an app attaches it to the rig's socket (carryFrontR) and detaches it there; the same clip and notifies in both layers' slots. Edit it with humanoidCarry.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The pick-up's and the put-down's ik curves grip hold the right hand on the crate's right handle on the floor around the grip and the release (two curves sharing an edge), so the graph's HAND_IK puts the rig's carrySideR on the graph's target itemHandle, where the app stands the crate; their curves hold hold the left hand on the crate's left handle (the target carryHandleL, the crate on the floor and then on the right hand) from its reach to the pick-up's end and from the put-down's start past the release, where the clip's left hand comes late and leaves early: its retargeted hands hold it 9 cm low, the left one 1-6 cm off it throughout.",
+      "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carry', once, when the character gets the item. The pick-up's grip where the hands take the item, the put-down's release where they leave it, so an app attaches it to the rig's socket carrySideR by the crate's right handle (for the clips' 0.38 m crate the same place as carryFrontR) and detaches it there; the same clip and notifies in both layers' slots. Edit it with humanoidCarry.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The pick-up's and the put-down's ik curves grip hold the right hand on the crate's right handle on the floor around the grip and the release (two curves sharing an edge), held until the clip's hand is back over the handle's height (0.6-1.033 s in the pick-up, 0.9-1.367 s in the put-down) so the crate on the hand never dips into the floor, so the graph's HAND_IK puts the rig's carrySideR on the graph's target itemHandle, where the app stands the crate; their curves hold hold the left hand on the crate's left handle (the target carryHandleL, the crate on the floor and then on the right hand) from its reach to the pick-up's end and from the put-down's start past the release, where the clip's left hand comes late and leaves early: its retargeted hands hold it 9 cm low, the left one 1-6 cm off it throughout.",
       "importId": "mpfbHumanClips",
       "clips": {
         "carryIdle": {
@@ -173622,15 +173631,15 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.433,
-              "peak": 0.733,
-              "to": 0.8
+              "from": 0.3,
+              "peak": 0.6,
+              "to": 1.033
             },
             {
               "name": "grip",
-              "from": 0.733,
-              "peak": 0.8,
-              "to": 1.1
+              "from": 0.6,
+              "peak": 1.033,
+              "to": 1.633
             },
             {
               "name": "hold",
@@ -173661,13 +173670,13 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.833,
-              "peak": 1.133,
+              "from": 0.4,
+              "peak": 0.9,
               "to": 1.2
             },
             {
               "name": "grip",
-              "from": 1.133,
+              "from": 0.9,
               "peak": 1.2,
               "to": 1.5
             },
@@ -173700,15 +173709,15 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.433,
-              "peak": 0.733,
-              "to": 0.8
+              "from": 0.3,
+              "peak": 0.6,
+              "to": 1.033
             },
             {
               "name": "grip",
-              "from": 0.733,
-              "peak": 0.8,
-              "to": 1.1
+              "from": 0.6,
+              "peak": 1.033,
+              "to": 1.633
             },
             {
               "name": "hold",
@@ -173739,13 +173748,13 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.833,
-              "peak": 1.133,
+              "from": 0.4,
+              "peak": 0.9,
               "to": 1.2
             },
             {
               "name": "grip",
-              "from": 1.133,
+              "from": 0.9,
               "peak": 1.2,
               "to": 1.5
             },
@@ -173769,7 +173778,7 @@
     },
     "humanoidCarryOneHand": {
       "name": "Humanoid carry one hand (UAL)",
-      "description": "The humanoidLocomotion graph's clips for the CARRY_ONE_HAND stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotion with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. The pick-up's grip where the hand takes the lantern, the put-down's release where it leaves it, so an app attaches it to the rig's socket (carryR) and detaches it there; the same clip and notifies in both layers' slots. Edit this file, by hand or in the animation editor, and keep its MPFB copy in step: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The pick-up's and the put-down's ik curves grip hold the hand on the lantern's handle on the floor around the grip and the release (two curves sharing an edge), so the graph's HAND_IK puts the rig's carryR on the graph's target itemHandle, the handle's place where the app stands the lantern (the clip's fist meets the lantern's centre: the handle is 14 cm over it): 14 cm under the handle.",
+      "description": "The humanoidLocomotion graph's clips for the CARRY_ONE_HAND stance (the Fact stance) from ualHumanoid: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotion with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. The pick-up's grip where the hand takes the lantern, the put-down's release where it leaves it, so an app attaches it to the rig's socket carryR by its handle, 14 cm over its centre, and detaches it there; the same clip and notifies in both layers' slots. Edit this file, by hand or in the animation editor, and keep its MPFB copy in step: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The pick-up's and the put-down's ik curves grip hold the hand on the lantern's handle on the floor around the grip and the release (two curves sharing an edge), held from the clip's fist coming down past the handle's height until it's back over it (0.567-1.133 s in the pick-up, 0.8-1.367 s in the put-down) so the lantern hanging from the fist never dips into the floor, so the graph's HAND_IK puts the rig's carryR on the graph's target itemHandle, the handle's place where the app stands the lantern (the clip's fist meets the lantern's centre: the handle is 14 cm over it): 14 cm under the handle.",
       "importId": "ualHumanoid",
       "clips": {
         "carryOneHandIdle": "Idle_Lantern_Loop",
@@ -173788,15 +173797,15 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.5,
-              "peak": 0.767,
-              "to": 0.9
+              "from": 0.2,
+              "peak": 0.567,
+              "to": 1.133
             },
             {
               "name": "grip",
-              "from": 0.767,
-              "peak": 0.9,
-              "to": 1.133
+              "from": 0.567,
+              "peak": 1.133,
+              "to": 1.733
             }
           ]
         },
@@ -173815,15 +173824,15 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.8,
-              "peak": 1.033,
-              "to": 1.167
+              "from": 0.2,
+              "peak": 0.8,
+              "to": 1.367
             },
             {
               "name": "grip",
-              "from": 1.033,
-              "peak": 1.167,
-              "to": 1.433
+              "from": 0.8,
+              "peak": 1.367,
+              "to": 1.733
             }
           ]
         },
@@ -173842,15 +173851,15 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.5,
-              "peak": 0.767,
-              "to": 0.9
+              "from": 0.2,
+              "peak": 0.567,
+              "to": 1.133
             },
             {
               "name": "grip",
-              "from": 0.767,
-              "peak": 0.9,
-              "to": 1.133
+              "from": 0.567,
+              "peak": 1.133,
+              "to": 1.733
             }
           ]
         },
@@ -173869,15 +173878,15 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.8,
-              "peak": 1.033,
-              "to": 1.167
+              "from": 0.2,
+              "peak": 0.8,
+              "to": 1.367
             },
             {
               "name": "grip",
-              "from": 1.033,
-              "peak": 1.167,
-              "to": 1.433
+              "from": 0.8,
+              "peak": 1.367,
+              "to": 1.733
             }
           ]
         }
@@ -173887,7 +173896,7 @@
     },
     "humanoidCarryOneHandMpfb": {
       "name": "Humanoid carry one hand (MPFB human)",
-      "description": "The humanoidLocomotion graph's clips for the CARRY_ONE_HAND stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. The pick-up's grip where the hand takes the lantern, the put-down's release where it leaves it, so an app attaches it to the rig's socket (carryR) and detaches it there; the same clip and notifies in both layers' slots. Edit it with humanoidCarryOneHand.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The pick-up's and the put-down's ik curves grip hold the hand on the lantern's handle on the floor around the grip and the release (two curves sharing an edge), so the graph's HAND_IK puts the rig's carryR on the graph's target itemHandle, the handle's place where the app stands the lantern (the clip's fist meets the lantern's centre: the handle is 14 cm over it): its retargeted hand 22 cm under the handle.",
+      "description": "The humanoidLocomotion graph's clips for the CARRY_ONE_HAND stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carryOneHand', once, when the character gets the item. The pick-up's grip where the hand takes the lantern, the put-down's release where it leaves it, so an app attaches it to the rig's socket carryR by its handle, 14 cm over its centre, and detaches it there; the same clip and notifies in both layers' slots. Edit it with humanoidCarryOneHand.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The pick-up's and the put-down's ik curves grip hold the hand on the lantern's handle on the floor around the grip and the release (two curves sharing an edge), held from the clip's fist coming down past the handle's height until it's back over it (0.567-1.133 s in the pick-up, 0.8-1.367 s in the put-down) so the lantern hanging from the fist never dips into the floor, so the graph's HAND_IK puts the rig's carryR on the graph's target itemHandle, the handle's place where the app stands the lantern (the clip's fist meets the lantern's centre: the handle is 14 cm over it): its retargeted hand 22 cm under the handle.",
       "importId": "mpfbHumanClips",
       "clips": {
         "carryOneHandIdle": "Idle_Lantern_Loop",
@@ -173906,15 +173915,15 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.5,
-              "peak": 0.767,
-              "to": 0.9
+              "from": 0.2,
+              "peak": 0.567,
+              "to": 1.133
             },
             {
               "name": "grip",
-              "from": 0.767,
-              "peak": 0.9,
-              "to": 1.133
+              "from": 0.567,
+              "peak": 1.133,
+              "to": 1.733
             }
           ]
         },
@@ -173933,15 +173942,15 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.8,
-              "peak": 1.033,
-              "to": 1.167
+              "from": 0.2,
+              "peak": 0.8,
+              "to": 1.367
             },
             {
               "name": "grip",
-              "from": 1.033,
-              "peak": 1.167,
-              "to": 1.433
+              "from": 0.8,
+              "peak": 1.367,
+              "to": 1.733
             }
           ]
         },
@@ -173960,15 +173969,15 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.5,
-              "peak": 0.767,
-              "to": 0.9
+              "from": 0.2,
+              "peak": 0.567,
+              "to": 1.133
             },
             {
               "name": "grip",
-              "from": 0.767,
-              "peak": 0.9,
-              "to": 1.133
+              "from": 0.567,
+              "peak": 1.133,
+              "to": 1.733
             }
           ]
         },
@@ -173987,15 +173996,15 @@
           "ik": [
             {
               "name": "grip",
-              "from": 0.8,
-              "peak": 1.033,
-              "to": 1.167
+              "from": 0.2,
+              "peak": 0.8,
+              "to": 1.367
             },
             {
               "name": "grip",
-              "from": 1.033,
-              "peak": 1.167,
-              "to": 1.433
+              "from": 0.8,
+              "peak": 1.367,
+              "to": 1.733
             }
           ]
         }

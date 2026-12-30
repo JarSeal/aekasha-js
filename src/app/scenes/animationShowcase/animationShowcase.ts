@@ -46,7 +46,7 @@ import {
   hitCopy,
   onCopyAction,
   onCopyNotify,
-  setHolsterTarget,
+  setHandTargets,
   setCopyExertion,
   updateCopyDart,
   updateCopyItems,
@@ -459,7 +459,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
     }),
     onEvent(getEventChannel('animation.action'), ({ type, action, entityId }) => {
       const items = itemsByInstance.get(entityId);
-      if (items) onCopyAction(items, type, action, visit.time);
+      if (items) onCopyAction(items, type, action);
     })
   );
   row.copies.forEach(({ character, label: name }, i) => {
@@ -492,7 +492,7 @@ const showLocomotionRow = (row: ShowcaseRow, visit: Visit) => {
       // Once its graph is on (`getAnimState` answers), its stance sets, then its stance by the clock
       if (!hasSets && getAnimState(entityId, 'base') !== undefined) {
         hasSets = true;
-        setHolsterTarget(items);
+        setHandTargets(items);
         const suffix = LOCOMOTION_SET_SUFFIXES[character!] ?? '';
         for (const [setName, set] of Object.entries(STANCE_SETS))
           setAnimationClipSet(entityId, setName, `${set}${suffix}`);

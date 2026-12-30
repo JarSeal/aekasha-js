@@ -13,8 +13,8 @@ import {
 import {
   CARRY_FLOOR_PLACES,
   CARRY_WAYS,
+  CRATES,
   describeActionEvent,
-  getCarryHangShare,
   getCarryWay,
   PICK_UP_WAIT,
   PUT_DOWN_WAIT,
@@ -22,6 +22,7 @@ import {
   writeThrowArc,
   type CarryItem,
   type CarryWay,
+  type CrateKind,
 } from './animationShowcaseActions';
 import {
   HIT_AREA_LABELS,
@@ -37,17 +38,28 @@ import type { LocomotionStance } from './animationShowcaseStances';
 // `grip`, back on the floor at a put-down's `release`; the stance Fact set there, as an app would),
 // and the ball a throw lets go of at its `release`, flying a presentation arc; and the dart of a
 // hit (p386 Phase 5), on the side it comes from; the pistol as the graph's `barrel` (p403 Phase 3:
-// its AIM_IK puts the barrel on the copy's `aim` target); the graph's hand targets (p404 Phase 2:
+// its AIM_IK puts the barrel on the copy's `aim` target); the graph's hand targets (p404 Phases 2-3:
 // `holster` at the rig's `holsterR`, `itemHandle` where a carry item's handle is on the floor, from a
 // pick-up's or a put-down's START, which its HAND_IKs put the right hand on through the grip and
-// the release on a rig whose clip sets have the curves). A look, on the frame clock: nothing here
-// is a physics body.
+// the release; `supportGrip` on the pistol, the left hand's in the pistol's idle and shots;
+// `carryHandleL` and `carryHandleR` on the crate's sides, the left hand's through the crate's ways
+// and both in the carry's idle, so a crate of another width is held by its sides). The items hang
+// from the hand by their handles (`CarryWay.handle`): the crate by its right side, the lantern 14 cm
+// under the fist. A look, on the frame clock: nothing here is a physics body.
 
 type PistolSocket = 'weaponR' | 'holsterR';
 
 /** The pistol's muzzle in its frame (the `weaponR` socket's), its barrel along +z: the graph's
  * `barrel` target's offset (the Armed character example's) */
 const PISTOL_MUZZLE = { position: { x: 0, y: 0.064, z: 0.22 } } as const;
+
+/** Where the left hand holds the pistol in the two-hand grip, in its frame (the `weaponR` socket's;
+ * m, degrees): the graph's `supportGrip` target's offset, the UAL mannequin's left hand in the
+ * pistol's idle (`HandIkHolds.test.ts` measures it; the Armed character example's) */
+const PISTOL_SUPPORT = {
+  position: { x: 0.0174, y: -0.0519, z: -0.0444 },
+  rotation: { x: -3.4, y: -32.1, z: -50.2 },
+} as const;
 
 /** Where a copy is in a carry's way: none, its pick-up asked or playing, holding the item, its
  * put-down asked or playing */
@@ -63,9 +75,13 @@ export type CopyItems = {
   pistolSocket: PistolSocket;
   pistolAttached: PistolSocket | null;
   crate: number;
+  /** The crate's width (m, `CRATES`), its handles at its sides' centres */
+  crateWidth: number;
   lantern: number;
-  /** The socket each carry item is attached to, null on the floor or hidden */
+  /** The socket each carry item is attached to, null on the floor or hidden, and whether it hangs
+   * there by its handle */
   attached: Record<CarryItem, string | null>;
+  byHandle: Record<CarryItem, boolean>;
   /** Where the carry's item stands on the floor (its centre and yaw), set at its pick-up's or
    * put-down's START (the graph's `itemHandle` target its handle there), where the put-down's
    * release stands it */
@@ -74,10 +90,6 @@ export type CopyItems = {
   way: CarryWay | null;
   phase: CarryPhase;
   isGripped: boolean;
-  /** The frame clock's time of the pick-up's grip or the put-down's start (the hang's), and the
-   * hang's share as last attached */
-  wayTime: number;
-  hangShare: number;
   /** The `stance` Fact as last set (null: not yet) */
   stance: LocomotionStance | null;
   /** The aim target's sphere (shown while armed) */
@@ -117,13 +129,16 @@ const placePistol = (items: CopyItems, socket: PistolSocket) => {
 };
 
 /**
- * A copy's items, the crate, the lantern box, the target, the ball and the dart made hidden and the pistol
- * spawned (in its holster till the graph says otherwise), then set as its graph's `barrel` target.
+ * A copy's items, the crate (the clips' by default; another held only from the start, as its
+ * pick-up's floor places and handle are the clips' crate's), the lantern box, the target, the ball
+ * and the dart made hidden and the pistol spawned (in its holster till the graph says otherwise),
+ * then set as its graph's `barrel` and `supportGrip` targets.
  */
 export const createCopyItems = (
   character: string,
   instance: number,
-  isCurrent: () => boolean
+  isCurrent: () => boolean,
+  crate: CrateKind = 'CLIP'
 ): CopyItems => {
   const hidden = (appId: string, geo: string, mat: string) => {
     const entityId = createMeshEntity({ geo, mat, castShadow: true }, { appId });
@@ -136,19 +151,19 @@ export const createCopyItems = (
     pistol: undefined,
     pistolSocket: 'holsterR',
     pistolAttached: null,
-    crate: hidden(`${character}:crate`, 'animationShowcaseCrateGeo', 'animationShowcaseCrate'),
+    crate: hidden(`${character}:crate`, CRATES[crate].geo, 'animationShowcaseCrate'),
+    crateWidth: CRATES[crate].width,
     lantern: hidden(
       `${character}:lantern`,
       'animationShowcaseLanternGeo',
       'animationShowcaseLantern'
     ),
     attached: { crate: null, lantern: null },
+    byHandle: { crate: false, lantern: false },
     floorPlace: { x: 0, y: 0, z: 0, yaw: 0 },
     way: null,
     phase: 'NONE',
     isGripped: false,
-    wayTime: 0,
-    hangShare: 0,
     stance: null,
     target: hidden(`${character}:target`, 'animationShowcaseTargetGeo', 'animationShowcaseTarget'),
     isAiming: false,
@@ -172,18 +187,31 @@ export const createCopyItems = (
     if (!isCurrent() || meshEntityIds[0] === undefined) return;
     items.pistol = meshEntityIds[0];
     placePistol(items, items.pistolSocket);
-    // The barrel follows the pistol between its sockets: in the holster it corrects nothing
+    // The barrel and the off hand's grip follow the pistol between its sockets: in the holster the
+    // AIM_IK corrects nothing, and the left HAND_IK is on in the pistol's idle and shots alone
     setAnimationTarget(instance, 'barrel', { entity: items.pistol, offset: PISTOL_MUZZLE });
+    setAnimationTarget(instance, 'supportGrip', { entity: items.pistol, offset: PISTOL_SUPPORT });
   });
   return items;
 };
 
 /**
- * Sets the copy's graph's `holster` target to the rig's `holsterR` socket, once its graph is on:
- * the draw's and the holster's HAND_IK put the right hand's `weaponR` on it at the grip.
+ * Sets the copy's graph's hand targets that follow the rig or the items, once its graph is on:
+ * `holster` the rig's `holsterR` socket (the draw's and the holster's HAND_IK put the right hand's
+ * `weaponR` on it at the grip), `carryHandleL` and `carryHandleR` the crate's sides wherever it is
+ * (on the floor, the right hand, the chest; the crate's frame's +x its left).
  */
-export const setHolsterTarget = (items: CopyItems) => {
+export const setHandTargets = (items: CopyItems) => {
   setAnimationTarget(items.instance, 'holster', { socket: 'holsterR' });
+  const half = items.crateWidth / 2;
+  setAnimationTarget(items.instance, 'carryHandleL', {
+    entity: items.crate,
+    offset: { position: { x: half, y: 0, z: 0 } },
+  });
+  setAnimationTarget(items.instance, 'carryHandleR', {
+    entity: items.crate,
+    offset: { position: { x: -half, y: 0, z: 0 } },
+  });
 };
 
 /** Sets the copy's `stance` Fact (only on a change) */
@@ -193,23 +221,31 @@ const setStance = (items: CopyItems, stance: LocomotionStance) => {
   setAnimationFact(items.instance, 'stance', stance);
 };
 
-/** An item's hang under its socket (`CarryWay.hang` × its share), reused */
-const hangOffset = { position: { x: 0, y: 0, z: 0 } };
+/** The carry ways by their item */
+const WAYS_BY_ITEM: Readonly<Record<CarryItem, CarryWay>> = {
+  crate: CARRY_WAYS.CARRY,
+  lantern: CARRY_WAYS.CARRY_ONE_HAND,
+};
 
-/** Attaches a carry item to a socket, `hangShare` of its way's hang under it, or takes it off
- * (null), and shows it */
-const attachItem = (items: CopyItems, item: CarryItem, socket: string | null, hangShare = 0) => {
+/** An item's place under its grip socket, hung by its handle, reused (a call copies it) */
+const handleOffset = { position: { x: 0, y: 0, z: 0 } };
+
+/** Attaches a carry item to a socket, hung from it by its handle (`byHandle`: the socket is where
+ * the hand holds its handle) or at it, or takes it off (null), and shows it */
+const attachItem = (items: CopyItems, item: CarryItem, socket: string | null, byHandle = false) => {
   setVisible(items[item], true);
-  const hang = items.way?.item === item ? items.way.hang * hangShare : 0;
-  if (items.attached[item] === socket && (!socket || hangShare === items.hangShare)) return;
+  if (items.attached[item] === socket && (!socket || items.byHandle[item] === byHandle)) return;
   items.attached[item] = socket;
-  items.hangShare = hangShare;
+  items.byHandle[item] = byHandle;
   if (!socket) {
     detachFromBone(items[item]);
     return;
   }
-  hangOffset.position.y = -hang;
-  attachToBone(items[item], { instance: items.instance, socket, offset: hangOffset });
+  const { handle } = WAYS_BY_ITEM[item];
+  handleOffset.position.x = byHandle ? -handle.x : 0;
+  handleOffset.position.y = byHandle ? -handle.y : 0;
+  handleOffset.position.z = byHandle ? -handle.z : 0;
+  attachToBone(items[item], { instance: items.instance, socket, offset: handleOffset });
 };
 
 /** Hides a carry item (taken off its socket) */
@@ -263,9 +299,8 @@ const writeFloorPlace = (items: CopyItems, way: CarryWay) => {
   floorPlace.y = origin.y + way.halfHeight;
   floorPlace.z = origin.z + leftZ * place.x + forward.z * place.z;
   floorPlace.yaw = Math.atan2(forward.x, forward.z);
-  // The handle in the item's frame, which faces the copy's way (its +x the copy's left); the item
-  // hangs at its grip socket with no offset at the grip and the release (the lantern's hang 0
-  // there), so the socket's frame is the item's
+  // The handle in the item's frame, which faces the copy's way (its +x the copy's left): the item
+  // hangs from its grip socket by it, so the socket's frame at the grip is the handle's
   const { handle } = way;
   itemHandleSource.position.x = floorPlace.x + leftX * handle.x + forward.x * handle.z;
   itemHandleSource.position.y = floorPlace.y + handle.y;
@@ -280,10 +315,18 @@ const writeFloorPlace = (items: CopyItems, way: CarryWay) => {
 const standOnFloor = (items: CopyItems, item: CarryItem) => {
   attachItem(items, item, null);
   const { floorPlace } = items;
-  getECSWorld().setTransform(items[item], {
+  const world = getECSWorld();
+  const sin = Math.sin(floorPlace.yaw / 2);
+  const cos = Math.cos(floorPlace.yaw / 2);
+  world.setTransform(items[item], {
     pos: { x: floorPlace.x, y: floorPlace.y, z: floorPlace.z },
-    rot: { x: 0, y: Math.sin(floorPlace.yaw / 2), z: 0, w: Math.cos(floorPlace.yaw / 2) },
+    rot: { x: 0, y: sin, z: 0, w: cos },
   });
+  // The Object3D too: the transform reaches it in the next frame's MAIN, and an animation event
+  // comes after this frame's, so the item would be drawn a frame where it last was
+  const object = world.getComponent(items[item], ComponentType.OBJECT3D)?.value;
+  object?.position.set(floorPlace.x, floorPlace.y, floorPlace.z);
+  object?.quaternion.set(0, sin, 0, cos);
 };
 
 /** Hides the carry items lying on the floor (a new stance turn: the row's floor is cleared) */
@@ -296,9 +339,9 @@ export const clearFloorItems = (items: CopyItems) => {
 };
 
 /** The item held (from a pick-up's end or cut after its grip, or straight on a refusal): at its
- * socket in the carry's idle, the stance the carry's */
+ * socket in the carry's idle (the lantern by its handle), the stance the carry's */
 const holdItem = (items: CopyItems, way: CarryWay) => {
-  attachItem(items, way.item, way.holdSocket, 1);
+  attachItem(items, way.item, way.holdSocket, way.hangsInIdle);
   setStance(items, way.stance);
   items.phase = 'HELD';
 };
@@ -343,9 +386,9 @@ export const updateCopyStance = (items: CopyItems, wanted: LocomotionStance) => 
   }
 };
 
-/** A copy's `animation.action` event at the frame clock's `time`: the label's words, and a carry's
+/** A copy's `animation.action` event: the label's words, and a carry's
  * way on */
-export const onCopyAction = (items: CopyItems, type: string, action: string, time: number) => {
+export const onCopyAction = (items: CopyItems, type: string, action: string) => {
   const words = describeActionEvent(type, action);
   // A hit lands over the other actions: their last event stays shown
   if (action === 'hit') {
@@ -370,12 +413,11 @@ export const onCopyAction = (items: CopyItems, type: string, action: string, tim
       items.phase = 'NONE';
     }
   } else if (action === way.putDown && items.phase === 'PUTTING') {
-    // The crate into the hands for the put-down (the same place in the idle's first frame), the
-    // lantern's hang going; where it will stand, the hand's target from the release on
+    // The crate into the right hand by its handle for the put-down (the same place in the idle's
+    // first frame); where it will stand, the hand's target toward the release
     if (type === 'START') {
-      items.wayTime = time;
       writeFloorPlace(items, way);
-      attachItem(items, way.item, way.gripSocket, 1);
+      attachItem(items, way.item, way.gripSocket, true);
     } else if (type === 'CUT') holdItem(items, way);
     else if (type === 'END') releaseItem(items, way);
     else if (type === 'REFUSED') {
@@ -406,8 +448,7 @@ export const onCopyNotify = (
   else if (way && notify === 'grip' && clip === way.pickUpClip && items.phase === 'PICKING') {
     if (items.isGripped) return;
     items.isGripped = true;
-    items.wayTime = time;
-    attachItem(items, way.item, way.gripSocket, 0);
+    attachItem(items, way.item, way.gripSocket, true);
     setStance(items, way.stance);
   } else if (way && notify === 'release' && clip === way.putDownClip && items.phase === 'PUTTING') {
     releaseItem(items, way);
@@ -435,15 +476,6 @@ export const updateCopyItems = (items: CopyItems, upper: string | undefined, tim
   if (upper === 'pistolIdle' || upper === 'pistolFire' || upper === 'pistolReload') {
     placePistol(items, 'weaponR');
   } else if (upper !== 'pistolEquip' && upper !== 'pistolUnequip') placePistol(items, 'holsterR');
-  // A hanging item's hang coming in after the grip, going over the put-down
-  const { way } = items;
-  if (way?.hang && items.attached[way.item]) {
-    const isPutting = items.phase === 'PUTTING';
-    if ((items.phase === 'PICKING' && items.isGripped) || isPutting) {
-      const share = getCarryHangShare(time - items.wayTime, isPutting);
-      attachItem(items, way.item, items.attached[way.item], share);
-    }
-  }
   if (items.ballSince < 0) return;
   const t = time - items.ballSince;
   writeThrowArc(t, arc);

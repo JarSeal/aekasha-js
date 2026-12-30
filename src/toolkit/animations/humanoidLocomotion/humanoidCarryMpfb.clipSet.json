@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.schemas/clipSet.schema.json",
   "name": "Humanoid carry (MPFB human)",
-  "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carry', once, when the character gets the item. The pick-up's grip where the hands take the item, the put-down's release where they leave it, so an app attaches it to the rig's socket (carryFrontR) and detaches it there; the same clip and notifies in both layers' slots. Edit it with humanoidCarry.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The pick-up's and the put-down's ik curves grip hold the right hand on the crate's right handle on the floor around the grip and the release (two curves sharing an edge), so the graph's HAND_IK puts the rig's carrySideR on the graph's target itemHandle, where the app stands the crate; their curves hold hold the left hand on the crate's left handle (the target carryHandleL, the crate on the floor and then on the right hand) from its reach to the pick-up's end and from the put-down's start past the release, where the clip's left hand comes late and leaves early: its retargeted hands hold it 9 cm low, the left one 1-6 cm off it throughout.",
+  "description": "The humanoidLocomotion graph's clips for the CARRY stance (the Fact stance) from mpfbHumanClips: its upper layers' AnimStates', the pick-up's and the put-down's in the base too (one clip on both layers), put on over humanoidLocomotionMpfb with setAnimationClipSet under the name 'carry', once, when the character gets the item. The pick-up's grip where the hands take the item, the put-down's release where they leave it, so an app attaches it to the rig's socket carrySideR by the crate's right handle (for the clips' 0.38 m crate the same place as carryFrontR) and detaches it there; the same clip and notifies in both layers' slots. Edit it with humanoidCarry.clipSet.json: devTools/animation/humanoidLocomotionClipSets.test.ts checks the two agree (the times within two frames). The pick-up's and the put-down's ik curves grip hold the right hand on the crate's right handle on the floor around the grip and the release (two curves sharing an edge), held until the clip's hand is back over the handle's height (0.6-1.033 s in the pick-up, 0.9-1.367 s in the put-down) so the crate on the hand never dips into the floor, so the graph's HAND_IK puts the rig's carrySideR on the graph's target itemHandle, where the app stands the crate; their curves hold hold the left hand on the crate's left handle (the target carryHandleL, the crate on the floor and then on the right hand) from its reach to the pick-up's end and from the put-down's start past the release, where the clip's left hand comes late and leaves early: its retargeted hands hold it 9 cm low, the left one 1-6 cm off it throughout.",
   "importId": "mpfbHumanClips",
   "clips": {
     "carryIdle": {
@@ -23,15 +23,15 @@
       "ik": [
         {
           "name": "grip",
-          "from": 0.433,
-          "peak": 0.733,
-          "to": 0.8
+          "from": 0.3,
+          "peak": 0.6,
+          "to": 1.033
         },
         {
           "name": "grip",
-          "from": 0.733,
-          "peak": 0.8,
-          "to": 1.1
+          "from": 0.6,
+          "peak": 1.033,
+          "to": 1.633
         },
         {
           "name": "hold",
@@ -62,13 +62,13 @@
       "ik": [
         {
           "name": "grip",
-          "from": 0.833,
-          "peak": 1.133,
+          "from": 0.4,
+          "peak": 0.9,
           "to": 1.2
         },
         {
           "name": "grip",
-          "from": 1.133,
+          "from": 0.9,
           "peak": 1.2,
           "to": 1.5
         },
@@ -101,15 +101,15 @@
       "ik": [
         {
           "name": "grip",
-          "from": 0.433,
-          "peak": 0.733,
-          "to": 0.8
+          "from": 0.3,
+          "peak": 0.6,
+          "to": 1.033
         },
         {
           "name": "grip",
-          "from": 0.733,
-          "peak": 0.8,
-          "to": 1.1
+          "from": 0.6,
+          "peak": 1.033,
+          "to": 1.633
         },
         {
           "name": "hold",
@@ -140,13 +140,13 @@
       "ik": [
         {
           "name": "grip",
-          "from": 0.833,
-          "peak": 1.133,
+          "from": 0.4,
+          "peak": 0.9,
           "to": 1.2
         },
         {
           "name": "grip",
-          "from": 1.133,
+          "from": 0.9,
           "peak": 1.2,
           "to": 1.5
         },

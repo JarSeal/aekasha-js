@@ -15,7 +15,7 @@ import {
   createCopyItems,
   holdCarryAtOnce,
   onCopyNotify,
-  setHolsterTarget,
+  setHandTargets,
   updateCopyItems,
   updateCopyStance,
   type CopyItems,
@@ -39,7 +39,10 @@ import { LOCOMOTION_STANCE_LABELS, type LocomotionStance } from './animationShow
 // Phase 3: each pistol's barrel on its target exactly (the graph's AIM_IK, its `aim` target the
 // target, its `barrel` the pistol), and every copy's head following an orb that sweeps across in
 // front of the block (the graph's LOOK_AT, its `lookAt` target; a pistol copy's chest kept on its
-// aim). A look, on the frame clock: nothing here is a physics body.
+// aim). p404 Phase 3: each pistol held in both hands (the graph's left HAND_IK on its
+// `supportGrip`), and the crates by their sides (its `carryHandleL` and `carryHandleR`), the walk's
+// and the crouch walk's 0.5 m wide against the clips' 0.38. A look, on the frame clock: nothing here
+// is a physics body.
 
 /** A gait of the block: its label (`UPPER_BODY_GAIT_LABELS`), its speed forward (m/s, a point of
  * the graph's blend spaces: `RING_VELOCITIES`' forward), its `locomotionState`, and whether it's
@@ -171,10 +174,13 @@ export const getUpperBodyHeaders = (row: ShowcaseRow): UpperBodyHeader[] => {
   ];
 };
 
-/** A copy's gait and stance, by its index in the row (its lines of `UPPER_BODY_GAITS.length`) */
+/** A copy's gait and stance, by its index in the row (its lines of `UPPER_BODY_GAITS.length`), and
+ * its crate: the walk's and the crouch walk's the wide one, whose sides the hands meet by the graph's
+ * `HAND_IK`s, beside the clips' crate in the idle and the jog */
 export const getUpperBodyCopy = (index: number) => ({
   gait: UPPER_BODY_GAITS[index % UPPER_BODY_GAITS.length],
   stance: UPPER_BODY_STANCES[Math.floor(index / UPPER_BODY_GAITS.length)],
+  crate: (index % UPPER_BODY_GAITS.length) % 2 === 1 ? ('WIDE' as const) : ('CLIP' as const),
 });
 
 /** Writes a gait's Facts, once: held, so the graph plays its start, then its loop, in place */
@@ -247,7 +253,7 @@ export const spawnUpperBodyRowAsync = async (row: ShowcaseRow, opts: UpperBodyRo
     })
   );
   for (let i = 0; i < row.copies.length; i++) {
-    const { gait, stance } = getUpperBodyCopy(i);
+    const { gait, stance, crate } = getUpperBodyCopy(i);
     const x = getCopyX(row, i);
     const z = getCopyZ(row, i);
     const id = `animationShowcase_${row.id}_${i}`;
@@ -275,9 +281,9 @@ export const spawnUpperBodyRowAsync = async (row: ShowcaseRow, opts: UpperBodyRo
       setAnimationClipSet(entityId, setName, set);
     }
     writeGaitFacts(entityId, gait);
-    const items = createCopyItems(id, entityId, opts.isCurrent);
+    const items = createCopyItems(id, entityId, opts.isCurrent, crate);
     itemsByInstance.set(entityId, items);
-    setHolsterTarget(items);
+    setHandTargets(items);
     if (stance === 'CARRY' || stance === 'CARRY_ONE_HAND') holdCarryAtOnce(items, stance);
     else updateCopyStance(items, stance);
     const isAiming = stance === 'PISTOL';

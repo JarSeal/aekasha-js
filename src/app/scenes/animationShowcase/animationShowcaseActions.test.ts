@@ -4,10 +4,9 @@ import { describe, expect, it } from 'vitest';
 import type { AnimGraphDef } from 'aekasha/animation';
 import {
   CARRY_FLOOR_PLACES,
-  CARRY_HANG_SECONDS,
   CARRY_WAYS,
+  CRATES,
   describeActionEvent,
-  getCarryHangShare,
   getCarryWay,
   isActionDue,
   LOCOMOTION_ACTIONS,
@@ -108,15 +107,24 @@ describe("the locomotion row's actions", () => {
     expect(writeThrowArc(THROW_ARC.seconds, out).up).toBeLessThan(-1);
   });
 
-  it('eases a hanging item’s hang in after the grip and out over the put-down', () => {
-    expect(getCarryHangShare(0, false)).toBe(0);
-    expect(getCarryHangShare(CARRY_HANG_SECONDS / 2, false)).toBeCloseTo(0.5);
-    expect(getCarryHangShare(CARRY_HANG_SECONDS * 2, false)).toBe(1);
-    expect(getCarryHangShare(0, true)).toBe(1);
-    expect(getCarryHangShare(CARRY_HANG_SECONDS, true)).toBe(0);
-    // The crate doesn't hang; the lantern hangs under the fist as before p386 Phase 4
-    expect(CARRY_WAYS.CARRY.hang).toBe(0);
-    expect(CARRY_WAYS.CARRY_ONE_HAND.hang).toBeCloseTo(0.14);
+  it('holds the items by their handles: the crate by its sides, the lantern over its top', () => {
+    const scene = JSON.parse(
+      fs.readFileSync(path.join(__dirname, 'animationShowcase.scene.json'), 'utf8')
+    ) as { geometries: { id: string; params: Record<string, number> }[] };
+    const geometry = (id: string) => scene.geometries.find((each) => each.id === id)?.params;
+    // The crates' widths are their geometries' (the HAND_IKs' handles at their sides' centres)
+    for (const { geo, width } of Object.values(CRATES)) {
+      expect(geometry(geo)?.width).toBe(width);
+      expect(geometry(geo)?.height).toBe(CARRY_WAYS.CARRY.halfHeight * 2);
+    }
+    // The clips' crate: the right hand on its right side's centre
+    expect(CARRY_WAYS.CARRY.handle).toEqual({ x: -CRATES.CLIP.width / 2, y: 0, z: 0 });
+    expect(CARRY_WAYS.CARRY.hangsInIdle).toBe(false);
+    // The lantern by its handle 4 cm over its top, where the clips' fist closes, throughout
+    const lantern = geometry('animationShowcaseLanternGeo');
+    expect(lantern?.height).toBe(CARRY_WAYS.CARRY_ONE_HAND.halfHeight * 2);
+    expect(CARRY_WAYS.CARRY_ONE_HAND.handle).toEqual({ x: 0, y: 0.14, z: 0 });
+    expect(CARRY_WAYS.CARRY_ONE_HAND.hangsInIdle).toBe(true);
   });
 
   it('describes an event for the label', () => {

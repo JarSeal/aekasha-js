@@ -31,7 +31,9 @@ import { createExampleHud } from '../exampleHud';
 // its graph and its clip sets are the scene JSON's (`exampleArmedCharacterHero.character.json`);
 // the code here is what an app writes: the stance, the pistol between its sockets, the body turned
 // to the target (in the physics step), the aim (each frame) with the barrel put exactly on it (the
-// graph's AIM_IK; a laser shows it), the actions, and the head looking at an orb.
+// graph's AIM_IK; a laser shows it), the hands on the pistol (the graph's HAND_IKs: the right on
+// the holster's grip as it draws and holsters, the left on the pistol in the two-hand grip), the
+// actions, and the head looking at an orb.
 
 const SCENE_ID = 'exampleArmedCharacter';
 /** The scene JSON's character: its id is its visual's app id, its entity the animated instance */
@@ -42,6 +44,12 @@ const LASER_SYSTEM_ID = 'exampleArmedCharacter:laser';
 const LOOK_SYSTEM_ID = 'exampleArmedCharacter:look';
 /** The muzzle in the pistol's frame (the `weaponR` socket's): its barrel is along +z */
 const MUZZLE = { x: 0, y: 0.064, z: 0.22 } as const;
+/** Where the left hand holds the pistol in the two-hand grip, in the pistol's frame (metres,
+ * degrees): the left hand's `weaponL` socket goes there */
+const SUPPORT_GRIP = {
+  position: { x: 0.0174, y: -0.0519, z: -0.0444 },
+  rotation: { x: -3.4, y: -32.1, z: -50.2 },
+} as const;
 
 /** The orb's circle round the floor's centre: its radius (metres), the steps a round takes (20 s at
  * 60 steps a second) and where it starts (radians from +x toward +z) */
@@ -88,7 +96,8 @@ const createTargets = () => {
 
 // #region pistol (shown in the Hub: hub/pages/examples/armed-character/)
 /** The pistol in its holster, moved to the hand and back in the frame the hand takes or leaves it:
- * the draw's and the holster's clips tell a `grip` notify there */
+ * the draw's and the holster's clips tell a `grip` notify there. The graph's hand targets, set
+ * once: the right hand meets the holster's grip there, and the left holds the pistol while it aims */
 const createPistolAsync = async (hero: number, armed: ArmedState) => {
   const { meshEntityIds } = await spawnImportedAsset('pistol', {
     material: 'mannequinVertexColors',
@@ -96,6 +105,8 @@ const createPistolAsync = async (hero: number, armed: ArmedState) => {
   });
   const pistol = meshEntityIds[0];
   attachToBone(pistol, { instance: hero, socket: 'holsterR' });
+  setAnimationTarget(hero, 'holster', { socket: 'holsterR' });
+  setAnimationTarget(hero, 'supportGrip', { entity: pistol, offset: SUPPORT_GRIP });
   onEvent(
     getEventChannel('animation.notify'),
     ({ notify, clip }) => {

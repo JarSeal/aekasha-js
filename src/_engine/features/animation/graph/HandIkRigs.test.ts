@@ -108,6 +108,9 @@ const walk = (entityId: number, isWalking: boolean) => {
 };
 /** The crate's right handle in its frame: its right side's centre (+x its left) */
 const CRATE_HANDLE_R = new THREE.Matrix4().makeTranslation(-0.19, 0, 0);
+/** The lantern's handle in its frame: 0.14 m over its centre, where the fist closes (p404 Phase 3:
+ * the lantern hangs by it) */
+const LANTERN_HANDLE = new THREE.Matrix4().makeTranslation(0, 0.14, 0);
 
 const WAYS: readonly Way[] = [
   {
@@ -160,7 +163,7 @@ const WAYS: readonly Way[] = [
     layer: 'base',
     states: ['carryOneHandPickUp'],
     tip: 'carryR',
-    target: { halfHeight: 0.1 },
+    target: { halfHeight: 0.1, handle: LANTERN_HANDLE },
     stanceAtNotify: 'CARRY_ONE_HAND',
   },
   {
@@ -171,7 +174,7 @@ const WAYS: readonly Way[] = [
     layer: 'base',
     states: ['carryOneHandPutDown'],
     tip: 'carryR',
-    target: { halfHeight: 0.1 },
+    target: { halfHeight: 0.1, handle: LANTERN_HANDLE },
     stanceAtNotify: 'UNARMED',
   },
   {
@@ -446,7 +449,7 @@ const runWaysAsync = async (
 };
 
 /** The frames printed around the notify, s either side */
-const TABLE_SPAN = 0.6;
+const TABLE_SPAN = 0.9;
 /** A way's figure: the tip from its target at the notify, and the tip's largest move and change
  * of move a frame over the clip (cm) */
 type Figure = { cm: number; degrees: number; step: number; jerk: number };
@@ -456,6 +459,11 @@ type Figure = { cm: number; degrees: number; step: number; jerk: number };
  * walking draw's rise meets its hand's turn at 0.17 s while the holster sways with the hips (MPFB's
  * 5.2 against 4.1) */
 const MAX_JERK_RATIO = 1.3;
+/** `MAX_JERK_RATIO` for an item on the floor: the hand holds it there until its clip's hand is past
+ * the handle's height (else the item would sink into the floor as the curve falls), by when the
+ * clip lifts at 7-10 cm a frame, which the hand then catches up (MPFB's 4.8 cm a frame² against
+ * the crate clip's 3.1, 5.6 against the lantern's 3.8) */
+const MAX_FLOOR_JERK_RATIO = 1.6;
 /** The most a hand may stop short of its target at its arm's reach, cm: the UAL rigs' arms are
  * straight at the crate's release (the clip's crate set down tilted 4°: its handle upright 1.6 cm
  * lower), the lantern's floor and the walking holster's hip */
@@ -537,6 +545,17 @@ describe.runIf(isSwept)("the toolkit's holds on its three rigs", () => {
       const places = new Map(
         befores.flatMap(({ way, place }) => (place ? [[way.name, place]] : []))
       );
+      // eslint-disable-next-line no-console -- the measurement's table, run only by hand
+      console.log(
+        `\n${id}: the items' centres where the clips' hands take them (m, x left, z ahead)`,
+        befores.flatMap(({ way, place }) => {
+          if (!place || !('halfHeight' in way.target)) return [];
+          const { handle } = way.target;
+          const centre = handle ? place.clone().multiply(handle.clone().invert()) : place;
+          const at = new THREE.Vector3().setFromMatrixPosition(centre);
+          return [`${way.name} ${at.x.toFixed(3)}, ${at.z.toFixed(3)}`];
+        })
+      );
       const afters = await runWaysAsync(world, id, toolkitRig, graph, places);
       figures[id] = {};
       for (const [r, before] of befores.entries()) {
@@ -563,10 +582,27 @@ describe.runIf(isSwept)("the toolkit's holds on its three rigs", () => {
             .toBeLessThan(0.05);
           expect.soft(fit.cm, way.name).toBeLessThan(MAX_REACH_GAP);
         }
+        // A floor item held by its handle (the lantern's over its centre) never goes through the
+        // floor while the hand holds it: the curve holds until the clip's hand is past the handle
+        if ('halfHeight' in way.target) {
+          const { halfHeight, handle } = way.target;
+          const above = halfHeight + (handle ? handle.elements[13] : 0);
+          const isTaking = way.notify === 'grip';
+          const held = after.frames.filter((_, f) =>
+            isTaking ? f >= notifyFrame : f <= notifyFrame
+          );
+          const lowest = Math.min(...held.map(({ tip }) => tip.elements[13]));
+          expect
+            .soft((lowest - above) * 100, `${way.name}: its bottom over the floor, cm`)
+            .toBeGreaterThan(-0.5);
+        }
         // Eased in and out: the hand's path changes no faster than the clip's own does
         expect
           .soft(fit.jerk, way.name)
-          .toBeLessThan(figures[id][way.name].before.jerk * MAX_JERK_RATIO);
+          .toBeLessThan(
+            figures[id][way.name].before.jerk *
+              ('halfHeight' in way.target ? MAX_FLOOR_JERK_RATIO : MAX_JERK_RATIO)
+          );
         const rows = before.frames
           .map((frame, f) => {
             const was = gapOf(before, frame);
@@ -579,6 +615,7 @@ describe.runIf(isSwept)("the toolkit's holds on its three rigs", () => {
               'gap °': `${was.degrees.toFixed(1)} → ${is.degrees.toFixed(1)}`,
               'tip cm/frame': `${movedOf(before, f).toFixed(1)} → ${movedOf(after, f).toFixed(1)}`,
               'tip cm/frame²': `${accelerationOf(before, f).toFixed(1)} → ${accelerationOf(after, f).toFixed(1)}`,
+              'tip y cm': `${(frame.tip.elements[13] * 100).toFixed(1)} → ${(after.frames[f].tip.elements[13] * 100).toFixed(1)}`,
             };
           })
           .filter(

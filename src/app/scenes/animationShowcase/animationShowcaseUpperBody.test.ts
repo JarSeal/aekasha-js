@@ -35,6 +35,11 @@ test('the block: a copy per gait and stance, labelled as the row module says', (
     const { gait, stance } = getUpperBodyCopy(i);
     expect(label).toBe(`${gait.label} · ${LOCOMOTION_STANCE_LABELS[stance]}`);
   });
+  // The crate line: the clips' crate and the wide one side by side
+  const crates = row.copies.flatMap((_, i) =>
+    getUpperBodyCopy(i).stance === 'CARRY' ? [getUpperBodyCopy(i).crate] : []
+  );
+  expect(crates).toEqual(['CLIP', 'WIDE', 'CLIP', 'WIDE']);
 });
 
 test('the gaits: their states are the graph’s, the moving ones forward at a blend point', () => {
