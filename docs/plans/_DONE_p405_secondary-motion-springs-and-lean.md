@@ -1,4 +1,4 @@
-Status: in progress | Phases 1-5 implemented
+Status: implemented (Phases 1-6)
 Category: Animation
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Related: `src/_engine/features/animation/CLAUDE.md` (Pose modifiers, The tilt, Animation LOD's held frames), `src/toolkit/models/creatures/tentacle/`, p990_follow-ups-from-done-plans.md (Animation: where Leaning into turns came from)
@@ -373,7 +373,7 @@ Cloth and hair simulation (a GPU or physics task). Springs as physics bodies (th
 - **`features/animation/CLAUDE.md`:** the `JIGGLE` bullet's stale "No toolkit graph runs one yet" now "The toolkit's horse graph runs one on each ear (p405 Phase 3)".
 - **Left for Phase 6:** the root `.claude/CLAUDE.md`'s `animation()` line (the springs, the getter, the lean) and the bench command's `--springs`; `readme.md`'s Features if it lists the animation's parts; `bundle.json` (`yarn verify:baselines --update`); the versions and the changelog.
 
-### Phase 6: Versions, changelog, done
+### Phase 6: Versions, changelog, done — done
 - **Grounding (2026-12-31, on the branch after Phase 5, `d4251f69`; 22 commits on `main`'s `90ab924d`, 91 files):**
   - **Already done:** the root `.claude/CLAUDE.md`'s bench line (`creatures` in `--paths`, `--springs on,off` and its clause: Phase 3 section 5); `features/animation/CLAUDE.md`, `debug/editor/CLAUDE.md` and `devTools/verify/CLAUDE.md` (`locomotionLean`'s 560 steps; `creatures` runs at the scene's default); the Hub (Phase 5).
   - **Left:** the root `CLAUDE.md`'s Bootstrap flow `animation()` line (it ends at p404's hands) and its toolkit layout (`creatures/tentacle` and `creatures/horse` without their graphs, `humanoidLocomotion/` without the lean); the readme untouched on the branch; `package.json` (engine and project 6.56.0, toolkit 3.17.0, app 1.59.0); `CHANGELOG.md` (p404's entry the latest); `sbp.config.ts` and `devTools/verify/baselines/` untouched on the branch (Phase 2's `yarn sbp`: the first download unchanged then, but Phase 3 added two compiled graphs to the showcase's and the bench's data); the plan's name in five files.
@@ -408,6 +408,14 @@ Cloth and hair simulation (a GPU or physics task). Springs as physics bodies (th
 
 - **`yarn sbp --profile all`:** all 137 budgets within (app 64, banner 30, uiKit 43), so `sbp.config.ts` unchanged (not the decided "likely over": the scenes' data grew less than p404's). The app's initial download 462.9 kB gzip (the budget 464), its `app` group 57.1 (58): +0.6 kB, the showcase's and the bench's compiled creature graphs and the lean legs' data; the engine's initial code unchanged. Lazy: `AnimGraphRuntime.js` 62.2 → 68.4 kB gzip (+6.2: `SpringChain.ts`, `SpringChainCompile.ts`, `Jiggle.ts`, `JiggleCompile.ts`'s user, the lean in `RootTilt.ts`), `AnimTargetApi.js` (the sockets' chunk) 2.5 → 3.6, `animationShowcase.js` 17.1 → 18.5 (the creature row, the lean legs), `JiggleSpring.js` new (1.9).
 - **`yarn verify:baselines --update`:** `bundle.json` (those four files, the rest hashes), `bundle.banner.json` and `bundle.uiKit.json` unchanged; `api.json` (`aekasha/animation` + `AnimJiggleDef`, `AnimLeanDef`, `AnimSpringChainDef`, `AnimSpringColliderDef`, `BoneSocketJiggle`, `getAnimSpringOffset`; 47 internal exports of the new modules and `IkModifiers.ts`' / `PoseIK.ts`' shared helpers); `docs.json` (100 %: the animation folder 234, its graph 429). No debug code in the production build or either embed.
+
+**As built (section 3, versions, the changelog, done; 2026-12-31):**
+
+- **The versions:** engine and project 6.56.0 → 6.57.0, toolkit 3.17.0 → 3.18.0, app 1.59.0 → 1.60.0 (minors, the codenames kept). `yarn checkVersions --against main` passes.
+- **`CHANGELOG.md`:** the branch's entry (its opening, Engine, Toolkit, App, Project); `sbp.config.ts` unchanged (section 2).
+- **Marked done:** `implemented (Phases 1-6)`, the file `git mv`ed to `_DONE_p405_secondary-motion-springs-and-lean.md` (staged, not committed), its name updated in the epic's `Blocks` and children table, `_DONE_p401`'s `Blocks` and the "Weather system" prompt's NOTE; p405 dropped from p409's `Blocked by`; the epic's status `p401-p405 implemented`.
+- Lint (no errors; the generated decal names' four camelcase warnings), `tsc`, `tsc -p hub`, `yarn test` (821 files, 8320 tests), `yarn hub:build --no-embed` (172 pages, the homepage's What's new 6.57.0; the API's older warnings only, none of this plan's).
+- **The PR:** `p405_secondary-motion-springs-and-lean` into `main` (the epic's Branches and PRs), opened when asked. After the merge, the scene runner's baselines on `main` taken again (`animationShowcase`'s every run, the `creatures` and `locomotionLean` variants new), then `yarn tagRelease`.
 
 ## Verification
 

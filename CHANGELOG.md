@@ -4,6 +4,82 @@ One entry per branch merged to `main`, newest first, written in that branch's PR
 
 Earlier releases are only recorded in the git history.
 
+## 2026-12-31 — p405_secondary-motion-springs-and-lean (p405 Phases 1-6)
+
+The procedural animation epic's fifth plan (p400's child p405): the motion that follows the motion. It's all simulated on the animation clock, with no physics bodies, and is cheap enough for a crowd:
+
+- `SPRING_CHAIN` swings a chain of bones (a tail, a tentacle, a strap) behind the body under gravity and a wind, kept out of spheres and capsules on its bones;
+- `JIGGLE` springs one bone (an ear, a soft part) within an angle;
+- `attachToBone`'s `jiggle` swings an item on its socket (the showcase's lanterns on their handles), with no graph needed;
+- the `LEAN` tilt rolls a running character into its path's curves about its feet.
+
+The toolkit's tentacle and horse get graphs that use the springs. The tentacle stands on a spring over its sway, strikes, leans in the wind and reaches for a target. The horse's tail swings clear of its hind legs and its ears flick. The locomotion graph's `move` leans into its curves. The animation showcase has a creature row and a lap of leaning legs.
+
+### Engine 6.57.0 (Sunset)
+
+**Added**
+
+- **`SPRING_CHAIN`** (`AnimSpringChainDef`, `AnimSpringColliderDef`, on `aekasha/animation`): a chain of bones from `from` to `to` (by role or name) as verlet points in the world, so the body's motion is its inertia.
+  - `stiffness` (a bending stiffness toward the clip's shape, also damping it against the point before: 0 hangs, 0.1 about 2.2 Hz on a 1.25 m chain), `damping`, `gravity` (× the app's), `wind` (m/s² in the world: constants, Facts, Vars or expressions your code writes).
+  - `colliders`: spheres on bones, or capsules from one bone to another, with the chain's `radius`. The points are kept out of them with each segment's length kept. A collider thinner than the points' spacing lets a segment through.
+  - `tip`: a point or a rig socket on the end bone. By default it's the end's child, or its own segment continued.
+  - Fixed steps at `rate` (default 60 Hz), whatever the frame rate: the tip lies within 2 mm between 30, 60 and 144 Hz frames, and the swing is the same at any rate, so a crowd's chains can step at 30. Between steps it shows the next step's share, not a step behind.
+  - The bones are turned onto the points within the rig's joint limits.
+  - It starts afresh on the pose after a settle, a teleport (over 1 m, or faster than 25 m/s, in a frame), weight 0 or an animation LOD's off-screen stretch. It steps through held frames and hitches, at most 0.25 s of them.
+- **`JIGGLE`** (`AnimJiggleDef`): a damped spring on one bone's rotation (and with `maxOffset` its origin), driven by its parent's motion and its own clip's, within `maxAngle`. Its stiffness is a spring's (about 9.5 × √stiffness Hz; the default 0.1 is about 3 Hz, settling in 0.8 s), not a chain's. It has the same clock and resets as `SPRING_CHAIN`.
+- **`attachToBone`'s `jiggle`** (`BoneSocketJiggle`): the same spring swinging an attached item about its pivot (by default the socket's point, the call's `offset` undone), its tip the centre of its meshes. It runs on the instance's own clock (paused and slowed with it), on a clip player's instance too.
+- **`tilt: 'LEAN'`** and `drift.lean` (`AnimLeanDef`: `angle` at `acceleration`, `maxAngle`, `halfLife`; defaults 7° at 7 m/s², 12°, 0.15 s): the visual rolled into its path's curves about the feet's line. It's driven by the ground velocity's own turn rate × its speed in the root's space, so a turn on the spot or a start's turn leans none, backing up leans the other way and a strafe pitches. It's eased by its half-life, then clamped. It blends with the other tilts as `BODY`, and eases out by its own half-life in any AnimState. `FOOT_IK` keeps the feet flat under it, and the aim takes the roll the next frame. `getAnimTilt` includes it.
+- **`getAnimSpringOffset`**: the first `SPRING_CHAIN`'s simulated tip's distance from the clip's, in metres (the showcase's labels show it).
+- The debugger:
+  - The Animation section's lines for the chain ("6 steps · tip 12.3 cm off the pose · 1 point on colliders") and the jiggle ("12.3° and 1.2 cm off the pose"). Attached shows an item's swing, and the Drift row the lean.
+  - Their Draws (and `setPoseModifierDebugDraw`): the chain as shown, the pose's chain, the simulated points, the colliders and the tip's offset; the jiggle's bone, its pose, its cone and its sphere.
+  - The Graph data tab edits both modifiers' keys (a Wind folder; the colliders in the JSON) and the drift's Lean folder; the tilt select lists `LEAN`.
+- The docs:
+  - the Hub's Animation page: Secondary motion (`SPRING_CHAIN`, `JIGGLE`, the toolkit's creatures), A swinging item, Leaning into turns, What a spring costs, Debugging and Key APIs;
+  - the toolkit page, the locomotion graph and debugging guides, and the nested `CLAUDE.md` files for animation and the animation editor.
+
+**Changed**
+
+- FABRIK's forward pass is shared as `alignChainToPoints`, which `SPRING_CHAIN` runs on its points; FABRIK's results are unchanged.
+- The animation graph's runtime chunk, `AnimGraphRuntime.js`, grew from 62.2 to 68.4 kB gzip, and the sockets' chunk from 2.5 to 3.6. The spring's maths is a chunk of its own both use (`JiggleSpring.js`, 1.9 kB). The engine's first download is unchanged.
+
+### Toolkit 3.18.0 (Gibbous)
+
+**Added**
+
+- **The tentacle's graph** (`tentacle.animGraph.json`, `tentacle.clipSet.json`): a `SPRING_CHAIN` over its 12 bones on its idle sway (stiffness 0.7), a sphere in its sac and the wind's Facts `windX` / `windZ`; a strike action (`strike`); and a FABRIK `CHAIN_IK` after the spring toward its `reach` target on the Fact `reaching`, so the reach lands on its target and eases out onto a chain in motion. Measured: standing within 3.5 cm of the clip's tip, a strike's lash 52 cm, back in 1.45 s.
+- **The horse's graph** (`horse.animGraph.json`, `horse.clipSet.json`): one slot `clip` for an app's set over it; a `SPRING_CHAIN` on the tail, kept out of three capsules across the hindquarters and down each gaskin; a `JIGGLE` on each ear (20°). The tail stays within 1.5 cm of the clip's own standing, and lags 11 cm on average in the gallop.
+
+**Changed**
+
+- **`humanoidLocomotion.animGraph.json`:** `move` (its starts, loop and stops) on `tilt: 'LEAN'` at the defaults. Measured: a jog round a 4 m circle 6.7°, a sprint at the 12° clamp, a walk round 2 m 0.9°, the turned starts 0°.
+
+### App 1.60.0 (Preschooler)
+
+**Changed**
+
+- **The animation showcase:**
+  - a creature row (key `s`, `?animationShowcaseView=creatures`): five tentacles (still, carried, striking, in a gusting wind, reaching for an orb) and five horses side on (`Idle`, `Walk`, `Gallop`, `Attack_Kick`, `Idle_HitReact_Left`), each labelled with its tip's offset from the clip; out of the overview's frame, spawned last. The crowd keeps its key `c`;
+  - lean legs (`?animationShowcaseLegs=lean`): a jog round a 4 m circle each way, a sprint, a walk round 2 m;
+  - the lanterns swing on their handles (`attachToBone`'s `jiggle`).
+- The animation bench scene: its `CREATURES` path (tentacles on the toolkit graph), and `?animBenchSprings=off`, a copy of the graph without its `SPRING_CHAIN`.
+
+### Project
+
+**Added**
+
+- The animation bench's `creatures` path and `--springs on,off`. Over 100 tentacles (desktop, a minified build) the spring costs 5.6 µs a 12-bone chain a frame (8.4 against 2.8 µs a tentacle's animation), and allocates nothing.
+- `CreatureSprings.test.ts`: the tentacle's and the horse's graphs on their GLBs, their tuning's bounds. The figures print with `AEK_SPRING_FIGURES=1` (also `SpringChain.test.ts`'s) and `AEK_JIGGLE_FIGURES=1` (`Jiggle.test.ts`'s). `AEK_SPRING_TUNE` and `AEK_JIGGLE_TUNE` sweep their keys.
+- The scene runner's variants `creatures` and `locomotionLean` (`animationShowcase`).
+
+**Changed**
+
+- `devTools/gather/animation.ts`: a `SPRING_CHAIN`'s and a `JIGGLE`'s bones counted as an IK modifier's (roles required, names checked against the import), their tip sockets as a `CHAIN_IK`'s, their scene's rigs listed for the joint limits.
+- The readme: the springs, the swinging item and the lean in Animation, the spring's cost, the creatures' graphs, the showcase's creature row and lean, and the licences line (the creatures' graphs, and the rifle p404 left out).
+- The root `CLAUDE.md`: the bench's `creatures` and `--springs`, the springs and the lean in the animation feature's line, the creatures' graphs.
+- The weather plan's prompt and p427: the springs' `wind` as a consumer of a later wind system.
+- `devTools/verify/baselines/`: `api.json` (the six names on `aekasha/animation`), `bundle.json` (`AnimGraphRuntime.js` +6.2 kB gzip, `animationShowcase.js` +1.3, the app's data +0.6) and `docs.json` (100 % throughout). Every SBP budget is within.
+
 ## 2026-12-31 — p404_hand-ik-grips-and-rifle-stance (p404 Phases 1-7)
 
 The procedural animation epic's fourth plan (p400's child p404): hands where they hold things. `HAND_IK` puts a hand on a target by a two-bone solve, with the hand's rotation matched: an item's handle, a weapon's grip, a rig socket or a place in the world. Its weight follows the AnimStates it names and curves a clip carries, so it takes hold and lets go with the clip. With a `wall` in place of a target, the hand finds a wall by three rays from its shoulder and leans on it. The toolkit's locomotion graph uses twelve of them:

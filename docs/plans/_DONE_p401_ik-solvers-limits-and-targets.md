@@ -1,7 +1,7 @@
 Status: implemented (Phases 0-7)
 Category: Animation
 Epic: p400_procedural-animation-ik-and-ragdoll.md
-Blocks: _DONE_p402_foot-placement-and-limb-clamp.md, _DONE_p403_look-at-and-aim-ik.md, _DONE_p404_hand-ik-grips-and-rifle-stance.md, p405_secondary-motion-springs-and-lean.md, p406_ragdoll.md, p408_root-motion-intents.md (soft: the debug draw hook)
+Blocks: _DONE_p402_foot-placement-and-limb-clamp.md, _DONE_p403_look-at-and-aim-ik.md, _DONE_p404_hand-ik-grips-and-rifle-stance.md, _DONE_p405_secondary-motion-springs-and-lean.md, p406_ragdoll.md, p408_root-motion-intents.md (soft: the debug draw hook)
 Related: `src/_engine/features/animation/CLAUDE.md` (Pose modifiers; `PoseMath.ts`' `solveTwoBone`), `src/_engine/features/animation/debug/editor/CLAUDE.md` (the Skeleton tab: roles, sockets, masks), `hub/pages/features/animation/guide.md` (Pose modifiers, Bones: sockets and attachments)
 
 # IK Solvers, Joint Limits and Targets — Plan
