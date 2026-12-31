@@ -570,6 +570,7 @@ export const createGraphTestInstance = (
     pose: rig.restTRS.slice(),
     worldMatrices: new Float32Array(rig.parents.length * 16),
     matricesVersion: 0,
+    frameAdvance: new Float64Array(1),
     morphWeights: new Float32Array(0),
     morphMeshes: [],
     pieces: [],

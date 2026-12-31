@@ -328,7 +328,8 @@ export const updateJiggle = (state: Float64Array, solve: Float64Array) => {
       SPRING_CLOCK.TELEPORT,
       SPRING_CLOCK.TELEPORT_SPEED * jiggleIO[JIGGLE_IO.DT]
     );
-    if (dx * dx + dy * dy + dz * dz > reach * reach) state[JIGGLE_STATE.HAS_STATE] = 0;
+    // (A NaN, from a pose that was one, starts afresh too: it would never leave the state)
+    if (!(dx * dx + dy * dy + dz * dz <= reach * reach)) state[JIGGLE_STATE.HAS_STATE] = 0;
   }
   if (!state[JIGGLE_STATE.HAS_STATE]) {
     startAtRest(state);

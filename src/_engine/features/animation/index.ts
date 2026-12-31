@@ -37,6 +37,7 @@ export type {
   AnimationMount,
   AnimationRig,
   BoneSocketData,
+  BoneSocketJiggle,
   BoneSocketOffset,
   RigJointLimitDef,
   RigSocketDef,

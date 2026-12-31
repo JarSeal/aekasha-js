@@ -107,6 +107,7 @@ const createInstance = (world: ECSWorld, importId: string, animation: Transferab
     pose: rig.restTRS.slice(),
     worldMatrices: new Float32Array(rig.parents.length * 16),
     matricesVersion: 0,
+    frameAdvance: new Float64Array(1),
     morphWeights: new Float32Array(rig.restWeights.length),
     morphMeshes: [],
     pieces: [],
