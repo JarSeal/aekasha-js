@@ -201,7 +201,7 @@ It reads and writes `bone.position` and `bone.quaternion` and calls `updateMatri
 
 ## Small features pulled in
 
-- **Leaning into turns** (p990's Animation, from p386 U33): a `LEAN` tilt mode beside `UPRIGHT` and `GROUND` (`RootTilt.ts`), rolled toward the turn by the yaw rate × the speed, eased, with the feet kept on the floor by `FOOT_IK`. The pivot (the feet's line), the sprint's angle and its sum with an `AIM_YAW` are p405's to settle. Moved from p990 on 2026-12-26.
+- **Leaning into turns** (p990's Animation, from p386 U33): a `LEAN` tilt mode beside `UPRIGHT` and `GROUND` (`RootTilt.ts`), rolled toward the turn by the yaw rate × the speed, eased, with the feet kept on the floor by `FOOT_IK`. The pivot (the feet's line), the sprint's angle and its sum with an `AIM_YAW` are p405's to settle. Moved from p990 on 2026-12-26. As built (p405 Phase 4): rolled by the ground velocity's own turn rate × its speed, not the body's `yawRate` (a turn on the spot leans none), about the feet's line; the sprint by the same gain up to a 12° clamp; the aim takes the roll the next frame.
 - **Bounds that follow the pose** (p990's Animation, from p382): a ragdoll's limbs and the robot arm at full stretch leave the rest pose's sphere. p406 adds a sphere from a few key bones for instances that ask for it (a ragdolling instance always). Moved from p990 on 2026-12-26.
 - **`findNearestBone(entityId, point, out, world?)`** (p407): the bone (and its role) nearest a world point in the shown pose, so a hit from a raycast against the capsule or a ragdoll body names the bone it struck. Presentation only.
 - **Eye and jaw look-at on MPFB** (p403, D16).
