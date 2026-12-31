@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../../../.schemas/clipSet.schema.json",
+  "name": "Horse",
+  "description": "The horse's clip for its graph (horse.animGraph.json): its one slot, clip, Idle. An app plays another of its 13 clips by a set of its own over this one (setAnimationClipSet, or the attach's clipSets after this one).",
+  "importId": "horse",
+  "clips": {
+    "clip": "Idle"
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../../../.schemas/animGraph.schema.json",
+  "name": "Horse",
+  "description": "The horse's secondary motion over any of its clips: its clip set is horse, whose one slot, clip, a set over it fills with the clip to play. A SPRING_CHAIN swings the tail (Tail1 to Tail7) behind the clip's own and the body's motion, kept out of the hindquarters (a capsule between the BackUpperLeg bones) and the gaskins (a capsule down each hind leg); a JIGGLE on each Ear1 flicks the ear behind the head's motion, its tip the ear's, within 20° of the clip's. Measured on the clips in place: the tail within 1.5 cm of the clip's standing, lagging up to 28 cm in the gallop and 21 cm in the kick; the ears under 1° standing, up to 11° in the gallop and 18° in the attacks. Jump_toIdle and Death aren't loops: played looped, their wrap flings the tail.",
+  "facts": {},
+  "modifiers": [
+    {
+      "type": "SPRING_CHAIN",
+      "from": "Tail1",
+      "to": "Tail7",
+      "stiffness": 0.7,
+      "damping": 0.1,
+      "radius": 0.05,
+      "colliders": [
+        {
+          "bone": "BackUpperLeg.L",
+          "end": "BackUpperLeg.R",
+          "radius": 0.33
+        },
+        {
+          "bone": "BackUpperLeg.L",
+          "end": "BackLowerLeg.L",
+          "radius": 0.07
+        },
+        {
+          "bone": "BackUpperLeg.R",
+          "end": "BackLowerLeg.R",
+          "radius": 0.07
+        }
+      ]
+    },
+    {
+      "type": "JIGGLE",
+      "bone": "Ear1.L",
+      "tip": [-0.023, 0.244, -0.024],
+      "stiffness": 0.5,
+      "damping": 0.2,
+      "maxAngle": 20
+    },
+    {
+      "type": "JIGGLE",
+      "bone": "Ear1.R",
+      "tip": [0.023, 0.244, -0.024],
+      "stiffness": 0.5,
+      "damping": 0.2,
+      "maxAngle": 20
+    }
+  ],
+  "layers": [
+    {
+      "name": "base",
+      "entry": "play",
+      "states": [
+        {
+          "name": "play",
+          "motion": {
+            "slot": "clip"
+          }
+        }
+      ]
+    }
+  ]
+}

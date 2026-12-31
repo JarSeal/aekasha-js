@@ -217,6 +217,30 @@ Cloth and hair simulation (a GPU or physics task). Springs as physics bodies (th
 - **The order:** the spring before the reach, as decided: the tip lands on the target (0.0 cm at full weight, 1.9 s on), its largest move a frame 4.8 cm as `reaching` eases it in and out (standing: 0.6 cm). The spring after the reach (measured by reversing the modifiers) missed the target by 2.0 cm (its lag and sag on a still target) and moved up to 7.4 cm a frame. A target set without `reaching` leaves the IK at weight 0.
 - **Tests** (`CreatureSprings.test.ts`, 5, 1.4 s with the GLB's read; their bounds around the figures): standing (the max under 5 cm, the sac clear), a strike (its lag 0.3-0.8 m, settled under 1.8 s), carried (its max 8-30 cm), the wind (the lean along x over 5 cm), the reach (a target alone weight 0; on its target within 1 cm; no frame's move over 7 cm). The reader is `HandIkHolds.test.ts`' (a copy, as there).
 
+**As built (section 3, the horse's graph; 2026-12-31):**
+
+- **The files** (`src/toolkit/models/creatures/horse/`): `horse.clipSet.json` (one slot, `clip`: `Idle`; an app plays another clip by a set of its own over it, `setAnimationClipSet` or the attach's `clipSets` after it: the attach's `clips` is the fallback after the sets, so it can't) and `horse.animGraph.json` (`facts` `{}`: the schema wants the key; one AnimState `play` on `clip`): a `SPRING_CHAIN` `Tail1` → `Tail7` (its tip the default, `Tail7`'s 0.202 m segment continued in its own frame) at **stiffness 0.7, damping 0.1**, the full gravity, radius 0.05 m, three capsules: across the hindquarters from `BackUpperLeg.L` to `BackUpperLeg.R`, **0.33 m** (from the mesh: the haunches' rear surface at z −0.81 over 1.0-1.6 m up, the bones' line at z −0.477, 1.10 m up; the tail hangs 0.2 m behind it, at z −1.02), and down each gaskin from `BackUpperLeg.*` to `BackLowerLeg.*` (the hock), **0.07 m** (the leg's half width from the mesh; 0.09 had the clip's own tail 1.4 cm into it in `Gallop_Jump`); and a `JIGGLE` on each `Ear1.*` at **stiffness 0.5, damping 0.2**, `maxAngle` 20°, its tip the ear's tip in `Ear1`'s frame from the rig, **(∓0.023, 0.244, −0.024)** (`Ear4`'s 0.060 m continued; the ear 0.25 m).
+- **The tuning, measured** (`CreatureSprings.test.ts`, each clip 1 s in, then 4 s at 60 Hz frames, against the clip's own tail: the same graph with the tail at stiffness 1, which follows the clip but for the colliders). The tail by stiffness (damping 0.1), off the clip's tail mean / max:
+
+  | stiffness | `Idle` | `Walk` | `Gallop` | `Attack_Kick` | `Death` |
+  |---|---|---|---|---|---|
+  | 0.5 | 3.5 / 5.9 cm | 5.8 / 16 | 34 / 70 | 23 / 55 | 28 / 85 |
+  | **0.7 (chosen)** | **1.5 / 2.4** | **1.8 / 4.1** | **11 / 28** | **6.8 / 21** | **8.7 / 30** |
+  | 0.85 | 0.7 / 1.0 | 0.7 / 1.4 | 3.0 / 12 | 2.4 / 7.4 | 2.8 / 11 |
+
+  The clips key the tail's own swish and, in place, the gallop's streaming tail is the clip's stand-in for the air the body doesn't move through: at 0.5 the spring hangs it 34 cm off that on average. 0.7 follows the swish standing and lags the gallop and the kick visibly. The ears by stiffness / damping (`maxAngle` 20°), the largest / mean angle off the pose:
+
+  | ears | `Idle` | `Idle_2` | `Gallop` | `Attack_Kick` | `Idle_HitReact_Left` |
+  |---|---|---|---|---|---|
+  | 0.3 / 0.15 | 0.5° / 0.2° | 20 / 1.9 | 20 / 9.0 | 20 / 6.5 | 20 / 7.5 |
+  | **0.5 / 0.2 (chosen)** | **0.3 / 0.1** | **13 / 1.0** | **11 / 4.0** | **18 / 4.6** | **20 / 5.4** |
+  | 0.8 / 0.25 | 0.2 / 0.1 | 7.1 / 0.6 | 8.1 / 2.8 | 17 / 2.9 | 16 / 3.6 |
+
+  At 0.3 the ears flop against the cone in every lively clip; 0.5 flicks (about 6.7 Hz) and reaches the cone only in the hit reactions and `Death`.
+- **The colliders:** no shown tail point inside a capsule in any clip (its radius + the chain's). In the idles the sagging tail's tip rests on the left hock (`SPRING_HITS` 1; the clip's own 0.6 cm clear); in `Gallop_Jump`, `Jump_toIdle` and `Attack_Kick` the clip's own tail goes into the legs and the capsules keep it out.
+- **Not loops:** `Jump_toIdle` and `Death` played looped (the main stage's horse row does, the creature row won't) snap back at the wrap, and the tail is flung up to 1.3 m off the clip's by the body's jump (a `Body` bone's, not the root's: no teleport); `Death`'s ears sit at the cone.
+- **Tests** (`CreatureSprings.test.ts`' "the toolkit horse graph", every clip, 0.2 s): no shown tail point inside a collider; the ears within 20°; the calm clips (`Idle`, `Idle_2`, `Idle_Headlow`, `Eating`) the tail within 3 cm of the clip's on average and the ears under 1.5°; the lively loops (`Gallop`, `Attack_Kick`) the tail lagging 15-40 cm at most and the ears over 5°. The test's tip is the spring's (`SPRING_SOLVE.TIP_*`: `Tail7`'s rest turn takes the continued segment off its y). `AEK_JIGGLE_TUNE='{…}'` sweeps the ears' keys.
+
 ### Phase 4: The lean
 - `LEAN` in `RootTilt.ts`, the pivot, the toolkit graph's move, the tests in `RootTilt.test.ts`.
 

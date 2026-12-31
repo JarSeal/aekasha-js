@@ -2,8 +2,11 @@
 // extracted as the import does, as `HandIkHolds.test.ts` reads them: the reader is a copy, since no
 // engine module outside a test imports `node:`), through the animation system at 60 Hz frames, as
 // a game runs them. The tentacle (`tentacle.animGraph.json`): its spring standing on the idle's
-// sway, after a strike, carried side to side, in the wind, kept out of its sac, and its reach.
-// `AEK_SPRING_FIGURES=1 npx vitest run src/_engine/features/animation/graph/CreatureSprings.test.ts
+// sway, after a strike, carried side to side, in the wind, kept out of its sac, and its reach. The
+// horse (`horse.animGraph.json`): its tail's spring and its ears' jiggles over each of its 13
+// clips in place, against the clip's own tail (the spring at stiffness 1: the colliders alone).
+// `AEK_SPRING_TUNE='{…}'` and `AEK_JIGGLE_TUNE='{…}'` sweep the spring's and the ears' keys (the
+// bounds then not checked). `AEK_SPRING_FIGURES=1 npx vitest run src/_engine/features/animation/graph/CreatureSprings.test.ts
 // --silent=false` prints the figures.
 import { readFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
@@ -27,7 +30,7 @@ import {
 } from './AnimGraphTestRig';
 import { setAnimationTarget } from './AnimTargetApi';
 import { clearClipSetMetadata } from './ClipSets';
-import { POINT_FLOATS, SPRING_POINT, SPRING_STATE } from './SpringChain';
+import { POINT_FLOATS, SPRING_POINT, SPRING_SOLVE, SPRING_STATE } from './SpringChain';
 
 const TOOLKIT = new URL('../../../../toolkit/', import.meta.url);
 const readJson = <T>(file: string) => JSON.parse(readFileSync(new URL(file, TOOLKIT), 'utf8')) as T;
@@ -74,8 +77,8 @@ const createRunAsync = async (importId: string, graph: AnimGraphDef, set: ClipSe
     return root.matrixWorld;
   };
   /** A point in a bone's frame, in the world */
-  const boneAt = (name: string, y = 0) =>
-    new THREE.Vector3(0, y, 0)
+  const boneAt = (name: string, y = 0, x = 0, z = 0) =>
+    new THREE.Vector3(x, y, z)
       .applyMatrix4(new THREE.Matrix4().fromArray(data.worldMatrices, names.indexOf(name) * 16))
       .applyMatrix4(rootMatrix());
   /** A spring's point in its state: `SPRING_POINT.X` the last step's, `POSE_X` the pose's */
@@ -267,5 +270,122 @@ describe('the toolkit tentacle graph', () => {
     );
     check(miss < 0.01);
     check(move < 0.07);
+  });
+});
+
+describe('the toolkit horse graph', () => {
+  const dir = 'models/creatures/horse/';
+  const graph = readJson<AnimGraphDef>(`${dir}horse.animGraph.json`);
+  const tune = process.env.AEK_SPRING_TUNE;
+  const tuneEars = process.env.AEK_JIGGLE_TUNE;
+  if (tune) Object.assign(graph.modifiers![0], JSON.parse(tune));
+  if (tuneEars) for (const m of graph.modifiers!.slice(1)) Object.assign(m, JSON.parse(tuneEars));
+  const check = (isTrue: boolean) => {
+    if (!tune && !tuneEars) expect(isTrue).toBe(true);
+  };
+  const tail = graph.modifiers![0] as AnimSpringChainDef;
+  /** The clip's own tail: the spring at stiffness 1 follows it but for the colliders */
+  const clipGraph: AnimGraphDef = {
+    ...graph,
+    modifiers: [{ ...tail, stiffness: 1 }, ...graph.modifiers!.slice(1)],
+  };
+  const CLIPS = [
+    'Idle',
+    'Idle_2',
+    'Idle_Headlow',
+    'Eating',
+    'Walk',
+    'Gallop',
+    'Gallop_Jump',
+    'Jump_toIdle',
+    'Attack_Headbutt',
+    'Attack_Kick',
+    'Idle_HitReact_Left',
+    'Idle_HitReact_Right',
+    'Death',
+  ];
+  const CALM = ['Idle', 'Idle_2', 'Idle_Headlow', 'Eating'];
+  const LIVELY = ['Gallop', 'Attack_Kick'];
+  const TAIL = ['Tail1', 'Tail2', 'Tail3', 'Tail4', 'Tail5', 'Tail6', 'Tail7'];
+
+  beforeAll(async () => {
+    setAnimationRuntime(graphTestRuntime);
+    clearClipSetMetadata();
+    await readImportAsync('horse', `${dir}horse.glb`);
+  });
+
+  /** The nearest point's distance from a segment */
+  const segmentDistance = (p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3) => {
+    const ab = b.clone().sub(a);
+    const t = Math.min(1, Math.max(0, p.clone().sub(a).dot(ab) / ab.lengthSq()));
+    return p.distanceTo(a.clone().addScaledVector(ab, t));
+  };
+
+  /** One clip over 1 s settling and 4 s measured: the tail's offsets and hits, the deepest a shown
+   * tail point reaches into a collider (m, positive inside; its radius + the chain's), each ear's
+   * angle (degrees) */
+  const measureAsync = async (def: AnimGraphDef, clip: string) => {
+    const r = await createRunAsync('horse', def, { importId: 'horse', clips: { clip } });
+    r.run(1);
+    const record = {
+      offsets: [] as number[],
+      hits: 0,
+      deepest: -Infinity,
+      ears: [0, 0],
+      earMean: 0,
+    };
+    let frames = 0;
+    r.run(4, () => {
+      const values = r.modifier(0).values;
+      record.offsets.push(values[MODIFIER_VALUE.SPRING_OFFSET]);
+      record.hits = Math.max(record.hits, values[MODIFIER_VALUE.SPRING_HITS]);
+      // The tip: the spring's (`Tail7`'s segment continued, in its own frame)
+      const solve = r.modifier(0).solve!;
+      const tip = r.boneAt(
+        'Tail7',
+        solve[SPRING_SOLVE.TIP_Y],
+        solve[SPRING_SOLVE.TIP_X],
+        solve[SPRING_SOLVE.TIP_Z]
+      );
+      const points = [...TAIL.slice(1).map((name) => r.boneAt(name)), tip];
+      for (const c of tail.colliders!) {
+        const a = r.boneAt(c.bone);
+        const b = r.boneAt(c.end!);
+        for (const p of points) {
+          record.deepest = Math.max(
+            record.deepest,
+            c.radius + tail.radius! - segmentDistance(p, a, b)
+          );
+        }
+      }
+      for (let e = 0; e < 2; e++) {
+        const angle = (r.modifier(1 + e).values[MODIFIER_VALUE.JIGGLE_ANGLE] * 180) / Math.PI;
+        record.ears[e] = Math.max(record.ears[e], angle);
+        record.earMean += angle / 2;
+      }
+      frames++;
+    });
+    record.earMean /= frames;
+    r.dispose();
+    return record;
+  };
+
+  test('the tail and the ears over every clip', async () => {
+    for (const clip of CLIPS) {
+      const own = await measureAsync(clipGraph, clip);
+      const shown = await measureAsync(graph, clip);
+      const max = Math.max(...shown.offsets);
+      const mean = shown.offsets.reduce((a, b) => a + b, 0) / shown.offsets.length;
+      print(
+        `${clip}: the tail ${cm(mean)} off the clip's on average, ${cm(max)} at most, hits ${shown.hits}, ${cm(-shown.deepest)} clear (the clip's own: hits ${own.hits}, ${cm(-own.deepest)} clear); the ears ${shown.ears.map((a) => a.toFixed(1)).join('° / ')}° at most, ${shown.earMean.toFixed(1)}° on average`
+      );
+      // No shown tail point inside a collider (its radius + the chain's)
+      check(shown.deepest < 0.001);
+      // The ears within their cone, still on the calm clips
+      check(Math.max(...shown.ears) <= 20.001);
+      if (CALM.includes(clip)) check(shown.earMean < 1.5 && mean < 0.03);
+      // A loop's motion lags the clip's tail (the jumps and the death aren't loops: their wrap)
+      if (LIVELY.includes(clip)) check(max > 0.15 && max < 0.4 && Math.max(...shown.ears) > 5);
+    }
   });
 });
