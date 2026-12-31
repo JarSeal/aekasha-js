@@ -57,6 +57,7 @@ import {
   type ToolkitHands,
   type ToolkitModel,
 } from './animationBenchToolkit';
+import { spawnCreaturesAsync, startCreaturesAnimating } from './animationBenchCreatures';
 import { startBenchView } from './animationBenchView';
 import {
   spawnSpikeCharactersAsync,
@@ -92,7 +93,9 @@ import {
 // CPU frame?).
 // p388 Phase 6: WORKER_SPIKE (D14's spike, `animationBenchWorkerSpike.ts`): TOOLKIT's characters
 // evaluated in a module worker, the Facts posted and the poses read back through shared memory.
-// `?animBenchPath=static|mixer|eval|eval-direct|engine|graph|toolkit|characters|worker-spike`,
+// p405 Phase 3: CREATURES (`animationBenchCreatures.ts`): the toolkit's tentacle graph on N tentacles,
+// its SPRING_CHAIN on or (`?animBenchSprings=off`) off.
+// `?animBenchPath=static|mixer|eval|eval-direct|engine|graph|toolkit|characters|worker-spike|creatures`,
 // `?animBenchCount=` (1-400), `?animBenchWorkload=full|blend|single`, `?animBenchNotifies=true`
 // (ENGINE and GRAPH, p379 Phase 2: footstep notifies on the walk and jog clips, one listener).
 //
@@ -127,6 +130,7 @@ const BENCH_PATHS: Record<string, BenchPath> = {
   toolkit: 'TOOLKIT',
   characters: 'CHARACTERS',
   'worker-spike': 'WORKER_SPIKE',
+  creatures: 'CREATURES',
 };
 const BENCH_MODELS: Record<string, ToolkitModel> = {
   aekasha: 'AEKASHA',
@@ -175,6 +179,8 @@ export const animationBenchSettings = {
    * `ON` the graph as it is with no hand target set, `SET` with the pistol's (`holster`,
    * `supportGrip`) */
   hands: 'ON' as ToolkitHands,
+  /** CREATURES: the tentacle graph's SPRING_CHAIN (p405 Phase 3: `false` a copy without it) */
+  springs: true,
 };
 
 /** Whether the path is on the toolkit graph (TOOLKIT, CHARACTERS, WORKER_SPIKE) */
@@ -265,6 +271,7 @@ const readUrlOverrides = () => {
         ? 'OFF'
         : 'SET'
       : 'ON';
+  s.springs = s.path !== 'CREATURES' || params.get('animBenchSprings') !== 'off';
 };
 
 /** A LOD on an instance's root whose every screen size picks mesh level `level` (p388 Phase 5:
@@ -591,6 +598,24 @@ const startWorkerSpikeAsync = async (world: ECSWorld, positions: THREE.Vector3[]
   await installProbeAsync(world);
 };
 
+/** CREATURES (p405 Phase 3): spawns the tentacles on the toolkit's tentacle graph (or its copy
+ * without the spring), starts the strikes and the wind in the brackets, and installs the probe */
+const startCreaturesAsync = async (world: ECSWorld, positions: THREE.Vector3[]) => {
+  const visit = { isCurrent: true };
+  onAnimationBenchExit(() => (visit.isCurrent = false));
+  const state = animationBenchState;
+  const spawned = await spawnCreaturesAsync(world, positions, {
+    springs: animationBenchSettings.springs,
+    isCurrent: () => visit.isCurrent,
+    skeletonMs: state.skeletonMs,
+  });
+  if (!spawned) return;
+  state.engineCharacters = spawned.characters;
+  onAnimationBenchExit(() => (state.engineCharacters = []));
+  onAnimationBenchExit(startCreaturesAnimating(world, spawned.characters, state.frame));
+  await installProbeAsync(world);
+};
+
 /** The characters' places: the grid, centred on the origin, or the crowd */
 const getPositions = (count: number) => {
   const spacing = getSpacing();
@@ -665,6 +690,11 @@ export const scene = async () => {
   if (animationBenchSettings.path === 'CHARACTERS') {
     addGround();
     await startCharactersAsync(world, getPositions(animationBenchSettings.count));
+    return;
+  }
+  if (animationBenchSettings.path === 'CREATURES') {
+    addGround();
+    await startCreaturesAsync(world, getPositions(animationBenchSettings.count));
     return;
   }
   if (animationBenchSettings.path === 'WORKER_SPIKE') {

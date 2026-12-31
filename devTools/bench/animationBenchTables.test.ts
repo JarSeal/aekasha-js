@@ -422,6 +422,43 @@ describe('cases and URLs', () => {
     expect(parseAnimationBenchArgs(['--hands', 'both'])).toHaveProperty('error');
   });
 
+  it('gives the creatures a case per count and spring setting, off in its URL, no model (p405 Phase 3)', () => {
+    const args = parse([
+      '--paths',
+      'creatures',
+      '--counts',
+      '50,100',
+      '--springs',
+      'on,off',
+      '--models',
+      'ual,mpfb',
+      '--lod',
+      'none,preset',
+    ]);
+    const cases = listAnimationBenchCases(args);
+    // No model, LOD or mesh level: the tentacle's graph alone
+    expect(cases.map((c) => `${c.path} ${c.count} ${c.springs ?? 'on'}`)).toEqual([
+      'creatures 50 on',
+      'creatures 50 off',
+      'creatures 100 on',
+      'creatures 100 off',
+    ]);
+    expect(cases.every((c) => !c.model && !c.lod)).toBe(true);
+    const urls = cases.map((c) => new URL(buildAnimationBenchUrl('http://localhost:8092', c)));
+    expect(urls.map((u) => u.searchParams.get('animBenchSprings'))).toEqual([
+      null,
+      'off',
+      null,
+      'off',
+    ]);
+    expect(urls.map((u) => u.searchParams.get('animBenchPath'))).toEqual(
+      cases.map(() => 'creatures')
+    );
+    expect(urls.every((u) => !u.searchParams.has('animBenchModel'))).toBe(true);
+    expect(parse([]).springs).toEqual(['on']);
+    expect(parseAnimationBenchArgs(['--springs', 'maybe'])).toHaveProperty('error');
+  });
+
   it('gives the worker spike a case per count and model, never with a LOD (p388 Phase 6)', () => {
     const args = parse([
       '--paths',

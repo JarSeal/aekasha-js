@@ -8,7 +8,7 @@
  *   npx tsx devTools/bench/animationBench.ts [--counts 10,50,100] [--paths static,mixer,eval,eval-direct,engine,graph]
  *     [--workloads full,blend,single] [--runs 3] [--warmup 120] [--frames 300] [--url <server>]
  *     [--headed] [--webgl] [--notifies] [--json <file>]
- *     [--models aekasha,ual,mpfb] [--worker main,worker] [--feet casts,ray] [--ik off,on] [--hands off,on,set] [--shadow] [--spread grid|crowd] [--profile]
+ *     [--models aekasha,ual,mpfb] [--worker main,worker] [--feet casts,ray] [--ik off,on] [--hands off,on,set] [--springs on,off] [--shadow] [--spread grid|crowd] [--profile]
  *     [--lod none,preset,custom [--lod-def <json>]] [--pad-ms <ms>] [--mesh-levels 0,1]
  *     [--build [--reuse-build]]
  *
@@ -73,6 +73,11 @@
  * and reads the poses back through shared memory, a frame late. A table of its own sets each toolkit
  * case's main-thread animation (drive, evaluation or read-back, skeletons) beside the worker's
  * frame, the latency and the frames it fell behind. No `--lod` (the worker evaluates every frame).
+ *
+ * p405 Phase 3: `--paths creatures` runs the toolkit's tentacle graph on N tentacles (a SPRING_CHAIN
+ * over its twelve bones; each strikes every 4 s, staggered, a third in a gusting wind), and
+ * `--springs on,off` a case each on the graph as it is and on a copy without its spring: the
+ * spring's cost a chain. In the toolkit graph's table.
  *
  * Output: `.cache/bench/progress.log` too.
  */
@@ -343,9 +348,12 @@ const runCaseAsync = async (
         const f = r.summary.figures;
         const perCharacter = ((f.animMs.mean + f.matricesMs.mean) * 1000) / r.summary.count;
         const isToolkit = TOOLKIT_PATHS.includes(c.path);
-        const label = isToolkit
-          ? `${c.model ?? 'ual'}${c.worker ? `, ${r.summary.physicsTarget ?? '?'}` : ''}`
-          : c.workload;
+        const label =
+          c.path === 'creatures'
+            ? `tentacle, spring ${c.springs ?? 'on'}`
+            : isToolkit
+              ? `${c.model ?? 'ual'}${c.worker ? `, ${r.summary.physicsTarget ?? '?'}` : ''}`
+              : c.workload;
         out(
           `  ${c.count} ${c.path} (${label}) ${run + 1}/${args.runs}: anim ${f.animMs.mean.toFixed(3)} ms, ` +
             `matrices ${f.matricesMs.mean.toFixed(3)} ms, ${perCharacter.toFixed(1)} µs a character, ` +
@@ -401,7 +409,13 @@ const runCaseAsync = async (
           result.failure = `the graph's feet were on ${r.summary.feet ?? '?'}, not ${feet}`;
         } else if (c.path === 'toolkit' && r.summary.ik !== (c.ik === 'on')) {
           result.failure = `the page's IK was ${r.summary.ik ? 'on' : 'off'}, not ${c.ik ?? 'off'}`;
-        } else if (isToolkit && r.summary.hands !== (c.hands ?? 'on').toUpperCase()) {
+        } else if (c.path === 'creatures' && r.summary.springs !== (c.springs !== 'off')) {
+          result.failure = `the page's spring was ${r.summary.springs ? 'on' : 'off'}, not ${c.springs ?? 'on'}`;
+        } else if (
+          isToolkit &&
+          c.path !== 'creatures' &&
+          r.summary.hands !== (c.hands ?? 'on').toUpperCase()
+        ) {
           result.failure = `the page's hands were ${r.summary.hands ?? '?'}, not ${c.hands ?? 'on'}`;
         }
         if (!isToolkit && isPoseCheckOver(r.summary)) {

@@ -88,6 +88,8 @@ export type AnimationBenchSummary = {
   /** The toolkit graph's hands (`?animBenchHands=`: `OFF` without its `HAND_IK`s, `ON` as it is,
    * `SET` with the pistol's hand targets) */
   hands: string;
+  /** Whether CREATURES' tentacles ran their graph's SPRING_CHAIN (`?animBenchSprings=off`: not) */
+  springs: boolean;
   /** With an animation LOD (p388 Phase 4): its instances a frame (means) on screen at each level
    * and off screen, and the evaluations' share (each one's 1 / its rate, summed) */
   lod: { levels: number[]; offScreen: number; evaluated: number } | null;
@@ -188,6 +190,7 @@ export const installAnimationBenchProbe = (world: ECSWorld) => {
       feet: animationBenchSettings.feet,
       ik: animationBenchSettings.ik,
       hands: animationBenchSettings.hands,
+      springs: animationBenchSettings.springs,
       lod: animationBenchSettings.lod
         ? {
             levels: Array.from(lodSums.levels.subarray(0, lastLevel + 1), (n) => n / frames),

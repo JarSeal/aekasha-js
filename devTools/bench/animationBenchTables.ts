@@ -19,7 +19,8 @@ export type AnimationBenchPath =
   | 'graph'
   | 'toolkit'
   | 'characters'
-  | 'worker-spike';
+  | 'worker-spike'
+  | 'creatures';
 const PATHS: readonly string[] = [
   'static',
   'mixer',
@@ -30,15 +31,18 @@ const PATHS: readonly string[] = [
   'toolkit',
   'characters',
   'worker-spike',
+  'creatures',
 ];
 
-/** The paths on the toolkit graph: a case per model (and, `characters`, per worker target), no
+/** The paths on the toolkit's graphs: a case per model (and, `characters`, per worker target), no
  * workload; `worker-spike` (p388 Phase 6, D14) the toolkit graph evaluated in a module worker,
- * never with an animation LOD */
+ * never with an animation LOD; `creatures` (p405 Phase 3) the toolkit's tentacle graph, a case per
+ * `--springs` (no model, LOD or mesh level) */
 export const TOOLKIT_PATHS: readonly AnimationBenchPath[] = [
   'toolkit',
   'characters',
   'worker-spike',
+  'creatures',
 ];
 
 /** The `characters` path's physics worker targets (`--worker`) */
@@ -54,6 +58,10 @@ export type AnimationBenchIk = 'off' | 'on';
  * `supportGrip`, as the Armed character example sets them) */
 export type AnimationBenchHands = 'off' | 'on' | 'set';
 const HANDS: readonly string[] = ['off', 'on', 'set'];
+
+/** `creatures`' spring (p405 Phase 3): the tentacle graph as it is (`on`), or a copy without its
+ * `SPRING_CHAIN` (`off`): the spring's cost */
+export type AnimationBenchSprings = 'on' | 'off';
 
 /** The `toolkit` path's test characters (`?animBenchModel=`) */
 export type AnimationBenchModel = 'aekasha' | 'ual' | 'mpfb';
@@ -113,6 +121,8 @@ export type AnimationBenchArgs = {
   ik: AnimationBenchIk[];
   /** `toolkit` and `characters`: the hands, each a case (p404 Phase 7) */
   hands: AnimationBenchHands[];
+  /** `creatures`: the tentacle graph's spring on or off, each a case (p405 Phase 3) */
+  springs: AnimationBenchSprings[];
   /** `toolkit`: the sun casts, and the characters */
   shadow: boolean;
   spread: AnimationBenchSpread;
@@ -155,6 +165,7 @@ export const parseAnimationBenchArgs = (
     feet: ['casts'],
     ik: ['off'],
     hands: ['on'],
+    springs: ['on'],
     shadow: false,
     spread: 'grid',
     lods: ['none'],
@@ -180,6 +191,7 @@ export const parseAnimationBenchArgs = (
     '--feet',
     '--ik',
     '--hands',
+    '--springs',
     '--lod',
     '--lod-def',
     '--pad-ms',
@@ -252,6 +264,12 @@ export const parseAnimationBenchArgs = (
         return { error: `--hands: ${HANDS.join(', ')}, comma separated (${value})` };
       }
       args.hands = hands as AnimationBenchHands[];
+    } else if (arg === '--springs') {
+      const springs = value!.split(',');
+      if (!springs.every((v) => v === 'on' || v === 'off')) {
+        return { error: `--springs: on, off, comma separated (${value})` };
+      }
+      args.springs = springs as AnimationBenchSprings[];
     } else if (arg === '--spread') {
       if (value !== 'grid' && value !== 'crowd')
         return { error: `--spread: grid or crowd (${value})` };
@@ -318,6 +336,8 @@ export type AnimationBenchCase = {
   ik?: AnimationBenchIk;
   /** `toolkit`'s and `characters`': the hands ('on' or left out: the graph's own, no target set) */
   hands?: AnimationBenchHands;
+  /** `creatures`': the spring ('on' or left out: the graph's own) */
+  springs?: AnimationBenchSprings;
   /** `toolkit`'s and `characters`': the animation LOD ('none' or left out: none), `custom`'s def
    * as JSON, and the frame's CPU pad (ms) */
   lod?: AnimationBenchLod;
@@ -330,7 +350,7 @@ export type AnimationBenchCase = {
 /** Every case: the workloads' paths by workload, then count, then path; then the toolkit graph's
  * (`TOOLKIT_PATHS`, no workload) by path, count, model, (`characters`) worker target and feet's
  * floor, LOD, mesh level, (`toolkit`) the look's and aim's targets and (but `worker-spike`) the
- * hands */
+ * hands; `creatures`' by count and spring */
 export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenchCase[] => [
   ...args.workloads.flatMap((workload) =>
     args.counts.flatMap((count) =>
@@ -339,31 +359,33 @@ export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenc
         .map((path) => ({ count, path, workload, notifies: args.notifies }))
     )
   ),
-  ...TOOLKIT_PATHS.filter((path) => args.paths.includes(path)).flatMap((path) =>
-    args.counts.flatMap((count) =>
-      args.models.flatMap((model) =>
-        (path === 'characters' ? args.workers : [undefined]).flatMap((worker) =>
-          (path === 'characters' ? args.feet : (['casts'] as const)).flatMap((feet) =>
-            (path === 'worker-spike' ? (['none'] as const) : args.lods).flatMap((lod) =>
-              args.meshLevels.flatMap((meshLevel) =>
-                (path === 'toolkit' ? args.ik : (['off'] as const)).flatMap((ik) =>
-                  (path === 'worker-spike' ? (['on'] as const) : args.hands).map(
-                    (hands): AnimationBenchCase => ({
-                      count,
-                      path,
-                      workload: 'full',
-                      model,
-                      shadow: args.shadow,
-                      spread: args.spread,
-                      ...(worker ? { worker } : {}),
-                      ...(feet !== 'casts' ? { feet } : {}),
-                      ...(lod !== 'none' ? { lod } : {}),
-                      ...(lod === 'custom' ? { lodDef: args.lodDef! } : {}),
-                      ...(args.padMs > 0 ? { padMs: args.padMs } : {}),
-                      ...(meshLevel > 0 ? { meshLevel } : {}),
-                      ...(ik === 'on' ? { ik } : {}),
-                      ...(hands !== 'on' ? { hands } : {}),
-                    })
+  ...TOOLKIT_PATHS.filter((path) => path !== 'creatures' && args.paths.includes(path)).flatMap(
+    (path) =>
+      args.counts.flatMap((count) =>
+        args.models.flatMap((model) =>
+          (path === 'characters' ? args.workers : [undefined]).flatMap((worker) =>
+            (path === 'characters' ? args.feet : (['casts'] as const)).flatMap((feet) =>
+              (path === 'worker-spike' ? (['none'] as const) : args.lods).flatMap((lod) =>
+                args.meshLevels.flatMap((meshLevel) =>
+                  (path === 'toolkit' ? args.ik : (['off'] as const)).flatMap((ik) =>
+                    (path === 'worker-spike' ? (['on'] as const) : args.hands).map(
+                      (hands): AnimationBenchCase => ({
+                        count,
+                        path,
+                        workload: 'full',
+                        model,
+                        shadow: args.shadow,
+                        spread: args.spread,
+                        ...(worker ? { worker } : {}),
+                        ...(feet !== 'casts' ? { feet } : {}),
+                        ...(lod !== 'none' ? { lod } : {}),
+                        ...(lod === 'custom' ? { lodDef: args.lodDef! } : {}),
+                        ...(args.padMs > 0 ? { padMs: args.padMs } : {}),
+                        ...(meshLevel > 0 ? { meshLevel } : {}),
+                        ...(ik === 'on' ? { ik } : {}),
+                        ...(hands !== 'on' ? { hands } : {}),
+                      })
+                    )
                   )
                 )
               )
@@ -371,6 +393,15 @@ export const listAnimationBenchCases = (args: AnimationBenchArgs): AnimationBenc
           )
         )
       )
+  ),
+  ...(args.paths.includes('creatures') ? args.counts : []).flatMap((count) =>
+    args.springs.map(
+      (springs): AnimationBenchCase => ({
+        count,
+        path: 'creatures',
+        workload: 'full',
+        ...(springs !== 'on' ? { springs } : {}),
+      })
     )
   ),
 ];
@@ -386,7 +417,9 @@ export const buildAnimationBenchUrl = (baseUrl: string, c: AnimationBenchCase) =
   params.set('animBenchCount', String(c.count));
   params.set('animBenchWorkload', c.workload);
   if (c.notifies) params.set('animBenchNotifies', 'true');
-  if (TOOLKIT_PATHS.includes(c.path)) {
+  if (c.path === 'creatures') {
+    if (c.springs === 'off') params.set('animBenchSprings', 'off');
+  } else if (TOOLKIT_PATHS.includes(c.path)) {
     params.set('animBenchModel', c.model ?? 'ual');
     if (c.shadow) params.set('animBenchShadow', 'true');
     if (c.spread === 'crowd') params.set('animBenchSpread', 'crowd');
@@ -442,6 +475,8 @@ export type AnimationBenchSummary = {
   ik?: boolean;
   /** The toolkit graph's hands the page ran (`OFF`, `ON`, `SET`) */
   hands?: string;
+  /** Whether `creatures`' tentacles ran their graph's `SPRING_CHAIN` */
+  springs?: boolean;
   /** With an animation LOD: its instances a frame (means) on screen at each level and off screen,
    * and the evaluations' share (each instance's 1 / its rate, summed: posed and advanced a
    * frame) */
