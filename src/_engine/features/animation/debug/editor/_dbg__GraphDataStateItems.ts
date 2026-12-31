@@ -253,7 +253,8 @@ const getStateSpecs = (
         hint: 'How the visual tilts against its body',
         kind: 'select',
         default: 'BODY',
-        options: () => ['BODY', 'UPRIGHT', 'GROUND'].map((value) => ({ label: value, value })),
+        options: () =>
+          ['BODY', 'UPRIGHT', 'GROUND', 'LEAN'].map((value) => ({ label: value, value })),
       },
       {
         key: 'height',

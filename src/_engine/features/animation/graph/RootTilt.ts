@@ -225,6 +225,21 @@ const writeGroundTarget = (data: AnimationData, instance: AnimGraphInstance) => 
   drift[DRIFT.PLACE_Z] = (-radius * q[V + 2]) / scale;
 };
 
+// p405 Phase 4: upright until section 2's frame
+/** `LEAN`'s target into the drift: about the mount's place (the ground under the root, the feet's
+ * line) */
+const writeLeanTarget = (data: AnimationData, instance: AnimGraphInstance) => {
+  const { drift } = instance;
+  const values = data.presentation!.values;
+  drift[DRIFT.TILT_X] = 0;
+  drift[DRIFT.TILT_Y] = 0;
+  drift[DRIFT.TILT_Z] = 0;
+  drift[DRIFT.TILT_W] = 1;
+  drift[DRIFT.PLACE_X] = values[PRESENTATION.X];
+  drift[DRIFT.PLACE_Y] = values[PRESENTATION.Y];
+  drift[DRIFT.PLACE_Z] = values[PRESENTATION.Z];
+};
+
 /**
  * The drift's tilt this frame by the base layer's current AnimState's tilt mode, blended at the
  * last switch's rate, into the presentation (dirty when it changed). After `updateDrift`.
@@ -241,6 +256,7 @@ export const updateTilt = (data: AnimationData, instance: AnimGraphInstance) => 
   if (mode !== ANIM_TILT.BODY) {
     readRoot(data.root.matrixWorld.elements);
     if (mode === ANIM_TILT.UPRIGHT) writeUprightTarget(data, instance);
+    else if (mode === ANIM_TILT.LEAN) writeLeanTarget(data, instance);
     else writeGroundTarget(data, instance);
   }
   const goal = mode === ANIM_TILT.BODY ? 0 : 1;

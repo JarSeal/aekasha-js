@@ -96,6 +96,7 @@ export type {
   AnimHeightMode,
   AnimJiggleDef,
   AnimLayerDef,
+  AnimLeanDef,
   AnimLimbClampBone,
   AnimLimbClampDef,
   AnimLookAtDef,

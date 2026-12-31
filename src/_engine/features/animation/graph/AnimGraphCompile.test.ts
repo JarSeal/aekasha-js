@@ -12,6 +12,7 @@ import {
   compileAnimGraph,
   formatAnimGraphPath,
   getAnimGraphProblems,
+  LEAN_DEFAULTS,
 } from './AnimGraphCompile';
 import { ANIM_MODIFIER, ANIM_VALUE_KIND } from './AnimGraphSeam';
 import { FOOT_FLOOR, IK_POLE, IK_SOLVER, LIMB, LOOK_BEHIND } from './PoseModifierCompile';
@@ -751,6 +752,68 @@ describe('compileAnimGraph', () => {
       "- drift.ground: unknown ground 'BODY'",
       "- layers[0].states[0].height: unknown height mode 'FLOAT'",
       "- layers[1].states[0].height: only the base layer's AnimStates place the visual",
+    ]);
+  });
+
+  // p405 Phase 4
+  test("LEAN: an AnimState's and a Phrase's parts', the drift's lean and its defaults, its problems", () => {
+    const leaning = compileAnimGraph({
+      facts: { go: { type: 'BOOL' } },
+      drift: { lean: { angle: 6, acceleration: 8, maxAngle: 10, halfLife: 0.2 } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [
+            { name: 'idle', motion: { slot: 'idle' } },
+            {
+              name: 'move',
+              tilt: 'LEAN',
+              motion: {
+                phrase: {
+                  start: [{ slot: 'start' }],
+                  loop: { slot: 'loop' },
+                  stop: [{ slot: 'stop' }],
+                  stopWhen: '!go',
+                  then: 'idle',
+                },
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(leaning.layers[0].states.map((state) => state.tilt)).toEqual([
+      ANIM_TILT.BODY,
+      ANIM_TILT.LEAN,
+      ANIM_TILT.LEAN,
+      ANIM_TILT.LEAN,
+    ]);
+    const radians = Math.PI / 180;
+    expect(leaning).toMatchObject({ usesTilt: true, usesDrift: true, leanHalfLife: 0.2 });
+    expect(leaning.leanGain).toBeCloseTo((6 * radians) / 8, 12);
+    expect(leaning.leanMax).toBeCloseTo(10 * radians, 12);
+    // The defaults: 7° at 7 m/s², at most 12°, 0.15 s
+    const defaults = compileAnimGraph(GRAPH);
+    expect(LEAN_DEFAULTS).toEqual({ angle: 7, acceleration: 7, maxAngle: 12, halfLife: 0.15 });
+    expect(defaults.leanGain).toBeCloseTo(radians, 12);
+    expect(defaults.leanMax).toBeCloseTo(12 * radians, 12);
+    expect(defaults.leanHalfLife).toBe(0.15);
+    // A half-life of 0 is at once
+    expect(compileAnimGraph({ ...GRAPH, drift: { lean: { halfLife: 0 } } }).leanHalfLife).toBe(0);
+    expect(
+      problemsOf({
+        ...GRAPH,
+        drift: { lean: { angle: 0, acceleration: -1, maxAngle: 50, halfLife: -0.1 } },
+      })
+    ).toEqual([
+      '- drift.lean.angle: an angle is over 0 to 45 degrees',
+      '- drift.lean.acceleration: an acceleration is over 0',
+      '- drift.lean.maxAngle: an angle is over 0 to 45 degrees',
+      '- drift.lean.halfLife: a half-life is 0 or more seconds',
+    ]);
+    expect(problemsOf({ ...GRAPH, drift: { lean: { angle: '7' as unknown as number } } })).toEqual([
+      '- drift.lean.angle: an angle is over 0 to 45 degrees',
     ]);
   });
 

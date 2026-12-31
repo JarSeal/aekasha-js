@@ -57,6 +57,7 @@ const GRAPH = {
         },
         {
           name: 'walk',
+          tilt: 'LEAN',
           sync: 'feet',
           speed: 'max(lean, 0.5)',
           startPhase: 0.5,
@@ -124,7 +125,14 @@ const GRAPH = {
       states: [{ name: 'lean', motion: { slot: 'lean' } }],
     },
   ],
-  drift: { yawRate: 90, maxYaw: 135, heightHalfLife: 0.08, groundReach: 0.6, ground: 'FEET' },
+  drift: {
+    yawRate: 90,
+    maxYaw: 135,
+    heightHalfLife: 0.08,
+    groundReach: 0.6,
+    ground: 'FEET',
+    lean: { angle: 6, acceleration: 8, maxAngle: 10, halfLife: 0.2 },
+  },
   modifiers: [
     { type: 'STRIDE_WARP', clamp: [0.6, 1.4] },
     {
@@ -259,6 +267,21 @@ const GRAPH = {
 describe('AnimGraphAssetSchema', () => {
   it('takes every part of a graph', () => {
     expect(getIssues(AnimGraphAssetSchema, GRAPH)).toEqual([]);
+  });
+
+  // p405 Phase 4
+  it("refuses the lean's angles out of 0-45, an acceleration of 0, a negative half-life and another key", () => {
+    const withLean = (lean: object) => ({ ...GRAPH, drift: { lean } });
+    expect(getIssues(AnimGraphAssetSchema, withLean({ angle: 50 }))).toEqual([
+      'drift.lean.angle: Too big: expected number to be <=45',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withLean({ maxAngle: 0 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withLean({ acceleration: 0 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withLean({ halfLife: -1 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withLean({ rate: 1 }))).toEqual([
+      'drift.lean: Unrecognized key: "rate"',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withLean({ halfLife: 0 }))).toEqual([]);
   });
 
   // p402 Phase 3
@@ -427,7 +450,7 @@ describe('AnimGraphAssetSchema', () => {
       'layers.0.states.0.yaw: Invalid option: expected one of "BODY"|"HOLD"|"CLIP"|"TRAVEL"',
     ]);
     expect(getIssues(AnimGraphAssetSchema, idle({ tilt: 'FLAT' }))).toEqual([
-      'layers.0.states.0.tilt: Invalid option: expected one of "BODY"|"UPRIGHT"|"GROUND"',
+      'layers.0.states.0.tilt: Invalid option: expected one of "BODY"|"UPRIGHT"|"GROUND"|"LEAN"',
     ]);
     expect(getIssues(AnimGraphAssetSchema, idle({ height: 'FLOAT' }))).toEqual([
       'layers.0.states.0.height: Invalid option: expected one of "BODY"|"GROUND"',

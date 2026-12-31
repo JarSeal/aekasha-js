@@ -27,6 +27,7 @@ import {
   type AnimDistanceMatchDef,
   type AnimPhaseMatchDef,
   type AnimDriftDef,
+  type AnimLeanDef,
   type AnimStateDef,
   type AnimStrideWarpDef,
   type AnimTargetDef,
@@ -50,7 +51,7 @@ const kind = (description: string) => z.enum(TRANSITION_KINDS).optional().descri
 const YAW_MODES = ['BODY', 'HOLD', 'CLIP', 'TRAVEL'] as const;
 const yawMode = (description: string) => z.enum(YAW_MODES).optional().describe(description);
 // p385 L26
-const TILT_MODES = ['BODY', 'UPRIGHT', 'GROUND'] as const;
+const TILT_MODES = ['BODY', 'UPRIGHT', 'GROUND', 'LEAN'] as const;
 // p385 L35
 const HEIGHT_MODES = ['BODY', 'GROUND'] as const;
 
@@ -404,7 +405,7 @@ const STATE_SHAPE = {
     .enum(TILT_MODES)
     .optional()
     .describe(
-      "How the visual tilts against the body while it's the base layer's current AnimState (default BODY): BODY with the body, UPRIGHT upright on the ground under it (a get-up from lying), GROUND along the ground's normal (a slide)."
+      "How the visual tilts against the body while it's the base layer's current AnimState (default BODY): BODY with the body, UPRIGHT upright on the ground under it (a get-up from lying), GROUND along the ground's normal (a slide), LEAN rolled into its turn about the feet by the character's turn rate × its speed (the drift's lean)."
     ),
   /** Where the visual stands while it's the base layer's current AnimState. */
   height: z
@@ -1432,10 +1433,50 @@ const GRAPH_SHAPE = {
         .describe(
           "The floor a GROUND AnimState stands the visual on: RAY the plane the character's floor ray sees under it (the default), FEET the lower of its feet's floors from a FOOT_IK with floor CASTS (on stairs, the lower step), the ray's while neither foot has one."
         ),
+      /** How a LEAN AnimState leans the visual into its turn. */
+      lean: z
+        .strictObject({
+          /** Degrees of lean at `acceleration`. */
+          angle: z
+            .number()
+            .positive()
+            .max(45)
+            .optional()
+            .describe('Degrees of lean at acceleration (default 7).'),
+          /** The sideways acceleration that leans the visual `angle`, m/s². */
+          acceleration: z
+            .number()
+            .positive()
+            .optional()
+            .describe(
+              'The sideways acceleration that leans the visual angle, m/s²: the turn rate (rad/s) × the ground speed (m/s) (default 7: a jog at 5.4 m/s round a 4 m circle).'
+            ),
+          /** The most it leans, degrees. */
+          maxAngle: z
+            .number()
+            .positive()
+            .max(45)
+            .optional()
+            .describe(
+              'The most it leans, degrees (default 12): a faster body leans more for the same turn, up to it.'
+            ),
+          /** The seconds the lean takes to go half the way to its target. */
+          halfLife: z
+            .number()
+            .nonnegative()
+            .optional()
+            .describe(
+              'The seconds the lean takes to go half the way to its target (default 0.15; 0 at once).'
+            ),
+        } satisfies Record<keyof AnimLeanDef, z.ZodType>)
+        .optional()
+        .describe(
+          'How a LEAN AnimState leans the visual into its turn: angle at a sideways acceleration (the turn rate × the speed) of acceleration, in proportion, at most maxAngle, eased with halfLife.'
+        ),
     } satisfies Record<keyof AnimDriftDef, z.ZodType>)
     .optional()
     .describe(
-      "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag."
+      "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag, the visual's height and its lean."
     ),
 } satisfies Record<keyof AnimGraphDef, z.ZodType>;
 

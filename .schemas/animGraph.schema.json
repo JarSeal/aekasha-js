@@ -39,10 +39,10 @@
       "$ref": "#/definitions/__schema303"
     },
     "__layout": {
-      "$ref": "#/definitions/__schema310"
+      "$ref": "#/definitions/__schema315"
     },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema314"
+      "$ref": "#/definitions/__schema319"
     }
   },
   "required": [
@@ -715,7 +715,7 @@
           ]
         },
         "tilt": {
-          "description": "How the visual tilts against the body while it's the base layer's current AnimState (default BODY): BODY with the body, UPRIGHT upright on the ground under it (a get-up from lying), GROUND along the ground's normal (a slide).",
+          "description": "How the visual tilts against the body while it's the base layer's current AnimState (default BODY): BODY with the body, UPRIGHT upright on the ground under it (a get-up from lying), GROUND along the ground's normal (a slide), LEAN rolled into its turn about the feet by the character's turn rate × its speed (the drift's lean).",
           "allOf": [
             {
               "$ref": "#/definitions/__schema92"
@@ -1407,7 +1407,8 @@
       "enum": [
         "BODY",
         "UPRIGHT",
-        "GROUND"
+        "GROUND",
+        "LEAN"
       ]
     },
     "__schema93": {
@@ -3517,7 +3518,7 @@
       "description": "POINT: a position; TRANSFORM: a position and a rotation (matchRotation reads it)."
     },
     "__schema303": {
-      "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
+      "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag, the visual's height and its lean.",
       "allOf": [
         {
           "$ref": "#/definitions/__schema304"
@@ -3566,6 +3567,14 @@
               "$ref": "#/definitions/__schema309"
             }
           ]
+        },
+        "lean": {
+          "description": "How a LEAN AnimState leans the visual into its turn: angle at a sideways acceleration (the turn rate × the speed) of acceleration, in proportion, at most maxAngle, eased with halfLife.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema310"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -3595,14 +3604,70 @@
       ]
     },
     "__schema310": {
+      "type": "object",
+      "properties": {
+        "angle": {
+          "description": "Degrees of lean at acceleration (default 7).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema311"
+            }
+          ]
+        },
+        "acceleration": {
+          "description": "The sideways acceleration that leans the visual angle, m/s²: the turn rate (rad/s) × the ground speed (m/s) (default 7: a jog at 5.4 m/s round a 4 m circle).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema312"
+            }
+          ]
+        },
+        "maxAngle": {
+          "description": "The most it leans, degrees (default 12): a faster body leans more for the same turn, up to it.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema313"
+            }
+          ]
+        },
+        "halfLife": {
+          "description": "The seconds the lean takes to go half the way to its target (default 0.15; 0 at once).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema314"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema311": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 45
+    },
+    "__schema312": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema313": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 45
+    },
+    "__schema314": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema315": {
       "description": "The animation editor's machine view: each layer's AnimStates' places by layer name (editor-only, left out of a production build).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema311"
+          "$ref": "#/definitions/__schema316"
         }
       ]
     },
-    "__schema311": {
+    "__schema316": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -3610,18 +3675,18 @@
       "additionalProperties": {
         "type": "object",
         "propertyNames": {
-          "$ref": "#/definitions/__schema312"
+          "$ref": "#/definitions/__schema317"
         },
         "additionalProperties": {
-          "$ref": "#/definitions/__schema313"
+          "$ref": "#/definitions/__schema318"
         },
         "description": "An AnimState's place by its name ('*' the any-state node): [x, y], px."
       }
     },
-    "__schema312": {
+    "__schema317": {
       "type": "string"
     },
-    "__schema313": {
+    "__schema318": {
       "type": "array",
       "items": [
         {
@@ -3635,7 +3700,7 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema314": {
+    "__schema319": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

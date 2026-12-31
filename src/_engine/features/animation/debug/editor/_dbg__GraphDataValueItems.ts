@@ -1,8 +1,9 @@
-// p387 Phase 3 (section 2), N5, N8
+// p387 Phase 3 (section 2), N5, N8; the drift's lean p405 Phase 4
 /**
  * The Graph data tab's values: the graph's name and description, its Facts (name, type, default,
  * an enum's names), Vars (name, type, initial value), sync groups (their markers in order), Bone
- * masks (their names: their entries are the Skeleton tab's) and the drift's settings. Each list
+ * masks (their names: their entries are the Skeleton tab's) and the drift's settings (with a
+ * `LEAN` AnimState's lean, each edit the whole `lean` object). Each list
  * adds, removes and reorders; a rename goes through the graph (N5: `_dbg__GraphEdit.ts`), so does
  * an enum's name changed in its place. Each type's keys have a field (`*_LABELS`, checked against
  * the types and by the test).
@@ -12,6 +13,7 @@ import type {
   AnimDriftDef,
   AnimFactDef,
   AnimGraphDef,
+  AnimLeanDef,
   AnimSyncGroupDef,
   AnimTargetDef,
   AnimVarDef,
@@ -81,7 +83,83 @@ export const DRIFT_LABELS = {
   heightHalfLife: 'Height half-life',
   groundReach: 'Ground reach',
   ground: 'Ground',
+  lean: 'Lean',
 } satisfies Record<keyof AnimDriftDef, string>;
+
+/** A `LEAN` AnimState's lean's own keys' labels */
+export const LEAN_LABELS = {
+  angle: 'Lean angle',
+  acceleration: 'At acceleration',
+  maxAngle: 'Max lean',
+  halfLife: 'Lean half-life',
+} satisfies Record<keyof AnimLeanDef, string>;
+
+// p405 Phase 4
+/** Each lean key's hint, unit, range and default (the compile's `LEAN_DEFAULTS`) */
+const LEAN_FIELDS: Record<
+  keyof AnimLeanDef,
+  { hint: string; unit: string; min: number; max?: number; step: number; default: number }
+> = {
+  angle: {
+    hint: 'How far a LEAN AnimState’s visual leans at the acceleration below',
+    unit: '°',
+    min: 0.1,
+    max: 45,
+    step: 0.5,
+    default: 7,
+  },
+  acceleration: {
+    hint: 'The sideways acceleration (the turn rate × the speed) that leans it the angle above',
+    unit: 'm/s²',
+    min: 0.1,
+    step: 0.5,
+    default: 7,
+  },
+  maxAngle: {
+    hint: 'The most it leans: a faster body leans more for the same turn, up to it',
+    unit: '°',
+    min: 0.1,
+    max: 45,
+    step: 0.5,
+    default: 12,
+  },
+  halfLife: {
+    hint: 'How fast the lean eases toward its target (0 at once)',
+    unit: 's',
+    min: 0,
+    step: 0.01,
+    default: 0.15,
+  },
+};
+
+/** The lean's fields: each edit the whole `lean` object (a default leaving its key out, none left
+ * the key out), the drift made by the first */
+const getLeanSpecs = (host: GraphDataHost): FieldSpec[] =>
+  (Object.keys(LEAN_FIELDS) as (keyof AnimLeanDef)[]).map((key) => {
+    const field = LEAN_FIELDS[key];
+    return {
+      key: `__lean.${key}`,
+      label: LEAN_LABELS[key],
+      hint: field.hint,
+      kind: 'number',
+      min: field.min,
+      max: field.max,
+      step: field.step,
+      unit: field.unit,
+      default: field.default,
+      read: () => host.getDoc()?.drift?.lean?.[key],
+      write: (value, doc) => {
+        const next: AnimLeanDef = { ...(doc.drift?.lean ?? {}) };
+        if (value === undefined || value === field.default) delete next[key];
+        else next[key] = Number(value);
+        const lean = Object.keys(next).length ? next : undefined;
+        const label = `drift ${LEAN_LABELS[key].toLowerCase()}`;
+        if (doc.drift) host.edit(['drift', 'lean'], lean, label, `drift.lean.${key}`);
+        else if (lean) host.edit(['drift'], { lean }, label);
+        return null;
+      },
+    };
+  });
 
 /** A record's entries as a list's rows, moved in their order */
 const moveKey = (record: Readonly<Record<string, unknown>>, from: number, to: number) =>
@@ -544,7 +622,18 @@ const getDriftItems = (host: GraphDataHost): DebuggerPaneItem[] =>
     ],
     () => 'drift',
     true
-  );
+  ).concat({
+    type: 'folder',
+    title: DRIFT_LABELS.lean,
+    expanded: false,
+    content: getSpecItems(
+      host,
+      () => (host.getDoc() ? ['drift'] : null),
+      getLeanSpecs(host),
+      () => 'drift',
+      true
+    ),
+  });
 
 /**
  * The values' folders: the graph's name and description first (unfoldered), then Facts, Vars,

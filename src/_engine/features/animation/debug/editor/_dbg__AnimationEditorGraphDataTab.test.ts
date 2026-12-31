@@ -67,6 +67,7 @@ import {
   DRIFT_LABELS,
   FACT_LABELS,
   GRAPH_LABELS,
+  LEAN_LABELS,
   SYNC_GROUP_LABELS,
   TARGET_LABELS,
   VAR_LABELS,
@@ -325,6 +326,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     VAR_LABELS,
     SYNC_GROUP_LABELS,
     DRIFT_LABELS,
+    LEAN_LABELS,
     LAYER_LABELS,
     STATE_LABELS,
     CLIP_MOTION_LABELS,
@@ -364,6 +366,19 @@ test('fields only where the schema allows them', () => {
   expect(labels.has('Turn')).toBe(true);
   expect(labels.has('Reference')).toBe(true);
   expect(labels.has('Action')).toBe(true);
+});
+
+// p405 Phase 4
+test("the drift's lean: each edit the whole lean object, a default leaving its key out", () => {
+  const field = findShown(build(), 'Lean angle');
+  change(field, 9);
+  expect(doc().drift).toEqual({ yawRate: 90, lean: { angle: 9 } });
+  change(findShown(build(), 'Lean half-life'), 0.3);
+  expect(doc().drift?.lean).toEqual({ angle: 9, halfLife: 0.3 });
+  // The defaults take the keys out, then the lean
+  change(findShown(build(), 'Lean angle'), 7);
+  change(findShown(build(), 'Lean half-life'), 0.15);
+  expect(doc().drift).toEqual({ yawRate: 90 });
 });
 
 test('an edit is one undo entry, its default leaves the key out, and undoes', () => {

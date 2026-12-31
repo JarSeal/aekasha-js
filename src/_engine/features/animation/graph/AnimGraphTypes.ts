@@ -315,8 +315,31 @@ export type AnimHeightMode = 'BODY' | 'GROUND';
  *   tilt), its clip's root path played into its place so the clip's end lands on the body.
  * - `'GROUND'`: its up along the ground's normal (a character's `groundNormal`), standing where the
  *   capsule touches the slope (a slide lying on it).
+ * - `'LEAN'`: rolled into its turn about the ground under the body (the feet's line): its up
+ *   tilted toward the body's sideways acceleration, a character's turn rate (`yawRate`) × its
+ *   ground velocity, by the graph's `drift.lean` (an angle per acceleration, clamped, eased; see
+ *   {@link AnimLeanDef}). Forward, a roll toward the turn; backward the other way; strafing, a
+ *   lean forward or back. Without a character, upright.
  */
-export type AnimTiltMode = 'BODY' | 'UPRIGHT' | 'GROUND';
+export type AnimTiltMode = 'BODY' | 'UPRIGHT' | 'GROUND' | 'LEAN';
+
+/**
+ * How a `'LEAN'` AnimState leans the visual into its turn (see {@link AnimTiltMode}): `angle` at a
+ * sideways acceleration (the body's turn rate × its speed) of `acceleration`, in proportion to it,
+ * at most `maxAngle`, eased with `halfLife`.
+ */
+export type AnimLeanDef = {
+  /** Degrees of lean at `acceleration` (default 7: the clip library's jog leans). */
+  angle?: number;
+  /** The sideways acceleration that leans the visual `angle`, m/s²: the turn rate (rad/s) × the
+   * ground speed (m/s) (default 7: a jog at 5.4 m/s round a 4 m circle). */
+  acceleration?: number;
+  /** The most it leans, degrees (default 12). A faster body leans more for the same turn, up to
+   * it. */
+  maxAngle?: number;
+  /** The seconds the lean takes to go half the way to its target (default 0.15; 0 at once). */
+  halfLife?: number;
+};
 
 /**
  * How an instance's visual turns against its root (a character's body) while an AnimState is the
@@ -355,6 +378,8 @@ export type AnimDriftDef = {
    * `FOOT_IK` with `floor: 'CASTS'` (on stairs, the lower step: the other leg bends to the upper),
    * the ray's while neither foot has one. */
   ground?: 'RAY' | 'FEET';
+  /** How a `'LEAN'` AnimState leans the visual into its turn (see {@link AnimLeanDef}). */
+  lean?: AnimLeanDef;
 };
 
 /**

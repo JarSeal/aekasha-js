@@ -231,6 +231,24 @@ describe("the character's fact source", () => {
     expect(valueOf(read(source), 'locomotionState')).toBe(-1);
   });
 
+  // p405 Phase 4
+  test("the turn rate in the numbers (a LEAN tilt's), whether the graph declares the Fact or not", () => {
+    const { source } = createCharacterFactSource(GRAPH, character());
+    state.yawRate = 2.5;
+    read(source);
+    expect(source.numbers[CHARACTER_FACT_NUMBER.YAW_RATE]).toBe(2.5);
+    const bare = compileAnimGraph(
+      defineAnimGraph({
+        facts: {},
+        layers: [{ name: 'base', entry: 'a', states: [{ name: 'a', motion: { slot: 'a' } }] }],
+      })
+    );
+    const { source: undeclared } = createCharacterFactSource(bare, character());
+    state.yawRate = -0.75;
+    read(undeclared, bare.initialValues.slice());
+    expect(undeclared.numbers[CHARACTER_FACT_NUMBER.YAW_RATE]).toBe(-0.75);
+  });
+
   test("the crouch's way: the intent's crouch, or a stand-up blocked", () => {
     const { source } = createCharacterFactSource(GRAPH, character());
     state.isCrouching = true;

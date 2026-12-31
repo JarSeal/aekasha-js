@@ -72,7 +72,7 @@ export const LAYER_VALUE = {
  */
 export const LAYER_VALUE_COUNT = 10;
 
-// p385 L18, L26, L35
+// p385 L18, L26, L35; p405 Phase 4
 /**
  * `AnimGraphInstance.drift`'s slots: the drift (the visual's yaw less the body's, radians, positive
  * left), the body's shown yaw last read, and whether it was read (1); the tilt's weight (0-1) and
@@ -80,7 +80,9 @@ export const LAYER_VALUE_COUNT = 10;
  * an instant one), and its target in the root's space: a rotation (x, y, z, w) and a move; the
  * move the tilt last wrote into the presentation (`MOVE_X`-`MOVE_Z`, the root's space); the
  * height (metres up in the world, eased), whether it was set (1), and its move in the root's space
- * (`HEIGHT_X`-`HEIGHT_Z`). The presentation's drift move is the tilt's + the height's.
+ * (`HEIGHT_X`-`HEIGHT_Z`). The presentation's drift move is the tilt's + the height's. Then a
+ * `LEAN` AnimState's lean, eased: the direction the visual's up leans toward in the world's ground
+ * plane × its angle (radians), `LEAN_X` and `LEAN_Z`.
  * @internal
  */
 export const DRIFT = {
@@ -104,13 +106,15 @@ export const DRIFT = {
   HEIGHT_X: 17,
   HEIGHT_Y: 18,
   HEIGHT_Z: 19,
+  LEAN_X: 20,
+  LEAN_Z: 21,
 } as const;
 
 /**
  * How many slots `AnimGraphInstance.drift` has.
  * @internal
  */
-export const DRIFT_COUNT = 20;
+export const DRIFT_COUNT = 22;
 
 // p385 L19
 /**

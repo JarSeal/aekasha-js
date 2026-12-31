@@ -4,7 +4,7 @@
 // the any-state rows and sorted by priority, the conditions are compiled (`AnimCondition.ts`), the
 // blend spaces triangulated (`BlendSpace.ts`) and the pose modifiers checked (p385 L12; they run
 // in `PoseModifiers.ts`). Cached per definition object. Import-free. Over the size standard
-// (about 1080 lines): one compile whose parts share its closures (the problems, the slots, the
+// (about 1260 lines): one compile whose parts share its closures (the problems, the slots, the
 // conditions); the Phrases' and the modifiers' parts are in their own files.
 import type { AnimationLoop } from '../AnimationTypes';
 import {
@@ -60,7 +60,7 @@ export const ANIM_YAW = { BODY: 0, HOLD: 1, CLIP: 2, TRAVEL: 3 } as const;
  * An AnimState's tilt mode (`AnimTiltMode`), as a compiled AnimState holds it.
  * @internal
  */
-export const ANIM_TILT = { BODY: 0, UPRIGHT: 1, GROUND: 2 } as const;
+export const ANIM_TILT = { BODY: 0, UPRIGHT: 1, GROUND: 2, LEAN: 3 } as const;
 
 /**
  * An AnimState's height mode (`AnimHeightMode`), as a compiled AnimState holds it.
@@ -272,6 +272,11 @@ export type CompiledAnimGraph = {
   readonly driftGroundReach: number;
   /** The floor a `GROUND` AnimState stands on: `ANIM_DRIFT_GROUND`'s. */
   readonly driftGround: number;
+  /** A `LEAN` AnimState's lean (`drift.lean`): radians per m/s² of sideways acceleration, the
+   * most (radians) and its half-life (seconds). */
+  readonly leanGain: number;
+  readonly leanMax: number;
+  readonly leanHalfLife: number;
   /** Whether an AnimState gives a yaw, tilt or height mode (the instance then needs a presentation
    * to show it). */
   readonly usesDrift: boolean;
@@ -397,6 +402,46 @@ const compileDriftGround = (
   return ground === 'FEET' ? ANIM_DRIFT_GROUND.FEET : ANIM_DRIFT_GROUND.RAY;
 };
 
+// p405 Phase 4
+/**
+ * The lean's defaults (`AnimLeanDef`): degrees at an acceleration (m/s²), the most (degrees) and
+ * the half-life (seconds).
+ * @internal
+ */
+export const LEAN_DEFAULTS = { angle: 7, acceleration: 7, maxAngle: 12, halfLife: 0.15 } as const;
+
+/** A graph's `drift.lean`, compiled: its gain, most and half-life; a key out of range a problem */
+const compileDriftLean = (
+  def: AnimGraphDef,
+  problem: (path: AnimGraphPath, message: string) => void
+) => {
+  const lean = def.drift?.lean;
+  const read = (key: keyof typeof LEAN_DEFAULTS, isValid: (value: number) => boolean) => {
+    const value = lean?.[key] ?? LEAN_DEFAULTS[key];
+    if (typeof value === 'number' && isValid(value)) return value;
+    problem(
+      ['drift', 'lean', key],
+      key === 'halfLife'
+        ? 'a half-life is 0 or more seconds'
+        : key === 'acceleration'
+          ? 'an acceleration is over 0'
+          : 'an angle is over 0 to 45 degrees'
+    );
+    return LEAN_DEFAULTS[key];
+  };
+  const isAngle = (value: number) => value > 0 && value <= 45;
+  const angle = read('angle', isAngle);
+  const acceleration = read('acceleration', (value) => value > 0 && value < Infinity);
+  const maxAngle = read('maxAngle', isAngle);
+  const halfLife = read('halfLife', (value) => value >= 0 && value < Infinity);
+  const radians = Math.PI / 180;
+  return {
+    leanGain: (angle * radians) / acceleration,
+    leanMax: maxAngle * radians,
+    leanHalfLife: halfLife,
+  };
+};
+
 /** A definition's compile: its graph when it has no problem */
 type CompileResult = {
   readonly graph: CompiledAnimGraph | null;
@@ -461,6 +506,7 @@ const compileGraph = (def: AnimGraphDef): CompileResult => {
   const problem = (path: AnimGraphPath, message: string, column?: number) =>
     problems.push(column === undefined ? { path, message } : { path, message, column });
   const driftGround = compileDriftGround(def, problem);
+  const lean = compileDriftLean(def, problem);
   // Set by an AnimState giving a yaw mode, or matching a distance
   let usesDrift = false;
   let usesTilt = false;
@@ -1190,6 +1236,7 @@ const compileGraph = (def: AnimGraphDef): CompileResult => {
     driftHeightHalfLife: def.drift?.heightHalfLife ?? DEFAULT_DRIFT_HEIGHT_HALF_LIFE,
     driftGroundReach: def.drift?.groundReach ?? DEFAULT_DRIFT_GROUND_REACH,
     driftGround,
+    ...lean,
     usesDrift,
     usesTilt,
     usesHeight,
