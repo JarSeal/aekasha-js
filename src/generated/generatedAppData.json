@@ -182879,6 +182879,7 @@
               "match": {
                 "speed": "speed"
               },
+              "tilt": "LEAN",
               "height": "GROUND"
             },
             {

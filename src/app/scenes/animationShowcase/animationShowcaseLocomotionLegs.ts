@@ -18,8 +18,10 @@
 // star, crouching and standing up while walking; a walk and a run over a hill (a 25° slope one
 // way, steps without a ramp the other) and a crouch under a low roof whose stand-up is blocked
 // until the body is out, both blocks behind the row. p404 Phase 4's: a strafe to the ledge's side
-// face, a hand on it, then a step to it turned to it, both hands on it. Then again. The second copy runs it mirrored
-// (left for right), so the two spread outward. Pure data; on the simulation lint with its runner.
+// face, a hand on it, then a step to it turned to it, both hands on it. p405 Phase 4's: the lean,
+// round circles turning to the move (a jog and a sprint turning left, a jog and a walk turning
+// right). Then again. The second copy runs it mirrored (left for right), so the two spread outward.
+// Pure data; on the simulation lint with its runner.
 
 /** The characters' config (`animationShowcaseLocomotion*.character.json`) top speed, m/s: the
  * dash's */
@@ -580,6 +582,81 @@ const wallLegs = (): LocomotionLeg[] => [
   { kind: 'WAIT', seconds: 1.5, label: 'standing' },
 ];
 
+// p405 Phase 4
+/** The lean's circles: the big one's centre (left, forward, m, from the copy's place) and radius,
+ * its inner side 0.9 m from the row's middle (the mirrored copy's circle as far on the other side)
+ * and its outer one 1 m inside the row's area, the walk's a 2 m one inside it; both start and end at
+ * the big one's inner point (`LEAN_START`), going forward to turn left and back to turn right. At
+ * the lean's defaults (7° at 7 m/s²): the jog's 5.36 m/s round 4 m 7.2°, the sprint's 8.25 the 12°
+ * clamp, the walk's 1.4 round 2 m 1° */
+export const LEAN_CIRCLE = { centre: [0.9, 4] as [number, number], radius: 4, walkRadius: 2 };
+/** The big circle's inner point, where the laps start and end */
+export const LEAN_START: [number, number] = [
+  LEAN_CIRCLE.centre[0] - LEAN_CIRCLE.radius,
+  LEAN_CIRCLE.centre[1],
+];
+/** A lap's legs: a polygon of this many corners */
+export const LEAN_LAP_LEGS = 24;
+/** How far the braking leg after a lap goes, m: at the walk's speed, the move slows a sprint to it
+ * in about 1.1 m (the controller's 30 m/s²), so its stop slides a few cm, not the sprint's 6 m */
+const LEAN_BRAKE = 1.5;
+
+/**
+ * A lap round a circle of `radius` through `LEAN_START`, its centre `radius` m to its left: from
+ * there forward, turning left (`turn` 1), or back, turning right (-1), the body turning to its
+ * move; its last corner `LEAN_START` itself
+ */
+const leanLapLegs = (radius: number, speed: number, gait: string, turn: 1 | -1) => {
+  const [startLeft, startForward] = LEAN_START;
+  const label = `${gait} round a circle, ${turn > 0 ? 'left' : 'right'}: ${speed.toFixed(2)} m/s`;
+  const legs: LocomotionLeg[] = [];
+  let at: [number, number] = [...LEAN_START];
+  for (let k = 1; k <= LEAN_LAP_LEGS; k++) {
+    const angle = (turn * 2 * Math.PI * k) / LEAN_LAP_LEGS;
+    const to: [number, number] =
+      k === LEAN_LAP_LEGS
+        ? [...LEAN_START]
+        : [startLeft + radius * (1 - Math.cos(angle)), startForward + radius * Math.sin(angle)];
+    legs.push({ ...moveLeg(at, to, speed, label), turnsToMove: true });
+    at = to;
+  }
+  return legs;
+};
+
+/** p405 Phase 4's legs: to the circles' start, a jog round the big circle turning left and a
+ * sprint round it again, slowed to a walk and stopped; back to the start the other way, a jog round
+ * it turning right and a walk round the small one, a stop; and back */
+const leanLegs = (): LocomotionLeg[] => {
+  const jogSpeed = RING_VELOCITIES.jog.forward[1];
+  const forwardEnd: [number, number] = [LEAN_START[0], LEAN_START[1] + LEAN_BRAKE];
+  return [
+    moveLeg([0, 0], LEAN_START, WALK_START_SPEED, 'to the circles'),
+    { kind: 'WAIT', seconds: 1.5, label: 'standing' },
+    ...leanLapLegs(LEAN_CIRCLE.radius, jogSpeed, 'jog', 1),
+    ...leanLapLegs(LEAN_CIRCLE.radius, SPRINT_SPEED, 'sprint speed', 1),
+    {
+      ...moveLeg(LEAN_START, forwardEnd, WALK_START_SPEED, 'slowed to a walk'),
+      turnsToMove: true,
+    },
+    { kind: 'WAIT', seconds: 1.5, turnsToMove: true, label: 'walk stop' },
+    // Turned back to the start (a jog start of 180°), then the lap turning right from there
+    {
+      ...moveLeg(
+        forwardEnd,
+        LEAN_START,
+        jogSpeed,
+        `jog round a circle, right: ${jogSpeed.toFixed(2)} m/s`
+      ),
+      turnsToMove: true,
+    },
+    ...leanLapLegs(LEAN_CIRCLE.radius, jogSpeed, 'jog', -1),
+    ...leanLapLegs(LEAN_CIRCLE.walkRadius, WALK_START_SPEED, 'walk', -1),
+    { kind: 'WAIT', seconds: 1.5, turnsToMove: true, label: 'walk stop' },
+    moveLeg(LEAN_START, [0, 0], WALK_START_SPEED, 'back'),
+    { kind: 'WAIT', seconds: 1.5, label: 'standing' },
+  ];
+};
+
 /** The script, once round (then from its start again), for an unmirrored copy */
 export const LOCOMOTION_LEGS: LocomotionLeg[] = [
   // Standing at the scene runner's probe (120 steps)
@@ -665,6 +742,8 @@ export const LOCOMOTION_LEGS: LocomotionLeg[] = [
   ...groundLegs(),
   // p404 Phase 4: the hands on a wall
   ...wallLegs(),
+  // p405 Phase 4: the lean round circles
+  ...leanLegs(),
 ];
 
 /** The leg the locomotion row starts at with `?animationShowcaseLegs=hill`: the standing wait
@@ -678,6 +757,11 @@ export const LOCOMOTION_HILL_LEG =
  * standing wait before the way to the ledge's side face, then the hands on it */
 export const LOCOMOTION_WALL_LEG =
   LOCOMOTION_LEGS.findIndex(({ label }) => label === 'to the wall') - 1;
+
+/** The leg the locomotion row starts at with `?animationShowcaseLegs=lean` (p405 Phase 4): the
+ * standing wait before the way to the circles, then the laps leaning into their turns */
+export const LOCOMOTION_LEAN_LEG =
+  LOCOMOTION_LEGS.findIndex(({ label }) => label === 'to the circles') - 1;
 
 /** The script mirrored, left for right (the labels too) */
 export const mirrorLegs = (legs: LocomotionLeg[]): LocomotionLeg[] =>

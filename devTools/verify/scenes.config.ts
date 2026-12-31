@@ -895,6 +895,24 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
             "the clips' loops' wraps and ONCE ends (the notifies would overflow the recorder)",
         },
       },
+      // p405 Phase 4: the legs from the way to the circles (`?animationShowcaseLegs=lean`); at the
+      // probe: the jog round the big circle turning left, the visual leaning into the turn
+      {
+        id: 'locomotionLean',
+        params: {
+          animationShowcaseView: 'locomotion',
+          animationShowcaseLegs: 'lean',
+          animationShowcaseStance: 'UNARMED',
+          animationShowcaseActions: 'off',
+        },
+        reason: 'The locomotion row jogging round a circle, the visuals leaning into the turn',
+        probeSteps: 560,
+        events: {
+          channels: ['animation.clipEvent'],
+          reason:
+            "the clips' loops' wraps and ONCE ends (the notifies would overflow the recorder)",
+        },
+      },
     ],
     debugger: { tabs: ['animationControls'] },
   },

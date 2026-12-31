@@ -57,7 +57,11 @@ import { spawnCreatureRowAsync } from './animationShowcaseCreatures';
 import { spawnCrowdRowAsync } from './animationShowcaseCrowd';
 import { getLandingRunners, showLandingsRow } from './animationShowcaseLandings';
 import { startLocomotionScript, type LocomotionRunner } from './animationShowcaseLocomotion';
-import { LOCOMOTION_HILL_LEG, LOCOMOTION_WALL_LEG } from './animationShowcaseLocomotionLegs';
+import {
+  LOCOMOTION_HILL_LEG,
+  LOCOMOTION_LEAN_LEG,
+  LOCOMOTION_WALL_LEG,
+} from './animationShowcaseLocomotionLegs';
 import { startShowcaseRunner } from './animationShowcaseRunner';
 import { spawnUpperBodyRowAsync } from './animationShowcaseUpperBody';
 import {
@@ -121,7 +125,8 @@ const ARMED_PARAM = 'animationShowcaseArmed';
 const STANCE_PARAM = 'animationShowcaseStance';
 /** `?animationShowcaseLegs=hold`: the locomotion row's bodies held standing (every action plays);
  * `=hill`: their legs from the way to the hill (the walk and the run over it), the feet's casts;
- * `=wall`: from the way to the ledge's side face, the hands on it (p404 Phase 4) */
+ * `=wall`: from the way to the ledge's side face, the hands on it (p404 Phase 4); `=lean`: from the
+ * way to the circles, leaning into their turns (p405 Phase 4) */
 const LEGS_PARAM = 'animationShowcaseLegs';
 /** `?animationShowcaseClock=<seconds>`: where the locomotion row's stance and action clock starts */
 const CLOCK_PARAM = 'animationShowcaseClock';
@@ -175,8 +180,9 @@ type Visit = {
   /** The locomotion row's stance held for the visit, null: by the clock */
   heldStance: LocomotionStance | null;
   /** Whether the locomotion row's bodies stand, its legs' script held in its first wait (`HOLD`),
-   * or start at the hill's legs (`HILL`) or the wall's (`WALL`); null: the script from its start */
-  legs: 'HOLD' | 'HILL' | 'WALL' | null;
+   * or start at the hill's legs (`HILL`), the wall's (`WALL`) or the lean's (`LEAN`); null: the
+   * script from its start */
+  legs: 'HOLD' | 'HILL' | 'WALL' | 'LEAN' | null;
   /** Where the locomotion row's stance and action clock starts, s */
   clockStart: number;
   /** The locomotion row's exertion held for the visit, null: by its sprints */
@@ -642,13 +648,29 @@ const createCameraMover = () => {
   };
 };
 
-/** `?animationShowcaseLegs=`'s value: `hold`, `hill`, `wall`, else null */
+/** `?animationShowcaseLegs=`'s values */
+const LEGS_VALUES = new Map<string, NonNullable<Visit['legs']>>([
+  ['hold', 'HOLD'],
+  ['hill', 'HILL'],
+  ['wall', 'WALL'],
+  ['lean', 'LEAN'],
+]);
+
+/** `?animationShowcaseLegs=`'s value: `hold`, `hill`, `wall`, `lean`, else null */
 const parseLegs = (value: string | null): Visit['legs'] =>
-  value === 'hold' ? 'HOLD' : value === 'hill' ? 'HILL' : value === 'wall' ? 'WALL' : null;
+  (value !== null && LEGS_VALUES.get(value)) || null;
+
+/** The leg a runner starts at for each `?animationShowcaseLegs=` value */
+const FIRST_LEGS: Record<NonNullable<Visit['legs']>, number> = {
+  HOLD: 0,
+  HILL: LOCOMOTION_HILL_LEG,
+  WALL: LOCOMOTION_WALL_LEG,
+  LEAN: LOCOMOTION_LEAN_LEG,
+};
 
 /** The locomotion row's copies as the locomotion script's runners: the copy on the left runs it
  * mirrored, so the two stars spread outward; held standing with `?animationShowcaseLegs=hold`,
- * from the hill's legs with `=hill`, from the wall's with `=wall` */
+ * from the hill's legs with `=hill`, from the wall's with `=wall`, from the lean's with `=lean` */
 const getLocomotionRunners = (row: ShowcaseRow, legs: Visit['legs']): LocomotionRunner[] =>
   row.copies.map(({ character }, i) => {
     const x = getCopyX(row, i);
@@ -658,7 +680,7 @@ const getLocomotionRunners = (row: ShowcaseRow, legs: Visit['legs']): Locomotion
       z: row.z,
       isMirrored: x < 0,
       isHeld: legs === 'HOLD',
-      firstLeg: legs === 'HILL' ? LOCOMOTION_HILL_LEG : legs === 'WALL' ? LOCOMOTION_WALL_LEG : 0,
+      firstLeg: legs ? FIRST_LEGS[legs] : 0,
     };
   });
 

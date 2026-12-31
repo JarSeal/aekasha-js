@@ -12,6 +12,7 @@ import {
   LOCOMOTION_CROUCH_MULTIPLIER,
   LOCOMOTION_HEIGHT,
   LOCOMOTION_HILL_LEG,
+  LOCOMOTION_LEAN_LEG,
   LOCOMOTION_WALL_LEG,
   LOCOMOTION_LEGS,
   LOCOMOTION_MAX_VELOCITY,
@@ -26,6 +27,9 @@ import {
   BRACE_SPOT,
   WALL_SPOT,
   WALL_STOP_SLIDE,
+  LEAN_CIRCLE,
+  LEAN_LAP_LEGS,
+  LEAN_START,
 } from './animationShowcaseLocomotionLegs';
 import { getCopyX, isInRowView, SHOWCASE_ROWS } from './animationShowcaseRows';
 
@@ -527,4 +531,55 @@ test("`?animationShowcaseLegs=wall`'s legs: the ledge's side face beside, then a
     expect(reach).toBeGreaterThan(0.4);
     expect(reach).toBeLessThan(0.9);
   }
+});
+
+// p405 Phase 4
+test("`?animationShowcaseLegs=lean`'s legs: a wait, then laps round circles, each corner on its circle and turning its way", () => {
+  const [wait, to] = LOCOMOTION_LEGS.slice(LOCOMOTION_LEAN_LEG, LOCOMOTION_LEAN_LEG + 2);
+  expect(wait?.kind).toBe('WAIT');
+  expect(to).toMatchObject({ kind: 'MOVE', to: LEAN_START, label: 'to the circles' });
+  // The laps: the moves labelled "… round a circle, …", grouped by label
+  const laps = new Map<string, MoveLeg[]>();
+  for (const leg of LOCOMOTION_LEGS.slice(LOCOMOTION_LEAN_LEG)) {
+    if (leg.kind !== 'MOVE' || !leg.label.includes('round a circle')) continue;
+    laps.set(leg.label, [...(laps.get(leg.label) ?? []), leg]);
+  }
+  const jogSpeed = RING_VELOCITIES.jog.forward[1].toFixed(2);
+  expect([...laps.keys()]).toEqual([
+    `jog round a circle, left: ${jogSpeed} m/s`,
+    'sprint speed round a circle, left: 8.25 m/s',
+    `jog round a circle, right: ${jogSpeed} m/s`,
+    'walk round a circle, right: 1.40 m/s',
+  ]);
+  for (const [label, legs] of laps) {
+    const radius = label.startsWith('walk') ? LEAN_CIRCLE.walkRadius : LEAN_CIRCLE.radius;
+    // The circle's centre: `radius` to the start's left
+    const centre = [LEAN_START[0] + radius, LEAN_START[1]];
+    const turn = label.includes('left') ? 1 : -1;
+    // Its corners (the right jog's first leg the way back to the start: one more)
+    const corners = legs.slice(legs.length - LEAN_LAP_LEGS);
+    expect(corners.at(-1)!.to, label).toEqual(LEAN_START);
+    let heading: number | undefined;
+    for (const { to, velocity, turnsToMove } of corners) {
+      expect(turnsToMove, label).toBe(true);
+      expect(Math.sqrt((to[0] - centre[0]) ** 2 + (to[1] - centre[1]) ** 2), label).toBeCloseTo(
+        radius
+      );
+      // Each leg's heading (positive left) a 24th of a turn on from the last, its way
+      const next = Math.atan2(velocity[0], velocity[1]);
+      if (heading !== undefined) {
+        const step = Math.atan2(Math.sin(next - heading), Math.cos(next - heading));
+        expect(step * turn, label).toBeCloseTo((2 * Math.PI) / LEAN_LAP_LEGS);
+      }
+      heading = next;
+    }
+  }
+  // Mirrored, a left lap turns right and its label says so
+  const mirrored = mirrorLegs(laps.get('walk round a circle, right: 1.40 m/s')!);
+  expect(mirrored[0].label).toBe('walk round a circle, left: 1.40 m/s');
+  // The two copies' circles 1.2 m apart at least where they come closest (their inner points)
+  const row = SHOWCASE_ROWS.find(({ id }) => id === 'locomotion')!;
+  const innerX = getCopyX(row, 1) + LEAN_START[0];
+  expect(Math.abs(getCopyX(row, 0)) - Math.abs(getCopyX(row, 1))).toBe(0);
+  expect(2 * innerX - 2 * LOCOMOTION_RADIUS).toBeCloseTo(1.2);
 });
