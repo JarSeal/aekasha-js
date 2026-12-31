@@ -2220,7 +2220,8 @@ set's, 1.4 MB and 0.7 MB for the MPFB human's. The graph's code is the [lazy chu
   the actions and hits: a gesture or a standing action takes the hands off the wall), or `&animationShowcaseExertion=1` to tire
   them. In front of that row, on the scene's front stage:
   every stance over the idle, the walk, the jog and the crouch walk side by
-  side, every head following an orb across them (key `u`), six characters dropped from 1, 3 and 5.5 m landing together (`l`), and a crowd on
+  side, every head following an orb across them (key `u`), six characters dropped from 1, 3 and 5.5 m landing together (`l`), the toolkit's spring
+  graphs on tentacles and horses (`s`), and a crowd on
   the [animation LOD](#animation-lod) (`c`). The debugging guide's
   [table of the rows](hub:techniques/animation-debugging#the-showcase-s-rows) lists each with its
   key and what it shows done right.
@@ -3262,7 +3263,8 @@ isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, 
   [`clearAnimationGraph`](api:clearAnimationGraph), [`setAnimationFact`](api:setAnimationFact),
   [`getAnimState`](api:getAnimState), [`getAnimStatePart`](api:getAnimStatePart),
   [`getAnimYawDrift`](api:getAnimYawDrift), [`getAnimTilt`](api:getAnimTilt),
-  [`getAnimFootLock`](api:getAnimFootLock), [`getSceneAnimGraph`](api:getSceneAnimGraph);
+  [`getAnimFootLock`](api:getAnimFootLock),
+  [`getAnimSpringOffset`](api:getAnimSpringOffset), [`getSceneAnimGraph`](api:getSceneAnimGraph);
   [`getAimAngles`](api:getAimAngles) with [`AimAngles`](api:AimAngles) and
   [`GetAimAnglesOptions`](api:GetAimAnglesOptions); [`setAnimationMount`](api:setAnimationMount)
   with [`AnimationMount`](api:AnimationMount).

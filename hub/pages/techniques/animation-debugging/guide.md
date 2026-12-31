@@ -241,6 +241,7 @@ Each row is a reference for its part. Its key moves the camera there (in debug m
 | `-` | `horse` (`horse`)                                       | A quadruped.                                                                                                                |
 | `u` | Upper body over each gait (`upperBody`)                 | The pistol and the two carries over each gait side by side, the barrels on their targets, every head after a moving orb.    |
 | `l` | Landings from heights (`landings`)                      | Drops from 1, 3 and 5.5 m, standing and at a jog.                                                                           |
+| `s` | Secondary motion: springs (`creatures`)                 | Tentacles still, carried, striking, in the wind and reaching, and horses side on: tails and ears swinging behind the clip. |
 | `c` | Animation LOD: a crowd (`crowd`)                        | Sixty characters tinted by how often each is posed.                                                                         |
 
 `0` goes back to the overview. Open any copy's window from the Animation tab and the tools above show

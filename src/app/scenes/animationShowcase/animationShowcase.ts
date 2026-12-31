@@ -53,6 +53,7 @@ import {
   updateCopyStance,
   type CopyItems,
 } from './animationShowcaseItems';
+import { spawnCreatureRowAsync } from './animationShowcaseCreatures';
 import { spawnCrowdRowAsync } from './animationShowcaseCrowd';
 import { getLandingRunners, showLandingsRow } from './animationShowcaseLandings';
 import { startLocomotionScript, type LocomotionRunner } from './animationShowcaseLocomotion';
@@ -291,6 +292,13 @@ const spawnRowAsync = async (row: ShowcaseRow, visit: Visit, schedule: Schedule)
       isCurrent: () => visit.isCurrent,
       addUpdate: (update) => visit.rowUpdates.push(() => update(visit.time)),
       addRemover: (remove) => visit.removers.push(remove),
+    });
+    return;
+  }
+  if (row.id === 'creatures') {
+    await spawnCreatureRowAsync(row, {
+      isCurrent: () => visit.isCurrent,
+      addUpdate: (update) => visit.rowUpdates.push(() => update(visit.time)),
     });
     return;
   }
@@ -671,6 +679,7 @@ const VIEW_ACTION_IDS = [
   'view11',
   'view12',
   'view13',
+  'view14',
 ] as const;
 
 export const scene = async () => {
@@ -753,7 +762,13 @@ export const scene = async () => {
   visit.script = startLocomotionScript(world, runners);
   visit.removers.push(visit.script.stop);
 
-  for (const row of SHOWCASE_ROWS) {
+  // The creature row (p405 Phase 3) last, after the crowd: the rows before it, the crowd's
+  // spawns in turn included, start as they did without it
+  const rows = [
+    ...SHOWCASE_ROWS.filter(({ id }) => id !== 'creatures'),
+    ...SHOWCASE_ROWS.filter(({ id }) => id === 'creatures'),
+  ];
+  for (const row of rows) {
     await spawnRowAsync(row, visit, schedule);
     if (!visit.isCurrent) return;
   }

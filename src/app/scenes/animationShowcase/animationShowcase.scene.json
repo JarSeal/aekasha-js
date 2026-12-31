@@ -20,7 +20,7 @@
         "appId": "animationShowcaseCamera",
         "debugData": {
           "name": "Animation showcase camera",
-          "description": "The overview, over the front stage looking back over every row but the crowd; keys 1-9 and - move it to a stage row's preset, u, l and c to the front stage's, 0 back here."
+          "description": "The overview, over the front stage looking back over every row but the crowd; keys 1-9 and - move it to a stage row's preset, u, l, s and c to the front stage's, 0 back here."
         }
       }
     }
@@ -498,7 +498,7 @@
       }
     }
   ],
-  "animGraphs": ["animationShowcaseWalkRun"],
+  "animGraphs": ["animationShowcaseWalkRun", "tentacle", "horse"],
   "clipSets": [
     "animationShowcaseBase",
     "animationShowcaseTired",
@@ -509,7 +509,9 @@
     "humanoidCarry",
     "humanoidCarryMpfb",
     "humanoidCarryOneHand",
-    "humanoidCarryOneHandMpfb"
+    "humanoidCarryOneHandMpfb",
+    "tentacle",
+    "horse"
   ],
   "physicsBodies": [
     {

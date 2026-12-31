@@ -44559,7 +44559,7 @@
             "appId": "animationShowcaseCamera",
             "debugData": {
               "name": "Animation showcase camera",
-              "description": "The overview, over the front stage looking back over every row but the crowd; keys 1-9 and - move it to a stage row's preset, u, l and c to the front stage's, 0 back here."
+              "description": "The overview, over the front stage looking back over every row but the crowd; keys 1-9 and - move it to a stage row's preset, u, l, s and c to the front stage's, 0 back here."
             }
           }
         }
@@ -73750,6 +73750,11 @@
             },
             "view13": {
               "type": "BUTTON",
+              "name": "Creature row",
+              "description": "The creature row, on the front stage: the toolkit's tentacle graph (a SPRING_CHAIN over the tentacle, a FABRIK reach over it) on five tentacles, still, carried, striking, in the wind and reaching, and its horse graph (the tail a SPRING_CHAIN, the ears a JIGGLE each) on five horses side on, each on one of its clips."
+            },
+            "view14": {
+              "type": "BUTTON",
               "name": "Crowd",
               "description": "The crowd, on the front stage: sixty characters on the toolkit's humanoidLocomotion graph with the animation LOD's preset, round a third-person camera, each tinted by how often it's posed (every frame, every 2nd, every 4th); the MPFB humans switch to their distant mesh level."
             }
@@ -73860,6 +73865,14 @@
               }
             ],
             "view13": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "s"
+                ]
+              }
+            ],
+            "view14": [
               {
                 "device": "KEYBOARD",
                 "keys": [
@@ -74333,6 +74346,8 @@
       ],
       "animGraphs": [
         "animationShowcaseWalkRun",
+        "tentacle",
+        "horse",
         "humanoidLocomotion"
       ],
       "clipSets": [
@@ -74346,6 +74361,8 @@
         "humanoidCarryMpfb",
         "humanoidCarryOneHand",
         "humanoidCarryOneHandMpfb",
+        "tentacle",
+        "horse",
         "humanoidLocomotion",
         "humanoidLocomotionMpfb"
       ],
@@ -194079,7 +194096,9 @@
           "plexSans"
         ],
         "animGraphs": [
-          "animationShowcaseWalkRun"
+          "animationShowcaseWalkRun",
+          "tentacle",
+          "horse"
         ],
         "clipSets": [
           "animationShowcaseBase",
@@ -194091,7 +194110,9 @@
           "humanoidCarry",
           "humanoidCarryMpfb",
           "humanoidCarryOneHand",
-          "humanoidCarryOneHandMpfb"
+          "humanoidCarryOneHandMpfb",
+          "tentacle",
+          "horse"
         ]
       }
     },

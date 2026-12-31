@@ -20,6 +20,7 @@ declare module 'aekasha' {
       view11: { type: 'BUTTON' };
       view12: { type: 'BUTTON' };
       view13: { type: 'BUTTON' };
+      view14: { type: 'BUTTON' };
     };
     assetCompare: {
       toggleSlot: { type: 'BUTTON' };

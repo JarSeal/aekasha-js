@@ -808,6 +808,9 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         // together at 1.85 s, so the probe (2 s) sees each landing 0.15 s in (their paths on
         // MAIN_THREAD)
         'landings',
+        // p405 Phase 3: the creature row, the toolkit's spring graphs on tentacles and horses (the
+        // strike's lash at its widest and the reach on at the probe)
+        'creatures',
         // p389 Phase 1 section 4: the crowd on the animation LOD's preset, from its camera inside
         // it, each copy tinted by how often it's posed (spawned in turn: the LOD's stagger the
         // same every run)

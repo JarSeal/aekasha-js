@@ -48,6 +48,7 @@ export {
   defineClipSet,
   getAimAngles,
   getAnimFootLock,
+  getAnimSpringOffset,
   getAnimState,
   getAnimStatePart,
   getAnimTilt,
