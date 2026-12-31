@@ -70,7 +70,7 @@ import { applyChainIk, applyTwoBoneIk, createIkModifierParts, type IkRigData } f
 import { applyLimbClamp, LIMB_FLOOR_FLOATS } from './LimbClamp';
 import { applyLookAt, createLookAtParts, LOOK_STATE_FLOATS } from './LookAt';
 import { applySpringChain, createSpringChainParts } from './SpringChain';
-import { createJiggleParts } from './Jiggle';
+import { applyJiggle, createJiggleParts } from './Jiggle';
 import {
   LEG_DROP,
   legDrop,
@@ -771,6 +771,8 @@ export const applyPoseModifiers = (
       applyHandIk(world, data, instance, modifier, mesh);
     } else if (type === ANIM_MODIFIER.SPRING_CHAIN) {
       applySpringChain(world, data, instance, modifier, mesh);
+    } else if (type === ANIM_MODIFIER.JIGGLE) {
+      applyJiggle(world, data, instance, modifier, mesh);
     }
   }
 };

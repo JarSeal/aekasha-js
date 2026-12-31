@@ -30,6 +30,7 @@
 // Nothing allocates a frame; no double crosses a call (`numbers`, `solve`, `state`).
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import { getConfig } from '../../../kernel/config/Config';
+import { SPRING_CLOCK } from '../JiggleSpring';
 import type { AnimationData, AnimationRig } from '../AnimationTypes';
 import {
   LAYER_VALUE,
@@ -249,18 +250,12 @@ export const createSpringChainParts = (
 
 // --- The frame ---
 
-/** A first point moving farther in a frame (metres), or faster (m/s), teleported (`FOOT_LOCK`'s
- * rule): the chain starts afresh from the pose */
-const TELEPORT = 1;
-const TELEPORT_SPEED = 25;
-/** The most of a frame's time stepped through (seconds: 15 steps at 60 Hz; the rest dropped): a
- * hitch's or an animation LOD's held frames */
-const MAX_ADVANCE = 0.25;
-/** The stiffness and damping are shares of a step this long (seconds) */
-const SHARE_STEP = 1 / 60;
-/** A step's time short of a whole one by less than this (seconds) is a whole one: the
+// p405 Phase 2: shared with the jiggle
+/** The springs' clock (`JiggleSpring.ts`' `SPRING_CLOCK`, a jiggle's too): the
+ * teleport (`FOOT_LOCK`'s rule: the chain starts afresh from the pose), the most of a frame's time
+ * stepped through (15 steps at 60 Hz), the step the stiffness and damping are shares of, the
  * accumulator's rounding */
-const STEP_EPSILON = 1e-9;
+const { TELEPORT, TELEPORT_SPEED, MAX_ADVANCE, SHARE_STEP, STEP_EPSILON } = SPRING_CLOCK;
 /** A vector shorter than this (metres, squared) has no direction */
 const EPSILON = 1e-18;
 

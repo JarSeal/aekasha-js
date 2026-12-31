@@ -627,7 +627,7 @@ export const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): Field
         ),
         getSpringShareSpec(
           'stiffness',
-          'How fast it springs back to the pose, a 1/60 s step’s share: 1 is the pose',
+          'How stiff its spring is: 0.1 swings at about 3 Hz, 1 at about 10',
           JIGGLE_DEFAULTS
         ),
         getSpringShareSpec(

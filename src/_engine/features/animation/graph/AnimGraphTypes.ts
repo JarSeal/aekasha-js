@@ -1185,10 +1185,12 @@ export type AnimJiggleDef = {
    * socket of the rig (its `*.rig.json`'s `sockets`) on the bone (default: its first child's
    * origin, else its own segment continued past it). */
   tip?: readonly [number, number, number] | string;
-  /** How fast it springs back to the pose, 0-1: its points pulled toward their places in the pose
-   * by this share a 1/60 s step (default 0.2; 1 is the pose). */
+  /** How stiff its spring is, 0-1: its points' acceleration toward their places in the pose, as a
+   * share of their distance a 1/60 s step² (default 0.1: a swing of about 3 Hz; about 9.5 ×
+   * √stiffness Hz, 1 about 10 Hz). */
   stiffness?: number;
-  /** The share of its points' velocity lost a 1/60 s step, 0-1 (default 0.1). */
+  /** The share of its points' velocity lost a 1/60 s step, 0-1 (default 0.1: a swing about the
+   * pose gone in under a second). */
   damping?: number;
   /** How far its origin may move from the pose's, metres in the world (default 0: it only
    * turns). */

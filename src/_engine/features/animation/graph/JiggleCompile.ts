@@ -28,13 +28,15 @@ export type CompiledJiggle = {
   readonly step: number;
 };
 
+// p405 Phase 2 section 2: measured on the test chain (Jiggle.test.ts)
 /**
- * A jiggle's defaults: a fifth of the way back to the pose and a tenth of the velocity lost a 1/60
- * s step, the origin on the pose, at most 45° from it, 60 steps a second.
+ * A jiggle's defaults: a swing of about 3 Hz gone in under a second (a tenth of its distance from
+ * the pose as an acceleration a 1/60 s step², a tenth of its velocity lost), the origin on the pose,
+ * at most 45° from it, 60 steps a second.
  * @internal
  */
 export const JIGGLE_DEFAULTS = {
-  stiffness: 0.2,
+  stiffness: 0.1,
   damping: 0.1,
   maxOffset: 0,
   maxAngle: 45,

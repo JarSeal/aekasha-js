@@ -1628,7 +1628,7 @@ describe('compileAnimGraph', () => {
       tipSocket: null,
       target: -1,
       spring: null,
-      jiggle: { stiffness: 0.2, damping: 0.1, maxOffset: 0, step: 1 / 60 },
+      jiggle: { stiffness: 0.1, damping: 0.1, maxOffset: 0, step: 1 / 60 },
     });
     expect(graph.modifiers[0].jiggle!.maxAngle).toBeCloseTo(Math.PI / 4, 12);
     expect(graph.modifiers[1]).toMatchObject({
