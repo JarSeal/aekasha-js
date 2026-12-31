@@ -219,6 +219,13 @@ landing together from 1, 3 and 5.5 m.
   `AIM_IK` rows say why: a target unset, a look let go past its `maxAngle` ("let go: target 150.0°
   off forward"), an aim layer out, a barrel not on a bone the spine turns (a holster), a correction
   "at the max". Their Draw shows the head's look and the barrel before and after the turn.
+- **A tail through a leg, or a chain that sags or flies off.** The section's `SPRING_CHAIN` row
+  says how far its tip is off the clip and how many points its colliders pushed, and its Draw shows
+  the chain, the clip's beside it and the colliders. A segment through a thin collider: the
+  colliders hold the points only, so make it wider than the bones are long. A sag, or a lash flung
+  far off its clip: more `stiffness` (a long chain's soft joints add up). An ear stuck at the edge
+  of its swing: its `maxAngle`, or a stiffer spring. See
+  [Secondary motion](hub:features/animation#secondary-motion).
 - **The upper body or a held gun** has its own guide:
   [Add a weapon stance to the upper body](hub:techniques/animation-upper-body#when-it-looks-wrong).
 

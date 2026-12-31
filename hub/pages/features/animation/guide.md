@@ -1791,8 +1791,8 @@ modifiers make it:
 An item attached to a bone swings the same way without a graph:
 [A swinging item](#a-swinging-item).
 
-They're for what's shown: no physics bodies, on the animation clock, a few microseconds a chain,
-nothing allocated. Each runs on the pose the modifiers before it left, so put a spring after what
+They're for what's shown: no physics bodies, on the animation clock, a few microseconds a chain
+([What a spring costs](#what-a-spring-costs)), nothing allocated. Each runs on the pose the modifiers before it left, so put a spring after what
 moves the bones it hangs from (the feet, an aim) and before an IK that should reach from its swing.
 
 #### `SPRING_CHAIN`
@@ -3056,8 +3056,8 @@ saved over it (see [Edits, drafts and saving](#edits-drafts-and-saving)).
 
 ## Performance
 
-What an animated character costs, what its IK, its hands and its feet's casts cost, how near the
-ground the casts keep its feet, and how to make a crowd cheaper: an **animation LOD** that
+What an animated character costs, what its IK, its hands, its feet's casts and its springs cost,
+how near the ground the casts keep its feet, and how to make a crowd cheaper: an **animation LOD** that
 evaluates distant and off-screen characters less often and stops posing their small bones, and a
 **distant mesh level** that draws a far character with fewer triangles and draws.
 
@@ -3204,6 +3204,35 @@ same build of the graph, without hands, measured again: 28.0 µs on the UAL mann
 --worker main,worker --hands off,on,set --runs 3 --build`: `--hands off` runs a copy of the toolkit
 graph without its `HAND_IK`s, `set` sets the pistol's `holster` and `supportGrip`. The allocations:
 `--runs 1 --warmup 1200`, no `--build`.
+:::
+
+### What a spring costs
+
+Measured on 2026-12-31 on the same desktop (Chrome on WebGPU, an AMD RDNA 3 GPU, a minified build,
+the median of five runs): 100 of the toolkit's tentacles on [their graph](#the-toolkit-s-creatures),
+no bodies, each striking every 4 s (staggered, so some are always mid-lash) and a third in a gusting
+wind, against a copy of the graph without its `SPRING_CHAIN`:
+
+|                                     | Without the spring | With it |
+| ----------------------------------- | -----------------: | ------: |
+| The animation, a tentacle a frame   |             2.8 µs |  8.4 µs |
+| The whole CPU frame, 100 tentacles  |            1.13 ms | 1.58 ms |
+
+- **A 12-bone chain costs about 5.6 µs a frame** at its default 60 steps a second (a step a frame
+  here), 0.56 ms for the hundred. It's the points' steps and the bones turned onto them, so it
+  grows with the bones and the steps.
+- **For a crowd,** `rate: 30` takes half the steps and swings the same, and a chain at weight 0
+  costs nothing. An [animation LOD](#animation-lod) doesn't save a chain's steps: an instance posed
+  every 4th frame takes the frames' steps it missed when it's next posed, so give a distant crowd's
+  chains a lower `rate` (or a weight that turns them off far from the camera).
+- **Nothing is allocated** by the spring: on the dev server the animation allocates the same bytes
+  a frame with and without it.
+- A `JIGGLE` is two points a bone, a small part of a chain's work; it wasn't measured apart.
+
+::: dev-only Measuring the springs
+`npx tsx devTools/bench/animationBench.ts --paths creatures --counts 100 --springs on,off --runs 5
+--warmup 1200 --build`: `--springs off` runs a copy of the tentacle graph without its
+`SPRING_CHAIN`. The allocations: `--runs 1`, no `--build`.
 :::
 
 ### Feet on stairs and rocks

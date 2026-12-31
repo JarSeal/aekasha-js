@@ -11,7 +11,9 @@ layers, state machines, blend spaces, feet kept in step and switches that react 
 written as JSON or in code. Its [IK](#reaching-with-ik) bends the pose to reach for what the game
 points at: a limb by an exact two-bone solve, a chain of any length by FABRIK or CCD within the
 rig's joint limits, a head and its eyes that [look at](#pose-modifiers) something, and a gun whose
-barrel [lands on its aim](#the-barrel-on-the-point).
+barrel [lands on its aim](#the-barrel-on-the-point). Its [springs](#secondary-motion) swing what
+follows the motion (a tail, a tentacle, an ear, a lantern in a hand) with no physics bodies, and a
+run [leans into its curves](#leaning-into-turns).
 
 A crowd costs less with the opt-in [animation LOD](#animation-lod): distant characters are posed
 every 2nd or 4th frame and stop posing their fingers and faces, off-screen ones only advance, and
@@ -35,8 +37,8 @@ of step, one swapping its clips, and a character running its own circle on the g
 of it, two humans on the toolkit's locomotion graph running every direction, jumping, dropping,
 sliding and crouching while their upper bodies draw, aim and fire a pistol, carry a crate and take
 hits. Nearer still: every stance over every gait side by side, every head following an orb, six
-characters dropped from 1, 3 and 5.5 m landing together, and a crowd of sixty on the animation LOD, each tinted by how often
-it's posed. The image is the overview, from over the landings. Keys 1-9 and - move the camera
-to a row (1 the locomotion row, 2 the graph's), u, l and c to the stances, the landings and the
-crowd, 0 back to the overview.
+characters dropped from 1, 3 and 5.5 m landing together, tentacles and horses swinging on their
+springs, and a crowd of sixty on the animation LOD, each tinted by how often it's posed. The image is the overview, from over the landings. Keys 1-9 and - move the camera
+to a row (1 the locomotion row, 2 the graph's), u, l, s and c to the stances, the landings, the
+creatures and the crowd, 0 back to the overview.
 :::
