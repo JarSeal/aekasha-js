@@ -33,6 +33,7 @@ import { readStatsClock } from '../../../utils/StatsClock';
 import { pauseAnimation, resumeAnimation } from '../AnimationPlayer';
 import type { AnimationData } from '../AnimationTypes';
 import { listInstanceAttachments } from '../BoneSockets';
+import { JIGGLE_STATE } from '../JiggleSpring';
 import { requestAnimationAction } from '../graph/AnimGraphApi';
 import { ANIM_VALUE_KIND, getAnimGraphRuntime, LAYER_VALUE } from '../graph/AnimGraphSeam';
 import { lwarn } from '../../../utils/Logger';
@@ -353,6 +354,8 @@ const DRAW_HINTS: Record<string, string> = {
     'The arm and its tip, the pole (violet), the target (magenta; the frame the tip takes when it matches the rotation), where the pose had the tip (orange) and the miss (red)',
   SPRING_CHAIN:
     "The chain to its tip, the pose's chain (violet), the simulated points (magenta), the colliders where they stop the points (cyan) and the tip's offset from the pose's (red)",
+  JIGGLE:
+    "The bone to its tip, the pose's (violet), the simulated origin and tip (magenta), the tip's offset from the pose's (red), the maxAngle cone and the maxOffset sphere (cyan)",
 };
 
 /**
@@ -518,7 +521,7 @@ export const buildAnimationSection = (
   const actionEvents = createRecorder('animation.action');
   let shownActions: EventRecord[] = [];
   /** The attachments as the last update read them */
-  let shownAttachments: { name: string; socket: string; bone: number }[] = [];
+  let shownAttachments: { name: string; socket: string; bone: number; swing?: number }[] = [];
   const disposers: (() => void)[] = [notifies.dispose, actionEvents.dispose];
   const items = options.isPlaybackHidden ? [] : getPlaybackItems(ctx, data, view);
   const draw: ModifierDrawControls = options.modifierDraw ?? {
@@ -587,7 +590,7 @@ export const buildAnimationSection = (
     ...monitor(
       'Attached',
       () => formatAttachments(shownAttachments, data.rig.names),
-      'The entities attachToBone placed on its bones: each at its socket (its bone)'
+      'The entities attachToBone placed on its bones: each at its socket (its bone), and with a jiggle how far it swung from its place'
     ),
     multiline: true,
     rows: 2,
@@ -616,6 +619,11 @@ export const buildAnimationSection = (
           name: world.getComponent(id, ComponentType.DEBUG_DATA)?.name || `#${id}`,
           socket: socket.name,
           bone: socket.bone,
+          swing: socket.jiggle
+            ? socket.jiggle.state[JIGGLE_STATE.HAS_STATE] > 0
+              ? socket.jiggle.state[JIGGLE_STATE.ANGLE]
+              : NaN
+            : undefined,
         })
       );
     },

@@ -20,7 +20,7 @@
 //   end to where the pose had it).
 // - `LOOK_AT` (p403): `_dbg__LookAtDebugDraw.ts`; `AIM_IK` (p403): `_dbg__AimIkDebugDraw.ts`;
 //   `HAND_IK` (p404): `_dbg__HandIkDebugDraw.ts`; `SPRING_CHAIN` (p405):
-//   `_dbg__SpringChainDebugDraw.ts`.
+//   `_dbg__SpringChainDebugDraw.ts`; `JIGGLE` (p405): `_dbg__JiggleDebugDraw.ts`.
 // The rig's space (the bones' `worldMatrices`) goes into the world through the skin frame's world
 // matrix, the world into the drawing's space through the caller's matrix: the scene's world for the
 // overlay, the editor's stage for its preview. Nothing allocates: the points go through module
@@ -45,6 +45,7 @@ import { JOINT_FRAME_FLOATS, writeJointFrame, writeJointLimitShape } from './_db
 import { drawAimIk } from './_dbg__AimIkDebugDraw';
 import { drawHandIk } from './_dbg__HandIkDebugDraw';
 import { drawLookAt } from './_dbg__LookAtDebugDraw';
+import { drawJiggle } from './_dbg__JiggleDebugDraw';
 import { drawSpringChain } from './_dbg__SpringChainDebugDraw';
 import {
   DRAW_SIZE,
@@ -566,6 +567,8 @@ export const drawModifierDebug = (
       return drawHandIk(writers, data, instance, modifier, space);
     case ANIM_MODIFIER.SPRING_CHAIN:
       return drawSpringChain(writers, data, modifier, space);
+    case ANIM_MODIFIER.JIGGLE:
+      return drawJiggle(writers, data, modifier, space);
   }
 };
 

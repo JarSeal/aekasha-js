@@ -41,8 +41,12 @@ const MIN_AXIS = 1e-12;
 const circle = new Float64Array(10);
 const C = { X: 0, U: 3, V: 6, R: 9 } as const;
 
-/** The circle's point at `angle` (radians) in the drawing's space into `p` at `o` */
-const writeCirclePoint = (space: ModifierDebugSpace, angle: number, o: number) => {
+/**
+ * The circle's point at `angle` (radians) in the drawing's space into `p` at `o` (the jiggle's draw
+ * too).
+ * @internal
+ */
+export const writeCirclePoint = (space: ModifierDebugSpace, angle: number, o: number) => {
   const c = Math.cos(angle) * circle[C.R];
   const s = Math.sin(angle) * circle[C.R];
   transform(
@@ -54,8 +58,11 @@ const writeCirclePoint = (space: ModifierDebugSpace, angle: number, o: number) =
   );
 };
 
-/** The circle from `from` to `to` (radians) in `segments` segments */
-const writeArc = (
+/**
+ * The circle from `from` to `to` (radians) in `segments` segments (`p` 0 to 5 its scratch).
+ * @internal
+ */
+export const writeArc = (
   writer: LineWriter,
   space: ModifierDebugSpace,
   from: number,
@@ -72,8 +79,11 @@ const writeArc = (
   }
 };
 
-/** The circle's centre and axes: from the state at `o` (its centre), `u` and `v` by component */
-const setCircle = (
+/**
+ * The circle's centre and axes: from the state at `o` (its centre), `u` and `v` by component.
+ * @internal
+ */
+export const setCircle = (
   state: Float64Array,
   o: number,
   radius: number,

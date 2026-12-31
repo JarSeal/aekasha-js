@@ -389,10 +389,17 @@ describe('the Animation section', () => {
         [
           { name: 'pistol', socket: 'weaponR', bone: 1 },
           { name: '#12', socket: 'hips', bone: 0 },
+          { name: 'lantern', socket: 'carryR', bone: 1, swing: Math.PI / 18 },
+          { name: 'lamp', socket: 'hips', bone: 0, swing: NaN },
         ],
         ['hips', 'hand_r']
       ).split('\n')
-    ).toEqual(['pistol → weaponR (hand_r)', '#12 → hips']);
+    ).toEqual([
+      'pistol → weaponR (hand_r)',
+      '#12 → hips',
+      'lantern → carryR (hand_r) · swung 10.0°',
+      'lamp → hips · at rest',
+    ]);
   });
 
   test("shows its entity's last 8 notifies as the window's update read them, and stops with it", () => {
@@ -797,6 +804,40 @@ describe('a SPRING_CHAIN', () => {
     run(1);
     update();
     expect(getText(root, '1. SPRING_CHAIN')).toBe('skipped (weight 0)');
+  });
+});
+
+// p405 Phase 2
+describe('a JIGGLE', () => {
+  test('its steps and how far it is off the pose; afresh, or skipped', async () => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+    ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, 'chain'));
+    const graph = defineAnimGraph({
+      facts: { w: { type: 'NUMBER', default: 1 } },
+      layers: [
+        { name: 'base', entry: 'hold', states: [{ name: 'hold', motion: { slot: 'still' } }] },
+      ],
+      modifiers: [{ type: 'JIGGLE', bone: 'link2', weight: 'w', maxOffset: 0.03 }],
+    });
+    expect(await setAnimationGraphAsync(entityId, graph, { clips: { still: 'still' } })).toBe(true);
+    run(1);
+    const { root, update } = openSections();
+    expect(getText(root, '1. JIGGLE')).toBe('weight 1.00 · started afresh on the pose');
+    // Moved 5 cm a 0.1 s frame: 6 steps at 60 Hz, behind the pose
+    data.root.position.x += 0.05;
+    run(1);
+    data.root.position.x += 0.05;
+    run(1);
+    update();
+    expect(getText(root, '1. JIGGLE')).toMatch(
+      /^weight 1\.00 · 6 steps · \d+\.\d° and \d\.\d cm off the pose$/
+    );
+    setAnimationFact(entityId, 'w', 0);
+    run(1);
+    update();
+    expect(getText(root, '1. JIGGLE')).toBe('skipped (weight 0)');
   });
 });
 
