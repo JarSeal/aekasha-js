@@ -457,12 +457,14 @@ describe('FOOT_IK', () => {
       controller: {
         kind: 'DYNAMIC_CHARACTER',
         tick: () => {},
-        state: { ...state, relVelocity: { x: 3, y: 0, z: 0 }, yawRate: 0 },
+        state: { ...state, relVelocity: { x: 3, y: 0, z: 0 } },
         probes: { floorRay },
         config: { values: { height: 1.6, radius: 0.5 } },
       },
     } as unknown as CharacterObject;
-    const turning = character.controller!.state as unknown as { yawRate: number };
+    const velocity = (
+      character.controller!.state as unknown as { relVelocity: { x: number; y: number; z: number } }
+    ).relVelocity;
     const leaning = defineAnimGraph({
       facts: {},
       drift: { lean: { halfLife: 0 } },
@@ -483,31 +485,41 @@ describe('FOOT_IK', () => {
         character,
       })
     ).toBe(true);
-    /** A bone's world matrix: the root's × the presentation's (its tilt in it) × its own */
+    /** A bone's matrix in the root's space (the body turns with its velocity; the floor is flat
+     * and level, so a height in it is the world's less the root's): the presentation's (its tilt
+     * in it) × its own */
     const shownOf = (bone: number) => {
-      root.updateMatrixWorld();
       writePresentationTransform(data.presentation!.values);
       const t = presentationTransform;
-      const presentation = new THREE.Matrix4().compose(
-        new THREE.Vector3(t[0], t[1], t[2]),
-        new THREE.Quaternion(t[3], t[4], t[5], t[6]),
-        new THREE.Vector3().setScalar(t[7])
-      );
-      const m = root.matrixWorld.clone().multiply(presentation).multiply(matrixOf(bone));
+      const m = new THREE.Matrix4()
+        .compose(
+          new THREE.Vector3(t[0], t[1], t[2]),
+          new THREE.Quaternion(t[3], t[4], t[5], t[6]),
+          new THREE.Vector3().setScalar(t[7])
+        )
+        .multiply(matrixOf(bone));
       const position = new THREE.Vector3();
       const rotation = new THREE.Quaternion();
       m.decompose(position, rotation, new THREE.Vector3());
       return { position, rotation };
     };
     settle();
-    const heights = [positionOf(HUMANOID.footL).y, positionOf(HUMANOID.footR).y];
+    // Upright on the flat floor, each foot at its pose height
     const upright = [shownOf(HUMANOID.footL), shownOf(HUMANOID.footR), shownOf(HUMANOID.hips)];
-    // 3.5 rad/s at 3 m/s: 10.5° to the body's left (-z)
-    turning.yawRate = 3.5;
-    settle();
+    // The body and its velocity turning 3.5 rad/s at 3 m/s: 10.5° to the body's left, at once (its
+    // half-life 0), the legs' drop eased in over the frames
+    for (let i = 0; i < 10; i++) {
+      root.rotation.y += 3.5 * 0.05;
+      velocity.x = 3 * Math.cos(root.rotation.y);
+      velocity.z = -3 * Math.sin(root.rotation.y);
+      root.updateMatrixWorld(true);
+      animationSystem(world, 0.05);
+    }
     expect((getAnimTilt(entityId)! * 180) / Math.PI).toBeCloseTo(10.5, 6);
     const feet = [shownOf(HUMANOID.footL), shownOf(HUMANOID.footR)];
-    feet.forEach(({ position }, side) => expect(position.y).toBeCloseTo(heights[side], 3));
+    feet.forEach(({ position }, side) =>
+      expect(position.y).toBeCloseTo(upright[side].position.y, 3)
+    );
     // The planted left foot turned back to the floor's normal: as it was upright
     expect(foot(0).share).toBe(1);
     expect((feet[0].rotation.angleTo(upright[0].rotation) * 180) / Math.PI).toBeCloseTo(0, 2);

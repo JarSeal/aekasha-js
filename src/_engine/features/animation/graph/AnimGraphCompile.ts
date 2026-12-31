@@ -282,6 +282,8 @@ export type CompiledAnimGraph = {
   readonly usesDrift: boolean;
   /** Whether an AnimState gives a tilt mode. */
   readonly usesTilt: boolean;
+  /** Whether an AnimState gives the `LEAN` tilt (the instance then tracks its velocity's turn). */
+  readonly usesLean: boolean;
   /** Whether an AnimState gives a height mode. */
   readonly usesHeight: boolean;
   /** Whether an AnimState matches a distance (the instance then counts its root's path). */
@@ -510,6 +512,7 @@ const compileGraph = (def: AnimGraphDef): CompileResult => {
   // Set by an AnimState giving a yaw mode, or matching a distance
   let usesDrift = false;
   let usesTilt = false;
+  let usesLean = false;
   let usesHeight = false;
   let usesDistance = false;
 
@@ -821,6 +824,7 @@ const compileGraph = (def: AnimGraphDef): CompileResult => {
     let tilt: number = ANIM_TILT.BODY;
     if (state.tilt !== undefined) {
       if (state.tilt !== 'BODY') usesDrift = usesTilt = true;
+      if (state.tilt === 'LEAN') usesLean = true;
       if (Object.prototype.hasOwnProperty.call(TILT_MODES, state.tilt))
         tilt = TILT_MODES[state.tilt];
       else problem([...path, 'tilt'], `unknown tilt mode '${state.tilt}'`);
@@ -1239,6 +1243,7 @@ const compileGraph = (def: AnimGraphDef): CompileResult => {
     ...lean,
     usesDrift,
     usesTilt,
+    usesLean,
     usesHeight,
     usesDistance,
     syncGroups,

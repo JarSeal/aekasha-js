@@ -328,7 +328,7 @@ describe('the Animation section', () => {
 
   // p405 Phase 4
   test("a lean in the drift's row while it has one", async () => {
-    const state = { relVelocity: { x: 3, y: 0, z: 0 }, yawRate: 1 };
+    const state = { relVelocity: { x: 3, y: 0, z: 0 } };
     const character = {
       id: 'hero',
       controller: {
@@ -353,10 +353,12 @@ describe('the Animation section', () => {
       await setAnimationGraphAsync(entityId, leaning, { clips: GRAPH_TEST_CLIPS, character })
     ).toBe(true);
     run(1);
+    // The velocity turned 0.1 rad in the 0.1 s frame: 1 rad/s at 3 m/s, 3°, the tilt itself none
+    state.relVelocity = { x: 3 * Math.cos(0.1), y: 0, z: -3 * Math.sin(0.1) };
+    run(1);
     const { root, update } = openSections();
-    // 1 rad/s at 3 m/s: 3°, the tilt itself none
     expect(getText(root, 'Drift')).toBe('0° · BODY · no tilt · lean 3.0°');
-    state.yawRate = 0;
+    // Straight on: none
     run(1);
     update();
     expect(getText(root, 'Drift')).toBe('0° · BODY · no tilt');

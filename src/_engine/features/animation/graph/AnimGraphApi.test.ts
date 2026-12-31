@@ -159,7 +159,8 @@ describe('getAimAngles', () => {
 
   // p405 Phase 4
   test("under a lean: the angles in the leaned frame, so the aim's pitch takes the roll out", async () => {
-    // A body facing +x at 3 m/s turning left at 3.5 rad/s: rolled 10.5° to its left (-z), at once
+    // A body facing +x at 3 m/s turning left with its velocity at 3.5 rad/s (0.875 rad a 0.25 s
+    // frame): rolled 10.5° to its left, at once
     const character = {
       id: 'hero',
       controller: {
@@ -169,7 +170,6 @@ describe('getAimAngles', () => {
           relVelocity: { x: 3, y: 0, z: 0 },
           groundNormal: { x: 0, y: 1, z: 0 },
           charRotation: 0,
-          yawRate: 3.5,
         },
         config: { values: { height: 1.6, radius: 0.5 } },
       },
@@ -201,12 +201,31 @@ describe('getAimAngles', () => {
         character,
       })
     ).toBe(true);
+    // The settle: the velocity seen
+    frame();
+    const velocity = (
+      character.controller!.state as { relVelocity: { x: number; y: number; z: number } }
+    ).relVelocity;
+    /** The velocity and the body turned on by a frame's 0.875 rad */
+    const turn = () => {
+      root.rotation.y += 0.875;
+      const yaw = root.rotation.y;
+      velocity.x = 3 * Math.cos(yaw);
+      velocity.z = -3 * Math.sin(yaw);
+      root.updateMatrixWorld(true);
+    };
+    turn();
     frame();
     expect(degrees(getAnimTilt(entityId)!)).toBeCloseTo(10.5, 6);
     // Far off to the body's left, at the chest's height
-    const target = chestAt().add(new THREE.Vector3(0, 0, -100));
+    const target = new THREE.Vector3();
     const out: AimAngles = { yaw: 0, pitch: 0 };
     for (let i = 0; i < 3; i++) {
+      turn();
+      const yaw = root.rotation.y;
+      target
+        .copy(chestAt())
+        .add(new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(100));
       getAimAngles(entityId, target, out);
       setAnimationFact(entityId, 'aimYaw', out.yaw);
       frame();

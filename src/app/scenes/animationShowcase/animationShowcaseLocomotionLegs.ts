@@ -596,7 +596,7 @@ export const LEAN_START: [number, number] = [
   LEAN_CIRCLE.centre[1],
 ];
 /** A lap's legs: a polygon of this many corners */
-export const LEAN_LAP_LEGS = 24;
+export const LEAN_LAP_LEGS = 48;
 /** How far the braking leg after a lap goes, m: at the walk's speed, the move slows a sprint to it
  * in about 1.1 m (the controller's 30 m/s²), so its stop slides a few cm, not the sprint's 6 m */
 const LEAN_BRAKE = 1.5;

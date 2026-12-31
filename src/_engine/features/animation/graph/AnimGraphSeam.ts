@@ -81,8 +81,10 @@ export const LAYER_VALUE_COUNT = 10;
  * move the tilt last wrote into the presentation (`MOVE_X`-`MOVE_Z`, the root's space); the
  * height (metres up in the world, eased), whether it was set (1), and its move in the root's space
  * (`HEIGHT_X`-`HEIGHT_Z`). The presentation's drift move is the tilt's + the height's. Then a
- * `LEAN` AnimState's lean, eased: the direction the visual's up leans toward in the world's ground
- * plane × its angle (radians), `LEAN_X` and `LEAN_Z`.
+ * `LEAN` AnimState's lean, eased: the direction the visual's up leans toward in the root's ground
+ * plane × its angle (radians), `LEAN_X` and `LEAN_Z`; and what it's worked out from: the
+ * character's ground velocity last seen (`VELOCITY_X`, `VELOCITY_Z`), the seconds since it changed,
+ * its turn rate then (rad/s, positive left, `TURN`) and how long that's held (s, `TURN_WINDOW`).
  * @internal
  */
 export const DRIFT = {
@@ -108,13 +110,18 @@ export const DRIFT = {
   HEIGHT_Z: 19,
   LEAN_X: 20,
   LEAN_Z: 21,
+  VELOCITY_X: 22,
+  VELOCITY_Z: 23,
+  VELOCITY_TIME: 24,
+  TURN: 25,
+  TURN_WINDOW: 26,
 } as const;
 
 /**
  * How many slots `AnimGraphInstance.drift` has.
  * @internal
  */
-export const DRIFT_COUNT = 22;
+export const DRIFT_COUNT = 27;
 
 // p385 L19
 /**

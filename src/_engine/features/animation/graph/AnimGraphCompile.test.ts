@@ -790,7 +790,12 @@ describe('compileAnimGraph', () => {
       ANIM_TILT.LEAN,
     ]);
     const radians = Math.PI / 180;
-    expect(leaning).toMatchObject({ usesTilt: true, usesDrift: true, leanHalfLife: 0.2 });
+    expect(leaning).toMatchObject({
+      usesTilt: true,
+      usesLean: true,
+      usesDrift: true,
+      leanHalfLife: 0.2,
+    });
     expect(leaning.leanGain).toBeCloseTo((6 * radians) / 8, 12);
     expect(leaning.leanMax).toBeCloseTo(10 * radians, 12);
     // The defaults: 7° at 7 m/s², at most 12°, 0.15 s

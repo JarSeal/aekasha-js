@@ -15,11 +15,19 @@
 // - `LEAN` (p405 Phase 4): no target of its own (it blends the others out as `BODY` does, so a
 //   get-up cut by a move doesn't pop); the lean, a rotation of its own about the visual's origin
 //   (the ground under the root: the feet's line), composed over the blended tilt. Its up is tilted
-//   toward the body's sideways acceleration, the character's turn rate × (up × its ground
-//   velocity), by the graph's gain, clamped to its most, kept as a vector in the world's ground
-//   plane (`DRIFT.LEAN_X`, `LEAN_Z`: the direction × the angle) eased with its half-life: toward
-//   that in a `LEAN` AnimState, toward 0 in any other (snapped to 0 under 1e-5 rad), so a reversed
-//   turn goes through upright and the lean eases out after a move whatever the switch's length.
+//   toward the body's sideways acceleration, its ground velocity's own turn rate × (up × that
+//   velocity): the path's curve, so a body turning on the spot or into a start while its velocity
+//   goes straight doesn't lean. The turn rate is the angle from the velocity last seen to the new
+//   one over the time between them, at most `TURN_WINDOW_MAX`, held for that time (the velocity
+//   changes at the physics steps: a step's turn is held until the next, and a turn after a
+//   straight stretch counts whole, spread over at most `TURN_WINDOW_MAX`), then 0; none under
+//   `LEAN_MIN_SPEED`. Tracked every frame (`DRIFT.VELOCITY_X`-`TURN_WINDOW`). The target is the graph's gain × that, taken into the root's
+//   space; the lean is kept there (`DRIFT.LEAN_X`, `LEAN_Z`: the direction × the angle), so a
+//   steady turn's target holds still as the body turns with it, eased with its half-life (toward
+//   that in a `LEAN` AnimState, toward 0 in any other, snapped to 0 under 1e-5 rad), then clamped to
+//   its most: a path turning in steps (a corner a step) averages out in the ease, where a clamped
+//   target lost what a step's turn had past the clamp. So a reversed turn goes through upright and
+//   the lean eases out after a move whatever the switch's length.
 // The move written is the place's (blended from the mount's) less the tilt × the mount's place,
 // since the presentation turns the mount's place by the tilt (`AnimationEvaluate.ts`'
 // `writePresentation`), kept in the drift's `MOVE_X`-`MOVE_Z`: the presentation's move is it + the
@@ -50,6 +58,13 @@ const LEAN = 24;
 const LEANED = 28;
 /** A lean under this (radians), easing toward none, is none */
 const LEAN_EPSILON = 1e-5;
+/** Under this ground speed (m/s), before or after a change, the velocity's turn is none: its
+ * direction at a standstill is noise */
+const LEAN_MIN_SPEED = 0.5;
+/** The longest time a velocity's turn is spread over and held for (s; a frame longer than it, the
+ * whole time since the last change): a turn after a straight stretch longer than this is shown
+ * over this long */
+const TURN_WINDOW_MAX = 0.1;
 
 /** Rotates the vector at `q[v]` by the unit quaternion at `q[r]` (its inverse with `inverse`), in
  * place */
@@ -239,50 +254,82 @@ const writeGroundTarget = (data: AnimationData, instance: AnimGraphInstance) => 
 };
 
 // p405 Phase 4
+/** The character's ground velocity's turn rate (rad/s, positive left) into `DRIFT.TURN`: when it
+ * changed, the angle from the velocity last seen to this one over the time since (at most
+ * `TURN_WINDOW_MAX`), held for that time (`DRIFT.TURN_WINDOW`), then 0 */
+const trackVelocityTurn = (drift: Float64Array, numbers: Float64Array) => {
+  const vx = numbers[CHARACTER_FACT_NUMBER.VELOCITY_X];
+  const vz = numbers[CHARACTER_FACT_NUMBER.VELOCITY_Z];
+  const time = drift[DRIFT.VELOCITY_TIME] + syncNumbers[SYNC_NUMBER.DT];
+  const ox = drift[DRIFT.VELOCITY_X];
+  const oz = drift[DRIFT.VELOCITY_Z];
+  if (vx === ox && vz === oz) {
+    drift[DRIFT.VELOCITY_TIME] = time;
+    // Its window's frames counted once each (the frame times' sums within a microsecond)
+    if (time >= drift[DRIFT.TURN_WINDOW] - 1e-6) drift[DRIFT.TURN] = 0;
+    return;
+  }
+  const min = LEAN_MIN_SPEED * LEAN_MIN_SPEED;
+  // At most `TURN_WINDOW_MAX`, but never under this frame (the ease spans it)
+  const dt = syncNumbers[SYNC_NUMBER.DT];
+  const window = time < TURN_WINDOW_MAX ? time : dt > TURN_WINDOW_MAX ? time : TURN_WINDOW_MAX;
+  // atan2((old × new) · up, old · new): about +y, positive left
+  drift[DRIFT.TURN] =
+    window > 0 && ox * ox + oz * oz >= min && vx * vx + vz * vz >= min
+      ? Math.atan2(oz * vx - ox * vz, ox * vx + oz * vz) / window
+      : 0;
+  drift[DRIFT.TURN_WINDOW] = window;
+  drift[DRIFT.VELOCITY_X] = vx;
+  drift[DRIFT.VELOCITY_Z] = vz;
+  drift[DRIFT.VELOCITY_TIME] = 0;
+};
+
 /** The lean eased this frame toward its target (a `LEAN` AnimState's, with a character; else
- * none) by the graph's half-life, into `DRIFT.LEAN_X` / `LEAN_Z` */
+ * none) by the graph's half-life, then clamped to its most, into `DRIFT.LEAN_X` / `LEAN_Z` (the
+ * root's space). After `readRoot` */
 const updateLean = (instance: AnimGraphInstance, isLeaning: boolean) => {
   const { drift, graph } = instance;
   const numbers = instance.character?.numbers;
   let tx = 0;
   let tz = 0;
-  if (isLeaning && numbers) {
-    // The sideways acceleration ω (up × v) × the gain: radians toward it, at most the most
-    const gain = numbers[CHARACTER_FACT_NUMBER.YAW_RATE] * graph.leanGain;
+  if (isLeaning && numbers && drift[DRIFT.TURN] !== 0) {
+    // The sideways acceleration ω (up × v) × the gain: radians toward it, into the root's space
+    const gain = drift[DRIFT.TURN] * graph.leanGain;
     tx = gain * numbers[CHARACTER_FACT_NUMBER.VELOCITY_Z];
     tz = -gain * numbers[CHARACTER_FACT_NUMBER.VELOCITY_X];
-    const squared = tx * tx + tz * tz;
-    const max = graph.leanMax;
-    if (squared > max * max) {
-      const scale = max / Math.sqrt(squared);
-      tx *= scale;
-      tz *= scale;
-    }
+    q[V] = tx;
+    q[V + 1] = 0;
+    q[V + 2] = tz;
+    rotate(ROOT, V, true);
+    tx = q[V];
+    tz = q[V + 2];
   }
   const halfLife = graph.leanHalfLife;
   const share = halfLife > 0 ? 1 - Math.pow(2, -syncNumbers[SYNC_NUMBER.DT] / halfLife) : 1;
   let x = drift[DRIFT.LEAN_X] + (tx - drift[DRIFT.LEAN_X]) * share;
   let z = drift[DRIFT.LEAN_Z] + (tz - drift[DRIFT.LEAN_Z]) * share;
-  if (tx === 0 && tz === 0 && x * x + z * z < LEAN_EPSILON * LEAN_EPSILON) x = z = 0;
+  const squared = x * x + z * z;
+  const max = graph.leanMax;
+  if (squared > max * max) {
+    const scale = max / Math.sqrt(squared);
+    x *= scale;
+    z *= scale;
+  } else if (tx === 0 && tz === 0 && squared < LEAN_EPSILON * LEAN_EPSILON) x = z = 0;
   drift[DRIFT.LEAN_X] = x;
   drift[DRIFT.LEAN_Z] = z;
 };
 
-/** The lean (a world vector: its direction × its angle) as a rotation in the root's space, into
- * `q[LEAN]`: about up × its direction by its angle, taken through the root's rotation */
+/** The lean (in the root's space: its direction × its angle) as a rotation, into `q[LEAN]`: about
+ * up × its direction by its angle */
 const writeLeanRotation = (instance: AnimGraphInstance) => {
   const x = instance.drift[DRIFT.LEAN_X];
   const z = instance.drift[DRIFT.LEAN_Z];
   const angle = Math.sqrt(x * x + z * z);
   // The axis up × (x, 0, z) = (z, 0, -x), its length the angle
   const s = Math.sin(angle / 2) / angle;
-  q[V] = z * s;
-  q[V + 1] = 0;
-  q[V + 2] = -x * s;
-  rotate(ROOT, V, true);
-  q[LEAN] = q[V];
-  q[LEAN + 1] = q[V + 1];
-  q[LEAN + 2] = q[V + 2];
+  q[LEAN] = z * s;
+  q[LEAN + 1] = 0;
+  q[LEAN + 2] = -x * s;
   q[LEAN + 3] = Math.cos(angle / 2);
 };
 
@@ -301,19 +348,15 @@ export const updateTilt = (data: AnimationData, instance: AnimGraphInstance) => 
   const isTilting = mode === ANIM_TILT.UPRIGHT || mode === ANIM_TILT.GROUND;
   const isLeaning = mode === ANIM_TILT.LEAN;
   let weight = drift[DRIFT.TILT_WEIGHT];
+  // The velocity's turn, whatever the mode: a lean entered starts from this frame's
+  const numbers = instance.character?.numbers;
+  if (numbers && instance.graph.usesLean) trackVelocityTurn(drift, numbers);
   // Nothing to show (no tilt, no lean, none coming): the presentation as the last write left it
   const hadLean = drift[DRIFT.LEAN_X] !== 0 || drift[DRIFT.LEAN_Z] !== 0;
-  if (isLeaning || hadLean) updateLean(instance, isLeaning);
-  if (
-    !isTilting &&
-    weight === 0 &&
-    !hadLean &&
-    drift[DRIFT.LEAN_X] === 0 &&
-    drift[DRIFT.LEAN_Z] === 0
-  ) {
-    return;
-  }
+  const isTurning = isLeaning && drift[DRIFT.TURN] !== 0;
+  if (!isTilting && weight === 0 && !hadLean && !isTurning) return;
   readRoot(data.root.matrixWorld.elements);
+  if (isLeaning || hadLean) updateLean(instance, isLeaning);
   if (mode === ANIM_TILT.UPRIGHT) writeUprightTarget(data, instance);
   else if (mode === ANIM_TILT.GROUND) writeGroundTarget(data, instance);
   const goal = isTilting ? 1 : 0;

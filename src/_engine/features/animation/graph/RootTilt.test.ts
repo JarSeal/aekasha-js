@@ -18,7 +18,7 @@ import { DRIFT } from './AnimGraphSeam';
 
 // p385 L25, L26: the drift's tilt and travel through the animation system, the root group standing
 // in for a character's body (a stub character: its config's height 1.6 and radius 0.5, its state's
-// ground normal, velocity and turn rate). The test character's `halt` moves its root 1 m along +x
+// ground normal and velocity). The test character's `halt` moves its root 1 m along +x
 // (rig space) in 0.5 s, then holds: the get-up's root path, and the slide's travel. p405 Phase 4:
 // the lean (`LEAN`, the drift's lean at 7° for 7 m/s², at most 12°, its half-life 0.25 s: half
 // the way a 0.25 s frame). The body faces the world's +x (the mount turns the rig's +z there), its
@@ -34,8 +34,11 @@ let state: {
   relVelocity: { x: number; y: number; z: number };
   groundNormal: { x: number; y: number; z: number };
   charRotation: number;
-  yawRate: number;
 };
+/** How fast the stub's velocity turns, rad/s, positive left: each frame turns it and the root (a
+ * body turning to its move) by this × dt about +y before the system runs (p405 Phase 4: the lean's
+ * turn is the velocity's own) */
+let turnRate = 0;
 
 /** On a Fact each: getUp (UPRIGHT, `halt` once), slide (GROUND), travel (TRAVEL, `halt` held),
  * soft (UPRIGHT entered over 0.5 s), lean (LEAN, entered over 0.5 s); stand (BODY) back over
@@ -87,8 +90,8 @@ beforeEach(async () => {
     relVelocity: { x: 0, y: 0, z: 0 },
     groundNormal: { x: 0, y: 1, z: 0 },
     charRotation: 0,
-    yawRate: 0,
   };
+  turnRate = 0;
   const character = {
     id: 'hero',
     controller: {
@@ -115,8 +118,26 @@ afterEach(() => {
 
 /** A frame of `dt` seconds, then the scene's world matrices */
 const frame = (dt = 0.25) => {
+  turnVelocity(turnRate * dt);
+  root.rotation.y += turnRate * dt;
   animationSystem(world, dt);
   root.updateMatrixWorld(true);
+};
+
+/** Turns the stub's velocity by `angle` about +y (positive left), in place */
+const turnVelocity = (angle: number) => {
+  if (angle === 0) return;
+  const { x, z } = state.relVelocity;
+  state.relVelocity.x = x * Math.cos(angle) + z * Math.sin(angle);
+  state.relVelocity.z = z * Math.cos(angle) - x * Math.sin(angle);
+};
+
+/** The stub's velocity, m/s, along the body's forward and to its left (the root's yaw: at 0 it
+ * faces +x, its left -z) */
+const setVelocity = (forward: number, left: number) => {
+  const yaw = root.rotation.y;
+  state.relVelocity.x = forward * Math.cos(yaw) - left * Math.sin(yaw);
+  state.relVelocity.z = -forward * Math.sin(yaw) - left * Math.cos(yaw);
 };
 
 /** The visual's origin, up and forward (the rig's +z) in the world */
@@ -269,6 +290,15 @@ describe('the lean', () => {
     const { drift } = data.graph!;
     return Math.sqrt(drift[DRIFT.LEAN_X] ** 2 + drift[DRIFT.LEAN_Z] ** 2);
   };
+  /** The visual's origin (in the world), up and forward in the root's space: the body turns with
+   * its velocity */
+  const leaned = () => {
+    const shown = visual();
+    const inverse = root.getWorldQuaternion(new THREE.Quaternion()).invert();
+    shown.up.applyQuaternion(inverse);
+    shown.forward.applyQuaternion(inverse);
+    return shown;
+  };
   /** Into the lean, then frames enough for its half-life to reach its target */
   const lean = (frames = 40) => {
     setAnimationFact(entityId, 'lean', true);
@@ -278,45 +308,106 @@ describe('the lean', () => {
   test('straight: none, the visual on its mount', () => {
     state.relVelocity = { x: 3, y: 0, z: 0 };
     lean();
-    const { position, up, forward } = visual();
+    const { position, up, forward } = leaned();
     expectVector(position, 0, 0, 0);
     expectVector(up, 0, 1, 0);
     expectVector(forward, 1, 0, 0);
     expect(leanAngle()).toBe(0);
   });
 
-  test("a left turn forward: rolled left by the turn rate × the speed, about the visual's origin", () => {
-    // 1 rad/s at 3 m/s: 3 m/s² sideways, 1° a m/s²
+  test("a left turn forward: rolled left by the velocity's turn rate × the speed, about the visual's origin", () => {
+    // 1 rad/s at 3 m/s: 3 m/s² sideways, 1° a m/s². The root stays facing +x: the lean is in its
+    // space, so it holds while the velocity turns away
     state.relVelocity = { x: 3, y: 0, z: 0 };
-    state.yawRate = 1;
+    turnRate = 1;
     lean();
-    const { position, up, forward } = visual();
+    const { position, up, forward } = leaned();
     expect(leanAngle()).toBeCloseTo(3 * DEGREES, 9);
     // Toward the body's left (-z), about its forward: the feet's line stays on the ground
+    // Toward the turn's centre from where it was when the velocity turned the root's way: the root
+    // facing +x, its left -z
     expectVector(up, 0, Math.cos(3 * DEGREES), -Math.sin(3 * DEGREES));
     expectVector(forward, 1, 0, 0);
     expectVector(position, 0, 0, 0);
     expect(getAnimTilt(entityId)).toBeCloseTo(3 * DEGREES, 9);
     // A right turn the other way
-    state.yawRate = -1;
+    turnRate = -1;
     for (let i = 0; i < 40; i++) frame();
-    expectVector(visual().up, 0, Math.cos(3 * DEGREES), Math.sin(3 * DEGREES));
+    expectVector(leaned().up, 0, Math.cos(3 * DEGREES), Math.sin(3 * DEGREES));
+  });
+
+  test("the body turning while its path goes straight (a turn on the spot, a start's turn): none", () => {
+    state.relVelocity = { x: 3, y: 0, z: 0 };
+    setAnimationFact(entityId, 'lean', true);
+    for (let i = 0; i < 40; i++) {
+      root.rotation.y += 1.25;
+      frame();
+    }
+    expect(leanAngle()).toBe(0);
+    expectVector(visual().up, 0, 1, 0);
+  });
+
+  test('the turn held between physics steps, none a step after the velocity holds; none under 0.5 m/s', () => {
+    // A step every 4th frame of 1/240 s: 1 rad/s at 3 m/s, as every frame turning
+    state.relVelocity = { x: 3, y: 0, z: 0 };
+    setAnimationFact(entityId, 'lean', true);
+    for (let i = 0; i < 2400; i++) {
+      if (i % 4 === 0) {
+        turnVelocity(1 / 60);
+        root.rotation.y += 1 / 60;
+      }
+      frame(1 / 240);
+    }
+    expect(leanAngle()).toBeCloseTo(3 * DEGREES, 6);
+    // Straight from here (the last step 3 frames back): its turn held for its step, then none
+    expect(data.graph!.drift[DRIFT.TURN]).toBeCloseTo(1, 9);
+    frame(1 / 240);
+    frame(1 / 240);
+    expect(data.graph!.drift[DRIFT.TURN]).toBe(0);
+    // Turning at 0.4 m/s: its direction is noise there
+    state.relVelocity = { x: 0.4, y: 0, z: 0 };
+    turnRate = 3;
+    for (let i = 0; i < 40; i++) frame();
+    expect(data.graph!.drift[DRIFT.TURN]).toBe(0);
+    expect(leanAngle()).toBe(0);
+  });
+
+  test('a path turning in steps (a corner a step) averages out: clamped after the ease', () => {
+    // 0.15 rad in one 1/60 s step every 0.2 s at 5 m/s: 0.75 rad/s, 3.75 m/s² on average, where each
+    // step's own turn (9 rad/s, 45 m/s²) is far past the clamp
+    state.relVelocity = { x: 5, y: 0, z: 0 };
+    setAnimationFact(entityId, 'lean', true);
+    let sum = 0;
+    for (let i = 0; i < 600; i++) {
+      if (i % 12 === 0) {
+        turnVelocity(0.15);
+        root.rotation.y += 0.15;
+      }
+      frame(1 / 60);
+      if (i >= 480) sum += leanAngle();
+    }
+    expect(sum / 120 / DEGREES).toBeCloseTo(3.75, 0);
+    expect(leanAngle()).toBeLessThan(12 * DEGREES);
   });
 
   test('clamped at its most, the faster body leaning more for the same turn', () => {
-    state.yawRate = 1;
+    turnRate = 1;
     state.relVelocity = { x: 6, y: 0, z: 0 };
     lean();
     expect(leanAngle()).toBeCloseTo(6 * DEGREES, 9);
-    state.yawRate = 5;
+    // 5 rad/s: kept in the body's space, a steady turn's lean reaches the clamp (a world vector
+    // trailed it, 1.25 rad a frame)
+    turnRate = 5;
     for (let i = 0; i < 40; i++) frame();
     expect(leanAngle()).toBeCloseTo(12 * DEGREES, 9);
-    expectVector(visual().up, 0, Math.cos(12 * DEGREES), -Math.sin(12 * DEGREES));
+    expectVector(leaned().up, 0, Math.cos(12 * DEGREES), -Math.sin(12 * DEGREES));
   });
 
   test('eased by its half-life; a reversed turn through upright', () => {
     state.relVelocity = { x: 3, y: 0, z: 0 };
-    state.yawRate = 1;
+    // A frame straight first: the velocity's turn is from the last one seen
+    frame();
+    turnRate = 1;
     setAnimationFact(entityId, 'lean', true);
     // The frame it's entered: half the way (0.25 s at a 0.25 s half-life)
     frame();
@@ -325,36 +416,38 @@ describe('the lean', () => {
     expect(leanAngle()).toBeCloseTo(2.25 * DEGREES, 9);
     for (let i = 0; i < 40; i++) frame();
     // Reversed: half way from 3° left to 3° right is upright
-    state.yawRate = -1;
+    turnRate = -1;
     frame();
     expect(leanAngle()).toBeCloseTo(0, 9);
-    expectVector(visual().up, 0, 1, 0);
+    expectVector(leaned().up, 0, 1, 0);
   });
 
-  test('backward the other way; strafing a lean back', () => {
-    // Backing up (the body faces +x) while turning left: its velocity turns toward its right
+  test("backing up or strafing: toward the path's centre, whatever the body faces", () => {
+    // Backing up (the body faces +x) on a path curving left of its way (toward the body's right):
+    // a lean to the body's right
     state.relVelocity = { x: -3, y: 0, z: 0 };
-    state.yawRate = 1;
+    turnRate = 1;
     lean();
-    expectVector(visual().up, 0, Math.cos(3 * DEGREES), Math.sin(3 * DEGREES));
-    // A strafe to the left (-z) while turning left: its velocity turns toward the body's back (-x)
-    state.relVelocity = { x: 0, y: 0, z: -3 };
+    expectVector(leaned().up, 0, Math.cos(3 * DEGREES), Math.sin(3 * DEGREES));
+    // A strafe to the left curving left of its way (toward the body's back): a lean back
+    setVelocity(0, 3);
     for (let i = 0; i < 40; i++) frame();
-    expectVector(visual().up, -Math.sin(3 * DEGREES), Math.cos(3 * DEGREES), 0);
-    expectVector(visual().position, 0, 0, 0);
+    expectVector(leaned().up, -Math.sin(3 * DEGREES), Math.cos(3 * DEGREES), 0);
+    expectVector(leaned().position, 0, 0, 0);
   });
 
   test('in the world under a turned, scaled root', () => {
-    // The body turned to face -z (its left -x), twice the size
+    // The body turned to face -z (its left -x), twice the size, moving forward
     root.rotation.set(0, Math.PI / 2, 0);
     root.scale.setScalar(2);
     state.relVelocity = { x: 0, y: 0, z: -3 };
-    state.yawRate = 1;
     frame();
-    const upright = visual().position;
+    const upright = leaned().position;
+    turnRate = 1;
     lean();
-    const { position, up } = visual();
-    expectVector(up, -Math.sin(3 * DEGREES), Math.cos(3 * DEGREES), 0);
+    const { position, up } = leaned();
+    // In the body's space: to its left, as facing +x
+    expectVector(up, 0, Math.cos(3 * DEGREES), -Math.sin(3 * DEGREES));
     expectVector(position, upright.x, upright.y, upright.z);
   });
 
@@ -362,13 +455,14 @@ describe('the lean', () => {
     expect(await setAnimationGraphAsync(entityId, GRAPH, { clips: GRAPH_TEST_CLIPS })).toBe(true);
     frame();
     state.relVelocity = { x: 3, y: 0, z: 0 };
-    state.yawRate = 1;
+    turnRate = 1;
     lean();
     expect(leanAngle()).toBe(0);
-    expectVector(visual().up, 0, 1, 0);
+    expectVector(leaned().up, 0, 1, 0);
   });
 
   test('a get-up cut by it blends out over the switch; out of it, it eases out by its half-life', () => {
+    state.relVelocity = { x: 3, y: 0, z: 0 };
     root.position.set(0, 0.5, 0);
     root.rotation.set(0, 0, Math.PI / 2);
     setAnimationFact(entityId, 'getUp', true);
@@ -378,15 +472,14 @@ describe('the lean', () => {
     root.position.set(0, 0.8, 0);
     root.rotation.set(0, 0, 0);
     setAnimationFact(entityId, 'getUp', false);
-    state.relVelocity = { x: 3, y: 0, z: 0 };
-    state.yawRate = 1;
+    turnRate = 1;
     setAnimationFact(entityId, 'lean', true);
     frame();
     expect(data.graph!.drift[DRIFT.TILT_WEIGHT]).toBe(0.5);
     expect(leanAngle()).toBeCloseTo(1.5 * DEGREES, 9);
     for (let i = 0; i < 40; i++) frame();
     expect(data.graph!.drift[DRIFT.TILT_WEIGHT]).toBe(0);
-    expectVector(visual().up, 0, Math.cos(3 * DEGREES), -Math.sin(3 * DEGREES));
+    expectVector(leaned().up, 0, Math.cos(3 * DEGREES), -Math.sin(3 * DEGREES));
     // Back to standing: the lean eases out by its half-life, whatever the switch's length
     setAnimationFact(entityId, 'lean', false);
     setAnimationFact(entityId, 'stand', true);
@@ -399,18 +492,21 @@ describe('the lean', () => {
     expect(values[PRESENTATION.DRIFT_X]).toBeCloseTo(0, 9);
     expect(values[PRESENTATION.DRIFT_Y]).toBeCloseTo(0, 9);
     expect(values[PRESENTATION.DRIFT_Z]).toBeCloseTo(0, 9);
-    expectVector(visual().up, 0, 1, 0);
+    expectVector(leaned().up, 0, 1, 0);
   });
 
   test('a settle starts it afresh', () => {
     state.relVelocity = { x: 3, y: 0, z: 0 };
-    state.yawRate = 1;
+    turnRate = 1;
     lean();
     expect(leanAngle()).toBeCloseTo(3 * DEGREES, 9);
-    // Hidden, then shown: the settle puts the lean at 0, the frame eases it half the way
+    // Hidden, then shown: the settle puts the lean and the velocity seen at 0, so its frame leans
+    // none; the next eases it half the way
     root.visible = false;
     frame();
     root.visible = true;
+    frame();
+    expect(leanAngle()).toBe(0);
     frame();
     expect(leanAngle()).toBeCloseTo(1.5 * DEGREES, 9);
   });
@@ -422,8 +518,9 @@ describe('the lean', () => {
     const measure = () => {
       const run = () => {
         for (let i = 0; i < FRAMES; i++) {
-          state.yawRate = i % 200 < 100 ? 1.5 : -1.5;
-          animationSystem(world, i % 3 ? 1 / 144 : 1 / 30);
+          const dt = i % 3 ? 1 / 144 : 1 / 30;
+          turnVelocity((i % 200 < 100 ? 1.5 : -1.5) * dt);
+          animationSystem(world, dt);
         }
       };
       run();

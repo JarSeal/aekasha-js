@@ -130,8 +130,7 @@ const FACT = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<
  * m/s² (the config's, read at the source's creation), for `timeToGround`. Then the frame's own
  * figures the writes read here rather than take as arguments (a double crossing a call V8 doesn't
  * inline is boxed, an allocation a frame): the ground speed, the move's amount (up to 1) and the
- * vertical velocity. Then the character's own turn rate (the state's `yawRate`, rad/s, positive
- * left), which a `LEAN` tilt reads whether the graph declares the Fact or not.
+ * vertical velocity.
  * @internal
  */
 export const CHARACTER_FACT_NUMBER = {
@@ -158,11 +157,10 @@ export const CHARACTER_FACT_NUMBER = {
   SPEED: 20,
   AMOUNT: 21,
   VELOCITY_Y: 22,
-  YAW_RATE: 23,
 } as const;
 
 /** How many slots `CharacterFactSource.numbers` has */
-const NUMBER_COUNT = CHARACTER_FACT_NUMBER.YAW_RATE + 1;
+const NUMBER_COUNT = CHARACTER_FACT_NUMBER.VELOCITY_Y + 1;
 
 /**
  * The grip's deceleration before a stop is observed, m/s²: the dynamic character's capsule on the
@@ -462,8 +460,7 @@ const writeFallFacts = (source: CharacterFactSource, values: Float64Array) => {
   if (slots[FACT.impactSpeed] >= 0) values[slots[FACT.impactSpeed]] = impact;
 };
 
-/** What the drift's tilt and travel read: the ground's normal, the capsule's size, the velocity,
- * the turn rate */
+/** What the drift's tilt and travel read: the ground's normal, the capsule's size, the velocity */
 const writeBodyNumbers = (
   source: CharacterFactSource,
   state: ReadState,
@@ -480,7 +477,6 @@ const writeBodyNumbers = (
   numbers[CHARACTER_FACT_NUMBER.VELOCITY_X] = velocity ? velocity.x : 0;
   numbers[CHARACTER_FACT_NUMBER.VELOCITY_Z] = velocity ? velocity.z : 0;
   numbers[CHARACTER_FACT_NUMBER.VELOCITY_Y] = velocity?.y ?? 0;
-  numbers[CHARACTER_FACT_NUMBER.YAW_RATE] = state.yawRate ?? 0;
   writeFloorNumbers(source, state);
 };
 
