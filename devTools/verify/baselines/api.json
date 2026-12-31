@@ -552,6 +552,7 @@
       "AnimationRig": "TypeAlias",
       "AnimationStepHistory": "TypeAlias",
       "BoneSocketData": "TypeAlias",
+      "BoneSocketJiggle": "TypeAlias",
       "BoneSocketOffset": "TypeAlias",
       "ClipNotifyList": "TypeAlias",
       "ClipPlayback": "TypeAlias",
@@ -641,6 +642,7 @@
       "getAimAngles": "Function",
       "GetAimAnglesOptions": "TypeAlias",
       "getAnimFootLock": "Function",
+      "getAnimSpringOffset": "Function",
       "getAnimState": "Function",
       "getAnimStatePart": "Function",
       "getAnimTilt": "Function",
@@ -677,7 +679,8 @@
       "CompiledAnimTransition": "TypeAlias",
       "CompiledSyncGroup": "TypeAlias",
       "formatAnimGraphPath": "Function",
-      "getAnimGraphProblems": "Function"
+      "getAnimGraphProblems": "Function",
+      "LEAN_DEFAULTS": "Variable"
     },
     "src/_engine/features/animation/graph/AnimGraphRuntime.ts": {
       "animGraphRuntime": "Variable"
@@ -758,7 +761,9 @@
       "AnimHandIkDef": "TypeAlias",
       "AnimHandWallDef": "TypeAlias",
       "AnimHeightMode": "TypeAlias",
+      "AnimJiggleDef": "TypeAlias",
       "AnimLayerDef": "TypeAlias",
+      "AnimLeanDef": "TypeAlias",
       "AnimLimbClampBone": "TypeAlias",
       "AnimLimbClampDef": "TypeAlias",
       "AnimLookAtDef": "TypeAlias",
@@ -771,6 +776,8 @@
       "AnimPhraseStartDef": "TypeAlias",
       "AnimPhraseStopDef": "TypeAlias",
       "AnimSpeedMatchDef": "TypeAlias",
+      "AnimSpringChainDef": "TypeAlias",
+      "AnimSpringColliderDef": "TypeAlias",
       "AnimStateDef": "TypeAlias",
       "AnimStrideWarpDef": "TypeAlias",
       "AnimSyncGroupDef": "TypeAlias",
@@ -919,11 +926,14 @@
       "applyChainIk": "Function",
       "applyTwoBoneIk": "Function",
       "blendRotations": "Function",
+      "createChainParts": "Function",
       "createIkModifierParts": "Function",
+      "findBone": "Function",
       "HAND_SOLVE": "Variable",
       "HAND_SOLVE_FLOATS": "Variable",
       "IkRigData": "TypeAlias",
-      "keepRotations": "Function"
+      "keepRotations": "Function",
+      "writeTip": "Function"
     },
     "src/_engine/features/animation/graph/IkTargets.ts": {
       "IK_TARGET": "Variable",
@@ -938,6 +948,17 @@
       "isInertializing": "Function",
       "startInertialization": "Function",
       "stopInertialization": "Function"
+    },
+    "src/_engine/features/animation/graph/Jiggle.ts": {
+      "applyJiggle": "Function",
+      "createJiggleParts": "Function",
+      "JiggleParts": "TypeAlias"
+    },
+    "src/_engine/features/animation/graph/JiggleCompile.ts": {
+      "CompiledJiggle": "TypeAlias",
+      "compileJiggle": "Function",
+      "JIGGLE_DEFAULTS": "Variable",
+      "JiggleSettingsDef": "TypeAlias"
     },
     "src/_engine/features/animation/graph/JointLimits.ts": {
       "createRigJointLimits": "Function",
@@ -978,6 +999,7 @@
       "resolveChoice": "Function"
     },
     "src/_engine/features/animation/graph/PoseIK.ts": {
+      "alignChainToPoints": "Function",
       "applyHingeLimit": "Function",
       "applySwingTwistLimit": "Function",
       "IK_SOLVE": "Variable",
@@ -1057,6 +1079,26 @@
     "src/_engine/features/animation/graph/RootTilt.ts": {
       "updateTilt": "Function"
     },
+    "src/_engine/features/animation/graph/SpringChain.ts": {
+      "applySpringChain": "Function",
+      "COLLIDER_END_FLOATS": "Variable",
+      "COLLIDER_FLOATS": "Variable",
+      "createSpringChainParts": "Function",
+      "getSpringCollidersAt": "Function",
+      "POINT_FLOATS": "Variable",
+      "SPRING_COLLIDER": "Variable",
+      "SPRING_POINT": "Variable",
+      "SPRING_SOLVE": "Variable",
+      "SPRING_STATE": "Variable",
+      "SpringChainParts": "TypeAlias",
+      "writeDefaultTip": "Function"
+    },
+    "src/_engine/features/animation/graph/SpringChainCompile.ts": {
+      "CompiledSpringChain": "TypeAlias",
+      "CompiledSpringCollider": "TypeAlias",
+      "compileSpringChain": "Function",
+      "SPRING_CHAIN_DEFAULTS": "Variable"
+    },
     "src/_engine/features/animation/graph/SyncGroups.ts": {
       "advanceStatePhase": "Function",
       "advanceSyncGroup": "Function",
@@ -1077,6 +1119,21 @@
       "toSyncPosition": "Function",
       "toSyncRate": "Function",
       "toSyncTime": "Function"
+    },
+    "src/_engine/features/animation/JiggleSpring.ts": {
+      "JIGGLE_IO": "Variable",
+      "JIGGLE_POINT": "Variable",
+      "JIGGLE_POINT_FLOATS": "Variable",
+      "JIGGLE_SOLVE": "Variable",
+      "JIGGLE_SOLVE_FLOATS": "Variable",
+      "JIGGLE_STATE": "Variable",
+      "JIGGLE_STATE_FLOATS": "Variable",
+      "jiggleIO": "Variable",
+      "jigglePose": "Variable",
+      "jiggleShown": "Variable",
+      "SPRING_CLOCK": "Variable",
+      "updateJiggle": "Function",
+      "writeJiggleSolve": "Function"
     },
     "src/_engine/features/animation/PoseBlend.ts": {
       "accumulateClip": "Function",
@@ -8539,7 +8596,9 @@
       "AnimHandIkDef",
       "AnimHandWallDef",
       "AnimHeightMode",
+      "AnimJiggleDef",
       "AnimLayerDef",
+      "AnimLeanDef",
       "AnimLimbClampBone",
       "AnimLimbClampDef",
       "AnimLookAtDef",
@@ -8552,6 +8611,8 @@
       "AnimPhraseStartDef",
       "AnimPhraseStopDef",
       "AnimSpeedMatchDef",
+      "AnimSpringChainDef",
+      "AnimSpringColliderDef",
       "AnimStateDef",
       "AnimStrideWarpDef",
       "AnimSyncGroupDef",
@@ -8586,6 +8647,7 @@
       "BoneRole",
       "BoneRoleMap",
       "BoneSocketData",
+      "BoneSocketJiggle",
       "BoneSocketOffset",
       "CheckedAnimLayers",
       "ClipContact",
@@ -8615,6 +8677,7 @@
       "detachFromBone",
       "getAimAngles",
       "getAnimFootLock",
+      "getAnimSpringOffset",
       "getAnimState",
       "getAnimStatePart",
       "getAnimTilt",

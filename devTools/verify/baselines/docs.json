@@ -2,8 +2,8 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 6166,
-      "total": 6166
+      "documented": 6213,
+      "total": 6213
     },
     "members": {
       "documented": 1551,
@@ -13,8 +13,8 @@
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 5610,
-        "total": 5610
+        "documented": 5657,
+        "total": 5657
       },
       "members": {
         "documented": 1375,
@@ -63,8 +63,8 @@
     },
     "engine/features/animation": {
       "exports": {
-        "documented": 220,
-        "total": 220
+        "documented": 234,
+        "total": 234
       },
       "members": {
         "documented": 0,
@@ -77,8 +77,8 @@
     },
     "engine/features/animation/graph": {
       "exports": {
-        "documented": 396,
-        "total": 396
+        "documented": 429,
+        "total": 429
       },
       "members": {
         "documented": 7,
