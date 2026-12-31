@@ -584,7 +584,7 @@ export const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): Field
         ),
         getSpringShareSpec(
           'stiffness',
-          'How much it keeps the clip’s shape, a 1/60 s step’s share: 0 hangs, 1 is the clip'
+          'How much it keeps the clip’s shape, a 1/60 s step’s share (0.1 about 2.2 Hz on a 1.25 m chain): 0 hangs, 1 at 60 steps a second is the clip'
         ),
         getSpringShareSpec('damping', 'The share of its points’ velocity lost a 1/60 s step'),
         {
@@ -608,7 +608,7 @@ export const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): Field
         {
           key: 'rate',
           label: MODIFIER_LABELS.rate,
-          hint: 'Its steps a second: the same steps at any frame rate',
+          hint: 'Its steps a second: the same steps at any frame rate, about the same swing at any rate',
           kind: 'number',
           min: 10,
           max: 240,

@@ -1140,13 +1140,17 @@ export type AnimSpringChainDef = {
    * child's origin, else its own segment continued past it). */
   tip?: readonly [number, number, number] | string;
   /** How much the chain keeps the clip's shape, 0-1: each point pulled toward where the clip has
-   * it from the point before it by this share a 1/60 s step (default 0.1; 0 hangs, 1 is the
-   * clip). */
+   * it from the point before it by this share a 1/60 s step, a spring that also damps its motion
+   * against the point before it (default 0.1: about 2.2 Hz on a 1.25 m chain; 0 hangs, 1 at 60
+   * steps a second is the clip). The swing is the same at any `rate`. */
   stiffness?: number;
   /** The share of the points' velocity lost a 1/60 s step, 0-1 (default 0.1). */
   damping?: number;
   /** The gravity on its points, × the app's (`AppConfig.physics.gravity`; default 1). */
   gravity?: number;
+  // p405 Phase 3: the app writes the wind for now (its Facts); the weather plan's wind system (p427,
+  // `docs/templates/todo-plan-prompts.txt`' "Weather system") is to add a world wind sampled
+  // through a kernel seam on top of this key, a scene without it unchanged
   /** The wind's push on its points, m/s² in the world: each a number, a numeric Fact's or Var's
    * name, or an expression over them, read each frame (default none). */
   wind?: { x?: number | string; y?: number | string; z?: number | string };
@@ -1154,7 +1158,8 @@ export type AnimSpringChainDef = {
   radius?: number;
   /** The spheres and capsules on the rig its points are kept out of (default none). */
   colliders?: readonly AnimSpringColliderDef[];
-  /** The steps a second, 10-240 (default 60): the same steps at any frame rate. */
+  /** The steps a second, 10-240 (default 60): the same steps at any frame rate, and about the
+   * same swing at any rate (fewer cost less). */
   rate?: number;
 };
 

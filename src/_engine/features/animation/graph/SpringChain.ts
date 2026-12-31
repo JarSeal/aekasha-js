@@ -15,7 +15,10 @@
 //   the damping's keep, the gravity and the wind × step²); then from the first out (follow the
 //   leader) each pulled by the stiffness toward the point before it + the pose's segment carried
 //   by the chain (turned by the rotation from the pose's segments to the simulated ones so far:
-//   a bending stiffness, the first segment pulled to the pose's direction), then put at its
+//   a bending stiffness, the first segment pulled to the pose's direction; the pull of the moved
+//   point is a spring and a damping of its velocity against the point before it, which keeps the
+//   chain from fluttering: at 60 steps a second both the stiffness, at another rate the spring ×
+//   step² and the damping × step, so the swing is the same, `writePull`), then put at its
 //   segment's length (the pose's, in the world) from the point before it; then the colliders (their
 //   ends lerped to the step's time like the pose: a sphere at its bone's origin + its offset, a
 //   capsule from there to its end's origin), each point, once at its length, out of each to its
@@ -255,7 +258,7 @@ export const createSpringChainParts = (
  * teleport (`FOOT_LOCK`'s rule: the chain starts afresh from the pose), the most of a frame's time
  * stepped through (15 steps at 60 Hz), the step the stiffness and damping are shares of, the
  * accumulator's rounding */
-const { TELEPORT, TELEPORT_SPEED, MAX_ADVANCE, SHARE_STEP, STEP_EPSILON } = SPRING_CLOCK;
+const { TELEPORT, TELEPORT_SPEED, MAX_ADVANCE, SHARE_STEP, STEP_EPSILON, MAX_PULL } = SPRING_CLOCK;
 /** A vector shorter than this (metres, squared) has no direction */
 const EPSILON = 1e-18;
 
@@ -277,10 +280,39 @@ let colliderEnds = new Float64Array(8 * COLLIDER_END_FLOATS);
 let stepEnds = new Float64Array(8 * COLLIDER_END_FLOATS);
 
 /** The doubles a step reads (none crosses a call): the pose's share of this frame's (0 last
- * frame's, 1 this one's), the share of a whole step it moves, its velocities' keep and the
- * stiffness's pull, its acceleration × step² */
-const STEP_NUMBER = { POSE_SHARE: 0, SHARE: 1, KEEP: 2, PULL: 3, AX: 4, AY: 5, AZ: 6 } as const;
-const numbers = new Float64Array(7);
+ * frame's, 1 this one's), the share of a whole step it moves, its velocities' keep, the
+ * stiffness's pull of each moved point and its spring's rest from the state's places, its
+ * acceleration × step² */
+const STEP_NUMBER = {
+  POSE_SHARE: 0,
+  SHARE: 1,
+  KEEP: 2,
+  PULL: 3,
+  SPRING: 4,
+  AX: 5,
+  AY: 6,
+  AZ: 7,
+} as const;
+const numbers = new Float64Array(8);
+
+/**
+ * The stiffness over `seconds` (`shares` of a 1/60 s step) into `numbers`: its pull of each moved
+ * point toward its target, `stiffness × shares` (at most 1), and the rest of its spring, from the
+ * state's places, `stiffness × shares²` (at most `MAX_PULL`) less the pull. The pull of a moved
+ * point is a spring (its share of the point's distance from its target) and a damping of its
+ * velocity against the point before it (its share of their difference, which the target carries):
+ * at 60 steps a second both are the stiffness, and the spring's rest is 0. At another rate the
+ * spring grows with the step's time² and the damping with its time, so the swing's frequency and
+ * its decay are the same at every rate.
+ */
+const writePull = (solve: Float64Array, shares: number) => {
+  const stiffness = solve[SPRING_SOLVE.STIFFNESS];
+  const pull = stiffness * shares;
+  const spring = stiffness * shares * shares;
+  const kept = pull > 1 ? 1 : pull;
+  numbers[STEP_NUMBER.PULL] = kept;
+  numbers[STEP_NUMBER.SPRING] = (spring > MAX_PULL ? MAX_PULL : spring) - kept;
+};
 
 /** The pose's points in the world into `posePoints` (the bones' origins from the chain's mesh,
  * the tip in the end's frame), and its segments' lengths into `lengths` */
@@ -493,6 +525,7 @@ const stepPoints = (state: Float64Array, solve: Float64Array, count: number, isK
   const share = numbers[STEP_NUMBER.SHARE];
   const keep = numbers[STEP_NUMBER.KEEP];
   const pull = numbers[STEP_NUMBER.PULL];
+  const spring = numbers[STEP_NUMBER.SPRING];
   const ax = numbers[STEP_NUMBER.AX] * share;
   const ay = numbers[STEP_NUMBER.AY] * share;
   const az = numbers[STEP_NUMBER.AZ] * share;
@@ -546,9 +579,14 @@ const stepPoints = (state: Float64Array, solve: Float64Array, count: number, isK
     const cx = sx + rw * kx + ry * kz - rz * ky;
     const cy = sy + rw * ky + rz * kx - rx * kz;
     const cz = sz + rw * kz + rx * ky - ry * kx;
-    next[b] += (next[a] + cx - next[b]) * pull;
-    next[b + 1] += (next[a + 1] + cy - next[b + 1]) * pull;
-    next[b + 2] += (next[a + 2] + cz - next[b + 2]) * pull;
+    // The pull of the moved point, then the rest of the spring from the state's places
+    const o = SPRING_STATE.POINTS + i * POINT_FLOATS + SPRING_POINT.X;
+    const ob = o - POINT_FLOATS;
+    next[b] += (next[a] + cx - next[b]) * pull + (state[ob] + cx - state[o]) * spring;
+    next[b + 1] +=
+      (next[a + 1] + cy - next[b + 1]) * pull + (state[ob + 1] + cy - state[o + 1]) * spring;
+    next[b + 2] +=
+      (next[a + 2] + cz - next[b + 2]) * pull + (state[ob + 2] + cz - state[o + 2]) * spring;
     let dx = next[b] - next[a];
     let dy = next[b + 1] - next[a + 1];
     let dz = next[b + 2] - next[a + 2];
@@ -628,8 +666,7 @@ const stepFrame = (
   state[SPRING_STATE.ACCUMULATOR] = before + advance;
   const shares = step / SHARE_STEP;
   numbers[STEP_NUMBER.KEEP] = Math.pow(1 - solve[SPRING_SOLVE.DAMPING], shares);
-  const stiffness = solve[SPRING_SOLVE.STIFFNESS];
-  numbers[STEP_NUMBER.PULL] = stiffness >= 1 ? 1 : 1 - Math.pow(1 - stiffness, shares);
+  writePull(solve, shares);
   numbers[STEP_NUMBER.SHARE] = 1;
   // The gravity and the wind (its slots read each frame over its constants), × step²
   const { wind, windSlots } = spring;
@@ -718,9 +755,7 @@ export const applySpringChain = (
   const remainder = state[SPRING_STATE.ACCUMULATOR];
   numbers[STEP_NUMBER.POSE_SHARE] = 1;
   numbers[STEP_NUMBER.SHARE] = remainder / step;
-  const stiffness = solve[SPRING_SOLVE.STIFFNESS];
-  numbers[STEP_NUMBER.PULL] =
-    stiffness >= 1 ? 1 : 1 - Math.pow(1 - stiffness, remainder / SHARE_STEP);
+  writePull(solve, remainder / SHARE_STEP);
   // The most points a step of the frame pushed (a whole step's shown one moves nothing)
   const hits = stepPoints(state, solve, count, false);
   if (hits > values[MODIFIER_VALUE.SPRING_HITS]) values[MODIFIER_VALUE.SPRING_HITS] = hits;

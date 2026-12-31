@@ -1146,7 +1146,7 @@ const SPRING_CHAIN_SHAPE = {
     .max(1)
     .optional()
     .describe(
-      "How much the chain keeps the clip's shape, 0-1: each point pulled toward where the clip has it from the point before it by this share a 1/60 s step (default 0.1; 0 hangs, 1 is the clip)."
+      "How much the chain keeps the clip's shape, 0-1: each point pulled toward where the clip has it from the point before it by this share a 1/60 s step, a spring that also damps its motion against the point before it (default 0.1: about 2.2 Hz on a 1.25 m chain; 0 hangs, 1 at 60 steps a second is the clip). The swing is the same at any rate."
     ),
   /** The share of the velocity lost a 1/60 s step. */
   damping: z
@@ -1193,7 +1193,9 @@ const SPRING_CHAIN_SHAPE = {
     .min(10)
     .max(240)
     .optional()
-    .describe('The steps a second, 10-240 (default 60): the same steps at any frame rate.'),
+    .describe(
+      'The steps a second, 10-240 (default 60): the same steps at any frame rate, and about the same swing at any rate (fewer cost less).'
+    ),
 } satisfies Record<keyof AnimSpringChainDef, z.ZodType>;
 
 // p405 Phase 2

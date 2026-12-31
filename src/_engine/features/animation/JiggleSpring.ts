@@ -87,7 +87,8 @@ export const JIGGLE_STATE_FLOATS = JIGGLE_STATE.POINTS + 2 * JIGGLE_POINT_FLOATS
  * the most of a frame's time stepped through (`MAX_ADVANCE`, seconds: a hitch's or an animation
  * LOD's held frames, the rest dropped); the step the stiffness and damping are given for
  * (`SHARE_STEP`, seconds); a step's time short of a whole one by less than `STEP_EPSILON` (seconds)
- * a whole one (the accumulator's rounding).
+ * a whole one (the accumulator's rounding); the largest pull a step (`MAX_PULL`: the spring's
+ * acceleration × the step's time², its swing then at most a quarter turn a step: past 4 it grows).
  * @internal
  */
 export const SPRING_CLOCK = {
@@ -96,6 +97,7 @@ export const SPRING_CLOCK = {
   MAX_ADVANCE: 0.25,
   SHARE_STEP: 1 / 60,
   STEP_EPSILON: 1e-9,
+  MAX_PULL: 2,
 } as const;
 
 /**
@@ -137,8 +139,7 @@ export const jigglePose = new Float64Array(6);
  */
 export const jiggleShown = new Float64Array(6);
 
-/** The largest pull a step (its swing then at most a quarter turn a step: past 4 it grows) */
-const MAX_PULL = 2;
+const { MAX_PULL } = SPRING_CLOCK;
 /** A vector shorter than this (metres, squared) has no direction */
 const EPSILON = 1e-18;
 

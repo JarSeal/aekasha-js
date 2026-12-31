@@ -441,6 +441,14 @@ describe("a SPRING_CHAIN's frame", () => {
       expect(at30[i].distanceTo(at60[i])).toBeLessThan(0.01);
       expect(at144[i].distanceTo(at60[i])).toBeLessThan(0.01);
     }
+    if (process.env.AEK_SPRING_FIGURES) {
+      const off = (points: THREE.Vector3[]) =>
+        Math.max(...points.map((point, i) => point.distanceTo(at60[i])));
+      // eslint-disable-next-line no-console -- the measurement's figures, run only by hand
+      console.info(
+        `frames: 30 Hz ${(off(at30) * 1000).toFixed(2)} mm, 144 Hz ${(off(at144) * 1000).toFixed(2)} mm`
+      );
+    }
   });
 
   test('a long frame is stepped through, at most 0.25 s of it', async () => {
@@ -468,6 +476,94 @@ describe("a SPRING_CHAIN's frame", () => {
     // The simulated chain hangs; the bones can't follow it
     expect(stepTipOf().distanceTo(new THREE.Vector3(0, -1.25, 0))).toBeLessThan(0.02);
     expect(tipOf().distanceTo(stepTipOf())).toBeGreaterThan(0.1);
+  });
+});
+
+// p405 Phase 3: the swing's figures, `AEK_SPRING_FIGURES=1` prints them
+
+/** The tip's lag along x behind the pose's (m) each 60 Hz frame after the root, moving at 1 m/s
+ * along +x for 0.3 s, stops; the chain upright, no gravity */
+const swingSeries = async (spring: Partial<AnimSpringChainDef>) => {
+  await attachAsync({ gravity: 0, ...spring });
+  run(0.2);
+  run(0.3, 1 / 60, (t) => root.position.set(t, 0, 0));
+  const series: number[] = [];
+  run(3, 1 / 60, () => series.push(tipOf().x - poseTipOf().x));
+  world.deleteEntity(entityId);
+  return series;
+};
+
+/** A swing's figures: its frequency (Hz, from its first three zero crossings), its largest offset
+ * (cm) and the time from the stop it stays under a tenth of it (seconds) */
+const swingFiguresOf = (series: readonly number[], dt = 1 / 60) => {
+  const crossings: number[] = [];
+  for (let i = 1; i < series.length; i++) {
+    if (Math.sign(series[i]) !== Math.sign(series[i - 1])) crossings.push(i * dt);
+  }
+  const largest = Math.max(...series.map(Math.abs));
+  let settle = 0;
+  series.forEach((swing, i) => {
+    if (Math.abs(swing) >= largest / 10) settle = (i + 1) * dt;
+  });
+  const frequency = crossings.length >= 3 ? 1 / (crossings[2] - crossings[0]) : 0;
+  if (process.env.AEK_SPRING_SERIES) {
+    // eslint-disable-next-line no-console -- the measurement's series, run only by hand
+    console.info(
+      series
+        .filter((_, i) => i % 6 === 0)
+        .map((v) => (v * 100).toFixed(1))
+        .join(' ')
+    );
+  }
+  return { frequency, largest: largest * 100, settle };
+};
+
+const printSwing = (name: string, figures: ReturnType<typeof swingFiguresOf>) => {
+  if (!process.env.AEK_SPRING_FIGURES) return;
+  // eslint-disable-next-line no-console -- the measurement's figures, run only by hand
+  console.info(
+    `${name}: ${figures.frequency.toFixed(2)} Hz, largest ${figures.largest.toFixed(1)} cm, under a tenth after ${figures.settle.toFixed(2)} s`
+  );
+};
+
+describe("a SPRING_CHAIN's swing", () => {
+  beforeEach(() => {
+    setAnimationRuntime(graphTestRuntime);
+    lodState.frame = 0;
+  });
+  afterEach(() => {
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+  });
+
+  test('the same swing at every rate: its frequency, its reach and its decay', async () => {
+    const at60 = swingFiguresOf(await swingSeries({ stiffness: 0.1, damping: 0.1 }));
+    printSwing('rate 60', at60);
+    const others: [number, ReturnType<typeof swingFiguresOf>][] = [];
+    for (const rate of [30, 120, 144, 240]) {
+      const figures = swingFiguresOf(await swingSeries({ stiffness: 0.1, damping: 0.1, rate }));
+      printSwing(`rate ${rate}`, figures);
+      others.push([rate, figures]);
+    }
+    for (const [, figures] of others) {
+      expect(Math.abs(figures.frequency / at60.frequency - 1)).toBeLessThan(0.05);
+      expect(Math.abs(figures.largest / at60.largest - 1)).toBeLessThan(0.2);
+      expect(Math.abs(figures.settle - at60.settle)).toBeLessThan(0.15);
+    }
+  });
+
+  test.skipIf(!process.env.AEK_SPRING_FIGURES)('the figures by stiffness and damping', async () => {
+    for (const [stiffness, damping] of [
+      [0.1, 0.1],
+      [0.05, 0.1],
+      [0.3, 0.1],
+      [0.1, 0.03],
+      [0.1, 0.3],
+    ]) {
+      const figures = swingFiguresOf(await swingSeries({ stiffness, damping }));
+      printSwing(`stiffness ${stiffness}, damping ${damping}`, figures);
+      expect(figures.largest).toBeGreaterThan(0);
+    }
   });
 });
 
