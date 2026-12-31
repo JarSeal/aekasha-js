@@ -916,7 +916,8 @@ and the game: legs that stride further than their clip, hips turned toward the m
 turned to an aim and a gun's barrel put on it, feet held where they landed and stood on the ground
 under each, hands and a head kept out of the floor in a tumble, a head turned to look at something,
 a hand on the grip of what it holds or flat on a wall, a claw reaching for a point
-([Reaching with IK](#reaching-with-ik)). They're the graph's `modifiers`
+([Reaching with IK](#reaching-with-ik)), a tail swinging behind the body
+([Secondary motion](#secondary-motion)). They're the graph's `modifiers`
 ([`AnimModifierDef`](api:AnimModifierDef)), run in their order on the layers' pose before the
 bones are written:
 
@@ -1132,6 +1133,7 @@ eased in and out. The point is an [IK target](#reaching-with-ik) of the graph:
 import { defineAnimGraph } from 'aekasha/animation';
 
 const graph = defineAnimGraph({
+  facts: {},
   targets: { lookAt: { type: 'POINT' } },
   modifiers: [
     // Last but a LIMB_CLAMP: after an AIM_YAW, so the head looks from where the chest aims
@@ -1279,6 +1281,7 @@ gun itself:
 import { defineAnimGraph } from 'aekasha/animation';
 
 const graph = defineAnimGraph({
+  facts: {},
   targets: {
     aim: { type: 'POINT' },
     // Its position the muzzle, its +z the barrel's direction
@@ -1469,6 +1472,7 @@ it, a rifle's:
 import { defineAnimGraph } from 'aekasha/animation';
 
 const graph = defineAnimGraph({
+  facts: {},
   targets: { rifleSling: { type: 'TRANSFORM' }, handguard: { type: 'TRANSFORM' } },
   modifiers: [
     // The right hand's grip on the rifle where it hangs, over the part of the draw its clip says
@@ -1711,6 +1715,180 @@ A hinge keeps no twist about its bone, and the toolkit's clips twist the legs an
 and forearms. A CCD or FABRIK chain through a knee would drop that twist: solve legs and arms with
 `TWO_BONE_IK` or `HAND_IK`, which limit nothing.
 :::
+
+### Secondary motion
+
+The motion that follows the motion: a tail swinging behind a running body, a tentacle whipping on
+after its strike, an ear flicking as the head turns, a lantern swinging from a hand. Two pose
+modifiers make it:
+
+- **`SPRING_CHAIN`**, a line of bones (a tail, a tentacle, an antenna, a strap) swinging behind the
+  motion, under gravity and the wind, kept out of spheres and capsules on the rig.
+- **`JIGGLE`**, one bone (an ear, a pouch, a soft part) on a damped spring from its pose.
+
+They're for what's shown: no physics bodies, on the animation clock, a few microseconds a chain,
+nothing allocated. Each runs on the pose the modifiers before it left, so put a spring after what
+moves the bones it hangs from (the feet, an aim) and before an IK that should reach from its swing.
+
+#### `SPRING_CHAIN`
+
+[`AnimSpringChainDef`](api:AnimSpringChainDef): `from` down to `to`, by role or by bone name, as a
+[`CHAIN_IK`](#chain-ik)'s. `from`'s origin stays where the clip puts it; it and every bone under it
+to `to` swing. A quadruped's tail, kept out of its hind legs:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: {},
+  modifiers: [
+    {
+      type: 'SPRING_CHAIN',
+      from: 'Tail1',
+      to: 'Tail7',
+      stiffness: 0.7,
+      // The tail's thickness against its colliders, metres
+      radius: 0.05,
+      colliders: [
+        // A capsule down each hind leg, from the hip to the hock
+        { bone: 'BackUpperLeg.L', end: 'BackLowerLeg.L', radius: 0.07 },
+        { bone: 'BackUpperLeg.R', end: 'BackLowerLeg.R', radius: 0.07 },
+      ],
+    },
+  ],
+  layers: [
+    // Whatever plays: the tail follows the clip's own swish
+  ],
+});
+```
+
+- **The points:** each bone's origin, and the chain's **`tip`**, its last point: `[x, y, z]` in
+  `to`'s frame or a [rig socket](#bones-sockets-and-attachments) on it. By default it's `to`'s
+  child's origin, else `to`'s own length continued past it; a chain whose end has neither is
+  refused (give it a tip).
+- **`stiffness`** (0-1, default 0.1): how much the chain keeps the clip's shape. Each point is
+  pulled toward where the clip has it from the point before it, so each joint keeps its bend: 0
+  hangs, 1 follows the clip. At the default a 1.25 m chain swings at about 2.2 Hz, back within a
+  tenth of its swing 1.5 s after the body stops, and laid level its tip sags 5 cm. A long chain
+  needs more (the tip below).
+- **`damping`** (0-1, default 0.1): the share of the points' velocity lost each 1/60 s. The
+  stiffness damps too, so the default chain settles in 1.5 s, at 0.03 in 2.8 s, at 0.3 in half a
+  second.
+- **`gravity`** (default 1): × the app's (`AppConfig`'s `physics.gravity`, (0, −9.81, 0) by
+  default).
+- **`wind`** (`{ x, y, z }`, m/s² in the world, default none): each a number, a numeric Fact or
+  Var, or an expression, read each frame. The engine writes none: your code sets the Facts, and a
+  gust is a Fact you change.
+- **`colliders`** ([`AnimSpringColliderDef`](api:AnimSpringColliderDef)): a sphere at `bone`'s
+  origin + `offset` (in its frame, the rig's units), or with `end` a capsule from there to `end`'s
+  origin; bones by role or name, `radius` in metres. The chain's own **`radius`** is added. They're
+  read from the pose before the chain moves, so a leg is where its clip puts it.
+- **`rate`** (10-240 steps a second, default 60) is what it costs, not how it swings: a chain
+  swings at 2.2 Hz at every rate from 30 to 240, so a crowd's chains can step at 30 for half the
+  work.
+- **`weight`**, `weightBlendTime` and `layer` as every modifier's: under 1, each bone is blended
+  from the clip's rotation toward the spring's.
+
+How it behaves:
+
+- **In the world:** its points are simulated where the model is, so the body's motion is the
+  chain's inertia. A run trails a tail out behind, a stop swings it forward, a turn swings it
+  wide. Its first point stays on the pose.
+- **Fixed steps:** it steps at its `rate` whatever the frame rate, and a frame shows the chain at
+  that frame's time (the last step carried on to it), so it swings the same at 30, 60 and 144
+  frames a second (the test chain's tip within 2 mm) and a screenshot doesn't depend on the frame
+  rate. A long frame is stepped through, at most 0.25 s of it.
+- **Joint limits:** each bone is turned onto its points within its [joint limit](#joint-limits)
+  (the rig's; a rig without limits: free). The limits hold the bones, not the points, so a joint at
+  its limit holds while the chain swings past it and leaves it as the chain comes back.
+- **The colliders hold the points:** each point is kept out of every collider at its length from
+  the point before it, so the bones land on the points. A segment between two points can pass
+  through a collider thinner than their spacing: keep a collider wider than the chain's bones are
+  long.
+- **It starts again at rest on the pose** at a settle, at weight 0, after an off-screen stretch
+  under an [animation LOD](#animation-lod), and when its first bone moves more than 1 m (or faster
+  than 25 m/s) in a frame, so a teleport doesn't fling it.
+- [`getAnimSpringOffset`](api:getAnimSpringOffset)`(entityId)` reads how far the graph's first
+  chain's tip is from the clip's (metres in the world; undefined without a chain): to show it, or to
+  drive a sound by it.
+
+::: tip A long chain's soft joints add up
+The default stiffness suits a short chain. On the toolkit's 1.5 m tentacle, twelve bones at 0.3
+(with half the gravity) sagged up to 12 cm standing, and a strike flung it more than a metre off
+its clip. At 0.7 it stands within 4 cm of the clip's tip and still whips half a metre at the lash.
+Tune a long chain from about 0.7 down, by eye, in its liveliest clip.
+:::
+
+#### The toolkit's creatures
+
+The toolkit's tentacle and horse each have a graph beside the model, ready to run and to copy for a
+creature of your own.
+
+**The tentacle** (`creatures/tentacle/`, its clip set `tentacle`): the idle's sway, and a strike on
+the action `strike`; a `SPRING_CHAIN` over its twelve bones, in the wind of two Facts, kept out of
+a sphere in its body; and after it a `FABRIK` `CHAIN_IK` reaching for the target `reach` while the
+Fact `reaching` is on.
+
+<<< src/toolkit/models/creatures/tentacle/tentacle.animGraph.json
+
+- **The spring before the reach:** the reach starts from the swinging chain and lands exactly on
+  its target, and when it lets go the tentacle is already moving. The other way round, the spring
+  after the reach missed the target by 2 cm (its lag and sag) and moved the tip up to 7.4 cm a
+  frame as the reach eased in.
+- **Measured** on its model at 60 frames a second: standing, its tip within 3.5 cm of the clip's;
+  the strike's lash 52 cm off the clip at its widest, back within 2 cm of standing 1.45 s after the
+  request; carried at 1.6 m/s, trailing up to 16 cm; 10 m/s² of wind leaning it 9 cm; the reach on
+  its target, easing in and out without moving the tip more than 4.8 cm a frame.
+
+```ts
+import {
+  requestAnimationAction,
+  setAnimationFact,
+  setAnimationGraphAsync,
+  setAnimationTarget,
+} from 'aekasha/animation';
+
+await setAnimationGraphAsync(tentacle, 'tentacle', { clipSets: { tentacle: 'tentacle' } });
+// A strike: the spring whips on after the lash
+requestAnimationAction(tentacle, 'strike');
+// A gust along +x, m/s²
+setAnimationFact(tentacle, 'windX', 8);
+// A reach: where, then the reach eased in over 0.4 s
+setAnimationTarget(tentacle, 'reach', { position: { x: 0.45, y: 0.9, z: 0.5 } });
+setAnimationFact(tentacle, 'reaching', true);
+```
+
+**The horse** (`creatures/horse/`, its clip set `horse`): one AnimState playing the slot `clip` (the
+set's `Idle`), a `SPRING_CHAIN` on its tail kept out of three capsules (across the hindquarters and
+down each hind leg), and a `JIGGLE` on each ear. Another clip is a clip set over the toolkit's:
+
+```ts
+import { setAnimationGraphAsync } from 'aekasha/animation';
+
+await setAnimationGraphAsync(horse, 'horse', {
+  // The last set over the others: its clip in the slot
+  clipSets: { horse: 'horse', gallop: { importId: 'horse', clips: { clip: 'Gallop' } } },
+});
+```
+
+Its tail at stiffness 0.7 follows the clips' own swish standing and lags behind a gallop or a kick
+(measured against the clip's own tail, each clip 1 s in, then 4 s):
+
+| Off the clip's tail, mean / max | `Idle`       | `Walk`       | `Gallop`   | `Attack_Kick` |
+| ------------------------------- | ------------ | ------------ | ---------- | ------------- |
+| The tail                        | 1.5 / 2.4 cm | 1.8 / 4.1 cm | 11 / 28 cm | 6.8 / 21 cm   |
+
+Its ears stay under 1° off the clip standing, up to 11° in the gallop and 18° in a kick, within
+their 20°. No point of the tail goes into a collider in any clip, where some of the clips' own
+tails go into the legs. `Jump_toIdle` and `Death` aren't loops: played looped, the jump back at
+the wrap flings the tail.
+
+The app's `animationShowcase` scene has them in its creature row (key `s`, or
+`?isDebug=true&startScene=animationShowcase&animationShowcaseView=creatures`): five tentacles
+(still, carried, striking, in the wind and reaching) and five horses side on (`Idle`, `Walk`,
+`Gallop`, `Attack_Kick`, `Idle_HitReact_Left`), each labelled with its tip's offset from
+`getAnimSpringOffset`. The main stage's tentacle and horse rows play the same clips without
+springs, to compare.
 
 ## Humanoid locomotion
 
@@ -2975,7 +3153,9 @@ needing `lod()`). A **level** by screen size says how often it's evaluated:
 
 Between its frames an instance holds its pose. The model still moves with its body, since its
 bones are placed relative to it, and the time it missed is added at its next frame, so it doesn't
-fall behind and each notify comes once. The instances are staggered, so each frame poses about half
+fall behind and each notify comes once. A [spring](#secondary-motion) steps through the time it
+missed (at most 0.25 s at once), so a chain posed every 4th frame swings as it would every frame;
+after an off-screen stretch it starts again at rest on the pose. The instances are staggered, so each frame poses about half
 of those at every 2nd frame and a quarter of those at every 4th. A character coming into view, or spawned, is posed on its first frame whatever
 its rate: you never see a stale pose. The levels have a hysteresis (0.1), so a character on a
 threshold doesn't flicker between rates.
@@ -3179,7 +3359,10 @@ starts from the question and leads to the tool, the cause and the fix.
     off forward · head misses 2.0° · eyes 0.0°", ", held at the edge" with `'HOLD'`), "let go:
     target 150.0° off forward, past 100.0°" or "its target lookAt is unset". A `TWO_BONE_IK`'s or
     `CHAIN_IK`'s weight, its miss and the iterations its solve took ("weight 1.00 · miss 0.1 cm · 7
-    iterations"), or "its target grip is unset". A `HAND_IK`'s weight, its share of its AnimStates
+    iterations"), or "its target grip is unset". A `SPRING_CHAIN`'s steps this frame, how far its
+    tip is from the clip's and the points on its colliders ("weight 1.00 · 6 steps · tip 12.3 cm
+    off the pose · 1 point on colliders"), or "started afresh on the pose" the frame it starts
+    again. A `HAND_IK`'s weight, its share of its AnimStates
     and curve, how far the clip's hand was from the target and what the solve missed ("weight 0.80
     · share 0.80 · gap 12.3 cm · miss 0.0 cm"), or at weight 0 why: its target unset, its layer out,
     "out of its AnimStates", "its curve grip is at 0", or "off: its tip names the socket …" the rig
@@ -3197,7 +3380,9 @@ starts from the question and leads to the tool, the cause and the fix.
     the direction it eases toward, the target and the miss, and each eye's look as far as the
     target; a `HAND_IK`'s arm and pole, its target (with the frame the tip takes there), its tip
     now and where the clip had it, and on a wall its three rays to their hits and the wall's plane
-    at the shoulder (in the feet's colour while the hand is on it). It needs
+    at the shoulder (in the feet's colour while the hand is on it); a `SPRING_CHAIN`'s chain as
+    shown to its tip, the clip's beside it, a cross at each simulated point, its colliders at
+    their radius + the chain's, and its tip's offset from the clip's. It needs
     [lines](hub:features/lines).
   - **IK targets**, for a graph that declares some: each one's source and where it was last read
     ("world at (0.41, 0.06, 0.62)", "entity crate at (…)", "bone hand_l of hero at (…) · offset",
@@ -3294,7 +3479,9 @@ isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, 
   `CHAIN_IK` [`AnimChainIkDef`](api:AnimChainIkDef), `LIMB_CLAMP`
   [`AnimLimbClampDef`](api:AnimLimbClampDef) with [`AnimLimbClampBone`](api:AnimLimbClampBone),
   `LOOK_AT` [`AnimLookAtDef`](api:AnimLookAtDef), `AIM_IK` [`AnimAimIkDef`](api:AnimAimIkDef),
-  `HAND_IK` [`AnimHandIkDef`](api:AnimHandIkDef) with [`AnimHandWallDef`](api:AnimHandWallDef));
+  `HAND_IK` [`AnimHandIkDef`](api:AnimHandIkDef) with [`AnimHandWallDef`](api:AnimHandWallDef),
+  `SPRING_CHAIN` [`AnimSpringChainDef`](api:AnimSpringChainDef) with
+  [`AnimSpringColliderDef`](api:AnimSpringColliderDef));
   the IK targets
   [`AnimTargetDef`](api:AnimTargetDef).
 - IK targets on an instance: [`setAnimationTarget`](api:setAnimationTarget) with
