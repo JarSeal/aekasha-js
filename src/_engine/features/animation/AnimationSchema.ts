@@ -405,7 +405,7 @@ const STATE_SHAPE = {
     .enum(TILT_MODES)
     .optional()
     .describe(
-      "How the visual tilts against the body while it's the base layer's current AnimState (default BODY): BODY with the body, UPRIGHT upright on the ground under it (a get-up from lying), GROUND along the ground's normal (a slide), LEAN rolled into its turn about the feet by the character's turn rate × its speed (the drift's lean)."
+      "How the visual tilts against the body while it's the base layer's current AnimState (default BODY): BODY with the body, UPRIGHT upright on the ground under it (a get-up from lying), GROUND along the ground's normal (a slide), LEAN rolled into its turn about the feet by its path's turn rate × its speed (the drift's lean)."
     ),
   /** Where the visual stands while it's the base layer's current AnimState. */
   height: z
@@ -1449,7 +1449,7 @@ const GRAPH_SHAPE = {
             .positive()
             .optional()
             .describe(
-              'The sideways acceleration that leans the visual angle, m/s²: the turn rate (rad/s) × the ground speed (m/s) (default 7: a jog at 5.4 m/s round a 4 m circle).'
+              'The sideways acceleration that leans the visual angle, m/s²: the ground velocity’s turn rate (rad/s) × the ground speed (m/s) (default 7: a jog at 5.4 m/s round a 4 m circle).'
             ),
           /** The most it leans, degrees. */
           maxAngle: z
@@ -1471,7 +1471,7 @@ const GRAPH_SHAPE = {
         } satisfies Record<keyof AnimLeanDef, z.ZodType>)
         .optional()
         .describe(
-          'How a LEAN AnimState leans the visual into its turn: angle at a sideways acceleration (the turn rate × the speed) of acceleration, in proportion, at most maxAngle, eased with halfLife.'
+          'How a LEAN AnimState leans the visual into its turn: angle at a sideways acceleration (its path’s turn rate × its speed) of acceleration, in proportion, at most maxAngle, eased with halfLife.'
         ),
     } satisfies Record<keyof AnimDriftDef, z.ZodType>)
     .optional()

@@ -80,10 +80,10 @@ wrong place is a socket's numbers (the item is put in the socket's frame) or the
 ### Where is the visual?
 
 A character's visual is mounted on its body and may part from it for a while: turned (a turn in
-place holds the feet), tilted (a get-up), raised or lowered to the floor
+place holds the feet), tilted (a get-up, a lean into a curve), raised or lowered to the floor
 ([The visual against the body](hub:features/animation#the-visual-against-the-body)). The section's
-**Drift** row says how far and why: "22.5° right · HOLD", the tilt's mode and angle, "height
--40.0 cm GROUND". The Character state window's **Gizmos** draw the body's capsule, its floor ray and
+**Drift** row says how far and why: "22.5° right · HOLD", the tilt's mode and angle, "lean 3.0°",
+"height -40.0 cm GROUND". The Character state window's **Gizmos** draw the body's capsule, its floor ray and
 its facing over the model.
 
 ### What does it cost?

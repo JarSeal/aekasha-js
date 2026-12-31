@@ -109,7 +109,7 @@ const LEAN_FIELDS: Record<
     default: 7,
   },
   acceleration: {
-    hint: 'The sideways acceleration (the turn rate × the speed) that leans it the angle above',
+    hint: 'The sideways acceleration (the path’s turn rate × the speed) that leans it the angle above',
     unit: 'm/s²',
     min: 0.1,
     step: 0.5,

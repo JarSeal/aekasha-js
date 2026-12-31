@@ -316,8 +316,8 @@ export type AnimHeightMode = 'BODY' | 'GROUND';
  * - `'GROUND'`: its up along the ground's normal (a character's `groundNormal`), standing where the
  *   capsule touches the slope (a slide lying on it).
  * - `'LEAN'`: rolled into its turn about the ground under the body (the feet's line): its up
- *   tilted toward the body's sideways acceleration, a character's turn rate (`yawRate`) × its
- *   ground velocity, by the graph's `drift.lean` (an angle per acceleration, clamped, eased; see
+ *   tilted toward the sideways acceleration of its path, the turn rate of a character's ground
+ *   velocity × that velocity (a turn on the spot leans none), by the graph's `drift.lean` (an angle per acceleration, clamped, eased; see
  *   {@link AnimLeanDef}). Forward, a roll toward the turn; backward the other way; strafing, a
  *   lean forward or back. Without a character, upright.
  */
@@ -325,14 +325,14 @@ export type AnimTiltMode = 'BODY' | 'UPRIGHT' | 'GROUND' | 'LEAN';
 
 /**
  * How a `'LEAN'` AnimState leans the visual into its turn (see {@link AnimTiltMode}): `angle` at a
- * sideways acceleration (the body's turn rate × its speed) of `acceleration`, in proportion to it,
+ * sideways acceleration (its path's turn rate × its speed) of `acceleration`, in proportion to it,
  * at most `maxAngle`, eased with `halfLife`.
  */
 export type AnimLeanDef = {
   /** Degrees of lean at `acceleration` (default 7: the clip library's jog leans). */
   angle?: number;
-  /** The sideways acceleration that leans the visual `angle`, m/s²: the turn rate (rad/s) × the
-   * ground speed (m/s) (default 7: a jog at 5.4 m/s round a 4 m circle). */
+  /** The sideways acceleration that leans the visual `angle`, m/s²: the ground velocity's turn rate
+   * (rad/s) × the ground speed (m/s) (default 7: a jog at 5.4 m/s round a 4 m circle). */
   acceleration?: number;
   /** The most it leans, degrees (default 12). A faster body leans more for the same turn, up to
    * it. */

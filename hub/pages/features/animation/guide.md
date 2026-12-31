@@ -878,6 +878,10 @@ a base layer's AnimState let it part from the body for a while, and the body nev
     get-up from lying, as the body rights itself.
   - `'GROUND'`: its up along the ground's normal, standing where the capsule touches the slope: a
     slide lying on it.
+  - `'LEAN'`: rolled into the curve of its path about the feet's line, as a runner leans round a
+    bend ([Leaning into turns](#leaning-into-turns)). For the blend it counts as `'BODY'`, so a
+    get-up cut by a move still blends out over the switch; the lean eases in and out by a half-life
+    of its own, in any AnimState.
 
   The tilt blends in over the row's `duration` into the AnimState, and out over the one out of it.
   [`getAnimTilt`](api:getAnimTilt) reads the angle it's turned by.
@@ -907,7 +911,64 @@ a base layer's AnimState let it part from the body for a while, and the body nev
 A Phrase's start and stop take their own `yaw`; its loop, and all of them for `tilt` and
 `height`, the Phrase's. The settings are the base layer's only (an error on another layer), and a
 graph that uses none of them costs nothing for them. The graph's `drift`
-([`AnimDriftDef`](api:AnimDriftDef)) holds the rates, the limits and the floor.
+([`AnimDriftDef`](api:AnimDriftDef)) holds the rates, the limits, the floor and the lean.
+
+#### Leaning into turns
+
+A `'LEAN'` AnimState rolls the visual into its turn about the ground under the body: the feet stay
+on their line and the hips and the head go in, as the clip library's lean clips do. The toolkit's
+[locomotion graph](#what-it-plays) leans its `move` so:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: {},
+  // The lean's defaults, written out
+  drift: { lean: { angle: 7, acceleration: 7, maxAngle: 12, halfLife: 0.15 } },
+  layers: [
+    {
+      name: 'base',
+      entry: 'move',
+      states: [{ name: 'move', motion: { slot: 'jog' }, tilt: 'LEAN' }],
+    },
+  ],
+});
+```
+
+- **What it leans by:** the curve of the body's path, its ground velocity's turn rate × that
+  velocity: the sideways acceleration a body on that path has. The body's facing doesn't count: a
+  turn on the spot leans none, nor a start that turns the body while it still moves straight, and
+  a curve leans at any facing, backing round it the other way, strafing round it forward or back.
+  Under 0.5 m/s it doesn't lean, and without a character it stands upright.
+- **How far:** `drift.lean` ([`AnimLeanDef`](api:AnimLeanDef)): `angle` (degrees, default 7) at a
+  sideways acceleration of `acceleration` (m/s², default 7: a jog round a 4 m circle), in
+  proportion, at most `maxAngle` (degrees, default 12). A faster body leans more for the same
+  curve, up to the clamp. It's a gain and a clamp, not physics: a body leaning truly into the turn
+  a dynamic character makes at a jog would lie at 70°.
+- **Eased, then clamped:** it goes half the way to its target in `halfLife` (seconds, default
+  0.15; 0 at once), so a path turning in steps (a body's velocity changes at the physics steps, a
+  route's corners) averages out, and a reversed curve rolls through upright.
+- **The feet and the aim:** under a lean, [`FOOT_IK`](#pose-modifiers) keeps the feet on the floor
+  and a planted foot flat on it, the pelvis dropping for the leg that needs it, and
+  [`getAimAngles`](api:getAimAngles) measures in the leaned frame: an aim takes the roll out the
+  next frame, and an [`AIM_IK`](#the-barrel-on-the-point) closes the rest.
+- [`getAnimTilt`](api:getAnimTilt) includes the lean.
+
+Measured on the toolkit graph at the defaults (the Ækasha mannequin and the MPFB human on dynamic
+characters, WebGPU in Chrome, the median of each lap):
+
+| Path                                                       | Lean                                        |
+| ---------------------------------------------------------- | ------------------------------------------- |
+| A jog round a 4 m circle (5.4 m/s)                         | 6.7°                                        |
+| A sprint round it (8.3 m/s: 17 m/s²)                       | 11.6°, at the clamp                         |
+| A walk round a 2 m circle                                  | 0.9°                                        |
+| A walk or a jog starting 90° or 170° to its side           | 0°                                          |
+| A cut: a jog's 135° corner, its velocity turned at 30 m/s² | The clamp at the corner (1.7° over the leg) |
+
+The app's `animationShowcase` scene runs them in its locomotion row:
+`?isDebug=true&startScene=animationShowcase&animationShowcaseLegs=lean` starts both humans at the
+laps (a jog round a circle each way, a sprint, a walk).
 
 ### Pose modifiers
 
@@ -2007,6 +2068,8 @@ the [Armed character example](hub:examples/armed-character) has a pistol and a r
     the jog ring and the sprint at their clips' velocities, in the sync group `feet`, speed
     matched.
   - **Its stops**, by the planted foot and the speed, are distance matched to `stopDistance`.
+  - **Its lean:** the whole Phrase leans into the curve of the body's path (`tilt: 'LEAN'`, at the
+    [lean's defaults](#leaning-into-turns)).
   - **A pivot** (the move reversed above 2.5 m/s) plays a jog pivot matched to the reversal.
 - **Crouched:** `Crouch_Enter` at `crouchBlend` and `Crouch_Exit` at `1 - crouchBlend` (phase
   matches), so the mesh crouches as fast as the capsule; a crouched idle that turns in place as
@@ -2451,7 +2514,8 @@ set's, 1.4 MB and 0.7 MB for the MPFB human's. The graph's code is the [lazy chu
   the actions, a moving target their barrels stay on and hits from every side. Open it with
   `?isDebug=true&startScene=animationShowcase`, and add `&animationShowcaseStance=PISTOL` (or
   `UNARMED`, `RIFLE`, `CARRY`, `CARRY_ONE_HAND`) to hold one stance, `&animationShowcaseLegs=hold` to keep
-  them standing, `&animationShowcaseLegs=hill` to start them just before the course's hill (a 25°
+  them standing, `&animationShowcaseLegs=lean` to start them at the laps that lean them into
+  curves, `&animationShowcaseLegs=hill` to start them just before the course's hill (a 25°
   slope up one side, 0.2 m steps without a ramp down the other: the feet on each step),
   `&animationShowcaseLegs=wall&animationShowcaseActions=off` to start them at the course's wall (a
   strafe to a stop beside it, the near hand on it, then a step to face it and brace both; without
@@ -3436,7 +3500,8 @@ starts from the question and leads to the tool, the cause and the fix.
     and the clips' weights, the sync group's position and last marker, the last row fired, and
     **Force**: an AnimState entered at once, held there while **Hold** is on.
   - **Drift**, for a graph that parts the visual from the body: the yaw against the body and its
-    mode ("22.5° right · HOLD"), the tilt's mode, angle and weight, and the height
+    mode ("22.5° right · HOLD"), the tilt's mode, angle and weight, the lean ("· lean 3.0°"),
+    and the height
     ("height -40.0 cm GROUND").
   - **Pose modifiers**, a row each: its weight and what it did in the last frame. A `STRIDE_WARP`'s
     stride and the pelvis' drop, an `ORIENTATION_WARP`'s turn with the move's and the clips'
@@ -3567,7 +3632,8 @@ isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, 
   [`AnimDistanceMatchKind`](api:AnimDistanceMatchKind), and
   [`AnimPhaseMatchDef`](api:AnimPhaseMatchDef); the visual against the body
   [`AnimYawMode`](api:AnimYawMode), [`AnimTiltMode`](api:AnimTiltMode),
-  [`AnimHeightMode`](api:AnimHeightMode) and [`AnimDriftDef`](api:AnimDriftDef); the pose
+  [`AnimHeightMode`](api:AnimHeightMode) and [`AnimDriftDef`](api:AnimDriftDef) with
+  [`AnimLeanDef`](api:AnimLeanDef); the pose
   modifiers [`AnimModifierDef`](api:AnimModifierDef) by [`AnimModifierType`](api:AnimModifierType)
   (`STRIDE_WARP` [`AnimStrideWarpDef`](api:AnimStrideWarpDef), `ORIENTATION_WARP`
   [`AnimOrientationWarpDef`](api:AnimOrientationWarpDef), `AIM_YAW`
