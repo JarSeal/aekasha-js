@@ -808,6 +808,9 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         // together at 1.85 s, so the probe (2 s) sees each landing 0.15 s in (their paths on
         // MAIN_THREAD)
         'landings',
+        // p405 Phase 3: the creature row, the toolkit's spring graphs on tentacles and horses (the
+        // strike's lash at its widest and the reach on at the probe)
+        'creatures',
         // p389 Phase 1 section 4: the crowd on the animation LOD's preset, from its camera inside
         // it, each copy tinted by how often it's posed (spawned in turn: the LOD's stagger the
         // same every run)
@@ -886,6 +889,24 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         probeSteps: 700,
         // By 700-840 steps the scene tells 4,000-4,700 events, up to the test bridge's ring (4096):
         // the clips' events alone (about 2,280), the notifies counted by the other runs
+        events: {
+          channels: ['animation.clipEvent'],
+          reason:
+            "the clips' loops' wraps and ONCE ends (the notifies would overflow the recorder)",
+        },
+      },
+      // p405 Phase 4: the legs from the way to the circles (`?animationShowcaseLegs=lean`); at the
+      // probe: the jog round the big circle turning left, the visual leaning into the turn
+      {
+        id: 'locomotionLean',
+        params: {
+          animationShowcaseView: 'locomotion',
+          animationShowcaseLegs: 'lean',
+          animationShowcaseStance: 'UNARMED',
+          animationShowcaseActions: 'off',
+        },
+        reason: 'The locomotion row jogging round a circle, the visuals leaning into the turn',
+        probeSteps: 560,
         events: {
           channels: ['animation.clipEvent'],
           reason:

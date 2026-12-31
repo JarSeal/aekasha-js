@@ -878,6 +878,10 @@ a base layer's AnimState let it part from the body for a while, and the body nev
     get-up from lying, as the body rights itself.
   - `'GROUND'`: its up along the ground's normal, standing where the capsule touches the slope: a
     slide lying on it.
+  - `'LEAN'`: rolled into the curve of its path about the feet's line, as a runner leans round a
+    bend ([Leaning into turns](#leaning-into-turns)). For the blend it counts as `'BODY'`, so a
+    get-up cut by a move still blends out over the switch; the lean eases in and out by a half-life
+    of its own, in any AnimState.
 
   The tilt blends in over the row's `duration` into the AnimState, and out over the one out of it.
   [`getAnimTilt`](api:getAnimTilt) reads the angle it's turned by.
@@ -907,7 +911,64 @@ a base layer's AnimState let it part from the body for a while, and the body nev
 A Phrase's start and stop take their own `yaw`; its loop, and all of them for `tilt` and
 `height`, the Phrase's. The settings are the base layer's only (an error on another layer), and a
 graph that uses none of them costs nothing for them. The graph's `drift`
-([`AnimDriftDef`](api:AnimDriftDef)) holds the rates, the limits and the floor.
+([`AnimDriftDef`](api:AnimDriftDef)) holds the rates, the limits, the floor and the lean.
+
+#### Leaning into turns
+
+A `'LEAN'` AnimState rolls the visual into its turn about the ground under the body: the feet stay
+on their line and the hips and the head go in, as the clip library's lean clips do. The toolkit's
+[locomotion graph](#what-it-plays) leans its `move` so:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: {},
+  // The lean's defaults, written out
+  drift: { lean: { angle: 7, acceleration: 7, maxAngle: 12, halfLife: 0.15 } },
+  layers: [
+    {
+      name: 'base',
+      entry: 'move',
+      states: [{ name: 'move', motion: { slot: 'jog' }, tilt: 'LEAN' }],
+    },
+  ],
+});
+```
+
+- **What it leans by:** the curve of the body's path, its ground velocity's turn rate × that
+  velocity: the sideways acceleration a body on that path has. The body's facing doesn't count: a
+  turn on the spot leans none, nor a start that turns the body while it still moves straight, and
+  a curve leans at any facing, backing round it the other way, strafing round it forward or back.
+  Under 0.5 m/s it doesn't lean, and without a character it stands upright.
+- **How far:** `drift.lean` ([`AnimLeanDef`](api:AnimLeanDef)): `angle` (degrees, default 7) at a
+  sideways acceleration of `acceleration` (m/s², default 7: a jog round a 4 m circle), in
+  proportion, at most `maxAngle` (degrees, default 12). A faster body leans more for the same
+  curve, up to the clamp. It's a gain and a clamp, not physics: a body leaning truly into the turn
+  a dynamic character makes at a jog would lie at 70°.
+- **Eased, then clamped:** it goes half the way to its target in `halfLife` (seconds, default
+  0.15; 0 at once), so a path turning in steps (a body's velocity changes at the physics steps, a
+  route's corners) averages out, and a reversed curve rolls through upright.
+- **The feet and the aim:** under a lean, [`FOOT_IK`](#pose-modifiers) keeps the feet on the floor
+  and a planted foot flat on it, the pelvis dropping for the leg that needs it, and
+  [`getAimAngles`](api:getAimAngles) measures in the leaned frame: an aim takes the roll out the
+  next frame, and an [`AIM_IK`](#the-barrel-on-the-point) closes the rest.
+- [`getAnimTilt`](api:getAnimTilt) includes the lean.
+
+Measured on the toolkit graph at the defaults (the Ækasha mannequin and the MPFB human on dynamic
+characters, WebGPU in Chrome, the median of each lap):
+
+| Path                                                       | Lean                                        |
+| ---------------------------------------------------------- | ------------------------------------------- |
+| A jog round a 4 m circle (5.4 m/s)                         | 6.7°                                        |
+| A sprint round it (8.3 m/s: 17 m/s²)                       | 11.6°, at the clamp                         |
+| A walk round a 2 m circle                                  | 0.9°                                        |
+| A walk or a jog starting 90° or 170° to its side           | 0°                                          |
+| A cut: a jog's 135° corner, its velocity turned at 30 m/s² | The clamp at the corner (1.7° over the leg) |
+
+The app's `animationShowcase` scene runs them in its locomotion row:
+`?isDebug=true&startScene=animationShowcase&animationShowcaseLegs=lean` starts both humans at the
+laps (a jog round a circle each way, a sprint, a walk).
 
 ### Pose modifiers
 
@@ -916,7 +977,8 @@ and the game: legs that stride further than their clip, hips turned toward the m
 turned to an aim and a gun's barrel put on it, feet held where they landed and stood on the ground
 under each, hands and a head kept out of the floor in a tumble, a head turned to look at something,
 a hand on the grip of what it holds or flat on a wall, a claw reaching for a point
-([Reaching with IK](#reaching-with-ik)). They're the graph's `modifiers`
+([Reaching with IK](#reaching-with-ik)), a tail swinging behind the body
+([Secondary motion](#secondary-motion)). They're the graph's `modifiers`
 ([`AnimModifierDef`](api:AnimModifierDef)), run in their order on the layers' pose before the
 bones are written:
 
@@ -1132,6 +1194,7 @@ eased in and out. The point is an [IK target](#reaching-with-ik) of the graph:
 import { defineAnimGraph } from 'aekasha/animation';
 
 const graph = defineAnimGraph({
+  facts: {},
   targets: { lookAt: { type: 'POINT' } },
   modifiers: [
     // Last but a LIMB_CLAMP: after an AIM_YAW, so the head looks from where the chest aims
@@ -1279,6 +1342,7 @@ gun itself:
 import { defineAnimGraph } from 'aekasha/animation';
 
 const graph = defineAnimGraph({
+  facts: {},
   targets: {
     aim: { type: 'POINT' },
     // Its position the muzzle, its +z the barrel's direction
@@ -1469,6 +1533,7 @@ it, a rifle's:
 import { defineAnimGraph } from 'aekasha/animation';
 
 const graph = defineAnimGraph({
+  facts: {},
   targets: { rifleSling: { type: 'TRANSFORM' }, handguard: { type: 'TRANSFORM' } },
   modifiers: [
     // The right hand's grip on the rifle where it hangs, over the part of the draw its clip says
@@ -1712,6 +1777,240 @@ and forearms. A CCD or FABRIK chain through a knee would drop that twist: solve 
 `TWO_BONE_IK` or `HAND_IK`, which limit nothing.
 :::
 
+### Secondary motion
+
+The motion that follows the motion: a tail swinging behind a running body, a tentacle whipping on
+after its strike, an ear flicking as the head turns, a lantern swinging from a hand. Two pose
+modifiers make it:
+
+- **`SPRING_CHAIN`**, a line of bones (a tail, a tentacle, an antenna, a strap) swinging behind the
+  motion, under gravity and the wind, kept out of spheres and capsules on the rig.
+- **[`JIGGLE`](#jiggle)**, one bone (an ear, a pouch, a soft part) on a damped spring from its
+  pose.
+
+An item attached to a bone swings the same way without a graph:
+[A swinging item](#a-swinging-item).
+
+They're for what's shown: no physics bodies, on the animation clock, a few microseconds a chain
+([What a spring costs](#what-a-spring-costs)), nothing allocated. Each runs on the pose the modifiers before it left, so put a spring after what
+moves the bones it hangs from (the feet, an aim) and before an IK that should reach from its swing.
+
+#### `SPRING_CHAIN`
+
+[`AnimSpringChainDef`](api:AnimSpringChainDef): `from` down to `to`, by role or by bone name, as a
+[`CHAIN_IK`](#chain-ik)'s. `from`'s origin stays where the clip puts it; it and every bone under it
+to `to` swing. A quadruped's tail, kept out of its hind legs:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: {},
+  modifiers: [
+    {
+      type: 'SPRING_CHAIN',
+      from: 'Tail1',
+      to: 'Tail7',
+      stiffness: 0.7,
+      // The tail's thickness against its colliders, metres
+      radius: 0.05,
+      colliders: [
+        // A capsule down each hind leg, from the hip to the hock
+        { bone: 'BackUpperLeg.L', end: 'BackLowerLeg.L', radius: 0.07 },
+        { bone: 'BackUpperLeg.R', end: 'BackLowerLeg.R', radius: 0.07 },
+      ],
+    },
+  ],
+  layers: [
+    // Whatever plays: the tail follows the clip's own swish
+  ],
+});
+```
+
+- **The points:** each bone's origin, and the chain's **`tip`**, its last point: `[x, y, z]` in
+  `to`'s frame or a [rig socket](#bones-sockets-and-attachments) on it. By default it's `to`'s
+  child's origin, else `to`'s own length continued past it; a chain whose end has neither is
+  refused (give it a tip).
+- **`stiffness`** (0-1, default 0.1): how much the chain keeps the clip's shape. Each point is
+  pulled toward where the clip has it from the point before it, so each joint keeps its bend: 0
+  hangs, 1 follows the clip. At the default a 1.25 m chain swings at about 2.2 Hz, back within a
+  tenth of its swing 1.5 s after the body stops, and laid level its tip sags 5 cm. A long chain
+  needs more (the tip below).
+- **`damping`** (0-1, default 0.1): the share of the points' velocity lost each 1/60 s. The
+  stiffness damps too, so the default chain settles in 1.5 s, at 0.03 in 2.8 s, at 0.3 in half a
+  second.
+- **`gravity`** (default 1): × the app's (`AppConfig`'s `physics.gravity`, (0, −9.81, 0) by
+  default).
+- **`wind`** (`{ x, y, z }`, m/s² in the world, default none): each a number, a numeric Fact or
+  Var, or an expression, read each frame. The engine writes none: your code sets the Facts, and a
+  gust is a Fact you change.
+- **`colliders`** ([`AnimSpringColliderDef`](api:AnimSpringColliderDef)): a sphere at `bone`'s
+  origin + `offset` (in its frame, the rig's units), or with `end` a capsule from there to `end`'s
+  origin; bones by role or name, `radius` in metres. The chain's own **`radius`** is added. They're
+  read from the pose before the chain moves, so a leg is where its clip puts it.
+- **`rate`** (10-240 steps a second, default 60) is what it costs, not how it swings: a chain
+  swings at 2.2 Hz at every rate from 30 to 240, so a crowd's chains can step at 30 for half the
+  work.
+- **`weight`**, `weightBlendTime` and `layer` as every modifier's: under 1, each bone is blended
+  from the clip's rotation toward the spring's.
+
+How it behaves:
+
+- **In the world:** its points are simulated where the model is, so the body's motion is the
+  chain's inertia. A run trails a tail out behind, a stop swings it forward, a turn swings it
+  wide. Its first point stays on the pose.
+- **Fixed steps:** it steps at its `rate` whatever the frame rate, and a frame shows the chain at
+  that frame's time (the last step carried on to it), so it swings the same at 30, 60 and 144
+  frames a second (the test chain's tip within 2 mm) and a screenshot doesn't depend on the frame
+  rate. A long frame is stepped through, at most 0.25 s of it.
+- **Joint limits:** each bone is turned onto its points within its [joint limit](#joint-limits)
+  (the rig's; a rig without limits: free). The limits hold the bones, not the points, so a joint at
+  its limit holds while the chain swings past it and leaves it as the chain comes back.
+- **The colliders hold the points:** each point is kept out of every collider at its length from
+  the point before it, so the bones land on the points. A segment between two points can pass
+  through a collider thinner than their spacing: keep a collider wider than the chain's bones are
+  long.
+- **It starts again at rest on the pose** at a settle, at weight 0, after an off-screen stretch
+  under an [animation LOD](#animation-lod), and when its first bone moves more than 1 m (or faster
+  than 25 m/s) in a frame, so a teleport doesn't fling it.
+- [`getAnimSpringOffset`](api:getAnimSpringOffset)`(entityId)` reads how far the graph's first
+  chain's tip is from the clip's (metres in the world; undefined without a chain): to show it, or to
+  drive a sound by it.
+
+::: tip A long chain's soft joints add up
+The default stiffness suits a short chain. On the toolkit's 1.5 m tentacle, twelve bones at 0.3
+(with half the gravity) sagged up to 12 cm standing, and a strike flung it more than a metre off
+its clip. At 0.7 it stands within 4 cm of the clip's tip and still whips half a metre at the lash.
+Tune a long chain from about 0.7 down, by eye, in its liveliest clip.
+:::
+
+#### `JIGGLE`
+
+[`AnimJiggleDef`](api:AnimJiggleDef): one bone on a damped spring, lagging the pose's motion and
+settling back on it; everything under it follows. The toolkit horse's left ear:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: {},
+  modifiers: [
+    {
+      type: 'JIGGLE',
+      bone: 'Ear1.L',
+      // The ear's tip in Ear1.L's frame: its four bones turn as one
+      tip: [-0.023, 0.244, -0.024],
+      stiffness: 0.5,
+      damping: 0.2,
+      // Never more than 20° off the clip's ear
+      maxAngle: 20,
+    },
+  ],
+  layers: [
+    // Whatever plays
+  ],
+});
+```
+
+- **`bone`**, by role or by name, and **`tip`**, the point whose lag turns it: `[x, y, z]` in the
+  bone's frame or a rig socket on it; by default its child's origin, else its own length continued.
+- **`stiffness`** (0-1, default 0.1): how stiff its spring is, which sets how fast it swings:
+  about 9.5 × √stiffness Hz, so 0.1 about 3 Hz, the ear's 0.5 a flick at 6.7 Hz, 1 about 10 Hz.
+- **`damping`** (0-1, default 0.1): the share of its velocity lost each 1/60 s, which sets how soon
+  it settles: at the default a swing is gone in under a second, at 0.03 in 2.5 s, at 0.3 in 0.2 s.
+- **`maxAngle`** (degrees, over 0 to 180, default 45): how far it may turn from the clip's
+  direction. At the edge it slides along it, so a hard shake holds it there instead of bouncing it
+  off.
+- **`maxOffset`** (metres in the world, default 0): how far its origin may move from the clip's. At
+  0 it only turns (an ear, a pouch on a strap); over 0 a soft part moves too, and needs no tip.
+- **`rate`**, `weight`, `weightBlendTime` and `layer` are a `SPRING_CHAIN`'s, and so are its clock,
+  its fixed steps and when it starts again at rest.
+
+What moves it is the pose's motion: its parent's, and its own clip's, so a clip turning the bone
+itself makes it wobble too, less the stiffer it is. Measured at the defaults on a 0.25 m bone whose
+parent moved at 1 m/s for 0.3 s and stopped: a swing of 3.2 Hz and 6.6° at most, under a tenth of
+it 0.8 s after the stop, the same within a millimetre at 30, 60 and 120 frames a second.
+
+::: note Why its stiffness isn't a chain's
+A `JIGGLE`'s spring pulls its two points toward their places and its `damping` alone slows them, so
+its stiffness is how fast it swings and its damping how soon it stops, apart. In a chain that
+spring flutters: the bend's pull on each point is a force the points before it don't answer, and it
+feeds the swing. So a `SPRING_CHAIN`'s pull also damps each point's motion against the point before
+it, and its stiffness both holds and settles the chain: a stiffer chain swings faster and stops
+sooner.
+:::
+
+#### The toolkit's creatures
+
+The toolkit's tentacle and horse each have a graph beside the model, ready to run and to copy for a
+creature of your own.
+
+**The tentacle** (`creatures/tentacle/`, its clip set `tentacle`): the idle's sway, and a strike on
+the action `strike`; a `SPRING_CHAIN` over its twelve bones, in the wind of two Facts, kept out of
+a sphere in its body; and after it a `FABRIK` `CHAIN_IK` reaching for the target `reach` while the
+Fact `reaching` is on.
+
+<<< src/toolkit/models/creatures/tentacle/tentacle.animGraph.json
+
+- **The spring before the reach:** the reach starts from the swinging chain and lands exactly on
+  its target, and when it lets go the tentacle is already moving. The other way round, the spring
+  after the reach missed the target by 2 cm (its lag and sag) and moved the tip up to 7.4 cm a
+  frame as the reach eased in.
+- **Measured** on its model at 60 frames a second: standing, its tip within 3.5 cm of the clip's;
+  the strike's lash 52 cm off the clip at its widest, back within 2 cm of standing 1.45 s after the
+  request; carried at 1.6 m/s, trailing up to 16 cm; 10 m/s² of wind leaning it 9 cm; the reach on
+  its target, easing in and out without moving the tip more than 4.8 cm a frame.
+
+```ts
+import {
+  requestAnimationAction,
+  setAnimationFact,
+  setAnimationGraphAsync,
+  setAnimationTarget,
+} from 'aekasha/animation';
+
+await setAnimationGraphAsync(tentacle, 'tentacle', { clipSets: { tentacle: 'tentacle' } });
+// A strike: the spring whips on after the lash
+requestAnimationAction(tentacle, 'strike');
+// A gust along +x, m/s²
+setAnimationFact(tentacle, 'windX', 8);
+// A reach: where, then the reach eased in over 0.4 s
+setAnimationTarget(tentacle, 'reach', { position: { x: 0.45, y: 0.9, z: 0.5 } });
+setAnimationFact(tentacle, 'reaching', true);
+```
+
+**The horse** (`creatures/horse/`, its clip set `horse`): one AnimState playing the slot `clip` (the
+set's `Idle`), a `SPRING_CHAIN` on its tail kept out of three capsules (across the hindquarters and
+down each hind leg), and a [`JIGGLE`](#jiggle) on each ear. Another clip is a clip set over the toolkit's:
+
+```ts
+import { setAnimationGraphAsync } from 'aekasha/animation';
+
+await setAnimationGraphAsync(horse, 'horse', {
+  // The last set over the others: its clip in the slot
+  clipSets: { horse: 'horse', gallop: { importId: 'horse', clips: { clip: 'Gallop' } } },
+});
+```
+
+Its tail at stiffness 0.7 follows the clips' own swish standing and lags behind a gallop or a kick
+(measured against the clip's own tail, each clip 1 s in, then 4 s):
+
+| Off the clip's tail, mean / max | `Idle`       | `Walk`       | `Gallop`   | `Attack_Kick` |
+| ------------------------------- | ------------ | ------------ | ---------- | ------------- |
+| The tail                        | 1.5 / 2.4 cm | 1.8 / 4.1 cm | 11 / 28 cm | 6.8 / 21 cm   |
+
+Its ears stay under 1° off the clip standing, up to 11° in the gallop and 18° in a kick, within
+their 20°. No point of the tail goes into a collider in any clip, where some of the clips' own
+tails go into the legs. `Jump_toIdle` and `Death` aren't loops: played looped, the jump back at
+the wrap flings the tail.
+
+The app's `animationShowcase` scene has them in its creature row (key `s`, or
+`?isDebug=true&startScene=animationShowcase&animationShowcaseView=creatures`): five tentacles
+(still, carried, striking, in the wind and reaching) and five horses side on (`Idle`, `Walk`,
+`Gallop`, `Attack_Kick`, `Idle_HitReact_Left`), each labelled with its tip's offset from
+`getAnimSpringOffset`. The main stage's tentacle and horse rows play the same clips without
+springs, to compare.
+
 ## Humanoid locomotion
 
 The toolkit's `humanoidLocomotion` graph is a character's locomotion, ready to use: idle, walk,
@@ -1769,6 +2068,8 @@ the [Armed character example](hub:examples/armed-character) has a pistol and a r
     the jog ring and the sprint at their clips' velocities, in the sync group `feet`, speed
     matched.
   - **Its stops**, by the planted foot and the speed, are distance matched to `stopDistance`.
+  - **Its lean:** the whole Phrase leans into the curve of the body's path (`tilt: 'LEAN'`, at the
+    [lean's defaults](#leaning-into-turns)).
   - **A pivot** (the move reversed above 2.5 m/s) plays a jog pivot matched to the reversal.
 - **Crouched:** `Crouch_Enter` at `crouchBlend` and `Crouch_Exit` at `1 - crouchBlend` (phase
   matches), so the mesh crouches as fast as the capsule; a crouched idle that turns in place as
@@ -2213,14 +2514,16 @@ set's, 1.4 MB and 0.7 MB for the MPFB human's. The graph's code is the [lazy chu
   the actions, a moving target their barrels stay on and hits from every side. Open it with
   `?isDebug=true&startScene=animationShowcase`, and add `&animationShowcaseStance=PISTOL` (or
   `UNARMED`, `RIFLE`, `CARRY`, `CARRY_ONE_HAND`) to hold one stance, `&animationShowcaseLegs=hold` to keep
-  them standing, `&animationShowcaseLegs=hill` to start them just before the course's hill (a 25°
+  them standing, `&animationShowcaseLegs=lean` to start them at the laps that lean them into
+  curves, `&animationShowcaseLegs=hill` to start them just before the course's hill (a 25°
   slope up one side, 0.2 m steps without a ramp down the other: the feet on each step),
   `&animationShowcaseLegs=wall&animationShowcaseActions=off` to start them at the course's wall (a
   strafe to a stop beside it, the near hand on it, then a step to face it and brace both; without
   the actions and hits: a gesture or a standing action takes the hands off the wall), or `&animationShowcaseExertion=1` to tire
   them. In front of that row, on the scene's front stage:
   every stance over the idle, the walk, the jog and the crouch walk side by
-  side, every head following an orb across them (key `u`), six characters dropped from 1, 3 and 5.5 m landing together (`l`), and a crowd on
+  side, every head following an orb across them (key `u`), six characters dropped from 1, 3 and 5.5 m landing together (`l`), the toolkit's spring
+  graphs on tentacles and horses (`s`), and a crowd on
   the [animation LOD](#animation-lod) (`c`). The debugging guide's
   [table of the rows](hub:techniques/animation-debugging#the-showcase-s-rows) lists each with its
   key and what it shows done right.
@@ -2305,6 +2608,41 @@ if (getBoneWorldMatrix(hero, hand, handMatrix)) flash.position.setFromMatrixPosi
   on it, are in the root's space, not the world's: use `getBoneWorldMatrix`.
 - A rigid mesh parented to a joint in the file (a sword in a hand, a helmet) follows its joint on
   its own.
+
+### A swinging item
+
+`attachToBone`'s `jiggle` ([`BoneSocketJiggle`](api:BoneSocketJiggle)) hangs an item on a spring
+where it's held: a lantern from a hand, a pouch from a belt. It swings about its pivot behind its
+bone's motion and settles back on its place:
+
+```ts
+import { attachToBone } from 'aekasha/animation';
+
+attachToBone(lantern, {
+  instance: hero,
+  socket: 'carryR',
+  // The handle is 14 cm over the lantern's centre: the hand holds it there
+  offset: { position: { x: 0, y: -0.14, z: 0 } },
+  // A slow swing, about 1.6 Hz, never past 40°
+  jiggle: { stiffness: 0.03, damping: 0.06, maxAngle: 40 },
+});
+```
+
+- **Its keys** are a [`JIGGLE`](#jiggle)'s, with the same defaults: `stiffness`, `damping`,
+  `maxAngle`, `maxOffset`, `rate`.
+- **`pivot`**, where it's held, in the item's frame: by default the point at the socket, where
+  `offset` moves the item from, so an item hung by an offset turns about its handle with no key.
+  **`tip`**, the point whose lag turns it: by default the centre of its meshes at the attach. A tip
+  on the pivot and no `maxOffset` leave nothing to swing: the attach is refused, with a warning.
+- **No graph needed:** an instance playing clips swings its items too.
+- **Its clock is the instance's:** paused with it, slowed with it. Under an
+  [animation LOD](#animation-lod) the item still swings every frame, behind its root, while the
+  instance holds its pose.
+- **It starts at rest** at the attach (attached again, afresh) and when its pivot jumps more than
+  1 m in a frame, or faster than 25 m/s.
+
+The app's `animationShowcase` scene swings its lantern so, in the one-hand carry of the locomotion
+row and of the upper body block.
 
 ## Animated props
 
@@ -2718,8 +3056,8 @@ saved over it (see [Edits, drafts and saving](#edits-drafts-and-saving)).
 
 ## Performance
 
-What an animated character costs, what its IK, its hands and its feet's casts cost, how near the
-ground the casts keep its feet, and how to make a crowd cheaper: an **animation LOD** that
+What an animated character costs, what its IK, its hands, its feet's casts and its springs cost,
+how near the ground the casts keep its feet, and how to make a crowd cheaper: an **animation LOD** that
 evaluates distant and off-screen characters less often and stops posing their small bones, and a
 **distant mesh level** that draws a far character with fewer triangles and draws.
 
@@ -2868,6 +3206,35 @@ graph without its `HAND_IK`s, `set` sets the pistol's `holster` and `supportGrip
 `--runs 1 --warmup 1200`, no `--build`.
 :::
 
+### What a spring costs
+
+Measured on 2026-12-31 on the same desktop (Chrome on WebGPU, an AMD RDNA 3 GPU, a minified build,
+the median of five runs): 100 of the toolkit's tentacles on [their graph](#the-toolkit-s-creatures),
+no bodies, each striking every 4 s (staggered, so some are always mid-lash) and a third in a gusting
+wind, against a copy of the graph without its `SPRING_CHAIN`:
+
+|                                     | Without the spring | With it |
+| ----------------------------------- | -----------------: | ------: |
+| The animation, a tentacle a frame   |             2.8 µs |  8.4 µs |
+| The whole CPU frame, 100 tentacles  |            1.13 ms | 1.58 ms |
+
+- **A 12-bone chain costs about 5.6 µs a frame** at its default 60 steps a second (a step a frame
+  here), 0.56 ms for the hundred. It's the points' steps and the bones turned onto them, so it
+  grows with the bones and the steps.
+- **For a crowd,** `rate: 30` takes half the steps and swings the same, and a chain at weight 0
+  costs nothing. An [animation LOD](#animation-lod) doesn't save a chain's steps: an instance posed
+  every 4th frame takes the frames' steps it missed when it's next posed, so give a distant crowd's
+  chains a lower `rate` (or a weight that turns them off far from the camera).
+- **Nothing is allocated** by the spring: on the dev server the animation allocates the same bytes
+  a frame with and without it.
+- A `JIGGLE` is two points a bone, a small part of a chain's work; it wasn't measured apart.
+
+::: dev-only Measuring the springs
+`npx tsx devTools/bench/animationBench.ts --paths creatures --counts 100 --springs on,off --runs 5
+--warmup 1200 --build`: `--springs off` runs a copy of the tentacle graph without its
+`SPRING_CHAIN`. The allocations: `--runs 1`, no `--build`.
+:::
+
 ### Feet on stairs and rocks
 
 How near the ground a [`FOOT_IK`](#pose-modifiers) keeps the feet, its own casts against the floor
@@ -2974,7 +3341,9 @@ needing `lod()`). A **level** by screen size says how often it's evaluated:
 
 Between its frames an instance holds its pose. The model still moves with its body, since its
 bones are placed relative to it, and the time it missed is added at its next frame, so it doesn't
-fall behind and each notify comes once. The instances are staggered, so each frame poses about half
+fall behind and each notify comes once. A [spring](#secondary-motion) steps through the time it
+missed (at most 0.25 s at once), so a chain posed every 4th frame swings as it would every frame;
+after an off-screen stretch it starts again at rest on the pose. The instances are staggered, so each frame poses about half
 of those at every 2nd frame and a quarter of those at every 4th. A character coming into view, or spawned, is posed on its first frame whatever
 its rate: you never see a stale pose. The levels have a hysteresis (0.1), so a character on a
 threshold doesn't flicker between rates.
@@ -3160,7 +3529,8 @@ starts from the question and leads to the tool, the cause and the fix.
     and the clips' weights, the sync group's position and last marker, the last row fired, and
     **Force**: an AnimState entered at once, held there while **Hold** is on.
   - **Drift**, for a graph that parts the visual from the body: the yaw against the body and its
-    mode ("22.5° right · HOLD"), the tilt's mode, angle and weight, and the height
+    mode ("22.5° right · HOLD"), the tilt's mode, angle and weight, the lean ("· lean 3.0°"),
+    and the height
     ("height -40.0 cm GROUND").
   - **Pose modifiers**, a row each: its weight and what it did in the last frame. A `STRIDE_WARP`'s
     stride and the pelvis' drop, an `ORIENTATION_WARP`'s turn with the move's and the clips'
@@ -3178,7 +3548,11 @@ starts from the question and leads to the tool, the cause and the fix.
     off forward · head misses 2.0° · eyes 0.0°", ", held at the edge" with `'HOLD'`), "let go:
     target 150.0° off forward, past 100.0°" or "its target lookAt is unset". A `TWO_BONE_IK`'s or
     `CHAIN_IK`'s weight, its miss and the iterations its solve took ("weight 1.00 · miss 0.1 cm · 7
-    iterations"), or "its target grip is unset". A `HAND_IK`'s weight, its share of its AnimStates
+    iterations"), or "its target grip is unset". A `SPRING_CHAIN`'s steps this frame, how far its
+    tip is from the clip's and the points on its colliders ("weight 1.00 · 6 steps · tip 12.3 cm
+    off the pose · 1 point on colliders"), or "started afresh on the pose" the frame it starts
+    again. A `JIGGLE`'s steps and how far it's off the clip's ("weight 1.00 · 6 steps · 12.3° and
+    1.2 cm off the pose", the centimetres with a `maxOffset`). A `HAND_IK`'s weight, its share of its AnimStates
     and curve, how far the clip's hand was from the target and what the solve missed ("weight 0.80
     · share 0.80 · gap 12.3 cm · miss 0.0 cm"), or at weight 0 why: its target unset, its layer out,
     "out of its AnimStates", "its curve grip is at 0", or "off: its tip names the socket …" the rig
@@ -3196,14 +3570,18 @@ starts from the question and leads to the tool, the cause and the fix.
     the direction it eases toward, the target and the miss, and each eye's look as far as the
     target; a `HAND_IK`'s arm and pole, its target (with the frame the tip takes there), its tip
     now and where the clip had it, and on a wall its three rays to their hits and the wall's plane
-    at the shoulder (in the feet's colour while the hand is on it). It needs
+    at the shoulder (in the feet's colour while the hand is on it); a `SPRING_CHAIN`'s chain as
+    shown to its tip, the clip's beside it, a cross at each simulated point, its colliders at
+    their radius + the chain's, and its tip's offset from the clip's; a `JIGGLE`'s bone as shown and
+    the clip's, a cross at its two points, its `maxAngle` cone and its `maxOffset` sphere. It needs
     [lines](hub:features/lines).
   - **IK targets**, for a graph that declares some: each one's source and where it was last read
     ("world at (0.41, 0.06, 0.62)", "entity crate at (…)", "bone hand_l of hero at (…) · offset",
     "unset").
   - **Actions**, for a graph that has some: the requests waiting, any action asked for from a menu
     with a wait, and the last 8 action events.
-  - **Attached:** the entities on its bones, each with its socket and bone.
+  - **Attached:** the entities on its bones, each with its socket and bone, and with a
+    [jiggle](#a-swinging-item) how far it's swung ("lantern → carryR (hand_r) · swung 12.3°").
   - The Facts and Vars, and the instance's last 8 notifies (recorded from its `animation.notify`
     events, so a frozen window keeps its moment's).
   - Without a graph, the clips playing.
@@ -3262,7 +3640,8 @@ isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, 
   [`clearAnimationGraph`](api:clearAnimationGraph), [`setAnimationFact`](api:setAnimationFact),
   [`getAnimState`](api:getAnimState), [`getAnimStatePart`](api:getAnimStatePart),
   [`getAnimYawDrift`](api:getAnimYawDrift), [`getAnimTilt`](api:getAnimTilt),
-  [`getAnimFootLock`](api:getAnimFootLock), [`getSceneAnimGraph`](api:getSceneAnimGraph);
+  [`getAnimFootLock`](api:getAnimFootLock),
+  [`getAnimSpringOffset`](api:getAnimSpringOffset), [`getSceneAnimGraph`](api:getSceneAnimGraph);
   [`getAimAngles`](api:getAimAngles) with [`AimAngles`](api:AimAngles) and
   [`GetAimAnglesOptions`](api:GetAimAnglesOptions); [`setAnimationMount`](api:setAnimationMount)
   with [`AnimationMount`](api:AnimationMount).
@@ -3282,7 +3661,8 @@ isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, 
   [`AnimDistanceMatchKind`](api:AnimDistanceMatchKind), and
   [`AnimPhaseMatchDef`](api:AnimPhaseMatchDef); the visual against the body
   [`AnimYawMode`](api:AnimYawMode), [`AnimTiltMode`](api:AnimTiltMode),
-  [`AnimHeightMode`](api:AnimHeightMode) and [`AnimDriftDef`](api:AnimDriftDef); the pose
+  [`AnimHeightMode`](api:AnimHeightMode) and [`AnimDriftDef`](api:AnimDriftDef) with
+  [`AnimLeanDef`](api:AnimLeanDef); the pose
   modifiers [`AnimModifierDef`](api:AnimModifierDef) by [`AnimModifierType`](api:AnimModifierType)
   (`STRIDE_WARP` [`AnimStrideWarpDef`](api:AnimStrideWarpDef), `ORIENTATION_WARP`
   [`AnimOrientationWarpDef`](api:AnimOrientationWarpDef), `AIM_YAW`
@@ -3292,7 +3672,10 @@ isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, 
   `CHAIN_IK` [`AnimChainIkDef`](api:AnimChainIkDef), `LIMB_CLAMP`
   [`AnimLimbClampDef`](api:AnimLimbClampDef) with [`AnimLimbClampBone`](api:AnimLimbClampBone),
   `LOOK_AT` [`AnimLookAtDef`](api:AnimLookAtDef), `AIM_IK` [`AnimAimIkDef`](api:AnimAimIkDef),
-  `HAND_IK` [`AnimHandIkDef`](api:AnimHandIkDef) with [`AnimHandWallDef`](api:AnimHandWallDef));
+  `HAND_IK` [`AnimHandIkDef`](api:AnimHandIkDef) with [`AnimHandWallDef`](api:AnimHandWallDef),
+  `SPRING_CHAIN` [`AnimSpringChainDef`](api:AnimSpringChainDef) with
+  [`AnimSpringColliderDef`](api:AnimSpringColliderDef), `JIGGLE`
+  [`AnimJiggleDef`](api:AnimJiggleDef));
   the IK targets
   [`AnimTargetDef`](api:AnimTargetDef).
 - IK targets on an instance: [`setAnimationTarget`](api:setAnimationTarget) with
@@ -3319,8 +3702,8 @@ isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, 
 - Actions: [`requestAnimationAction`](api:requestAnimationAction) with
   [`RequestAnimationActionOptions`](api:RequestAnimationActionOptions), and
   [`AnimationActionEvent`](api:AnimationActionEvent) on the channel `animation.action`.
-- [`attachToBone`](api:attachToBone) with [`AttachToBoneOptions`](api:AttachToBoneOptions) and
-  [`BoneSocketOffset`](api:BoneSocketOffset), [`detachFromBone`](api:detachFromBone), and
+- [`attachToBone`](api:attachToBone) with [`AttachToBoneOptions`](api:AttachToBoneOptions),
+  [`BoneSocketOffset`](api:BoneSocketOffset) and [`BoneSocketJiggle`](api:BoneSocketJiggle), [`detachFromBone`](api:detachFromBone), and
   [`RigSocketDef`](api:RigSocketDef), a rig JSON's socket; [`BoneSocketData`](api:BoneSocketData),
   an attached entity's `BONE_SOCKET` component;
   [`getBoneIndex`](api:getBoneIndex) and [`getBoneWorldMatrix`](api:getBoneWorldMatrix);

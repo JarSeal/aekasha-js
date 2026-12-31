@@ -233,6 +233,7 @@ export const spawnAnimatedInstance = ({
     pose: rig.restTRS.slice(),
     worldMatrices,
     matricesVersion: 0,
+    frameAdvance: new Float64Array(1),
     morphWeights: rig.restWeights.slice(),
     morphMeshes,
     pieces,

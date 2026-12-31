@@ -15,7 +15,8 @@
     "view10": { "type": "BUTTON", "name": "Horse row", "description": "The horse's clips." },
     "view11": { "type": "BUTTON", "name": "Upper body block", "description": "The upper body block, on the front stage: the toolkit's humanoidLocomotion graph with the pistol aimed, the crate and the lantern, each over idle, a walk, a jog and a crouch walk." },
     "view12": { "type": "BUTTON", "name": "Landings row", "description": "The landings row, on the front stage: the toolkit's humanoidLocomotion graph on six characters dropped from 1, 3 and 5.5 m, standing and at a jog, landing together every 12 s: the dip, the hard landing, the roll and the tumbles with their get-ups." },
-    "view13": { "type": "BUTTON", "name": "Crowd", "description": "The crowd, on the front stage: sixty characters on the toolkit's humanoidLocomotion graph with the animation LOD's preset, round a third-person camera, each tinted by how often it's posed (every frame, every 2nd, every 4th); the MPFB humans switch to their distant mesh level." }
+    "view13": { "type": "BUTTON", "name": "Creature row", "description": "The creature row, on the front stage: the toolkit's tentacle graph (a SPRING_CHAIN over the tentacle, a FABRIK reach over it) on five tentacles, still, carried, striking, in the wind and reaching, and its horse graph (the tail a SPRING_CHAIN, the ears a JIGGLE each) on five horses side on, each on one of its clips." },
+    "view14": { "type": "BUTTON", "name": "Crowd", "description": "The crowd, on the front stage: sixty characters on the toolkit's humanoidLocomotion graph with the animation LOD's preset, round a third-person camera, each tinted by how often it's posed (every frame, every 2nd, every 4th); the MPFB humans switch to their distant mesh level." }
   },
   "bindings": {
     "view0": [{ "device": "KEYBOARD", "keys": ["0"] }],
@@ -31,6 +32,7 @@
     "view10": [{ "device": "KEYBOARD", "keys": ["-"] }],
     "view11": [{ "device": "KEYBOARD", "keys": ["u"] }],
     "view12": [{ "device": "KEYBOARD", "keys": ["l"] }],
-    "view13": [{ "device": "KEYBOARD", "keys": ["c"] }]
+    "view13": [{ "device": "KEYBOARD", "keys": ["s"] }],
+    "view14": [{ "device": "KEYBOARD", "keys": ["c"] }]
   }
 }

@@ -42,13 +42,14 @@
       "entityOpts": { "appId": "animationBenchSun" }
     }
   ],
-  "importedAssets": ["ualMannequin", "ualHumanoid", "aekashaMannequin", "mpfbHuman"],
-  "animGraphs": ["humanoidLocomotion"],
+  "importedAssets": ["ualMannequin", "ualHumanoid", "aekashaMannequin", "mpfbHuman", "tentacle"],
+  "animGraphs": ["humanoidLocomotion", "tentacle"],
   "clipSets": [
     "humanoidLocomotion",
     "humanoidLocomotionMpfb",
     "humanoidPistol",
-    "humanoidPistolMpfb"
+    "humanoidPistolMpfb",
+    "tentacle"
   ],
   "materials": [
     {

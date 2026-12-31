@@ -713,6 +713,28 @@ export const getAnimFootLock = (
   return undefined;
 };
 
+// p405 Phase 3
+/**
+ * How far the graph driving an instance swings a chain off its clip (its `SPRING_CHAIN` modifier,
+ * the first when it has several), as its last evaluation left it: the distance in the world from
+ * the chain's simulated tip to the clip's. 0 at the modifier's weight 0.
+ * @returns metres; undefined for an entity without a graph or a graph without a `SPRING_CHAIN`
+ * @example
+ * ```ts
+ * import { getAnimSpringOffset } from 'aekasha/animation';
+ *
+ * const shown = `tip ${((getAnimSpringOffset(entityId) ?? 0) * 100).toFixed(0)} cm off the clip`;
+ * ```
+ */
+export const getAnimSpringOffset = (entityId: number, world?: ECSWorld): number | undefined => {
+  const graph = (world ?? getECSWorld()).getComponent(entityId, ComponentType.ANIMATION)?.graph;
+  if (!graph) return undefined;
+  for (const { modifier, values } of graph.modifiers) {
+    if (modifier.type === ANIM_MODIFIER.SPRING_CHAIN) return values[MODIFIER_VALUE.SPRING_OFFSET];
+  }
+  return undefined;
+};
+
 // p386 U16
 /** An aim's angles, radians: what {@link getAimAngles} writes, an `AIM_YAW`'s `aimYaw` and an
  * aim layer's `aimPitch`. */

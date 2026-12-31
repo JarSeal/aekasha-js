@@ -72,7 +72,7 @@ export const LAYER_VALUE = {
  */
 export const LAYER_VALUE_COUNT = 10;
 
-// p385 L18, L26, L35
+// p385 L18, L26, L35; p405 Phase 4
 /**
  * `AnimGraphInstance.drift`'s slots: the drift (the visual's yaw less the body's, radians, positive
  * left), the body's shown yaw last read, and whether it was read (1); the tilt's weight (0-1) and
@@ -80,7 +80,11 @@ export const LAYER_VALUE_COUNT = 10;
  * an instant one), and its target in the root's space: a rotation (x, y, z, w) and a move; the
  * move the tilt last wrote into the presentation (`MOVE_X`-`MOVE_Z`, the root's space); the
  * height (metres up in the world, eased), whether it was set (1), and its move in the root's space
- * (`HEIGHT_X`-`HEIGHT_Z`). The presentation's drift move is the tilt's + the height's.
+ * (`HEIGHT_X`-`HEIGHT_Z`). The presentation's drift move is the tilt's + the height's. Then a
+ * `LEAN` AnimState's lean, eased: the direction the visual's up leans toward in the root's ground
+ * plane × its angle (radians), `LEAN_X` and `LEAN_Z`; and what it's worked out from: the
+ * character's ground velocity last seen (`VELOCITY_X`, `VELOCITY_Z`), the seconds since it changed,
+ * its turn rate then (rad/s, positive left, `TURN`) and how long that's held (s, `TURN_WINDOW`).
  * @internal
  */
 export const DRIFT = {
@@ -104,13 +108,20 @@ export const DRIFT = {
   HEIGHT_X: 17,
   HEIGHT_Y: 18,
   HEIGHT_Z: 19,
+  LEAN_X: 20,
+  LEAN_Z: 21,
+  VELOCITY_X: 22,
+  VELOCITY_Z: 23,
+  VELOCITY_TIME: 24,
+  TURN: 25,
+  TURN_WINDOW: 26,
 } as const;
 
 /**
  * How many slots `AnimGraphInstance.drift` has.
  * @internal
  */
-export const DRIFT_COUNT = 20;
+export const DRIFT_COUNT = 27;
 
 // p385 L19
 /**
@@ -218,6 +229,8 @@ export const ANIM_MODIFIER = {
   LOOK_AT: 8,
   AIM_IK: 9,
   HAND_IK: 10,
+  SPRING_CHAIN: 11,
+  JIGGLE: 12,
 } as const;
 
 /**
@@ -246,7 +259,12 @@ export const ANIM_MODIFIER = {
  * target before the solve: how far the pose missed; NaN while not run) and its share (its states'
  * share of the layer's blend × its curves', 0-1), and with a wall where it is against it (`HAND_WALL`,
  * `HandIk.ts`') and its place's distance from the shoulder in the arm's lengths (`HAND_REACH`, NaN
- * without a wall). An IK modifier's, a `LIMB_CLAMP`'s, a
+ * without a wall); a `SPRING_CHAIN`'s steps this frame (its fixed rate's), its shown tip's
+ * distance from the pose's (metres in the world), the most points a collider pushed in one of its steps this frame and
+ * whether it started afresh this frame (1: a settle, a teleport, weight 0 before); a `JIGGLE`'s
+ * steps this frame, its shown origin's distance from the pose's (metres in the world), its shown
+ * direction's angle from the pose's (radians) and whether it started afresh this frame. An IK
+ * modifier's, a `SPRING_CHAIN`'s, a `JIGGLE`'s, a `LIMB_CLAMP`'s, a
  * `LOOK_AT`'s and an `AIM_IK`'s weight is the applied one: × its layer's (a `LIMB_CLAMP`'s × its
  * states' share too, a `HAND_IK`'s × its share, a `LOOK_AT`'s × its eased weight), 0 while an IK
  * modifier's target is unset (an `AIM_IK`'s barrel too, or on a bone its spine doesn't move).
@@ -285,6 +303,14 @@ export const MODIFIER_VALUE = {
   HAND_SHARE: 4,
   HAND_WALL: 5,
   HAND_REACH: 6,
+  SPRING_STEPS: 1,
+  SPRING_OFFSET: 2,
+  SPRING_HITS: 3,
+  SPRING_RESET: 4,
+  JIGGLE_STEPS: 1,
+  JIGGLE_OFFSET: 2,
+  JIGGLE_ANGLE: 3,
+  JIGGLE_RESET: 4,
 } as const;
 
 /**
@@ -353,8 +379,9 @@ export type AnimModifierInstance = {
   readonly applied: Float64Array;
   /** What it keeps from frame to frame (a `FOOT_LOCK`'s locks, a `FOOT_IK`'s drop, a `LOOK_AT`'s
    * eases; an `AIM_IK`'s barrel as the frame left it, the draw's; a `HAND_IK`'s tip and target,
-   * with a wall its plane and contact, `HandIk.ts`' `HAND_STATE` and `HAND_WALL_STATE`), null for a
-   * stateless one. */
+   * with a wall its plane and contact, `HandIk.ts`' `HAND_STATE` and `HAND_WALL_STATE`; a
+   * `SPRING_CHAIN`'s points and colliders' ends, `SpringChain.ts`' `SPRING_STATE`; a `JIGGLE`'s
+   * two points, `JiggleSpring.ts`' `JIGGLE_STATE`), null for a stateless one. */
   readonly state: Float64Array | null;
   /** What it measured on the rig's rest pose at the attach (a `FOOT_IK`'s feet's and toes'
    * heights, then its legs' lengths; a `LIMB_CLAMP`'s feet's and toes' heights; rig units; a
@@ -362,10 +389,12 @@ export type AnimModifierInstance = {
    * wall's arm's length), null for none. */
   readonly rest: Float64Array | null;
   /** An IK modifier's solve array, its settings written at the attach (`PoseIK.ts`' `TWO_BONE`
-   * for a `TWO_BONE_IK`, `IK_SOLVE` for a `CHAIN_IK`: its tip, iterations, tolerance, step), null
-   * for another type. */
+   * for a `TWO_BONE_IK`, `IK_SOLVE` for a `CHAIN_IK`: its tip, iterations, tolerance, step;
+   * `SpringChain.ts`' `SPRING_SOLVE` for a `SPRING_CHAIN`: its gravity, stiffness, damping, step,
+   * radius, tip and colliders; `JiggleSpring.ts`' `JIGGLE_SOLVE` for a `JIGGLE`), null for another
+   * type. */
   readonly solve: Float64Array | null;
-  /** A `CHAIN_IK`'s joint limit records in its path's order, a `LOOK_AT`'s in its bones' order
+  /** A `CHAIN_IK`'s (a `SPRING_CHAIN`'s) joint limit records in its path's order, a `LOOK_AT`'s in its bones' order
    * (`PoseIK.ts`' `JOINT_LIMIT_FLOATS` a bone: the rig's `limits` over the humanoid defaults), null
    * for another type. */
   readonly limits: Float64Array | null;

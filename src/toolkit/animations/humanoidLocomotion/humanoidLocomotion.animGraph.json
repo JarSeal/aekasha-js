@@ -317,6 +317,7 @@
         },
         {
           "name": "move",
+          "tilt": "LEAN",
           "sync": "feet",
           "match": {
             "speed": "speed"

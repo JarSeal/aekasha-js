@@ -70,7 +70,7 @@ between weather presets.
    interactions with impostors and PostFX in `features/fog/CLAUDE.md`'s "What it fogs"). What's
    left here: which weather values set which fog parameters, and the transitions' curves.
 4. **Wind:** one vector for foliage sway in the materials (nothing sways today: static instance cells and instance sets are static by design, `src/_engine/features/instancing/CLAUDE.md`), clouds, particles and maybe physics (forces on light
-   bodies), and its gusts.
+   bodies), and its gusts. The animation's springs are a consumer too (p405): `SPRING_CHAIN`'s `wind` is a constant or a Fact today, which the app writes, and should read the world's wind through a kernel seam once there is one, unchanged without it (p405's Phase 3 Decided, "Wind and the weather", and the "Weather system" prompt's note in `docs/templates/todo-plan-prompts.txt`).
 5. **Determinism:** weather that changes gameplay (wet friction, p307 T14: physics friction by the ground's wetness, read through a surface query that doesn't exist yet, p990's Terrain) changes by the step clock
    and the seeded RNG; purely visual weather can run at frame time.
 6. **Regional weather:** one global state, or zones (spatial domains) blended around the camera.

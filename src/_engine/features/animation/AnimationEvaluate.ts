@@ -660,14 +660,16 @@ const evaluateInstance = (
   isNotifying: boolean
 ) => {
   if (instance.presentation?.dirty) writePresentation(instance, world);
-  // Posed at the steps (AnimationStep.ts)
-  if (instance.isSimulated) return;
-  // Its significance (p388 D8), after its presentation: its sphere is its skinned meshes'
-  const lod = updateAnimationLod(instance, world);
   const { player } = instance;
   // The debugger's slow motion and step (p384 G21): the instance's own advance
   const isStepping = player.paused && player.stepSeconds > 0;
   stepDelta[0] = isStepping ? player.stepSeconds : clock.delta * player.timeScale;
+  // Its clock this frame, for its attachments' jiggles (p405 Phase 2), its LOD's held frames apart
+  instance.frameAdvance[0] = player.paused && !isStepping ? 0 : stepDelta[0];
+  // Posed at the steps (AnimationStep.ts)
+  if (instance.isSimulated) return;
+  // Its significance (p388 D8), after its presentation: its sphere is its skinned meshes'
+  const lod = updateAnimationLod(instance, world);
   // Its animation LOD's gate (p388 D9, D10); the debugger's pause and step aren't gated
   let gate = player.paused ? LOD_GATE.EVALUATE : gateAnimationLod(lod, clock.frame);
   // On screen, a pose it must show now whatever its rate: a graph's first (its settle: new, or

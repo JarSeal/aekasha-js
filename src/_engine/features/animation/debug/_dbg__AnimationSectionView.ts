@@ -432,8 +432,9 @@ const formatCentimetres = (metres: number) =>
 
 /** The drift as last read, the visual's yaw against the body's with the base layer's current
  * AnimState's yaw mode ("12.5° right · HOLD"; `yawDrift`); for a graph that tilts, the tilt: its
- * mode, its target's angle and its weight ("tilt UPRIGHT 86.0° × 0.60"); for one that places the
- * visual, its height and the mode ("height -40.0 cm GROUND") */
+ * mode, its target's angle and its weight ("tilt UPRIGHT 86.0° × 0.60"), and a lean while it has
+ * one ("lean 5.2°"); for one that places the visual, its height and the mode ("height -40.0 cm
+ * GROUND") */
 export const formatDrift = (view: AnimationView) => {
   const { graph } = view.graph!;
   const base = view.layers[0];
@@ -449,6 +450,8 @@ export const formatDrift = (view: AnimationView) => {
       const mode = TILT_MODE_NAMES[state?.tilt ?? 0];
       text += ` · tilt ${mode} ${angle.toFixed(1)}° × ${weight.toFixed(2)}`;
     }
+    const lean = Math.sqrt(drift[DRIFT.LEAN_X] ** 2 + drift[DRIFT.LEAN_Z] ** 2);
+    if (lean > 0) text += ` · lean ${((lean * 180) / Math.PI).toFixed(1)}°`;
   }
   if (graph.usesHeight) {
     const mode = HEIGHT_MODE_NAMES[state?.height ?? 0];
@@ -497,13 +500,44 @@ const formatLimbLifts = (values: Float64Array, o: number) => {
   return lifts.length ? lifts.join(' · ') : 'every end over its margin';
 };
 
+// p405 Phase 1
+/** A `SPRING_CHAIN`'s last frame past its weight: "2 steps · tip 12.3 cm off the pose · 3 points
+ * on colliders" (its fixed steps this frame, its shown tip from the pose's, the points its
+ * colliders pushed), "started afresh" its first frame back from the pose */
+const formatSpring = (values: Float64Array, o: number) => {
+  if (values[o + MODIFIER_VALUE.SPRING_RESET] === 1) return 'started afresh on the pose';
+  const steps = values[o + MODIFIER_VALUE.SPRING_STEPS];
+  const hits = values[o + MODIFIER_VALUE.SPRING_HITS];
+  const offset = values[o + MODIFIER_VALUE.SPRING_OFFSET];
+  const parts = [
+    `${steps} step${steps === 1 ? '' : 's'}`,
+    `tip ${(offset * 100).toFixed(1)} cm off the pose`,
+  ];
+  if (hits > 0) parts.push(`${hits} point${hits === 1 ? '' : 's'} on colliders`);
+  return parts.join(' · ');
+};
+
+// p405 Phase 2
+/** A `JIGGLE`'s last frame past its weight: "2 steps · 12.3° and 1.2 cm off the pose" (its fixed
+ * steps this frame, its shown direction's angle from the pose's, its origin's offset when it has
+ * one), "started afresh" its first frame back from the pose */
+const formatJiggle = (values: Float64Array, o: number) => {
+  if (values[o + MODIFIER_VALUE.JIGGLE_RESET] === 1) return 'started afresh on the pose';
+  const steps = values[o + MODIFIER_VALUE.JIGGLE_STEPS];
+  const angle = (values[o + MODIFIER_VALUE.JIGGLE_ANGLE] * 180) / Math.PI;
+  const offset = values[o + MODIFIER_VALUE.JIGGLE_OFFSET];
+  const off = offset > 0.00005 ? ` and ${(offset * 100).toFixed(1)} cm` : '';
+  return `${steps} step${steps === 1 ? '' : 's'} · ${angle.toFixed(1)}°${off} off the pose`;
+};
+
 /** What a pose modifier did in the last frame read: a `STRIDE_WARP`'s "weight 1.00 · stride 1.32
  * · pelvis 4.1 cm down", an `ORIENTATION_WARP`'s "weight 1.00 · hips 12.5° left (move 30.0° left,
  * clips 17.5° left)", a `FOOT_LOCK`'s "weight 1.00 · L held 0.80 · 3.2 cm · R free 0.20" (each
  * foot's planted share, then its stretch held or its weight blending back; the pelvis' drop when
  * a held leg needed one), a `FOOT_IK`'s "weight 1.00 · L +3.2 cm 25.0° · R -1.0 cm · pelvis 4.1 cm
- * down" (each foot's lift onto the floor and its tilt; the pelvis' eased drop) or "no floor", or
- * why it did nothing */
+ * down" (each foot's lift onto the floor and its tilt; the pelvis' eased drop) or "no floor", a
+ * `SPRING_CHAIN`'s "weight 1.00 · 2 steps · tip 12.3 cm off the pose", a `JIGGLE`'s "weight 1.00
+ * · 2 steps · 12.3° and 1.2 cm off the pose", or why it did nothing */
 export const formatModifier = (view: AnimationView, m: number) => {
   const { type } = view.graph!.modifiers[m].modifier;
   if (type === ANIM_MODIFIER.TWO_BONE_IK || type === ANIM_MODIFIER.CHAIN_IK) {
@@ -536,6 +570,8 @@ export const formatModifier = (view: AnimationView, m: number) => {
     return `${head} · ${formatFoot(values, o, 0)} · ${formatFoot(values, o, 1)}${pelvis}`;
   }
   if (type === ANIM_MODIFIER.LIMB_CLAMP) return `${head} · ${formatLimbLifts(values, o)}`;
+  if (type === ANIM_MODIFIER.SPRING_CHAIN) return `${head} · ${formatSpring(values, o)}`;
+  if (type === ANIM_MODIFIER.JIGGLE) return `${head} · ${formatJiggle(values, o)}`;
   if (type === ANIM_MODIFIER.AIM_YAW) {
     const turn = values[o + MODIFIER_VALUE.AIM_TURN];
     const aim = values[o + MODIFIER_VALUE.AIM_ANGLE];
@@ -647,22 +683,27 @@ export const formatActionEvents = (records: readonly EventRecord[], now: number)
   return lines.join('\n');
 };
 
-// p386 U11
+// p386 U11; p405 Phase 2 the swing
 /**
  * The entities attached to the instance's bones, one a line ("pistol → weaponR (hand_r)", the
- * bone alone when attached by it): each its name (its debug name, else `#<id>`), its socket and
- * its bone's name in `boneNames`.
+ * bone alone when attached by it; "lantern → carryR (hand_r) · swung 12.3°" with a jiggle,
+ * "· at rest" before its first frame): each its name (its debug name, else `#<id>`), its socket,
+ * its bone's name in `boneNames` and its jiggle's angle from its place (radians, NaN at rest,
+ * undefined without one).
  * @internal
  */
 export const formatAttachments = (
-  attachments: readonly { name: string; socket: string; bone: number }[],
+  attachments: readonly { name: string; socket: string; bone: number; swing?: number }[],
   boneNames: readonly string[]
 ) => {
   if (!attachments.length) return 'none';
   return attachments
-    .map(({ name, socket, bone }) => {
+    .map(({ name, socket, bone, swing }) => {
       const boneName = boneNames[bone] ?? `bone ${bone}`;
-      return `${name} → ${socket === boneName ? boneName : `${socket} (${boneName})`}`;
+      const at = `${name} → ${socket === boneName ? boneName : `${socket} (${boneName})`}`;
+      if (swing === undefined) return at;
+      if (Number.isNaN(swing)) return `${at} · at rest`;
+      return `${at} · swung ${((swing * 180) / Math.PI).toFixed(1)}°`;
     })
     .join('\n');
 };

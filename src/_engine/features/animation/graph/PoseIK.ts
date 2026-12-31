@@ -14,6 +14,8 @@
 // - `solveFabrik`: forward and backward reaching on the bones' positions, each forward pass turning
 //   each bone the shortest way onto its new segment (so its twist is kept) and limiting it there,
 //   the positions after it the limited bones'. Free chains: no singularity at full reach.
+// - `alignChainToPoints` (p405): FABRIK's forward pass once onto points given for the bones'
+//   origins and the tip (a `SPRING_CHAIN`'s simulated points), each bone within its limit.
 // - The limits (`JOINT_LIMIT`, a record a joint, the same for every solver and later for look-at
 //   and the ragdoll's joints): free, swing-twist (an elliptical cone of two half-angles about the
 //   bone's twist axis, and a twist range) or a hinge (a turn about one axis within a range), each
@@ -26,7 +28,8 @@
 // and FABRIK leave them current for the path (a bone off it, a finger below the end, is stale), the
 // two-bone solve leaves them as they were. Nothing allocates, and no double crosses a call: a
 // solve's settings and results go through its array (`IK_SOLVE`, `TWO_BONE`), a limit's through
-// its record. Import-free but for `PoseMath.ts`.
+// its record. Import-free but for `PoseMath.ts`. Past 800 lines: the solvers share one scratch and
+// one link's turn (`turnLink`, the limits), which a split would export.
 import {
   MAX_EXTENSION,
   MESH_FLOATS,
@@ -422,17 +425,23 @@ export const applyHingeLimit = (
 
 // --- A link's turn, shared by CCD and FABRIK ---
 
-/** The end's tip (`solve`'s, in its own frame) in the root's space, into `scratch[TIP..]` */
-const writeTip = (mesh: Float64Array, end: number, solve: Float64Array) => {
+/** The end's tip (`solve`'s at `tip`, `IK_SOLVE.TIP_X` by default, in its own frame) in the
+ * root's space, into `scratch[TIP..]` */
+const writeTip = (
+  mesh: Float64Array,
+  end: number,
+  solve: Float64Array,
+  tip: number = IK_SOLVE.TIP_X
+) => {
   const o = end * MESH_FLOATS;
   const qx = mesh[o];
   const qy = mesh[o + 1];
   const qz = mesh[o + 2];
   const qw = mesh[o + 3];
   const s = mesh[o + 7];
-  const tx = solve[IK_SOLVE.TIP_X];
-  const ty = solve[IK_SOLVE.TIP_Y];
-  const tz = solve[IK_SOLVE.TIP_Z];
+  const tx = solve[tip];
+  const ty = solve[tip + 1];
+  const tz = solve[tip + 2];
   // t + 2w(u × t) + 2u × (u × t)
   const cx = 2 * (qy * tz - qz * ty);
   const cy = 2 * (qz * tx - qx * tz);
@@ -783,6 +792,90 @@ const reachBackward = (target: Float64Array, to: number, count: number) => {
   }
 };
 
+/** The forward pass on `points` (each bone's next point where it's wanted): from the top, each of
+ * the first `count` bones turned the shortest way onto its segment toward its next point (its
+ * twist kept) and limited by its record, the next point put where the limited bone puts it, the
+ * next bone following (its rotation its parent's × its local one, at that point) */
+const reachForward = (
+  pose: Float32Array,
+  parents: Int16Array,
+  rest: Float32Array,
+  mesh: Float64Array,
+  path: Int16Array,
+  limits: Float64Array,
+  count: number
+) => {
+  const n = path.length;
+  for (let i = 0; i < count; i++) {
+    const bone = path[i];
+    const o = bone * MESH_FLOATS;
+    const a = i * 3;
+    const s = i * 4;
+    const length = segments[s + 3];
+    rotateByBone(mesh, bone, segments, s, scratch, FROM);
+    for (let c = 0; c < 3; c++) {
+      scratch[FROM + c] *= length;
+      scratch[TO + c] = points[a + 3 + c] - points[a + c];
+    }
+    if (turnLink(pose, parents, rest, mesh, bone, limits, i * JOINT_LIMIT_FLOATS)) {
+      for (let c = 0; c < 4; c++) mesh[o + c] = scratch[NEW_MESH + c];
+    }
+    rotateByBone(mesh, bone, segments, s, points, a + 3);
+    for (let c = 0; c < 3; c++) points[a + 3 + c] = points[a + c] + points[a + 3 + c] * length;
+    if (i + 1 < n) {
+      // The next bone follows: its rotation its parent's × its local one, at its point
+      const child = path[i + 1];
+      const co = child * MESH_FLOATS;
+      const p = child * TRS_FLOATS + 3;
+      for (let c = 0; c < 4; c++) scratch[LOCAL + c] = pose[p + c];
+      multiplyQuat(mesh, o, scratch, LOCAL, mesh, co);
+      for (let c = 0; c < 3; c++) mesh[co + 4 + c] = points[a + 3 + c];
+    }
+  }
+};
+
+// p405 Phase 1: a SPRING_CHAIN's rotations from its simulated points
+/**
+ * Turns a path of bones (`path`, as `solveFabrik`'s) onto points wanted for its bones' origins and
+ * its tip (`wanted`, 3 a point from 0, the root's space; the first, the top bone's origin, stays
+ * the pose's): FABRIK's forward pass once, each bone turned the shortest way onto its segment
+ * toward its next point (its twist kept), limited by its record (`limits`, `JOINT_LIMIT_FLOATS` for
+ * each path bone), the next point where the limited bone puts it. The tip is `solve`'s three
+ * doubles at `tip` (a point in the end's frame, which turns the end too; at least one non-zero).
+ * Writes the bones' local rotations into the pose and keeps `mesh` current for the path;
+ * `wanted` is left as it was.
+ * @internal
+ */
+export const alignChainToPoints = (
+  pose: Float32Array,
+  parents: Int16Array,
+  rest: Float32Array,
+  mesh: Float64Array,
+  path: Int16Array,
+  limits: Float64Array,
+  wanted: Float64Array,
+  solve: Float64Array,
+  tip: number
+) => {
+  const n = path.length;
+  if (n > MAX_IK_CHAIN) return;
+  // The pose's points, for the bones' segments in their own frames
+  for (let i = 0; i < n; i++) {
+    const o = path[i] * MESH_FLOATS;
+    points[i * 3] = mesh[o + 4];
+    points[i * 3 + 1] = mesh[o + 5];
+    points[i * 3 + 2] = mesh[o + 6];
+  }
+  writeTip(mesh, path[n - 1], solve, tip);
+  points[n * 3] = scratch[TIP];
+  points[n * 3 + 1] = scratch[TIP + 1];
+  points[n * 3 + 2] = scratch[TIP + 2];
+  writeSegments(mesh, path, n);
+  for (let i = 3; i < (n + 1) * 3; i++) points[i] = wanted[i];
+  scratch[MAX_STEP] = 0;
+  reachForward(pose, parents, rest, mesh, path, limits, n);
+};
+
 /**
  * Turns a path of bones (`path`: rig indices, the top first, each the parent of the next, at most
  * `MAX_IK_CHAIN`) so the end's tip reaches the point at `target[to..to + 2]` in the root's space, or
@@ -845,33 +938,7 @@ export const solveFabrik = (
   let used = 0;
   for (; used < iterations && miss > tolerance; used++) {
     reachBackward(target, to, count);
-    // Forward from the top: each bone turned onto its segment, the next point where it puts it
-    for (let i = 0; i < count; i++) {
-      const bone = path[i];
-      const o = bone * MESH_FLOATS;
-      const a = i * 3;
-      const s = i * 4;
-      const length = segments[s + 3];
-      rotateByBone(mesh, bone, segments, s, scratch, FROM);
-      for (let c = 0; c < 3; c++) {
-        scratch[FROM + c] *= length;
-        scratch[TO + c] = points[a + 3 + c] - points[a + c];
-      }
-      if (turnLink(pose, parents, rest, mesh, bone, limits, i * JOINT_LIMIT_FLOATS)) {
-        for (let c = 0; c < 4; c++) mesh[o + c] = scratch[NEW_MESH + c];
-      }
-      rotateByBone(mesh, bone, segments, s, points, a + 3);
-      for (let c = 0; c < 3; c++) points[a + 3 + c] = points[a + c] + points[a + 3 + c] * length;
-      if (i + 1 < n) {
-        // The next bone follows: its rotation its parent's × its local one, at its point
-        const child = path[i + 1];
-        const co = child * MESH_FLOATS;
-        const p = child * TRS_FLOATS + 3;
-        for (let c = 0; c < 4; c++) scratch[LOCAL + c] = pose[p + c];
-        multiplyQuat(mesh, o, scratch, LOCAL, mesh, co);
-        for (let c = 0; c < 3; c++) mesh[co + 4 + c] = points[a + 3 + c];
-      }
-    }
+    reachForward(pose, parents, rest, mesh, path, limits, count);
     dx = target[to] - points[last];
     dy = target[to + 1] - points[last + 1];
     dz = target[to + 2] - points[last + 2];

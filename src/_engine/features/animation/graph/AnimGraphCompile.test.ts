@@ -12,6 +12,7 @@ import {
   compileAnimGraph,
   formatAnimGraphPath,
   getAnimGraphProblems,
+  LEAN_DEFAULTS,
 } from './AnimGraphCompile';
 import { ANIM_MODIFIER, ANIM_VALUE_KIND } from './AnimGraphSeam';
 import { FOOT_FLOOR, IK_POLE, IK_SOLVER, LIMB, LOOK_BEHIND } from './PoseModifierCompile';
@@ -754,6 +755,73 @@ describe('compileAnimGraph', () => {
     ]);
   });
 
+  // p405 Phase 4
+  test("LEAN: an AnimState's and a Phrase's parts', the drift's lean and its defaults, its problems", () => {
+    const leaning = compileAnimGraph({
+      facts: { go: { type: 'BOOL' } },
+      drift: { lean: { angle: 6, acceleration: 8, maxAngle: 10, halfLife: 0.2 } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'idle',
+          states: [
+            { name: 'idle', motion: { slot: 'idle' } },
+            {
+              name: 'move',
+              tilt: 'LEAN',
+              motion: {
+                phrase: {
+                  start: [{ slot: 'start' }],
+                  loop: { slot: 'loop' },
+                  stop: [{ slot: 'stop' }],
+                  stopWhen: '!go',
+                  then: 'idle',
+                },
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(leaning.layers[0].states.map((state) => state.tilt)).toEqual([
+      ANIM_TILT.BODY,
+      ANIM_TILT.LEAN,
+      ANIM_TILT.LEAN,
+      ANIM_TILT.LEAN,
+    ]);
+    const radians = Math.PI / 180;
+    expect(leaning).toMatchObject({
+      usesTilt: true,
+      usesLean: true,
+      usesDrift: true,
+      leanHalfLife: 0.2,
+    });
+    expect(leaning.leanGain).toBeCloseTo((6 * radians) / 8, 12);
+    expect(leaning.leanMax).toBeCloseTo(10 * radians, 12);
+    // The defaults: 7° at 7 m/s², at most 12°, 0.15 s
+    const defaults = compileAnimGraph(GRAPH);
+    expect(LEAN_DEFAULTS).toEqual({ angle: 7, acceleration: 7, maxAngle: 12, halfLife: 0.15 });
+    expect(defaults.leanGain).toBeCloseTo(radians, 12);
+    expect(defaults.leanMax).toBeCloseTo(12 * radians, 12);
+    expect(defaults.leanHalfLife).toBe(0.15);
+    // A half-life of 0 is at once
+    expect(compileAnimGraph({ ...GRAPH, drift: { lean: { halfLife: 0 } } }).leanHalfLife).toBe(0);
+    expect(
+      problemsOf({
+        ...GRAPH,
+        drift: { lean: { angle: 0, acceleration: -1, maxAngle: 50, halfLife: -0.1 } },
+      })
+    ).toEqual([
+      '- drift.lean.angle: an angle is over 0 to 45 degrees',
+      '- drift.lean.acceleration: an acceleration is over 0',
+      '- drift.lean.maxAngle: an angle is over 0 to 45 degrees',
+      '- drift.lean.halfLife: a half-life is 0 or more seconds',
+    ]);
+    expect(problemsOf({ ...GRAPH, drift: { lean: { angle: '7' as unknown as number } } })).toEqual([
+      '- drift.lean.angle: an angle is over 0 to 45 degrees',
+    ]);
+  });
+
   test("the pose modifiers: their values, layer and slots, a layer's STRIDE_WARP, their problems", () => {
     const layer = (name: string) => ({
       name,
@@ -1488,6 +1556,178 @@ describe('compileAnimGraph', () => {
       '- modifiers[3].wall.halfLife: a time is 0 or more',
       '- modifiers[3].wall.castBack: a distance is 0 or more',
       '- modifiers[4].wall.minReach: a least reach is 0 or more and under the reach',
+    ]);
+  });
+
+  // p405 Phase 1
+  test("a SPRING_CHAIN: its bones and tip as a CHAIN_IK's, its own keys' defaults and problems", () => {
+    const layers = [
+      { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'idle' } }] },
+    ];
+    const facts = { gust: { type: 'NUMBER' }, armed: { type: 'BOOL' } } as const;
+    const graph = compileAnimGraph({
+      facts,
+      layers,
+      modifiers: [
+        { type: 'SPRING_CHAIN', from: 'tail_01', to: 'tail_05' },
+        {
+          type: 'SPRING_CHAIN',
+          from: 'HIPS',
+          to: 'strap_03',
+          tip: [0, 0.1, 0],
+          stiffness: 0.5,
+          damping: 0.3,
+          gravity: 0.5,
+          wind: { x: 2, z: 'gust * 2', y: 'gust' },
+          radius: 0.02,
+          colliders: [
+            { bone: 'SPINE_2', radius: 0.15, offset: [0, 0.05, 0.1] },
+            { bone: 'LEFT_UPPER_LEG', end: 'LEFT_LOWER_LEG', radius: 0.08 },
+          ],
+          rate: 120,
+        },
+        { type: 'SPRING_CHAIN', from: 'a', to: 'b', tip: 'tailTip' },
+      ],
+    });
+    expect(graph.modifiers[0]).toMatchObject({
+      type: ANIM_MODIFIER.SPRING_CHAIN,
+      boneNames: ['tail_01', 'tail_05'],
+      tip: [0, 0, 0],
+      tipSocket: null,
+      target: -1,
+      spring: {
+        stiffness: 0.1,
+        damping: 0.1,
+        gravity: 1,
+        wind: [0, 0, 0],
+        windSlots: [-1, -1, -1],
+        radius: 0,
+        step: 1 / 60,
+        colliders: [],
+      },
+    });
+    const { spring } = graph.modifiers[1];
+    expect(graph.modifiers[1]).toMatchObject({ tip: [0, 0.1, 0], tipSocket: null });
+    expect(spring).toMatchObject({
+      stiffness: 0.5,
+      damping: 0.3,
+      gravity: 0.5,
+      wind: [2, 0, 0],
+      radius: 0.02,
+      step: 1 / 120,
+      colliders: [
+        { bone: 'SPINE_2', end: null, radius: 0.15, offset: [0, 0.05, 0.1] },
+        { bone: 'LEFT_UPPER_LEG', end: 'LEFT_LOWER_LEG', radius: 0.08, offset: [0, 0, 0] },
+      ],
+    });
+    // A bare name its Fact's slot, an expression one of its own
+    expect(spring!.windSlots[0]).toBe(-1);
+    expect(spring!.windSlots[1]).toBe(graph.valueSlots.get('gust'));
+    expect(graph.expressions.map(({ slot }) => slot)).toContain(spring!.windSlots[2]);
+    expect(graph.modifiers[2]).toMatchObject({ tip: [0, 0, 0], tipSocket: 'tailTip' });
+    // Another type has none
+    expect(compileAnimGraph(GRAPH).modifiers.every((m) => m.spring === null)).toBe(true);
+    expect(
+      problemsOf({
+        facts,
+        layers,
+        modifiers: [
+          { type: 'SPRING_CHAIN', from: 'a', to: '', tip: '', stiffness: 2, damping: -0.1 },
+          {
+            type: 'SPRING_CHAIN',
+            from: 'a',
+            to: 'b',
+            gravity: Number.NaN,
+            wind: { x: Infinity, y: 'armed', z: 'nothing' },
+            radius: -1,
+            rate: 500,
+            colliders: [
+              { bone: '', radius: 0 },
+              { bone: 'a', end: 'a', radius: 0.1, offset: [0, Number.NaN, 0] },
+            ],
+          },
+        ],
+      })
+    ).toEqual([
+      '- modifiers[0].to: a bone is a role or a bone name',
+      "- modifiers[0].tip: a tip is a point or a socket's name",
+      '- modifiers[0].stiffness: a share is 0-1',
+      '- modifiers[0].damping: a share is 0-1',
+      '- modifiers[1].gravity: a scale is a number',
+      '- modifiers[1].wind.x: a push is a number',
+      "- modifiers[1].wind.y: 'armed' isn't a number",
+      "- modifiers[1].wind.z: no Fact or Var 'nothing'",
+      '- modifiers[1].radius: a radius is 0 or more',
+      '- modifiers[1].rate: a rate is 10-240 steps a second',
+      '- modifiers[1].colliders[0].bone: a bone is a role or a bone name',
+      '- modifiers[1].colliders[0].radius: a radius is over 0',
+      "- modifiers[1].colliders[1].end: a capsule's ends are two bones",
+      '- modifiers[1].colliders[1].offset: an offset is 3 numbers',
+    ]);
+  });
+
+  // p405 Phase 2
+  test("a JIGGLE: its bone and tip in the shared keys, its spring's defaults and problems", () => {
+    const layers = [
+      { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'idle' } }] },
+    ];
+    const graph = compileAnimGraph({
+      facts: {},
+      layers,
+      modifiers: [
+        { type: 'JIGGLE', bone: 'ear_L' },
+        {
+          type: 'JIGGLE',
+          bone: 'SPINE_2',
+          tip: [0, 0.1, 0.05],
+          stiffness: 0.4,
+          damping: 0.05,
+          maxOffset: 0.03,
+          maxAngle: 20,
+          rate: 120,
+        },
+        { type: 'JIGGLE', bone: 'pouch', tip: 'pouchTip' },
+      ],
+    });
+    expect(graph.modifiers[0]).toMatchObject({
+      type: ANIM_MODIFIER.JIGGLE,
+      boneNames: ['ear_L'],
+      tip: [0, 0, 0],
+      tipSocket: null,
+      target: -1,
+      spring: null,
+      jiggle: { stiffness: 0.1, damping: 0.1, maxOffset: 0, step: 1 / 60 },
+    });
+    expect(graph.modifiers[0].jiggle!.maxAngle).toBeCloseTo(Math.PI / 4, 12);
+    expect(graph.modifiers[1]).toMatchObject({
+      boneNames: ['SPINE_2'],
+      tip: [0, 0.1, 0.05],
+      jiggle: { stiffness: 0.4, damping: 0.05, maxOffset: 0.03, step: 1 / 120 },
+    });
+    expect(graph.modifiers[1].jiggle!.maxAngle).toBeCloseTo((20 * Math.PI) / 180, 12);
+    expect(graph.modifiers[2]).toMatchObject({ tip: [0, 0, 0], tipSocket: 'pouchTip' });
+    // Another type has none
+    expect(compileAnimGraph(GRAPH).modifiers.every((m) => m.jiggle === null)).toBe(true);
+    expect(
+      problemsOf({
+        facts: {},
+        layers,
+        modifiers: [
+          { type: 'JIGGLE', bone: '', tip: '', stiffness: -1, damping: 1.5 },
+          { type: 'JIGGLE', bone: 'a', maxOffset: -0.1, maxAngle: 0, rate: 5 },
+          { type: 'JIGGLE', bone: 'a', tip: [0, Number.NaN, 0], maxAngle: 190 },
+        ],
+      })
+    ).toEqual([
+      '- modifiers[0].bone: a bone is a role or a bone name',
+      "- modifiers[0].tip: a tip is a point or a socket's name",
+      '- modifiers[0].stiffness: a share is 0-1',
+      '- modifiers[0].damping: a share is 0-1',
+      '- modifiers[1].maxOffset: a distance is 0 or more',
+      '- modifiers[1].maxAngle: an angle is over 0 to 180°',
+      '- modifiers[1].rate: a rate is 10-240 steps a second',
+      '- modifiers[2].tip: a point is 3 numbers',
+      '- modifiers[2].maxAngle: an angle is over 0 to 180°',
     ]);
   });
 

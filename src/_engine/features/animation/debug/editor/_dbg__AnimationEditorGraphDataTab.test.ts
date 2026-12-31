@@ -52,6 +52,7 @@ import {
   MODIFIER_LABELS,
   SHARE_LABELS,
   WALL_LABELS,
+  WIND_LABELS,
 } from './_dbg__GraphDataModifierItems';
 import {
   BLEND_LABELS,
@@ -66,6 +67,7 @@ import {
   DRIFT_LABELS,
   FACT_LABELS,
   GRAPH_LABELS,
+  LEAN_LABELS,
   SYNC_GROUP_LABELS,
   TARGET_LABELS,
   VAR_LABELS,
@@ -111,6 +113,15 @@ const GRAPH = {
     { type: 'LOOK_AT', target: 'reach', shares: { spine: 0.05 } },
     { type: 'AIM_IK', target: 'reach', barrel: 'grip', maxCorrection: 5 },
     { type: 'HAND_IK', side: 'RIGHT', target: 'grip', tip: 'weaponR', curve: 'handR' },
+    {
+      type: 'SPRING_CHAIN',
+      from: 'tail_01',
+      to: 'tail_05',
+      stiffness: 0.2,
+      wind: { x: 'speed' },
+      colliders: [{ bone: 'LEFT_UPPER_LEG', end: 'LEFT_LOWER_LEG', radius: 0.08 }],
+    },
+    { type: 'JIGGLE', bone: 'ear_L', tip: [0, 0.1, 0], maxOffset: 0.02, maxAngle: 30 },
   ],
   targets: { grip: { type: 'TRANSFORM' }, reach: { type: 'POINT' } },
   layers: [
@@ -302,6 +313,8 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     { modifiers: '8' },
     { modifiers: '9' },
     { modifiers: '10' },
+    { modifiers: '11' },
+    { modifiers: '12' },
   ];
   for (const selected of selections) {
     tab.selected = { ...selected };
@@ -313,6 +326,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     VAR_LABELS,
     SYNC_GROUP_LABELS,
     DRIFT_LABELS,
+    LEAN_LABELS,
     LAYER_LABELS,
     STATE_LABELS,
     CLIP_MOTION_LABELS,
@@ -325,6 +339,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     MARGIN_LABELS,
     SHARE_LABELS,
     WALL_LABELS,
+    WIND_LABELS,
     DIRECTION_LABELS,
     TARGET_LABELS,
   ].flatMap((labelsOf) => Object.values(labelsOf));
@@ -351,6 +366,19 @@ test('fields only where the schema allows them', () => {
   expect(labels.has('Turn')).toBe(true);
   expect(labels.has('Reference')).toBe(true);
   expect(labels.has('Action')).toBe(true);
+});
+
+// p405 Phase 4
+test("the drift's lean: each edit the whole lean object, a default leaving its key out", () => {
+  const field = findShown(build(), 'Lean angle');
+  change(field, 9);
+  expect(doc().drift).toEqual({ yawRate: 90, lean: { angle: 9 } });
+  change(findShown(build(), 'Lean half-life'), 0.3);
+  expect(doc().drift?.lean).toEqual({ angle: 9, halfLife: 0.3 });
+  // The defaults take the keys out, then the lean
+  change(findShown(build(), 'Lean angle'), 7);
+  change(findShown(build(), 'Lean half-life'), 0.15);
+  expect(doc().drift).toEqual({ yawRate: 90 });
 });
 
 test('an edit is one undo entry, its default leaves the key out, and undoes', () => {

@@ -5,6 +5,7 @@ import type { CMPHandle } from '../../../ui/core/CMPTypes';
 import { initEnvironment } from '../../../kernel/config/Config';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
+import type { CharacterObject } from '../../character/CharacterTypes';
 import { createDebugWindowGrid } from '../../../debug/_dbg__DebugWindowGrid';
 import {
   createEntityWindowSections,
@@ -325,6 +326,44 @@ describe('the Animation section', () => {
     expect(() => getField(plain.root, 'Drift')).toThrow();
   });
 
+  // p405 Phase 4
+  test("a lean in the drift's row while it has one", async () => {
+    const state = { relVelocity: { x: 3, y: 0, z: 0 } };
+    const character = {
+      id: 'hero',
+      controller: {
+        kind: 'DYNAMIC_CHARACTER',
+        tick: () => {},
+        state,
+        config: { values: { height: 1.6, radius: 0.5 } },
+      },
+    } as unknown as CharacterObject;
+    const leaning = defineAnimGraph({
+      facts: {},
+      drift: { lean: { halfLife: 0 } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'move',
+          states: [{ name: 'move', motion: { slot: 'idle' }, tilt: 'LEAN' }],
+        },
+      ],
+    });
+    expect(
+      await setAnimationGraphAsync(entityId, leaning, { clips: GRAPH_TEST_CLIPS, character })
+    ).toBe(true);
+    run(1);
+    // The velocity turned 0.1 rad in the 0.1 s frame: 1 rad/s at 3 m/s, 3°, the tilt itself none
+    state.relVelocity = { x: 3 * Math.cos(0.1), y: 0, z: -3 * Math.sin(0.1) };
+    run(1);
+    const { root, update } = openSections();
+    expect(getText(root, 'Drift')).toBe('0° · BODY · no tilt · lean 3.0°');
+    // Straight on: none
+    run(1);
+    update();
+    expect(getText(root, 'Drift')).toBe('0° · BODY · no tilt');
+  });
+
   test("a layer's weight: as applied, with its value while it eases toward it", () => {
     const view = { layerWeight: 0.4, layerTarget: 1 } as AnimationLayerView;
     expect(formatLayerWeight(view)).toBe('0.40 → 1.00');
@@ -389,10 +428,17 @@ describe('the Animation section', () => {
         [
           { name: 'pistol', socket: 'weaponR', bone: 1 },
           { name: '#12', socket: 'hips', bone: 0 },
+          { name: 'lantern', socket: 'carryR', bone: 1, swing: Math.PI / 18 },
+          { name: 'lamp', socket: 'hips', bone: 0, swing: NaN },
         ],
         ['hips', 'hand_r']
       ).split('\n')
-    ).toEqual(['pistol → weaponR (hand_r)', '#12 → hips']);
+    ).toEqual([
+      'pistol → weaponR (hand_r)',
+      '#12 → hips',
+      'lantern → carryR (hand_r) · swung 10.0°',
+      'lamp → hips · at rest',
+    ]);
   });
 
   test("shows its entity's last 8 notifies as the window's update read them, and stops with it", () => {
@@ -750,6 +796,87 @@ describe('the IK modifiers (p401 Phase 4)', () => {
     const { root } = openSections();
     const field = getField(root, 'Draw');
     expect(field.querySelector('input')!.disabled).toBe(true);
+  });
+});
+
+// p405 Phase 1
+describe('a SPRING_CHAIN', () => {
+  test('its steps, its tip off the pose and the points on colliders; afresh, or skipped', async () => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+    ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, 'chain'));
+    const graph = defineAnimGraph({
+      facts: { w: { type: 'NUMBER', default: 1 } },
+      layers: [
+        { name: 'base', entry: 'hold', states: [{ name: 'hold', motion: { slot: 'still' } }] },
+      ],
+      modifiers: [
+        {
+          type: 'SPRING_CHAIN',
+          from: 'base',
+          to: 'link4',
+          weight: 'w',
+          stiffness: 0,
+          // Where its second link hangs once laid level (0.5 m under the pivot): it rests on it
+          colliders: [{ bone: 'base', radius: 0.1, offset: [0.5, 0, 0] }],
+        },
+      ],
+    });
+    expect(await setAnimationGraphAsync(entityId, graph, { clips: { still: 'still' } })).toBe(true);
+    data.root.rotation.z = -Math.PI / 2;
+    run(1);
+    const { root, update } = openSections();
+    expect(getText(root, '1. SPRING_CHAIN')).toBe('weight 1.00 · started afresh on the pose');
+    // 0.1 s frames: 6 steps at 60 Hz
+    run(1);
+    update();
+    expect(getText(root, '1. SPRING_CHAIN')).toMatch(
+      /^weight 1\.00 · 6 steps · tip \d+\.\d cm off the pose$/
+    );
+    run(20);
+    update();
+    expect(getText(root, '1. SPRING_CHAIN')).toMatch(
+      /^weight 1\.00 · 6 steps · tip \d+\.\d cm off the pose · \d+ points? on colliders$/
+    );
+    setAnimationFact(entityId, 'w', 0);
+    run(1);
+    update();
+    expect(getText(root, '1. SPRING_CHAIN')).toBe('skipped (weight 0)');
+  });
+});
+
+// p405 Phase 2
+describe('a JIGGLE', () => {
+  test('its steps and how far it is off the pose; afresh, or skipped', async () => {
+    world.deleteEntity(entityId);
+    getAnimationInstances(world).entityIds.length = 0;
+    getAnimationInstances(world).data.length = 0;
+    ({ id: entityId, instance: data } = createGraphTestInstance(world, undefined, 'chain'));
+    const graph = defineAnimGraph({
+      facts: { w: { type: 'NUMBER', default: 1 } },
+      layers: [
+        { name: 'base', entry: 'hold', states: [{ name: 'hold', motion: { slot: 'still' } }] },
+      ],
+      modifiers: [{ type: 'JIGGLE', bone: 'link2', weight: 'w', maxOffset: 0.03 }],
+    });
+    expect(await setAnimationGraphAsync(entityId, graph, { clips: { still: 'still' } })).toBe(true);
+    run(1);
+    const { root, update } = openSections();
+    expect(getText(root, '1. JIGGLE')).toBe('weight 1.00 · started afresh on the pose');
+    // Moved 5 cm a 0.1 s frame: 6 steps at 60 Hz, behind the pose
+    data.root.position.x += 0.05;
+    run(1);
+    data.root.position.x += 0.05;
+    run(1);
+    update();
+    expect(getText(root, '1. JIGGLE')).toMatch(
+      /^weight 1\.00 · 6 steps · \d+\.\d° and \d\.\d cm off the pose$/
+    );
+    setAnimationFact(entityId, 'w', 0);
+    run(1);
+    update();
+    expect(getText(root, '1. JIGGLE')).toBe('skipped (weight 0)');
   });
 });
 

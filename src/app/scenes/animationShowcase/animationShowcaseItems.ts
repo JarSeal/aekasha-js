@@ -45,7 +45,7 @@ import type { LocomotionStance } from './animationShowcaseStances';
 // `carryHandleL` and `carryHandleR` on the crate's sides, the left hand's through the crate's ways
 // and both in the carry's idle, so a crate of another width is held by its sides). The items hang
 // from the hand by their handles (`CarryWay.handle`): the crate by its right side, the lantern 14 cm
-// under the fist. p404 Phase 5: the toolkit's rifle, slung on the rig's `rifleBack` and in
+// under the fist, swinging on its handle (p405 Phase 2: `attachToBone`'s `jiggle`). p404 Phase 5: the toolkit's rifle, slung on the rig's `rifleBack` and in
 // `weaponR` from the draw's `grip` to the holster's, the graph's `rifleSling` the socket and its
 // `handguard` the rifle (the left palm's hold on it); the graph's `barrel` follows whichever gun is
 // in the hand. A look, on the frame clock: nothing here is a physics body.
@@ -289,6 +289,11 @@ const WAYS_BY_ITEM: Readonly<Record<CarryItem, CarryWay>> = {
 /** An item's place under its grip socket, hung by its handle, reused (a call copies it) */
 const handleOffset = { position: { x: 0, y: 0, z: 0 } };
 
+// p405 Phase 2: a slow spring (about 1.6 Hz, near a 14 cm pendulum's 1.3) that swings a while
+/** The lantern's swing on its handle, hung from the hand (`attachToBone`'s `jiggle`: about its
+ * handle, the socket's point, its tip its box's centre) */
+const LANTERN_JIGGLE = { stiffness: 0.03, damping: 0.06, maxAngle: 40 } as const;
+
 /** Attaches a carry item to a socket, hung from it by its handle (`byHandle`: the socket is where
  * the hand holds its handle) or at it, or takes it off (null), and shows it */
 const attachItem = (items: CopyItems, item: CarryItem, socket: string | null, byHandle = false) => {
@@ -304,7 +309,12 @@ const attachItem = (items: CopyItems, item: CarryItem, socket: string | null, by
   handleOffset.position.x = byHandle ? -handle.x : 0;
   handleOffset.position.y = byHandle ? -handle.y : 0;
   handleOffset.position.z = byHandle ? -handle.z : 0;
-  attachToBone(items[item], { instance: items.instance, socket, offset: handleOffset });
+  attachToBone(items[item], {
+    instance: items.instance,
+    socket,
+    offset: handleOffset,
+    jiggle: byHandle && item === 'lantern' ? LANTERN_JIGGLE : undefined,
+  });
 };
 
 /** Hides a carry item (taken off its socket) */

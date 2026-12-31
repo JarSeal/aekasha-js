@@ -33393,6 +33393,420 @@
           }
         },
         {
+          "id": "tentacle",
+          "fileName": "./tentacle.glb",
+          "debugData": {
+            "name": "Tentacle creature",
+            "description": "A tentacle on a small body (our own, CC0), the soft skinning and morph target test: 1,528 triangles, 1.78 m, facing +z (its cyan eyes). One mesh, one material whose colour is the vertex colours, weighted smoothly along the chain (up to 3 influences). 13 bones: root (the body) -> tentacle_01 ... tentacle_12. A morph target, pulse (the body swells, the tentacle's base thickens). Clips keying the bones and the morph together: Idle_Loop, Strike, Pulse_Loop. Built by devTools/blender/buildAnimationTests.py (tentacle; the rig, mesh, morph and clips in tentacle.py)."
+          },
+          "__fileSize": 137136,
+          "__sourceUrl": "/toolkit/models/creatures/tentacle/tentacle.glb",
+          "__url": "/aek-assets/toolkit/models/creatures/tentacle/tentacle.0b328abc.glb",
+          "__bytes": {
+            "in": 137136,
+            "out": 34888
+          },
+          "__vramBytes": {
+            "in": 52400,
+            "out": 31556
+          },
+          "__animation": {
+            "version": 2,
+            "nodes": [
+              {
+                "name": "tentacle_12",
+                "index": 0,
+                "parent": 1,
+                "translation": [
+                  0,
+                  0.125,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "tentacle_11",
+                "index": 1,
+                "parent": 2,
+                "translation": [
+                  0,
+                  0.125,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "tentacle_10",
+                "index": 2,
+                "parent": 3,
+                "translation": [
+                  0,
+                  0.125,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "tentacle_09",
+                "index": 3,
+                "parent": 4,
+                "translation": [
+                  0,
+                  0.125,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "tentacle_08",
+                "index": 4,
+                "parent": 5,
+                "translation": [
+                  0,
+                  0.125,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "tentacle_07",
+                "index": 5,
+                "parent": 6,
+                "translation": [
+                  0,
+                  0.125,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "tentacle_06",
+                "index": 6,
+                "parent": 7,
+                "translation": [
+                  0,
+                  0.125,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "tentacle_05",
+                "index": 7,
+                "parent": 8,
+                "translation": [
+                  0,
+                  0.125,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "tentacle_04",
+                "index": 8,
+                "parent": 9,
+                "translation": [
+                  0,
+                  0.125,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "tentacle_03",
+                "index": 9,
+                "parent": 10,
+                "translation": [
+                  0,
+                  0.125,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "tentacle_02",
+                "index": 10,
+                "parent": 11,
+                "translation": [
+                  0,
+                  0.125,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "tentacle_01",
+                "index": 11,
+                "parent": 12,
+                "translation": [
+                  0,
+                  0.25,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "root",
+                "index": 12,
+                "parent": 14,
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "Tentacle",
+                "index": 13,
+                "parent": 14,
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "name": "Armature",
+                "index": 14,
+                "parent": -1,
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ],
+            "skins": [
+              {
+                "name": "Armature",
+                "joints": [
+                  12,
+                  11,
+                  10,
+                  9,
+                  8,
+                  7,
+                  6,
+                  5,
+                  4,
+                  3,
+                  2,
+                  1,
+                  0
+                ],
+                "root": 12
+              }
+            ],
+            "root": 12,
+            "clips": [
+              {
+                "name": "Idle_Loop",
+                "duration": 4,
+                "frameRate": 30,
+                "frames": 120,
+                "tracks": 13,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Pulse_Loop",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 13,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Strike",
+                "duration": 2,
+                "frameRate": 30,
+                "frames": 60,
+                "tracks": 13,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "distance": 0,
+                  "speed": 0,
+                  "turn": 0
+                }
+              }
+            ]
+          }
+        },
+        {
           "id": "ualHumanoid_gapClips",
           "fileName": "./ualHumanoid_gapClips.glb",
           "debugData": {
@@ -44503,13 +44917,15 @@
         }
       ],
       "animGraphs": [
-        "humanoidLocomotion"
+        "humanoidLocomotion",
+        "tentacle"
       ],
       "clipSets": [
         "humanoidLocomotion",
         "humanoidLocomotionMpfb",
         "humanoidPistol",
-        "humanoidPistolMpfb"
+        "humanoidPistolMpfb",
+        "tentacle"
       ],
       "id": "animationBench",
       "sceneFile": "./scenes/animationBench/animationBench.ts",
@@ -44559,7 +44975,7 @@
             "appId": "animationShowcaseCamera",
             "debugData": {
               "name": "Animation showcase camera",
-              "description": "The overview, over the front stage looking back over every row but the crowd; keys 1-9 and - move it to a stage row's preset, u, l and c to the front stage's, 0 back here."
+              "description": "The overview, over the front stage looking back over every row but the crowd; keys 1-9 and - move it to a stage row's preset, u, l, s and c to the front stage's, 0 back here."
             }
           }
         }
@@ -73750,6 +74166,11 @@
             },
             "view13": {
               "type": "BUTTON",
+              "name": "Creature row",
+              "description": "The creature row, on the front stage: the toolkit's tentacle graph (a SPRING_CHAIN over the tentacle, a FABRIK reach over it) on five tentacles, still, carried, striking, in the wind and reaching, and its horse graph (the tail a SPRING_CHAIN, the ears a JIGGLE each) on five horses side on, each on one of its clips."
+            },
+            "view14": {
+              "type": "BUTTON",
               "name": "Crowd",
               "description": "The crowd, on the front stage: sixty characters on the toolkit's humanoidLocomotion graph with the animation LOD's preset, round a third-person camera, each tinted by how often it's posed (every frame, every 2nd, every 4th); the MPFB humans switch to their distant mesh level."
             }
@@ -73860,6 +74281,14 @@
               }
             ],
             "view13": [
+              {
+                "device": "KEYBOARD",
+                "keys": [
+                  "s"
+                ]
+              }
+            ],
+            "view14": [
               {
                 "device": "KEYBOARD",
                 "keys": [
@@ -74333,6 +74762,8 @@
       ],
       "animGraphs": [
         "animationShowcaseWalkRun",
+        "tentacle",
+        "horse",
         "humanoidLocomotion"
       ],
       "clipSets": [
@@ -74346,6 +74777,8 @@
         "humanoidCarryMpfb",
         "humanoidCarryOneHand",
         "humanoidCarryOneHandMpfb",
+        "tentacle",
+        "horse",
         "humanoidLocomotion",
         "humanoidLocomotionMpfb"
       ],
@@ -182446,6 +182879,7 @@
               "match": {
                 "speed": "speed"
               },
+              "tilt": "LEAN",
               "height": "GROUND"
             },
             {
@@ -185567,6 +186001,181 @@
       },
       "id": "humanoidLocomotion",
       "__sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidLocomotion.animGraph.json"
+    },
+    "horse": {
+      "name": "Horse",
+      "description": "The horse's secondary motion over any of its clips: its clip set is horse, whose one slot, clip, a set over it fills with the clip to play. A SPRING_CHAIN swings the tail (Tail1 to Tail7) behind the clip's own and the body's motion, kept out of the hindquarters (a capsule between the BackUpperLeg bones) and the gaskins (a capsule down each hind leg); a JIGGLE on each Ear1 flicks the ear behind the head's motion, its tip the ear's, within 20° of the clip's. Measured on the clips in place: the tail within 1.5 cm of the clip's standing, lagging up to 28 cm in the gallop and 21 cm in the kick; the ears under 1° standing, up to 11° in the gallop and 18° in the attacks. Jump_toIdle and Death aren't loops: played looped, their wrap flings the tail.",
+      "facts": {},
+      "layers": [
+        {
+          "name": "base",
+          "entry": "play",
+          "states": [
+            {
+              "name": "play",
+              "motion": {
+                "slot": "clip"
+              }
+            }
+          ]
+        }
+      ],
+      "modifiers": [
+        {
+          "type": "SPRING_CHAIN",
+          "from": "Tail1",
+          "to": "Tail7",
+          "stiffness": 0.7,
+          "damping": 0.1,
+          "radius": 0.05,
+          "colliders": [
+            {
+              "bone": "BackUpperLeg.L",
+              "end": "BackUpperLeg.R",
+              "radius": 0.33
+            },
+            {
+              "bone": "BackUpperLeg.L",
+              "end": "BackLowerLeg.L",
+              "radius": 0.07
+            },
+            {
+              "bone": "BackUpperLeg.R",
+              "end": "BackLowerLeg.R",
+              "radius": 0.07
+            }
+          ]
+        },
+        {
+          "type": "JIGGLE",
+          "bone": "Ear1.L",
+          "tip": [
+            -0.023,
+            0.244,
+            -0.024
+          ],
+          "stiffness": 0.5,
+          "damping": 0.2,
+          "maxAngle": 20
+        },
+        {
+          "type": "JIGGLE",
+          "bone": "Ear1.R",
+          "tip": [
+            0.023,
+            0.244,
+            -0.024
+          ],
+          "stiffness": 0.5,
+          "damping": 0.2,
+          "maxAngle": 20
+        }
+      ],
+      "id": "horse",
+      "__sourcePath": "src/toolkit/models/creatures/horse/horse.animGraph.json"
+    },
+    "tentacle": {
+      "name": "Tentacle",
+      "description": "The tentacle's secondary motion: its clip set is tentacle. The base layer plays the idle's sway and, on the action strike, the strike, back to the idle at its end. A SPRING_CHAIN over its twelve bones swings the tentacle behind its clip, the body's motion and the wind (the Facts windX and windZ, m/s², which the app writes; none written, no wind), held up by its stiffness against gravity (standing it stays within 3.5 cm of the clip's tip; the strike's lash lags it up to 52 cm and is back 1.45 s after the request; carried at 1.6 m/s it trails up to 16 cm; 10 m/s² of wind leans it 9 cm) and kept out of a sphere in its sac. Over it a FABRIK CHAIN_IK reaches the tip for the target reach while the Fact reaching is on, eased in and out over 0.4 s (a target set alone does nothing until reaching is on). The morph is the clips' (the sac's breath, the strike's spike).",
+      "facts": {
+        "windX": {
+          "type": "NUMBER",
+          "default": 0
+        },
+        "windZ": {
+          "type": "NUMBER",
+          "default": 0
+        },
+        "strike": {
+          "type": "TRIGGER"
+        },
+        "reaching": {
+          "type": "BOOL"
+        }
+      },
+      "layers": [
+        {
+          "name": "base",
+          "entry": "idle",
+          "states": [
+            {
+              "name": "idle",
+              "motion": {
+                "slot": "idle"
+              }
+            },
+            {
+              "name": "strike",
+              "motion": {
+                "slot": "strike"
+              },
+              "loop": "ONCE",
+              "action": "strike"
+            }
+          ],
+          "transitions": [
+            {
+              "from": "idle",
+              "to": "strike",
+              "when": "strike",
+              "duration": 0.15
+            },
+            {
+              "from": "strike",
+              "to": "idle",
+              "duration": 0.3,
+              "exitPhase": 1
+            }
+          ]
+        }
+      ],
+      "modifiers": [
+        {
+          "type": "SPRING_CHAIN",
+          "from": "tentacle_01",
+          "to": "tentacle_12",
+          "stiffness": 0.7,
+          "damping": 0.1,
+          "gravity": 1,
+          "wind": {
+            "x": "windX",
+            "z": "windZ"
+          },
+          "radius": 0.03,
+          "colliders": [
+            {
+              "bone": "root",
+              "radius": 0.28,
+              "offset": [
+                0,
+                0.02,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "type": "CHAIN_IK",
+          "weight": "reaching",
+          "weightBlendTime": 0.4,
+          "from": "tentacle_01",
+          "to": "tentacle_12",
+          "solver": "FABRIK",
+          "target": "reach",
+          "tip": [
+            0,
+            0.125,
+            0
+          ]
+        }
+      ],
+      "targets": {
+        "reach": {
+          "type": "POINT"
+        }
+      },
+      "id": "tentacle",
+      "__sourcePath": "src/toolkit/models/creatures/tentacle/tentacle.animGraph.json"
     },
     "roboticArm": {
       "name": "Robotic arm reach",
@@ -192724,6 +193333,27 @@
       "id": "humanoidRifleMpfb",
       "__sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidRifleMpfb.clipSet.json"
     },
+    "horse": {
+      "name": "Horse",
+      "description": "The horse's clip for its graph (horse.animGraph.json): its one slot, clip, Idle. An app plays another of its 13 clips by a set of its own over this one (setAnimationClipSet, or the attach's clipSets after this one).",
+      "importId": "horse",
+      "clips": {
+        "clip": "Idle"
+      },
+      "id": "horse",
+      "__sourcePath": "src/toolkit/models/creatures/horse/horse.clipSet.json"
+    },
+    "tentacle": {
+      "name": "Tentacle",
+      "description": "The tentacle's own clips for its graph (tentacle.animGraph.json): idle the curl wave swaying up the tentacle with the sac breathing on its morph (Idle_Loop), strike the coil back, the lash and the recovery with the morph's spike (Strike).",
+      "importId": "tentacle",
+      "clips": {
+        "idle": "Idle_Loop",
+        "strike": "Strike"
+      },
+      "id": "tentacle",
+      "__sourcePath": "src/toolkit/models/creatures/tentacle/tentacle.clipSet.json"
+    },
     "roboticArm": {
       "name": "Robotic arm",
       "description": "The robotic arm's own clips for its reach graph (roboticArm.animGraph.json): idle the servo's drift (Idle_Loop), grab the reach and close (Reach_Grab), whose fingers alone the graph's claw layer plays.",
@@ -193837,16 +194467,19 @@
           "ualMannequin",
           "ualHumanoid",
           "aekashaMannequin",
-          "mpfbHuman"
+          "mpfbHuman",
+          "tentacle"
         ],
         "animGraphs": [
-          "humanoidLocomotion"
+          "humanoidLocomotion",
+          "tentacle"
         ],
         "clipSets": [
           "humanoidLocomotion",
           "humanoidLocomotionMpfb",
           "humanoidPistol",
-          "humanoidPistolMpfb"
+          "humanoidPistolMpfb",
+          "tentacle"
         ]
       }
     },
@@ -193883,7 +194516,9 @@
           "plexSans"
         ],
         "animGraphs": [
-          "animationShowcaseWalkRun"
+          "animationShowcaseWalkRun",
+          "tentacle",
+          "horse"
         ],
         "clipSets": [
           "animationShowcaseBase",
@@ -193895,7 +194530,9 @@
           "humanoidCarry",
           "humanoidCarryMpfb",
           "humanoidCarryOneHand",
-          "humanoidCarryOneHandMpfb"
+          "humanoidCarryOneHandMpfb",
+          "tentacle",
+          "horse"
         ]
       }
     },
@@ -197359,6 +197996,18 @@
     },
     {
       "type": "clipSet",
+      "id": "horse",
+      "name": "Horse",
+      "sourcePath": "src/toolkit/models/creatures/horse/horse.clipSet.json"
+    },
+    {
+      "type": "clipSet",
+      "id": "tentacle",
+      "name": "Tentacle",
+      "sourcePath": "src/toolkit/models/creatures/tentacle/tentacle.clipSet.json"
+    },
+    {
+      "type": "clipSet",
       "id": "roboticArm",
       "name": "Robotic arm",
       "sourcePath": "src/toolkit/models/machines/roboticArm/roboticArm.clipSet.json"
@@ -197380,6 +198029,18 @@
       "id": "humanoidLocomotion",
       "name": "Humanoid locomotion",
       "sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidLocomotion.animGraph.json"
+    },
+    {
+      "type": "animGraph",
+      "id": "horse",
+      "name": "Horse",
+      "sourcePath": "src/toolkit/models/creatures/horse/horse.animGraph.json"
+    },
+    {
+      "type": "animGraph",
+      "id": "tentacle",
+      "name": "Tentacle",
+      "sourcePath": "src/toolkit/models/creatures/tentacle/tentacle.animGraph.json"
     },
     {
       "type": "animGraph",

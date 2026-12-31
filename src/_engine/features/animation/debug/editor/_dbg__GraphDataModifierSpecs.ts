@@ -6,6 +6,8 @@
  * modifier's folders are `_dbg__GraphDataModifierItems.ts`'.
  */
 import type { AnimModifierDef, AnimModifierType } from '../../graph/AnimGraphTypes';
+import { JIGGLE_DEFAULTS } from '../../graph/JiggleCompile';
+import { SPRING_CHAIN_DEFAULTS } from '../../graph/SpringChainCompile';
 import { getSelectedIndex, type FieldSpec, type GraphDataHost } from './_dbg__GraphDataFields';
 import type { KeysOfUnion } from './_dbg__GraphDataValueItems';
 
@@ -54,6 +56,15 @@ export const MODIFIER_LABELS = {
   side: 'Side',
   curve: 'Curve',
   wall: 'Wall',
+  stiffness: 'Stiffness',
+  damping: 'Damping',
+  gravity: 'Gravity',
+  wind: 'Wind',
+  radius: 'Radius',
+  colliders: 'Colliders',
+  rate: 'Rate',
+  bone: 'Bone',
+  maxOffset: 'Max offset',
 } satisfies Record<KeysOfUnion<AnimModifierDef>, string>;
 
 /** Each modifier type's hint, the Type field's */
@@ -71,6 +82,9 @@ export const MODIFIER_HINTS: Record<AnimModifierType, string> = {
   AIM_IK: 'The spine turned by what’s left so a held item’s barrel lands on the aim point',
   HAND_IK:
     'An arm’s hand (or a socket on it) put on a grip or flat on a wall, weighted by AnimStates or clip curves',
+  SPRING_CHAIN:
+    'A line of bones swinging as a spring under gravity, the wind and the body’s motion, kept out of its colliders',
+  JIGGLE: 'One bone on a damped spring from its pose, lagging the body’s motion and springing back',
 };
 
 /** A `FOOT_IK` on the floor ray's plane: its casts' fields hidden */
@@ -94,7 +108,9 @@ const parseVector3 = (text: string): [number, number, number] | null => {
 };
 
 /** The IK modifiers' bone fields: a role or a bone name */
-const getBoneSpecs = (keys: readonly ('root' | 'mid' | 'end' | 'from' | 'to')[]): FieldSpec[] =>
+const getBoneSpecs = (
+  keys: readonly ('root' | 'mid' | 'end' | 'from' | 'to' | 'bone')[]
+): FieldSpec[] =>
   keys.map((key) => ({
     key,
     label: MODIFIER_LABELS[key],
@@ -115,7 +131,7 @@ const getTargetSpec = (host: GraphDataHost): FieldSpec => ({
 });
 
 /** A key written as a text of `x, y, z` or a name (a `TWO_BONE_IK`'s or a `HAND_IK`'s pole, a
- * `CHAIN_IK`'s tip):
+ * `CHAIN_IK`'s or a `SPRING_CHAIN`'s tip):
  * read as that text, written by `toValue` (undefined takes the key out) at the selected
  * modifier */
 const getVectorOrNameSpec = (
@@ -157,6 +173,33 @@ const getPoleSpec = (host: GraphDataHost, what: string) =>
     },
     (vector, text) => (vector ? { direction: vector } : { target: text })
   );
+
+/** A chain's tip: a point's `x, y, z` in its end's frame or a rig socket's name */
+const getTipSpec = (host: GraphDataHost, hint: string) =>
+  getVectorOrNameSpec(
+    host,
+    { key: 'tip', hint },
+    (tip) => (Array.isArray(tip) ? tip.join(', ') : typeof tip === 'string' ? tip : ''),
+    (vector, text) => vector ?? text
+  );
+
+// p405 Phase 1
+/** A `SPRING_CHAIN`'s (a `JIGGLE`'s: `defaults`) share of a 1/60 s step: its stiffness or its
+ * damping */
+const getSpringShareSpec = (
+  key: 'stiffness' | 'damping',
+  hint: string,
+  defaults: { stiffness: number; damping: number } = SPRING_CHAIN_DEFAULTS
+): FieldSpec => ({
+  key,
+  label: MODIFIER_LABELS[key],
+  hint,
+  kind: 'number',
+  min: 0,
+  max: 1,
+  step: 0.01,
+  default: defaults[key],
+});
 
 /** A two-bone limb's soft reach */
 const SOFT_REACH_SPEC: FieldSpec = {
@@ -372,14 +415,9 @@ export const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): Field
           options: () => ['FABRIK', 'CCD'].map((value) => ({ label: value, value })),
         },
         getTargetSpec(host),
-        getVectorOrNameSpec(
+        getTipSpec(
           host,
-          {
-            key: 'tip',
-            hint: 'What reaches the target: x, y, z in the end bone’s frame, or a rig socket’s name on it',
-          },
-          (tip) => (Array.isArray(tip) ? tip.join(', ') : typeof tip === 'string' ? tip : ''),
-          (vector, text) => vector ?? text
+          'What reaches the target: x, y, z in the end bone’s frame, or a rig socket’s name on it'
         ),
         {
           key: 'iterations',
@@ -534,6 +572,99 @@ export const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): Field
           max: 180,
           unit: '°',
           default: 10,
+        },
+      ];
+    // p405 Phase 1: its wind and colliders are the items module's
+    case 'SPRING_CHAIN':
+      return [
+        ...getBoneSpecs(['from', 'to']),
+        getTipSpec(
+          host,
+          'The chain’s last point: x, y, z in the end bone’s frame, or a rig socket’s name on it (none: its child, else its segment continued)'
+        ),
+        getSpringShareSpec(
+          'stiffness',
+          'How much it keeps the clip’s shape, a 1/60 s step’s share (0.1 about 2.2 Hz on a 1.25 m chain): 0 hangs, 1 at 60 steps a second is the clip'
+        ),
+        getSpringShareSpec('damping', 'The share of its points’ velocity lost a 1/60 s step'),
+        {
+          key: 'gravity',
+          label: MODIFIER_LABELS.gravity,
+          hint: 'The gravity on its points, × the app’s',
+          kind: 'number',
+          step: 0.1,
+          default: SPRING_CHAIN_DEFAULTS.gravity,
+        },
+        {
+          key: 'radius',
+          label: MODIFIER_LABELS.radius,
+          hint: 'The chain’s thickness against its colliders',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 'm',
+          default: SPRING_CHAIN_DEFAULTS.radius,
+        },
+        {
+          key: 'rate',
+          label: MODIFIER_LABELS.rate,
+          hint: 'Its steps a second: the same steps at any frame rate, about the same swing at any rate',
+          kind: 'number',
+          min: 10,
+          max: 240,
+          step: 1,
+          unit: '/s',
+          default: SPRING_CHAIN_DEFAULTS.rate,
+        },
+      ];
+    // p405 Phase 2
+    case 'JIGGLE':
+      return [
+        ...getBoneSpecs(['bone']),
+        getTipSpec(
+          host,
+          'The point whose lag turns it: x, y, z in the bone’s frame, or a rig socket’s name on it (none: its child, else its segment continued)'
+        ),
+        getSpringShareSpec(
+          'stiffness',
+          'How stiff its spring is: 0.1 swings at about 3 Hz, 1 at about 10',
+          JIGGLE_DEFAULTS
+        ),
+        getSpringShareSpec(
+          'damping',
+          'The share of its points’ velocity lost a 1/60 s step',
+          JIGGLE_DEFAULTS
+        ),
+        {
+          key: 'maxOffset',
+          label: MODIFIER_LABELS.maxOffset,
+          hint: 'How far its origin may move from the pose’s (0: it only turns)',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 'm',
+          default: JIGGLE_DEFAULTS.maxOffset,
+        },
+        {
+          key: 'maxAngle',
+          label: MODIFIER_LABELS.maxAngle,
+          hint: 'How far it may turn from the pose’s direction',
+          kind: 'number',
+          min: 0,
+          max: 180,
+          unit: '°',
+          default: JIGGLE_DEFAULTS.maxAngle,
+        },
+        {
+          key: 'rate',
+          label: MODIFIER_LABELS.rate,
+          hint: 'Its steps a second: the same steps at any frame rate',
+          kind: 'number',
+          min: 10,
+          max: 240,
+          step: 1,
+          unit: '/s',
+          default: JIGGLE_DEFAULTS.rate,
         },
       ];
   }

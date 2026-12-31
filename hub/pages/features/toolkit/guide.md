@@ -292,6 +292,12 @@ The animated models, each with its import JSON (CC0, the sources in `models/CRED
   `roboticArm.clipSet.json`; and its `roboticArm.rig.json`, the joints'
   [limits](hub:features/animation#joint-limits) and the `grip` socket between its hooks, where an
   item goes with `attachToBone`. The [IK reach example](hub:examples/ik-reach) walks through it.
+- **The creatures' secondary motion:** beside the tentacle, `tentacle.animGraph.json` and its clip
+  set: its idle's sway and a strike, a `SPRING_CHAIN` over its twelve bones in a wind your code
+  writes, kept out of its body, and a `FABRIK` reach for a target your code sets. Beside the horse,
+  `horse.animGraph.json` and its set: any of its clips under a spring on its tail, kept out of its
+  hind legs, and a `JIGGLE` on each ear.
+  [The toolkit's creatures](hub:features/animation#the-toolkit-s-creatures) runs both.
 
 ### Animations
 
@@ -316,7 +322,9 @@ graph, for the [Animation](hub:features/animation) feature:
   [Humanoid locomotion](hub:features/animation#humanoid-locomotion). Over the legs it plays
   [the upper body](hub:features/animation#the-upper-body): a pistol or a rifle drawn, aimed and
   fired with both hands on it, a crate or a lantern carried by its handles, gestures, hits from
-  any side, and a hand on a wall at a stop ([the hands](hub:features/animation#the-hands)). The
+  any side, and a hand on a wall at a stop ([the hands](hub:features/animation#the-hands)). Its
+  move leans into the curves of its path
+  ([Leaning into turns](hub:features/animation#leaning-into-turns)). The
   stances' clips are sets of their own: `humanoidPistol`, `humanoidRifle`, `humanoidCarry` and
   `humanoidCarryOneHand`.
 

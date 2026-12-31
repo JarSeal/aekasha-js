@@ -14,6 +14,8 @@ import {
   HUMANOID_ROLES,
 } from '../graph/AnimGraphTestRig';
 import { setAnimationTarget } from '../graph/AnimTargetApi';
+import { POINT_FLOATS, SPRING_POINT, SPRING_STATE } from '../graph/SpringChain';
+import { JIGGLE_POINT, JIGGLE_POINT_FLOATS, JIGGLE_STATE } from '../JiggleSpring';
 import {
   drawModifierDebug,
   MODIFIER_DEBUG_COLORS,
@@ -181,6 +183,182 @@ describe('CHAIN_IK', () => {
       1e-5
     );
     expect(segments('chain')[0][0].distanceTo(new THREE.Vector3(0, -0.75, 0))).toBeLessThan(1e-5);
+  });
+});
+
+// p405 Phase 1
+describe('SPRING_CHAIN', () => {
+  beforeEach(() => {
+    setAnimationRuntime(graphTestRuntime);
+    ({ id: entityId, instance: data, root } = createGraphTestInstance(world, undefined, 'chain'));
+  });
+
+  const SPHERE = { bone: 'base', radius: 0.2, offset: [0.6, 0.1, 0] as [number, number, number] };
+  const CAPSULE = {
+    bone: 'base',
+    end: 'link1',
+    radius: 0.04,
+    offset: [-0.3, 0, 0] as [number, number, number],
+  };
+  const attach = (weight = 1) =>
+    setAnimationGraphAsync(
+      entityId,
+      graphWith('still', [
+        {
+          type: 'SPRING_CHAIN',
+          from: 'base',
+          to: 'link4',
+          weight,
+          stiffness: 0,
+          damping: 0.1,
+          radius: 0.05,
+          colliders: [SPHERE, CAPSULE],
+        },
+      ]),
+      { clips: { still: 'still' } }
+    );
+  /** A state point's place (`slot` its place's, or the pose's), in the world */
+  const statePoint = (i: number, slot: number) =>
+    new THREE.Vector3().fromArray(
+      data.graph!.modifiers[0].state!,
+      SPRING_STATE.POINTS + i * POINT_FLOATS + slot
+    );
+  const tipOf = () =>
+    new THREE.Vector3(0, 0.25, 0)
+      .applyMatrix4(new THREE.Matrix4().fromArray(data.worldMatrices, CHAIN.link4 * 16))
+      .applyMatrix4(root.matrixWorld);
+
+  test('the chain shown, the pose’s, the points, the colliders at their radius + the chain’s, the tip’s offset', async () => {
+    // Laid along +x, falling
+    root.rotation.z = -Math.PI / 2;
+    expect(await attach()).toBe(true);
+    for (let f = 0; f < 30; f++) frame();
+    const { segments } = draw();
+    // Its five bones, the last to the tip
+    const chain = segments('chain');
+    expect(chain).toHaveLength(5);
+    expect(chain[0][0].distanceTo(bonePosition(CHAIN.base))).toBeLessThan(1e-5);
+    expect(chain[4][1].distanceTo(tipOf())).toBeLessThan(1e-5);
+    // The pose's chain, along +x to its tip
+    const pose = segments('pole');
+    expect(pose).toHaveLength(5);
+    expect(pose[4][1].distanceTo(new THREE.Vector3(1.25, 0, 0))).toBeLessThan(1e-5);
+    expect(pose[4][1].distanceTo(statePoint(5, SPRING_POINT.POSE_X))).toBeLessThan(1e-5);
+    // A cross at each simulated point but the first
+    const points = segments('target');
+    expect(points).toHaveLength(5 * 3);
+    for (let i = 1; i <= 5; i++) {
+      expect(
+        crossCentre(points.slice((i - 1) * 3)).distanceTo(statePoint(i, SPRING_POINT.X))
+      ).toBeLessThan(1e-5);
+    }
+    // The tip's offset, from the pose's to the shown one
+    const [miss] = segments('miss');
+    expect(miss[0].distanceTo(new THREE.Vector3(1.25, 0, 0))).toBeLessThan(1e-5);
+    expect(miss[1].distanceTo(tipOf())).toBeLessThan(1e-5);
+    // The sphere's three circles at (0.1, -0.6, 0), then the capsule's two rings, four half
+    // circles and four sides from (0, 0.3, 0) to link1's pose (0.25, 0, 0)
+    const lines = segments('limit');
+    const ring = 24;
+    expect(lines).toHaveLength(3 * ring + 2 * ring + 4 * (ring / 2) + 4);
+    const centre = new THREE.Vector3(0.1, -0.6, 0);
+    for (const point of lines.slice(0, 3 * ring).flat()) {
+      expect(point.distanceTo(centre)).toBeCloseTo(0.25, 5);
+    }
+    const core = new THREE.Line3(new THREE.Vector3(0, 0.3, 0), new THREE.Vector3(0.25, 0, 0));
+    const near = new THREE.Vector3();
+    for (const point of lines.slice(3 * ring).flat()) {
+      core.closestPointToPoint(point, true, near);
+      expect(point.distanceTo(near)).toBeCloseTo(0.09, 5);
+    }
+  });
+
+  test('at weight 0, no state: the chain alone', async () => {
+    expect(await attach(0)).toBe(true);
+    frame();
+    const { segments } = draw();
+    expect(segments('chain')).toHaveLength(5);
+    for (const id of ['pole', 'target', 'miss', 'limit'] as const) {
+      expect(segments(id)).toHaveLength(0);
+    }
+  });
+});
+
+// p405 Phase 2
+describe('JIGGLE', () => {
+  beforeEach(() => {
+    setAnimationRuntime(graphTestRuntime);
+    ({ id: entityId, instance: data, root } = createGraphTestInstance(world, undefined, 'chain'));
+  });
+
+  const attach = (weight = 1) =>
+    setAnimationGraphAsync(
+      entityId,
+      graphWith('still', [
+        { type: 'JIGGLE', bone: 'link2', weight, maxAngle: 30, maxOffset: 0.03 },
+      ]),
+      { clips: { still: 'still' } }
+    );
+  /** A state point's place (`i` 0 the origin, 1 the tip; `slot` its place's or the pose's) */
+  const statePoint = (i: number, slot: number) =>
+    new THREE.Vector3().fromArray(
+      data.graph!.modifiers[0].state!,
+      JIGGLE_STATE.POINTS + i * JIGGLE_POINT_FLOATS + slot
+    );
+
+  test('the bone shown, the pose’s, the points, the tip’s offset, the cone and the sphere', async () => {
+    expect(await attach()).toBe(true);
+    frame();
+    // Moving along +x: it lags
+    for (let f = 0; f < 10; f++) {
+      root.position.x += 0.02;
+      frame();
+    }
+    const { segments } = draw();
+    // Its origin to its tip as shown (link3's origin, its first child)
+    const [shown] = segments('chain');
+    expect(segments('chain')).toHaveLength(1);
+    expect(shown[0].distanceTo(bonePosition(CHAIN.link2))).toBeLessThan(1e-5);
+    expect(shown[1].distanceTo(bonePosition(CHAIN.link3))).toBeLessThan(1e-5);
+    // The pose's: upright at the root, 0.5 to 0.75 m up
+    const [pose] = segments('pole');
+    expect(pose[0].distanceTo(new THREE.Vector3(root.position.x, 0.5, 0))).toBeLessThan(1e-5);
+    expect(pose[1].distanceTo(new THREE.Vector3(root.position.x, 0.75, 0))).toBeLessThan(1e-5);
+    // The tip's offset from the pose's, and a cross at each simulated point
+    const [miss] = segments('miss');
+    expect(miss[0].distanceTo(pose[1])).toBeLessThan(1e-5);
+    expect(miss[1].distanceTo(shown[1])).toBeLessThan(1e-5);
+    expect(miss[0].distanceTo(miss[1])).toBeGreaterThan(0.005);
+    const points = segments('target');
+    expect(points).toHaveLength(2 * 3);
+    expect(crossCentre(points).distanceTo(statePoint(0, JIGGLE_POINT.X))).toBeLessThan(1e-5);
+    expect(crossCentre(points.slice(3)).distanceTo(statePoint(1, JIGGLE_POINT.X))).toBeLessThan(
+      1e-5
+    );
+    // The cone: a ring 30° off the pose's direction at its length, four lines from the origin to
+    // it; then the origin's sphere, three circles of 0.03 m
+    const lines = segments('limit');
+    const ring = 24;
+    expect(lines).toHaveLength(ring + 4 + 3 * ring);
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const point of lines.slice(0, ring + 4).flat()) {
+      if (point.distanceTo(pose[0]) < 1e-9) continue;
+      expect(point.distanceTo(pose[0])).toBeCloseTo(0.25, 5);
+      expect(THREE.MathUtils.radToDeg(point.clone().sub(pose[0]).angleTo(up))).toBeCloseTo(30, 3);
+    }
+    for (const point of lines.slice(ring + 4).flat()) {
+      expect(point.distanceTo(pose[0])).toBeCloseTo(0.03, 5);
+    }
+  });
+
+  test('at weight 0, no state: the bone alone', async () => {
+    expect(await attach(0)).toBe(true);
+    frame();
+    const { segments } = draw();
+    expect(segments('chain')).toHaveLength(1);
+    for (const id of ['pole', 'target', 'miss', 'limit'] as const) {
+      expect(segments(id)).toHaveLength(0);
+    }
   });
 });
 

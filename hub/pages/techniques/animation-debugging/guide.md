@@ -80,10 +80,10 @@ wrong place is a socket's numbers (the item is put in the socket's frame) or the
 ### Where is the visual?
 
 A character's visual is mounted on its body and may part from it for a while: turned (a turn in
-place holds the feet), tilted (a get-up), raised or lowered to the floor
+place holds the feet), tilted (a get-up, a lean into a curve), raised or lowered to the floor
 ([The visual against the body](hub:features/animation#the-visual-against-the-body)). The section's
-**Drift** row says how far and why: "22.5° right · HOLD", the tilt's mode and angle, "height
--40.0 cm GROUND". The Character state window's **Gizmos** draw the body's capsule, its floor ray and
+**Drift** row says how far and why: "22.5° right · HOLD", the tilt's mode and angle, "lean 3.0°",
+"height -40.0 cm GROUND". The Character state window's **Gizmos** draw the body's capsule, its floor ray and
 its facing over the model.
 
 ### What does it cost?
@@ -219,6 +219,13 @@ landing together from 1, 3 and 5.5 m.
   `AIM_IK` rows say why: a target unset, a look let go past its `maxAngle` ("let go: target 150.0°
   off forward"), an aim layer out, a barrel not on a bone the spine turns (a holster), a correction
   "at the max". Their Draw shows the head's look and the barrel before and after the turn.
+- **A tail through a leg, or a chain that sags or flies off.** The section's `SPRING_CHAIN` row
+  says how far its tip is off the clip and how many points its colliders pushed, and its Draw shows
+  the chain, the clip's beside it and the colliders. A segment through a thin collider: the
+  colliders hold the points only, so make it wider than the bones are long. A sag, or a lash flung
+  far off its clip: more `stiffness` (a long chain's soft joints add up). An ear stuck at the edge
+  of its swing: its `maxAngle`, or a stiffer spring. See
+  [Secondary motion](hub:features/animation#secondary-motion).
 - **The upper body or a held gun** has its own guide:
   [Add a weapon stance to the upper body](hub:techniques/animation-upper-body#when-it-looks-wrong).
 
@@ -241,6 +248,7 @@ Each row is a reference for its part. Its key moves the camera there (in debug m
 | `-` | `horse` (`horse`)                                       | A quadruped.                                                                                                                |
 | `u` | Upper body over each gait (`upperBody`)                 | The pistol and the two carries over each gait side by side, the barrels on their targets, every head after a moving orb.    |
 | `l` | Landings from heights (`landings`)                      | Drops from 1, 3 and 5.5 m, standing and at a jog.                                                                           |
+| `s` | Secondary motion: springs (`creatures`)                 | Tentacles still, carried, striking, in the wind and reaching, and horses side on: tails and ears swinging behind the clip. |
 | `c` | Animation LOD: a crowd (`crowd`)                        | Sixty characters tinted by how often each is posed.                                                                         |
 
 `0` goes back to the overview. Open any copy's window from the Animation tab and the tools above show

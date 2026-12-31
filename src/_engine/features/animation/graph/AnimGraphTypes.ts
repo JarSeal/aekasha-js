@@ -315,8 +315,31 @@ export type AnimHeightMode = 'BODY' | 'GROUND';
  *   tilt), its clip's root path played into its place so the clip's end lands on the body.
  * - `'GROUND'`: its up along the ground's normal (a character's `groundNormal`), standing where the
  *   capsule touches the slope (a slide lying on it).
+ * - `'LEAN'`: rolled into its turn about the ground under the body (the feet's line): its up
+ *   tilted toward the sideways acceleration of its path, the turn rate of a character's ground
+ *   velocity × that velocity (a turn on the spot leans none), by the graph's `drift.lean` (an angle per acceleration, clamped, eased; see
+ *   {@link AnimLeanDef}). Forward, a roll toward the turn; backward the other way; strafing, a
+ *   lean forward or back. Without a character, upright.
  */
-export type AnimTiltMode = 'BODY' | 'UPRIGHT' | 'GROUND';
+export type AnimTiltMode = 'BODY' | 'UPRIGHT' | 'GROUND' | 'LEAN';
+
+/**
+ * How a `'LEAN'` AnimState leans the visual into its turn (see {@link AnimTiltMode}): `angle` at a
+ * sideways acceleration (its path's turn rate × its speed) of `acceleration`, in proportion to it,
+ * at most `maxAngle`, eased with `halfLife`.
+ */
+export type AnimLeanDef = {
+  /** Degrees of lean at `acceleration` (default 7: the clip library's jog leans). */
+  angle?: number;
+  /** The sideways acceleration that leans the visual `angle`, m/s²: the ground velocity's turn rate
+   * (rad/s) × the ground speed (m/s) (default 7: a jog at 5.4 m/s round a 4 m circle). */
+  acceleration?: number;
+  /** The most it leans, degrees (default 12). A faster body leans more for the same turn, up to
+   * it. */
+  maxAngle?: number;
+  /** The seconds the lean takes to go half the way to its target (default 0.15; 0 at once). */
+  halfLife?: number;
+};
 
 /**
  * How an instance's visual turns against its root (a character's body) while an AnimState is the
@@ -355,6 +378,8 @@ export type AnimDriftDef = {
    * `FOOT_IK` with `floor: 'CASTS'` (on stairs, the lower step: the other leg bends to the upper),
    * the ray's while neither foot has one. */
   ground?: 'RAY' | 'FEET';
+  /** How a `'LEAN'` AnimState leans the visual into its turn (see {@link AnimLeanDef}). */
+  lean?: AnimLeanDef;
 };
 
 /**
@@ -1088,11 +1113,129 @@ export type AnimHandIkDef = {
   curve?: string;
 };
 
+// p405 Phase 1
+/**
+ * A collider a `SPRING_CHAIN` is kept out of (see {@link AnimSpringChainDef}): a sphere on a bone,
+ * or a capsule between two bones (a leg for a tail, the body for a strap).
+ */
+export type AnimSpringColliderDef = {
+  /** The bone it's on: a role (one of `BONE_ROLES`) or else a bone's name. A sphere's centre, or
+   * a capsule's first end, is its origin + `offset`. */
+  bone: string;
+  /** A capsule's second end, its bone's origin: a role or a bone's name (default none: a
+   * sphere). */
+  end?: string;
+  /** Its radius, metres in the world. */
+  radius: number;
+  /** Its centre (a capsule's first end) from `bone`'s origin, in its own frame, in the rig's units
+   * (default `[0, 0, 0]`). */
+  offset?: readonly [number, number, number];
+};
+
+// p405 Phase 1
+/**
+ * A `SPRING_CHAIN` pose modifier: a line of bones (a tail, a tentacle, an antenna, a strap) that
+ * follows the motion: its points (the bones' origins and the tip) simulated in the world as a
+ * verlet chain at a fixed rate, the first held on the pose, the rest swinging under gravity, the
+ * wind and the body's motion, damped, kept at their lengths and out of the colliders, and pulled
+ * back toward the clip's shape by `stiffness` (0 hangs, 1 is the clip). Each bone is then turned
+ * the shortest way toward its next point, its twist kept, within its joint limit (the rig's
+ * `*.rig.json`'s `limits` over the humanoid defaults). No physics bodies: presentation on the
+ * animation clock, started afresh at a settle, a teleport and weight 0. Blended by the weight ×
+ * its layer's applied weight, each bone's rotation from the pose's toward the spring's. Each bone
+ * is a role (one of `BONE_ROLES`) or else a bone's name in the import.
+ */
+export type AnimSpringChainDef = {
+  type: 'SPRING_CHAIN';
+  /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
+   * expression over them (default 1; 0 skips it, and its chain starts again at rest). */
+  weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
+  /** The layer whose applied weight it's scaled by (default the base, always 1). */
+  layer?: string;
+  /** The chain's top bone: its origin stays on the pose, it and every bone below it to `to`
+   * swing (its parent doesn't). A role or a bone name. */
+  from: string;
+  /** The chain's end, `from` or below it: a role or a bone name. */
+  to: string;
+  /** The chain's last point: a point in the end bone's own frame, `[x, y, z]`, or the name of a
+   * socket of the rig (its `*.rig.json`'s `sockets`) on the end bone (default: the end's first
+   * child's origin, else its own segment continued past it). */
+  tip?: readonly [number, number, number] | string;
+  /** How much the chain keeps the clip's shape, 0-1: each point pulled toward where the clip has
+   * it from the point before it by this share a 1/60 s step, a spring that also damps its motion
+   * against the point before it (default 0.1: about 2.2 Hz on a 1.25 m chain; 0 hangs, 1 at 60
+   * steps a second is the clip). The swing is the same at any `rate`. */
+  stiffness?: number;
+  /** The share of the points' velocity lost a 1/60 s step, 0-1 (default 0.1). */
+  damping?: number;
+  /** The gravity on its points, × the app's (`AppConfig.physics.gravity`; default 1). */
+  gravity?: number;
+  // p405 Phase 3: the app writes the wind for now (its Facts); the weather plan's wind system (p427,
+  // `docs/templates/todo-plan-prompts.txt`' "Weather system") is to add a world wind sampled
+  // through a kernel seam on top of this key, a scene without it unchanged
+  /** The wind's push on its points, m/s² in the world: each a number, a numeric Fact's or Var's
+   * name, or an expression over them, read each frame (default none). */
+  wind?: { x?: number | string; y?: number | string; z?: number | string };
+  /** The chain's thickness against its colliders, metres in the world (default 0). */
+  radius?: number;
+  /** The spheres and capsules on the rig its points are kept out of (default none). */
+  colliders?: readonly AnimSpringColliderDef[];
+  /** The steps a second, 10-240 (default 60): the same steps at any frame rate, and about the
+   * same swing at any rate (fewer cost less). */
+  rate?: number;
+};
+
+// p405 Phase 2
+/**
+ * A `JIGGLE` pose modifier: one bone (an ear, a pouch, a soft part) on a damped spring from its
+ * pose, driven by the pose's motion (its parent's, and its own clip's): its origin and its tip
+ * simulated in the world as two points at a fixed rate, lagging their places in the pose, pulled
+ * back to them by `stiffness`, damped, the origin within `maxOffset` of the pose's and the bone's
+ * direction within `maxAngle` of it. The bone is then moved and turned the shortest way onto the
+ * points, its twist kept. No physics bodies: presentation on the animation clock, started afresh at
+ * a settle, a teleport and weight 0. Blended by the weight × its layer's applied weight. The bone is
+ * a role (one of `BONE_ROLES`) or else a bone's name in the import.
+ */
+export type AnimJiggleDef = {
+  type: 'JIGGLE';
+  /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
+   * expression over them (default 1; 0 skips it, and it starts again at rest). */
+  weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
+  /** The layer whose applied weight it's scaled by (default the base, always 1). */
+  layer?: string;
+  /** The bone that jiggles (everything under it follows): a role or a bone name. */
+  bone: string;
+  /** The point whose lag turns it: a point in the bone's own frame, `[x, y, z]`, or the name of a
+   * socket of the rig (its `*.rig.json`'s `sockets`) on the bone (default: its first child's
+   * origin, else its own segment continued past it). */
+  tip?: readonly [number, number, number] | string;
+  /** How stiff its spring is, 0-1: its points' acceleration toward their places in the pose, as a
+   * share of their distance a 1/60 s step² (default 0.1: a swing of about 3 Hz; about 9.5 ×
+   * √stiffness Hz, 1 about 10 Hz). */
+  stiffness?: number;
+  /** The share of its points' velocity lost a 1/60 s step, 0-1 (default 0.1: a swing about the
+   * pose gone in under a second). */
+  damping?: number;
+  /** How far its origin may move from the pose's, metres in the world (default 0: it only
+   * turns). */
+  maxOffset?: number;
+  /** How far it may turn from the pose's direction, degrees, over 0 to 180 (default 45). */
+  maxAngle?: number;
+  /** The steps a second, 10-240 (default 60): the same steps at any frame rate. */
+  rate?: number;
+};
+
 /**
  * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
  * bones are written. The first five, `LIMB_CLAMP`, `LOOK_AT`, `AIM_IK` and `HAND_IK` name their
  * bones by role (the rig's `*.rig.json`): a rig without one the modifier needs refuses the graph.
- * `TWO_BONE_IK` and `CHAIN_IK` name theirs by role or bone name.
+ * `TWO_BONE_IK`, `CHAIN_IK`, `SPRING_CHAIN` and `JIGGLE` name theirs by role or bone name.
  */
 export type AnimModifierDef =
   | AnimStrideWarpDef
@@ -1105,7 +1248,9 @@ export type AnimModifierDef =
   | AnimLimbClampDef
   | AnimLookAtDef
   | AnimAimIkDef
-  | AnimHandIkDef;
+  | AnimHandIkDef
+  | AnimSpringChainDef
+  | AnimJiggleDef;
 
 /** A pose modifier's type (see {@link AnimModifierDef}). */
 export type AnimModifierType = AnimModifierDef['type'];

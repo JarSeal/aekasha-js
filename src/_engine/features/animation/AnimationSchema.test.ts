@@ -57,6 +57,7 @@ const GRAPH = {
         },
         {
           name: 'walk',
+          tilt: 'LEAN',
           sync: 'feet',
           speed: 'max(lean, 0.5)',
           startPhase: 0.5,
@@ -124,7 +125,14 @@ const GRAPH = {
       states: [{ name: 'lean', motion: { slot: 'lean' } }],
     },
   ],
-  drift: { yawRate: 90, maxYaw: 135, heightHalfLife: 0.08, groundReach: 0.6, ground: 'FEET' },
+  drift: {
+    yawRate: 90,
+    maxYaw: 135,
+    heightHalfLife: 0.08,
+    groundReach: 0.6,
+    ground: 'FEET',
+    lean: { angle: 6, acceleration: 8, maxAngle: 10, halfLife: 0.2 },
+  },
   modifiers: [
     { type: 'STRIDE_WARP', clamp: [0.6, 1.4] },
     {
@@ -216,6 +224,42 @@ const GRAPH = {
       states: ['lean'],
       curve: 'handR',
     },
+    { type: 'SPRING_CHAIN', from: 'tail_01', to: 'tail_05' },
+    {
+      type: 'SPRING_CHAIN',
+      weight: 'isAiming',
+      weightBlendTime: 0.2,
+      layer: 'lean',
+      from: 'HIPS',
+      to: 'strap_03',
+      tip: [0, 0.1, 0],
+      stiffness: 0.4,
+      damping: 0.2,
+      gravity: 0.5,
+      wind: { x: 1.5, z: 'gust' },
+      radius: 0.02,
+      colliders: [
+        { bone: 'SPINE_2', radius: 0.15, offset: [0, 0.05, 0.1] },
+        { bone: 'LEFT_UPPER_LEG', end: 'LEFT_LOWER_LEG', radius: 0.08 },
+      ],
+      rate: 120,
+    },
+    { type: 'SPRING_CHAIN', from: 'a', to: 'b', tip: 'tailTip' },
+    { type: 'JIGGLE', bone: 'ear_L' },
+    {
+      type: 'JIGGLE',
+      weight: 'isAiming',
+      weightBlendTime: 0.2,
+      layer: 'lean',
+      bone: 'SPINE_2',
+      tip: [0, 0.1, 0.05],
+      stiffness: 0.4,
+      damping: 0.05,
+      maxOffset: 0.03,
+      maxAngle: 20,
+      rate: 120,
+    },
+    { type: 'JIGGLE', bone: 'pouch', tip: 'pouchTip' },
   ],
   targets: { grip: { type: 'TRANSFORM' }, elbow: { type: 'POINT' }, reach: { type: 'POINT' } },
 };
@@ -223,6 +267,21 @@ const GRAPH = {
 describe('AnimGraphAssetSchema', () => {
   it('takes every part of a graph', () => {
     expect(getIssues(AnimGraphAssetSchema, GRAPH)).toEqual([]);
+  });
+
+  // p405 Phase 4
+  it("refuses the lean's angles out of 0-45, an acceleration of 0, a negative half-life and another key", () => {
+    const withLean = (lean: object) => ({ ...GRAPH, drift: { lean } });
+    expect(getIssues(AnimGraphAssetSchema, withLean({ angle: 50 }))).toEqual([
+      'drift.lean.angle: Too big: expected number to be <=45',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withLean({ maxAngle: 0 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withLean({ acceleration: 0 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withLean({ halfLife: -1 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withLean({ rate: 1 }))).toEqual([
+      'drift.lean: Unrecognized key: "rate"',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withLean({ halfLife: 0 }))).toEqual([]);
   });
 
   // p402 Phase 3
@@ -316,6 +375,53 @@ describe('AnimGraphAssetSchema', () => {
     ]);
   });
 
+  // p405 Phase 2
+  it('refuses a JIGGLE without a bone, its shares out of 0-1, a negative offset and an angle out of 0-180', () => {
+    const withJiggle = (jiggle: object) => ({
+      ...GRAPH,
+      modifiers: [{ type: 'JIGGLE', bone: 'a', ...jiggle }],
+    });
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({}))).toEqual([]);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ bone: undefined }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ stiffness: 1.5 }))).toEqual([
+      'modifiers.0.stiffness: Too big: expected number to be <=1',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ damping: -0.1 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ maxOffset: -0.01 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ maxAngle: 0 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ maxAngle: 181 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ rate: 300 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ gravity: 1 }))).toEqual([
+      'modifiers.0: Unrecognized key: "gravity"',
+    ]);
+  });
+
+  // p405 Phase 1
+  it("refuses a SPRING_CHAIN's shares out of 0-1, a rate out of 10-240 and a collider without a radius", () => {
+    const withSpring = (spring: object) => ({
+      ...GRAPH,
+      modifiers: [{ type: 'SPRING_CHAIN', from: 'a', to: 'b', ...spring }],
+    });
+    expect(getIssues(AnimGraphAssetSchema, withSpring({ to: undefined }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withSpring({ stiffness: 1.5 }))).toEqual([
+      'modifiers.0.stiffness: Too big: expected number to be <=1',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withSpring({ damping: -0.1 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withSpring({ rate: 5 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withSpring({ radius: -1 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withSpring({ wind: { w: 1 } }))).toEqual([
+      'modifiers.0.wind: Unrecognized key: "w"',
+    ]);
+    expect(
+      getIssues(AnimGraphAssetSchema, withSpring({ colliders: [{ bone: 'a' }] })).map(
+        (issue) => issue.split(':')[0]
+      )
+    ).toEqual(['modifiers.0.colliders.0.radius']);
+    expect(
+      getIssues(AnimGraphAssetSchema, withSpring({ colliders: [{ bone: 'a', radius: 0 }] }))
+    ).toHaveLength(1);
+  });
+
   it("takes the machine view's layout: [x, y] per AnimState by layer (p387 N13)", () => {
     const layout = { base: { idle: [0, 0], '*': [-120.5, -80] } };
     expect(getIssues(AnimGraphAssetSchema, { ...GRAPH, __layout: layout })).toEqual([]);
@@ -344,7 +450,7 @@ describe('AnimGraphAssetSchema', () => {
       'layers.0.states.0.yaw: Invalid option: expected one of "BODY"|"HOLD"|"CLIP"|"TRAVEL"',
     ]);
     expect(getIssues(AnimGraphAssetSchema, idle({ tilt: 'FLAT' }))).toEqual([
-      'layers.0.states.0.tilt: Invalid option: expected one of "BODY"|"UPRIGHT"|"GROUND"',
+      'layers.0.states.0.tilt: Invalid option: expected one of "BODY"|"UPRIGHT"|"GROUND"|"LEAN"',
     ]);
     expect(getIssues(AnimGraphAssetSchema, idle({ height: 'FLOAT' }))).toEqual([
       'layers.0.states.0.height: Invalid option: expected one of "BODY"|"GROUND"',

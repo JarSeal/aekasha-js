@@ -69,6 +69,7 @@ const createInstance = () => {
     pose: rig.restTRS.slice(),
     worldMatrices: new Float32Array(16),
     matricesVersion: 0,
+    frameAdvance: new Float64Array(1),
     morphWeights: new Float32Array(0),
     morphMeshes: [],
     pieces: [],

@@ -9,9 +9,12 @@ import {
   getRowPose,
   GRAPH_ROW_CHARACTER,
   LOCOMOTION_ROW_CHARACTERS,
+  isInRowView,
   OVERVIEW_POSE,
   SHOWCASE_ROWS,
 } from './animationShowcaseRows';
+import { CROWD_CAMERA, getCrowdPlaces } from './animationShowcaseCrowdLayout';
+import { CREATURE_LABEL_FADE } from './animationShowcaseCreatures';
 
 test('the rows: unique ids, the stage’s front to back then the front stage’s outward, a key each after the overview', () => {
   const ids = SHOWCASE_ROWS.map((row) => row.id);
@@ -49,7 +52,7 @@ test('a row’s preset frames every copy of it at the camera’s aspect (not a r
 
 test('an area’s preset frames its corners, and no row behind it sees it', () => {
   const rows = SHOWCASE_ROWS.filter(({ area }) => area);
-  expect(rows.map(({ id }) => id)).toEqual(['locomotion', 'upperBody', 'landings']);
+  expect(rows.map(({ id }) => id)).toEqual(['locomotion', 'upperBody', 'landings', 'creatures']);
   for (const aspect of [16 / 9, 4 / 3]) {
     for (const row of rows) {
       const area = row.area!;
@@ -90,12 +93,12 @@ test('an area’s preset frames its corners, and no row behind it sees it', () =
   }
 });
 
-test('the overview frames every row but the crowd (its copies, the areas, the titles) at the camera’s aspect and the Hub card’s, and is the scene camera’s pose', () => {
+test('the overview frames every row but the crowd and the creatures (its copies, the areas, the titles) at the camera’s aspect and the Hub card’s, and is the scene camera’s pose', () => {
   const camera = scene.cameras[0].camProps;
   expect(camera.position).toEqual(OVERVIEW_POSE.pos);
   expect(camera.lookAtPoint).toEqual(OVERVIEW_POSE.look);
   const points: [number, number, number][] = [];
-  for (const row of SHOWCASE_ROWS.filter(({ id }) => id !== 'crowd')) {
+  for (const row of SHOWCASE_ROWS.filter(({ id }) => id !== 'crowd' && id !== 'creatures')) {
     for (let i = 0; i < row.copies.length; i++) {
       for (const y of [0, row.height]) points.push([getCopyX(row, i), y, getCopyZ(row, i)]);
     }
@@ -138,4 +141,34 @@ test("the graph row's JSON character stands at its copy's place", () => {
   expect(index).toBe(row.copies.length - 1);
   expect(entry.position.x).toBeCloseTo(getCopyX(row, index));
   expect(entry.position.z).toBe(row.z);
+});
+
+test('the creature row is out of the overview, and its preset sees none of the crowd', () => {
+  const row = SHOWCASE_ROWS.find(({ id }) => id === 'creatures')!;
+  const area = row.area!;
+  const camera = scene.cameras[0].camProps;
+  const overview = new THREE.PerspectiveCamera(camera.fov, 16 / 9, 0.1, camera.far);
+  overview.position.set(OVERVIEW_POSE.pos.x, OVERVIEW_POSE.pos.y, OVERVIEW_POSE.pos.z);
+  overview.lookAt(OVERVIEW_POSE.look.x, OVERVIEW_POSE.look.y, OVERVIEW_POSE.look.z);
+  overview.updateMatrixWorld();
+  for (let x = area.minX; x <= area.maxX; x++) {
+    for (let z = area.minZ; z <= area.maxZ; z++) {
+      for (const y of [0, row.height]) {
+        const ndc = new THREE.Vector3(x, y, z).project(overview);
+        const isSeen = Math.abs(ndc.x) < 1 && Math.abs(ndc.y) < 1 && Math.abs(ndc.z) < 1;
+        expect(isSeen, `${x}, ${y}, ${z} from the overview`).toBe(false);
+      }
+    }
+  }
+  // The crowd's copies (their feet and heads) out of the row's preset's whole frame
+  for (const aspect of [16 / 9, 4 / 3]) {
+    for (const { x, z } of getCrowdPlaces()) {
+      for (const y of [0, 1.9]) {
+        expect(isInRowView(row, 50, aspect, x, y, z, 1), `${x}, ${z} at ${aspect}`).toBe(false);
+      }
+    }
+  }
+  // Its labels gone by the crowd's camera
+  const nearest = CROWD_CAMERA.z - area.maxZ;
+  expect(CREATURE_LABEL_FADE.far).toBeLessThan(nearest);
 });

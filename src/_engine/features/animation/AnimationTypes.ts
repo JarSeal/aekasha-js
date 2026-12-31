@@ -131,6 +131,13 @@ export type AnimationData = {
    * @internal
    */
   matricesVersion: number;
+  /**
+   * How far the instance's own clock advanced this frame, seconds (one slot, written by the
+   * evaluation): the animation clock's delta × the debugger's time scale, its step, 0 paused; not
+   * an animation LOD's held frames (an attachment's jiggle moves with the root every frame).
+   * @internal
+   */
+  readonly frameAdvance: Float64Array;
   /** The morph target weights from the clips, in the rig's `restWeights` layout: each skinned
    * mesh with morph targets shows its node's as its `morphTargetInfluences`. */
   readonly morphWeights: Float32Array;
@@ -529,6 +536,32 @@ export type BoneSocketOffset = {
 };
 
 /**
+ * An attachment's jiggle (`attachToBone`'s `jiggle`): the item swings on a damped spring about
+ * where it's held, lagging its bone's motion in the world and settling back on its place (a lantern
+ * on its handle). Its spring's keys are a graph's `JIGGLE`'s, with the same defaults.
+ */
+export type BoneSocketJiggle = {
+  /** How stiff its spring is, 0-1 (default 0.1: a swing of about 3 Hz; about 9.5 × √stiffness
+   * Hz, 1 about 10 Hz). */
+  stiffness?: number;
+  /** The share of its velocity lost a 1/60 s step, 0-1 (default 0.1: a swing gone in under a
+   * second). */
+  damping?: number;
+  /** How far the pivot may move from its place, metres in the world (default 0: it only turns). */
+  maxOffset?: number;
+  /** How far it may turn from its place, degrees, over 0 to 180 (default 45). */
+  maxAngle?: number;
+  /** The steps a second, 10-240 (default 60): the same swing at any frame rate. */
+  rate?: number;
+  /** Where it's held, in the item's own frame (default: the point at the socket, where the call's
+   * `offset` puts the bone's point: a lantern offset down by its handle turns about its handle). */
+  pivot?: { x: number; y: number; z: number };
+  /** The point whose lag turns it, in the item's own frame (default: the centre of its meshes'
+   * bounds at the attach). */
+  tip?: { x: number; y: number; z: number };
+};
+
+/**
  * A rig's named socket: the bone it's on (by humanoid role or by the bone's name) and where on
  * it, so one item attaches to the same socket on every rig, each rig's offset its own.
  */
@@ -584,4 +617,10 @@ export type BoneSocketData = {
   readonly name: string;
   /** The offset's matrix in the bone's space (column-major, 16 floats); null for none. */
   readonly offset: Float32Array | null;
+  /**
+   * Its jiggle's settings (`JIGGLE_SOLVE`: the tip and the pivot in the item's frame) and state
+   * (`JIGGLE_STATE`, the world); null without one.
+   * @internal
+   */
+  readonly jiggle: { readonly solve: Float64Array; readonly state: Float64Array } | null;
 };

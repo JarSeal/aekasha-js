@@ -93,6 +93,11 @@ export const PLAYER_ROW_LABELS = [
   'notifies',
 ];
 
+/** The creature row's (p405 Phase 3): its front line's tentacles by their case, left to right,
+ * and its back line's horses by the clip each plays */
+export const CREATURE_TENTACLE_CASES = ['still', 'carried', 'striking', 'in the wind', 'reaching'];
+export const CREATURE_HORSE_CLIPS = ['Idle', 'Walk', 'Gallop', 'Attack_Kick', 'Idle_HitReact_Left'];
+
 /** The graph row's copies: each one's graph is the graph module's (`animationShowcaseGraph.ts`'
  * `GRAPH_COPIES`, by index), the switches' kind and whether its walk and run are synced; the last
  * is the scene JSON's character (`GRAPH_ROW_CHARACTER`) */
@@ -280,6 +285,26 @@ export const SHOWCASE_ROWS: ShowcaseRow[] = [
     // The copies and their tumbles, the jogs' run-ups and run-outs
     // (`animationShowcaseLandingLegs.ts`), the title at its front edge
     area: { minX: -12, maxX: 12, minZ: 85, maxZ: 101 },
+  },
+  // p405 Phase 3: past the landings row's camera, and under the overview's (out of its frame,
+  // which reaches the ground at about z 106)
+  {
+    id: 'creatures',
+    title: 'Secondary motion: springs',
+    importId: 'tentacle',
+    material: 'animationShowcaseVertexColors',
+    copies: [
+      ...CREATURE_TENTACLE_CASES.map((label) => ({ label, importId: 'tentacle' })),
+      ...CREATURE_HORSE_CLIPS.map((label) => ({ label, importId: 'horse' })),
+    ],
+    spacing: 3.5,
+    z: 125.5,
+    lines: { columns: 5, spacing: 4 },
+    // The horses' labels over their heads
+    height: 2.4,
+    // The block, the horses side on (their tails behind them to the right), the carried
+    // tentacle's sway and the reaching one's orb, the title at its front edge
+    area: { minX: -9.5, maxX: 9.5, minZ: 120, maxZ: 127.5 },
   },
   {
     id: 'crowd',
