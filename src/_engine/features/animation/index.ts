@@ -92,6 +92,7 @@ export type {
   AnimHandIkDef,
   AnimHandWallDef,
   AnimHeightMode,
+  AnimJiggleDef,
   AnimLayerDef,
   AnimLimbClampBone,
   AnimLimbClampDef,

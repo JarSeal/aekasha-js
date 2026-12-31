@@ -149,6 +149,42 @@ const createTwoBoneParts = (
   return { bones: Int16Array.of(root, mid, end), solve, limits: null };
 };
 
+// p405 Phase 2: a `JIGGLE`'s too
+/**
+ * A modifier's tip (its compiled `tip`, or its `tipSocket`'s position, which must be on `end`) into
+ * `out` at `at` (x, y, z, in `end`'s frame): null, or why not (`what` names `end` in it).
+ * @internal
+ */
+export const writeTip = (
+  rig: AnimationRig,
+  roles: BoneRoleMap | undefined,
+  compiled: CompiledAnimModifier,
+  data: IkRigData,
+  end: number,
+  what: string,
+  out: Float64Array,
+  at: number
+) => {
+  let [x, y, z] = compiled.tip;
+  if (compiled.tipSocket !== null) {
+    const socket = data.sockets?.[compiled.tipSocket];
+    if (!socket) {
+      return `its tip names the socket "${compiled.tipSocket}", which the rig's sockets haven't (its *.rig.json, or the sockets option)`;
+    }
+    const name = socket.bone ?? (socket.role && roles?.[socket.role]);
+    if (name !== rig.names[end]) {
+      return `its tip's socket "${compiled.tipSocket}" is on ${name ? `"${name}"` : socket.role}, not on ${what} "${rig.names[end]}"`;
+    }
+    x = socket.position?.x ?? 0;
+    y = socket.position?.y ?? 0;
+    z = socket.position?.z ?? 0;
+  }
+  out[at] = x;
+  out[at + 1] = y;
+  out[at + 2] = z;
+  return null;
+};
+
 /**
  * A `CHAIN_IK`'s path (its `from` and `to` in `boneNames`, top first), limits and solve settings
  * (its tip, a point or a socket's position on the end, at `IK_SOLVE.TIP_*`), or why not: a
@@ -178,23 +214,17 @@ export const createChainParts = (
   solve[IK_SOLVE.ITERATIONS] = compiled.iterations;
   solve[IK_SOLVE.TOLERANCE] = compiled.tolerance;
   solve[IK_SOLVE.MAX_STEP] = compiled.maxStep;
-  let [tx, ty, tz] = compiled.tip;
-  if (compiled.tipSocket !== null) {
-    const socket = data.sockets?.[compiled.tipSocket];
-    if (!socket) {
-      return `its tip names the socket "${compiled.tipSocket}", which the rig's sockets haven't (its *.rig.json, or the sockets option)`;
-    }
-    const name = socket.bone ?? (socket.role && roles?.[socket.role]);
-    if (name !== rig.names[to]) {
-      return `its tip's socket "${compiled.tipSocket}" is on ${name ? `"${name}"` : socket.role}, not on the chain's end "${rig.names[to]}"`;
-    }
-    tx = socket.position?.x ?? 0;
-    ty = socket.position?.y ?? 0;
-    tz = socket.position?.z ?? 0;
-  }
-  solve[IK_SOLVE.TIP_X] = tx;
-  solve[IK_SOLVE.TIP_Y] = ty;
-  solve[IK_SOLVE.TIP_Z] = tz;
+  const tipProblem = writeTip(
+    rig,
+    roles,
+    compiled,
+    data,
+    to,
+    "the chain's end",
+    solve,
+    IK_SOLVE.TIP_X
+  );
+  if (tipProblem) return tipProblem;
   // The rig's records by bone, copied into the path's order (the solvers read a link's at its
   // place in the path)
   const records = getRigJointLimits(rig, roles, data.limits);

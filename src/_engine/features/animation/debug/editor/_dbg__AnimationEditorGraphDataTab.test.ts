@@ -120,6 +120,7 @@ const GRAPH = {
       wind: { x: 'speed' },
       colliders: [{ bone: 'LEFT_UPPER_LEG', end: 'LEFT_LOWER_LEG', radius: 0.08 }],
     },
+    { type: 'JIGGLE', bone: 'ear_L', tip: [0, 0.1, 0], maxOffset: 0.02, maxAngle: 30 },
   ],
   targets: { grip: { type: 'TRANSFORM' }, reach: { type: 'POINT' } },
   layers: [
@@ -312,6 +313,7 @@ test('every key of the schema has a field somewhere (Risk 2)', () => {
     { modifiers: '9' },
     { modifiers: '10' },
     { modifiers: '11' },
+    { modifiers: '12' },
   ];
   for (const selected of selections) {
     tab.selected = { ...selected };

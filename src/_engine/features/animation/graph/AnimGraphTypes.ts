@@ -1158,11 +1158,52 @@ export type AnimSpringChainDef = {
   rate?: number;
 };
 
+// p405 Phase 2
+/**
+ * A `JIGGLE` pose modifier: one bone (an ear, a pouch, a soft part) on a damped spring from its
+ * pose, driven by the pose's motion (its parent's, and its own clip's): its origin and its tip
+ * simulated in the world as two points at a fixed rate, lagging their places in the pose, pulled
+ * back to them by `stiffness`, damped, the origin within `maxOffset` of the pose's and the bone's
+ * direction within `maxAngle` of it. The bone is then moved and turned the shortest way onto the
+ * points, its twist kept. No physics bodies: presentation on the animation clock, started afresh at
+ * a settle, a teleport and weight 0. Blended by the weight × its layer's applied weight. The bone is
+ * a role (one of `BONE_ROLES`) or else a bone's name in the import.
+ */
+export type AnimJiggleDef = {
+  type: 'JIGGLE';
+  /** How much of it applies, 0-1: a number, a numeric or boolean Fact's or Var's name, or an
+   * expression over them (default 1; 0 skips it, and it starts again at rest). */
+  weight?: number | string;
+  /** The seconds its applied weight takes to go from 0 to 1 or back when its value changes,
+   * eased linearly, as a layer's (default 0: at once). */
+  weightBlendTime?: number;
+  /** The layer whose applied weight it's scaled by (default the base, always 1). */
+  layer?: string;
+  /** The bone that jiggles (everything under it follows): a role or a bone name. */
+  bone: string;
+  /** The point whose lag turns it: a point in the bone's own frame, `[x, y, z]`, or the name of a
+   * socket of the rig (its `*.rig.json`'s `sockets`) on the bone (default: its first child's
+   * origin, else its own segment continued past it). */
+  tip?: readonly [number, number, number] | string;
+  /** How fast it springs back to the pose, 0-1: its points pulled toward their places in the pose
+   * by this share a 1/60 s step (default 0.2; 1 is the pose). */
+  stiffness?: number;
+  /** The share of its points' velocity lost a 1/60 s step, 0-1 (default 0.1). */
+  damping?: number;
+  /** How far its origin may move from the pose's, metres in the world (default 0: it only
+   * turns). */
+  maxOffset?: number;
+  /** How far it may turn from the pose's direction, degrees, over 0 to 180 (default 45). */
+  maxAngle?: number;
+  /** The steps a second, 10-240 (default 60): the same steps at any frame rate. */
+  rate?: number;
+};
+
 /**
  * A pose modifier: run on the pose the layers made, in the graph's `modifiers` order, before the
  * bones are written. The first five, `LIMB_CLAMP`, `LOOK_AT`, `AIM_IK` and `HAND_IK` name their
  * bones by role (the rig's `*.rig.json`): a rig without one the modifier needs refuses the graph.
- * `TWO_BONE_IK`, `CHAIN_IK` and `SPRING_CHAIN` name theirs by role or bone name.
+ * `TWO_BONE_IK`, `CHAIN_IK`, `SPRING_CHAIN` and `JIGGLE` name theirs by role or bone name.
  */
 export type AnimModifierDef =
   | AnimStrideWarpDef
@@ -1176,7 +1217,8 @@ export type AnimModifierDef =
   | AnimLookAtDef
   | AnimAimIkDef
   | AnimHandIkDef
-  | AnimSpringChainDef;
+  | AnimSpringChainDef
+  | AnimJiggleDef;
 
 /** A pose modifier's type (see {@link AnimModifierDef}). */
 export type AnimModifierType = AnimModifierDef['type'];

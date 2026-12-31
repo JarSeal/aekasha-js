@@ -1,10 +1,13 @@
 // A graph's pose modifiers compiled (p385 L12): each `AnimModifierDef` checked and turned into
 // numbers and value slots, by `compileAnimGraph` (its problems the graph's, with their paths), and
 // the graph's IK targets (p401 D3). They run in `PoseModifiers.ts`. Imports the seam's constants
-// only.
+// only. Past 800 lines (p405): the compiled type's documented fields and one branch per type; a type
+// with many keys of its own compiles them in its own module (`HandIkCompile.ts`,
+// `SpringChainCompile.ts`, `JiggleCompile.ts`).
 import { ANIM_MODIFIER } from './AnimGraphSeam';
 import type { AnimGraphPath } from './AnimGraphCompile';
 import { compileHandIk, type CompiledHandWall } from './HandIkCompile';
+import { compileJiggle, type CompiledJiggle } from './JiggleCompile';
 import { compileSpringChain, type CompiledSpringChain } from './SpringChainCompile';
 import type {
   AnimAimIkDef,
@@ -12,6 +15,7 @@ import type {
   AnimFootIkDef,
   AnimGraphDef,
   AnimHandIkDef,
+  AnimJiggleDef,
   AnimLimbClampDef,
   AnimLookAtDef,
   AnimModifierDef,
@@ -88,6 +92,8 @@ export const ANIM_MODIFIER_ROLES = {
   HAND_IK: { required: [], optional: [] },
   // p405: its chain and its colliders' bones by role or name, as `boneNames`
   SPRING_CHAIN: { required: [], optional: [] },
+  // p405 Phase 2: its bone by role or name, as `boneNames`
+  JIGGLE: { required: [], optional: [] },
 } as const satisfies Record<
   AnimModifierType,
   { required: readonly BoneRole[]; optional: readonly BoneRole[] }
@@ -147,7 +153,7 @@ export type CompiledAnimModifier = {
   readonly floorHalfLife: number;
   /** An IK modifier's bones as the definition names them, each a role (one of `BONE_ROLES`) or a
    * bone's name: a `TWO_BONE_IK`'s root, mid and end, a `CHAIN_IK`'s (a `SPRING_CHAIN`'s) from and
-   * to, a `HAND_IK`'s side's arm (`HAND_IK_ROLES`); empty for another type. */
+   * to, a `HAND_IK`'s side's arm (`HAND_IK_ROLES`), a `JIGGLE`'s bone; empty for another type. */
   readonly boneNames: readonly string[];
   /** An IK modifier's, a `LOOK_AT`'s or an `AIM_IK`'s target, an index into the graph's `targets`
    * (-1 for another type). */
@@ -167,7 +173,7 @@ export type CompiledAnimModifier = {
   readonly softReach: number;
   /** A `CHAIN_IK`'s solver (`IK_SOLVER`), its tip (a point in the end's frame, or a socket's name
    * the attach resolves: null for a point; a `HAND_IK`'s socket on the hand, null for none; a
-   * `SPRING_CHAIN`'s too, `[0, 0, 0]` and null its default), its most iterations, its tolerance and
+   * `SPRING_CHAIN`'s and a `JIGGLE`'s too, `[0, 0, 0]` and null its default), its most iterations, its tolerance and
    * its largest step (radians, 0 any). */
   readonly solver: number;
   readonly tip: readonly [number, number, number];
@@ -201,6 +207,10 @@ export type CompiledAnimModifier = {
   /** A `SPRING_CHAIN`'s own keys (null for another type); its bones and tip are `boneNames`,
    * `tip` and `tipSocket`. */
   readonly spring: CompiledSpringChain | null;
+  // p405 Phase 2
+  /** A `JIGGLE`'s spring (null for another type); its bone and tip are `boneNames`, `tip` and
+   * `tipSocket`. */
+  readonly jiggle: CompiledJiggle | null;
 };
 
 // p402 Phase 3
@@ -517,10 +527,10 @@ const compileAimIk = (
 };
 
 // p401 D2
-/** A `CHAIN_IK`'s or a `SPRING_CHAIN`'s tip: a point in its end's frame, or a rig socket's name
- * (`[0, 0, 0]` and null without one), its problems told to `problem` */
+/** A `CHAIN_IK`'s, a `SPRING_CHAIN`'s or a `JIGGLE`'s tip: a point in its end's frame, or a rig
+ * socket's name (`[0, 0, 0]` and null without one), its problems told to `problem` */
 const compileTip = (
-  modifier: AnimChainIkDef | AnimSpringChainDef,
+  modifier: AnimChainIkDef | AnimSpringChainDef | AnimJiggleDef,
   path: AnimGraphPath,
   problem: (path: AnimGraphPath, message: string) => void
 ) => {
@@ -647,6 +657,7 @@ export const compileAnimModifiers = (
     let hand: ReturnType<typeof compileHandIk> | null = null;
     let handStates: Uint8Array | null = null;
     let spring: CompiledSpringChain | null = null;
+    let jiggle: CompiledJiggle | null = null;
     if (modifier.type === 'STRIDE_WARP') {
       [strideMin, strideMax] = modifier.clamp ?? DEFAULT_STRIDE_CLAMP;
       if (!(strideMin > 0 && strideMin <= 1 && strideMax >= 1)) {
@@ -750,6 +761,12 @@ export const compileAnimModifiers = (
       checkBones(path, ['from', 'to'], boneNames);
       ({ tip, tipSocket } = compileTip(modifier, path, problem));
       spring = compileSpringChain(modifier, numericSlot, path, problem);
+    } else if (modifier.type === 'JIGGLE') {
+      // p405 Phase 2: one bone and its tip, its spring's keys
+      boneNames = [modifier.bone];
+      checkBones(path, ['bone'], boneNames);
+      ({ tip, tipSocket } = compileTip(modifier, path, problem));
+      jiggle = compileJiggle(modifier, path, problem);
     }
     return {
       type,
@@ -798,6 +815,7 @@ export const compileAnimModifiers = (
       curve: hand?.curve ?? -1,
       wall: hand?.wall ?? null,
       spring,
+      jiggle,
     };
   };
   const modifiers = (def.modifiers ?? []).map(compileModifier);

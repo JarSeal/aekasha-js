@@ -219,6 +219,7 @@ export const ANIM_MODIFIER = {
   AIM_IK: 9,
   HAND_IK: 10,
   SPRING_CHAIN: 11,
+  JIGGLE: 12,
 } as const;
 
 /**
@@ -249,8 +250,10 @@ export const ANIM_MODIFIER = {
  * `HandIk.ts`') and its place's distance from the shoulder in the arm's lengths (`HAND_REACH`, NaN
  * without a wall); a `SPRING_CHAIN`'s steps this frame (its fixed rate's), its shown tip's
  * distance from the pose's (metres in the world), the most points a collider pushed in one of its steps this frame and
- * whether it started afresh this frame (1: a settle, a teleport, weight 0 before). An IK
- * modifier's, a `SPRING_CHAIN`'s, a `LIMB_CLAMP`'s, a
+ * whether it started afresh this frame (1: a settle, a teleport, weight 0 before); a `JIGGLE`'s
+ * steps this frame, its shown origin's distance from the pose's (metres in the world), its shown
+ * direction's angle from the pose's (radians) and whether it started afresh this frame. An IK
+ * modifier's, a `SPRING_CHAIN`'s, a `JIGGLE`'s, a `LIMB_CLAMP`'s, a
  * `LOOK_AT`'s and an `AIM_IK`'s weight is the applied one: × its layer's (a `LIMB_CLAMP`'s × its
  * states' share too, a `HAND_IK`'s × its share, a `LOOK_AT`'s × its eased weight), 0 while an IK
  * modifier's target is unset (an `AIM_IK`'s barrel too, or on a bone its spine doesn't move).
@@ -293,6 +296,10 @@ export const MODIFIER_VALUE = {
   SPRING_OFFSET: 2,
   SPRING_HITS: 3,
   SPRING_RESET: 4,
+  JIGGLE_STEPS: 1,
+  JIGGLE_OFFSET: 2,
+  JIGGLE_ANGLE: 3,
+  JIGGLE_RESET: 4,
 } as const;
 
 /**
@@ -362,8 +369,8 @@ export type AnimModifierInstance = {
   /** What it keeps from frame to frame (a `FOOT_LOCK`'s locks, a `FOOT_IK`'s drop, a `LOOK_AT`'s
    * eases; an `AIM_IK`'s barrel as the frame left it, the draw's; a `HAND_IK`'s tip and target,
    * with a wall its plane and contact, `HandIk.ts`' `HAND_STATE` and `HAND_WALL_STATE`; a
-   * `SPRING_CHAIN`'s points and colliders' ends, `SpringChain.ts`' `SPRING_STATE`), null for a
-   * stateless one. */
+   * `SPRING_CHAIN`'s points and colliders' ends, `SpringChain.ts`' `SPRING_STATE`; a `JIGGLE`'s
+   * two points, `JiggleSpring.ts`' `JIGGLE_STATE`), null for a stateless one. */
   readonly state: Float64Array | null;
   /** What it measured on the rig's rest pose at the attach (a `FOOT_IK`'s feet's and toes'
    * heights, then its legs' lengths; a `LIMB_CLAMP`'s feet's and toes' heights; rig units; a
@@ -373,7 +380,8 @@ export type AnimModifierInstance = {
   /** An IK modifier's solve array, its settings written at the attach (`PoseIK.ts`' `TWO_BONE`
    * for a `TWO_BONE_IK`, `IK_SOLVE` for a `CHAIN_IK`: its tip, iterations, tolerance, step;
    * `SpringChain.ts`' `SPRING_SOLVE` for a `SPRING_CHAIN`: its gravity, stiffness, damping, step,
-   * radius, tip and colliders), null for another type. */
+   * radius, tip and colliders; `JiggleSpring.ts`' `JIGGLE_SOLVE` for a `JIGGLE`), null for another
+   * type. */
   readonly solve: Float64Array | null;
   /** A `CHAIN_IK`'s (a `SPRING_CHAIN`'s) joint limit records in its path's order, a `LOOK_AT`'s in its bones' order
    * (`PoseIK.ts`' `JOINT_LIMIT_FLOATS` a bone: the rig's `limits` over the humanoid defaults), null

@@ -23,6 +23,7 @@ import {
   type AnimSpeedMatchDef,
   type AnimSpringChainDef,
   type AnimSpringColliderDef,
+  type AnimJiggleDef,
   type AnimDistanceMatchDef,
   type AnimPhaseMatchDef,
   type AnimDriftDef,
@@ -1195,6 +1196,69 @@ const SPRING_CHAIN_SHAPE = {
     .describe('The steps a second, 10-240 (default 60): the same steps at any frame rate.'),
 } satisfies Record<keyof AnimSpringChainDef, z.ZodType>;
 
+// p405 Phase 2
+const JIGGLE_SHAPE = {
+  type: z.literal('JIGGLE'),
+  /** How much of it applies. */
+  weight: modifierWeight,
+  /** The seconds its applied weight takes to follow its value. */
+  weightBlendTime: modifierWeightBlendTime,
+  /** The layer whose applied weight it's scaled by. */
+  layer: ikLayer,
+  /** The bone that jiggles. */
+  bone: ikBone('The bone that jiggles (everything under it follows)'),
+  /** The point whose lag turns it: a point in the bone's frame, or a socket's name. */
+  tip: z
+    .union([
+      vector3("A point in the bone's own frame."),
+      name("A socket of the rig (its *.rig.json's sockets) on the bone."),
+    ])
+    .optional()
+    .describe(
+      "The point whose lag turns it: a point in the bone's frame, [x, y, z], or the name of a rig socket on it (default its first child's origin, else its own segment continued)."
+    ),
+  /** How fast it springs back to the pose. */
+  stiffness: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe(
+      'How fast it springs back to the pose, 0-1: its points pulled toward their places in the pose by this share a 1/60 s step (default 0.2; 1 is the pose).'
+    ),
+  /** The share of the velocity lost a 1/60 s step. */
+  damping: z
+    .number()
+    .min(0)
+    .max(1)
+    .optional()
+    .describe("The share of its points' velocity lost a 1/60 s step, 0-1 (default 0.1)."),
+  /** How far its origin may move from the pose's, metres. */
+  maxOffset: z
+    .number()
+    .nonnegative()
+    .optional()
+    .describe(
+      "How far its origin may move from the pose's, metres in the world (default 0: it only turns)."
+    ),
+  /** How far it may turn from the pose's direction, degrees. */
+  maxAngle: z
+    .number()
+    .positive()
+    .max(180)
+    .optional()
+    .describe(
+      "How far it may turn from the pose's direction, degrees, over 0 to 180 (default 45)."
+    ),
+  /** The steps a second. */
+  rate: z
+    .number()
+    .min(10)
+    .max(240)
+    .optional()
+    .describe('The steps a second, 10-240 (default 60): the same steps at any frame rate.'),
+} satisfies Record<keyof AnimJiggleDef, z.ZodType>;
+
 /** An IK target a graph declares (`AnimTargetDef`) */
 const AnimTargetSchema = z
   .strictObject({
@@ -1272,6 +1336,11 @@ const AnimModifierSchema = z
       .strictObject(SPRING_CHAIN_SHAPE)
       .describe(
         "SPRING_CHAIN: a line of bones (from down to to: roles or bone names) simulated as a verlet chain in the world at a fixed rate, swinging under gravity, the wind and the body's motion, damped, kept out of its colliders and pulled back toward the clip's shape by stiffness; each bone turned toward its next point within the rig's limits."
+      ),
+    z
+      .strictObject(JIGGLE_SHAPE)
+      .describe(
+        "JIGGLE: one bone (a role or a bone name) on a damped spring from its pose, its origin and tip lagging the pose's motion in the world at a fixed rate and pulled back by stiffness, within maxOffset and maxAngle of the pose; the bone moved and turned onto them, its twist kept."
       ),
   ])
   .describe("A pose modifier, run on the layers' pose before the bones are written.");

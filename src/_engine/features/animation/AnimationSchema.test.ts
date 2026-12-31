@@ -237,6 +237,21 @@ const GRAPH = {
       rate: 120,
     },
     { type: 'SPRING_CHAIN', from: 'a', to: 'b', tip: 'tailTip' },
+    { type: 'JIGGLE', bone: 'ear_L' },
+    {
+      type: 'JIGGLE',
+      weight: 'isAiming',
+      weightBlendTime: 0.2,
+      layer: 'lean',
+      bone: 'SPINE_2',
+      tip: [0, 0.1, 0.05],
+      stiffness: 0.4,
+      damping: 0.05,
+      maxOffset: 0.03,
+      maxAngle: 20,
+      rate: 120,
+    },
+    { type: 'JIGGLE', bone: 'pouch', tip: 'pouchTip' },
   ],
   targets: { grip: { type: 'TRANSFORM' }, elbow: { type: 'POINT' }, reach: { type: 'POINT' } },
 };
@@ -334,6 +349,27 @@ describe('AnimGraphAssetSchema', () => {
     ]);
     expect(getIssues(AnimGraphAssetSchema, withHand({ chain: 'arm' }))).toEqual([
       'modifiers.0: Unrecognized key: "chain"',
+    ]);
+  });
+
+  // p405 Phase 2
+  it('refuses a JIGGLE without a bone, its shares out of 0-1, a negative offset and an angle out of 0-180', () => {
+    const withJiggle = (jiggle: object) => ({
+      ...GRAPH,
+      modifiers: [{ type: 'JIGGLE', bone: 'a', ...jiggle }],
+    });
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({}))).toEqual([]);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ bone: undefined }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ stiffness: 1.5 }))).toEqual([
+      'modifiers.0.stiffness: Too big: expected number to be <=1',
+    ]);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ damping: -0.1 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ maxOffset: -0.01 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ maxAngle: 0 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ maxAngle: 181 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ rate: 300 }))).toHaveLength(1);
+    expect(getIssues(AnimGraphAssetSchema, withJiggle({ gravity: 1 }))).toEqual([
+      'modifiers.0: Unrecognized key: "gravity"',
     ]);
   });
 

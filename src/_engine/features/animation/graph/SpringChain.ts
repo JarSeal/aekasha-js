@@ -131,10 +131,13 @@ const DEFAULT_GRAVITY = { x: 0, y: -9.81, z: 0 } as const;
 /** A tip shorter than this (rig units) has no length */
 const MIN_TIP = 1e-6;
 
-/** The end's default tip in its own frame into `solve`'s `TIP_*`: its first child's rest place,
- * else its own rest offset from its parent taken into its frame (its segment continued); false
- * when that has no length */
-const writeDefaultTip = (rig: AnimationRig, end: number, solve: Float64Array) => {
+/**
+ * A bone's default tip in its own frame into `out` at `at` (x, y, z): its first child's rest
+ * place, else its own rest offset from its parent taken into its frame (its segment continued);
+ * false when that has no length. A `SPRING_CHAIN`'s end's, a `JIGGLE`'s bone's.
+ * @internal
+ */
+export const writeDefaultTip = (rig: AnimationRig, end: number, out: Float64Array, at: number) => {
   const { parents, restTRS } = rig;
   let child = -1;
   for (let b = 0; b < parents.length && child < 0; b++) if (parents[b] === end) child = b;
@@ -160,9 +163,9 @@ const writeDefaultTip = (rig: AnimationRig, end: number, solve: Float64Array) =>
     y = ty;
     z = tz;
   }
-  solve[SPRING_SOLVE.TIP_X] = x;
-  solve[SPRING_SOLVE.TIP_Y] = y;
-  solve[SPRING_SOLVE.TIP_Z] = z;
+  out[at] = x;
+  out[at + 1] = y;
+  out[at + 2] = z;
   return Math.sqrt(x * x + y * y + z * z) > MIN_TIP;
 };
 
@@ -211,7 +214,7 @@ export const createSpringChainParts = (
     solve[SPRING_SOLVE.TIP_X] = chain.solve[IK_SOLVE.TIP_X];
     solve[SPRING_SOLVE.TIP_Y] = chain.solve[IK_SOLVE.TIP_Y];
     solve[SPRING_SOLVE.TIP_Z] = chain.solve[IK_SOLVE.TIP_Z];
-  } else if (!writeDefaultTip(rig, end, solve)) {
+  } else if (!writeDefaultTip(rig, end, solve, SPRING_SOLVE.TIP_X)) {
     return `its end "${rig.names[end]}" has no child and no length of its own: give it a tip`;
   }
   solve[SPRING_SOLVE.COLLIDERS] = spring.colliders.length;

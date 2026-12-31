@@ -33,16 +33,16 @@
       "$ref": "#/definitions/__schema102"
     },
     "targets": {
-      "$ref": "#/definitions/__schema282"
+      "$ref": "#/definitions/__schema300"
     },
     "drift": {
-      "$ref": "#/definitions/__schema285"
+      "$ref": "#/definitions/__schema303"
     },
     "__layout": {
-      "$ref": "#/definitions/__schema292"
+      "$ref": "#/definitions/__schema310"
     },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema296"
+      "$ref": "#/definitions/__schema314"
     }
   },
   "required": [
@@ -1578,6 +1578,9 @@
           },
           {
             "$ref": "#/definitions/__schema249"
+          },
+          {
+            "$ref": "#/definitions/__schema282"
           }
         ],
         "description": "A pose modifier, run on the layers' pose before the bones are written."
@@ -3317,14 +3320,175 @@
       "maximum": 240
     },
     "__schema282": {
-      "description": "The IK targets by name, which the game sets and the IK modifiers reach for.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/__schema283"
+        },
+        "weight": {
+          "$ref": "#/definitions/__schema106"
+        },
+        "weightBlendTime": {
+          "$ref": "#/definitions/__schema108"
+        },
+        "layer": {
+          "$ref": "#/definitions/__schema150"
+        },
+        "bone": {
+          "$ref": "#/definitions/__schema284"
+        },
+        "tip": {
+          "$ref": "#/definitions/__schema285"
+        },
+        "stiffness": {
+          "$ref": "#/definitions/__schema290"
+        },
+        "damping": {
+          "$ref": "#/definitions/__schema292"
+        },
+        "maxOffset": {
+          "$ref": "#/definitions/__schema294"
+        },
+        "maxAngle": {
+          "$ref": "#/definitions/__schema296"
+        },
+        "rate": {
+          "$ref": "#/definitions/__schema298"
+        }
+      },
+      "required": [
+        "type",
+        "bone"
+      ],
+      "additionalProperties": false,
+      "description": "JIGGLE: one bone (a role or a bone name) on a damped spring from its pose, its origin and tip lagging the pose's motion in the world at a fixed rate and pulled back by stiffness, within maxOffset and maxAngle of the pose; the bone moved and turned onto them, its twist kept."
+    },
+    "__schema283": {
+      "type": "string",
+      "const": "JIGGLE"
+    },
+    "__schema284": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The bone that jiggles (everything under it follows): a role (LEFT_UPPER_LEG, …) or else a bone's name in the import."
+    },
+    "__schema285": {
+      "description": "The point whose lag turns it: a point in the bone's frame, [x, y, z], or the name of a rig socket on it (default its first child's origin, else its own segment continued).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema283"
+          "$ref": "#/definitions/__schema286"
         }
       ]
     },
-    "__schema283": {
+    "__schema286": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": [
+            {
+              "$ref": "#/definitions/__schema287"
+            },
+            {
+              "$ref": "#/definitions/__schema288"
+            },
+            {
+              "$ref": "#/definitions/__schema289"
+            }
+          ],
+          "description": "A point in the bone's own frame.",
+          "minItems": 3,
+          "maxItems": 3,
+          "additionalItems": false
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "description": "A socket of the rig (its *.rig.json's sockets) on the bone."
+        }
+      ]
+    },
+    "__schema287": {
+      "type": "number"
+    },
+    "__schema288": {
+      "type": "number"
+    },
+    "__schema289": {
+      "type": "number"
+    },
+    "__schema290": {
+      "description": "How fast it springs back to the pose, 0-1: its points pulled toward their places in the pose by this share a 1/60 s step (default 0.2; 1 is the pose).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema291"
+        }
+      ]
+    },
+    "__schema291": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema292": {
+      "description": "The share of its points' velocity lost a 1/60 s step, 0-1 (default 0.1).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema293"
+        }
+      ]
+    },
+    "__schema293": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "__schema294": {
+      "description": "How far its origin may move from the pose's, metres in the world (default 0: it only turns).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema295"
+        }
+      ]
+    },
+    "__schema295": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema296": {
+      "description": "How far it may turn from the pose's direction, degrees, over 0 to 180 (default 45).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema297"
+        }
+      ]
+    },
+    "__schema297": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 180
+    },
+    "__schema298": {
+      "description": "The steps a second, 10-240 (default 60): the same steps at any frame rate.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema299"
+        }
+      ]
+    },
+    "__schema299": {
+      "type": "number",
+      "minimum": 10,
+      "maximum": 240
+    },
+    "__schema300": {
+      "description": "The IK targets by name, which the game sets and the IK modifiers reach for.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema301"
+        }
+      ]
+    },
+    "__schema301": {
       "type": "object",
       "propertyNames": {
         "type": "string",
@@ -3334,7 +3498,7 @@
         "type": "object",
         "properties": {
           "type": {
-            "$ref": "#/definitions/__schema284"
+            "$ref": "#/definitions/__schema302"
           }
         },
         "required": [
@@ -3344,7 +3508,7 @@
         "description": "An IK target: the game sets it on an instance (setAnimationTarget)."
       }
     },
-    "__schema284": {
+    "__schema302": {
       "type": "string",
       "enum": [
         "POINT",
@@ -3352,22 +3516,22 @@
       ],
       "description": "POINT: a position; TRANSFORM: a position and a rotation (matchRotation reads it)."
     },
-    "__schema285": {
+    "__schema303": {
       "description": "The drift's settings: how the visual's yaw eases back to the body's, how far it may lag.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema286"
+          "$ref": "#/definitions/__schema304"
         }
       ]
     },
-    "__schema286": {
+    "__schema304": {
       "type": "object",
       "properties": {
         "yawRate": {
           "description": "Degrees a second a BODY AnimState's drift eases back at (default 180).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema287"
+              "$ref": "#/definitions/__schema305"
             }
           ]
         },
@@ -3375,7 +3539,7 @@
           "description": "The most a HOLD AnimState lets the visual lag the body, degrees (default 120).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema288"
+              "$ref": "#/definitions/__schema306"
             }
           ]
         },
@@ -3383,7 +3547,7 @@
           "description": "The seconds the visual's height takes to go half the way to its target (a step's edge, a switch between BODY and GROUND; default 0.05).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema289"
+              "$ref": "#/definitions/__schema307"
             }
           ]
         },
@@ -3391,7 +3555,7 @@
           "description": "How far the floor may be under the capsule's bottom, metres, for a GROUND AnimState to stand the visual on it (default 0.8: a hop, not a fall).",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema290"
+              "$ref": "#/definitions/__schema308"
             }
           ]
         },
@@ -3399,46 +3563,46 @@
           "description": "The floor a GROUND AnimState stands the visual on: RAY the plane the character's floor ray sees under it (the default), FEET the lower of its feet's floors from a FOOT_IK with floor CASTS (on stairs, the lower step), the ray's while neither foot has one.",
           "allOf": [
             {
-              "$ref": "#/definitions/__schema291"
+              "$ref": "#/definitions/__schema309"
             }
           ]
         }
       },
       "additionalProperties": false
     },
-    "__schema287": {
+    "__schema305": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema288": {
+    "__schema306": {
       "type": "number",
       "minimum": 0,
       "maximum": 180
     },
-    "__schema289": {
+    "__schema307": {
       "type": "number",
       "exclusiveMinimum": 0
     },
-    "__schema290": {
+    "__schema308": {
       "type": "number",
       "minimum": 0
     },
-    "__schema291": {
+    "__schema309": {
       "type": "string",
       "enum": [
         "RAY",
         "FEET"
       ]
     },
-    "__schema292": {
+    "__schema310": {
       "description": "The animation editor's machine view: each layer's AnimStates' places by layer name (editor-only, left out of a production build).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema293"
+          "$ref": "#/definitions/__schema311"
         }
       ]
     },
-    "__schema293": {
+    "__schema311": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -3446,18 +3610,18 @@
       "additionalProperties": {
         "type": "object",
         "propertyNames": {
-          "$ref": "#/definitions/__schema294"
+          "$ref": "#/definitions/__schema312"
         },
         "additionalProperties": {
-          "$ref": "#/definitions/__schema295"
+          "$ref": "#/definitions/__schema313"
         },
         "description": "An AnimState's place by its name ('*' the any-state node): [x, y], px."
       }
     },
-    "__schema294": {
+    "__schema312": {
       "type": "string"
     },
-    "__schema295": {
+    "__schema313": {
       "type": "array",
       "items": [
         {
@@ -3471,7 +3635,7 @@
       "maxItems": 2,
       "additionalItems": false
     },
-    "__schema296": {
+    "__schema314": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

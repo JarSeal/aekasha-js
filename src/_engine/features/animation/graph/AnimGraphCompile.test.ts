@@ -1598,6 +1598,71 @@ describe('compileAnimGraph', () => {
     ]);
   });
 
+  // p405 Phase 2
+  test("a JIGGLE: its bone and tip in the shared keys, its spring's defaults and problems", () => {
+    const layers = [
+      { name: 'base', entry: 'idle', states: [{ name: 'idle', motion: { slot: 'idle' } }] },
+    ];
+    const graph = compileAnimGraph({
+      facts: {},
+      layers,
+      modifiers: [
+        { type: 'JIGGLE', bone: 'ear_L' },
+        {
+          type: 'JIGGLE',
+          bone: 'SPINE_2',
+          tip: [0, 0.1, 0.05],
+          stiffness: 0.4,
+          damping: 0.05,
+          maxOffset: 0.03,
+          maxAngle: 20,
+          rate: 120,
+        },
+        { type: 'JIGGLE', bone: 'pouch', tip: 'pouchTip' },
+      ],
+    });
+    expect(graph.modifiers[0]).toMatchObject({
+      type: ANIM_MODIFIER.JIGGLE,
+      boneNames: ['ear_L'],
+      tip: [0, 0, 0],
+      tipSocket: null,
+      target: -1,
+      spring: null,
+      jiggle: { stiffness: 0.2, damping: 0.1, maxOffset: 0, step: 1 / 60 },
+    });
+    expect(graph.modifiers[0].jiggle!.maxAngle).toBeCloseTo(Math.PI / 4, 12);
+    expect(graph.modifiers[1]).toMatchObject({
+      boneNames: ['SPINE_2'],
+      tip: [0, 0.1, 0.05],
+      jiggle: { stiffness: 0.4, damping: 0.05, maxOffset: 0.03, step: 1 / 120 },
+    });
+    expect(graph.modifiers[1].jiggle!.maxAngle).toBeCloseTo((20 * Math.PI) / 180, 12);
+    expect(graph.modifiers[2]).toMatchObject({ tip: [0, 0, 0], tipSocket: 'pouchTip' });
+    // Another type has none
+    expect(compileAnimGraph(GRAPH).modifiers.every((m) => m.jiggle === null)).toBe(true);
+    expect(
+      problemsOf({
+        facts: {},
+        layers,
+        modifiers: [
+          { type: 'JIGGLE', bone: '', tip: '', stiffness: -1, damping: 1.5 },
+          { type: 'JIGGLE', bone: 'a', maxOffset: -0.1, maxAngle: 0, rate: 5 },
+          { type: 'JIGGLE', bone: 'a', tip: [0, Number.NaN, 0], maxAngle: 190 },
+        ],
+      })
+    ).toEqual([
+      '- modifiers[0].bone: a bone is a role or a bone name',
+      "- modifiers[0].tip: a tip is a point or a socket's name",
+      '- modifiers[0].stiffness: a share is 0-1',
+      '- modifiers[0].damping: a share is 0-1',
+      '- modifiers[1].maxOffset: a distance is 0 or more',
+      '- modifiers[1].maxAngle: an angle is over 0 to 180°',
+      '- modifiers[1].rate: a rate is 10-240 steps a second',
+      '- modifiers[2].tip: a point is 3 numbers',
+      '- modifiers[2].maxAngle: an angle is over 0 to 180°',
+    ]);
+  });
+
   // p402 Phase 4: the toolkit graph's mask was by the definition's index, shifted past its Phrase
   test("a LIMB_CLAMP's states by the compiled AnimStates, a Phrase's every part", () => {
     const graph = compileAnimGraph({

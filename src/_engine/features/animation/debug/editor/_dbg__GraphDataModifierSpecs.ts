@@ -6,6 +6,7 @@
  * modifier's folders are `_dbg__GraphDataModifierItems.ts`'.
  */
 import type { AnimModifierDef, AnimModifierType } from '../../graph/AnimGraphTypes';
+import { JIGGLE_DEFAULTS } from '../../graph/JiggleCompile';
 import { SPRING_CHAIN_DEFAULTS } from '../../graph/SpringChainCompile';
 import { getSelectedIndex, type FieldSpec, type GraphDataHost } from './_dbg__GraphDataFields';
 import type { KeysOfUnion } from './_dbg__GraphDataValueItems';
@@ -62,6 +63,8 @@ export const MODIFIER_LABELS = {
   radius: 'Radius',
   colliders: 'Colliders',
   rate: 'Rate',
+  bone: 'Bone',
+  maxOffset: 'Max offset',
 } satisfies Record<KeysOfUnion<AnimModifierDef>, string>;
 
 /** Each modifier type's hint, the Type field's */
@@ -81,6 +84,7 @@ export const MODIFIER_HINTS: Record<AnimModifierType, string> = {
     'An arm’s hand (or a socket on it) put on a grip or flat on a wall, weighted by AnimStates or clip curves',
   SPRING_CHAIN:
     'A line of bones swinging as a spring under gravity, the wind and the body’s motion, kept out of its colliders',
+  JIGGLE: 'One bone on a damped spring from its pose, lagging the body’s motion and springing back',
 };
 
 /** A `FOOT_IK` on the floor ray's plane: its casts' fields hidden */
@@ -104,7 +108,9 @@ const parseVector3 = (text: string): [number, number, number] | null => {
 };
 
 /** The IK modifiers' bone fields: a role or a bone name */
-const getBoneSpecs = (keys: readonly ('root' | 'mid' | 'end' | 'from' | 'to')[]): FieldSpec[] =>
+const getBoneSpecs = (
+  keys: readonly ('root' | 'mid' | 'end' | 'from' | 'to' | 'bone')[]
+): FieldSpec[] =>
   keys.map((key) => ({
     key,
     label: MODIFIER_LABELS[key],
@@ -178,8 +184,13 @@ const getTipSpec = (host: GraphDataHost, hint: string) =>
   );
 
 // p405 Phase 1
-/** A `SPRING_CHAIN`'s share of a 1/60 s step: its stiffness or its damping */
-const getSpringShareSpec = (key: 'stiffness' | 'damping', hint: string): FieldSpec => ({
+/** A `SPRING_CHAIN`'s (a `JIGGLE`'s: `defaults`) share of a 1/60 s step: its stiffness or its
+ * damping */
+const getSpringShareSpec = (
+  key: 'stiffness' | 'damping',
+  hint: string,
+  defaults: { stiffness: number; damping: number } = SPRING_CHAIN_DEFAULTS
+): FieldSpec => ({
   key,
   label: MODIFIER_LABELS[key],
   hint,
@@ -187,7 +198,7 @@ const getSpringShareSpec = (key: 'stiffness' | 'damping', hint: string): FieldSp
   min: 0,
   max: 1,
   step: 0.01,
-  default: SPRING_CHAIN_DEFAULTS[key],
+  default: defaults[key],
 });
 
 /** A two-bone limb's soft reach */
@@ -604,6 +615,56 @@ export const getTypeSpecs = (host: GraphDataHost, type: AnimModifierType): Field
           step: 1,
           unit: '/s',
           default: SPRING_CHAIN_DEFAULTS.rate,
+        },
+      ];
+    // p405 Phase 2
+    case 'JIGGLE':
+      return [
+        ...getBoneSpecs(['bone']),
+        getTipSpec(
+          host,
+          'The point whose lag turns it: x, y, z in the bone’s frame, or a rig socket’s name on it (none: its child, else its segment continued)'
+        ),
+        getSpringShareSpec(
+          'stiffness',
+          'How fast it springs back to the pose, a 1/60 s step’s share: 1 is the pose',
+          JIGGLE_DEFAULTS
+        ),
+        getSpringShareSpec(
+          'damping',
+          'The share of its points’ velocity lost a 1/60 s step',
+          JIGGLE_DEFAULTS
+        ),
+        {
+          key: 'maxOffset',
+          label: MODIFIER_LABELS.maxOffset,
+          hint: 'How far its origin may move from the pose’s (0: it only turns)',
+          kind: 'number',
+          min: 0,
+          step: 0.01,
+          unit: 'm',
+          default: JIGGLE_DEFAULTS.maxOffset,
+        },
+        {
+          key: 'maxAngle',
+          label: MODIFIER_LABELS.maxAngle,
+          hint: 'How far it may turn from the pose’s direction',
+          kind: 'number',
+          min: 0,
+          max: 180,
+          unit: '°',
+          default: JIGGLE_DEFAULTS.maxAngle,
+        },
+        {
+          key: 'rate',
+          label: MODIFIER_LABELS.rate,
+          hint: 'Its steps a second: the same steps at any frame rate',
+          kind: 'number',
+          min: 10,
+          max: 240,
+          step: 1,
+          unit: '/s',
+          default: JIGGLE_DEFAULTS.rate,
         },
       ];
   }

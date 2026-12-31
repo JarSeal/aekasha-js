@@ -383,6 +383,23 @@ describe('the checks against an import’s animation manifest', () => {
       sockets: ['tailTip'],
       handSockets: [],
     });
+    // p405 Phase 2: a JIGGLE's bone (a role required, a name checked), its tip a socket
+    const jiggling = {
+      ...reg.animGraphs.reaching,
+      modifiers: [
+        { type: 'JIGGLE', bone: 'HEAD' },
+        { type: 'JIGGLE', bone: 'ear_L', tip: 'earTip' },
+      ],
+    };
+    expect(getAnimGraphModifierRoles(jiggling as never)).toEqual({
+      required: ['HEAD'],
+      optional: [],
+    });
+    expect(getAnimGraphModifierBones(jiggling as never)).toEqual({
+      bones: ['ear_L'],
+      sockets: ['earTip'],
+      handSockets: [],
+    });
     expect(check({ graph: 'reaching', clipSets: ['base'] })).toEqual({
       errors: [
         'animation: "mannequin" has no bone "hand", "arm", which the graph\'s IK modifiers name',
@@ -392,7 +409,7 @@ describe('the checks against an import’s animation manifest', () => {
     expect(check({ graph: 'reaching', clipSets: ['base'] }, { mesh: 'library' }).errors).toEqual([
       'animation: "library" has no *.rig.json, so the graph\'s pose modifiers find none of their roles (HIPS)',
       'animation: "library" has no bone "hand", "arm", which the graph\'s IK modifiers name',
-      'animation: "library" has no *.rig.json, so it has no socket "grip", which a CHAIN_IK\'s or a SPRING_CHAIN\'s tip names',
+      'animation: "library" has no *.rig.json, so it has no socket "grip", which a CHAIN_IK\'s, a SPRING_CHAIN\'s or a JIGGLE\'s tip names',
     ]);
     // p404 Phase 2: a HAND_IK's tip socket the rig lacks leaves that hand off, a warning
     expect(check({ graph: 'gripping', clipSets: ['base'] })).toEqual({
