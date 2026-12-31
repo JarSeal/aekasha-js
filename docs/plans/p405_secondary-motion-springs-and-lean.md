@@ -352,6 +352,12 @@ Cloth and hair simulation (a GPU or physics task). Springs as physics bodies (th
 - **Elsewhere on the page:** Pose modifiers' opening links Secondary motion; Debugging's section rows (`SPRING_CHAIN`'s line, `formatSpring`'s strings) and Draw (`drawSpringChain`'s shapes); Animation LOD's held frames (stepped through, at most 0.25 s; afresh after off screen); Key APIs (`AnimSpringChainDef` with `AnimSpringColliderDef`).
 - **Found and fixed:** `defineAnimGraph` requires `facts` (`AnimGraphDef.facts` isn't optional), and three of the page's examples left it out (`LOOK_AT`'s, `AIM_IK`'s and the rifle's `HAND_IK`s, older than this plan): `facts: {}` in them and in the new one. Every `defineAnimGraph` block on the page (13) compiles in `.cache/look/p405p5/` (a `tsconfig.json` extending the root's, with `vite-env.d.ts`), the section's other blocks too.
 
+**As built (section 2, `JIGGLE` and the swinging item; 2026-12-31):**
+
+- **`#### JIGGLE`** (after `SPRING_CHAIN`'s tip, before the creatures): the horse's left ear in `defineAnimGraph` (its tip, 0.5 / 0.2, 20°), the keys (the stiffness as a frequency, 9.5 × √stiffness Hz; the damping as the settling; `maxAngle` sliding along its edge; `maxOffset`; the rest a chain's), what drives it (the parent's motion and its own clip's), the defaults' figures, and **why its stiffness isn't a chain's** as a `::: note` (the plan's "why two springs" paragraph). The opening's `JIGGLE` and the horse's paragraph link it.
+- **`### A swinging item`**, an h3 at the end of `## Bones: sockets and attachments` (after `getBoneWorldMatrix`, so it doesn't split that part; in the TOC): the lantern's `attachToBone` with the handle's offset and the showcase's `LANTERN_JIGGLE`, the keys, the default pivot and tip, the refusal, no graph needed, the instance's clock (paused and slowed with it; under an animation LOD it swings every frame), the resets (the teleport rule as the chain's: over 1 m or faster than 25 m/s), the showcase's lanterns. The opening links it.
+- **Elsewhere:** Debugging's `JIGGLE` row (`formatJiggle`'s string) and Draw (`drawJiggle`'s shapes), Attached's swing (`formatAttachments`' string); Key APIs' `AnimJiggleDef` and `BoneSocketJiggle`. Both blocks compile.
+
 ### Phase 6: Versions, changelog, done
 
 ## Verification

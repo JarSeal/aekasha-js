@@ -1724,7 +1724,11 @@ modifiers make it:
 
 - **`SPRING_CHAIN`**, a line of bones (a tail, a tentacle, an antenna, a strap) swinging behind the
   motion, under gravity and the wind, kept out of spheres and capsules on the rig.
-- **`JIGGLE`**, one bone (an ear, a pouch, a soft part) on a damped spring from its pose.
+- **[`JIGGLE`](#jiggle)**, one bone (an ear, a pouch, a soft part) on a damped spring from its
+  pose.
+
+An item attached to a bone swings the same way without a graph:
+[A swinging item](#a-swinging-item).
 
 They're for what's shown: no physics bodies, on the animation clock, a few microseconds a chain,
 nothing allocated. Each runs on the pose the modifiers before it left, so put a spring after what
@@ -1819,6 +1823,62 @@ its clip. At 0.7 it stands within 4 cm of the clip's tip and still whips half a 
 Tune a long chain from about 0.7 down, by eye, in its liveliest clip.
 :::
 
+#### `JIGGLE`
+
+[`AnimJiggleDef`](api:AnimJiggleDef): one bone on a damped spring, lagging the pose's motion and
+settling back on it; everything under it follows. The toolkit horse's left ear:
+
+```ts
+import { defineAnimGraph } from 'aekasha/animation';
+
+const graph = defineAnimGraph({
+  facts: {},
+  modifiers: [
+    {
+      type: 'JIGGLE',
+      bone: 'Ear1.L',
+      // The ear's tip in Ear1.L's frame: its four bones turn as one
+      tip: [-0.023, 0.244, -0.024],
+      stiffness: 0.5,
+      damping: 0.2,
+      // Never more than 20° off the clip's ear
+      maxAngle: 20,
+    },
+  ],
+  layers: [
+    // Whatever plays
+  ],
+});
+```
+
+- **`bone`**, by role or by name, and **`tip`**, the point whose lag turns it: `[x, y, z]` in the
+  bone's frame or a rig socket on it; by default its child's origin, else its own length continued.
+- **`stiffness`** (0-1, default 0.1): how stiff its spring is, which sets how fast it swings:
+  about 9.5 × √stiffness Hz, so 0.1 about 3 Hz, the ear's 0.5 a flick at 6.7 Hz, 1 about 10 Hz.
+- **`damping`** (0-1, default 0.1): the share of its velocity lost each 1/60 s, which sets how soon
+  it settles: at the default a swing is gone in under a second, at 0.03 in 2.5 s, at 0.3 in 0.2 s.
+- **`maxAngle`** (degrees, over 0 to 180, default 45): how far it may turn from the clip's
+  direction. At the edge it slides along it, so a hard shake holds it there instead of bouncing it
+  off.
+- **`maxOffset`** (metres in the world, default 0): how far its origin may move from the clip's. At
+  0 it only turns (an ear, a pouch on a strap); over 0 a soft part moves too, and needs no tip.
+- **`rate`**, `weight`, `weightBlendTime` and `layer` are a `SPRING_CHAIN`'s, and so are its clock,
+  its fixed steps and when it starts again at rest.
+
+What moves it is the pose's motion: its parent's, and its own clip's, so a clip turning the bone
+itself makes it wobble too, less the stiffer it is. Measured at the defaults on a 0.25 m bone whose
+parent moved at 1 m/s for 0.3 s and stopped: a swing of 3.2 Hz and 6.6° at most, under a tenth of
+it 0.8 s after the stop, the same within a millimetre at 30, 60 and 120 frames a second.
+
+::: note Why its stiffness isn't a chain's
+A `JIGGLE`'s spring pulls its two points toward their places and its `damping` alone slows them, so
+its stiffness is how fast it swings and its damping how soon it stops, apart. In a chain that
+spring flutters: the bend's pull on each point is a force the points before it don't answer, and it
+feeds the swing. So a `SPRING_CHAIN`'s pull also damps each point's motion against the point before
+it, and its stiffness both holds and settles the chain: a stiffer chain swings faster and stops
+sooner.
+:::
+
 #### The toolkit's creatures
 
 The toolkit's tentacle and horse each have a graph beside the model, ready to run and to copy for a
@@ -1860,7 +1920,7 @@ setAnimationFact(tentacle, 'reaching', true);
 
 **The horse** (`creatures/horse/`, its clip set `horse`): one AnimState playing the slot `clip` (the
 set's `Idle`), a `SPRING_CHAIN` on its tail kept out of three capsules (across the hindquarters and
-down each hind leg), and a `JIGGLE` on each ear. Another clip is a clip set over the toolkit's:
+down each hind leg), and a [`JIGGLE`](#jiggle) on each ear. Another clip is a clip set over the toolkit's:
 
 ```ts
 import { setAnimationGraphAsync } from 'aekasha/animation';
@@ -2484,6 +2544,41 @@ if (getBoneWorldMatrix(hero, hand, handMatrix)) flash.position.setFromMatrixPosi
   on it, are in the root's space, not the world's: use `getBoneWorldMatrix`.
 - A rigid mesh parented to a joint in the file (a sword in a hand, a helmet) follows its joint on
   its own.
+
+### A swinging item
+
+`attachToBone`'s `jiggle` ([`BoneSocketJiggle`](api:BoneSocketJiggle)) hangs an item on a spring
+where it's held: a lantern from a hand, a pouch from a belt. It swings about its pivot behind its
+bone's motion and settles back on its place:
+
+```ts
+import { attachToBone } from 'aekasha/animation';
+
+attachToBone(lantern, {
+  instance: hero,
+  socket: 'carryR',
+  // The handle is 14 cm over the lantern's centre: the hand holds it there
+  offset: { position: { x: 0, y: -0.14, z: 0 } },
+  // A slow swing, about 1.6 Hz, never past 40°
+  jiggle: { stiffness: 0.03, damping: 0.06, maxAngle: 40 },
+});
+```
+
+- **Its keys** are a [`JIGGLE`](#jiggle)'s, with the same defaults: `stiffness`, `damping`,
+  `maxAngle`, `maxOffset`, `rate`.
+- **`pivot`**, where it's held, in the item's frame: by default the point at the socket, where
+  `offset` moves the item from, so an item hung by an offset turns about its handle with no key.
+  **`tip`**, the point whose lag turns it: by default the centre of its meshes at the attach. A tip
+  on the pivot and no `maxOffset` leave nothing to swing: the attach is refused, with a warning.
+- **No graph needed:** an instance playing clips swings its items too.
+- **Its clock is the instance's:** paused with it, slowed with it. Under an
+  [animation LOD](#animation-lod) the item still swings every frame, behind its root, while the
+  instance holds its pose.
+- **It starts at rest** at the attach (attached again, afresh) and when its pivot jumps more than
+  1 m in a frame, or faster than 25 m/s.
+
+The app's `animationShowcase` scene swings its lantern so, in the one-hand carry of the locomotion
+row and of the upper body block.
 
 ## Animated props
 
@@ -3362,7 +3457,8 @@ starts from the question and leads to the tool, the cause and the fix.
     iterations"), or "its target grip is unset". A `SPRING_CHAIN`'s steps this frame, how far its
     tip is from the clip's and the points on its colliders ("weight 1.00 · 6 steps · tip 12.3 cm
     off the pose · 1 point on colliders"), or "started afresh on the pose" the frame it starts
-    again. A `HAND_IK`'s weight, its share of its AnimStates
+    again. A `JIGGLE`'s steps and how far it's off the clip's ("weight 1.00 · 6 steps · 12.3° and
+    1.2 cm off the pose", the centimetres with a `maxOffset`). A `HAND_IK`'s weight, its share of its AnimStates
     and curve, how far the clip's hand was from the target and what the solve missed ("weight 0.80
     · share 0.80 · gap 12.3 cm · miss 0.0 cm"), or at weight 0 why: its target unset, its layer out,
     "out of its AnimStates", "its curve grip is at 0", or "off: its tip names the socket …" the rig
@@ -3382,14 +3478,16 @@ starts from the question and leads to the tool, the cause and the fix.
     now and where the clip had it, and on a wall its three rays to their hits and the wall's plane
     at the shoulder (in the feet's colour while the hand is on it); a `SPRING_CHAIN`'s chain as
     shown to its tip, the clip's beside it, a cross at each simulated point, its colliders at
-    their radius + the chain's, and its tip's offset from the clip's. It needs
+    their radius + the chain's, and its tip's offset from the clip's; a `JIGGLE`'s bone as shown and
+    the clip's, a cross at its two points, its `maxAngle` cone and its `maxOffset` sphere. It needs
     [lines](hub:features/lines).
   - **IK targets**, for a graph that declares some: each one's source and where it was last read
     ("world at (0.41, 0.06, 0.62)", "entity crate at (…)", "bone hand_l of hero at (…) · offset",
     "unset").
   - **Actions**, for a graph that has some: the requests waiting, any action asked for from a menu
     with a wait, and the last 8 action events.
-  - **Attached:** the entities on its bones, each with its socket and bone.
+  - **Attached:** the entities on its bones, each with its socket and bone, and with a
+    [jiggle](#a-swinging-item) how far it's swung ("lantern → carryR (hand_r) · swung 12.3°").
   - The Facts and Vars, and the instance's last 8 notifies (recorded from its `animation.notify`
     events, so a frozen window keeps its moment's).
   - Without a graph, the clips playing.
@@ -3481,7 +3579,8 @@ isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, 
   `LOOK_AT` [`AnimLookAtDef`](api:AnimLookAtDef), `AIM_IK` [`AnimAimIkDef`](api:AnimAimIkDef),
   `HAND_IK` [`AnimHandIkDef`](api:AnimHandIkDef) with [`AnimHandWallDef`](api:AnimHandWallDef),
   `SPRING_CHAIN` [`AnimSpringChainDef`](api:AnimSpringChainDef) with
-  [`AnimSpringColliderDef`](api:AnimSpringColliderDef));
+  [`AnimSpringColliderDef`](api:AnimSpringColliderDef), `JIGGLE`
+  [`AnimJiggleDef`](api:AnimJiggleDef));
   the IK targets
   [`AnimTargetDef`](api:AnimTargetDef).
 - IK targets on an instance: [`setAnimationTarget`](api:setAnimationTarget) with
@@ -3508,8 +3607,8 @@ isDrawn, { modifier? })`, on `aekasha/debug`, turns the same drawing on or off, 
 - Actions: [`requestAnimationAction`](api:requestAnimationAction) with
   [`RequestAnimationActionOptions`](api:RequestAnimationActionOptions), and
   [`AnimationActionEvent`](api:AnimationActionEvent) on the channel `animation.action`.
-- [`attachToBone`](api:attachToBone) with [`AttachToBoneOptions`](api:AttachToBoneOptions) and
-  [`BoneSocketOffset`](api:BoneSocketOffset), [`detachFromBone`](api:detachFromBone), and
+- [`attachToBone`](api:attachToBone) with [`AttachToBoneOptions`](api:AttachToBoneOptions),
+  [`BoneSocketOffset`](api:BoneSocketOffset) and [`BoneSocketJiggle`](api:BoneSocketJiggle), [`detachFromBone`](api:detachFromBone), and
   [`RigSocketDef`](api:RigSocketDef), a rig JSON's socket; [`BoneSocketData`](api:BoneSocketData),
   an attached entity's `BONE_SOCKET` component;
   [`getBoneIndex`](api:getBoneIndex) and [`getBoneWorldMatrix`](api:getBoneWorldMatrix);
