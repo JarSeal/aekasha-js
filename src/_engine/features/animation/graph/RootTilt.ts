@@ -12,6 +12,14 @@
 // - `GROUND`: the visual's up turned to the ground's normal (a character's `groundNormal`, in the
 //   root's space), its origin where a capsule resting on that slope touches it: its bottom sphere's
 //   centre less the radius along the normal.
+// - `LEAN` (p405 Phase 4): no target of its own (it blends the others out as `BODY` does, so a
+//   get-up cut by a move doesn't pop); the lean, a rotation of its own about the visual's origin
+//   (the ground under the root: the feet's line), composed over the blended tilt. Its up is tilted
+//   toward the body's sideways acceleration, the character's turn rate × (up × its ground
+//   velocity), by the graph's gain, clamped to its most, kept as a vector in the world's ground
+//   plane (`DRIFT.LEAN_X`, `LEAN_Z`: the direction × the angle) eased with its half-life: toward
+//   that in a `LEAN` AnimState, toward 0 in any other (snapped to 0 under 1e-5 rad), so a reversed
+//   turn goes through upright and the lean eases out after a move whatever the switch's length.
 // The move written is the place's (blended from the mount's) less the tilt × the mount's place,
 // since the presentation turns the mount's place by the tilt (`AnimationEvaluate.ts`'
 // `writePresentation`), kept in the drift's `MOVE_X`-`MOVE_Z`: the presentation's move is it + the
@@ -28,15 +36,20 @@ import { CHARACTER_FACT_NUMBER } from './CharacterFacts';
 import { multiplyInverseQuat, multiplyQuat } from './PoseMath';
 import { getMainClip, SYNC_NUMBER, syncNumbers } from './SyncGroups';
 
-/** Quaternions at 0 (the root's rotation), 4 (the righting, then the tilt), 8 (scratch) and 12
- * (the visual's yaw); vectors at 16 and 20 */
-const q = new Float64Array(24);
+/** Quaternions at 0 (the root's rotation), 4 (the righting, then the tilt), 8 (scratch), 12
+ * (the visual's yaw), 24 (the lean in the root's space) and 28 (the lean × the tilt); vectors at
+ * 16 and 20 */
+const q = new Float64Array(32);
 const ROOT = 0;
 const TILT = 4;
 const SCRATCH = 8;
 const YAW = 12;
 const V = 16;
 const W = 20;
+const LEAN = 24;
+const LEANED = 28;
+/** A lean under this (radians), easing toward none, is none */
+const LEAN_EPSILON = 1e-5;
 
 /** Rotates the vector at `q[v]` by the unit quaternion at `q[r]` (its inverse with `inverse`), in
  * place */
@@ -225,24 +238,58 @@ const writeGroundTarget = (data: AnimationData, instance: AnimGraphInstance) => 
   drift[DRIFT.PLACE_Z] = (-radius * q[V + 2]) / scale;
 };
 
-// p405 Phase 4: upright until section 2's frame
-/** `LEAN`'s target into the drift: about the mount's place (the ground under the root, the feet's
- * line) */
-const writeLeanTarget = (data: AnimationData, instance: AnimGraphInstance) => {
-  const { drift } = instance;
-  const values = data.presentation!.values;
-  drift[DRIFT.TILT_X] = 0;
-  drift[DRIFT.TILT_Y] = 0;
-  drift[DRIFT.TILT_Z] = 0;
-  drift[DRIFT.TILT_W] = 1;
-  drift[DRIFT.PLACE_X] = values[PRESENTATION.X];
-  drift[DRIFT.PLACE_Y] = values[PRESENTATION.Y];
-  drift[DRIFT.PLACE_Z] = values[PRESENTATION.Z];
+// p405 Phase 4
+/** The lean eased this frame toward its target (a `LEAN` AnimState's, with a character; else
+ * none) by the graph's half-life, into `DRIFT.LEAN_X` / `LEAN_Z` */
+const updateLean = (instance: AnimGraphInstance, isLeaning: boolean) => {
+  const { drift, graph } = instance;
+  const numbers = instance.character?.numbers;
+  let tx = 0;
+  let tz = 0;
+  if (isLeaning && numbers) {
+    // The sideways acceleration ω (up × v) × the gain: radians toward it, at most the most
+    const gain = numbers[CHARACTER_FACT_NUMBER.YAW_RATE] * graph.leanGain;
+    tx = gain * numbers[CHARACTER_FACT_NUMBER.VELOCITY_Z];
+    tz = -gain * numbers[CHARACTER_FACT_NUMBER.VELOCITY_X];
+    const squared = tx * tx + tz * tz;
+    const max = graph.leanMax;
+    if (squared > max * max) {
+      const scale = max / Math.sqrt(squared);
+      tx *= scale;
+      tz *= scale;
+    }
+  }
+  const halfLife = graph.leanHalfLife;
+  const share = halfLife > 0 ? 1 - Math.pow(2, -syncNumbers[SYNC_NUMBER.DT] / halfLife) : 1;
+  let x = drift[DRIFT.LEAN_X] + (tx - drift[DRIFT.LEAN_X]) * share;
+  let z = drift[DRIFT.LEAN_Z] + (tz - drift[DRIFT.LEAN_Z]) * share;
+  if (tx === 0 && tz === 0 && x * x + z * z < LEAN_EPSILON * LEAN_EPSILON) x = z = 0;
+  drift[DRIFT.LEAN_X] = x;
+  drift[DRIFT.LEAN_Z] = z;
+};
+
+/** The lean (a world vector: its direction × its angle) as a rotation in the root's space, into
+ * `q[LEAN]`: about up × its direction by its angle, taken through the root's rotation */
+const writeLeanRotation = (instance: AnimGraphInstance) => {
+  const x = instance.drift[DRIFT.LEAN_X];
+  const z = instance.drift[DRIFT.LEAN_Z];
+  const angle = Math.sqrt(x * x + z * z);
+  // The axis up × (x, 0, z) = (z, 0, -x), its length the angle
+  const s = Math.sin(angle / 2) / angle;
+  q[V] = z * s;
+  q[V + 1] = 0;
+  q[V + 2] = -x * s;
+  rotate(ROOT, V, true);
+  q[LEAN] = q[V];
+  q[LEAN + 1] = q[V + 1];
+  q[LEAN + 2] = q[V + 2];
+  q[LEAN + 3] = Math.cos(angle / 2);
 };
 
 /**
  * The drift's tilt this frame by the base layer's current AnimState's tilt mode, blended at the
- * last switch's rate, into the presentation (dirty when it changed). After `updateDrift`.
+ * last switch's rate, and the lean over it, eased, into the presentation (dirty when it changed).
+ * After `updateDrift`.
  * @internal
  */
 export const updateTilt = (data: AnimationData, instance: AnimGraphInstance) => {
@@ -251,15 +298,25 @@ export const updateTilt = (data: AnimationData, instance: AnimGraphInstance) => 
   if (!presentation) return;
   const base = instance.layers[0];
   const mode = base.layer.states[base.activeStates[base.activeCount - 1]].tilt;
+  const isTilting = mode === ANIM_TILT.UPRIGHT || mode === ANIM_TILT.GROUND;
+  const isLeaning = mode === ANIM_TILT.LEAN;
   let weight = drift[DRIFT.TILT_WEIGHT];
-  if (mode === ANIM_TILT.BODY && weight === 0) return;
-  if (mode !== ANIM_TILT.BODY) {
-    readRoot(data.root.matrixWorld.elements);
-    if (mode === ANIM_TILT.UPRIGHT) writeUprightTarget(data, instance);
-    else if (mode === ANIM_TILT.LEAN) writeLeanTarget(data, instance);
-    else writeGroundTarget(data, instance);
+  // Nothing to show (no tilt, no lean, none coming): the presentation as the last write left it
+  const hadLean = drift[DRIFT.LEAN_X] !== 0 || drift[DRIFT.LEAN_Z] !== 0;
+  if (isLeaning || hadLean) updateLean(instance, isLeaning);
+  if (
+    !isTilting &&
+    weight === 0 &&
+    !hadLean &&
+    drift[DRIFT.LEAN_X] === 0 &&
+    drift[DRIFT.LEAN_Z] === 0
+  ) {
+    return;
   }
-  const goal = mode === ANIM_TILT.BODY ? 0 : 1;
+  readRoot(data.root.matrixWorld.elements);
+  if (mode === ANIM_TILT.UPRIGHT) writeUprightTarget(data, instance);
+  else if (mode === ANIM_TILT.GROUND) writeGroundTarget(data, instance);
+  const goal = isTilting ? 1 : 0;
   const step = drift[DRIFT.TILT_RATE] * syncNumbers[SYNC_NUMBER.DT];
   weight = goal > weight ? Math.min(goal, weight + step) : Math.max(goal, weight - step);
   drift[DRIFT.TILT_WEIGHT] = weight;
@@ -270,8 +327,17 @@ export const updateTilt = (data: AnimationData, instance: AnimGraphInstance) => 
   q[SCRATCH + 2] = drift[DRIFT.TILT_Z] * sign;
   q[SCRATCH + 3] = 1 - weight + drift[DRIFT.TILT_W] * sign;
   normalize(SCRATCH);
-  // The place from the mount's (weight 0) to the target's (1), less the tilt × the mount's place:
-  // the presentation turns that by the tilt
+  // The lean over it, about the visual's origin (the place blended below)
+  if (drift[DRIFT.LEAN_X] !== 0 || drift[DRIFT.LEAN_Z] !== 0) {
+    writeLeanRotation(instance);
+    multiplyQuat(q, LEAN, q, SCRATCH, q, LEANED);
+    q[SCRATCH] = q[LEANED];
+    q[SCRATCH + 1] = q[LEANED + 1];
+    q[SCRATCH + 2] = q[LEANED + 2];
+    q[SCRATCH + 3] = q[LEANED + 3];
+  }
+  // The place from the mount's (weight 0) to the target's (1), less the tilt (the lean in it) × the
+  // mount's place: the presentation turns that by the tilt
   const values = presentation.values;
   const mx = values[PRESENTATION.X];
   const my = values[PRESENTATION.Y];

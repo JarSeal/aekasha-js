@@ -5,6 +5,7 @@ import type { CMPHandle } from '../../../ui/core/CMPTypes';
 import { initEnvironment } from '../../../kernel/config/Config';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
 import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
+import type { CharacterObject } from '../../character/CharacterTypes';
 import { createDebugWindowGrid } from '../../../debug/_dbg__DebugWindowGrid';
 import {
   createEntityWindowSections,
@@ -323,6 +324,42 @@ describe('the Animation section', () => {
     await attach();
     const plain = openSections();
     expect(() => getField(plain.root, 'Drift')).toThrow();
+  });
+
+  // p405 Phase 4
+  test("a lean in the drift's row while it has one", async () => {
+    const state = { relVelocity: { x: 3, y: 0, z: 0 }, yawRate: 1 };
+    const character = {
+      id: 'hero',
+      controller: {
+        kind: 'DYNAMIC_CHARACTER',
+        tick: () => {},
+        state,
+        config: { values: { height: 1.6, radius: 0.5 } },
+      },
+    } as unknown as CharacterObject;
+    const leaning = defineAnimGraph({
+      facts: {},
+      drift: { lean: { halfLife: 0 } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'move',
+          states: [{ name: 'move', motion: { slot: 'idle' }, tilt: 'LEAN' }],
+        },
+      ],
+    });
+    expect(
+      await setAnimationGraphAsync(entityId, leaning, { clips: GRAPH_TEST_CLIPS, character })
+    ).toBe(true);
+    run(1);
+    const { root, update } = openSections();
+    // 1 rad/s at 3 m/s: 3°, the tilt itself none
+    expect(getText(root, 'Drift')).toBe('0° · BODY · no tilt · lean 3.0°');
+    state.yawRate = 0;
+    run(1);
+    update();
+    expect(getText(root, 'Drift')).toBe('0° · BODY · no tilt');
   });
 
   test("a layer's weight: as applied, with its value while it eases toward it", () => {

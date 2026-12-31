@@ -1,12 +1,15 @@
 import * as THREE from 'three/webgpu';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { DEFAULT_ECS_WORLD_ID, ECSWorld } from '../../../kernel/ecs/ECS';
+import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
+import type { CharacterObject } from '../../character/CharacterTypes';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
 import { getBoneWorldMatrix } from '../AnimationPlayer';
 import type { AnimationData } from '../AnimationTypes';
 import {
   defineAnimGraph,
   getAimAngles,
+  getAnimTilt,
   setAnimationFact,
   setAnimationGraphAsync,
   type AimAngles,
@@ -19,7 +22,8 @@ import {
   HUMANOID_ROLES,
 } from './AnimGraphTestRig';
 
-// p386 U16: `getAimAngles` on the test humanoid, and its angles through an `AIM_YAW`.
+// p386 U16: `getAimAngles` on the test humanoid, and its angles through an `AIM_YAW`. p405 Phase 4:
+// under a lean.
 
 const world = new ECSWorld({ id: DEFAULT_ECS_WORLD_ID, maxEntities: 8 });
 let entityId = -1;
@@ -151,6 +155,72 @@ describe('getAimAngles', () => {
     expect(degrees(out.yaw)).toBeCloseTo(30, 4);
     getAimAngles(entityId, chestAt().add(new THREE.Vector3(-0.5, 0, Math.sqrt(3) / 2)), out);
     expect(degrees(out.yaw)).toBeCloseTo(0, 4);
+  });
+
+  // p405 Phase 4
+  test("under a lean: the angles in the leaned frame, so the aim's pitch takes the roll out", async () => {
+    // A body facing +x at 3 m/s turning left at 3.5 rad/s: rolled 10.5° to its left (-z), at once
+    const character = {
+      id: 'hero',
+      controller: {
+        kind: 'DYNAMIC_CHARACTER',
+        tick: () => {},
+        state: {
+          relVelocity: { x: 3, y: 0, z: 0 },
+          groundNormal: { x: 0, y: 1, z: 0 },
+          charRotation: 0,
+          yawRate: 3.5,
+        },
+        config: { values: { height: 1.6, radius: 0.5 } },
+      },
+    } as unknown as CharacterObject;
+    const leaning = defineAnimGraph({
+      facts: { aimYaw: { type: 'NUMBER' } },
+      drift: { lean: { halfLife: 0 } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'stand',
+          states: [{ name: 'stand', motion: { slot: 'walk' }, speed: 0, tilt: 'LEAN' }],
+        },
+      ],
+      modifiers: [{ type: 'AIM_YAW', yaw: 'aimYaw', maxAngle: 120 }],
+    });
+    // Its skin frame a mesh the presentation writes (the lean in it)
+    const meshId = world.createEntity();
+    const mesh = new THREE.Object3D();
+    root.add(mesh);
+    world.addComponent(meshId, ComponentType.OBJECT3D, { value: mesh, _lastVersion: 0 });
+    (data.meshEntityIds as number[]).push(meshId);
+    (data as { skinFrame: THREE.Object3D }).skinFrame = mesh;
+    root.position.set(0, 0.8, 0);
+    expect(
+      await setAnimationGraphAsync(entityId, leaning, {
+        clips: { walk: 'walk' },
+        roles: HUMANOID_ROLES,
+        character,
+      })
+    ).toBe(true);
+    frame();
+    expect(degrees(getAnimTilt(entityId)!)).toBeCloseTo(10.5, 6);
+    // Far off to the body's left, at the chest's height
+    const target = chestAt().add(new THREE.Vector3(0, 0, -100));
+    const out: AimAngles = { yaw: 0, pitch: 0 };
+    for (let i = 0; i < 3; i++) {
+      getAimAngles(entityId, target, out);
+      setAnimationFact(entityId, 'aimYaw', out.yaw);
+      frame();
+    }
+    // A quarter left in the leaned frame, and the roll's tip as its pitch
+    expect(degrees(out.yaw)).toBeCloseTo(90, 1);
+    expect(degrees(out.pitch)).toBeCloseTo(10.5, 1);
+    // The chest turned by the yaw lies in the leaned horizontal, the pitch under the target
+    const chest = getBoneWorldMatrix(entityId, HUMANOID.chest, new THREE.Matrix4(), world)!;
+    const forward = new THREE.Vector3(0, 0, 1).transformDirection(chest);
+    const toTarget = target.clone().sub(chestAt()).normalize();
+    expect(degrees(forward.angleTo(toTarget))).toBeCloseTo(10.5, 1);
+    expect(forward.y).toBeLessThan(0);
+    world.deleteEntity(meshId);
   });
 
   test('from a bone by name or index; false, the angles kept, without the bone', async () => {

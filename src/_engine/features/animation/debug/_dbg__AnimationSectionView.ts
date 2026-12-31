@@ -432,8 +432,9 @@ const formatCentimetres = (metres: number) =>
 
 /** The drift as last read, the visual's yaw against the body's with the base layer's current
  * AnimState's yaw mode ("12.5° right · HOLD"; `yawDrift`); for a graph that tilts, the tilt: its
- * mode, its target's angle and its weight ("tilt UPRIGHT 86.0° × 0.60"); for one that places the
- * visual, its height and the mode ("height -40.0 cm GROUND") */
+ * mode, its target's angle and its weight ("tilt UPRIGHT 86.0° × 0.60"), and a lean while it has
+ * one ("lean 5.2°"); for one that places the visual, its height and the mode ("height -40.0 cm
+ * GROUND") */
 export const formatDrift = (view: AnimationView) => {
   const { graph } = view.graph!;
   const base = view.layers[0];
@@ -449,6 +450,8 @@ export const formatDrift = (view: AnimationView) => {
       const mode = TILT_MODE_NAMES[state?.tilt ?? 0];
       text += ` · tilt ${mode} ${angle.toFixed(1)}° × ${weight.toFixed(2)}`;
     }
+    const lean = Math.sqrt(drift[DRIFT.LEAN_X] ** 2 + drift[DRIFT.LEAN_Z] ** 2);
+    if (lean > 0) text += ` · lean ${((lean * 180) / Math.PI).toFixed(1)}°`;
   }
   if (graph.usesHeight) {
     const mode = HEIGHT_MODE_NAMES[state?.height ?? 0];

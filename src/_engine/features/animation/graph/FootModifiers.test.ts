@@ -8,12 +8,14 @@ import type { CharacterObject } from '../../character/CharacterTypes';
 import { facade } from '../../physics/PhysicsState';
 import { RAY_BATCH_IN_STRIDE, RAY_BATCH_OUT_STRIDE } from '../../physics/types/PhysicsQueryTypes';
 import type { WorldAPI } from '../../physics/types/PhysicsWorldTypes';
+import { presentationTransform, writePresentationTransform } from '../AnimationEvaluate';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
 import { PRESENTATION, type AnimationData } from '../AnimationTypes';
 import {
   defineAnimGraph,
   defineClipSet,
   getAnimFootLock,
+  getAnimTilt,
   setAnimationFact,
   setAnimationGraphAsync,
 } from './AnimGraphApi';
@@ -446,6 +448,74 @@ describe('FOOT_IK', () => {
     expect((rotationOf(HUMANOID.footL).angleTo(rotations[0]) * 180) / Math.PI).toBeCloseTo(25, 2);
     expect(foot(1).tilt).toBe(0);
     expect(rotationOf(HUMANOID.footR).angleTo(rotations[1])).toBeCloseTo(0, 3);
+  });
+
+  // p405 Phase 4
+  test('under a lean: each foot on the floor, the planted one flat, the hips in toward the turn', async () => {
+    const character = {
+      id: 'hero',
+      controller: {
+        kind: 'DYNAMIC_CHARACTER',
+        tick: () => {},
+        state: { ...state, relVelocity: { x: 3, y: 0, z: 0 }, yawRate: 0 },
+        probes: { floorRay },
+        config: { values: { height: 1.6, radius: 0.5 } },
+      },
+    } as unknown as CharacterObject;
+    const turning = character.controller!.state as unknown as { yawRate: number };
+    const leaning = defineAnimGraph({
+      facts: {},
+      drift: { lean: { halfLife: 0 } },
+      layers: [
+        {
+          name: 'base',
+          entry: 'walk',
+          states: [{ name: 'walk', motion: { slot: 'walk' }, tilt: 'LEAN' }],
+        },
+      ],
+      modifiers: [{ type: 'FOOT_IK' }],
+    });
+    const contacts = [{ foot: 'LEFT_FOOT', start: 0, end: 1 }];
+    expect(
+      await setAnimationGraphAsync(entityId, leaning, {
+        clipSets: { base: defineClipSet({ clips: { walk: { clip: 'walk', contacts } } }) },
+        roles: HUMANOID_ROLES,
+        character,
+      })
+    ).toBe(true);
+    /** A bone's world matrix: the root's × the presentation's (its tilt in it) × its own */
+    const shownOf = (bone: number) => {
+      root.updateMatrixWorld();
+      writePresentationTransform(data.presentation!.values);
+      const t = presentationTransform;
+      const presentation = new THREE.Matrix4().compose(
+        new THREE.Vector3(t[0], t[1], t[2]),
+        new THREE.Quaternion(t[3], t[4], t[5], t[6]),
+        new THREE.Vector3().setScalar(t[7])
+      );
+      const m = root.matrixWorld.clone().multiply(presentation).multiply(matrixOf(bone));
+      const position = new THREE.Vector3();
+      const rotation = new THREE.Quaternion();
+      m.decompose(position, rotation, new THREE.Vector3());
+      return { position, rotation };
+    };
+    settle();
+    const heights = [positionOf(HUMANOID.footL).y, positionOf(HUMANOID.footR).y];
+    const upright = [shownOf(HUMANOID.footL), shownOf(HUMANOID.footR), shownOf(HUMANOID.hips)];
+    // 3.5 rad/s at 3 m/s: 10.5° to the body's left (-z)
+    turning.yawRate = 3.5;
+    settle();
+    expect((getAnimTilt(entityId)! * 180) / Math.PI).toBeCloseTo(10.5, 6);
+    const feet = [shownOf(HUMANOID.footL), shownOf(HUMANOID.footR)];
+    feet.forEach(({ position }, side) => expect(position.y).toBeCloseTo(heights[side], 3));
+    // The planted left foot turned back to the floor's normal: as it was upright
+    expect(foot(0).share).toBe(1);
+    expect((feet[0].rotation.angleTo(upright[0].rotation) * 180) / Math.PI).toBeCloseTo(0, 2);
+    // The free right foot leans with the body
+    expect((feet[1].rotation.angleTo(upright[1].rotation) * 180) / Math.PI).toBeCloseTo(10.5, 1);
+    // The hips about the feet's line: toward the turn by their height × sin 10.5°
+    const hips = shownOf(HUMANOID.hips).position;
+    expect(upright[2].position.z - hips.z).toBeGreaterThan(0.15);
   });
 
   test('never under the floor: a pose sinking the feet has them lifted to their rest height', async () => {
