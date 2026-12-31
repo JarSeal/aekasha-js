@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../../.schemas/clipSet.schema.json",
+  "name": "Tentacle",
+  "description": "The tentacle's own clips for its graph (tentacle.animGraph.json): idle the curl wave swaying up the tentacle with the sac breathing on its morph (Idle_Loop), strike the coil back, the lash and the recovery with the morph's spike (Strike).",
+  "importId": "tentacle",
+  "clips": {
+    "idle": "Idle_Loop",
+    "strike": "Strike"
+  }
+}

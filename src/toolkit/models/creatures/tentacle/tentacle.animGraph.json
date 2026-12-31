@@ -1,0 +1,94 @@
+{
+  "$schema": "../../../../../.schemas/animGraph.schema.json",
+  "name": "Tentacle",
+  "description": "The tentacle's secondary motion: its clip set is tentacle. The base layer plays the idle's sway and, on the action strike, the strike, back to the idle at its end. A SPRING_CHAIN over its twelve bones swings the tentacle behind its clip, the body's motion and the wind (the Facts windX and windZ, m/s², which the app writes; none written, no wind), held up by its stiffness against gravity (standing it stays within 3.5 cm of the clip's tip; the strike's lash lags it up to 52 cm and is back 1.45 s after the request; carried at 1.6 m/s it trails up to 16 cm; 10 m/s² of wind leans it 9 cm) and kept out of a sphere in its sac. Over it a FABRIK CHAIN_IK reaches the tip for the target reach while the Fact reaching is on, eased in and out over 0.4 s (a target set alone does nothing until reaching is on). The morph is the clips' (the sac's breath, the strike's spike).",
+  "facts": {
+    "windX": {
+      "type": "NUMBER",
+      "default": 0
+    },
+    "windZ": {
+      "type": "NUMBER",
+      "default": 0
+    },
+    "strike": {
+      "type": "TRIGGER"
+    },
+    "reaching": {
+      "type": "BOOL"
+    }
+  },
+  "targets": {
+    "reach": {
+      "type": "POINT"
+    }
+  },
+  "modifiers": [
+    {
+      "type": "SPRING_CHAIN",
+      "from": "tentacle_01",
+      "to": "tentacle_12",
+      "stiffness": 0.7,
+      "damping": 0.1,
+      "gravity": 1,
+      "wind": {
+        "x": "windX",
+        "z": "windZ"
+      },
+      "radius": 0.03,
+      "colliders": [
+        {
+          "bone": "root",
+          "radius": 0.28,
+          "offset": [0, 0.02, 0]
+        }
+      ]
+    },
+    {
+      "type": "CHAIN_IK",
+      "from": "tentacle_01",
+      "to": "tentacle_12",
+      "solver": "FABRIK",
+      "target": "reach",
+      "tip": [0, 0.125, 0],
+      "weight": "reaching",
+      "weightBlendTime": 0.4
+    }
+  ],
+  "layers": [
+    {
+      "name": "base",
+      "entry": "idle",
+      "states": [
+        {
+          "name": "idle",
+          "motion": {
+            "slot": "idle"
+          }
+        },
+        {
+          "name": "strike",
+          "motion": {
+            "slot": "strike"
+          },
+          "loop": "ONCE",
+          "action": "strike"
+        }
+      ],
+      "transitions": [
+        {
+          "from": "idle",
+          "to": "strike",
+          "when": "strike",
+          "duration": 0.15
+        },
+        {
+          "from": "strike",
+          "to": "idle",
+          "exitPhase": 1,
+          "duration": 0.3
+        }
+      ]
+    }
+  ]
+}

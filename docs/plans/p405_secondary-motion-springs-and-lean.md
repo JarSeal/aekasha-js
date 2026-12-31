@@ -197,6 +197,26 @@ Cloth and hair simulation (a GPU or physics task). Springs as physics bodies (th
 - **Tests** (`SpringChain.test.ts`): "the same swing at every rate" (30, 120, 144, 240 against 60: the frequency within 5 %, the lag within 20 %, the decay within 0.15 s; it fails on Phase 1's pull) and the figures by stiffness and damping (run only with `AEK_SPRING_FIGURES`); the 30 / 60 / 144 Hz frames' test prints its figures with it.
 - **Wind and the weather** (the review's note): the plan's Decided bullet above, a NOTE under the "Weather system" prompt in `docs/templates/todo-plan-prompts.txt`, p427's open question 4, a `//` at `AnimSpringChainDef.wind` and `features/animation/CLAUDE.md`'s `wind` key.
 
+**As built (section 2, the tentacle's graph; 2026-12-31):**
+
+- **The files** (`src/toolkit/models/creatures/tentacle/`): `tentacle.clipSet.json` (`idle`: `Idle_Loop`, `strike`: `Strike`) and `tentacle.animGraph.json` as decided: the Facts `windX`, `windZ` (`NUMBER`, 0), `strike` (`TRIGGER`), `reaching` (`BOOL`); the target `reach` (`POINT`); the base layer's `idle` and `strike` (`ONCE`, the action `strike`; in on `strike` over 0.15 s, out at `exitPhase` 1 over 0.3 s); a `SPRING_CHAIN` `tentacle_01` → `tentacle_12` (its tip the default: `tentacle_12`'s 0.125 m segment continued) with **stiffness 0.7, damping 0.1, gravity 1**, `wind` `{ x: 'windX', z: 'windZ' }`, radius 0.03 m, a sphere on `root` 0.28 m round at (0, 0.02, 0) (its top 0.30 m, under the sac's 0.35; `tentacle_02`'s origin 0.355 m from its centre, outside its 0.31 with the chain's radius, so the rest pose is clear); then a `FABRIK` `CHAIN_IK` over the same path, `tip` `[0, 0.125, 0]`, `target: 'reach'`, weight `reaching`, `weightBlendTime` 0.4. The gather compiles both (no scene lists them yet).
+- **The tuning, measured** (`graph/CreatureSprings.test.ts` on the GLB at 60 Hz frames; `AEK_SPRING_FIGURES=1` prints, `AEK_SPRING_TUNE='{"stiffness":…}'` sweeps the spring's keys without the bounds):
+
+  | stiffness / damping / gravity | standing: tip off the clip's, mean / max | strike: largest lag, back within 2 cm of standing after | carried 0 → 1.2 m and back (1.57 m/s): mean / max |
+  |---|---|---|---|
+  | 0.3 / 0.05 / 0.5 (the start) | 7.4 / 12.5 cm | 119 cm, not in 4 s (two points pushed by the sac) | 32 / 101 cm |
+  | 0.5 / 0.1 / 0.3 | 2.0 / 3.1 | 92 cm, not in 4 s | 19 / 99 (from a start at speed) |
+  | 0.6 / 0.1 / 0.5 | 2.0 / 3.0 | 73 cm, 2.67 s | 9.7 / 33 |
+  | 0.7 / 0.1 / 0.5 | 1.3 / 1.9 | 51 cm, 1.22 s | 6.1 / 14.8 |
+  | **0.7 / 0.1 / 1 (chosen)** | **2.6 / 3.5** | **52 cm, 1.45 s** | **6.8 / 15.6** |
+  | 0.8 / 0.1 / 1 | 1.5 / 2.0 | 28 cm, 1.07 s | 3.9 / 6.4 |
+
+  Twelve soft joints add up: under 0.6 the strike flings the tentacle a metre off its clip. 0.7 keeps it standing within a few cm on the sway, whips the lash half a metre and settles within the clip; the full gravity (no scale to explain) costs a centimetre of sag. Damping 0.05 against 0.1 at 0.7 changed little (the chain's damping against the point before it, section 1, does most of it), so **the damping stays coupled to the stiffness** (section 1's question: the tentacle doesn't need it apart).
+- **The wind against the stiffness:** what holds the tentacle up holds it against the wind: 10 m/s² along x leans the tip 8.8 cm on average (3 m/s²: about 3 cm). The row's gusts (section 4) write strong values.
+- **The sac's sphere** is never touched at the chosen tuning (the shown bone origins stay 4.5 cm clear through the standing, the strike and the carry; no hits); at the starting 0.3 the strike pushed two points. Kept as the guard it was decided as (one sphere against 12 points a step).
+- **The order:** the spring before the reach, as decided: the tip lands on the target (0.0 cm at full weight, 1.9 s on), its largest move a frame 4.8 cm as `reaching` eases it in and out (standing: 0.6 cm). The spring after the reach (measured by reversing the modifiers) missed the target by 2.0 cm (its lag and sag on a still target) and moved up to 7.4 cm a frame. A target set without `reaching` leaves the IK at weight 0.
+- **Tests** (`CreatureSprings.test.ts`, 5, 1.4 s with the GLB's read; their bounds around the figures): standing (the max under 5 cm, the sac clear), a strike (its lag 0.3-0.8 m, settled under 1.8 s), carried (its max 8-30 cm), the wind (the lean along x over 5 cm), the reach (a target alone weight 0; on its target within 1 cm; no frame's move over 7 cm). The reader is `HandIkHolds.test.ts`' (a copy, as there).
+
 ### Phase 4: The lean
 - `LEAN` in `RootTilt.ts`, the pivot, the toolkit graph's move, the tests in `RootTilt.test.ts`.
 

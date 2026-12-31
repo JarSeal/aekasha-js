@@ -185568,6 +185568,109 @@
       "id": "humanoidLocomotion",
       "__sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidLocomotion.animGraph.json"
     },
+    "tentacle": {
+      "name": "Tentacle",
+      "description": "The tentacle's secondary motion: its clip set is tentacle. The base layer plays the idle's sway and, on the action strike, the strike, back to the idle at its end. A SPRING_CHAIN over its twelve bones swings the tentacle behind its clip, the body's motion and the wind (the Facts windX and windZ, m/s², which the app writes; none written, no wind), held up by its stiffness against gravity (standing it stays within 3.5 cm of the clip's tip; the strike's lash lags it up to 52 cm and is back 1.45 s after the request; carried at 1.6 m/s it trails up to 16 cm; 10 m/s² of wind leans it 9 cm) and kept out of a sphere in its sac. Over it a FABRIK CHAIN_IK reaches the tip for the target reach while the Fact reaching is on, eased in and out over 0.4 s (a target set alone does nothing until reaching is on). The morph is the clips' (the sac's breath, the strike's spike).",
+      "facts": {
+        "windX": {
+          "type": "NUMBER",
+          "default": 0
+        },
+        "windZ": {
+          "type": "NUMBER",
+          "default": 0
+        },
+        "strike": {
+          "type": "TRIGGER"
+        },
+        "reaching": {
+          "type": "BOOL"
+        }
+      },
+      "layers": [
+        {
+          "name": "base",
+          "entry": "idle",
+          "states": [
+            {
+              "name": "idle",
+              "motion": {
+                "slot": "idle"
+              }
+            },
+            {
+              "name": "strike",
+              "motion": {
+                "slot": "strike"
+              },
+              "loop": "ONCE",
+              "action": "strike"
+            }
+          ],
+          "transitions": [
+            {
+              "from": "idle",
+              "to": "strike",
+              "when": "strike",
+              "duration": 0.15
+            },
+            {
+              "from": "strike",
+              "to": "idle",
+              "duration": 0.3,
+              "exitPhase": 1
+            }
+          ]
+        }
+      ],
+      "modifiers": [
+        {
+          "type": "SPRING_CHAIN",
+          "from": "tentacle_01",
+          "to": "tentacle_12",
+          "stiffness": 0.7,
+          "damping": 0.1,
+          "gravity": 1,
+          "wind": {
+            "x": "windX",
+            "z": "windZ"
+          },
+          "radius": 0.03,
+          "colliders": [
+            {
+              "bone": "root",
+              "radius": 0.28,
+              "offset": [
+                0,
+                0.02,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "type": "CHAIN_IK",
+          "weight": "reaching",
+          "weightBlendTime": 0.4,
+          "from": "tentacle_01",
+          "to": "tentacle_12",
+          "solver": "FABRIK",
+          "target": "reach",
+          "tip": [
+            0,
+            0.125,
+            0
+          ]
+        }
+      ],
+      "targets": {
+        "reach": {
+          "type": "POINT"
+        }
+      },
+      "id": "tentacle",
+      "__sourcePath": "src/toolkit/models/creatures/tentacle/tentacle.animGraph.json"
+    },
     "roboticArm": {
       "name": "Robotic arm reach",
       "description": "The robotic arm reaching with its claw pointing straight down, for a pick and place: its clip set is roboticArm. The base layer plays the servo's idle drift; three CCD CHAIN_IKs by bone name (the arm has no roles) take the arm over it once the app sets their targets: the first (turret alone, its tip a point ahead of it, one iteration) turns the arm's reach plane toward the target wrist, the second (arm1 to wrist, no tip: the wrist's origin) puts the wrist's pivot at the target wrist, the third (arm3's roll and the wrist, the tip at the rig's grip socket, 0.24 m along the wrist between the hooks) points the claw at the target grip. With wrist 0.24 m straight above grip, the claw points down, its fingers pinching across the arm's reach (the turret's x): an item stood with its thin side that way is held square. The limits are the rig's (roboticArm.rig.json). A target unset leaves its chains at weight 0, so the idle shows. The claw layer (the fingers only) holds Reach_Grab's open pose until the Fact isGripping, then its closed one (the hooks about 2 cm apart), crossfaded over 0.3 s either way.",
@@ -192724,6 +192827,17 @@
       "id": "humanoidRifleMpfb",
       "__sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidRifleMpfb.clipSet.json"
     },
+    "tentacle": {
+      "name": "Tentacle",
+      "description": "The tentacle's own clips for its graph (tentacle.animGraph.json): idle the curl wave swaying up the tentacle with the sac breathing on its morph (Idle_Loop), strike the coil back, the lash and the recovery with the morph's spike (Strike).",
+      "importId": "tentacle",
+      "clips": {
+        "idle": "Idle_Loop",
+        "strike": "Strike"
+      },
+      "id": "tentacle",
+      "__sourcePath": "src/toolkit/models/creatures/tentacle/tentacle.clipSet.json"
+    },
     "roboticArm": {
       "name": "Robotic arm",
       "description": "The robotic arm's own clips for its reach graph (roboticArm.animGraph.json): idle the servo's drift (Idle_Loop), grab the reach and close (Reach_Grab), whose fingers alone the graph's claw layer plays.",
@@ -197359,6 +197473,12 @@
     },
     {
       "type": "clipSet",
+      "id": "tentacle",
+      "name": "Tentacle",
+      "sourcePath": "src/toolkit/models/creatures/tentacle/tentacle.clipSet.json"
+    },
+    {
+      "type": "clipSet",
       "id": "roboticArm",
       "name": "Robotic arm",
       "sourcePath": "src/toolkit/models/machines/roboticArm/roboticArm.clipSet.json"
@@ -197380,6 +197500,12 @@
       "id": "humanoidLocomotion",
       "name": "Humanoid locomotion",
       "sourcePath": "src/toolkit/animations/humanoidLocomotion/humanoidLocomotion.animGraph.json"
+    },
+    {
+      "type": "animGraph",
+      "id": "tentacle",
+      "name": "Tentacle",
+      "sourcePath": "src/toolkit/models/creatures/tentacle/tentacle.animGraph.json"
     },
     {
       "type": "animGraph",
