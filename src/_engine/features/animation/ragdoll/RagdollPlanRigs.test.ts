@@ -89,7 +89,8 @@ beforeAll(async () => {
   for (const id of Object.keys(RIGS) as RigId[]) {
     const input = await readRigAsync(id);
     inputs.set(id, input);
-    const result = createRagdollPlan(input);
+    // De Leva's own fractions, so the masses test reads them
+    const result = createRagdollPlan(input, { massUniformity: 0 });
     if (result.error !== undefined) throw new Error(result.error);
     plans.set(id, result.plan);
   }
@@ -192,6 +193,10 @@ describe.each(Object.keys(RIGS) as RigId[])('the body plan on %s', (id) => {
     expect(heavier.plan!.totalMass).toBeCloseTo(80, 9);
     // Halfway to all alike: the pelvis's 11.17 % and 1/14 averaged
     expect(heavier.plan!.bodies[0].mass).toBeCloseTo(80 * (0.5 * 0.1117 + 0.5 / 14), 9);
+    // The default, a quarter of the way (the sweep's choice, p406 Phase 2 section 2)
+    const byDefault = createRagdollPlan(inputs.get(id)!).plan!;
+    expect(byDefault.bodies[0].mass).toBeCloseTo(70 * (0.75 * 0.1117 + 0.25 / 14), 9);
+    expect(byDefault.totalMass).toBeCloseTo(70, 9);
   });
 
   test('capsules sized against the mesh: neither inside nor around it', () => {

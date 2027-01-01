@@ -84,7 +84,9 @@ export type RagdollPlanOptions = {
   /** Whether the hands are bodies of their own (16 bodies) rather than in the forearms (14).
    * Default false. */
   hands?: boolean;
-  /** How far the masses go from the segments' fractions toward all alike, 0-1. Default 0. */
+  /** How far the masses go from the segments' fractions toward all alike, 0-1. Default 0.25: a
+   * light foot or forearm under a heavy leg or arm strains its joint at a landing, and de Leva's
+   * own fractions (0) pass fewer drops at the same solver iterations. */
   massUniformity?: number;
   /** The capsules' radius over the fitted one (the geometric mean of the segment's two half
    * widths across its axis, over the middle of its length). Default 1. */
@@ -582,7 +584,7 @@ const getSegmentMasses = (
  * Makes a humanoid rig's ragdoll body plan: a capsule body per segment (the pelvis, the abdomen,
  * the chest, the head, the upper and lower arms, the upper and lower legs, the feet; the hands with
  * `hands`) fitted to the vertices its bones carry in the rest pose, its mass by de Leva's
- * fractions, and its joint to its parent with anatomical limits about a reference posture (the
+ * fractions (a quarter of the way toward all alike by default), and its joint to its parent with anatomical limits about a reference posture (the
  * figure standing, its arms down), so a T-pose and an A-pose rig get the same joints.
  * @returns the plan, or an error naming the roles the rig lacks
  * @remarks Made once per rig and kept: it skins every vertex on the CPU. A body's pose follows its
@@ -599,7 +601,7 @@ export const createRagdollPlan = (
   opts: RagdollPlanOptions = {}
 ): { plan: RagdollPlan; error?: undefined } | { plan?: undefined; error: string } => {
   const totalMass = opts.totalMass ?? 70;
-  const uniformity = Math.min(1, Math.max(0, opts.massUniformity ?? 0));
+  const uniformity = Math.min(1, Math.max(0, opts.massUniformity ?? 0.25));
   const radiusScale = opts.radiusScale ?? 1;
   const angularDamping = opts.angularDamping ?? 2;
   const friction = opts.jointFriction ?? 0.5;

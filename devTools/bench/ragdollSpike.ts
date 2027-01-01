@@ -10,7 +10,18 @@
  *     [--limit-sets ALL,NO_TWIST,NO_SWING,NO_HINGE,NONE,ANATOMICAL,ANATOMICAL_CENTRED] [--angular-dampings 0]
  *     [--joint-frictions 0] [--inertia-floors 0] [--hz 60] [--seconds 10]
  *     [--steps 600]
+ *     [--plan ualMannequin,aekashaMannequin,mpfbHuman] [--mass-uniformities 0,0.5]
+ *     [--spine-scales 1] [--radius-scales 1]
  *     [--json <file>]
+ *
+ * `--plan` (p406 Phase 2 section 2) sweeps the body plans of the toolkit's humanoids instead
+ * (`createRagdollPlan` on each GLB, `ragdollSpikePlan.ts`): their bodies, masses and joints as the
+ * plan makes them, standing in the plan's reference posture with the arms 10° out (the drop's
+ * 20° tilt and the lying poses turned from it), lowest point 2 m up (`drop`), 1 cm (`lie`), and
+ * 0.15, 0.85 and 1.55 m (`pile`). Its rows go over `--mass-uniformities` (the plan's
+ * `massUniformity`: 0 de Leva's, 1 all alike), `--spine-scales` (the two spine joints' limits
+ * about their centres × this) and `--radius-scales` (the plan's `radiusScale`); `--limit-sets`,
+ * `--masses` and `--swing-caps` don't apply. Its `cone°` column is 0 (no p401 cone).
  *
  * The cases: `drop` (one ragdoll standing, tilted 20°, its feet 2 m up), `pile` (three lying,
  * dropped one over the other at 0.3, 1.0 and 1.7 m, turned 60° apart), `lie` (one lying 1 cm
@@ -51,6 +62,8 @@ import {
   type SpikeRagdoll,
   type SpikeRunStats,
 } from '../../src/app/scenes/thirdPersonGymScene/ragdollSpikeLayout';
+import type { RagdollPlan } from '../../src/_engine/features/animation/ragdoll/RagdollPlan';
+import { PLAN_RIGS, readRigPlanAsync, toSpikeRagdoll, type PlanRigId } from './ragdollSpikePlan';
 
 const LOG_FILE = path.join(ROOT, '.cache/bench/progress.log');
 const CASES = ['drop', 'pile', 'lie'] as const;
@@ -84,6 +97,10 @@ type Args = {
   seconds: number;
   inertiaFloors: number[];
   hzs: number[];
+  plans: PlanRigId[];
+  massUniformities: number[];
+  spineScales: number[];
+  radiusScales: number[];
   json?: string;
 };
 
@@ -116,6 +133,13 @@ const parseArgs = (argv: string[]): Args => {
     seconds: Number(get('seconds') ?? 10),
     inertiaFloors: numbers('inertia-floors', [0]),
     hzs: numbers('hz', [60]),
+    plans: (list('plan') ?? []).map((id) => {
+      if (!(id in PLAN_RIGS)) throw new Error(`Unknown plan rig "${id}"`);
+      return id as PlanRigId;
+    }),
+    massUniformities: numbers('mass-uniformities', [0]),
+    spineScales: numbers('spine-scales', [1]),
+    radiusScales: numbers('radius-scales', [1]),
     json: get('json'),
   };
 };
@@ -138,18 +162,29 @@ type Setup = {
   inertiaFloor: number;
   /** The steps a second */
   hz: number;
+  /** A rig's body plan in the spike's place */
+  plan?: PlanRigId;
+  /** The plan's `massUniformity` */
+  massUniformity: number;
+  /** The plan's spine joints' limits × this */
+  spineScale: number;
+  /** The plan's `radiusScale` */
+  radiusScale: number;
 };
+
+/** The plans made before the runs, by `planKey` */
+const plans = new Map<string, RagdollPlan>();
+const planKey = ({ plan, massUniformity, radiusScale }: Setup) =>
+  `${plan}/${massUniformity}/${radiusScale}`;
 
 /** A seed's turn of the case about y (the fall's direction), radians */
 const seedYaw = (seed: number, seeds: number) => (seed * 2 * Math.PI) / seeds;
 
 /** The ragdolls of a case: where each stands, turned how */
-const getCaseRagdolls = (
-  spikeCase: SpikeCase,
-  { masses, swingCap, limitSet }: Setup,
-  yaw: number
-): SpikeRagdoll[] => {
+const getCaseRagdolls = (spikeCase: SpikeCase, setup: Setup, yaw: number): SpikeRagdoll[] => {
+  const { masses, swingCap, limitSet } = setup;
   const turn = axisAngle(Y, yaw);
+  if (setup.plan) return getPlanCaseRagdolls(spikeCase, setup, turn, yaw);
   if (spikeCase === 'drop') {
     return [
       buildSpikeRagdoll({
@@ -181,6 +216,31 @@ const getCaseRagdolls = (
       masses,
       swingCap,
       limitSet,
+    })
+  );
+};
+
+/** A plan's ragdolls for a case, as the spike's stand (its lowest point where the spike's was) */
+const getPlanCaseRagdolls = (
+  spikeCase: SpikeCase,
+  setup: Setup,
+  turn: ReturnType<typeof axisAngle>,
+  yaw: number
+): SpikeRagdoll[] => {
+  const plan = plans.get(planKey(setup))!;
+  const { spineScale } = setup;
+  if (spikeCase === 'drop') {
+    const rotation = mul(turn, axisAngle(X, 20 * (Math.PI / 180)));
+    return [toSpikeRagdoll(plan, { rotation, lowest: 2, spineScale })];
+  }
+  const onBack = mul(turn, axisAngle(X, -Math.PI / 2));
+  if (spikeCase === 'lie')
+    return [toSpikeRagdoll(plan, { rotation: onBack, lowest: 0.01, spineScale })];
+  return [0.15, 0.85, 1.55].map((lowest, i) =>
+    toSpikeRagdoll(plan, {
+      rotation: mul(axisAngle(Y, (i * 60 * Math.PI) / 180 + yaw / 3), onBack),
+      lowest,
+      spineScale,
     })
   );
 };
@@ -309,10 +369,11 @@ const runSeed = (spikeCase: SpikeCase, setup: Setup, seconds: number, yaw: numbe
     made.forEach((bodies, i) => sampleSpikeRagdoll(stats, ragdolls[i], readStates(bodies), isRest));
     const asleep = made.reduce((n, bodies) => n + bodies.filter((b) => b.isSleeping()).length, 0);
     stats.asleep = asleep;
-    if (allAsleepStep < 0 && asleep === made.length * 13) allAsleepStep = step;
-    if (allAsleepStep >= 0 && asleep < made.length * 13) allAsleepStep = -1;
+    const bodyCount = made.reduce((n, bodies) => n + bodies.length, 0);
+    if (allAsleepStep < 0 && asleep === bodyCount) allAsleepStep = step;
+    if (allAsleepStep >= 0 && asleep < bodyCount) allAsleepStep = -1;
   }
-  stats.bodies = made.length * 13;
+  stats.bodies = made.reduce((n, bodies) => n + bodies.length, 0);
   // The fastest turn at the end: a body still spinning then was pumped, not left to settle
   const endAngular = Math.max(
     ...made.flatMap((bodies) =>
@@ -421,7 +482,7 @@ const printTable = (results: RunResult[]) => {
     const s = r.stats;
     out(
       [
-        `${String(r.hz).padEnd(3)} ${String(r.inertiaFloor).padEnd(5)} ${String(r.angularDamping).padEnd(4)} ${String(r.jointFriction).padEnd(4)} ${r.limitSet.padEnd(8)} ${String(r.swingCap).padEnd(3)} ${String(r.iterations).padEnd(4)} ${String(r.pgs).padEnd(3)} ${r.masses.padEnd(11)}`,
+        `${String(r.hz).padEnd(3)} ${String(r.inertiaFloor).padEnd(5)} ${String(r.angularDamping).padEnd(4)} ${String(r.jointFriction).padEnd(4)} ${(r.plan ? `spine×${r.spineScale}` : r.limitSet).padEnd(8)} ${(r.plan ? `r×${r.radiusScale}` : String(r.swingCap)).padEnd(3)} ${String(r.iterations).padEnd(4)} ${String(r.pgs).padEnd(3)} ${(r.plan ? `${r.plan.replace('Mannequin', '').replace('Human', '')} u${r.massUniformity}` : r.masses).padEnd(11)}`,
         f(s.peakSpeed, 1, 8),
         f(s.peakAxisExcess * deg, 1, 6),
         s.peakAxisExcessJoint.padEnd(10),
@@ -450,9 +511,22 @@ const getSetups = (args: Args): Setup[] => {
   };
   by('angularDamping', args.angularDampings);
   by('jointFriction', args.jointFrictions);
-  by('limitSet', args.limitSets);
-  by('swingCap', args.swingCaps);
-  by('masses', args.masses);
+  if (args.plans.length) {
+    by('plan', args.plans);
+    by('massUniformity', args.massUniformities);
+    by('spineScale', args.spineScales);
+    by('radiusScale', args.radiusScales);
+    by('limitSet', ['ANATOMICAL_CENTRED']);
+    by('swingCap', [180]);
+    by('masses', ['DELEVA']);
+  } else {
+    by('massUniformity', [0]);
+    by('spineScale', [1]);
+    by('radiusScale', [1]);
+    by('limitSet', args.limitSets);
+    by('swingCap', args.swingCaps);
+    by('masses', args.masses);
+  }
   by('iterations', args.iterations);
   by('pgs', args.pgs);
   by('inertiaFloor', args.inertiaFloors);
@@ -464,7 +538,12 @@ const main = async () => {
   const args = parseArgs(process.argv.slice(2));
   const watch = setProgressLogFile(LOG_FILE);
   await RAPIER.init();
-  out(`p406 Phase 0's ragdoll sweep on Rapier ${RAPIER.version()} (${watch})`);
+  out(`p406's ragdoll sweep on Rapier ${RAPIER.version()} (${watch})`);
+  for (const setup of getSetups(args)) {
+    if (!setup.plan || plans.has(planKey(setup))) continue;
+    const { massUniformity, radiusScale } = setup;
+    plans.set(planKey(setup), await readRigPlanAsync(setup.plan, { massUniformity, radiusScale }));
+  }
   const results: RunResult[] = [];
   for (const spikeCase of args.cases) {
     out(`\n${spikeCase} (${args.seconds} s, ${args.seeds} seeds a row)`);

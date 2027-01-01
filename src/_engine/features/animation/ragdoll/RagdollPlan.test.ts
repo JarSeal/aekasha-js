@@ -163,8 +163,9 @@ const normalize = (v: Vec3): Vec3 => {
 };
 const toQuat = (q: { x: number; y: number; z: number; w: number }): Quat => [q.x, q.y, q.z, q.w];
 
+/** A plan on de Leva's own fractions unless asked otherwise, so the shares read exactly */
 const planOf = (input: RagdollPlanInput, opts?: Parameters<typeof createRagdollPlan>[1]) => {
-  const result = createRagdollPlan(input, opts);
+  const result = createRagdollPlan(input, { massUniformity: 0, ...opts });
   if (result.error !== undefined) throw new Error(result.error);
   return result.plan;
 };

@@ -161,6 +161,10 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     reason:
       'a rig’s joint limits (the humanoid defaults under its rig JSON’s) into the solvers’ records, which the joint limits report (`devTools/animation/jointLimitsReport.ts`) measures the toolkit’s clips against (p401 Phase 2) and the IK bench gives its chains (Phase 6); it imports `PoseIK.ts` and the graph’s types',
   },
+  'src/_engine/features/animation/ragdoll/RagdollPlan.ts': {
+    reason:
+      'the ragdoll body plan, which the ragdoll sweep (`devTools/bench/ragdollSpike.ts --plan`) makes from the toolkit’s humanoids’ GLBs and steps on raw Rapier in Node (p406 Phase 2); it imports the rig maths, `JointLimits.ts` and types',
+  },
   'src/_engine/features/animation/graph/PoseMath.ts': {
     reason:
       'the pose modifiers’ maths (the chain’s transforms in the root’s space), which the IK spike bench and the IK bench build their solves on (p401 Phases 0, 6); import-free',

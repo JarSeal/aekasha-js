@@ -655,6 +655,57 @@ What this asks of the later phases:
   - `RagdollPlanRigs.test.ts`, on the three GLBs: the 14 bodies and their bones; the masses; the capsules against the mesh; no unjoined overlap at rest; the anchors together at rest and in the reference posture; the reference inside every joint's limits within 12° of their middle; the rest pose's signs.
 - The checks: `yarn test` 8371 passed; tsc clean; the docs ratchet at 100 % (39 of 39 in `ragdoll/`). `RagdollPlan.ts` is 783 lines, so Section 3's overrides go in a file of their own.
 
+**Section 2: the plan in the sweep (2027-01-01).**
+
+What was built:
+- `devTools/bench/ragdollSpikePlan.ts`:
+  - it reads each humanoid's GLB with gltf-transform: the skins' joints and their ancestors as the rig, parents first; the skinned meshes but the `__lod` levels; normalized attributes as floats;
+  - it makes the plan with the engine's `createRagdollPlan` (`RagdollPlan.ts` is on `devTools/engineImports.test.ts`' list: it loads no package);
+  - it lays the plan out as the spike's bodies and joints, so the sweep makes, steps and measures it as before.
+- The pose is the reference posture with each arm turned 10° out about its shoulder (Section 1's overlap), its lowest point on the floor. The sweep's cases turn it as the spike's:
+  - `drop`: tilted 20°, the lowest point 2 m up;
+  - `lie`: on its back, 1 cm up;
+  - `pile`: three on their backs, at 0.15, 0.85 and 1.55 m.
+- `ragdollSpike.ts` gained:
+  - `--plan <rig,…>`;
+  - `--mass-uniformities` (the plan's `massUniformity`);
+  - `--spine-scales` (the two spine joints' limits about their centres × this);
+  - `--radius-scales` (the plan's `radiusScale`).
+
+  A ragdoll's body count now comes from its plan (it was 13). The `cone°` column is 0 for a plan, which has no p401 cone.
+
+The runs: 10 solver iterations, joint friction 0.5, 10 s a run, on the three plans. Passes are V1's: no body over 30 m/s; no joint over 10° past Rapier's limits at the peak or 3° at rest; every body asleep at the end or under 1 cm/s and 0.05 rad/s. The logs are in `.cache/bench/ragdollPlanSweep1-3.log`.
+- **Sweep 1** (16 seeds, damping 2): at 1 or 2 internal PGS iterations, no masses pass the drops on any rig. At 4:
+
+  | Masses | UAL drop, pile | Ækasha drop, pile | MPFB drop, pile |
+  |---|---|---|---|
+  | de Leva's | 0/16, 16/16 | 0/16, 16/16 | 15/16, 15/16 |
+  | halfway to uniform | 16/16, 16/16 | 14/16, 16/16 | 15/16, 15/16 |
+
+  With de Leva's masses, every UAL drop fails on a foot (0.96 kg, under a 3 kg shin) 13° past its limits at the impact; Ækasha's also end with a body still creeping. Every lying case passes, in every row. No row pumps energy in the way Phase 0's full ranges did.
+- **Sweep 2** (16 seeds, 4 PGS iterations): the masses 0, 0.25 and 0.5 of the way to uniform × damping 2 and 3 × the spine's ranges ×1 and ×1.4. The spine ×1.4 does no better anywhere, and MPFB's piles then fail 4 of 16, 2-3 of them pumped. So the spine keeps half the spike's range per joint.
+- **Sweep 3** (32 seeds, drop, pile and lie, 4 PGS iterations), passes of 288 runs:
+
+  | Damping | Masses | Drops | Piles | Lying | All |
+  |---|---|---|---|---|---|
+  | 2 | 0.25 to uniform | 96/96 | 94/96 | 96/96 | 286 |
+  | 3 | 0.5 to uniform | 95/96 | 95/96 | 96/96 | 286 |
+  | 2 | 0.5 to uniform | 92/96 | 94/96 | 96/96 | 282 |
+  | 3 | 0.25 to uniform | 93/96 | 93/96 | 96/96 | 282 |
+
+  The chosen row's two failures are MPFB piles: a body still moving slowly at 10 s, or an upper arm 10.4° past its limits at the peak. None pumped.
+  - Peak speeds: 7.5-7.7 m/s in the drops, 9.2-9.4 m/s in the piles.
+  - The worst excess at the peak: 5-8.4° in the drops, 4.9-10.4° in the piles; at rest under 0.3°.
+  - The stepping, per 60 Hz frame in Node: 78-89 µs for one ragdoll of 14 bodies, 243-287 µs for three.
+
+**The verdict (R8):**
+- **The world takes 4 internal PGS iterations** (10 solver iterations, the default), as Phase 0 found. At 1-2, no masses pass the drops. It's a world setting, so a scene with ragdolls steps every body with it: Phase 3 decides how a scene asks for it (`AppConfig.physics.internalPgsIterations`, or the scene).
+- **The masses default to a quarter of the way to uniform** (`massUniformity` 0.25): a UAL mannequin's foot 1.5 kg, forearm 2.0 kg, pelvis 7.1 kg. It ties the halfway masses at damping 3 (286 of 288), keeps the spike's damping 2, and stays closer to de Leva's. A rig or app can ask for 0 (de Leva's) or more.
+- **The bodies' angular damping stays 2, the joint friction 0.5, and the spine joints take half the spike's range each** (the table as Section 1 wrote it).
+- **`radiusScale` stays 1.** Every lying case passes with it.
+
+Code: `createRagdollPlan`'s `massUniformity` now defaults to 0.25. The tests that check de Leva's shares ask for 0, and `RagdollPlanRigs.test.ts` checks the default.
+
 ### Phase 3: The ragdoll and `RAGDOLL`
 - The start and stop, both modes (the bodies pooled: Phase 0's V3), the modifier, the root following the pelvis, the bounds. Tests on real Rapier (`MAIN_THREAD`): a fall, the pose read back, `SIMULATED`'s path the same on every run.
 
