@@ -526,10 +526,20 @@ export const toWireBodyWorldBounds = (bounds: EntityWorldBounds): BodyWorldBound
  * @template T the joint params' type
  * @internal
  */
-export const toWireJointParams = <T extends JointParams>(params: T): T =>
-  params.type === 'FIXED'
-    ? { ...params, frame1: toPlainRot(params.frame1), frame2: toPlainRot(params.frame2) }
-    : params;
+export const toWireJointParams = <T extends JointParams>(params: T): T => {
+  if (params.type === 'FIXED') {
+    return { ...params, frame1: toPlainRot(params.frame1), frame2: toPlainRot(params.frame2) };
+  }
+  // p406 Phase 0 spike: a spherical joint's optional frames
+  if (params.type === 'SPHERICAL' && (params.frame1 || params.frame2)) {
+    return {
+      ...params,
+      ...(params.frame1 ? { frame1: toPlainRot(params.frame1) } : {}),
+      ...(params.frame2 ? { frame2: toPlainRot(params.frame2) } : {}),
+    };
+  }
+  return params;
+};
 
 /** Strips collisionEventFn/contactForceEventFn from a ColliderParams before it crosses
  * the postMessage boundary (functions can't be structured-cloned — this is what would

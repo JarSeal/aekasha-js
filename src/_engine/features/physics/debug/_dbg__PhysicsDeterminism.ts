@@ -131,6 +131,7 @@ const collectBodies = (targetStep: number) => {
   const world = getECSWorld();
   const exitSteps = getOutOfBoundsExitSteps();
   let exited = 0;
+  let excludedCount = 0;
   const characterEntityIds = new Set(getCharacters(world).map((c) => c.entityId));
   const keyed: ProbeBody[] = [];
   const keyless: { body: ProbeBody; rbId: number }[] = [];
@@ -153,6 +154,12 @@ const collectBodies = (targetStep: number) => {
       const tier = world.getComponent(entityId, ComponentType.PHYSICS_SIM_TIER)?.tier;
       if (tieredOnly && !tier) continue;
       const rb = storage.get(entityId)!;
+      // p406 Phase 0 spike (docs/plans/p406_ragdoll.md S2): a body that asks to be left out (a
+      // visual ragdoll's), counted apart as characters are. Phase 1 reshapes or reverts it.
+      if (rb.getUserDataSync()?.excludeFromProbe === true) {
+        excludedCount++;
+        continue;
+      }
       const values = readBodyValues(rb);
       // Not for FULL: a body back from another tier hashes like one that never left
       if (tier && tier !== 'FULL') values.push(TIER_INDEX[tier]);
@@ -176,7 +183,7 @@ const collectBodies = (targetStep: number) => {
     ...keyed,
     ...keyless.map(({ body }, i) => ({ ...body, key: `#${i}` })),
   ];
-  return { bodies, characters, exited };
+  return { bodies, characters, exited, excludedCount };
 };
 
 const formatVec = (values: number[], from: number, count: number) =>
@@ -255,7 +262,7 @@ const pruneStoredRuns = (runs: Record<string, StoredRun>) => {
 };
 
 const report = (run: ActiveRun) => {
-  const { bodies, characters, exited } = collectBodies(run.targetStep);
+  const { bodies, characters, exited, excludedCount } = collectBodies(run.targetStep);
   const hash = hashBodies(bodies);
   const state = getPhysicsState();
   const transport =
@@ -264,7 +271,7 @@ const report = (run: ActiveRun) => {
 
   llog(`[PhysicsProbe] ${run.sceneId} | ${config} | ${run.steps} | ${hash}`);
   llog(
-    `[PhysicsProbe] steps ${run.startStep} → ${run.targetStep} of the current world, ${bodies.length} bodies hashed${exited ? `, ${exited} out of the world bounds left out` : ''}`
+    `[PhysicsProbe] steps ${run.startStep} → ${run.targetStep} of the current world, ${bodies.length} bodies hashed${exited ? `, ${exited} out of the world bounds left out` : ''}${excludedCount ? `, ${excludedCount} excluded from the probe left out` : ''}`
   );
   // eslint-disable-next-line no-console -- the probe's report: the bodies as a table, which the logger can't print
   console.table(toTableRows(bodies));

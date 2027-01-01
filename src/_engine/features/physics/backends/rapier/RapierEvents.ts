@@ -8,7 +8,8 @@ import {
   ContactForceEventSnapshot,
   type TempContactForceEvent,
 } from '../../types/PhysicsEventTypes';
-import { backend, colliderAPIs, getColliderAPI } from './RapierState';
+import type Rapier from '@dimforge/rapier3d-compat';
+import { backend, colliderAPIs, getColliderAPI, handleToColliderId } from './RapierState';
 
 let collisionEventFnCount = 0;
 let contactForceEventFnCount = 0;
@@ -35,6 +36,7 @@ const contactForceActiveColliderIds = new Set<number>();
  * @internal
  */
 export const cleanupColliderEventRegistrations = (id: number) => {
+  visualRagdollColliders.delete(id);
   collisionEventFns.delete(id);
   contactForceEventFns.delete(id);
   if (collisionActiveColliderIds.delete(id)) collisionEventFnCount--;
@@ -77,6 +79,7 @@ export const registerColliderEventFns = (
  * @internal
  */
 export const clearEventRegistrations = () => {
+  visualRagdollColliders.clear();
   collisionEventFns.clear();
   contactForceEventFns.clear();
   collisionActiveColliderIds.clear();
@@ -186,3 +189,47 @@ export const drainPendingEventRecords = (): {
   pendingContactForceRecords = [];
   return { collisions, contactForces };
 };
+
+// p406 Phase 0 spike (docs/plans/p406_ragdoll.md S2): a visual ragdoll's colliders meet fixed and
+// kinematic bodies and their own ragdoll only. Collision groups can't say that (the gym's dynamic
+// props and its ground have the same default groups), so a contact-pair hook refuses the rest.
+// Rapier asks it only for pairs with a collider whose active hooks have FILTER_CONTACT_PAIRS.
+// Phase 1 reshapes or reverts this.
+
+// { "collider id": its visual ragdoll's number }
+const visualRagdollColliders = new Map<number, number>();
+
+const getVisualRagdoll = (colliderHandle: number) => {
+  const id = handleToColliderId.get(colliderHandle);
+  return id === undefined ? undefined : visualRagdollColliders.get(id);
+};
+
+const visualRagdollHooks: Rapier.PhysicsHooks = {
+  filterContactPair: (collider1, collider2, body1, body2) => {
+    const pass = backend.RAPIER.SolverFlags.COMPUTE_IMPULSE;
+    const ragdoll1 = getVisualRagdoll(collider1);
+    const ragdoll2 = getVisualRagdoll(collider2);
+    if (ragdoll1 !== undefined && ragdoll2 !== undefined)
+      return ragdoll1 === ragdoll2 ? pass : null;
+    const other = ragdoll1 !== undefined ? body2 : body1;
+    if (typeof other !== 'number') return pass;
+    return backend.world.getRigidBody(other)?.isDynamic() ? null : pass;
+  },
+  filterIntersectionPair: () => true,
+};
+
+// p406 Phase 0 spike
+/**
+ * Keeps a new collider's visual ragdoll number for the step's contact-pair hook.
+ * @internal
+ */
+export const registerVisualRagdollCollider = (id: number, ragdoll: number) => {
+  visualRagdollColliders.set(id, ragdoll);
+};
+
+// p406 Phase 0 spike
+/**
+ * The step's physics hooks, only while a visual ragdoll collider exists.
+ * @internal
+ */
+export const getStepHooks = () => (visualRagdollColliders.size ? visualRagdollHooks : undefined);

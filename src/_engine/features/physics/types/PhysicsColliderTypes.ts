@@ -373,6 +373,11 @@ export type ColliderParams = ShapeParams & {
   /** Enabled (default true)  */
   enabled?: boolean;
 
+  // p406 Phase 0 spike (docs/plans/p406_ragdoll.md S2): a visual ragdoll's number. The collider
+  // then meets fixed and kinematic bodies and its own ragdoll's colliders only (a contact-pair
+  // hook). Phase 1 reshapes or reverts it.
+  visualRagdoll?: number;
+
   /** Density (default 1.0, Rapier's): the collider gives its body volume × density of mass */
   density?: number;
 

@@ -35,6 +35,28 @@ const createImpulseJointOnDisabled = (
   }
 };
 
+// p406 Phase 0 spike (docs/plans/p406_ragdoll.md S2): Rapier's spherical JointData drops its
+// frames, so they're set on the joint after the create, then the per-axis angular limits through
+// the raw set (the JS SphericalImpulseJoint wraps no limits). Phase 1 reshapes or reverts this.
+type RawJointAxis = Parameters<Rapier.World['impulseJoints']['raw']['jointSetLimits']>[1];
+const SPIKE_JOINT_AXES = { ANG_X: 3, ANG_Y: 4, ANG_Z: 5 } as unknown as Record<
+  'ANG_X' | 'ANG_Y' | 'ANG_Z',
+  RawJointAxis
+>;
+
+const applySphericalSpikeFrames = (
+  joint: Rapier.ImpulseJoint,
+  params: Extract<JointParams, { type: 'SPHERICAL' }>
+) => {
+  if (params.frame1) joint.setLocalFrame1(params.anchor1, params.frame1);
+  if (params.frame2) joint.setLocalFrame2(params.anchor2, params.frame2);
+  if (!params.axisLimits) return;
+  const raw = backend.world.impulseJoints.raw;
+  for (const { axis, min, max } of params.axisLimits) {
+    raw.jointSetLimits(joint.handle, SPIKE_JOINT_AXES[axis], min, max);
+  }
+};
+
 /**
  * The joint's Rapier JointData, for an impulse joint or a multibody one (RapierMultibodyJoints.ts).
  * @internal
@@ -92,6 +114,7 @@ export const createJoint = (params: JointParams) => {
   const jointData = toJointData(params);
   const wakeUp = params.wakeUp !== false;
   const joint = createImpulseJointOnDisabled(jointData, body1, body2, wakeUp);
+  if (params.type === 'SPHERICAL') applySphericalSpikeFrames(joint, params);
   const id = nextJointId;
   nextJointId += 1;
   joints.set(id, joint.handle);

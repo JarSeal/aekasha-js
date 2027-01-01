@@ -1083,3 +1083,121 @@ describe('EngineRapier multibody joints (p250)', () => {
     expect(newIds[0]).toBeGreaterThan(jointIds[1]);
   });
 });
+
+// p406 Phase 0 spike (docs/plans/p406_ragdoll.md S2): the seam reaches Rapier. Phase 1 replaces
+// these with the API's own tests, or the verdicts revert the seam and them.
+describe('EngineRapier p406 Phase 0 spike: spherical frames, axis limits, the visual filter', () => {
+  /** Joint frame x along world y: a rotation of 90° about z */
+  const X_TO_Y = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 };
+
+  beforeEach(() => {
+    engAPI.deleteWorld();
+    engAPI.createWorld({ x: 0, y: -9.81, z: 0 }, { timestep: 1 / 60 });
+  });
+
+  /** A capsule hanging 1 m under a fixed anchor at y = 3, on a spherical joint, pushed along x */
+  const createPendulum = (axisLimits?: { axis: 'ANG_Y' | 'ANG_Z'; min: number; max: number }[]) => {
+    const anchor = engAPI.createRigidBody({
+      rigidType: 'FIXED',
+      translation: { x: 0, y: 3, z: 0 },
+    });
+    const bob = engAPI.createRigidBody({
+      rigidType: 'DYNAMIC',
+      translation: { x: 0, y: 2.5, z: 0 },
+      linvel: { x: 5, y: 0, z: 0 },
+    });
+    engAPI.createCollider({ type: 'CAPSULE', halfHeight: 0.3, radius: 0.1 }, bob.id);
+    const joint = engAPI.createJoint({
+      type: 'SPHERICAL',
+      body1Id: anchor.id,
+      body2Id: bob.id,
+      anchor1: { x: 0, y: 0, z: 0 },
+      anchor2: { x: 0, y: 0.5, z: 0 },
+      frame1: X_TO_Y,
+      frame2: X_TO_Y,
+      axisLimits,
+    });
+    return { bob, joint };
+  };
+
+  /** The bob's largest angle from hanging straight down over 90 steps, in radians */
+  const measureLargestSwing = (bob: { translation: () => { x: number; y: number; z: number } }) => {
+    let largest = 0;
+    for (let i = 0; i < 90; i++) {
+      engAPI.step();
+      const p = bob.translation();
+      const angle = Math.atan2(Math.hypot(p.x, p.z), 3 - p.y);
+      largest = Math.max(largest, angle);
+    }
+    return largest;
+  };
+
+  it('sets the frames and the per-axis limits on the Rapier joint', () => {
+    const { joint } = createPendulum([
+      { axis: 'ANG_Y', min: -0.3, max: 0.3 },
+      { axis: 'ANG_Z', min: -0.2, max: 0.4 },
+    ]);
+    const rapierJoint = backend.world.getImpulseJoint(
+      [...backend.world.impulseJoints.getAll()].at(-1)!.handle
+    );
+    expect(rapierJoint).toBeDefined();
+    expect(joint.id).toBeGreaterThanOrEqual(0);
+    const frame = rapierJoint!.frameX1();
+    expect([frame.x, frame.y, frame.z, frame.w].map((v) => +v.toFixed(5))).toEqual([
+      0,
+      0,
+      +Math.SQRT1_2.toFixed(5),
+      +Math.SQRT1_2.toFixed(5),
+    ]);
+    const raw = backend.world.impulseJoints.raw;
+    type RawAxis = Parameters<typeof raw.jointLimitsMin>[1];
+    const [angX, angY, angZ] = [3, 4, 5] as unknown as RawAxis[];
+    const handle = rapierJoint!.handle;
+    expect(raw.jointLimitsEnabled(handle, angY)).toBe(true);
+    expect(raw.jointLimitsMin(handle, angZ)).toBeCloseTo(-0.2, 5);
+    expect(raw.jointLimitsMax(handle, angZ)).toBeCloseTo(0.4, 5);
+    expect(raw.jointLimitsEnabled(handle, angX)).toBe(false);
+  });
+
+  it('holds a swing inside its limits, where a free joint swings far past them', () => {
+    const free = measureLargestSwing(createPendulum().bob);
+    engAPI.deleteWorld();
+    engAPI.createWorld({ x: 0, y: -9.81, z: 0 }, { timestep: 1 / 60 });
+    const limited = measureLargestSwing(
+      createPendulum([
+        { axis: 'ANG_Y', min: -0.3, max: 0.3 },
+        { axis: 'ANG_Z', min: -0.3, max: 0.3 },
+      ]).bob
+    );
+    expect(free).toBeGreaterThan(1);
+    expect(limited).toBeLessThan(0.45);
+  });
+
+  it("lets a visual ragdoll's collider through dynamic bodies, onto fixed ones and its own", () => {
+    engAPI.createCollider({ type: 'CUBOID', hx: 5, hy: 0.5, hz: 5 });
+    // A dynamic box resting on the ground, and two visual balls dropped on it: one of ragdoll 1,
+    // one of ragdoll 2 dropped onto the first
+    const box = engAPI.createRigidBody({ rigidType: 'DYNAMIC', translation: { x: 0, y: 1, z: 0 } });
+    engAPI.createCollider({ type: 'CUBOID', hx: 0.5, hy: 0.5, hz: 0.5 }, box.id);
+    const dropBall = (y: number, visualRagdoll: number) => {
+      const ball = engAPI.createRigidBody({
+        rigidType: 'DYNAMIC',
+        translation: { x: 0, y, z: 0 },
+      });
+      engAPI.createCollider({ type: 'BALL', radius: 0.2, visualRagdoll }, ball.id);
+      return ball;
+    };
+    const first = dropBall(3, 1);
+    const sameRagdoll = dropBall(4, 1);
+    const otherRagdoll = dropBall(5, 2);
+    for (let i = 0; i < 180; i++) engAPI.step();
+    // Through the box (its top at 1.5) onto the ground (its top at 0.5)
+    expect(first.translation().y).toBeCloseTo(0.7, 1);
+    // On the first ball: the same ragdoll's colliders meet
+    expect(sameRagdoll.translation().y).toBeGreaterThan(0.95);
+    // Through both onto the ground: another visual ragdoll's don't
+    expect(otherRagdoll.translation().y).toBeLessThan(0.95);
+    // The box never felt them
+    expect(box.translation().y).toBeCloseTo(1, 2);
+  });
+});

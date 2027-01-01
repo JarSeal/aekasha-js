@@ -13,7 +13,7 @@ import type {
 import type { LoopState } from '../../../../kernel/loop/MainLoop';
 import { existsOrThrow } from '../../../../utils/Assert';
 import { EngineWorldProxyAPI } from './proxies/EngineWorldProxyAPI';
-import { clearEventRegistrations, drainAndDispatchEvents } from './RapierEvents';
+import { clearEventRegistrations, drainAndDispatchEvents, getStepHooks } from './RapierEvents';
 import { clearMultibodyJoints } from './RapierMultibodyJoints';
 import { rebindRestoredWorld } from './RapierRestore';
 import { checkQueuedWorldBounds, checkWorldBounds, clearWorldBounds } from './RapierWorldBounds';
@@ -239,7 +239,10 @@ export const debugRender = () => {
  */
 export const step = () => {
   checkQueuedWorldBounds();
-  backend.world.step(backend.eventQueue);
+  const hooks = getStepHooks();
+  // p406 Phase 0 spike: Rapier JS passes the hooks only to its step with events
+  if (hooks && !backend.eventQueue) backend.eventQueue = new backend.RAPIER.EventQueue(true);
+  backend.world.step(backend.eventQueue, hooks);
   backend.stepCount++;
   drainAndDispatchEvents();
   checkWorldBounds();

@@ -278,6 +278,11 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
     isTypeOnly: true,
     reason: 'the test bridge’s types, for the scene runner (deprecated on `aekasha/debug`)',
   },
+  // p406 Phase 0 spike: Phase 8 drops it with the spike
+  'src/app/scenes/thirdPersonGymScene/ragdollSpikeLayout.ts': {
+    reason:
+      'the ragdoll spike’s hand-made ragdoll and its measures, which `devTools/bench/ragdollSpike.ts` runs on raw Rapier in Node and the gym in the browser (p406 Phase 0); import-free',
+  },
 };
 
 const ENTRY_NAMES = new Set<string>(Object.keys(ENTRY_FILES));

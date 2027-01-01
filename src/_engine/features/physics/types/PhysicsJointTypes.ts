@@ -81,6 +81,12 @@ export type JointParams =
       body2Id: number;
       anchor1: PhysVector;
       anchor2: PhysVector;
+      // p406 Phase 0 spike (docs/plans/p406_ragdoll.md S2): the joint's frames, set right after
+      // the create (Rapier's spherical JointData drops them), and its angular limits per axis of
+      // the frame (AngX the twist), in radians. Impulse joints only; Phase 1 reshapes or reverts it.
+      frame1?: PhysRotation;
+      frame2?: PhysRotation;
+      axisLimits?: { axis: 'ANG_X' | 'ANG_Y' | 'ANG_Z'; min: number; max: number }[];
       wakeUp?: boolean;
       userData?: Record<string, unknown>;
     }

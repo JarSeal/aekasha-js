@@ -4,7 +4,11 @@ import type Rapier from '@dimforge/rapier3d-compat';
 import type { ColliderParams } from '../../types/PhysicsColliderTypes';
 import { lwarn } from '../../../../utils/Logger';
 import { EngineColliderProxyAPI } from './proxies/EngineColliderProxyAPI';
-import { cleanupColliderEventRegistrations, registerColliderEventFns } from './RapierEvents';
+import {
+  cleanupColliderEventRegistrations,
+  registerColliderEventFns,
+  registerVisualRagdollCollider,
+} from './RapierEvents';
 import { paramsToShape } from './RapierShapes';
 import {
   backend,
@@ -65,6 +69,10 @@ export const createCollider = (params: ColliderParams, parentIdArg?: number) => 
   // A collider created disabled must never have been enabled at all: an enabled one would
   // collide and, more subtly, count towards its rigid body's mass until switched off.
   if (params.enabled !== undefined) colliderDesc.setEnabled(params.enabled);
+  // p406 Phase 0 spike: a visual ragdoll's collider asks the step's contact-pair hook
+  if (params.visualRagdoll !== undefined) {
+    colliderDesc.setActiveHooks(backend.RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS);
+  }
 
   // In MAIN_THREAD mode the real callback is available directly on params (no serialization
   // boundary); in WORKER_THREAD mode the facade (toWireColliderParams) strips it and sends hasCollisionEventFn/
@@ -103,6 +111,7 @@ export const createCollider = (params: ColliderParams, parentIdArg?: number) => 
   colliderAPI.ownEnabled = params.enabled ?? true;
 
   registerColliderEventFns(id, params, hasCollisionFn, hasContactForceFn);
+  if (params.visualRagdoll !== undefined) registerVisualRagdollCollider(id, params.visualRagdoll);
   colliderAPIs.set(id, colliderAPI);
 
   return colliderAPI;

@@ -139,6 +139,56 @@ The verdicts go under Verdicts below. The epic's D6 / D7 and Risks 1, 2 and 6 ch
 
 (Written by Sections 1-4.)
 
+**Section 1: the seam and the Node sweep (2027-01-01).**
+
+What was built:
+- S2's seam, backend only. `SPHERICAL`'s `frame1`, `frame2`, `axisLimits` (`RapierJoints.ts`); the collider param `visualRagdoll` with its contact-pair hook (`RapierEvents.ts`, asked in `RapierWorld.ts`' `step`); the probe's `excludeFromProbe`. `EngineRapier.test.ts` checks three things:
+  - the frames and limits reach Rapier;
+  - a limited pendulum stays inside ±0.3 rad where a free one swings past 1;
+  - a visual ball passes through a dynamic box onto the ground, meets its own ragdoll and not another.
+- S3's layout: `ragdollSpikeLayout.ts`, in the gym's folder, import-free, listed in `devTools/engineImports.test.ts`.
+- S5's sweep, `devTools/bench/ragdollSpike.ts`. Beyond the plan, it gained:
+  - `--seeds` (each row is N runs, the case turned about y);
+  - `--limit-sets`, `--swing-caps`;
+  - `--angular-dampings`, `--joint-frictions` (a velocity motor toward 0 on each axis);
+  - `--inertia-floors`, `--hz`.
+
+  Each row reports two limit figures: `axis°`, past Rapier's own limits, and `cone°`, past p401's. It also reports "pump", the runs where a body still turns over 1 rad/s at rest.
+
+Findings about Rapier 0.21.0:
+- **Rapier JS passes physics hooks only to its step with events.** `world.step(undefined, hooks)` never calls them. The backend makes its event queue only once a collider has active events, so the seam makes one while a visual collider exists. Phase 1 keeps this.
+- **A spherical joint comes back as a plain `ImpulseJoint`.** So its per-axis motors (`SphericalImpulseJoint`'s) aren't on the object: they go through the raw set (`jointConfigureMotorVelocity(handle, axis, …)`), as the limits do.
+- **Rapier's per-axis limits are a box, not p401's cone.** Each axis limits the joint quaternion's component against `sin(limit / 2)`. A box's corners reach past the ellipse: lying ragdolls settle with their ankles 31° outside `[95, 55]` while inside Rapier's limits.
+- **Large per-axis ranges feed energy in.** With p401's full ranges (hips ±130°, shoulders ±120°, ankles ±95°), 4-11 of 8-16 drops end with a body still spinning at 10-16 rad/s. This holds at every setting tried: 4/10/20 solver iterations × 1/2/4 PGS iterations, 120 Hz, inertia floors of 0.01 and 0.03 kg·m², and joint friction of 0.05-2.
+
+  The swing cap is what cuts it. At cap 180/90/70/45°, with angular damping 2 and joint friction 0.5, 6/3/1/0 of 16 drops pumped. Likely why: the constraint is on `sin(θ / 2)`, whose slope `½cos(θ / 2)` falls toward 0 as a joint nears 180°.
+- **Free axes of thin limbs never settle.** With no limits, a foot (0.96 kg, a 4.5 cm capsule) spins up to 47 rad/s about its own length and rolls on the floor like a wheel. Rapier has no rolling resistance. With limits, an arm bounces its ±90° shoulder twist from limit to limit at up to 12 rad/s. Body angular damping settles both (2: most runs, 5: all). Joint friction alone doesn't.
+- **The mass ratio matters.** `UNIFORM` passes where `DELEVA` (a 22.6 kg chest on a 0.96 kg foot) and `LIGHT_LIMBS` don't.
+
+The sweep's figures, 8 seeds a row, 10 s a run, Node on this machine. The µs is a 60 Hz frame's stepping for 13 bodies (39 in `pile`).
+
+| Setup | drop: pass, pump, peak axis° | pile: pass, pump | lie: pass | µs (drop / pile) |
+|---|---|---|---|---|
+| As planned (full ranges, no damping), 10 × 1, `DELEVA` | 0/8, 6, 49° | 3/8, 3 | 8/8 (31° outside the cone at rest) | 108 / 231 |
+| As planned, 10 × 4, `UNIFORM` | 5/8, 0, 13° | 6/8, 3 | 8/8 | 48 / 353 |
+| Cap 45°, damping 2, friction 0.5, 10 × 4, `DELEVA` | 6/8, 0, 15° | 7/8, 1 | 8/8 | 60 / 228 |
+| Cap 45°, damping 2, friction 0.5, 10 × 1, `UNIFORM` | 8/8, 0, 4° | 8/8, 0 | 8/8 | 51 / 102 |
+| Cap 45°, damping 2, friction 0.5, 10 × 4, `LIGHT_LIMBS` | 8/8, 0, 7° | 7/8, 1 | 8/8 | 80 / 401 |
+
+**V1 from the sweep:** not met with p401's ranges on Rapier's per-axis limits. It is met with swing ranges of 45° or less per axis, angular damping 2 and joint friction 0.5, at the default 10 solver iterations (`DELEVA` needs 4 PGS iterations for 6/8). A 45° cap is too tight for a hip or a shoulder. So V1 depends on the open question below, and Section 2 runs the gym with both setups to compare.
+
+Open question (for review): the large joints' ranges.
+- a) Accept Rapier's limits with small ranges. Centre each joint's frame on its anatomical range (a hip's flexion -20..120° is ±70° about 50°), rotating `frame1` by the centre, and test whether ±70° holds.
+- b) A cone of our own over Rapier's box: the epic's fallback, a motor toward the cone's edge set each step when a joint is outside it. Step code, deterministic on `MAIN_THREAD`.
+- c) Both: centred frames first, and b) only if a) still pumps.
+
+Either way Phase 1 gains:
+- `SPHERICAL`'s frames;
+- per-axis joint friction (velocity motors through the raw set);
+- the event queue for hooks.
+
+The plan's masses (de Leva's) need `angularDamping` on the ragdoll's bodies.
+
 ### Phase 1: The Physics API
 - The axis limits and motors, the JSON, the probe flag, the groups; their tests in both targets (`PhysicsFacade.test.ts`, `PhysicsWorkerRequests.test.ts`, `ScenePhysicsJoints.test.ts`).
 
