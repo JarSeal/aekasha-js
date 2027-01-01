@@ -163,11 +163,14 @@ const profiles: SbpProfile[] = [
     // their targets, the sets' `ik` curves, the two rifle stance sets, the rigs' new sockets and the
     // showcase's and `exampleArmedCharacter`'s rifle in the scenes' data (`app` +1.3 KiB, below)
     // took the initial to 462.3 and `assets/index.js` to 457.6 KiB: 462 → 464 and 457 → 459 KiB
-    // (at least 1 KiB over each)
+    // (at least 1 KiB over each). p406 Phase 1: the spherical joint's per-axis limits and motors on
+    // the joint proxies, `PhysicsJointKinds.ts` and `RAGDOLL_COLLISION_GROUPS` (the physics group
+    // +0.6 KiB, below) took the initial to 463.8 and `assets/index.js` to 459.1 KiB: 464 → 465 and
+    // 459 → 461 KiB (at least 1 KiB over each)
     budgets: {
-      initial: 464 * KIB,
+      initial: 465 * KIB,
       chunks: {
-        'assets/index.js': 459 * KIB,
+        'assets/index.js': 461 * KIB,
         // p613 D5: the draggable windows' styles left with the windows. p801: the UI kit's design
         // tokens (`ui/styles/tokens.css`, in every build) took it from 0.9 to 2.3 KiB. p808
         // Phase 8: 4 → 6 KiB (`suggestBudget` of 4.2 KiB): the game HUD example's minimap is the
@@ -249,8 +252,11 @@ const profiles: SbpProfile[] = [
         // joints took it to 28.0 KiB (28,664 B, +880 B), within 29. p845 Phase 2: a mesh's
         // `physics` (`MeshPhysics.ts`, `PhysicsObjectData.ts`, `import/ColliderBounds.ts`, made
         // inside createMeshEntity, so not lazy; a scene's `physicsBodies` and `joints` are lazy
-        // chunks) took it to 29.5 KiB (+1.4 KiB): 29 → 31 KiB
-        '_engine/features/physics': 31 * KIB,
+        // chunks) took it to 29.5 KiB (+1.4 KiB): 29 → 31 KiB. p406 Phase 1: the spherical joint's
+        // per-axis limits and motors (`JointProxyAPI.ts`' `setAxisLimits` and `configureAxisMotor*`,
+        // checked by `PhysicsJointKinds.ts`) and `RAGDOLL_COLLISION_GROUPS` took it to 31.3 KiB
+        // (+0.6 KiB, 38 → 39 modules): 31 → 33 KiB
+        '_engine/features/physics': 33 * KIB,
         '_engine/features/postfx': 3 * KIB,
         '_engine/features/skybox': 19 * KIB,
         '_engine/features/spatial': 7 * KIB,

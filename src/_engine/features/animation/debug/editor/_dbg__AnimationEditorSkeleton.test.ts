@@ -6,8 +6,9 @@ import { createBindingScheduler } from '../../../../ui/forms/binding/BindingSche
 import { CMP } from '../../../../ui/core/CMP';
 import type { CMPHandle } from '../../../../ui/core/CMPTypes';
 import { countListeners, stubKitDomAsync } from '../../../../ui/testing/KitDom';
-import { installLines } from '../../../lines/Lines';
+import { installLines, preloadFatLineBackend } from '../../../lines/Lines';
 import type { AnimationData } from '../../AnimationTypes';
+import type { RagdollPlan } from '../../ragdoll/RagdollPlan';
 import { computeRigWorldMatrices } from '../../RigMatrices';
 import { getBonesTab } from './_dbg__AnimationEditorBonesTab';
 import type { EditorBone } from './_dbg__AnimationEditorBones';
@@ -16,6 +17,7 @@ import {
   DEFAULT_SKELETON,
   type EditorSkeleton,
 } from './_dbg__AnimationEditorSkeleton';
+import type { RagdollDraw } from './_dbg__AnimationEditorRagdollItems';
 import type { RigItemsCtx } from './_dbg__AnimationEditorRigItems';
 import { DEFAULT_SOCKET_ITEM } from './_dbg__AnimationEditorSocketItem';
 
@@ -38,6 +40,17 @@ const createBoneMask = () => ({
   setShown: maskShown,
 });
 
+const ragdollShown = vi.fn();
+const createRagdoll = () => ({
+  getRig: () => undefined,
+  getPlan: () => null,
+  getBoneNames: () => [],
+  getSelectedBone: () => null,
+  selectBone: vi.fn(),
+  notify: vi.fn(),
+  setShown: ragdollShown,
+});
+
 const createRigEdits = (): RigItemsCtx => ({
   getRig: () => undefined,
   getManifestBones: () => [],
@@ -51,6 +64,9 @@ const createRigEdits = (): RigItemsCtx => ({
 beforeAll(async () => {
   await stubKitDomAsync();
   installLines(createFeatureHost({} as AppConfig).ctx);
+  // The wide lines (the selected bone's, the limit's, the mask's) thick from their start: loaded
+  // on demand, one would swap its backend mid-test whenever the chunk came in
+  expect(await preloadFatLineBackend()).toBe(true);
 });
 
 /** `hip` 1 m up and `tip` 0.5 m over it, with a socket 0.2 m beside the tip */
@@ -65,7 +81,7 @@ const createModel = (isSkeletonOnly = false) => {
   computeRigWorldMatrices(parents, restTRS, worldMatrices);
   const data = {
     importId: 'test',
-    rig: { names: ['hip', 'tip'], parents },
+    rig: { names: ['hip', 'tip'], parents, restTRS },
     bones: [],
     skeletons: [],
     skinFrame: root,
@@ -78,6 +94,39 @@ const createModel = (isSkeletonOnly = false) => {
   } as const;
   return { data, rig, root, isSkeletonOnly };
 };
+
+/** A ragdoll of two bodies on the two bones, a ball joint at the tip */
+const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
+const ZERO = { x: 0, y: 0, z: 0 };
+const RAGDOLL = {
+  bodies: [0, 1].map((bone) => ({
+    segment: bone ? 'CHEST' : 'PELVIS',
+    bone,
+    bones: [bone],
+    parent: bone - 1,
+    offset: { position: ZERO, rotation: IDENTITY },
+    reference: IDENTITY,
+    radius: 0.1,
+    halfHeight: 0.2,
+  })),
+  joints: [
+    {
+      parent: 0,
+      child: 1,
+      params: {
+        type: 'SPHERICAL',
+        anchor1: { x: 0, y: 0.5, z: 0 },
+        anchor2: ZERO,
+        frame1: IDENTITY,
+        frame2: IDENTITY,
+      },
+      ranges: { AngX: [-15, 15], AngY: [-15, 25], AngZ: [-15, 15] },
+      centre: [0, 0, 0],
+    },
+  ],
+  totalMass: 70,
+} as unknown as RagdollPlan;
+let ragdollDraw: RagdollDraw | null = null;
 
 const canvas = () => document.getElementById('canvas')!;
 const onPick = vi.fn((bone: EditorBone | null) => skeleton.setSelected(bone?.index ?? -1));
@@ -103,7 +152,9 @@ beforeEach(() => {
     getCamera: () => camera,
     settings: DEFAULT_SKELETON,
     onPick,
+    getRagdoll: () => ragdollDraw,
   });
+  ragdollDraw = null;
   skeleton.setActive(true);
 });
 
@@ -114,12 +165,17 @@ const fire = (type: string, x: number, y: number, props: object = {}) => {
   });
   canvas().dispatchEvent(event);
 };
+/** How many segments a line draws: a thick one's are its instances */
+const countSegments = ({ geometry }: THREE.Mesh | THREE.LineSegments) =>
+  (geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry
+    ? (geometry as THREE.InstancedBufferGeometry).instanceCount
+    : geometry.drawRange.count / 2;
 /** How many segments each shown line draws, by the end of its name */
 const getDrawn = () =>
   Object.fromEntries(
     (group.children as THREE.LineSegments[])
       .filter(({ visible }) => visible)
-      .map(({ name, geometry }) => [name.split('_')[1], geometry.drawRange.count / 2])
+      .map((line) => [line.name.split('_')[1], countSegments(line)])
   );
 const getLabel = (kind: string) => {
   const marker = hud.elem.querySelector(`[data-kind="${kind}"]`)!;
@@ -174,6 +230,49 @@ test('draws the bones, their ticks and the sockets in the group that turns with 
   skeleton.setModel(null);
   skeleton.update();
   expect(getDrawn()).toEqual({});
+});
+
+/** How many segments each shown ragdoll line draws, by its id */
+const getRagdollDrawn = () =>
+  Object.fromEntries(
+    (group.children as THREE.LineSegments[])
+      .filter(({ visible, name }) => visible && name.includes('_ragdoll_'))
+      .map((line) => [line.name.split('_ragdoll_')[1], countSegments(line)])
+  );
+
+test('a ragdoll drawn at the pose whatever the settings, the selected body with its ranges', () => {
+  skeleton.setSettings({ ...DEFAULT_SKELETON, isShown: false });
+  const model = createModel();
+  skeleton.setModel({ ...model, rig: { ...model.rig, limits: { tip: { swing: 30 } } } });
+  skeleton.update();
+  expect(getRagdollDrawn()).toEqual({});
+  ragdollDraw = { plan: RAGDOLL, selected: -1 };
+  skeleton.update();
+  // A capsule is two rings of 24, four half circles of 12 and four lines along it; a joint's frame
+  // three axes
+  expect(getRagdollDrawn()).toEqual({ bodies: 200, axisX: 1, axisY: 1, axisZ: 1 });
+  // The hidden skeleton's joints can be picked while it shows
+  fire('pointerdown', 400, 150);
+  fire('pointerup', 400, 150);
+  expect(onPick).toHaveBeenLastCalledWith(skeleton.getBones()[1]);
+  skeleton.setSettings(DEFAULT_SKELETON);
+  ragdollDraw = { plan: RAGDOLL, selected: 1 };
+  skeleton.update();
+  // The two swings' arcs (40° and 30°: three and two segments, a spoke at each end) and the twist's
+  expect(getRagdollDrawn()).toEqual({
+    bodies: 100,
+    selected: 100,
+    axisX: 1,
+    axisY: 1,
+    axisZ: 1,
+    ranges: 13,
+  });
+  // The tip's IK limit isn't drawn under it; back without it
+  expect(getDrawn().limit).toBeUndefined();
+  ragdollDraw = null;
+  skeleton.update();
+  expect(getRagdollDrawn()).toEqual({});
+  expect(getDrawn().limit).toBeGreaterThan(0);
 });
 
 test('names the joint under the pointer, and a click selects it', () => {
@@ -231,6 +330,7 @@ test('the Skeleton tab: the tree with the roles, its pick, and the one made in t
       edits: createRigEdits(),
     },
     boneMask: createBoneMask(),
+    ragdoll: createRagdoll(),
     item: {
       getData: () => ({}),
       getModelId: () => null,
@@ -267,7 +367,7 @@ test('the Skeleton tab: the tree with the roles, its pick, and the one made in t
   expect(rows().map((row) => row.textContent)).toEqual(['hipHIPS', 'tip']);
 });
 
-test('the Skeleton tab: its Bone mask shows only while its folder is open and the tab mounted', () => {
+test('the Skeleton tab: its Bone mask and its ragdoll show only while their folder is open and the tab mounted', () => {
   maskShown.mockClear();
   const tab = getBonesTab({
     getSkeleton: () => skeleton,
@@ -281,6 +381,7 @@ test('the Skeleton tab: its Bone mask shows only while its folder is open and th
       edits: createRigEdits(),
     },
     boneMask: createBoneMask(),
+    ragdoll: createRagdoll(),
     item: {
       getData: () => ({}),
       getModelId: () => null,
@@ -302,6 +403,18 @@ test('the Skeleton tab: its Bone mask shows only while its folder is open and th
   folder.onExpandedChange!(true);
   unmount();
   expect(maskShown).toHaveBeenLastCalledWith(false);
+
+  // The Ragdoll folder: the stage draws the plan while it's open and the tab mounted, apart from
+  // the mask's
+  const ragdoll = pane.content.find(({ id }) => id === 'ragdoll')!;
+  ragdoll.onExpandedChange!(true);
+  expect(ragdollShown).toHaveBeenLastCalledWith(false);
+  const unmountAgain = tab.onOpen?.() as () => void;
+  expect(ragdollShown).toHaveBeenLastCalledWith(true);
+  expect(maskShown).toHaveBeenLastCalledWith(true);
+  ragdoll.onExpandedChange!(false);
+  expect(ragdollShown).toHaveBeenLastCalledWith(false);
+  unmountAgain();
 });
 
 test("the Skeleton tab: the model's rig, and New rig… off with why", () => {
@@ -319,6 +432,7 @@ test("the Skeleton tab: the model's rig, and New rig… off with why", () => {
       edits: createRigEdits(),
     },
     boneMask: createBoneMask(),
+    ragdoll: createRagdoll(),
     item: {
       getData: () => ({}),
       getModelId: () => null,

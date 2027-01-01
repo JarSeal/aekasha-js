@@ -1,4 +1,4 @@
-// p383 Phases 3 and 5; p401 Phase 4 (the selected bone's joint limit)
+// p383 Phases 3 and 5; p401 Phase 4 (the selected bone's joint limit); p406 Phase 2 (the ragdoll)
 /**
  * The skeleton on the animation editor's stage: the model's bones, axis ticks and sockets as the
  * scenes' skeleton overlay draws them (`_dbg__SkeletonLines.ts`), the joint under the pointer named,
@@ -6,7 +6,9 @@
  * beside every joint none; a drag is the camera's. A Bone mask's weights can colour it
  * (`_dbg__MaskLines.ts`), in the place of its own lines. The selected bone's joint limit (the rig's
  * as edited over the humanoid defaults) is drawn at it in its rest frame
- * (`_dbg__JointLimitLines.ts`), its length's share of the bone's.
+ * (`_dbg__JointLimitLines.ts`), its length's share of the bone's. While the Skeleton tab's Ragdoll
+ * folder shows, the rig's ragdoll plan is drawn at the pose in its place (`_dbg__RagdollLines.ts`),
+ * whatever the settings say, and a click picks a joint then too.
  *
  * The lines are in the stage's overlay group, which turns with the model, and are made on the first
  * show and kept, as the stage is; without the lines feature there are none. The preview's world has
@@ -28,6 +30,7 @@ import {
   writeJointLimitShape,
 } from '../_dbg__JointLimitLines';
 import { MODIFIER_DEBUG_COLORS } from '../_dbg__ModifierDebugDraw';
+import { createRagdollLines, type RagdollLines } from '../_dbg__RagdollLines';
 import {
   createSkeletonLines,
   type SkeletonLines,
@@ -42,6 +45,7 @@ import {
   pickBone,
   projectBone,
 } from './_dbg__AnimationEditorBones';
+import type { RagdollDraw } from './_dbg__AnimationEditorRagdollItems';
 import { createMaskLines, type MaskLines } from './_dbg__MaskLines';
 import styles from './AnimationEditor.module.scss';
 
@@ -73,6 +77,7 @@ const OPACITY = 0.95;
 /** A press that moved farther than this, in pixels, was a drag */
 const CLICK_DISTANCE = 4;
 
+const NO_FLOATS: readonly number[] = [];
 const segmentStart = new THREE.Vector3();
 const segmentEnd = new THREE.Vector3();
 
@@ -99,6 +104,8 @@ export type EditorSkeletonOpts = {
   settings: SkeletonSettings;
   /** A bone picked in the stage, null for none. */
   onPick: (bone: EditorBone | null) => void;
+  /** The ragdoll plan to draw at the pose, read at each update; null for none. */
+  getRagdoll?: () => RagdollDraw | null;
 };
 
 export type EditorSkeleton = {
@@ -200,6 +207,9 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
   let maskLines: MaskLines | null = null;
   let maskWeights: ArrayLike<number> | null = null;
   let limitLine: LineObject | null = null;
+  let ragdollLines: RagdollLines | null = null;
+  /** The ragdoll drawn at the last update, null for none */
+  let ragdoll: RagdollDraw | null = null;
   /** The model's joint limit records (the rig's over the defaults) and the selected bone's length
    * in its own frame */
   let limits: Float64Array | null = null;
@@ -224,11 +234,13 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
     view.height = opts.canvas.clientHeight;
   };
 
+  /** A joint can be picked: the skeleton or the ragdoll is drawn */
+  const isPickable = () => isDrawn() || Boolean(model && ragdoll);
   const pickAt = (at: { x: number; y: number }) =>
-    model && isDrawn() ? bones[pickBone(model.data.worldMatrices, view, at)] ?? null : null;
+    model && isPickable() ? bones[pickBone(model.data.worldMatrices, view, at)] ?? null : null;
 
   // As it was last drawn, which is what was clicked; a hidden skeleton has nothing to click
-  const pointer = listenPointer(opts.canvas, (at) => isDrawn() && opts.onPick(pickAt(at)));
+  const pointer = listenPointer(opts.canvas, (at) => isPickable() && opts.onPick(pickAt(at)));
 
   const makeLines = () => {
     const attach = { to: 'PARENT', parent: opts.group } as const;
@@ -259,6 +271,12 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
       persistent: true,
       attach,
     });
+    ragdollLines = createRagdollLines({
+      name: 'animationEditorSkeleton_ragdoll',
+      attach,
+      isOnTop: settings.isOnTop,
+      opacity: OPACITY,
+    });
   };
 
   /** The selected bone's limit at it: its share of the bone's length (its longest child's, else
@@ -266,8 +284,9 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
   const writeLimit = (line: LineObject, data: AnimationData) => {
     const writer = line.beginWrite();
     const bone = selected?.index ?? -1;
-    // A free joint (kind 0) has nothing to draw
-    if (bone >= 0 && limits?.[bone * JOINT_LIMIT_FLOATS] && isDrawn() && !maskWeights) {
+    // A free joint (kind 0) has nothing to draw; the ragdoll's joint is drawn in its place
+    const isLimitShown = isDrawn() && !maskWeights && !ragdoll;
+    if (bone >= 0 && limits?.[bone * JOINT_LIMIT_FLOATS] && isLimitShown) {
       // The bone's length in its own frame, for a hinge's arc: once per bone picked
       if (axisBone !== bone) {
         writeBoneLengthAxis(data.rig, model?.rig?.roles, bone, lengthAxis);
@@ -336,6 +355,12 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
     maskLines!.write(data, maskWeights, toGroup);
     writeSelected(selectedLine!, data.worldMatrices);
     writeLimit(limitLine!, data);
+    ragdollLines!.write(
+      ragdoll?.plan ?? null,
+      data.worldMatrices,
+      toGroup.elements,
+      ragdoll?.selected ?? -1
+    );
   };
 
   return {
@@ -351,6 +376,8 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
       lines?.setVisible(Boolean(next));
       selectedLine?.setVisible(false);
       limitLine?.setVisible(false);
+      ragdoll = null;
+      ragdollLines?.write(null, NO_FLOATS, NO_FLOATS, -1);
       maskWeights = null;
       maskLines?.hide();
     },
@@ -358,6 +385,7 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
       settings = next;
       lines?.setOnTop(next.isOnTop);
       maskLines?.setOnTop(next.isOnTop);
+      ragdollLines?.setOnTop(next.isOnTop);
     },
     setSelected: (bone) => (selected = bones[bone] ?? null),
     getSelected: () => selected,
@@ -370,6 +398,7 @@ export const createEditorSkeleton = (opts: EditorSkeletonOpts): EditorSkeleton =
         opts.group.updateWorldMatrix(true, false);
         toGroup.copy(opts.group.matrixWorld).invert().multiply(frame.matrixWorld);
         readView(camera, frame);
+        ragdoll = opts.getRagdoll?.() ?? null;
         writeLines(model);
       }
       const hovered = pointer.hover.isOver ? pickAt(pointer.hover) : null;

@@ -1,11 +1,12 @@
 // p383 Phases 3 and 5; p387 Phase 1 section 3 (the rig), Phase 2 section 2 (its editing), Phase 3
-// section 4 (the Bone mask); p401 Phase 4 (the joint limit)
+// section 4 (the Bone mask); p401 Phase 4 (the joint limit); p406 Phase 2 (the ragdoll)
 /**
  * The animation editor's Skeleton tab: the model's rig ("New rig…", its draft's rows, "Find roles
  * by name"), how the skeleton is drawn, the rig's sockets and their editing
  * (`_dbg__AnimationEditorRigItems.ts`), what the model holds at a socket
  * (`_dbg__AnimationEditorSocketItem.ts`), a Bone mask of the graph painted on the bones
- * (`_dbg__AnimationEditorBoneMaskItems.ts`), the model's bones as a tree with their roles, and
+ * (`_dbg__AnimationEditorBoneMaskItems.ts`), the rig's ragdoll body plan and its overrides
+ * (`_dbg__AnimationEditorRagdollItems.ts`), the model's bones as a tree with their roles, and
  * the selected bone's role, its joint limit (`_dbg__AnimationEditorLimitItems.ts`) and its
  * transforms as the clip moves it.
  */
@@ -34,6 +35,7 @@ import {
   type RigItemsCtx,
 } from './_dbg__AnimationEditorRigItems';
 import { getLimitFolder } from './_dbg__AnimationEditorLimitItems';
+import { getRagdollFolder, type RagdollItemsCtx } from './_dbg__AnimationEditorRagdollItems';
 import styles from './AnimationEditor.module.scss';
 
 export const ANIMATION_EDITOR_BONES_TAB_ID = 'animEditorSkeleton';
@@ -69,6 +71,9 @@ export type AnimationEditorBonesCtx = {
   /** A Bone mask painted on the bones; `setShown` hears whether its folder shows (open, the tab
    * mounted): the skeleton is in its colours meanwhile */
   boneMask: BoneMaskItemsCtx & { setShown: (isShown: boolean) => void };
+  /** The rig's ragdoll; `setShown` hears whether its folder shows: the stage draws the plan
+   * meanwhile */
+  ragdoll: RagdollItemsCtx & { setShown: (isShown: boolean) => void };
 };
 
 /** The model's rig and "New rig…" */
@@ -247,7 +252,11 @@ export const getBonesTab = (ctx: AnimationEditorBonesCtx): AnyDebuggerTabDef => 
   let revealSelected = () => {};
   let isMounted = false;
   let isMaskOpen = false;
-  const showMask = () => ctx.boneMask.setShown(isMounted && isMaskOpen);
+  let isRagdollOpen = false;
+  const showMask = () => {
+    ctx.boneMask.setShown(isMounted && isMaskOpen);
+    ctx.ragdoll.setShown(isMounted && isRagdollOpen);
+  };
   return {
     id: ANIMATION_EDITOR_BONES_TAB_ID,
     title: 'Skeleton',
@@ -269,6 +278,10 @@ export const getBonesTab = (ctx: AnimationEditorBonesCtx): AnyDebuggerTabDef => 
             getSocketItemFolder(ctx.item),
             getBoneMaskFolder(ctx.boneMask, (isOpen) => {
               isMaskOpen = isOpen;
+              showMask();
+            }),
+            getRagdollFolder(ctx.ragdoll, (isOpen) => {
+              isRagdollOpen = isOpen;
               showMask();
             }),
           ],

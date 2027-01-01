@@ -2,23 +2,23 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 6213,
-      "total": 6213
+      "documented": 6287,
+      "total": 6287
     },
     "members": {
-      "documented": 1551,
-      "total": 1551
+      "documented": 1567,
+      "total": 1567
     }
   },
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 5657,
-        "total": 5657
+        "documented": 5731,
+        "total": 5731
       },
       "members": {
-        "documented": 1375,
-        "total": 1375
+        "documented": 1391,
+        "total": 1391
       }
     },
     "toolkit": {
@@ -63,8 +63,8 @@
     },
     "engine/features/animation": {
       "exports": {
-        "documented": 234,
-        "total": 234
+        "documented": 235,
+        "total": 235
       },
       "members": {
         "documented": 0,
@@ -83,6 +83,20 @@
       "members": {
         "documented": 7,
         "total": 7
+      },
+      "undocumented": {
+        "exports": [],
+        "members": []
+      }
+    },
+    "engine/features/animation/ragdoll": {
+      "exports": {
+        "documented": 53,
+        "total": 53
+      },
+      "members": {
+        "documented": 0,
+        "total": 0
       },
       "undocumented": {
         "exports": [],
@@ -259,8 +273,8 @@
     },
     "engine/features/physics": {
       "exports": {
-        "documented": 283,
-        "total": 283
+        "documented": 286,
+        "total": 286
       },
       "members": {
         "documented": 34,
@@ -287,8 +301,8 @@
     },
     "engine/features/physics/backends/rapier": {
       "exports": {
-        "documented": 88,
-        "total": 88
+        "documented": 98,
+        "total": 98
       },
       "members": {
         "documented": 0,
@@ -305,8 +319,8 @@
         "total": 7
       },
       "members": {
-        "documented": 292,
-        "total": 292
+        "documented": 300,
+        "total": 300
       },
       "undocumented": {
         "exports": [],
@@ -329,8 +343,8 @@
     },
     "engine/features/physics/protocol": {
       "exports": {
-        "documented": 115,
-        "total": 115
+        "documented": 116,
+        "total": 116
       },
       "members": {
         "documented": 0,
@@ -347,8 +361,8 @@
         "total": 5
       },
       "members": {
-        "documented": 293,
-        "total": 293
+        "documented": 301,
+        "total": 301
       },
       "undocumented": {
         "exports": [],
@@ -371,8 +385,8 @@
     },
     "engine/features/physics/types": {
       "exports": {
-        "documented": 67,
-        "total": 67
+        "documented": 73,
+        "total": 73
       },
       "members": {
         "documented": 20,

@@ -1145,6 +1145,75 @@
       "resolvePose": "Function",
       "SLERP_MIN_DOT": "Variable"
     },
+    "src/_engine/features/animation/ragdoll/RagdollMath.ts": {
+      "add": "Function",
+      "axisAngle": "Function",
+      "centreRotation": "Function",
+      "conjugate": "Function",
+      "cross": "Function",
+      "dot": "Function",
+      "frameFromAxis": "Function",
+      "frameFromBone": "Function",
+      "fromBasis": "Function",
+      "length": "Function",
+      "mulQuat": "Function",
+      "normalize": "Function",
+      "percentile": "Function",
+      "positiveW": "Function",
+      "Quat": "TypeAlias",
+      "rotate": "Function",
+      "scale": "Function",
+      "shortestArc": "Function",
+      "sub": "Function",
+      "Vec3": "TypeAlias"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollMeshes.ts": {
+      "readInstanceRagdollMeshes": "Function",
+      "readRagdollMesh": "Function"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollOverrides.ts": {
+      "getRagdollDefProblems": "Function",
+      "mergeRagdollSegments": "Function",
+      "RagdollSegmentResolved": "TypeAlias",
+      "RagdollSegmentTable": "TypeAlias",
+      "RigRagdollDef": "TypeAlias",
+      "RigRagdollJointDef": "TypeAlias",
+      "RigRagdollSegmentDef": "TypeAlias"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollPlan.ts": {
+      "createRagdollPlan": "Function",
+      "RagdollBodyPlan": "TypeAlias",
+      "RagdollJointParams": "TypeAlias",
+      "RagdollJointPlan": "TypeAlias",
+      "RagdollPlan": "TypeAlias",
+      "RagdollPlanInput": "TypeAlias",
+      "RagdollPlanMesh": "TypeAlias",
+      "RagdollPlanOptions": "TypeAlias"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollPlanCache.ts": {
+      "getRigRagdollPlan": "Function"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollPoses.ts": {
+      "getRagdollBodyPoses": "Function",
+      "getRagdollReferencePoses": "Function",
+      "getRestWorldMatrices": "Function",
+      "measureRagdollJoint": "Function",
+      "RagdollBodyPose": "TypeAlias"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollSegments.ts": {
+      "HUMANOID_RAGDOLL_SEGMENTS": "Variable",
+      "RAGDOLL_SEGMENT_IDS": "Variable",
+      "RagdollJointDefault": "TypeAlias",
+      "RagdollLimbGroup": "TypeAlias",
+      "RagdollSegmentDefault": "TypeAlias",
+      "RagdollSegmentId": "TypeAlias"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollTestFigure.ts": {
+      "makeRagdollTestFigure": "Function",
+      "RAGDOLL_TEST_BONES": "Variable",
+      "RAGDOLL_TEST_ROLES": "Variable",
+      "RagdollTestBone": "TypeAlias"
+    },
     "src/_engine/features/animation/RigMatrices.ts": {
       "areMatricesAffine": "Function",
       "composeTRSMatrix": "Function",
@@ -1168,6 +1237,7 @@
     "src/_engine/features/animation/SkinnedBounds.ts": {
       "getSkinnedBoundingSphere": "Function",
       "getSkinnedRestBox": "Function",
+      "readAttributeFloats": "Function",
       "SKINNED_BOUNDS_MARGIN": "Variable"
     },
     "src/_engine/features/character/ActorKinds.ts": {
@@ -2477,7 +2547,9 @@
     "src/_engine/features/physics/backends/rapier/RapierEnums.ts": {
       "fromRapierBodyType": "Function",
       "fromRapierShapeType": "Function",
-      "toRapierBodyType": "Function"
+      "toRapierBodyType": "Function",
+      "toRawJointAxis": "Function",
+      "toRawMotorModel": "Function"
     },
     "src/_engine/features/physics/backends/rapier/RapierEvents.ts": {
       "cleanupColliderEventRegistrations": "Function",
@@ -2548,6 +2620,16 @@
       "toPlainVec": "Function",
       "toRapierCombineRule": "Function"
     },
+    "src/_engine/features/physics/backends/rapier/RapierVisualGroups.ts": {
+      "clearVisualGroups": "Function",
+      "forgetBodyHandle": "Function",
+      "forgetVisualGroupCollider": "Function",
+      "getDynamicBodyHandlesForTests": "Function",
+      "getStepHooks": "Function",
+      "noteBodyType": "Function",
+      "rebuildDynamicBodyHandles": "Function",
+      "registerVisualGroupCollider": "Function"
+    },
     "src/_engine/features/physics/backends/rapier/RapierWorld.ts": {
       "createWorld": "Function",
       "debugRender": "Function",
@@ -2600,6 +2682,7 @@
       "FEET_ONLY_COLLISION_GROUPS": "Variable",
       "FOOT_CAST_QUERY_GROUPS": "Variable",
       "packInteractionGroups": "Function",
+      "RAGDOLL_COLLISION_GROUPS": "Variable",
       "RESERVED_INTERACTION_GROUPS": "Variable"
     },
     "src/_engine/features/physics/MeshPhysics.ts": {
@@ -2681,6 +2764,10 @@
       "readPhysicsShownStep": "Function",
       "resetPhysicsInterpolationHistory": "Function",
       "setPhysicsInterpolationPinnedToNewest": "Function"
+    },
+    "src/_engine/features/physics/PhysicsJointKinds.ts": {
+      "assertAxisJoint": "Function",
+      "assertUnitJoint": "Function"
     },
     "src/_engine/features/physics/PhysicsJoints.ts": {
       "createJoint": "Function",
@@ -2984,6 +3071,7 @@
       "InitPhysicsResponse": "TypeAlias",
       "JointAnchor1Response": "TypeAlias",
       "JointAnchor2Response": "TypeAlias",
+      "JointAxisLimitsResponse": "TypeAlias",
       "JointBody1IdResponse": "TypeAlias",
       "JointBody2IdResponse": "TypeAlias",
       "JointContactsEnabledResponse": "TypeAlias",
@@ -3124,9 +3212,15 @@
       "TempContactForceEvent": "Interface"
     },
     "src/_engine/features/physics/types/PhysicsJointTypes.ts": {
+      "JOINT_ANGULAR_AXES": "Variable",
+      "JointAngularAxis": "TypeAlias",
       "JointAPI": "TypeAlias",
       "JointAxesMask": "Enum",
+      "JointAxisLimits": "TypeAlias",
+      "JointAxisMotors": "TypeAlias",
+      "JointLimits": "TypeAlias",
       "JointMotorModel": "TypeAlias",
+      "JointMotorParams": "TypeAlias",
       "JointParams": "TypeAlias",
       "MultibodyJointAPI": "TypeAlias",
       "MultibodyJointParams": "TypeAlias"
@@ -8661,9 +8755,25 @@
       "CrossFadeOptions",
       "GetAimAnglesOptions",
       "HUMANOID_JOINT_LIMITS",
+      "HUMANOID_RAGDOLL_SEGMENTS",
       "PlayClipOptions",
+      "RAGDOLL_SEGMENT_IDS",
+      "RagdollBodyPlan",
+      "RagdollJointDefault",
+      "RagdollJointParams",
+      "RagdollJointPlan",
+      "RagdollLimbGroup",
+      "RagdollPlan",
+      "RagdollPlanInput",
+      "RagdollPlanMesh",
+      "RagdollPlanOptions",
+      "RagdollSegmentDefault",
+      "RagdollSegmentId",
       "RequestAnimationActionOptions",
       "RigJointLimitDef",
+      "RigRagdollDef",
+      "RigRagdollJointDef",
+      "RigRagdollSegmentDef",
       "RigSocketDef",
       "SetAnimationClipSetOptions",
       "SetAnimationGraphOptions",
@@ -8671,6 +8781,7 @@
       "animation",
       "attachToBone",
       "clearAnimationGraph",
+      "createRagdollPlan",
       "crossFadeTo",
       "defineAnimGraph",
       "defineClipSet",
@@ -9193,8 +9304,13 @@
       "HeightfieldGrid",
       "InteractionGroupsAPI",
       "JointAPI",
+      "JointAngularAxis",
       "JointAxesMask",
+      "JointAxisLimits",
+      "JointAxisMotors",
+      "JointLimits",
       "JointMotorModel",
+      "JointMotorParams",
       "JointParams",
       "MultibodyJointAPI",
       "MultibodyJointParams",
@@ -9222,6 +9338,7 @@
       "PhysicsWorkerTarget",
       "PoseArray",
       "QueryFilterFlags",
+      "RAGDOLL_COLLISION_GROUPS",
       "RAY_BATCH_IN_STRIDE",
       "RAY_BATCH_OUT_STRIDE",
       "RESERVED_INTERACTION_GROUPS",

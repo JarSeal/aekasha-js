@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-1 implemented
+Status: in progress | Phases 0-2 implemented
 Category: Animation, Characters, Physics
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Blocks: p407_powered-ragdoll-and-hit-reactions.md
@@ -539,7 +539,7 @@ What this asks of the later phases:
   Its colliders take `RAGDOLL_COLLISION_GROUPS`.
 - **Phase 3's `VISUAL` ragdoll** gives each collider `visualGroup` (a number per ragdoll instance) and each body `userData: { excludeFromProbe: true }`. A pooled ragdoll's joints are made in the load with their settings, so an enable at a step needs no joint call.
 
-### Phase 2: The body plan
+### Phase 2: The body plan — done
 - `createRagdollPlan`, the rig JSON's `ragdoll`, the defaults, the Skeleton tab. Tests: the plan on the three humanoid rigs (segment sizes against the mesh, masses summing to the total).
 
 #### Grounding (2027-01-01)
@@ -749,6 +749,77 @@ Code: `createRagdollPlan`'s `massUniformity` now defaults to 0.25. The tests tha
 - **For Phase 3:**
   - **A scene's data lists a rig only for role masks, IK, role notifies or sockets** (`devTools/gather/animation.ts`). A ragdolling scene needs its import's rig for the roles and the `ragdoll`, so whatever opts a character in (the character asset's `ragdoll` key) has to list its visual's rig too.
   - The plan's keys are object identities: the scene data's rig objects and role maps are stable, and an instance's roles are its graph's (`AnimGraphInstance.roles`) or its import's rig's.
+
+**Section 4: the Skeleton tab (2027-01-01).**
+- **The draw** (`debug/_dbg__RagdollLines.ts`, beside the joint limit's lines, so Phase 3 can draw a live ragdoll with it):
+  - `writeRagdollPlan(writers, plan, worldMatrices, toGroup, selected)`: each body's capsule where its bone puts it at the pose (two rings, four half circles, four lines); each joint's frame on its parent body (`frame1` without its centre: x along the child's bone in the reference posture, y the figure's left; a hinge's x its axis); the selected body's joint's ranges (a ball joint's x swung about y and about z, its y twisted about x; a hinge's child direction swept about its axis, 0° along the straight limb).
+  - Each range is drawn about one axis alone: Rapier's per-axis limits hold that only roughly when a joint turns about several (Section 1's measure note).
+  - Six lines (one colour each): the bodies, the selected body, the three axes, the ranges. Nothing allocates a frame: the poses and the joints' frames go through arrays made once per plan (a `WeakMap`).
+  - `createRagdollLines` makes them.
+- **The stage** (`_dbg__AnimationEditorSkeleton.ts`): `getRagdoll` in its options, read at each update.
+  - While the Ragdoll folder shows (open, and the tab mounted: the Bone mask folder's rule), the plan is drawn whatever the skeleton's settings say, and the joints can be picked then too.
+  - The selected bone's IK joint limit isn't drawn under it (two different limits at one joint).
+  - Every joint's frame shows at 0.45 of its size. The selected segment's joint shows at full size with its ranges: 0.8 of its child body's length along its bone (a limb's capsule's whole length, a torso piece's width across it), the IK limit's share, worked out once per plan. Only that joint's ranges are drawn, since every joint's at once hid the capsules.
+  - The selected capsule is magenta: the skeleton's white for a selection doesn't read on the light mannequins.
+- **The Ragdoll folder** (`_dbg__AnimationEditorRagdollItems.ts`, after the Bone mask folder in the tab's first pane), in this order:
+  - a note (no rig JSON, the plan's error, "Select a bone…");
+  - Plan ("14 bodies, 13 joints, 70.0 kg");
+  - Total mass (kg);
+  - Segment: the selected bone's, i.e. the one it starts, else the body carrying it (`getBoneRagdollSegment`: a hand's bone edits the hand's segment, off, "its bones in LEFT_LOWER_ARM"). A select of the 16 picks its bone, and one the rig has no bone for is told;
+  - Body: mass, capsule, fitted or the rig's size, the bones carried, or why it has none;
+  - On (disabled for a required segment);
+  - Capsule (Along, Across);
+  - Radius (m), Half height (m), Offset (m), and Fit again (the size and move taken out);
+  - Mass share (%);
+  - Joint (its ranges in a line; the chest's "the whole spine's: no abdomen");
+  - Twist, Swing Y, Swing Z (a ball joint) or Hinge (°) range sliders;
+  - Reset the segment.
+- **The edits:**
+  - Each edit writes the rig's whole `ragdoll` through `editAsset`. A drag's ticks carry a coalesce key and its end doesn't, the joint limit folder's pattern: a slider's end repeats the last tick's value, which records nothing, so a drag is one entry.
+  - The values come from the plan as edited. `createRagdollPlanSource` uses the engine's cache by the instance's rig and the draft's `roles` and `ragdoll` objects (the drafts are copy-on-write, so an edit is a new `ragdoll` and a new plan), and reads the instance's meshes once per instance (`readInstanceRagdollMeshes` on the preview's world).
+  - A plan costs 8.2 ms on MPFB (17,461 vertices), 3.5 on UAL (8,546) and 0.7 on Ækasha (1,126), in Node. So a drag makes at most one plan a frame, and the plan's fit needn't be split from its overrides.
+- **Pure** (`_dbg__RagdollEdit.ts`):
+  - `getStartedSegment` (a required segment over another on one bone), `getBoneRagdollSegment`, `getSegmentBone`;
+  - `getRagdollSegmentView` (the merged defaults, the override, the body, the joint that applies, `isWholeSpine`);
+  - the setters `setRagdollSegmentValue`, `setRagdollJointRange` (whole degrees; the chest's default by the joint it has), `setRagdollMass`, `fitRagdollSegment`, `resetRagdollSegment`. A value at its default is left out, an emptied segment, `segments` and `ragdoll` are taken out, segments go in the table's order and keys in the schema's;
+  - `describeRagdollSegment`, `formatRagdollJoint`.
+- **Moved:** the ring figure from `RagdollPlan.test.ts` into `ragdoll/RagdollTestFigure.ts` (tests only: `makeRagdollTestFigure`, `RAGDOLL_TEST_BONES`, `RAGDOLL_TEST_ROLES`), so the editor's tests make real plans.
+- Tests:
+  - `_dbg__RagdollEdit.test.ts`: the segments a bone starts and is carried by; the views; the setters' defaults, order and tidying; the chest's default both ways; what the edits write passing `getRagdollDefProblems` and made by the plan; the descriptions.
+  - `_dbg__RagdollLines.test.ts`: on the figure at rest, every capsule point on its body's surface; each frame at its joint's anchor; the elbow's arc from along the straight forearm to 145° forward; the shoulder's swings at -120°, 45°, -20° and 90° from x and its twist ±60°; the group's matrix on every point; the same segments drawn twice.
+  - `_dbg__AnimationEditorRagdollItems.test.ts`: over a real draft, the segment select, a drag one entry, the plan made again, the size, Fit again, a reset and its undo, a hand on (15 bodies), the pelvis's defaults taken out, the chest's whole spine, the draw's selected body.
+  - `_dbg__AnimationEditorSkeleton.test.ts`: the stage's six lines drawn whatever the settings, a pick while the skeleton is hidden, the IK limit hidden under it and back, and the folder shown only while open and mounted.
+
+    Its wide lines are now preloaded thick (`preloadFatLineBackend` in `beforeAll`) and counted by backend (a thick line's segments are its instances). A wide line starts thin and swaps when the chunk arrives, so under the full suite's load "names the joint under the pointer" read a swapped line's `drawRange` (`Infinity`). The new test ahead of it had shifted the timing.
+- **In the browser** (`.cache/look/p406p2s4.mts`, the Windows Chrome on WebGPU, RDNA 3; the shots and `p406crop.mjs`'s crops in `.cache/look/p406p2s4/`): the three humanoids in the editor, the folder open.
+  - Each plan read "14 bodies, 13 joints, 70.0 kg".
+  - The capsules sat on the mesh at rest and followed `Idle_Loop` held at 0.5 s.
+  - The left upper arm's Body and Joint rows: UAL 2.67 kg, 6.3 × 7.4 cm, fitted to 170 vertices; Ækasha 5.8 × 7.9 cm, 60; MPFB 5.5 × 7.1 cm, 533, carrying `upperarm01.L` and `upperarm02.L`. Each a ball joint, twist ±60°.
+  - The forearm a hinge 0° to 145°. Its radius stepped up twice into the rig's draft (`{"segments":{"LEFT_LOWER_ARM":{"radius":0.053}}}`), the Body then "the rig's size", and undone with no draft left.
+  - No console error.
+  - It found the two changes above. The first shots had a white selected capsule lost on the mannequin, and ranges at 0.6 of the child's half length, about 20 px at the stage's framing.
+  - Seen: the shoulder's ranges hang from it in the standing posture, the Swing Z arc reaching the T-posed arm at its 90° end. The elbow's hinge arc lies horizontal in the T-pose, edge-on from the default camera.
+- The checks: `yarn test` 8398 passed (one run failed `BoneSockets.test.ts`' allocation check under load, untouched here; it passes alone and on the rerun); tsc (both projects) clean; lint clean but the two `no-console` warnings; the docs ratchet at 100 % (nothing to look at).
+
+**Section 5: the close (2027-01-01).**
+- Notes:
+  - the animation notes gain a bullet, The ragdoll body plan, after Joint limits in The animation graph (so no new `aek:covers`), and the ragdoll body plan in their first line;
+  - the editor notes gain the Ragdoll folder in the Skeleton tab's bullet, after the joint limit's, and p406 in their first line;
+  - the root `CLAUDE.md`'s `animation()` line in Bootstrap flow and both map lines name p406.
+- `yarn verify:baselines` recorded (`--update`): the API's 53 ragdoll exports, `readAttributeFloats`, and Phase 1's physics names, which Phase 1 hadn't recorded; the docs at 100 %; no debug code in the production build or the embeds. The bundle's only changes are Phase 1's physics chunks: `EngineRapier.js` +0.9 kB gzip (+1.0 in the worker), `PhysicsWorker.js` +0.2, `physicsJsonCode.js` +0.3, the first download's physics group +0.6 kB (38 → 39 modules: `PhysicsJointKinds.ts`). The embeds' changes are a few bytes of chunk noise.
+- `yarn sbp`: nothing of Phase 2 in any chunk (the ragdoll has no shipping caller yet; the animation group unchanged). Phase 1's growth had put the physics group 0.3 KiB over its 31 KiB budget and `assets/index.js` 0.1 over its 459. So `sbp.config.ts` raises the physics group 31 → 33 KiB, `assets/index.js` 459 → 461 and the initial download 464 → 465 KiB (463.8), each at least 1 KiB over, with the growth in their comments. After that, all 64 budgets pass.
+- The checks: `yarn test` 8398 passed; tsc (both projects) clean; lint clean but the two `no-console` warnings.
+
+**What Phase 2 gives Phase 3:**
+- **The plan per instance:** `getRigRagdollPlan(rig, roles, ragdoll, () => readInstanceRagdollMeshes(data, world), opts?)`, cached by the identity of each. The rig is the scene data's (its `ragdoll` with it), the roles the graph's (`AnimGraphInstance.roles`) or the import's rig's. A miss costs 0.7-8.2 ms (Ækasha to MPFB, in Node), so the first plan of a rig belongs in the load, with the pooled bodies (Phase 0's V3), not at the start. Whether an instance-level `getRagdollPlan(entityId)` goes public is Phase 3's (R10).
+- **The bodies at the shown pose:** each `RagdollBodyPlan`'s `bone` and its `offset` in that bone's frame. `RagdollPoses.ts`' `getRagdollBodyPoses` places every body from a pose's world matrices (the root's space; × the root's world matrix for the world). The capsule lies along the body's y, so a collider needs no rotation: `radius`, `halfHeight`, `mass`, `angularDamping` as they are. The bodies' velocities (the bones' motion over the last frame) are Phase 3's.
+- **The joints:** each `RagdollJointPlan`'s `params` are `RagdollJointParams`, `JointParams` without the two bodies' ids: the frames (`frame1` with the ranges' centre in it), the anchors, the per-axis `limits`, the friction `motors` and `contactsEnabled: false`. Phase 3 adds the ids. The colliders take `RAGDOLL_COLLISION_GROUPS`, a `VISUAL` one's also a `visualGroup` and `excludeFromProbe` (Phase 1).
+- **The `RAGDOLL` modifier's bones:** a body drives its `bone` (the body's pose × its `offset` inverted), and its `bones` list the rest it carries (a forearm's hand and fingers, MPFB's twist bones), which keep their local pose under it. The bones above the pelvis (a rig's `root`, its `Armature`'s joints) are no body's: the modifier leaves them to the pose and the root's following of the pelvis (the scope's).
+- **The world's PGS iterations:** the ragdolls hold at 4 internal PGS iterations (Section 2's verdict), a world setting that steps every body. Phase 3 decides how a scene asks for it.
+- **The start pose:** the arms of an idle rest on the hips, so unjoined capsules touch at a start (Section 1: up to 10 cm into MPFB's thighs in the reference posture). Phase 3 measures what the solver does with that (a push apart at the first steps) and, if it shows, turns those pairs' contacts off for the first steps or starts the arms a little out.
+- **The rig in a scene's data:** a scene lists a rig only for role masks, IK, role notifies or sockets (Section 3), so the character asset's `ragdoll` key (Phase 4) has the gather list its visual's rig too. Until then a test or a scene lists the rig by a socket or a mask.
+- **The draw:** `debug/_dbg__RagdollLines.ts`' `createRagdollLines().write(plan, worldMatrices, toGroup, selected)` draws a plan at any pose's world matrices, so a live ragdoll is drawn at the bones its modifier wrote (the Animation section's toggle, or the modifiers' draw). The editor's Ragdoll folder edits the rig's `ragdoll` for every instance after the save.
+- **Not read:** p401's `limits` (the ragdoll's ranges are the table's and the rig's `ragdoll`'s). Each body's `group` is p407's limb group.
 
 ### Phase 3: The ragdoll and `RAGDOLL`
 - The start and stop, both modes (the bodies pooled: Phase 0's V3), the modifier, the root following the pelvis, the bounds. Tests on real Rapier (`MAIN_THREAD`): a fall, the pose read back, `SIMULATED`'s path the same on every run.

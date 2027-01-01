@@ -142,6 +142,11 @@ import {
   createBodyKeys,
   writeBodyInput,
 } from './_dbg__BodyControls';
+import {
+  createRagdollPlanSource,
+  getRagdollDraw,
+  type RagdollItemsCtx,
+} from './_dbg__AnimationEditorRagdollItems';
 import styles from './AnimationEditor.module.scss';
 
 export { ANIMATION_EDITOR_VIEW_ID } from './_dbg__AnimationEditorStage';
@@ -245,6 +250,21 @@ const masks = createEditorMasks({
   refresh: () => ui?.drawer.refresh(),
   notify: (message) => addDebugToast({ type: 'alert', title: TITLE, message }),
 });
+
+// p406 Phase 2 (section 4)
+/** The Skeleton tab's Ragdoll folder: the shown model's plan as its rig is edited, which the stage
+ * draws while the folder shows */
+const getRagdollPlan = createRagdollPlanSource(() => preview);
+let isRagdollShown = false;
+const ragdollCtx: RagdollItemsCtx = {
+  getRig: () => (state.modelId ? getModelRig(getData(), state.modelId) : undefined),
+  getPlan: () => getRagdollPlan(ragdollCtx.getRig()),
+  getBoneNames: () => preview?.getInstance()?.rig.names ?? [],
+  getSelectedBone: () => ui?.skeleton.getSelected() ?? null,
+  selectBone: (index) => selectBone(ui?.skeleton.getBones()[index] ?? null),
+  notify: (message, isError) =>
+    addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
+};
 
 const setBodyControls = (changes: Partial<BodyControls>, last: boolean) => {
   Object.assign(state.sandbox.body, changes);
@@ -792,6 +812,12 @@ const getDrawerTabs = () =>
         notify: (message, isError) =>
           addDebugToast({ type: isError ? 'alert' : 'info', title: TITLE, message }),
       },
+      ragdoll: {
+        ...ragdollCtx,
+        setShown: (isShown) => {
+          isRagdollShown = isShown;
+        },
+      },
       item: {
         getData,
         getModelId: () => state.modelId,
@@ -950,6 +976,7 @@ const createUI = () => {
     getCamera: () => getViewCam()?.camera ?? null,
     settings: state.skeleton,
     onPick: selectBone,
+    getRagdoll: () => (isRagdollShown ? getRagdollDraw(ragdollCtx) : null),
   });
   const stage = ensureStage();
   const rootMotion = createEditorRootMotion({
