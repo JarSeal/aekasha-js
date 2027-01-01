@@ -250,14 +250,172 @@ The figures, 10 s a run, peak and rest as S4's:
 
 **V1: met** with Section 1's setup (`ANATOMICAL_CENTRED`, de Leva's masses, angular damping 2, joint friction 0.5, 10 × 4 iterations), in the gym and in all three targets. Not met with the plan's setup (p401's full ranges), so Phase 2's body plan takes the anatomical ranges and their centred frames.
 
+**Section 3: the hash (2027-01-01).**
+
+What was built:
+- The `visualCorner` and `visualProps` cases in `_dbg__RagdollSpike.ts`. A visual ragdoll's colliders carry `visualRagdoll` (its number) and its bodies the user data `excludeFromProbe`.
+  - `visualCorner`: lying on its back in the ground's corner, at (90, 90).
+  - `visualProps`: dropped from 2 m through the cube and the two Suzannes as they fall, at (3, 2.5).
+
+  Both use the tuned limits, damping and friction, but keep the world's own PGS iterations (1). So their base run is the gym with no ragdoll param. `?ragdollSpikeHook=off` leaves `visualRagdoll` out but keeps `excludeFromProbe`, to see the check fail.
+- A variant's own `sameHashAs` (`scenes.config.ts`' `SameHashAsSetting`). It replaces the scene's and may be limited to some `configs`. Where both runs have a characters' path hash (`MAIN_THREAD`), the paths must be equal too. It is read through `sceneSelect.ts`' `getRunSameHashAs`, the start's check covers the variants' run names, and `sceneSelect.test.ts` has three new cases.
+- The gym's spike variants, kept for Phase 3's permanent check, all with `debugger: false`:
+
+  | Variant | Params | `sameHashAs` |
+  |---|---|---|
+  | `spikeBase` | `gymCharacters=off` | none |
+  | `spikeVisualCorner` | `gymCharacters=off`, `ragdollSpike=visualCorner` | `@spikeBase` |
+  | `spikeVisualProps` | `gymCharacters=off`, `ragdollSpike=visualProps` | `@spikeBase` |
+  | `spikeCourseVisual` | `ragdollSpike=visualCorner`, the course's input script | `@course`, `mainThread` only (the course's worker hash is p428's) |
+- The driver (`ragdollSpikeGym.ts`) takes the visual cases and prints a page error's stack.
+
+A bug the first run found: **the contact-pair hook can't call into Rapier.** During the step, any call into the world throws ("recursive use of an object detected which would lead to unsafe aliasing in rust"), here the other body's `isDynamic()`. Rapier reads a throwing hook as a refused pair, so every pair was refused, the gym's fixed ground included. The visual ragdoll fell through it and world bounds deleted it at -50 m. Section 1's test passed only because its ground was a collider without a body, where the hook passes before the call. The test's ground is now a `FIXED` body.
+
+The fix (spike form): right before each step with hooks, the backend notes the dynamic bodies' handles in a set (`forEachRigidBody`), and the hook reads only that set and the visual colliders' map.
+
+A second finding: **a world with a hooked collider must get the hooks on every step.** A step without them crashes in Rapier's wasm (`Cannot read properties of null (reading 'bind')`). The backend's step passes them, but `WorldAPI.step()` (app code's step, `EngineWorldProxyAPI`) passes none.
+
+The runs (`yarn verify:scenes --only 'thirdPersonGymScene@spike*,thirdPersonGymScene@course' --config mainThread,workerSab,workerMsg`, 600 steps):
+
+| Run | `mainThread` | `workerSab` | `workerMsg` |
+|---|---|---|---|
+| `@spikeBase` | `ef57ca55` | `ef57ca55` | `ef57ca55` |
+| `@spikeVisualCorner` | `ef57ca55` | `ef57ca55` | `ef57ca55` |
+| `@spikeVisualProps` | `ef57ca55` | `ef57ca55` | `ef57ca55` |
+| `@course` | `0ab89064`, paths `ddc3bdd3` | `e25fd69e` | `e25fd69e` |
+| `@spikeCourseVisual` | `0ab89064`, paths `ddc3bdd3` | `e25fd69e` | `e25fd69e` |
+| `visualProps` with the hook off | `477bc4f6` | `477bc4f6` | (not run) |
+
+- Both visual cases hash as the base, in all three targets. With the hook off, the same ragdoll meets the props and the hash moves: the check sees a ragdoll that touches the gym.
+- With characters on `MAIN_THREAD`, the course keeps its probe hash and every character's path.
+- The ragdolls land and rest as a simulated one does (the driver, all three targets alike):
+
+  | Case | Peak speed | Past Rapier's limits: peak | At rest |
+  |---|---|---|---|
+  | `visualCorner` | 3.3 m/s | 3.1° | 0.05° |
+  | `visualProps` | 3.8 m/s | 5.6° | 1.04° |
+
+  Both are still at 10 s, at the world's PGS 1.
+- The filter's cost, raw Rapier in Node, a world of resting boxes and 13 hooked capsules:
+
+  | Bodies | No hooks | The hook | The hook + the set rebuilt a step |
+  |---|---|---|---|
+  | 100 | 26 µs | 27 µs | 30 µs |
+  | 500 | 102 µs | 100 µs | 122 µs |
+  | 2000 | 398 µs | 381 µs | 553 µs |
+
+  The hook is free: Rapier asks it only for a pair with a hooked collider. The spike's rebuild costs about 0.08 µs a body a step.
+
+**V2: met.** A visual ragdoll leaves the gym's hash and the characters' paths alone, in all three targets, with its own bodies left out of the probe. The second world isn't needed.
+
+What this asks of Phase 1:
+- The hook reads only engine-side state. The dynamic body set is kept where a body's type changes, instead of rebuilt a step:
+  - the create;
+  - `setBodyType`, which the tiers use;
+  - world bounds' freeze;
+  - a detach, a reattach and a delete;
+  - a snapshot restore, which rebuilds it from the world.
+- Every step of a world with a hooked collider passes the hooks, `WorldAPI.step()` included.
+- `EngineRapier.test.ts` keeps a `FIXED` body's ground in the filter's case.
+- The probe flag is as the spike's: user data read through `getUserDataSync`, whose proxy copy comes from the create's params in both targets.
+
+**Section 4: i250 and multibody (2027-01-01).**
+
+What was built:
+- Three cases in `_dbg__RagdollSpike.ts`, all with the tuned setup (PGS 4) and the characters off:
+  - `pool`: a simulated ragdoll lies on its back 4 m from the spot from the load ("the other joints"). A second one, the faller, is made in the load at the drop case's pose, joined while enabled, then disabled (`setEnabled(false)`) before the first step. At step 300 an `APP_PHYSICS_STEP` system enables it at that pose, with every body pushed at 1 m/s.
+  - `create`: the same faller made at step 300 with that push.
+    - On `MAIN_THREAD` it is made inside step 300's `APP_PHYSICS_STEP` system, synchronously.
+    - In the worker targets it is made behind a step gate (`addPhysicsStepGate(300)`, added in the load). It is requested after step 299 and awaited, and the gate is released once every body and joint exists.
+    - `?ragdollSpikeCreate=gate` takes the gate on `MAIN_THREAD` too.
+  - `soak`: the lying ragdoll and a pool of two fallers. Every 300 steps, one faller is enabled and dropped while the other is disabled where it lay. It runs 18 000 steps (5 minutes, 60 cycles) and logs a line every 1800 steps.
+  - The controls, `lie` and `soakLie`: the lying ragdoll alone.
+
+  The figures come at step 900 (10 s after the start): the faller's, S4's with the last 2 s as the rest window, and the lying ragdoll's over steps 300-900 and 600-900. Those are its fastest body and turn, and how far any body rose or drifted from where it lay at step 300.
+- **The lying ragdoll is kept awake** from step 300 on (`wakeUp()` on each body every step, a one-way command captured for its step). The first runs found it asleep: its figures read exactly 0, and Rapier doesn't solve a sleeping body's joints, so it couldn't show i250's symptom.
+- **The seam gained create-time settings:** `contactsEnabled` on `SPHERICAL` and `REVOLUTE`, and `REVOLUTE`'s `limits` and `motorFriction`. They're needed because `MAIN_THREAD`'s `createJoint` returns the joint's API a microtask later, after the frame's steps, so a joint made inside a step can't be set up by calls after its create. Every case now makes its joints this way, and Section 3's variants kept their hashes (`ef57ca55`; `0ab89064` / `e25fd69e`).
+- The scene runner's variants `spikePool`, `spikeCreate` and `spikeCreateGate`, each probed at 900 steps. `spikeCreateGate` has `sameHashAs` `@spikeCreate` on `mainThread`: a create behind the gate makes the world a create inside the step does.
+- The driver takes the new cases and `--create-gate`. It prints each `[RagdollSpike] i250` and `soak` line as it comes.
+
+The figures at step 900, the same to every printed digit in `pool`, `create` (on `MAIN_THREAD` inside the step; behind the gate in the worker targets and with `--create-gate`) and all three targets:
+
+| | Peak speed | Past Rapier's limits: peak | At rest (the last 2 s) |
+|---|---|---|---|
+| The faller | 6.29 m/s | 8.7° (right ankle) | 0.06°, gap 0.04 mm, asleep |
+
+| The lying ragdoll, awake | Fastest body | Fastest turn | Rose | Drifted |
+|---|---|---|---|---|
+| steps 300-900, `pool` / `create` | 4.1 cm/s | 0.81 rad/s | 0.28 cm | 4.6 cm |
+| steps 600-900, `pool` / `create` | 3.9 cm/s | 0.80 rad/s | 0.28 cm | 3.2 cm |
+| both windows, `lie` (alone) | the same | the same | the same | the same |
+
+- **The pooled and the created faller don't touch the other ragdoll's solve.** The lying ragdoll moves the same, to every digit, with a ragdoll disabled beside it for 300 steps and then enabled, with one made at step 300, and with none.
+- **The gated create's hold:** 4.4-7.1 ms from the request to the last reply (`MAIN_THREAD` 4.4, `workerSab` 4.7-6.5, `workerMsg` 5.4-7.1), inside the frame, so no frame was held. The next frame stepped 300 as it would have anyway.
+
+The probe hashes (`yarn verify:scenes --only 'thirdPersonGymScene@spike*' --config mainThread,workerSab,workerMsg`, run twice; both runs alike in all 21 runs):
+
+| Run | `mainThread` | `workerSab` | `workerMsg` |
+|---|---|---|---|
+| `@spikePool` | `f3daa4cc` | `f3daa4cc` | `f3daa4cc` |
+| `@spikeCreate` | `f3daa4cc` | `f3daa4cc` | `f3daa4cc` |
+| `@spikeCreateGate` | `f3daa4cc` | `f3daa4cc` | `f3daa4cc` |
+
+**Pooled and created are the same world at step 900, bit for bit,** in all three targets and on every visit. A ragdoll disabled since the load and enabled at a step becomes exactly the one made at that step. Nothing of its 300 disabled steps shows.
+
+The soak (`workerSab` and `workerMsg`, the same to every digit at every line; each window's worst):
+
+| At step | The lying ragdoll: fastest body, turn | Rose (since step 300) | Drifted (since step 300) | The fallers' fastest body |
+|---|---|---|---|---|
+| 2100 | 4.1 cm/s, 0.86 rad/s | 0.4 cm | 7.6 cm | 7.1 m/s |
+| 5700 | 3.8 cm/s, 0.79 rad/s | 1.5 cm | 18.5 cm | 7.2 m/s |
+| 9300 | 4.0 cm/s, 0.82 rad/s | 2.1 cm | 29.3 cm | 7.7 m/s |
+| 12 900 | 3.3 cm/s, 0.60 rad/s | 2.6 cm | 31.6 cm | 7.7 m/s |
+| 16 500 | 2.5 cm/s, 0.51 rad/s | 3.1 cm | 35.2 cm | 6.8 m/s |
+| 18 300 (end) | 3.0 cm/s, 0.55 rad/s | 3.0 cm | 36.3 cm | 6.8 m/s |
+
+The control, `soakLie` (the lying ragdoll alone, `workerSab`), gives the lying ragdoll's figures **the same to every digit at all ten lines.** The creep above is its own: the pool cycling 4 m away changes nothing in it over 5 minutes.
+
+- No body of the fallers went over 7.7 m/s in 60 cycles (no fling; the check counts any over 30 m/s).
+- **An awake ragdoll lying on the ground creeps:** 36 cm in 5 minutes, turning up to 0.86 rad/s, its highest-risen body 3 cm over where it lay. Asleep it is still (the first runs' zeros). So Phase 3's ragdoll has to be let sleep, and nothing may wake its bodies every step: the `RAGDOLL` modifier only reads them. A powered ragdoll (p407) keeps its bodies awake, so p407 measures this creep under its motors.
+
+**V3: met, pooled.** Both ways are clean: no panic, the other ragdoll unchanged to the bit, the same hash on every visit in all three targets, and a 5-minute soak in both worker timings without a rise or a fling (the lying ragdoll's creep is the same without the pool). By V3's rule that's pooled. Created behind a step gate is deterministic in all three targets too, and costs under a frame here. So neither way limits a `SIMULATED` start to `MAIN_THREAD`. What does limit it is the start's decision, which comes from the characters' step state, deterministic only on `MAIN_THREAD` (p428).
+
+i250's second symptom didn't show in this pattern on 0.21.0: joints made on enabled bodies, the bodies disabled and stepped so, then enabled, 60 times over. i250 records it, and what is still unchecked.
+
+What this asks of the later phases:
+- **Phase 1:**
+  - the joints' create-time settings (contacts, limits, motors in the params), so a joint made at a step needs no calls after it: the joint JSON's `limits` and `motors` are the same shape;
+  - a `SPHERICAL` or `REVOLUTE` joint's frames (Sections 1-2).
+- **Phase 3:** the start takes the pool.
+  - The bodies and joints are made with the instance (or on its first ragdoll), joined enabled, and disabled with `setEnabled` in the load or at the step.
+  - A start enables them at a step, setting their poses and velocities then.
+  - A stop disables them where they are.
+  - The pool's bodies stay out of the tiers while pooled. Their rule gives a jointed group `STATIC` for `DISABLED` (`toJointSafeTier`), which a pool's disable would fight. A dead ragdoll asleep can still go `STATIC` through the tiers.
+  - The step gate stays the fallback for a ragdoll no pool holds (one made for a death of an instance made mid-scene).
+
+**V4: no change in sight.**
+- npm's newest is still 0.21.0 (the canary `0.0.0-b716d37-20260925` is its own commit).
+- rapier.js moved into `dimforge/rapier` (`bindings/typescript`) in September 2026. Its master (2026-12) is 5 commits past the 0.21.0 release, none in `bindings/typescript`.
+- There, `RawMultibodyJointSet` still has only the limits' getters. Its per-axis and ball motors are commented out, and so are `UnitMultibodyJoint`'s limits and motors and `SphericalMultibodyJoint`'s motors, the last under "Unsupported by this alpha release".
+- No open pull request adds them. The open multibody work is the Rust core's: #1028, #1041 and #1042, a dynamic root's rotation and velocity.
+- D6 stands: impulse joints.
+- Not ours, but for p428's record: rapier #1054 and #1112 (open) report platform maths breaking `enhanced-determinism` between native builds (`AngularLimitParams::new`'s `sin_cos` differing between Windows and Linux). The wasm build carries its own maths, so the browser targets aren't affected.
+
+**Phase 1 can go ahead as planned,** its scope gaining:
+- `SPHERICAL`'s and `REVOLUTE`'s frames;
+- the joints' create-time settings;
+- per-axis joint friction (velocity motors through the raw set);
+- the visual filter's hook (Section 3's list);
+- the probe flag.
+
 ### Phase 1: The Physics API
-- The axis limits and motors, the JSON, the probe flag, the groups; their tests in both targets (`PhysicsFacade.test.ts`, `PhysicsWorkerRequests.test.ts`, `ScenePhysicsJoints.test.ts`).
+- The axis limits and motors, the JSON, the probe flag, the groups. From Phase 0: `SPHERICAL`'s and `REVOLUTE`'s frames, the joints' create-time settings (contacts, limits, motors), per-axis joint friction, the visual filter's contact-pair hook with its dynamic body set, and the hooks on every step. Their tests in both targets (`PhysicsFacade.test.ts`, `PhysicsWorkerRequests.test.ts`, `ScenePhysicsJoints.test.ts`).
 
 ### Phase 2: The body plan
 - `createRagdollPlan`, the rig JSON's `ragdoll`, the defaults, the Skeleton tab. Tests: the plan on the three humanoid rigs (segment sizes against the mesh, masses summing to the total).
 
 ### Phase 3: The ragdoll and `RAGDOLL`
-- The start and stop, both modes, the modifier, the root following the pelvis, the bounds. Tests on real Rapier (`MAIN_THREAD`): a fall, the pose read back, `SIMULATED`'s path the same on every run.
+- The start and stop, both modes (the bodies pooled: Phase 0's V3), the modifier, the root following the pelvis, the bounds. Tests on real Rapier (`MAIN_THREAD`): a fall, the pose read back, `SIMULATED`'s path the same on every run.
 
 ### Phase 4: The hand-off and the get-up
 - The control mode, the capsule, the snapshot, the get-up by facing, the toolkit graph's `ragdoll` AnimState, the character asset's key.
@@ -280,6 +438,6 @@ The figures, 10 s a run, peak and rest as S4's:
 
 ## Open questions
 
-1. Pooled or created bodies (Phase 0).
+1. ~~Pooled or created bodies~~: pooled (Phase 0, V3). A create behind a step gate is the fallback.
 2. A side get-up: the clip library has none; a third choice would be a gap clip.
 3. A `VISUAL` ragdoll's capsule: held where the ragdoll fell, or carried along under the pelvis (so a camera rig on it follows)?

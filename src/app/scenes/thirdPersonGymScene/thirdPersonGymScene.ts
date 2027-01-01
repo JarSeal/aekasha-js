@@ -57,10 +57,25 @@ const readRagdollSpikeParams = () => {
   const pgs = search.get('ragdollSpikePgs');
   return {
     areCharactersOff: search.get('gymCharacters') === 'off',
-    spikeCase: spikeCase === 'drop' || spikeCase === 'pile' ? (spikeCase as 'drop' | 'pile') : null,
+    spikeCase:
+      (
+        [
+          'drop',
+          'pile',
+          'visualCorner',
+          'visualProps',
+          'pool',
+          'create',
+          'soak',
+          'lie',
+          'soakLie',
+        ] as const
+      ).find((c) => c === spikeCase) ?? null,
     setup: search.get('ragdollSpikeSetup') === 'plan' ? ('plan' as const) : ('tuned' as const),
     pgs: pgs ? Number(pgs) : null,
     seed: Number(search.get('ragdollSpikeSeed') ?? 0),
+    isHookOff: search.get('ragdollSpikeHook') === 'off',
+    isCreateGated: search.get('ragdollSpikeCreate') === 'gate',
   };
 };
 

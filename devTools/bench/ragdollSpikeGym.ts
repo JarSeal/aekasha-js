@@ -9,6 +9,12 @@
  *
  * `--seeds` runs each page that many times, the case turned by seed × 45° about y.
  *
+ * Section 4's cases: `pool` and `create` (i250; their figures at step 900: the faller's and the
+ * lying ragdoll's beside it; `create`'s hold behind the step gate in the worker targets) and
+ * `soak` (a line every 1800 steps for 18 000 steps, 5 minutes; run it with `--targets
+ * workerSab,workerMsg`), and their controls `lie` and `soakLie` (the lying ragdoll alone). `--create-gate` adds `ragdollSpikeCreate=gate` (the gated create on
+ * MAIN_THREAD too).
+ *
  * It starts the scene runner's dev server (unless `--url`) and browser (on WSL2 the Windows
  * Chrome on the real GPU), and sets each target the way the runner does (the debug boot override
  * in localStorage). Output: `.cache/bench/progress.log` too.
@@ -32,6 +38,8 @@ const TARGETS = {
 type Target = keyof typeof TARGETS;
 /** The load and 10 s of simulation, generously */
 const PAGE_TIMEOUT_MS = 240_000;
+/** The soak's 5 minutes, the load and some slack */
+const SOAK_TIMEOUT_MS = 480_000;
 
 type Figures = {
   label: string;
@@ -61,6 +69,7 @@ const parseArgs = (argv: string[]) => {
     seeds: Number(get('seeds') ?? 1),
     url: get('url'),
     headed: argv.includes('--headed'),
+    createGate: argv.includes('--create-gate'),
   };
 };
 
@@ -85,18 +94,33 @@ const main = async () => {
         for (const target of args.targets) {
           for (let seed = 0; seed < args.seeds; seed++) {
             const name = `${spikeCase} ${setup} ${target}${args.seeds > 1 ? ` #${seed}` : ''}`;
+            let i250Done = false;
             const page = await launched.browser.newPage({ viewport: { width: 1024, height: 576 } });
             const errors: string[] = [];
             let figures: Figures | null = null;
+            const isI250 = ['pool', 'create', 'soak', 'lie', 'soakLie'].includes(spikeCase);
             try {
               await page.addInitScript(
                 ({ key, boot }) => localStorage.setItem(key, JSON.stringify(boot)),
                 { key: PHYSICS_BOOT_LS_KEY, boot: TARGETS[target] }
               );
+              page.on('pageerror', (err) => errors.push((err.stack ?? err.message).slice(0, 600)));
               const done = new Promise<void>((resolve) => {
                 page.on('console', (msg) => {
                   const text = msg.text();
                   if (msg.type() === 'error') errors.push(text.slice(0, 300));
+                  // Section 4: its lines printed as they come, the last one ending the page
+                  for (const tag of ['[RagdollSpike] i250 ', '[RagdollSpike] soak ']) {
+                    const i = text.indexOf(tag);
+                    if (i < 0) continue;
+                    const line = text.slice(i + tag.length);
+                    out(`  ${name}: ${line}`);
+                    const parsed = JSON.parse(line) as { label: string };
+                    if (tag.includes('i250') || parsed.label === 'end') {
+                      i250Done = true;
+                      resolve();
+                    }
+                  }
                   const at = text.indexOf('[RagdollSpike] figures ');
                   if (at < 0) return;
                   const parsed = JSON.parse(text.slice(at + 23)) as Figures;
@@ -113,15 +137,26 @@ const main = async () => {
                 ragdollSpike: spikeCase,
                 ragdollSpikeSetup: setup,
                 ragdollSpikeSeed: String(seed),
+                ...(args.createGate ? { ragdollSpikeCreate: 'gate' } : {}),
               });
               await page.goto(`${baseUrl}/?${params}`, { waitUntil: 'domcontentloaded' });
-              await withTimeout(done, PAGE_TIMEOUT_MS, `${name}: the 10 s figures`);
+              await withTimeout(
+                done,
+                spikeCase.startsWith('soak') ? SOAK_TIMEOUT_MS : PAGE_TIMEOUT_MS,
+                `${name}: the ${isI250 ? 'last' : '10 s'} figures`
+              );
             } catch (err) {
               errors.push((err as Error).message);
             } finally {
               await withTimeout(page.close(), 30_000, 'closing the page').catch(() => undefined);
             }
             const r = figures as Figures | null;
+            if (isI250) {
+              if (!i250Done) out(`  ${name}: no figures`);
+              for (const e of [...new Set(errors)].slice(0, 5)) out(`    ${e}`);
+              rows.push({ name, figures: i250Done ? ({} as Figures) : null, errors });
+              continue;
+            }
             out(
               r
                 ? `  ${name.padEnd(28)} (${r.workerTarget}) peak ${f(r.peakSpeed)} m/s, past Rapier's ${f(r.peakAxisExcess)}° (${r.peakAxisExcessJoint}), rest ${f(r.restAxisExcess, 2)}°, gap ${f(r.restGap, 2)} cm, ${f(r.restLinear, 2)} cm/s, ${f(r.restAngular, 3)} rad/s, now ${f(r.endAngular, 3)} rad/s`

@@ -233,7 +233,7 @@ export type SceneVerifyConfig = {
    * `<sceneId>@<id>`): that run's in this run, else its baseline entry's. For a scene that builds
    * another's bodies another way (p845: physicsJsonCode, physicsJson's JSON objects in code), with
    * the same probe steps. A different hash fails the run; nothing to compare with is a warning */
-  sameHashAs?: { run: string; reason: string };
+  sameHashAs?: SameHashAsSetting;
   /** Engine event channels whose events the debug configurations count (p379 Phase 4): the test
    * bridge records them from its install (`window.__AEK_TEST_EVENTS__`, the init script), the
    * runner takes the records after the probe and keeps each channel's count in the run's baseline
@@ -258,6 +258,11 @@ export type SceneVerifyConfig = {
   variants?: SceneVariant[];
 };
 
+/** A run whose probe hash must equal another run's (`SceneVerifyConfig.sameHashAs`, a variant's
+ * own), in each configuration or only in `configs`. Where both runs have a characters' path hash
+ * (`MAIN_THREAD`), those must be equal too */
+export type SameHashAsSetting = { run: string; reason: string; configs?: VerifyConfigName[] };
+
 /** One of a scene's runs (`SceneVerifyConfig.variants`) */
 export type SceneVariant = {
   /** The run's name after the scene's (`instanceStress@set`): letters, digits, `-` and `_` */
@@ -280,6 +285,9 @@ export type SceneVariant = {
   /** No `debugger` configuration for this run, though the scene has `debugger` settings: one of
    * its runs checks the debugger (p402 Phase 4: the gym's `course`) */
   debugger?: false;
+  /** Its probe hash must equal another run's, in place of the scene's `sameHashAs` (p406 Phase 0:
+   * the gym with a visual ragdoll against the gym without) */
+  sameHashAs?: SameHashAsSetting;
 };
 
 /** A scene's snapshot setting (`SceneVerifyConfig.snapshot`): no comparison, or a looser tolerance
@@ -1003,6 +1011,80 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         inputScript: 'thirdPersonGymStairs',
         probeSteps: 570,
         debugger: false,
+      },
+      // p406 Phase 0 spike (docs/plans/p406_ragdoll.md, Section 3): a visual ragdoll leaves the
+      // gym's hash alone. The base is the gym without characters (deterministic in all three
+      // targets); the ragdoll's bodies are left out of the probe (`excludeFromProbe`)
+      {
+        id: 'spikeBase',
+        params: { gymCharacters: 'off' },
+        reason: 'The gym without characters: the visual ragdoll runs’ base',
+        debugger: false,
+      },
+      {
+        id: 'spikeVisualCorner',
+        params: { gymCharacters: 'off', ragdollSpike: 'visualCorner' },
+        reason: 'A visual ragdoll lying in the ground’s corner, 90 m out',
+        debugger: false,
+        sameHashAs: {
+          run: 'thirdPersonGymScene@spikeBase',
+          reason: 'a visual ragdoll away from everything changes no other body',
+        },
+      },
+      {
+        id: 'spikeVisualProps',
+        params: { gymCharacters: 'off', ragdollSpike: 'visualProps' },
+        reason: 'A visual ragdoll dropped through the falling cube and Suzannes',
+        debugger: false,
+        sameHashAs: {
+          run: 'thirdPersonGymScene@spikeBase',
+          reason: 'the contact-pair hook keeps a visual ragdoll off the dynamic props',
+        },
+      },
+      {
+        id: 'spikeCourseVisual',
+        params: { ragdollSpike: 'visualCorner' },
+        reason: 'The course with a visual ragdoll in the corner',
+        debugger: false,
+        sameHashAs: {
+          run: 'thirdPersonGymScene@course',
+          reason: 'a visual ragdoll changes neither the bodies nor the characters’ paths',
+          // The course's hash isn't deterministic in the worker targets (its characters, p428)
+          configs: ['mainThread'],
+        },
+      },
+      // Section 4 (i250, pooled or created): a simulated ragdoll lying from the load, and one
+      // starting to fall at step 300, pooled (disabled since the load) or created then; the probe
+      // at step 900, 10 s after it starts. Compared across targets and runs by hand (the plan's
+      // V3); the gated create on MAIN_THREAD must make the world the create inside the step does
+      {
+        id: 'spikePool',
+        params: { gymCharacters: 'off', ragdollSpike: 'pool' },
+        reason: 'A pooled ragdoll enabled at step 300 beside one lying since the load',
+        probeSteps: 900,
+        debugger: false,
+      },
+      {
+        id: 'spikeCreate',
+        params: { gymCharacters: 'off', ragdollSpike: 'create' },
+        reason:
+          'A ragdoll made at step 300 beside one lying since the load (in the step on MAIN_THREAD, behind a step gate in the worker targets)',
+        probeSteps: 900,
+        debugger: false,
+      },
+      {
+        id: 'spikeCreateGate',
+        params: { gymCharacters: 'off', ragdollSpike: 'create', ragdollSpikeCreate: 'gate' },
+        reason: 'The same ragdoll made behind a step gate at 300 on every target',
+        probeSteps: 900,
+        debugger: false,
+        sameHashAs: {
+          run: 'thirdPersonGymScene@spikeCreate',
+          reason:
+            'a create behind the gate before step 300 makes the world a create inside it does',
+          // In the worker targets both runs take the gate
+          configs: ['mainThread'],
+        },
       },
     ],
     // Every engine tab with a scene's content, and the windows testDebugScene has no entity for

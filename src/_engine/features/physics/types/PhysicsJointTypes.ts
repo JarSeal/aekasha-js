@@ -66,6 +66,12 @@ export type JointParams =
       // set right after the create, to centre a hinge's range. Phase 1 reshapes or reverts it.
       frame1?: PhysRotation;
       frame2?: PhysRotation;
+      // p406 Phase 0 spike, Section 4: set in the create, so a joint made inside a step needs no
+      // call after it (MAIN_THREAD's create returns the joint's API a microtask later): its
+      // contacts, its limits and its friction (a velocity motor toward 0, its factor)
+      contactsEnabled?: boolean;
+      limits?: [number, number];
+      motorFriction?: number;
       wakeUp?: boolean;
       userData?: Record<string, unknown>;
     }
@@ -93,6 +99,8 @@ export type JointParams =
       axisLimits?: { axis: 'ANG_X' | 'ANG_Y' | 'ANG_Z'; min: number; max: number }[];
       // Joint friction: a velocity motor toward 0 on each angular axis, its factor
       axisFriction?: number;
+      // Section 4: its contacts, set in the create (see REVOLUTE's)
+      contactsEnabled?: boolean;
       wakeUp?: boolean;
       userData?: Record<string, unknown>;
     }

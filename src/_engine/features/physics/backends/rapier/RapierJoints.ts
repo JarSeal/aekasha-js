@@ -50,7 +50,13 @@ const applySpikeJointFrames = (
 ) => {
   if (params.frame1) joint.setLocalFrame1(params.anchor1, params.frame1);
   if (params.frame2) joint.setLocalFrame2(params.anchor2, params.frame2);
-  if (params.type !== 'SPHERICAL') return;
+  if (params.contactsEnabled !== undefined) joint.setContactsEnabled(params.contactsEnabled);
+  if (params.type === 'REVOLUTE') {
+    const revolute = joint as Rapier.RevoluteImpulseJoint;
+    if (params.limits) revolute.setLimits(params.limits[0], params.limits[1]);
+    if (params.motorFriction) revolute.configureMotorVelocity(0, params.motorFriction);
+    return;
+  }
   const raw = backend.world.impulseJoints.raw;
   for (const { axis, min, max } of params.axisLimits ?? []) {
     raw.jointSetLimits(joint.handle, SPIKE_JOINT_AXES[axis], min, max);

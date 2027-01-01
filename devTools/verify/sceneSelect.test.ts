@@ -5,6 +5,7 @@ import {
   buildSceneUrl,
   checkCrossTargetHashes,
   checkSameHashes,
+  getRunSameHashAs,
   getSceneConfigs,
   getSceneTargets,
   getSnapshotSetting,
@@ -414,6 +415,37 @@ describe('checkSameHashes', () => {
   it('skips runs without a hash or a setting', () => {
     const results = [result('code', 'prodTest'), result('other', 'workerSab', 'x')];
     expect(checkSameHashes(results, noBaseline, sameHashAs)).toEqual([]);
+  });
+
+  it('compares only in its configs, and fails other character paths where both have them', () => {
+    const setting = { ...SETTING, configs: ['mainThread' as const] };
+    const onlyMain = (runName: string) => (runName === 'code' ? setting : undefined);
+    const worker = result('code', 'workerSab', 'b');
+    const main = { ...result('code', 'mainThread', 'a'), pathHash: 'p2' };
+    const other = [
+      result('json', 'workerSab', 'a'),
+      { ...result('json', 'mainThread', 'a'), pathHash: 'p1' },
+    ];
+    expect(checkSameHashes([...other, worker, main], noBaseline, onlyMain)).toEqual([
+      {
+        result: main,
+        failure: "the character paths aren't json's (p1, this run): the same bodies",
+      },
+    ]);
+    // A run without paths (the worker targets) compares the hash alone
+    const unpathed = result('code', 'mainThread', 'a');
+    expect(checkSameHashes([...other, unpathed], noBaseline, onlyMain)).toEqual([]);
+  });
+
+  it("takes a variant's own setting over its scene's", () => {
+    const spike = SCENE_VERIFY_CONFIG.thirdPersonGymScene.variants?.find(
+      (v) => v.id === 'spikeVisualCorner'
+    );
+    expect(getRunSameHashAs('thirdPersonGymScene@spikeVisualCorner')).toBe(spike?.sameHashAs);
+    expect(getRunSameHashAs('thirdPersonGymScene@course')).toBeUndefined();
+    expect(getRunSameHashAs('physicsJsonCode')).toBe(
+      SCENE_VERIFY_CONFIG.physicsJsonCode.sameHashAs
+    );
   });
 
   it('is set for physicsJsonCode against physicsJson', () => {

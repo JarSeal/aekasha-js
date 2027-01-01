@@ -139,19 +139,27 @@ It reads and writes `bone.position` and `bone.quaternion` and calls `updateMatri
   - p406 adds the spherical joint's per-axis limits and motors to the Physics API in both worker targets and in the joint JSON (`JointAPI`'s axis-taking variants, through the raw set's `jointSetLimits` and `jointConfigureMotor*`). This is an additive minor.
   - Its Phase 0 spikes their stability: a ragdoll falling, piling and lying in the gym, across both targets.
   - It also checks whether a newer Rapier build exposes multibody motors and limits. Switching would be its own change, because every probe hash changes once.
+  - **p406 Phase 0's results (2027-01-01):**
+    - Rapier's per-axis limits are a box on the joint quaternion's parts, not D4's cones, and wide ranges feed energy in. So the ragdoll's limits are anatomical ranges per axis, each joint's frame turned to its range's centre (`SPHERICAL` and `REVOLUTE` gain `frame1` / `frame2`).
+    - The bodies get angular damping 2 and the joints friction, a velocity motor toward 0 on each axis.
+    - The world takes 4 internal PGS iterations (10 solver iterations, the default).
+    - D4's cones stay the IK's. The ragdoll's box may reach 31° past one.
+    - Multibody: no newer build (0.21.0 is the newest, and `dimforge/rapier` master's TypeScript bindings still comment out the multibody limits and motors), so this decision stands.
 - **D7. Two ragdoll modes** (the user's decision, 2026-12-26).
   - **`VISUAL`:** presentation only.
-    - Its bodies are in a collision group of their own that meets static and fixed bodies only: never the capsule, other characters or dynamic bodies.
+    - Its bodies meet static and fixed bodies only: never the capsule, other characters or dynamic bodies. A group filter can't say that (it knows groups, not body types; the gym's props and ground share the default groups). So it's Rapier's contact-pair hook (p406 Phase 0): a visual collider's pairs with dynamic bodies outside its own ragdoll are refused, and its group keeps it off the capsules.
     - They're left out of the probe's hash (a flag on the body, as characters are) and out of the scene runner's paths.
     - It may be powered (D11), and is made and driven from presentation code.
     - It's for the tumbles and landings p385 left to this epic, cosmetic deaths, and powered hit reactions.
-    - It must leave the other bodies' results bit for bit: Risk 2, measured in p406 Phase 0 with the gym's probe. The fallback is a second Rapier world for visual bodies on the same build, stepped with the first.
+    - It must leave the other bodies' results bit for bit: Risk 2, measured in p406 Phase 0 with the gym's probe. It does, in all three targets, with the hook and the probe flag, so no second world is needed.
   - **`SIMULATED`:** a world object.
     - Its bodies push and are pushed: a body falling on crates.
     - It's made and switched at the step (`APP_PHYSICS_STEP`), from step-clock state only (the controller's, a death at a step), and is deterministic on `MAIN_THREAD`, as characters are (p610).
     - It's unpowered in this epic. A powered one needs the animated pose on the step clock, which this epic doesn't evaluate (Later).
     - On `WORKER_THREAD` it goes with p428.
-    - Whether its bodies are pooled at the load (disabled until the step that needs them) or created at that step is p406 Phase 0's question (i250, and the creation's timing in the worker targets).
+    - Its bodies are pooled (p406 Phase 0, V3): made with the instance, joined enabled and disabled, then enabled at the step that needs them, their poses and velocities set then. On 0.21.0 this is clean (i250's second symptom didn't show). It gives the world a create at that step would, bit for bit, the same in all three targets: an enable and its writes at a step are one-way commands, captured for that step in the worker targets.
+    - A create behind a step gate (`addPhysicsStepGate`) is deterministic in all three targets too, held under a frame in the gym. It's the fallback where no pool holds the bodies.
+    - So the worker targets' blocker is the start's decision, which comes from the characters' step state (p428), not the bodies' creation.
 - **D8. The body plan per rig.** It's made from the rig's roles and the skinned mesh's rest pose (`SkinnedBounds.ts`' CPU skinning, `skinPositions`): a capsule per segment around the vertices its bone and its twist bones carry, the masses by segment fractions of a total mass. The rig JSON's `ragdoll` overrides any segment (shape, size, mass, the joint's limits over D4's). Made once per rig and cached. The animation editor's Skeleton tab draws it and edits the overrides (p406).
 - **D9. The blend, both ways.**
   - Into a ragdoll: the bodies are placed at the shown pose's bones with that pose's velocities (the bones' motion over the last frame). The `RAGDOLL` modifier, last in the list, blends from the animated pose to the bodies' interpolated transforms by its weight.
@@ -233,11 +241,24 @@ Each merge bumps the engine, toolkit and app minors it touches (D14). The branch
 
 ## Risks
 
-1. **High: ragdoll joint stability** (D6). Rapier's per-axis angular limits on a spherical joint are approximate past large swings, a chain of light bodies jitters, and the capsule-vs-limb masses can explode a pile. Settled by p406 Phase 0 on the gym, with the solver iterations and the masses measured. If spherical limits misbehave, the fallback is a `GENERIC` joint with locked linear axes, or a swing cone built from two revolute motors.
-2. **High: `VISUAL` bodies changing the world's results** (D7). Extra colliders change the broad phase's tree and maybe the order of other pairs, so the probe hash of a scene with a visual ragdoll may differ, even though nothing touches them. Measured in p406 Phase 0 (the gym's probe with and without a visual ragdoll lying in a corner, in all three targets). The fallback is a second Rapier world for visual bodies.
+1. **High → settled: ragdoll joint stability** (D6). Rapier's per-axis angular limits on a spherical joint are approximate past large swings, a chain of light bodies jitters, and the capsule-vs-limb masses can explode a pile. Settled by p406 Phase 0 on the gym, with the solver iterations and the masses measured. If spherical limits misbehave, the fallback is a `GENERIC` joint with locked linear axes, or a swing cone built from two revolute motors.
+   - **Settled (p406 Phase 0, V1):** the fallback isn't needed, but D4's full ranges don't hold.
+   - They pump energy in: drops still spinning at 10-16 rad/s at rest.
+   - Anatomical ranges on centred frames, with angular damping 2, joint friction 0.5 and 4 internal PGS iterations, settle every drop and pile. That's de Leva's masses, in Node and in the gym, in all three targets alike: at most 8.7° past Rapier's limits at the impact, under 0.1° at rest.
+   - About 100 µs of stepping a 60 Hz frame for 13 bodies (Node).
+2. **High → settled: `VISUAL` bodies changing the world's results** (D7). Extra colliders change the broad phase's tree and maybe the order of other pairs, so the probe hash of a scene with a visual ragdoll may differ, even though nothing touches them. Measured in p406 Phase 0 (the gym's probe with and without a visual ragdoll lying in a corner, in all three targets). The fallback is a second Rapier world for visual bodies.
+   - **Settled (p406 Phase 0, V2):** the fallback isn't needed.
+   - The hash is unchanged in all three targets, with the visual ragdoll's bodies left out of the probe: a ragdoll lying in the corner, and one dropped through the falling props, refused by the contact-pair hook. So are the course's character paths on `MAIN_THREAD`.
+   - The hook costs nothing measurable. It may not call into Rapier, and the world must get it on every step.
 3. **Medium-high: the worker targets' frame of latency for the casts** (D5). On stairs at a run, a hit a frame old puts a foot on the step it just left. Measured in p402 Phase 0 with the predicted cast places. The fallbacks are casting farther ahead along the clip's travel, or two casts a foot.
 4. **Medium: the feet's modifiers in order.** `FOOT_LOCK` holds a foot in the world, and `FOOT_IK` with casts moves it to a hit. Their order and the hand-over (the held foot takes the cast's height, as it takes the plane's today) are p402's.
 5. **Medium: cost per character.** IK chains, casts and springs on 100 characters. Each modifier gets a µs budget measured on the M2 (the bench's `GRAPH` path with the modifiers on), and animation LOD's levels can drop modifiers by their own `lod` key.
-6. **Medium: a `SIMULATED` ragdoll in the worker targets** (D7). Creating or enabling jointed bodies mid-scene at a deterministic step there is p428's; this epic promises `MAIN_THREAD`.
+6. **Medium → lower: a `SIMULATED` ragdoll in the worker targets** (D7). Creating or enabling jointed bodies mid-scene at a deterministic step there is p428's; this epic promises `MAIN_THREAD`.
+   - **p406 Phase 0 (V3):** both are deterministic there.
+     - A pooled ragdoll enabled at a step gives the same hash in all three targets.
+     - So does one created behind a step gate, in under a frame.
+     - The two give the same world as each other.
+   - What's left for p428 is the start's decision (the characters' step state), not the bodies.
+   - The epic still promises `MAIN_THREAD` only.
 7. **Low-medium: the rifle clips' quality** (p404). KayKit's clips with the off hand by IK may still look wrong (the chest's twist, the elbow). A gate: within 2 cm of the handguard after IK on all three rigs, and a look. Else no rifle set again, as p386 left it.
 8. **Low: the new roles on the existing rigs** (D16). An optional role changes no graph. The gather counts the roles the modifiers name.

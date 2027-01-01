@@ -204,6 +204,9 @@ const getVisualRagdoll = (colliderHandle: number) => {
   return id === undefined ? undefined : visualRagdollColliders.get(id);
 };
 
+// The dynamic bodies' handles, read by the hook: filled right before each step with hooks
+const dynamicBodyHandles = new Set<number>();
+
 const visualRagdollHooks: Rapier.PhysicsHooks = {
   filterContactPair: (collider1, collider2, body1, body2) => {
     const pass = backend.RAPIER.SolverFlags.COMPUTE_IMPULSE;
@@ -213,7 +216,9 @@ const visualRagdollHooks: Rapier.PhysicsHooks = {
       return ragdoll1 === ragdoll2 ? pass : null;
     const other = ragdoll1 !== undefined ? body2 : body1;
     if (typeof other !== 'number') return pass;
-    return backend.world.getRigidBody(other)?.isDynamic() ? null : pass;
+    // Never a call into Rapier here: inside its step one throws ("recursive use of an object"),
+    // and a hook that throws refuses the pair
+    return dynamicBodyHandles.has(other) ? null : pass;
   },
   filterIntersectionPair: () => true,
 };
@@ -229,7 +234,15 @@ export const registerVisualRagdollCollider = (id: number, ragdoll: number) => {
 
 // p406 Phase 0 spike
 /**
- * The step's physics hooks, only while a visual ragdoll collider exists.
+ * The step's physics hooks, only while a visual ragdoll collider exists. Call it right before the
+ * step: it notes which bodies are dynamic for the hook, which can't ask Rapier during the step.
  * @internal
  */
-export const getStepHooks = () => (visualRagdollColliders.size ? visualRagdollHooks : undefined);
+export const getStepHooks = () => {
+  if (!visualRagdollColliders.size) return undefined;
+  dynamicBodyHandles.clear();
+  backend.world.forEachRigidBody((rb) => {
+    if (rb.isDynamic()) dynamicBodyHandles.add(rb.handle);
+  });
+  return visualRagdollHooks;
+};

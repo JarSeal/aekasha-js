@@ -207,9 +207,14 @@ const main = async () => {
     );
   }
   const unknownSameHash = Object.entries(SCENE_VERIFY_CONFIG).flatMap(([id, config]) =>
-    config.sameHashAs && !(getTargetSceneId(config.sameHashAs.run) in generated.scenes)
-      ? [`${id}'s sameHashAs ${config.sameHashAs.run}`]
-      : []
+    [
+      { name: id, setting: config.sameHashAs },
+      ...(config.variants ?? []).map((v) => ({ name: `${id}@${v.id}`, setting: v.sameHashAs })),
+    ].flatMap(({ name, setting }) =>
+      setting && !(getTargetSceneId(setting.run) in generated.scenes)
+        ? [`${name}'s sameHashAs ${setting.run}`]
+        : []
+    )
   );
   if (unknownSameHash.length) {
     fail(`scenes.config.ts names scene(s) the data doesn't have: ${unknownSameHash.join(', ')}`);

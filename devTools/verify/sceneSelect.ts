@@ -11,6 +11,7 @@ import {
   VERIFY_CONFIG_SETS,
   VERIFY_CONFIGS,
   type PageShotSettings,
+  type SameHashAsSetting,
   type SceneEventsSetting,
   type SceneVariant,
   type SceneVerifyConfig,
@@ -273,28 +274,39 @@ export const checkCrossTargetHashes = (results: RunResult[]) => {
   return [...hashes].map(([config, hash]) => `${config} ${hash}`).join(', ');
 };
 
+/** A run's `sameHashAs`: its variant's, else its scene's */
+export const getRunSameHashAs = (runName: string): SameHashAsSetting | undefined => {
+  const scene = getSceneVerifyConfig(runName);
+  const variantId = runName.split(VARIANT_SEPARATOR)[1];
+  const variant =
+    variantId === undefined ? undefined : scene?.variants?.find((v) => v.id === variantId);
+  return variant?.sameHashAs ?? scene?.sameHashAs;
+};
+
 /** What a `sameHashAs` check found for a run: a failure, or a warning when there was nothing to
  * compare with */
 export type SameHashFinding = { result: RunResult; failure?: string; warning?: string };
 
 /**
- * `SceneVerifyConfig.sameHashAs`: each hashed run of a scene that names another run, against that
- * run's hash in the same configuration, this run's result first, else what `getBaselineHash`
- * gives (its baseline entry). Both at the same probe steps.
- * @param getSameHashAs the setting for a run's name (the scene's config by default)
+ * `SceneVerifyConfig.sameHashAs` (a variant's own first): each hashed run that names another run,
+ * against that run's hash in the same configuration, this run's result first, else what
+ * `getBaselineHash` gives (its baseline entry). Both at the same probe steps, and where both have
+ * a characters' path hash, the same paths.
+ * @param getSameHashAs the setting for a run's name (`getRunSameHashAs` by default)
  */
 export const checkSameHashes = (
   results: RunResult[],
   getBaselineHash: (
     runName: string,
     config: VerifyConfigName
-  ) => { hash?: string; steps?: number } | undefined,
-  getSameHashAs = (runName: string) => getSceneVerifyConfig(runName)?.sameHashAs
+  ) => { hash?: string; steps?: number; pathHash?: string } | undefined,
+  getSameHashAs: (runName: string) => SameHashAsSetting | undefined = getRunSameHashAs
 ): SameHashFinding[] => {
   const findings: SameHashFinding[] = [];
   for (const result of results) {
     const setting = getSameHashAs(result.sceneId);
     if (!setting || !result.hash) continue;
+    if (setting.configs && !setting.configs.includes(result.config)) continue;
     const ran = results.find((r) => r.sceneId === setting.run && r.config === result.config);
     const other = ran?.hash ? ran : getBaselineHash(setting.run, result.config);
     const where = ran?.hash ? 'this run' : 'its baseline';
@@ -309,6 +321,11 @@ export const checkSameHashes = (
       findings.push({
         result,
         failure: `the hash isn't ${setting.run}'s (${other.hash}, ${where}): ${setting.reason}`,
+      });
+    } else if (result.pathHash && other.pathHash && result.pathHash !== other.pathHash) {
+      findings.push({
+        result,
+        failure: `the character paths aren't ${setting.run}'s (${other.pathHash}, ${where}): ${setting.reason}`,
       });
     }
   }

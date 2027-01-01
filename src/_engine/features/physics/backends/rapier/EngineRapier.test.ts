@@ -1174,7 +1174,9 @@ describe('EngineRapier p406 Phase 0 spike: spherical frames, axis limits, the vi
   });
 
   it("lets a visual ragdoll's collider through dynamic bodies, onto fixed ones and its own", () => {
-    engAPI.createCollider({ type: 'CUBOID', hx: 5, hy: 0.5, hz: 5 });
+    // The ground a FIXED body, as a scene's is (a parentless collider takes another branch)
+    const ground = engAPI.createRigidBody({ rigidType: 'FIXED' });
+    engAPI.createCollider({ type: 'CUBOID', hx: 5, hy: 0.5, hz: 5 }, ground.id);
     // A dynamic box resting on the ground, and two visual balls dropped on it: one of ragdoll 1,
     // one of ragdoll 2 dropped onto the first
     const box = engAPI.createRigidBody({ rigidType: 'DYNAMIC', translation: { x: 0, y: 1, z: 0 } });

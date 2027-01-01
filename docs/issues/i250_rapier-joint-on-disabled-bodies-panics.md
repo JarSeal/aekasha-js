@@ -1,6 +1,6 @@
 **Title:** Rapier panics on a joint created between disabled bodies, and mis-solves joints with disabled bodies
 
-Status: not filed yet (the panic is gone in 0.21.0; the second symptom unchecked on it)
+Status: not filed yet (the panic is gone in 0.21.0; the second symptom didn't show in p406's ragdoll pool on it, and is unchecked in the streaming pattern that found it)
 Category: Physics
 Found: 2026-11-06, p353 Phase 4 section 4 (the `streamingPhysics` scene's chains in a `NEARBY` cell)
 Our workaround: a jointed body is never `DISABLED` (the tiers give it `STATIC`: `toJointSafeTier` and `onPhysicsJointCreated`, `features/physics/PhysicsTiers.ts`), and the backend enables a disabled body for a joint's insert and disables it again (`createImpulseJointOnDisabled`, `features/physics/backends/rapier/RapierJoints.ts`)
@@ -67,3 +67,29 @@ multibody loop) stays `FULL`, since `STATIC` panics its links and `DISABLED` is 
 second symptom. Checking that symptom on 0.21.0 would let such a group be `DISABLED` too. The
 world bounds follow the same split: an exited link takes its whole multibody out disabled (p250
 D6), never `FIXED`.
+
+## On Rapier 0.21.0: a ragdoll pool (p406 Phase 0, 2027-01-01)
+
+p406 pools a simulated ragdoll's bodies (13 capsules on 12 spherical and revolute impulse joints)
+disabled until the step that needs them, which is this issue's second symptom's setting. Its
+spike (`docs/plans/p406_ragdoll.md`, Phase 0's Section 4; the gym's
+`?ragdollSpike=pool|create|soak`) checked it in the gym, with a second ragdoll lying 4 m away,
+kept awake (`wakeUp()` every step) so Rapier solves its joints:
+
+- **The pattern:** the joints made between enabled bodies in the load, the bodies disabled
+  (`setEnabled(false)`) before the first step and stepped so, then enabled at a step from an
+  `APP_PHYSICS_STEP` system, their poses and velocities set then. The soak repeats it: two such
+  ragdolls, one enabled and dropped every 300 steps while the other is disabled where it lay,
+  for 18 000 steps (60 cycles).
+- **The result:** no panic, and nothing reached the lying ragdoll. Its every figure is the same to
+  the last digit as with no other ragdoll at all, over 600 steps after a start and over the
+  5-minute soak (against the same 5 minutes with no pool), in `MAIN_THREAD`, `WORKER_THREAD` with
+  SAB and without. Nothing rose or was flung:
+  the fallers never passed 7.7 m/s. The probe hash at step 900 is the same in all three targets,
+  on every visit, and the same as a ragdoll created at that step.
+- **Still unchecked:** what the symptom first came with, joints made on bodies already disabled
+  and stepped so (the backend's `createImpulseJointOnDisabled` path), and jointed bodies deleted
+  while others are disabled. That's `streamingPhysics`' pattern. So the workarounds stay, and the
+  check to drop them is still the one above: the `STATIC` rule taken out, `streamingPhysics` with
+  `nearbyPhysicsTier: 'DISABLED'` in `WORKER_THREAD` for a few minutes.
+
