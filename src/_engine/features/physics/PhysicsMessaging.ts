@@ -530,8 +530,11 @@ export const toWireJointParams = <T extends JointParams>(params: T): T => {
   if (params.type === 'FIXED') {
     return { ...params, frame1: toPlainRot(params.frame1), frame2: toPlainRot(params.frame2) };
   }
-  // p406 Phase 0 spike: a spherical joint's optional frames
-  if (params.type === 'SPHERICAL' && (params.frame1 || params.frame2)) {
+  // p406 Phase 0 spike: a spherical or revolute joint's optional frames
+  if (
+    (params.type === 'SPHERICAL' || params.type === 'REVOLUTE') &&
+    (params.frame1 || params.frame2)
+  ) {
     return {
       ...params,
       ...(params.frame1 ? { frame1: toPlainRot(params.frame1) } : {}),

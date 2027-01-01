@@ -44,16 +44,22 @@ const SPIKE_JOINT_AXES = { ANG_X: 3, ANG_Y: 4, ANG_Z: 5 } as unknown as Record<
   RawJointAxis
 >;
 
-const applySphericalSpikeFrames = (
+const applySpikeJointFrames = (
   joint: Rapier.ImpulseJoint,
-  params: Extract<JointParams, { type: 'SPHERICAL' }>
+  params: Extract<JointParams, { type: 'SPHERICAL' | 'REVOLUTE' }>
 ) => {
   if (params.frame1) joint.setLocalFrame1(params.anchor1, params.frame1);
   if (params.frame2) joint.setLocalFrame2(params.anchor2, params.frame2);
-  if (!params.axisLimits) return;
+  if (params.type !== 'SPHERICAL') return;
   const raw = backend.world.impulseJoints.raw;
-  for (const { axis, min, max } of params.axisLimits) {
+  for (const { axis, min, max } of params.axisLimits ?? []) {
     raw.jointSetLimits(joint.handle, SPIKE_JOINT_AXES[axis], min, max);
+  }
+  // Rapier JS types a spherical joint as a plain ImpulseJoint: its axis motors through the raw set
+  if (params.axisFriction) {
+    for (const axis of Object.values(SPIKE_JOINT_AXES)) {
+      raw.jointConfigureMotorVelocity(joint.handle, axis, 0, params.axisFriction);
+    }
   }
 };
 
@@ -114,7 +120,8 @@ export const createJoint = (params: JointParams) => {
   const jointData = toJointData(params);
   const wakeUp = params.wakeUp !== false;
   const joint = createImpulseJointOnDisabled(jointData, body1, body2, wakeUp);
-  if (params.type === 'SPHERICAL') applySphericalSpikeFrames(joint, params);
+  if (params.type === 'SPHERICAL' || params.type === 'REVOLUTE')
+    applySpikeJointFrames(joint, params);
   const id = nextJointId;
   nextJointId += 1;
   joints.set(id, joint.handle);

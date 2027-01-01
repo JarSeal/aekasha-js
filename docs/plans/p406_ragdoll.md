@@ -189,6 +189,67 @@ Either way Phase 1 gains:
 
 The plan's masses (de Leva's) need `angularDamping` on the ragdoll's bodies.
 
+**The answer: c), and a) holds (2027-01-01).** The sweep gained two limit sets:
+- `ANATOMICAL`: asymmetric ranges per joint, the right side's AngZ mirrored. Degrees, as AngX twist / AngY / AngZ (a limb hanging down swings back for +AngY; AngZ turns toward +x):
+  - spine ±30 / -30..50 / ±30; neck ±60 / -45..50 / ±35;
+  - shoulder ±60 / -120..45 / -20..90 (left);
+  - elbow and knee hinges 0..145;
+  - hip ±40 / -120..20 / -25..45 (left);
+  - ankle ±25 / -20..50 / ±25.
+- `ANATOMICAL_CENTRED`: the same ranges with the parent's frame turned to their centre (the hinges' too, through their frames). Each axis is then ± its half range about 0: the largest Rapier meets is the shoulder's AngY, ±82.5°.
+
+Extreme poses check the signs: a hip flexed 110° forward is inside, 110° back is 90° out; a hyperextended knee is out by its 20°.
+
+The figures (16 seeds a row, 10 solver iterations, joint friction 0.5):
+
+| Limits, masses, PGS, damping | drop: pass, pump, peak axis° | pile: pass | lie: pass |
+|---|---|---|---|
+| `ANATOMICAL`, `DELEVA`, 1, 2 | 1/16, 0, 19° | 16/16 | 16/16 |
+| `ANATOMICAL`, `DELEVA`, 4, 2 | 15/16, 1, 8° | 15/16 | 16/16 |
+| `ANATOMICAL_CENTRED`, `DELEVA`, 1, 2 | 2/16, 2, 17° | 16/16 | 16/16 |
+| `ANATOMICAL_CENTRED`, `DELEVA`, 4, 0 | 16/16, 0, 8° | 15/16 | 16/16 |
+| `ANATOMICAL_CENTRED`, `DELEVA`, 4, 2 | 16/16, 0, 9° | 16/16 | 16/16 |
+| the same without joint friction | 15/16, 0, 8° | 16/16 | 16/16 |
+| `ANATOMICAL_CENTRED`, `UNIFORM`, 1, 2 | 16/16, 0, 6° | 16/16 | 16/16 |
+
+So the pumping came from the large ranges: anatomical ones fix most of it, and centring the rest.
+
+**The setup the gym confirms (Section 2):**
+- `ANATOMICAL_CENTRED` with de Leva's masses;
+- angular damping 2 on the bodies and joint friction 0.5;
+- 10 solver iterations and 4 internal PGS iterations, about 90-115 µs a 60 Hz frame for 13 bodies in Node.
+
+The PGS iterations are a world setting, so a ragdoll's world steps every body with 4. With closer masses (`UNIFORM`), 1 passes too. So Phase 2's body plan may trade some realism in the masses for the world's cost. That's Phase 2's call, with the gym's figures.
+
+"pump" now reads the run's last sample: the rest window's first second caught lying ragdolls still settling.
+
+What this asks of the later phases:
+- **Phase 1:** `SPHERICAL`'s and `REVOLUTE`'s frames; per-axis joint friction; the event queue for hooks.
+- **Phase 2:** the body plan's limits are anatomical ranges per axis with the frames centred on them, not p401's symmetric cones. The rig JSON's `ragdoll` overrides give them per segment, and D4's limits are only a fallback. p401's cone is still what the animation's IK holds, and the ragdoll's box reaches up to 31° past it (the `cone°` column).
+
+**Section 2: the ragdoll in the gym (2027-01-01).**
+
+What was built:
+- `_dbg__RagdollSpike.ts` in the gym's folder, `import()`ed by the gym's scene file in the debug env only, after the stair steps (so the gym's own bodies keep their handles). It makes S3's layout through the public API: `createPhysicsEntity` per segment (in `RAGDOLL`, group 12, filtering all but `CHARACTER`; the segments' angular damping), then `createJoint` per joint (contacts off; a revolute's limits and `configureMotorVelocity(0, friction)`; a spherical's frames, axis limits and friction through the seam). It sets the world's internal PGS iterations, and an `APP_POST_PHYSICS` system logs S4's figures at 5 s and 10 s of the physics clock: a `console.table` and a `[RagdollSpike] figures {…}` JSON line. The system removes itself when the scene changes.
+- The seam gained `axisFriction` on `SPHERICAL` and `frame1` / `frame2` on `REVOLUTE` (the centred hinges), both through `toWireJointParams`.
+- The URL params (debug env): `ragdollSpike=drop|pile`, `ragdollSpikeSetup=tuned|plan` (tuned by default: Section 1's setup; plan: p401's full ranges, no damping or friction, the world's PGS as configured), `ragdollSpikePgs=<n>`, `ragdollSpikeSeed=<n>` (the case turned by n × 45° about y), `gymCharacters=off`.
+- `devTools/bench/ragdollSpikeGym.ts`, the driver: one page per case × setup × target × seed on the Windows Chrome (the verify server and browser), the target by the Physics tab's boot override, each page's 10 s figures printed as a line.
+
+The figures, 10 s a run, peak and rest as S4's:
+
+| Case, setup | Targets | At rest at 10 s | Peak past Rapier's limits | Peak speed |
+|---|---|---|---|---|
+| drop, tuned, 8 seeds | `mainThread` | 8/8 | 7.6-8.4° (an ankle) | 6.2-7.6 m/s |
+| drop, plan, 8 seeds | `mainThread` | 8/8 | 10.3-24.3° (hips, spine, ankles) | 9.1-9.2 m/s |
+| pile, tuned, 8 seeds | `mainThread` | 8/8 | 0.4-4.4° | 6.1-10.0 m/s |
+| pile, plan, 8 seeds | `mainThread` | 6/8 (#3 and #5 still turning 0.7-1.0 rad/s; #6 moved in the rest window, still by 10 s) | 2.8-32.6° | 6.4-8.1 m/s |
+| each case and setup, seed 0 | all three | the same | the same | the same |
+
+- **The three targets give the same figures**, to every printed digit, for each case and setup (12 of 12 pages). The ragdoll through the public API steps alike on `MAIN_THREAD` and on the worker with and without SAB. The hash is Section 3's.
+- **The gym confirms the sweep.** The tuned setup settles every drop and pile, no joint more than 8.4° past its limit at the impact and under 0.1° at rest, the gap at the joints under 0.1 mm. The plan's setup settles the drops in the gym (the sweep's didn't: the gym's floor friction differs from the sweep's), but its piles still turn at 10 s in 2 of 8, and its joints go up to 32.6° past their limits.
+
+**V1: met** with Section 1's setup (`ANATOMICAL_CENTRED`, de Leva's masses, angular damping 2, joint friction 0.5, 10 × 4 iterations), in the gym and in all three targets. Not met with the plan's setup (p401's full ranges), so Phase 2's body plan takes the anatomical ranges and their centred frames.
+
 ### Phase 1: The Physics API
 - The axis limits and motors, the JSON, the probe flag, the groups; their tests in both targets (`PhysicsFacade.test.ts`, `PhysicsWorkerRequests.test.ts`, `ScenePhysicsJoints.test.ts`).
 

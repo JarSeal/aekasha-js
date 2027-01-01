@@ -48,6 +48,22 @@ const SUN_APP_ID = 'thirdPersonGymSun';
  * deterministic on MAIN_THREAD only (p428), and the dummy walks into the test props. */
 const ARE_CHARACTERS_ENABLED = true;
 
+// p406 Phase 0 spike (docs/plans/p406_ragdoll.md S6): its URL params, debug env only. Phase 8
+// deletes them with the spike.
+const readRagdollSpikeParams = () => {
+  if (!IS_DEBUG_ENV) return null;
+  const search = new URLSearchParams(window.location.search);
+  const spikeCase = search.get('ragdollSpike');
+  const pgs = search.get('ragdollSpikePgs');
+  return {
+    areCharactersOff: search.get('gymCharacters') === 'off',
+    spikeCase: spikeCase === 'drop' || spikeCase === 'pile' ? (spikeCase as 'drop' | 'pile') : null,
+    setup: search.get('ragdollSpikeSetup') === 'plan' ? ('plan' as const) : ('tuned' as const),
+    pgs: pgs ? Number(pgs) : null,
+    seed: Number(search.get('ragdollSpikeSeed') ?? 0),
+  };
+};
+
 /** The player's look: the Ækasha mannequin on the toolkit's humanoid locomotion graph. False: the
  * beaked capsule the other two wear, to compare the capsule with (the arrow keys' player beside it
  * is one either way). The bodies, and so the scene runner's paths, are the same both ways. */
@@ -645,7 +661,8 @@ export const scene = async () => {
     wallPosition: { x: -2, y: -5 + GROUND.height / 2, z: 0 },
   });
   await createSpinningBoxAsync(materials);
-  if (ARE_CHARACTERS_ENABLED) await createGymCharactersAsync();
+  const ragdollSpike = readRagdollSpikeParams();
+  if (ARE_CHARACTERS_ENABLED && !ragdollSpike?.areCharactersOff) await createGymCharactersAsync();
   updateLoaderFn({ loadedCount: 2, totalCount });
 
   await spawnGymModelsAsync(PROP_MODELS, manifests, materials);
@@ -656,6 +673,11 @@ export const scene = async () => {
   // The built stairs' steps for the feet's casts, last: every body and collider before keeps its
   // handle (the props' tumbles depend on the contact pairs' order)
   await createGymStairStepsAsync(STAIRS_POSITION);
+  // p406 Phase 0 spike: its ragdolls after every other body, so each of those keeps its handle
+  if (IS_DEBUG_ENV && ragdollSpike && (ragdollSpike.spikeCase || ragdollSpike.pgs !== null)) {
+    const { createRagdollSpikeAsync } = await import('./_dbg__RagdollSpike');
+    await createRagdollSpikeAsync(ragdollSpike, SCENE_THIRD_PERSON_GYM_META.id);
+  }
 
   if (IS_DEBUG_ENV) {
     const { initPhysicsStressTest } = await import('./_dbg__PhysicsStressTest');

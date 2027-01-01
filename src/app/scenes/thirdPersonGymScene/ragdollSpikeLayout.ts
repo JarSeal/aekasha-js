@@ -39,12 +39,21 @@ export type SpikeJointDef = {
       /** p401's swing half-angles, degrees: [about the lateral axis, about the other] */
       swing: [number, number];
       twist: [number, number];
+      /**
+       * The anatomical ranges (the ANATOMICAL limit sets), degrees, per axis of the frame: the
+       * twist (AngX), the swing about the lateral axis (AngY: a limb hanging down swings back for
+       * positive, the spine and the neck bend forward, the foot points down) and about the other
+       * (AngZ: toward +x for positive, so the right side's is mirrored)
+       */
+      anatomy: { twist: [number, number]; y: [number, number]; z: [number, number] };
     }
   | {
       kind: 'REVOLUTE';
       /** The hinge axis, signed so that the flexion is a positive angle */
       axis: SpikeVec;
       range: [number, number];
+      /** The anatomical range (the ANATOMICAL limit sets), degrees */
+      anatomy: [number, number];
     }
 );
 
@@ -134,6 +143,7 @@ export const SPIKE_JOINTS: SpikeJointDef[] = [
     bone: UP,
     swing: [60, 35],
     twist: [-40, 40],
+    anatomy: { twist: [-30, 30], y: [-30, 50], z: [-30, 30] },
   },
   {
     name: 'neck',
@@ -144,9 +154,12 @@ export const SPIKE_JOINTS: SpikeJointDef[] = [
     bone: UP,
     swing: [60, 35],
     twist: [-50, 50],
+    anatomy: { twist: [-60, 60], y: [-45, 50], z: [-35, 35] },
   },
   ...(['L', 'R'] as const).flatMap((side): SpikeJointDef[] => {
     const s = side === 'L' ? 1 : -1;
+    // AngZ turns toward +x: outward on the left, inward on the right
+    const mirror = ([a, b]: [number, number]): [number, number] => (s > 0 ? [a, b] : [-b, -a]);
     return [
       {
         name: `shoulder${side}`,
@@ -157,6 +170,8 @@ export const SPIKE_JOINTS: SpikeJointDef[] = [
         bone: DOWN,
         swing: [120, 120],
         twist: [-90, 90],
+        // Forward 120°, back 45°; out 90°, in 20°
+        anatomy: { twist: [-60, 60], y: [-120, 45], z: mirror([-20, 90]) },
       },
       // The forearm bends forward (+z): about -x
       {
@@ -167,6 +182,7 @@ export const SPIKE_JOINTS: SpikeJointDef[] = [
         kind: 'REVOLUTE',
         axis: v(-1, 0, 0),
         range: [-15, 155],
+        anatomy: [0, 145],
       },
       {
         name: `hip${side}`,
@@ -177,6 +193,8 @@ export const SPIKE_JOINTS: SpikeJointDef[] = [
         bone: DOWN,
         swing: [130, 90],
         twist: [-45, 45],
+        // Forward 120°, back 20°; out 45°, in 25°
+        anatomy: { twist: [-40, 40], y: [-120, 20], z: mirror([-25, 45]) },
       },
       // The shin bends back (-z): about +x
       {
@@ -187,6 +205,7 @@ export const SPIKE_JOINTS: SpikeJointDef[] = [
         kind: 'REVOLUTE',
         axis: v(1, 0, 0),
         range: [-10, 160],
+        anatomy: [0, 145],
       },
       {
         name: `ankle${side}`,
@@ -197,6 +216,8 @@ export const SPIKE_JOINTS: SpikeJointDef[] = [
         bone: v(0, 0, 1),
         swing: [95, 55],
         twist: [-50, 50],
+        // Down 50°, up 20°; toes out or in 25°, rolled 25°
+        anatomy: { twist: [-25, 25], y: [-20, 50], z: [-25, 25] },
       },
     ];
   }),
@@ -204,15 +225,28 @@ export const SPIKE_JOINTS: SpikeJointDef[] = [
 
 export type SpikeMassCase = 'DELEVA' | 'UNIFORM' | 'LIGHT_LIMBS';
 
-/** Which limits the joints get: all, all but the spherical joints' twists, swings or the hinges'
- * ranges, or none (the measures keep every limit) */
-export type SpikeLimitSet = 'ALL' | 'NO_TWIST' | 'NO_SWING' | 'NO_HINGE' | 'NONE';
+/**
+ * Which limits the joints get: p401's (all, all but the spherical joints' twists, swings or the
+ * hinges' ranges, or none; the measures keep every limit), or the anatomical ranges, as they are
+ * or centred (the parent's frame turned to the ranges' centre, so each axis's range is ± its half
+ * about 0: the largest angle Rapier's limits meet is the half range, not its far end)
+ */
+export type SpikeLimitSet =
+  | 'ALL'
+  | 'NO_TWIST'
+  | 'NO_SWING'
+  | 'NO_HINGE'
+  | 'NONE'
+  | 'ANATOMICAL'
+  | 'ANATOMICAL_CENTRED';
 export const SPIKE_LIMIT_SETS: SpikeLimitSet[] = [
   'ALL',
   'NO_TWIST',
   'NO_SWING',
   'NO_HINGE',
   'NONE',
+  'ANATOMICAL',
+  'ANATOMICAL_CENTRED',
 ];
 export const SPIKE_MASS_CASES: SpikeMassCase[] = ['DELEVA', 'UNIFORM', 'LIGHT_LIMBS'];
 export const SPIKE_TOTAL_MASS = 70;
@@ -240,8 +274,10 @@ export type SpikeJoint = {
 } & (
   | {
       kind: 'SPHERICAL';
-      /** The joint's frame in both bodies (unrotated at rest) */
-      frame: SpikeQuat;
+      /** The joint's frame in the parent (the child's, turned to the range's centre when centred) */
+      frame1: SpikeQuat;
+      /** The joint's frame in the child: x along the bone (the bodies are unrotated at rest) */
+      frame2: SpikeQuat;
       /** Rapier's per-axis limits: ANG_X the twist, ANG_Y and ANG_Z the swing's halves */
       limits: { axis: 'ANG_X' | 'ANG_Y' | 'ANG_Z'; min: number; max: number }[];
       swing: [number, number];
@@ -250,9 +286,13 @@ export type SpikeJoint = {
   | {
       kind: 'REVOLUTE';
       axis: SpikeVec;
+      /** The range the measures hold it to, about the axis from the rest pose */
       range: [number, number];
-      /** Whether Rapier gets the range as the joint's limits */
-      isLimited: boolean;
+      /** The limits Rapier gets (the range, less the centre when centred); null for none */
+      limits: [number, number] | null;
+      /** Its frames when centred (x along the axis, the parent's turned by the centre), else
+       * Rapier's own from the axis */
+      frames: { frame1: SpikeQuat; frame2: SpikeQuat } | null;
     }
 );
 
@@ -328,21 +368,65 @@ export const buildSpikeRagdoll = (opts: {
       anchor1: sub(def.anchor, SPIKE_SEGMENTS[parent].center),
       anchor2: sub(def.anchor, SPIKE_SEGMENTS[child].center),
     };
+    const isAnatomical = limitSet === 'ANATOMICAL' || limitSet === 'ANATOMICAL_CENTRED';
+    const isCentred = limitSet === 'ANATOMICAL_CENTRED';
     if (def.kind === 'REVOLUTE') {
+      const range: [number, number] = isAnatomical
+        ? [def.anatomy[0] * DEG, def.anatomy[1] * DEG]
+        : [def.range[0] * DEG, def.range[1] * DEG];
+      const centre = isCentred ? (range[0] + range[1]) / 2 : 0;
+      const isLimited = limitSet !== 'NO_HINGE' && limitSet !== 'NONE';
+      const axisFrame = frameFromAxis(def.axis);
       return {
         ...base,
-        isLimited: limitSet !== 'NO_HINGE' && limitSet !== 'NONE',
         kind: 'REVOLUTE',
         axis: def.axis,
-        range: [def.range[0] * DEG, def.range[1] * DEG],
+        range,
+        limits: isLimited ? [range[0] - centre, range[1] - centre] : null,
+        frames: isCentred
+          ? { frame1: mul(axisFrame, axisAngle(v(1, 0, 0), centre)), frame2: axisFrame }
+          : null,
       };
     }
     const swing: [number, number] = [def.swing[0] * DEG, def.swing[1] * DEG];
     const twist: [number, number] = [def.twist[0] * DEG, def.twist[1] * DEG];
+    const frame = frameFromBone(def.bone);
+    if (isAnatomical) {
+      const rad = ([a, b]: [number, number]): [number, number] => [a * DEG, b * DEG];
+      const ranges = {
+        ANG_X: rad(def.anatomy.twist),
+        ANG_Y: rad(def.anatomy.y),
+        ANG_Z: rad(def.anatomy.z),
+      };
+      const centreOf = ([a, b]: [number, number]) => (isCentred ? (a + b) / 2 : 0);
+      const centres = {
+        ANG_X: centreOf(ranges.ANG_X),
+        ANG_Y: centreOf(ranges.ANG_Y),
+        ANG_Z: centreOf(ranges.ANG_Z),
+      };
+      const centre = mul(
+        mul(axisAngle(v(0, 1, 0), centres.ANG_Y), axisAngle(v(0, 0, 1), centres.ANG_Z)),
+        axisAngle(v(1, 0, 0), centres.ANG_X)
+      );
+      return {
+        ...base,
+        kind: 'SPHERICAL',
+        frame1: mul(frame, centre),
+        frame2: frame,
+        swing,
+        twist,
+        limits: (['ANG_X', 'ANG_Y', 'ANG_Z'] as const).map((axis) => ({
+          axis,
+          min: ranges[axis][0] - centres[axis],
+          max: ranges[axis][1] - centres[axis],
+        })),
+      };
+    }
     return {
       ...base,
       kind: 'SPHERICAL',
-      frame: frameFromBone(def.bone),
+      frame1: frame,
+      frame2: frame,
       swing,
       twist,
       limits: [
@@ -419,7 +503,8 @@ export const measureSpikeJoint = (
     const excess = Math.max(outside(angle, joint.range), offAngle);
     return { excess, axisExcess: excess, gap };
   }
-  const q = positiveW(mul(mul(conj(joint.frame), relative), joint.frame));
+  // p401's cone, about the child's frame (the rest pose)
+  const q = positiveW(mul(mul(conj(joint.frame2), relative), joint.frame2));
   // Twist about x, swing the rest (q = swing * twist)
   const twistNorm = Math.hypot(q.w, q.x);
   const twist =
@@ -437,9 +522,11 @@ export const measureSpikeJoint = (
     const largest = 1 / Math.hypot(ay / joint.swing[0], az / joint.swing[1]);
     swingExcess = Math.max(0, angle - largest);
   }
+  // Rapier's limits, about the joint's frames as Rapier has them
+  const r = positiveW(mul(mul(conj(joint.frame1), relative), joint.frame2));
   let axisExcess = 0;
   for (const { axis, min, max } of joint.limits) {
-    const part = axis === 'ANG_X' ? q.x : axis === 'ANG_Y' ? q.y : q.z;
+    const part = axis === 'ANG_X' ? r.x : axis === 'ANG_Y' ? r.y : r.z;
     const angle = 2 * Math.asin(Math.max(-1, Math.min(1, part)));
     axisExcess = Math.max(axisExcess, outside(angle, [min, max]));
   }
@@ -562,6 +649,19 @@ const frameFromBone = (bone: SpikeVec): SpikeQuat => {
   const zAxis = cross(xAxis, lateral);
   const yAxis = cross(zAxis, xAxis);
   return fromBasis(xAxis, yAxis, zAxis);
+};
+
+/** A frame whose x is the (unit) axis, as a revolute joint's: any y square to it */
+const frameFromAxis = (axis: SpikeVec): SpikeQuat => {
+  const other = Math.abs(axis.y) > 0.9 ? v(1, 0, 0) : v(0, 1, 0);
+  const zAxis = normalize(cross(axis, other));
+  const yAxis = cross(zAxis, axis);
+  return fromBasis(axis, yAxis, zAxis);
+};
+
+const normalize = (a: SpikeVec) => {
+  const l = length(a);
+  return v(a.x / l, a.y / l, a.z / l);
 };
 
 /** The rotation whose columns are the three axes (orthonormal, right-handed) */

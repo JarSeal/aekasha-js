@@ -7,7 +7,7 @@
  *
  *   npx tsx devTools/bench/ragdollSpike.ts [--cases drop,pile,lie] [--iterations 4,10,20]
  *     [--pgs 1,2,4] [--masses DELEVA,UNIFORM,LIGHT_LIMBS] [--swing-caps 180] [--seeds 8]
- *     [--limit-sets ALL,NO_TWIST,NO_SWING,NO_HINGE,NONE] [--angular-dampings 0]
+ *     [--limit-sets ALL,NO_TWIST,NO_SWING,NO_HINGE,NONE,ANATOMICAL,ANATOMICAL_CENTRED] [--angular-dampings 0]
  *     [--joint-frictions 0] [--inertia-floors 0] [--hz 60] [--seconds 10]
  *     [--steps 600]
  *     [--json <file>]
@@ -23,7 +23,7 @@
  * limits allow on either axis (degrees; the `cone°` column keeps p401's). Each row runs `--seeds`
  * times, the case turned by seed about y (the fall's direction), and gives the worst figures of
  * its runs (`asleep` summed), how many passed, and how many were pumped (a body still turning
- * over 1 rad/s at rest: a spin nothing damps). `--angular-dampings` is the bodies' angular damping,
+ * over 1 rad/s at the run's end: a spin nothing damps). `--angular-dampings` is the bodies' angular damping,
  * `--joint-frictions` a velocity motor toward 0 on each joint axis (its factor, the acceleration
  * model: Rapier's default), the joints' own damping, `--inertia-floors` angular inertia added to
  * every body on each axis (kg·m²: a thin limb's about its length is ~0.001), `--hz` the step rate.
@@ -228,7 +228,11 @@ const createRagdoll = (world: RAPIER.World, ragdoll: SpikeRagdoll, setup: Setup)
         body2,
         true
       ) as RAPIER.RevoluteImpulseJoint;
-      if (j.isLimited) joint.setLimits(j.range[0], j.range[1]);
+      if (j.frames) {
+        joint.setLocalFrame1(j.anchor1, j.frames.frame1);
+        joint.setLocalFrame2(j.anchor2, j.frames.frame2);
+      }
+      if (j.limits) joint.setLimits(j.limits[0], j.limits[1]);
       if (setup.jointFriction > 0) joint.configureMotorVelocity(0, setup.jointFriction);
       joint.setContactsEnabled(false);
       continue;
@@ -239,8 +243,8 @@ const createRagdoll = (world: RAPIER.World, ragdoll: SpikeRagdoll, setup: Setup)
       body2,
       true
     );
-    joint.setLocalFrame1(j.anchor1, j.frame);
-    joint.setLocalFrame2(j.anchor2, j.frame);
+    joint.setLocalFrame1(j.anchor1, j.frame1);
+    joint.setLocalFrame2(j.anchor2, j.frame2);
     for (const { axis, min, max } of j.limits) {
       world.impulseJoints.raw.jointSetLimits(joint.handle, AXES[axis], min, max);
     }
@@ -309,6 +313,12 @@ const runSeed = (spikeCase: SpikeCase, setup: Setup, seconds: number, yaw: numbe
     if (allAsleepStep >= 0 && asleep < made.length * 13) allAsleepStep = -1;
   }
   stats.bodies = made.length * 13;
+  // The fastest turn at the end: a body still spinning then was pumped, not left to settle
+  const endAngular = Math.max(
+    ...made.flatMap((bodies) =>
+      readStates(bodies).map(({ angvel: a }) => Math.hypot(a.x, a.y, a.z))
+    )
+  );
   world.free();
   const deg = 180 / Math.PI;
   const isStill =
@@ -323,6 +333,7 @@ const runSeed = (spikeCase: SpikeCase, setup: Setup, seconds: number, yaw: numbe
   // µs of stepping a simulated second's 1/60 (so a 120 Hz row's two steps count as one frame's)
   const frameMicros = ((stepTime / steps) * 1000 * setup.hz) / 60;
   return {
+    endAngular,
     stats,
     allAsleepSeconds: allAsleepStep < 0 ? -1 : allAsleepStep / setup.hz,
     stepMicros: frameMicros,
@@ -367,7 +378,7 @@ const runCase = (spikeCase: SpikeCase, setup: Setup, seconds: number, seeds: num
         : Math.max(allAsleepSeconds, run.allAsleepSeconds);
     stepTime += run.stepMicros;
     if (run.isPass) passes++;
-    if (r.restAngular > PUMPED_ANGULAR) pumped++;
+    if (run.endAngular > PUMPED_ANGULAR) pumped++;
   }
   return {
     ...setup,

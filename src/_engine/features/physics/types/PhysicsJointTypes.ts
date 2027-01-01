@@ -62,6 +62,10 @@ export type JointParams =
       anchor1: PhysVector;
       anchor2: PhysVector;
       axis: PhysVector;
+      // p406 Phase 0 spike (docs/plans/p406_ragdoll.md): the joint's frames (x along the axis),
+      // set right after the create, to centre a hinge's range. Phase 1 reshapes or reverts it.
+      frame1?: PhysRotation;
+      frame2?: PhysRotation;
       wakeUp?: boolean;
       userData?: Record<string, unknown>;
     }
@@ -87,6 +91,8 @@ export type JointParams =
       frame1?: PhysRotation;
       frame2?: PhysRotation;
       axisLimits?: { axis: 'ANG_X' | 'ANG_Y' | 'ANG_Z'; min: number; max: number }[];
+      // Joint friction: a velocity motor toward 0 on each angular axis, its factor
+      axisFriction?: number;
       wakeUp?: boolean;
       userData?: Record<string, unknown>;
     }
