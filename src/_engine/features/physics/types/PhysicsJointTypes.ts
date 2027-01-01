@@ -24,24 +24,102 @@ export enum JointAxesMask {
 }
 
 /** Mirrors Rapier's MotorModel enum as a local string union, decoupling app code from the
- * raw Rapier enum. Only meaningful for Revolute/Prismatic joints: `'ACCELERATION_BASED'`
- * (Rapier's default) reads the motor's stiffness and damping as accelerations, whatever the
- * bodies' mass, `'FORCE_BASED'` as forces. */
+ * raw Rapier enum: `'ACCELERATION_BASED'` (Rapier's default) reads the motor's stiffness and
+ * damping as accelerations, whatever the bodies' mass, `'FORCE_BASED'` as forces. */
 export type JointMotorModel = 'ACCELERATION_BASED' | 'FORCE_BASED';
+
+// p406 Phase 1 P1: the per-axis limits and motors of a SPHERICAL or GENERIC joint
+/**
+ * A rotational axis of a joint's frame, under {@link JointAxesMask}'s names: `AngX` turns about
+ * the frame's x axis (a ball joint's twist, along its bone), `AngY` and `AngZ` about its y and z
+ * (the swing's two parts).
+ */
+export type JointAngularAxis = 'AngX' | 'AngY' | 'AngZ';
+
+/**
+ * The angular axes in order, for the backend's loops over a joint's per-axis settings.
+ * @internal
+ */
+export const JOINT_ANGULAR_AXES: readonly JointAngularAxis[] = ['AngX', 'AngY', 'AngZ'];
+
+/** A joint axis's range: an angle in radians, or a slider's distance. `min` at most `max`. */
+export type JointLimits = {
+  /** The lower end. */
+  min: number;
+  /** The upper end. */
+  max: number;
+};
+
+/**
+ * A joint motor, driving an axis toward `targetPos` like a spring (`stiffness`) and toward
+ * `targetVel` (`damping`). Every value defaults to 0, so `{ targetVel: 0, damping: 0.5 }` is joint
+ * friction: it resists the axis's motion without holding it anywhere.
+ */
+export type JointMotorParams = {
+  /** How stiffness and damping are read. Default `'ACCELERATION_BASED'`. */
+  model?: JointMotorModel;
+  /** The target angle (radians) or distance. Default 0. */
+  targetPos?: number;
+  /** The target velocity. Default 0. */
+  targetVel?: number;
+  /** How hard it pulls toward `targetPos`. Default 0. */
+  stiffness?: number;
+  /** How hard it pulls toward `targetVel`. Default 0. */
+  damping?: number;
+};
+
+/** Per-axis limits of a `SPHERICAL` or `GENERIC` joint: an axis not listed is free. */
+export type JointAxisLimits = Partial<Record<JointAngularAxis, JointLimits>>;
+
+/** Per-axis motors of a `SPHERICAL` or `GENERIC` joint: an axis not listed has none. */
+export type JointAxisMotors = Partial<Record<JointAngularAxis, JointMotorParams>>;
 
 /**
  * Params for creating an impulse joint connecting two rigid bodies (by id). A discriminated
  * union on `type`, mirroring ColliderParams' shape/style. Every type has `body1Id` / `body2Id`
- * (the bodies), `anchor1` / `anchor2` (where it holds each, in that body's local space), `wakeUp`
- * (wake the bodies, default true) and `userData`.
+ * (the bodies), `anchor1` / `anchor2` (where it holds each, in that body's local space),
+ * `contactsEnabled` (whether the two bodies collide, default true), `wakeUp` (wake the bodies,
+ * default true) and `userData`.
  * - `'FIXED'`: no relative motion; `frame1` / `frame2` are each side's rotation of the joint.
- * - `'REVOLUTE'`: a hinge turning around `axis`.
- * - `'PRISMATIC'`: a slider along `axis`.
- * - `'SPHERICAL'`: a ball joint, free rotation around the anchors.
+ * - `'REVOLUTE'`: a hinge turning around `axis`, or around the x axis of `frame1` / `frame2`
+ *   when given; `limits` and `motor` on its angle.
+ * - `'PRISMATIC'`: a slider along `axis`; `limits` and `motor` on its distance.
+ * - `'SPHERICAL'`: a ball joint, free rotation around the anchors, in the frames `frame1` /
+ *   `frame2` when given (x the twist); `limits` and `motors` per axis of that frame.
  * - `'ROPE'`: the anchors at most `length` apart.
  * - `'SPRING'`: the anchors pulled toward `restLength` apart with `stiffness` and `damping`.
  * - `'GENERIC'`: the axes in `axesMask` ({@link JointAxesMask}) locked, in a frame whose x axis is
- *   `axis`.
+ *   `axis`; `limits` and `motors` on its free rotational axes.
+ *
+ * Every setting is applied in the create, before the joint's first step, in both worker targets:
+ * a joint made inside an `APP_PHYSICS_STEP` system needs no call after it.
+ * @remarks A joint's frames are the rotations, in each body's space, of the frame its axes are
+ * read in. A ball joint's limits are per axis (a box over its swing, not a cone), so a range
+ * centred on 0 holds best: turn `frame1` to the range's centre rather than give an axis an
+ * uneven range.
+ * @example
+ * ```ts
+ * // A shoulder: twist ±60°, swing ±80° and ±55° about a frame turned to the arm's range, a little
+ * // friction on every axis
+ * const deg = Math.PI / 180;
+ * const friction = { targetVel: 0, damping: 0.5 };
+ * await createJoint({
+ *   type: 'SPHERICAL',
+ *   body1Id: chest.id,
+ *   body2Id: upperArm.id,
+ *   anchor1: { x: 0.18, y: 0.2, z: 0 },
+ *   anchor2: { x: 0, y: 0.15, z: 0 },
+ *   frame1: shoulderCentre,
+ *   frame2: armAlongX,
+ *   limits: {
+ *     AngX: { min: -60 * deg, max: 60 * deg },
+ *     AngY: { min: -80 * deg, max: 80 * deg },
+ *     AngZ: { min: -55 * deg, max: 55 * deg },
+ *   },
+ *   motors: { AngX: friction, AngY: friction, AngZ: friction },
+ *   contactsEnabled: false,
+ * });
+ * ```
  */
 export type JointParams =
   | {
@@ -52,6 +130,7 @@ export type JointParams =
       frame1: PhysRotation;
       anchor2: PhysVector;
       frame2: PhysRotation;
+      contactsEnabled?: boolean;
       wakeUp?: boolean;
       userData?: Record<string, unknown>;
     }
@@ -62,16 +141,11 @@ export type JointParams =
       anchor1: PhysVector;
       anchor2: PhysVector;
       axis: PhysVector;
-      // p406 Phase 0 spike (docs/plans/p406_ragdoll.md): the joint's frames (x along the axis),
-      // set right after the create, to centre a hinge's range. Phase 1 reshapes or reverts it.
       frame1?: PhysRotation;
       frame2?: PhysRotation;
-      // p406 Phase 0 spike, Section 4: set in the create, so a joint made inside a step needs no
-      // call after it (MAIN_THREAD's create returns the joint's API a microtask later): its
-      // contacts, its limits and its friction (a velocity motor toward 0, its factor)
+      limits?: JointLimits;
+      motor?: JointMotorParams;
       contactsEnabled?: boolean;
-      limits?: [number, number];
-      motorFriction?: number;
       wakeUp?: boolean;
       userData?: Record<string, unknown>;
     }
@@ -82,6 +156,9 @@ export type JointParams =
       anchor1: PhysVector;
       anchor2: PhysVector;
       axis: PhysVector;
+      limits?: JointLimits;
+      motor?: JointMotorParams;
+      contactsEnabled?: boolean;
       wakeUp?: boolean;
       userData?: Record<string, unknown>;
     }
@@ -91,15 +168,10 @@ export type JointParams =
       body2Id: number;
       anchor1: PhysVector;
       anchor2: PhysVector;
-      // p406 Phase 0 spike (docs/plans/p406_ragdoll.md S2): the joint's frames, set right after
-      // the create (Rapier's spherical JointData drops them), and its angular limits per axis of
-      // the frame (AngX the twist), in radians. Impulse joints only; Phase 1 reshapes or reverts it.
       frame1?: PhysRotation;
       frame2?: PhysRotation;
-      axisLimits?: { axis: 'ANG_X' | 'ANG_Y' | 'ANG_Z'; min: number; max: number }[];
-      // Joint friction: a velocity motor toward 0 on each angular axis, its factor
-      axisFriction?: number;
-      // Section 4: its contacts, set in the create (see REVOLUTE's)
+      limits?: JointAxisLimits;
+      motors?: JointAxisMotors;
       contactsEnabled?: boolean;
       wakeUp?: boolean;
       userData?: Record<string, unknown>;
@@ -111,6 +183,7 @@ export type JointParams =
       length: number;
       anchor1: PhysVector;
       anchor2: PhysVector;
+      contactsEnabled?: boolean;
       wakeUp?: boolean;
       userData?: Record<string, unknown>;
     }
@@ -123,6 +196,7 @@ export type JointParams =
       damping: number;
       anchor1: PhysVector;
       anchor2: PhysVector;
+      contactsEnabled?: boolean;
       wakeUp?: boolean;
       userData?: Record<string, unknown>;
     }
@@ -134,14 +208,21 @@ export type JointParams =
       anchor2: PhysVector;
       axis: PhysVector;
       axesMask: number;
+      limits?: JointAxisLimits;
+      motors?: JointAxisMotors;
+      contactsEnabled?: boolean;
       wakeUp?: boolean;
       userData?: Record<string, unknown>;
     };
 
+/** The impulse joints' settings a multibody joint can't take */
+type ImpulseOnlyJointKeys = 'frame1' | 'frame2' | 'limits' | 'motor' | 'motors';
+
 // p250
 /**
  * Params for creating a multibody joint: {@link JointParams}' `FIXED`, `REVOLUTE`,
- * `PRISMATIC` and `SPHERICAL` shapes, with `body1Id` the parent and `body2Id` the child. Joined
+ * `PRISMATIC` and `SPHERICAL` shapes without the impulse joints' frames (but `FIXED`'s), limits
+ * and motors, with `body1Id` the parent and `body2Id` the child. Joined
  * this way, bodies form a tree (a multibody) solved in reduced coordinates: no drift between them.
  * @remarks Rapier panics on what a multibody can't be, so the engine refuses it first, throwing
  * (rejecting on `WORKER_THREAD`): a child that isn't `DYNAMIC` or already has a parent, a parent
@@ -151,10 +232,11 @@ export type JointParams =
  * the chain along. A kinematic root ignores kinematic targets and velocities: move it with
  * `setTranslation`.
  */
-export type MultibodyJointParams = Extract<
-  JointParams,
-  { type: 'FIXED' | 'REVOLUTE' | 'PRISMATIC' | 'SPHERICAL' }
->;
+export type MultibodyJointParams =
+  | Extract<JointParams, { type: 'FIXED' }>
+  | Omit<Extract<JointParams, { type: 'REVOLUTE' }>, ImpulseOnlyJointKeys>
+  | Omit<Extract<JointParams, { type: 'PRISMATIC' }>, ImpulseOnlyJointKeys>
+  | Omit<Extract<JointParams, { type: 'SPHERICAL' }>, ImpulseOnlyJointKeys>;
 
 // p250
 /**

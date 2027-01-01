@@ -91,10 +91,24 @@ const getMultibodyRefusal = (
   return null;
 };
 
+// p406 Phase 1: the types leave them out; untyped params would lose them without a word
+/** The impulse joints' settings the params give, which a multibody joint can't take (a FIXED
+ * joint's frames are its own) */
+const getImpulseOnlySettings = (params: MultibodyJointParams) => {
+  const keys = [
+    'limits',
+    'motor',
+    'motors',
+    ...(params.type === 'FIXED' ? [] : ['frame1', 'frame2']),
+  ];
+  return keys.filter((key) => (params as Record<string, unknown>)[key] !== undefined);
+};
+
 /**
  * Creates a multibody joint between two live bodies, `body1Id` the parent and `body2Id` the child,
- * and returns its API object. Throws naming a missing body, a type Rapier has no multibody joint
- * for, and what would make Rapier panic (`getMultibodyRefusal`), before calling it.
+ * with its contacts set, and returns its API object. Throws naming a missing body, a type Rapier
+ * has no multibody joint for, an impulse joint's setting (frames but `FIXED`'s, limits, motors),
+ * and what would make Rapier panic (`getMultibodyRefusal`), before calling it.
  * @internal
  */
 export const createMultibodyJoint = (params: MultibodyJointParams) => {
@@ -103,6 +117,12 @@ export const createMultibodyJoint = (params: MultibodyJointParams) => {
   if (!MULTIBODY_JOINT_TYPES.has(params.type)) {
     throw new Error(
       `Could not create ${what}: ${params.type} isn't a multibody joint type (FIXED, REVOLUTE, PRISMATIC or SPHERICAL).`
+    );
+  }
+  const impulseOnly = getImpulseOnlySettings(params);
+  if (impulseOnly.length) {
+    throw new Error(
+      `Could not create ${what}: a multibody joint has no ${impulseOnly.join(', ')} (an impulse joint's).`
     );
   }
   const body1 = existsOrThrow(
@@ -122,6 +142,7 @@ export const createMultibodyJoint = (params: MultibodyJointParams) => {
     body2,
     params.wakeUp !== false
   );
+  if (params.contactsEnabled !== undefined) joint.setContactsEnabled(params.contactsEnabled);
   const id = nextMultibodyJointId;
   nextMultibodyJointId += 1;
   multibodyJoints.set(id, joint.handle);

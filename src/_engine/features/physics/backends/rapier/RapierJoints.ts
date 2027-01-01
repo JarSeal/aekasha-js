@@ -1,7 +1,16 @@
 // The Rapier backend's impulse joints: create and delete.
 
 import type Rapier from '@dimforge/rapier3d-compat';
-import type { JointParams } from '../../types/PhysicsJointTypes';
+import {
+  JOINT_ANGULAR_AXES,
+  type JointAngularAxis,
+  type JointAxisLimits,
+  type JointAxisMotors,
+  type JointLimits,
+  type JointMotorModel,
+  type JointMotorParams,
+  type JointParams,
+} from '../../types/PhysicsJointTypes';
 import { existsOrThrow } from '../../../../utils/Assert';
 import { lwarn } from '../../../../utils/Logger';
 import { EngineJointProxyAPI } from './proxies/EngineJointProxyAPI';
@@ -35,37 +44,105 @@ const createImpulseJointOnDisabled = (
   }
 };
 
-// p406 Phase 0 spike (docs/plans/p406_ragdoll.md S2): Rapier's spherical JointData drops its
-// frames, so they're set on the joint after the create, then the per-axis angular limits through
-// the raw set (the JS SphericalImpulseJoint wraps no limits). Phase 1 reshapes or reverts this.
-type RawJointAxis = Parameters<Rapier.World['impulseJoints']['raw']['jointSetLimits']>[1];
-const SPIKE_JOINT_AXES = { ANG_X: 3, ANG_Y: 4, ANG_Z: 5 } as unknown as Record<
-  'ANG_X' | 'ANG_Y' | 'ANG_Z',
-  RawJointAxis
->;
+// p406 Phase 1 P1: every setting in the create, so a joint made inside a step needs no call
+// after it (MAIN_THREAD's createJoint returns the joint's API a microtask later, after the
+// frame's steps)
 
-const applySpikeJointFrames = (
-  joint: Rapier.ImpulseJoint,
-  params: Extract<JointParams, { type: 'SPHERICAL' | 'REVOLUTE' }>
+type RawJointAxis = Parameters<Rapier.World['impulseJoints']['raw']['jointSetLimits']>[1];
+
+/**
+ * An angular axis' number in Rapier's raw joint set (`JointAxis`: `AngX` 3, `AngY` 4, `AngZ` 5;
+ * `EngineRapier.test.ts` pins them).
+ * @internal
+ */
+export const toRawJointAxis = (axis: JointAngularAxis): RawJointAxis =>
+  backend.RAPIER.JointAxis[axis] as number as RawJointAxis;
+
+/** Rapier's MotorModel for the API's */
+const toRapierMotorModel = (model: JointMotorModel) =>
+  model === 'FORCE_BASED'
+    ? backend.RAPIER.MotorModel.ForceBased
+    : backend.RAPIER.MotorModel.AccelerationBased;
+
+/**
+ * Rapier's raw MotorModel for the API's, for the raw joint set's per-axis calls.
+ * @internal
+ */
+export const toRawMotorModel = (model: JointMotorModel) =>
+  toRapierMotorModel(model) as number as Parameters<
+    Rapier.World['impulseJoints']['raw']['jointConfigureMotorModel']
+  >[2];
+
+/** A revolute or prismatic joint's limits and motor (Rapier's UnitImpulseJoint) */
+const applyUnitJointSettings = (
+  joint: Rapier.UnitImpulseJoint,
+  limits: JointLimits | undefined,
+  motor: JointMotorParams | undefined
 ) => {
-  if (params.frame1) joint.setLocalFrame1(params.anchor1, params.frame1);
-  if (params.frame2) joint.setLocalFrame2(params.anchor2, params.frame2);
-  if (params.contactsEnabled !== undefined) joint.setContactsEnabled(params.contactsEnabled);
-  if (params.type === 'REVOLUTE') {
-    const revolute = joint as Rapier.RevoluteImpulseJoint;
-    if (params.limits) revolute.setLimits(params.limits[0], params.limits[1]);
-    if (params.motorFriction) revolute.configureMotorVelocity(0, params.motorFriction);
-    return;
-  }
+  if (limits) joint.setLimits(limits.min, limits.max);
+  if (!motor) return;
+  if (motor.model) joint.configureMotorModel(toRapierMotorModel(motor.model));
+  joint.configureMotor(
+    motor.targetPos ?? 0,
+    motor.targetVel ?? 0,
+    motor.stiffness ?? 0,
+    motor.damping ?? 0
+  );
+};
+
+/** A spherical or generic joint's per-axis limits and motors, through the raw set: Rapier JS
+ * types a spherical joint as a plain ImpulseJoint and wraps no per-axis limits */
+const applyAxisJointSettings = (
+  handle: number,
+  limits: JointAxisLimits | undefined,
+  motors: JointAxisMotors | undefined
+) => {
   const raw = backend.world.impulseJoints.raw;
-  for (const { axis, min, max } of params.axisLimits ?? []) {
-    raw.jointSetLimits(joint.handle, SPIKE_JOINT_AXES[axis], min, max);
-  }
-  // Rapier JS types a spherical joint as a plain ImpulseJoint: its axis motors through the raw set
-  if (params.axisFriction) {
-    for (const axis of Object.values(SPIKE_JOINT_AXES)) {
-      raw.jointConfigureMotorVelocity(joint.handle, axis, 0, params.axisFriction);
+  if (limits) {
+    for (const axis of JOINT_ANGULAR_AXES) {
+      const range = limits[axis];
+      if (range) raw.jointSetLimits(handle, toRawJointAxis(axis), range.min, range.max);
     }
+  }
+  if (!motors) return;
+  for (const axis of JOINT_ANGULAR_AXES) {
+    const motor = motors[axis];
+    if (!motor) continue;
+    const rawAxis = toRawJointAxis(axis);
+    if (motor.model) raw.jointConfigureMotorModel(handle, rawAxis, toRawMotorModel(motor.model));
+    raw.jointConfigureMotor(
+      handle,
+      rawAxis,
+      motor.targetPos ?? 0,
+      motor.targetVel ?? 0,
+      motor.stiffness ?? 0,
+      motor.damping ?? 0
+    );
+  }
+};
+
+/** What a joint's JointData can't carry: its contacts, a revolute's or spherical's frames
+ * (Rapier's JointData.spherical drops them, revolute's come from its axis), the limits and
+ * motors. The frames first: the limits are read in them. */
+const applyJointSettings = (joint: Rapier.ImpulseJoint, params: JointParams) => {
+  if (params.contactsEnabled !== undefined) joint.setContactsEnabled(params.contactsEnabled);
+  switch (params.type) {
+    case 'REVOLUTE':
+    case 'SPHERICAL':
+      if (params.frame1) joint.setLocalFrame1(params.anchor1, params.frame1);
+      if (params.frame2) joint.setLocalFrame2(params.anchor2, params.frame2);
+      if (params.type === 'SPHERICAL') {
+        applyAxisJointSettings(joint.handle, params.limits, params.motors);
+      } else {
+        applyUnitJointSettings(joint as Rapier.UnitImpulseJoint, params.limits, params.motor);
+      }
+      return;
+    case 'PRISMATIC':
+      applyUnitJointSettings(joint as Rapier.UnitImpulseJoint, params.limits, params.motor);
+      return;
+    case 'GENERIC':
+      applyAxisJointSettings(joint.handle, params.limits, params.motors);
+      return;
   }
 };
 
@@ -109,8 +186,8 @@ export const toJointData = (params: JointParams): Rapier.JointData => {
 };
 
 /**
- * Creates an impulse joint between two live bodies (throws naming a missing one) and returns its
- * API object.
+ * Creates an impulse joint between two live bodies (throws naming a missing one), with every
+ * setting of its params applied (contacts, frames, limits, motors), and returns its API object.
  * @internal
  */
 export const createJoint = (params: JointParams) => {
@@ -126,8 +203,7 @@ export const createJoint = (params: JointParams) => {
   const jointData = toJointData(params);
   const wakeUp = params.wakeUp !== false;
   const joint = createImpulseJointOnDisabled(jointData, body1, body2, wakeUp);
-  if (params.type === 'SPHERICAL' || params.type === 'REVOLUTE')
-    applySpikeJointFrames(joint, params);
+  applyJointSettings(joint, params);
   const id = nextJointId;
   nextJointId += 1;
   joints.set(id, joint.handle);

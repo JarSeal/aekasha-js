@@ -521,8 +521,8 @@ export const toWireBodyWorldBounds = (bounds: EntityWorldBounds): BodyWorldBound
   return hasSide(bounds.min) || hasSide(bounds.max) ? toWireWorldBounds(bounds) : null;
 };
 
-/** A JointParams (or MultibodyJointParams) for the postMessage boundary: a FIXED joint's frames
- * as plain objects (toPlainRot). Returns the original object for every other type.
+/** A JointParams (or MultibodyJointParams) for the postMessage boundary: a FIXED, REVOLUTE or
+ * SPHERICAL joint's frames as plain objects (toPlainRot). Returns the original object for every other type.
  * @template T the joint params' type
  * @internal
  */
@@ -530,7 +530,7 @@ export const toWireJointParams = <T extends JointParams>(params: T): T => {
   if (params.type === 'FIXED') {
     return { ...params, frame1: toPlainRot(params.frame1), frame2: toPlainRot(params.frame2) };
   }
-  // p406 Phase 0 spike: a spherical or revolute joint's optional frames
+  // p406 Phase 1: a revolute's or spherical's optional frames
   if (
     (params.type === 'SPHERICAL' || params.type === 'REVOLUTE') &&
     (params.frame1 || params.frame2)

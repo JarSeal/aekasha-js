@@ -11,13 +11,14 @@ import type { RigidBodyParams } from '../../types/PhysicsBodyTypes';
 import { ShapeType } from '../../types/PhysicsColliderTypes';
 import type { ColliderParams } from '../../types/PhysicsColliderTypes';
 import type { PhysicsState } from '../../types/PhysicsConfigTypes';
-import { JointAxesMask } from '../../types/PhysicsJointTypes';
-import type { MultibodyJointParams } from '../../types/PhysicsJointTypes';
+import { JOINT_ANGULAR_AXES, JointAxesMask } from '../../types/PhysicsJointTypes';
+import type { JointAxisLimits, MultibodyJointParams } from '../../types/PhysicsJointTypes';
 import { FeatureType, QueryFilterFlags } from '../../types/PhysicsQueryTypes';
 import type { WorldAPI } from '../../types/PhysicsWorldTypes';
 import { initPhysicsEngine } from '../../PhysicsUtils';
 import { physicsSwitchColl } from '../../worker/PhysicsSwitchColl';
 import { physicsSwitchWorld } from '../../worker/PhysicsSwitchWorld';
+import { toRawJointAxis } from './RapierJoints';
 import { backend, colliders, multibodyParents, rigidBodies } from './RapierState';
 
 // The Rapier backend in Node: the compat build carries its WASM inline, so no GPU or DOM is needed.
@@ -169,6 +170,9 @@ describe('EngineRapier', () => {
       [JointAxesMask, RAPIER.JointAxesMask],
     ];
     for (const [ours, rapiers] of pairs) expect(members(ours)).toEqual(members(rapiers));
+    // The joint axes' names by Rapier's JointAxis numbers, which its raw set takes
+    expect(JOINT_ANGULAR_AXES.map((axis) => toRawJointAxis(axis))).toEqual([3, 4, 5]);
+    expect(JOINT_ANGULAR_AXES.map((axis) => RAPIER.JointAxis[axis])).toEqual([3, 4, 5]);
   });
 
   it('reuses one Rapier ray across queries, also from inside an intersectionsWithRay callback (R4)', () => {
@@ -1084,19 +1088,25 @@ describe('EngineRapier multibody joints (p250)', () => {
   });
 });
 
-// p406 Phase 0 spike (docs/plans/p406_ragdoll.md S2): the seam reaches Rapier. Phase 1 replaces
-// these with the API's own tests, or the verdicts revert the seam and them.
-describe('EngineRapier p406 Phase 0 spike: spherical frames, axis limits, the visual filter', () => {
+// p406 Phase 1 P1: every joint setting in the create
+describe('EngineRapier joints: frames, limits and motors in the create (p406)', () => {
   /** Joint frame x along world y: a rotation of 90° about z */
   const X_TO_Y = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 };
+  const ORIGIN = { x: 0, y: 0, z: 0 };
 
   beforeEach(() => {
     engAPI.deleteWorld();
     engAPI.createWorld({ x: 0, y: -9.81, z: 0 }, { timestep: 1 / 60 });
   });
 
-  /** A capsule hanging 1 m under a fixed anchor at y = 3, on a spherical joint, pushed along x */
-  const createPendulum = (axisLimits?: { axis: 'ANG_Y' | 'ANG_Z'; min: number; max: number }[]) => {
+  /** The Rapier joint createJoint made last */
+  const lastRapierJoint = () => [...backend.world.impulseJoints.getAll()].at(-1)!;
+  const raw = () => backend.world.impulseJoints.raw;
+  const rounded = (q: { x: number; y: number; z: number; w: number }) =>
+    [q.x, q.y, q.z, q.w].map((v) => +v.toFixed(5) + 0);
+
+  /** A fixed anchor at y = 3 and a capsule body hanging 0.5 m under it */
+  const createAnchorAndBob = (linvel = { x: 5, y: 0, z: 0 }) => {
     const anchor = engAPI.createRigidBody({
       rigidType: 'FIXED',
       translation: { x: 0, y: 3, z: 0 },
@@ -1104,18 +1114,24 @@ describe('EngineRapier p406 Phase 0 spike: spherical frames, axis limits, the vi
     const bob = engAPI.createRigidBody({
       rigidType: 'DYNAMIC',
       translation: { x: 0, y: 2.5, z: 0 },
-      linvel: { x: 5, y: 0, z: 0 },
+      linvel,
     });
     engAPI.createCollider({ type: 'CAPSULE', halfHeight: 0.3, radius: 0.1 }, bob.id);
+    return { anchor, bob };
+  };
+
+  /** A capsule hanging 1 m under a fixed anchor at y = 3, on a spherical joint, pushed along x */
+  const createPendulum = (limits?: JointAxisLimits) => {
+    const { anchor, bob } = createAnchorAndBob();
     const joint = engAPI.createJoint({
       type: 'SPHERICAL',
       body1Id: anchor.id,
       body2Id: bob.id,
-      anchor1: { x: 0, y: 0, z: 0 },
+      anchor1: ORIGIN,
       anchor2: { x: 0, y: 0.5, z: 0 },
       frame1: X_TO_Y,
       frame2: X_TO_Y,
-      axisLimits,
+      limits,
     });
     return { bob, joint };
   };
@@ -1132,31 +1148,20 @@ describe('EngineRapier p406 Phase 0 spike: spherical frames, axis limits, the vi
     return largest;
   };
 
-  it('sets the frames and the per-axis limits on the Rapier joint', () => {
-    const { joint } = createPendulum([
-      { axis: 'ANG_Y', min: -0.3, max: 0.3 },
-      { axis: 'ANG_Z', min: -0.2, max: 0.4 },
-    ]);
-    const rapierJoint = backend.world.getImpulseJoint(
-      [...backend.world.impulseJoints.getAll()].at(-1)!.handle
-    );
-    expect(rapierJoint).toBeDefined();
+  it("sets a spherical joint's frames and per-axis limits on the Rapier joint", () => {
+    const { joint } = createPendulum({
+      AngY: { min: -0.3, max: 0.3 },
+      AngZ: { min: -0.2, max: 0.4 },
+    });
+    const rapierJoint = lastRapierJoint();
     expect(joint.id).toBeGreaterThanOrEqual(0);
-    const frame = rapierJoint!.frameX1();
-    expect([frame.x, frame.y, frame.z, frame.w].map((v) => +v.toFixed(5))).toEqual([
-      0,
-      0,
-      +Math.SQRT1_2.toFixed(5),
-      +Math.SQRT1_2.toFixed(5),
-    ]);
-    const raw = backend.world.impulseJoints.raw;
-    type RawAxis = Parameters<typeof raw.jointLimitsMin>[1];
-    const [angX, angY, angZ] = [3, 4, 5] as unknown as RawAxis[];
-    const handle = rapierJoint!.handle;
-    expect(raw.jointLimitsEnabled(handle, angY)).toBe(true);
-    expect(raw.jointLimitsMin(handle, angZ)).toBeCloseTo(-0.2, 5);
-    expect(raw.jointLimitsMax(handle, angZ)).toBeCloseTo(0.4, 5);
-    expect(raw.jointLimitsEnabled(handle, angX)).toBe(false);
+    expect(rounded(rapierJoint.frameX1())).toEqual(rounded(X_TO_Y));
+    expect(rounded(rapierJoint.frameX2())).toEqual(rounded(X_TO_Y));
+    const handle = rapierJoint.handle;
+    expect(raw().jointLimitsEnabled(handle, toRawJointAxis('AngY'))).toBe(true);
+    expect(raw().jointLimitsMin(handle, toRawJointAxis('AngZ'))).toBeCloseTo(-0.2, 5);
+    expect(raw().jointLimitsMax(handle, toRawJointAxis('AngZ'))).toBeCloseTo(0.4, 5);
+    expect(raw().jointLimitsEnabled(handle, toRawJointAxis('AngX'))).toBe(false);
   });
 
   it('holds a swing inside its limits, where a free joint swings far past them', () => {
@@ -1164,13 +1169,147 @@ describe('EngineRapier p406 Phase 0 spike: spherical frames, axis limits, the vi
     engAPI.deleteWorld();
     engAPI.createWorld({ x: 0, y: -9.81, z: 0 }, { timestep: 1 / 60 });
     const limited = measureLargestSwing(
-      createPendulum([
-        { axis: 'ANG_Y', min: -0.3, max: 0.3 },
-        { axis: 'ANG_Z', min: -0.3, max: 0.3 },
-      ]).bob
+      createPendulum({ AngY: { min: -0.3, max: 0.3 }, AngZ: { min: -0.3, max: 0.3 } }).bob
     );
     expect(free).toBeGreaterThan(1);
     expect(limited).toBeLessThan(0.45);
+  });
+
+  it("stops a spin about a spherical joint's axis with a friction motor, where a free one keeps it", () => {
+    /** The bob's spin about its joint's x (world y) after 60 steps, spun at 10 rad/s, no gravity */
+    const spinAfter = (friction: boolean) => {
+      engAPI.deleteWorld();
+      engAPI.createWorld({ x: 0, y: 0, z: 0 }, { timestep: 1 / 60 });
+      const { anchor, bob } = createAnchorAndBob(ORIGIN);
+      bob.setAngvel({ x: 0, y: 10, z: 0 }, true);
+      const motor = { targetVel: 0, damping: 50 };
+      engAPI.createJoint({
+        type: 'SPHERICAL',
+        body1Id: anchor.id,
+        body2Id: bob.id,
+        anchor1: ORIGIN,
+        anchor2: { x: 0, y: 0.5, z: 0 },
+        frame1: X_TO_Y,
+        frame2: X_TO_Y,
+        ...(friction ? { motors: { AngX: motor, AngY: motor, AngZ: motor } } : {}),
+      });
+      for (let i = 0; i < 60; i++) engAPI.step();
+      return bob.angvel().y;
+    };
+    expect(spinAfter(false)).toBeGreaterThan(9);
+    expect(Math.abs(spinAfter(true))).toBeLessThan(0.5);
+  });
+
+  it("turns a spherical joint's axis to a position motor's target", () => {
+    engAPI.deleteWorld();
+    engAPI.createWorld({ x: 0, y: 0, z: 0 }, { timestep: 1 / 60 });
+    const { anchor, bob } = createAnchorAndBob(ORIGIN);
+    // The twist (about world y) driven to 0.5 rad, the swing held at 0
+    const hold = { stiffness: 200, damping: 30 };
+    engAPI.createJoint({
+      type: 'SPHERICAL',
+      body1Id: anchor.id,
+      body2Id: bob.id,
+      anchor1: ORIGIN,
+      anchor2: { x: 0, y: 0.5, z: 0 },
+      frame1: X_TO_Y,
+      frame2: X_TO_Y,
+      motors: {
+        AngX: { model: 'FORCE_BASED', targetPos: 0.5, ...hold },
+        AngY: { model: 'FORCE_BASED', ...hold },
+        AngZ: { model: 'FORCE_BASED', ...hold },
+      },
+    });
+    for (let i = 0; i < 240; i++) engAPI.step();
+    const q = bob.rotation();
+    // A turn about y alone: 2 · atan2(y, w)
+    expect(2 * Math.atan2(q.y, q.w)).toBeCloseTo(0.5, 1);
+    expect(Math.hypot(q.x, q.z)).toBeLessThan(0.02);
+  });
+
+  it("sets a revolute joint's frames, limits, motor and contacts in the create", () => {
+    const { anchor, bob } = createAnchorAndBob();
+    engAPI.createJoint({
+      type: 'REVOLUTE',
+      body1Id: anchor.id,
+      body2Id: bob.id,
+      anchor1: ORIGIN,
+      anchor2: { x: 0, y: 0.5, z: 0 },
+      axis: { x: 0, y: 0, z: 1 },
+      frame1: X_TO_Y,
+      frame2: X_TO_Y,
+      limits: { min: -0.25, max: 0.75 },
+      motor: { targetVel: 0, damping: 0.5 },
+      contactsEnabled: false,
+    });
+    const joint = lastRapierJoint() as Rapier.RevoluteImpulseJoint;
+    expect(rounded(joint.frameX1())).toEqual(rounded(X_TO_Y));
+    expect(joint.contactsEnabled()).toBe(false);
+    expect(joint.limitsEnabled()).toBe(true);
+    expect(joint.limitsMin()).toBeCloseTo(-0.25, 5);
+    expect(joint.limitsMax()).toBeCloseTo(0.75, 5);
+  });
+
+  it("sets a prismatic joint's limits, and a generic joint's axis limits on a free axis", () => {
+    const { anchor, bob } = createAnchorAndBob();
+    engAPI.createJoint({
+      type: 'PRISMATIC',
+      body1Id: anchor.id,
+      body2Id: bob.id,
+      anchor1: ORIGIN,
+      anchor2: ORIGIN,
+      axis: { x: 0, y: 1, z: 0 },
+      limits: { min: -1, max: 0 },
+    });
+    const prismatic = lastRapierJoint() as Rapier.PrismaticImpulseJoint;
+    expect(prismatic.limitsMin()).toBeCloseTo(-1, 5);
+    expect(prismatic.limitsMax()).toBeCloseTo(0, 5);
+
+    engAPI.createJoint({
+      type: 'GENERIC',
+      body1Id: anchor.id,
+      body2Id: bob.id,
+      anchor1: ORIGIN,
+      anchor2: { x: 0, y: 0.5, z: 0 },
+      axis: { x: 1, y: 0, z: 0 },
+      axesMask: JointAxesMask.LinX | JointAxesMask.LinY | JointAxesMask.LinZ,
+      limits: { AngY: { min: -0.1, max: 0.2 } },
+    });
+    const handle = lastRapierJoint().handle;
+    expect(raw().jointLimitsMax(handle, toRawJointAxis('AngY'))).toBeCloseTo(0.2, 5);
+    expect(raw().jointLimitsEnabled(handle, toRawJointAxis('AngZ'))).toBe(false);
+  });
+
+  it("sets a multibody joint's contacts in the create, and refuses an impulse joint's settings", () => {
+    const root = engAPI.createRigidBody({ rigidType: 'FIXED', translation: { x: 0, y: 3, z: 0 } });
+    const link = engAPI.createRigidBody({
+      rigidType: 'DYNAMIC',
+      translation: { x: 0, y: 2, z: 0 },
+    });
+    const hinge = {
+      type: 'REVOLUTE' as const,
+      body1Id: root.id,
+      body2Id: link.id,
+      anchor1: ORIGIN,
+      anchor2: { x: 0, y: 1, z: 0 },
+      axis: { x: 0, y: 0, z: 1 },
+    };
+    // Untyped params, as JS or a cast would give them
+    const withLimits = { ...hinge, limits: { min: 0, max: 1 } } as MultibodyJointParams;
+    const withFrames = { ...hinge, frame1: X_TO_Y } as MultibodyJointParams;
+    expect(() => engAPI.createMultibodyJoint(withLimits)).toThrow(/no limits/);
+    expect(() => engAPI.createMultibodyJoint(withFrames)).toThrow(/no frame1/);
+    const joint = engAPI.createMultibodyJoint({ ...hinge, contactsEnabled: false });
+    expect(joint.contactsEnabledSync()).toBe(false);
+  });
+});
+
+// p406 Phase 0 spike (docs/plans/p406_ragdoll.md S2): the visual filter, reshaped in Phase 1's
+// Section 4
+describe('EngineRapier p406 Phase 0 spike: the visual filter', () => {
+  beforeEach(() => {
+    engAPI.deleteWorld();
+    engAPI.createWorld({ x: 0, y: -9.81, z: 0 }, { timestep: 1 / 60 });
   });
 
   it("lets a visual ragdoll's collider through dynamic bodies, onto fixed ones and its own", () => {

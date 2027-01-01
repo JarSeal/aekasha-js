@@ -20,7 +20,7 @@ import {
   getPhysicsWorld,
   packInteractionGroups,
 } from 'aekasha/physics';
-import type { JointParams } from 'aekasha/physics';
+import type { JointAxisLimits, JointParams } from 'aekasha/physics';
 import {
   axisAngle,
   buildSpikeRagdoll,
@@ -283,6 +283,9 @@ const startRagdollBodies = (
   });
 };
 
+/** The layout's axis names as the API's */
+const SPIKE_AXIS_NAMES = { ANG_X: 'AngX', ANG_Y: 'AngY', ANG_Z: 'AngZ' } as const;
+
 /** A ragdoll's joints, each set up in its create (contacts off; a hinge's limits and friction; a
  * ball's frames, axis limits and friction), so nothing follows a create */
 const getJointParams = (
@@ -292,6 +295,9 @@ const getJointParams = (
 ): JointParams[] =>
   ragdoll.joints.map((j): JointParams => {
     const [body1Id, body2Id] = [bodyIds[j.parent], bodyIds[j.child]];
+    // Joint friction: a velocity motor toward 0
+    const friction =
+      setup.jointFriction > 0 ? { targetVel: 0, damping: setup.jointFriction } : null;
     if (j.kind === 'REVOLUTE') {
       return {
         type: 'REVOLUTE',
@@ -303,10 +309,12 @@ const getJointParams = (
         frame1: j.frames?.frame1,
         frame2: j.frames?.frame2,
         contactsEnabled: false,
-        limits: j.limits ?? undefined,
-        motorFriction: setup.jointFriction > 0 ? setup.jointFriction : undefined,
+        ...(j.limits ? { limits: { min: j.limits[0], max: j.limits[1] } } : {}),
+        ...(friction ? { motor: friction } : {}),
       };
     }
+    const limits: JointAxisLimits = {};
+    for (const { axis, min, max } of j.limits) limits[SPIKE_AXIS_NAMES[axis]] = { min, max };
     return {
       type: 'SPHERICAL',
       body1Id,
@@ -315,8 +323,8 @@ const getJointParams = (
       anchor2: j.anchor2,
       frame1: j.frame1,
       frame2: j.frame2,
-      axisLimits: j.limits,
-      axisFriction: setup.jointFriction,
+      limits,
+      ...(friction ? { motors: { AngX: friction, AngY: friction, AngZ: friction } } : {}),
       contactsEnabled: false,
     };
   });

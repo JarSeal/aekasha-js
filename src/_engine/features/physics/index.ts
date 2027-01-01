@@ -16,7 +16,12 @@ export type { PhysRotation, PhysVector } from './types/PhysicsCommonTypes';
 export { JointAxesMask } from './types/PhysicsJointTypes';
 export type {
   JointAPI,
+  JointAngularAxis,
+  JointAxisLimits,
+  JointAxisMotors,
+  JointLimits,
   JointMotorModel,
+  JointMotorParams,
   JointParams,
   MultibodyJointAPI,
   MultibodyJointParams,

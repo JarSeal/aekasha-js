@@ -411,6 +411,51 @@ What this asks of the later phases:
 ### Phase 1: The Physics API
 - The axis limits and motors, the JSON, the probe flag, the groups. From Phase 0: `SPHERICAL`'s and `REVOLUTE`'s frames, the joints' create-time settings (contacts, limits, motors), per-axis joint friction, the visual filter's contact-pair hook with its dynamic body set, and the hooks on every step. Their tests in both targets (`PhysicsFacade.test.ts`, `PhysicsWorkerRequests.test.ts`, `ScenePhysicsJoints.test.ts`).
 
+#### Decided (2027-01-01)
+
+- **P1. Every setting in the create.** `JointParams` carries them and the backend's `createJoint` applies them in one place (both targets), so a joint made at a step needs no call after it:
+  - every impulse joint: `contactsEnabled?`;
+  - `REVOLUTE` / `PRISMATIC`: `limits?: { min, max }`, `motor?` (the JSON's shapes);
+  - `REVOLUTE` / `SPHERICAL`: `frame1?`, `frame2?` (x the hinge or twist axis);
+  - `SPHERICAL` / `GENERIC`: `limits?` and `motors?` per angular axis, keyed `AngX`, `AngY`, `AngZ` (`JointAxesMask`'s and the JSON `axesMask`'s names);
+  - radians, in code and JSON; `MultibodyJointParams` drops all of them (the schema refuses them on `MULTIBODY`).
+  - The spike's `axisLimits`, `axisFriction` and `motorFriction` go. Rapier's raw axis numbers (3-5) are pinned in `EngineRapier.test.ts`.
+- **P2. Joint friction is a motor** per axis, `{ targetVel: 0, damping: f }` (Rapier's `configureMotorVelocity`): no `friction` field. A motor's max force is p407's.
+- **P3. `JointAPI`'s axis methods,** `SPHERICAL` and `GENERIC` only (other types throw, as `asUnitJoint` does): `setAxisLimits(axis, min, max)`, `axisLimits(axis)` / `axisLimitsSync`, `configureAxisMotorModel`, `configureAxisMotorVelocity`, `configureAxisMotorPosition`, `configureAxisMotor`. Protocol numbers from 819.
+- **P4. The visual filter** is the collider param `visualGroup?: number` (public): the collider meets fixed and kinematic bodies and its own group's colliders, never another dynamic body. The plan's `RAGDOLL_VISUAL` group is this param (a group can't say "static and fixed only").
+  - **Sensors see it,** and tell it apart: `ColliderAPI.visualGroupSync()` (both targets, from the create's params; the group never changes), so a sensor's `collisionEventFn` reads the other collider's group.
+  - The dynamic body set is kept where a body's type changes (Section 3's list, plus a world reset); the visual colliders' map is cleaned on a collider's or body's delete, a reset and a restore; the hooks and their event queue go to every step, `WorldAPI.step()` included.
+- **P5. The group:** `RESERVED_INTERACTION_GROUPS.RAGDOLL` 12 and `RAGDOLL_COLLISION_GROUPS` (in `RAGDOLL` alone, filtering all but `CHARACTER`: no capsule, the floor ray or the feet's casts meet a ragdoll).
+- **P6. The probe flag** stays user data (`excludeFromProbe: true`), documented on `RigidBodyParams.userData` and in the physics notes' probe paragraph.
+- **P7. The debugger's joint Create form** stays as it is.
+
+#### Sections
+
+1. **The joints' params and the backend.** P1, `toWireJointParams`, the `EngineRapier.test.ts` cases (frames, axis limits, axis motors, the refusals), the gym's spike module on the new names. **Stop.**
+2. **`JointAPI`'s axis methods** (P3) in both targets: the protocol, both proxies, the switch; `PhysicsFacade.test.ts` and `PhysicsWorkerRequests.test.ts` (the frames' wire form too). **Stop.**
+3. **The JSON:** `SPHERICAL`'s frames, `limits` and `motors`, `REVOLUTE`'s frames; `toSceneJointParams` puts everything in the create's params; `physicsJson` and `physicsJsonCode` each gain a limited spherical joint and a centred hinge; `PhysicsSchema.test.ts`, `ScenePhysicsJoints.test.ts`; the pair's hashes in all three targets. **Stop.**
+4. **The filter, the group, the probe flag, the close:** P4-P6 with their tests in both targets; the physics notes; no `p406 Phase 0 spike` left in the engine; `yarn test`, `verify:baselines --docs`, the gym's spike variants and `physicsTiers` in all three targets (Phase 0's hashes: `ef57ca55`, `0ab89064` / `e25fd69e`, `f3daa4cc`); the phase marked done. **Stop.**
+
+#### As built
+
+**Section 1 (2027-01-01).**
+- The types (`types/PhysicsJointTypes.ts`, on `aekasha/physics`): `JointAngularAxis`, `JointLimits`, `JointMotorParams`, `JointAxisLimits`, `JointAxisMotors`, and P1's fields on `JointParams` (`contactsEnabled` on every type). `JOINT_ANGULAR_AXES` (`@internal`) orders the axes for the backend's loops. `MultibodyJointParams` is the four types with the impulse-only keys omitted (`FIXED` keeps its frames).
+- The backend (`RapierJoints.ts`): `createJoint`'s `applyJointSettings`, in this order: contacts, then the frames (`setLocalFrame1/2`, since the limits are read in them), then the limits and motors. Revolute and prismatic joints go through Rapier's `UnitImpulseJoint`; spherical and generic joints through the raw set's `jointSetLimits`, `jointConfigureMotorModel` and `jointConfigureMotor`. A motor is `configureMotorModel` when its model is given, then `configureMotor` with the missing values 0 (the scene JSON's rule). `toRawJointAxis` and `toRawMotorModel` (`@internal`) are the numbers Section 2's methods use.
+- `createMultibodyJoint` sets `contactsEnabled` in the create. It throws for an impulse-only setting that untyped params carry (frames other than `FIXED`'s, limits, motors), before Rapier sees it.
+- `toWireJointParams` is unchanged apart from its comment: it turns the revolute's and spherical's frames into plain objects.
+- `EngineRapier.test.ts`:
+  - the enum pin adds the angular axes' raw numbers (3, 4, 5);
+  - seven cases: the spherical joint's frames and per-axis limits on the Rapier joint; a limited pendulum; a friction motor stopping a spin that the free joint keeps; a force-based position motor turning the twist to 0.5 rad; the revolute's frames, limits, motor and contacts; the prismatic joint's limits and a generic joint's limit on a free axis; a multibody joint's contacts and its refusals.
+  - The visual filter's case waits in its own spike `describe` for Section 4.
+- The gym's `_dbg__RagdollSpike.ts` uses the new params: friction as `{ targetVel: 0, damping }`, and the layout's `ANG_*` axis names mapped to the API's.
+- The checks: `yarn test` 8330 passed; `verify:baselines --docs` at 100 % (the new exports documented); tsc and lint clean.
+- The gym's spike variants in all three targets (`--only 'thirdPersonGymScene@spike*'`) give Phase 0's hashes:
+  - `spikeBase`, `spikeVisualCorner` and `spikeVisualProps`: `ef57ca55`;
+  - `spikeCourseVisual`: `0ab89064` / `e25fd69e`;
+  - `spikePool`, `spikeCreate` and `spikeCreateGate`: `f3daa4cc`.
+
+  So a motor given as a `configureMotor` makes the same world as the spike's `configureMotorVelocity(0, f)`.
+
 ### Phase 2: The body plan
 - `createRagdollPlan`, the rig JSON's `ragdoll`, the defaults, the Skeleton tab. Tests: the plan on the three humanoid rigs (segment sizes against the mesh, masses summing to the total).
 
