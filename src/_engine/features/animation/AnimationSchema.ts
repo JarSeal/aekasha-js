@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { JsonSchemaRefSchema, SourcePathSchema } from '../../schemas/_SaveDataSchema';
 import type { RigJointLimitDef, RigSocketDef } from './AnimationTypes';
+import type {
+  RigRagdollDef,
+  RigRagdollJointDef,
+  RigRagdollSegmentDef,
+} from './ragdoll/RagdollOverrides';
+import { RAGDOLL_SEGMENT_IDS } from './ragdoll/RagdollSegments';
 import type { FeatureSchemaPart } from '../../schemas/FeatureSchemas';
 import {
   BONE_ROLES,
@@ -1796,11 +1802,103 @@ const RigJointLimitSchema = z
     "A joint's limit from the bone's rest local rotation, degrees in its own frame: swing and twist, or a hinge within twist; empty, a free joint (over a default)."
   );
 
+/** A ragdoll joint's range, [min, max] in degrees */
+const ragdollRange = (description: string) =>
+  z
+    .tuple([turnAngle, turnAngle])
+    .refine(([min, max]) => min <= max, { message: 'The range is [min, max]: min ≤ max.' })
+    .optional()
+    .describe(description);
+
+// p406 Phase 2 section 3
+/** A ragdoll joint's ranges over its segment's defaults: a ball joint's per axis, a hinge's. */
+const RigRagdollJointSchema = z
+  .strictObject({
+    /** A ball joint's twist, [min, max]. */
+    AngX: ragdollRange("A ball joint's twist about the bone, [min, max] degrees."),
+    /** A ball joint's swing about the figure's left, [min, max]. */
+    AngY: ragdollRange(
+      "A ball joint's swing about the figure's left, [min, max] degrees: a limb back, the spine forward, the foot down for positive."
+    ),
+    /** A ball joint's swing toward the figure's left, [min, max]. */
+    AngZ: ragdollRange("A ball joint's swing toward the figure's left, [min, max] degrees."),
+    /** A hinge's range, [min, max]. */
+    hinge: ragdollRange(
+      "A hinge's range (the elbows', the knees'), [min, max] degrees, flexion positive."
+    ),
+  } satisfies Record<keyof RigRagdollJointDef, z.ZodType>)
+  .describe(
+    "A ragdoll joint's ranges over its segment's defaults, degrees about the ragdoll's standing posture (arms down), each side its own: a ball joint's AngX, AngY, AngZ, or a hinge's hinge. An axis left out keeps its default."
+  );
+
+/** A ragdoll segment's overrides in a rig: each key over its default. */
+const RigRagdollSegmentSchema = z
+  .strictObject({
+    /** Whether the ragdoll has it. */
+    enabled: z
+      .boolean()
+      .optional()
+      .describe(
+        "Whether the ragdoll has it: the hands' default off (in the forearms); a foot or the abdomen may be off; a required segment can't be."
+      ),
+    /** Its capsule along its axis or across the body. */
+    capsule: z
+      .enum(['ALONG', 'ACROSS'])
+      .optional()
+      .describe("Its capsule along its axis, or across the body (the figure's left to right)."),
+    /** Its capsule's radius, metres, over the fitted one. */
+    radius: z
+      .number()
+      .positive()
+      .optional()
+      .describe("Its capsule's radius, metres, over the one fitted to its vertices."),
+    /** Its capsule's half height, metres, over the fitted one. */
+    halfHeight: z
+      .number()
+      .min(0)
+      .optional()
+      .describe("Its capsule's half height (its cylinder's), metres, over the fitted one."),
+    /** The capsule's move in its body's frame, metres. */
+    offset: socketVector(
+      "The capsule's move in its body's frame (its length along y), metres."
+    ).optional(),
+    /** Its share of the total mass, %. */
+    massPercent: z
+      .number()
+      .positive()
+      .optional()
+      .describe('Its share of the total mass, % (the shares are made to sum to the whole).'),
+    /** Its joint's ranges to its parent. */
+    joint: RigRagdollJointSchema.optional(),
+  } satisfies Record<keyof RigRagdollSegmentDef, z.ZodType>)
+  .describe("A ragdoll segment's overrides: each key over its default, the fitted capsule's too.");
+
+/** A rig's ragdoll: its mass and its segments' overrides. */
+const RigRagdollSchema = z
+  .strictObject({
+    /** The whole ragdoll's mass, kg. */
+    totalMass: z
+      .number()
+      .positive()
+      .optional()
+      .describe("The whole ragdoll's mass, kg. Default 70."),
+    /** Its segments' overrides, by segment. */
+    segments: z
+      .partialRecord(z.enum(RAGDOLL_SEGMENT_IDS), RigRagdollSegmentSchema)
+      .optional()
+      .describe(
+        "Its segments' overrides over the humanoid defaults, by segment (PELVIS, ABDOMEN, CHEST, HEAD, LEFT_UPPER_ARM, …)."
+      ),
+  } satisfies Record<keyof RigRagdollDef, z.ZodType>)
+  .describe(
+    'Its ragdoll: the body plan made from its roles and meshes (a capsule a segment, its joints, its masses), with these over the humanoid defaults.'
+  );
+
 /**
  * The rig asset (`*.rig.json`): an imported asset's bone name per humanoid role, so a graph's
  * Bone masks by role work on its skeleton, its named sockets, where items attach
- * (`attachToBone`'s `socket`), and its joints' limits, which the IK solvers read. One per import;
- * an instance of it takes its roles, sockets and limits.
+ * (`attachToBone`'s `socket`), its joints' limits, which the IK solvers read, and its ragdoll's
+ * overrides. One per import; an instance of it takes its roles, sockets, limits and ragdoll.
  */
 export const RigAssetSchema = z
   .strictObject({
@@ -1830,11 +1928,13 @@ export const RigAssetSchema = z
       .describe(
         "Its joints' limits, which the IK solvers read: by role (LEFT_LOWER_LEG, …) or bone name, a role first. A role's default limit applies unless it's named here."
       ),
+    /** Its ragdoll's mass and segments' overrides over the humanoid defaults. */
+    ragdoll: RigRagdollSchema.optional(),
     /** Set by the gatherer: the file it came from. */
     __sourcePath: SourcePathSchema.optional(),
   })
   .describe(
-    "A rig: an imported asset's bone name per humanoid role, for Bone masks by role, its named sockets and its joints' limits."
+    "A rig: an imported asset's bone name per humanoid role, for Bone masks by role, its named sockets, its joints' limits and its ragdoll."
   );
 
 /** A rig asset JSON ({@link RigAssetSchema}). */

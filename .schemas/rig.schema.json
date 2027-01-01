@@ -20,8 +20,11 @@
     "limits": {
       "$ref": "#/definitions/__schema23"
     },
-    "__sourcePath": {
+    "ragdoll": {
       "$ref": "#/definitions/__schema33"
+    },
+    "__sourcePath": {
+      "$ref": "#/definitions/__schema61"
     }
   },
   "required": [
@@ -29,7 +32,7 @@
     "roles"
   ],
   "additionalProperties": false,
-  "description": "A rig: an imported asset's bone name per humanoid role, for Bone masks by role, its named sockets and its joints' limits.",
+  "description": "A rig: an imported asset's bone name per humanoid role, for Bone masks by role, its named sockets, its joints' limits and its ragdoll.",
   "definitions": {
     "__schema0": {
       "type": "string",
@@ -448,6 +451,293 @@
       ]
     },
     "__schema33": {
+      "type": "object",
+      "properties": {
+        "totalMass": {
+          "$ref": "#/definitions/__schema34"
+        },
+        "segments": {
+          "$ref": "#/definitions/__schema36"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Its ragdoll: the body plan made from its roles and meshes (a capsule a segment, its joints, its masses), with these over the humanoid defaults."
+    },
+    "__schema34": {
+      "description": "The whole ragdoll's mass, kg. Default 70.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema35"
+        }
+      ]
+    },
+    "__schema35": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema36": {
+      "description": "Its segments' overrides over the humanoid defaults, by segment (PELVIS, ABDOMEN, CHEST, HEAD, LEFT_UPPER_ARM, …).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema37"
+        }
+      ]
+    },
+    "__schema37": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "PELVIS",
+          "ABDOMEN",
+          "CHEST",
+          "HEAD",
+          "LEFT_UPPER_ARM",
+          "LEFT_LOWER_ARM",
+          "LEFT_HAND",
+          "RIGHT_UPPER_ARM",
+          "RIGHT_LOWER_ARM",
+          "RIGHT_HAND",
+          "LEFT_UPPER_LEG",
+          "LEFT_LOWER_LEG",
+          "LEFT_FOOT",
+          "RIGHT_UPPER_LEG",
+          "RIGHT_LOWER_LEG",
+          "RIGHT_FOOT"
+        ]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "$ref": "#/definitions/__schema38"
+          },
+          "capsule": {
+            "$ref": "#/definitions/__schema40"
+          },
+          "radius": {
+            "$ref": "#/definitions/__schema42"
+          },
+          "halfHeight": {
+            "$ref": "#/definitions/__schema44"
+          },
+          "offset": {
+            "$ref": "#/definitions/__schema46"
+          },
+          "massPercent": {
+            "$ref": "#/definitions/__schema50"
+          },
+          "joint": {
+            "$ref": "#/definitions/__schema52"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A ragdoll segment's overrides: each key over its default, the fitted capsule's too."
+      }
+    },
+    "__schema38": {
+      "description": "Whether the ragdoll has it: the hands' default off (in the forearms); a foot or the abdomen may be off; a required segment can't be.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema39"
+        }
+      ]
+    },
+    "__schema39": {
+      "type": "boolean"
+    },
+    "__schema40": {
+      "description": "Its capsule along its axis, or across the body (the figure's left to right).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema41"
+        }
+      ]
+    },
+    "__schema41": {
+      "type": "string",
+      "enum": [
+        "ALONG",
+        "ACROSS"
+      ]
+    },
+    "__schema42": {
+      "description": "Its capsule's radius, metres, over the one fitted to its vertices.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema43"
+        }
+      ]
+    },
+    "__schema43": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema44": {
+      "description": "Its capsule's half height (its cylinder's), metres, over the fitted one.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema45"
+        }
+      ]
+    },
+    "__schema45": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema46": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "$ref": "#/definitions/__schema47"
+        },
+        "y": {
+          "$ref": "#/definitions/__schema48"
+        },
+        "z": {
+          "$ref": "#/definitions/__schema49"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "additionalProperties": false,
+      "description": "The capsule's move in its body's frame (its length along y), metres."
+    },
+    "__schema47": {
+      "type": "number",
+      "description": "The x component."
+    },
+    "__schema48": {
+      "type": "number",
+      "description": "The y component."
+    },
+    "__schema49": {
+      "type": "number",
+      "description": "The z component."
+    },
+    "__schema50": {
+      "description": "Its share of the total mass, % (the shares are made to sum to the whole).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema51"
+        }
+      ]
+    },
+    "__schema51": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema52": {
+      "type": "object",
+      "properties": {
+        "AngX": {
+          "$ref": "#/definitions/__schema53"
+        },
+        "AngY": {
+          "$ref": "#/definitions/__schema55"
+        },
+        "AngZ": {
+          "$ref": "#/definitions/__schema57"
+        },
+        "hinge": {
+          "$ref": "#/definitions/__schema59"
+        }
+      },
+      "additionalProperties": false,
+      "description": "A ragdoll joint's ranges over its segment's defaults, degrees about the ragdoll's standing posture (arms down), each side its own: a ball joint's AngX, AngY, AngZ, or a hinge's hinge. An axis left out keeps its default."
+    },
+    "__schema53": {
+      "description": "A ball joint's twist about the bone, [min, max] degrees.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema54"
+        }
+      ]
+    },
+    "__schema54": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema30"
+        },
+        {
+          "$ref": "#/definitions/__schema30"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema55": {
+      "description": "A ball joint's swing about the figure's left, [min, max] degrees: a limb back, the spine forward, the foot down for positive.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema56"
+        }
+      ]
+    },
+    "__schema56": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema30"
+        },
+        {
+          "$ref": "#/definitions/__schema30"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema57": {
+      "description": "A ball joint's swing toward the figure's left, [min, max] degrees.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema58"
+        }
+      ]
+    },
+    "__schema58": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema30"
+        },
+        {
+          "$ref": "#/definitions/__schema30"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema59": {
+      "description": "A hinge's range (the elbows', the knees'), [min, max] degrees, flexion positive.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema60"
+        }
+      ]
+    },
+    "__schema60": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema30"
+        },
+        {
+          "$ref": "#/definitions/__schema30"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "additionalItems": false
+    },
+    "__schema61": {
       "type": "string",
       "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
     }

@@ -1,14 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import type { BoneRoleMap } from '../graph/AnimGraphTypes';
 import { axisAngle, conjugate, mulQuat, rotate, type Quat, type Vec3 } from './RagdollMath';
+import type { RigRagdollDef } from './RagdollOverrides';
+import { createRagdollPlan, type RagdollPlan, type RagdollPlanInput } from './RagdollPlan';
+import { getRigRagdollPlan } from './RagdollPlanCache';
 import {
-  createRagdollPlan,
   getRagdollBodyPoses,
   getRagdollReferencePoses,
   getRestWorldMatrices,
   measureRagdollJoint,
-  type RagdollPlanInput,
-} from './RagdollPlan';
+} from './RagdollPoses';
 import { HUMANOID_RAGDOLL_SEGMENTS } from './RagdollSegments';
 
 // The body plan's maths on a hand-made T-pose figure: every bone unrotated, each one a ring of
@@ -319,5 +320,142 @@ describe('createRagdollPlan', () => {
     const plan = planOf(makeFigure(), { totalMass: 50, massUniformity: 1 });
     for (const body of plan.bodies) expect(body.mass).toBeCloseTo(50 / 14, 9);
     expect(plan.bodies[0].angularDamping).toBe(2);
+  });
+});
+
+describe("a rig's ragdoll", () => {
+  const body = (plan: RagdollPlan, segment: string) =>
+    plan.bodies.findIndex((b) => b.segment === segment);
+
+  test('sets the sizes, the move, the shares, the ranges and the mass over the defaults', () => {
+    const figure = makeFigure();
+    const base = planOf(figure);
+    const ragdoll: RigRagdollDef = {
+      totalMass: 80,
+      segments: {
+        LEFT_UPPER_LEG: { radius: 0.1, halfHeight: 0.2 },
+        HEAD: { offset: { x: 0, y: 0.02, z: 0.01 }, massPercent: 10 },
+        LEFT_UPPER_ARM: { joint: { AngY: [-90, 30] } },
+        LEFT_LOWER_LEG: { joint: { hinge: [0, 120] } },
+      },
+    };
+    const plan = planOf({ ...figure, ragdoll });
+    const thigh = plan.bodies[body(plan, 'LEFT_UPPER_LEG')];
+    expect([thigh.radius, thigh.halfHeight]).toEqual([0.1, 0.2]);
+    // The head moved up and forward in its body's frame (upright: the rig's), its joint's anchors
+    // still together
+    const rest = getRestWorldMatrices(figure.rig);
+    const head = body(plan, 'HEAD');
+    const moved = getRagdollBodyPoses(plan, rest)[head].position;
+    const was = getRagdollBodyPoses(base, rest)[head].position;
+    expect(moved[1] - was[1]).toBeCloseTo(0.02, 6);
+    expect(moved[2] - was[2]).toBeCloseTo(0.01, 6);
+    const reference = getRagdollReferencePoses(plan);
+    const neck = plan.joints.find((j) => j.child === head)!;
+    const parent = reference[neck.parent];
+    const child = reference[head];
+    const a1 = neck.params.anchor1;
+    const a2 = neck.params.anchor2;
+    const p1 = rotate(parent.rotation, [a1.x, a1.y, a1.z]);
+    const p2 = rotate(child.rotation, [a2.x, a2.y, a2.z]);
+    for (let d = 0; d < 3; d++) {
+      expect(parent.position[d] + p1[d]).toBeCloseTo(child.position[d] + p2[d], 9);
+    }
+    // The shares: the head's 10 of the rest's sum, the whole the rig's 80 kg
+    expect(plan.totalMass).toBeCloseTo(80, 9);
+    const pelvis = plan.bodies[body(plan, 'PELVIS')];
+    expect(plan.bodies[head].mass / pelvis.mass).toBeCloseTo(10 / 11.17, 9);
+    // The ranges, the centres and the limits about them
+    const shoulder = plan.joints.find((j) => j.child === body(plan, 'LEFT_UPPER_ARM'))!;
+    expect(shoulder.ranges).toMatchObject({ AngY: [-90, 30] });
+    expect(shoulder.centre[1]).toBeCloseTo(-30 * DEGREES, 9);
+    expect(shoulder.params.type === 'SPHERICAL' && shoulder.params.limits?.AngY).toEqual({
+      min: expect.closeTo(-60 * DEGREES, 9),
+      max: expect.closeTo(60 * DEGREES, 9),
+    });
+    const knee = plan.joints.find((j) => j.child === body(plan, 'LEFT_LOWER_LEG'))!;
+    expect(knee.ranges).toEqual([0, 120]);
+    // The options' mass over the rig's
+    expect(planOf({ ...figure, ragdoll }, { totalMass: 60 }).totalMass).toBeCloseTo(60, 9);
+  });
+
+  test('turns the abdomen and a foot off and the hands on', () => {
+    const figure = makeFigure();
+    const ragdoll: RigRagdollDef = {
+      segments: {
+        ABDOMEN: { enabled: false },
+        CHEST: { joint: { AngX: [-10, 10] } },
+        LEFT_FOOT: { enabled: false },
+        LEFT_HAND: { enabled: true },
+        RIGHT_HAND: { enabled: true },
+      },
+    };
+    const plan = planOf({ ...figure, ragdoll });
+    const segments = plan.bodies.map((b) => b.segment);
+    expect(segments).not.toContain('ABDOMEN');
+    expect(segments).not.toContain('LEFT_FOOT');
+    expect(segments).toContain('RIGHT_FOOT');
+    expect(segments).toContain('LEFT_HAND');
+    // The abdomen and a foot out, the hands in
+    expect(plan.bodies).toHaveLength(14);
+    // The chest on the pelvis with the whole spine's range, its twist the rig's
+    const chest = body(plan, 'CHEST');
+    const joint = plan.joints.find((j) => j.child === chest)!;
+    expect(plan.bodies[joint.parent].segment).toBe('PELVIS');
+    expect(joint.ranges).toEqual({ AngX: [-10, 10], AngY: [-30, 50], AngZ: [-30, 30] });
+    // The shin carries the foot's bones and its share
+    const shin = plan.bodies[body(plan, 'LEFT_LOWER_LEG')];
+    expect(shin.bones).toContain(BONES.findIndex((b) => b.name === 'foot_l'));
+    expect(shin.mass).toBeCloseTo((0.0433 + 0.0137) * 70, 9);
+    expect(plan.totalMass).toBeCloseTo(70, 9);
+  });
+
+  test('that the checks refuse makes no plan, the problems named', () => {
+    const result = createRagdollPlan({
+      ...makeFigure(),
+      ragdoll: {
+        segments: {
+          HEAD: { enabled: false },
+          LEFT_LOWER_ARM: { joint: { AngX: [-5, 5] } },
+        },
+      },
+    });
+    expect(result.error).toBe(
+      "the rig's ragdoll: ragdoll.segments.HEAD.enabled: HEAD can't be off: a ragdoll needs it; " +
+        "ragdoll.segments.LEFT_LOWER_ARM.joint.AngX: LEFT_LOWER_ARM's joint is a hinge: give hinge"
+    );
+  });
+});
+
+describe('getRigRagdollPlan', () => {
+  test('makes a plan once per rig, roles, ragdoll and options, reading the meshes only then', () => {
+    const figure = makeFigure();
+    let reads = 0;
+    const readMeshes = () => {
+      reads++;
+      return figure.meshes;
+    };
+    const ragdoll: RigRagdollDef = { totalMass: 60 };
+    const first = getRigRagdollPlan(figure.rig, figure.roles, ragdoll, readMeshes);
+    expect(first.plan?.totalMass).toBeCloseTo(60, 9);
+    expect(getRigRagdollPlan(figure.rig, figure.roles, ragdoll, readMeshes)).toBe(first);
+    expect(reads).toBe(1);
+    // Another ragdoll object, options or role map: a plan of its own
+    const other = getRigRagdollPlan(figure.rig, figure.roles, { totalMass: 60 }, readMeshes);
+    expect(other).not.toBe(first);
+    const opts = { hands: true };
+    expect(
+      getRigRagdollPlan(figure.rig, figure.roles, ragdoll, readMeshes, opts).plan?.bodies
+    ).toHaveLength(16);
+    expect(getRigRagdollPlan(figure.rig, figure.roles, undefined, readMeshes).plan).toBeDefined();
+    expect(reads).toBe(4);
+    // An error is kept too
+    const roles = { ...figure.roles };
+    delete roles.HEAD;
+    delete roles.NECK;
+    const refused = getRigRagdollPlan(figure.rig, roles, undefined, readMeshes);
+    expect(refused.error).toContain('NECK or HEAD');
+    expect(getRigRagdollPlan(figure.rig, roles, undefined, readMeshes)).toBe(refused);
+    expect(reads).toBe(5);
   });
 });

@@ -17,11 +17,11 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import type { BoneRoleMap } from 'aekasha/animation';
 import {
   createRagdollPlan,
-  getRagdollReferencePoses,
   type RagdollPlan,
   type RagdollPlanInput,
   type RagdollPlanOptions,
 } from '../../src/_engine/features/animation/ragdoll/RagdollPlan';
+import { getRagdollReferencePoses } from '../../src/_engine/features/animation/ragdoll/RagdollPoses';
 import { SRC_DIR } from '../paths';
 import {
   axisAngle,

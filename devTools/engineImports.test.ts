@@ -163,7 +163,11 @@ const ALLOWED_MODULES: Record<string, AllowedModule> = {
   },
   'src/_engine/features/animation/ragdoll/RagdollPlan.ts': {
     reason:
-      'the ragdoll body plan, which the ragdoll sweep (`devTools/bench/ragdollSpike.ts --plan`) makes from the toolkit’s humanoids’ GLBs and steps on raw Rapier in Node (p406 Phase 2); it imports the rig maths, `JointLimits.ts` and types',
+      'the ragdoll body plan, which the ragdoll sweep (`devTools/bench/ragdollSpike.ts --plan`) makes from the toolkit’s humanoids’ GLBs and steps on raw Rapier in Node (p406 Phase 2); it imports the rig maths, `JointLimits.ts`, `RagdollOverrides.ts` (import-free) and types',
+  },
+  'src/_engine/features/animation/ragdoll/RagdollPoses.ts': {
+    reason:
+      'a ragdoll plan’s reference posture, which the ragdoll sweep drops its plans from (p406 Phase 2); it imports the rig maths and types',
   },
   'src/_engine/features/animation/graph/PoseMath.ts': {
     reason:

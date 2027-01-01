@@ -11,8 +11,10 @@
 // - R4: a limb's capsule runs joint to joint on its bone's line; a torso piece's, the head's and an
 //   end's on its vertices' centre line, an end's length its vertices'; the radius the geometric
 //   mean of its two half widths across its axis over the middle of its length.
-// Made once per rig (the cache is Section 3's), so it allocates. Import-free but for the rig maths
-// and types: no three.
+// - Section 3: the rig JSON's `ragdoll` over the defaults (`RagdollOverrides.ts`), checked first.
+// Made once per rig, roles and overrides (`RagdollPlanCache.ts`), so it allocates. Import-free but
+// for the rig maths and types: no three. The bodies posed and the joints measured:
+// `RagdollPoses.ts`.
 import type { AnimationRig } from '../AnimationTypes';
 import type { BoneRoleMap } from '../graph/AnimGraphTypes';
 import { writeBoneLengthAxis } from '../graph/JointLimits';
@@ -44,7 +46,13 @@ import {
   type Vec3,
 } from './RagdollMath';
 import {
-  HUMANOID_RAGDOLL_SEGMENTS,
+  getRagdollDefProblems,
+  mergeRagdollSegments,
+  type RagdollSegmentResolved,
+  type RagdollSegmentTable,
+  type RigRagdollDef,
+} from './RagdollOverrides';
+import {
   RAGDOLL_SEGMENT_IDS,
   type RagdollJointDefault,
   type RagdollLimbGroup,
@@ -75,14 +83,16 @@ export type RagdollPlanInput = {
   roles: BoneRoleMap;
   /** Its skinned meshes (a distant mesh level's left out). */
   meshes: readonly RagdollPlanMesh[];
+  /** Its rig JSON's `ragdoll`: the mass and the segments' overrides over the humanoid defaults. */
+  ragdoll?: Readonly<RigRagdollDef>;
 };
 
 /** How a body plan is made. */
 export type RagdollPlanOptions = {
-  /** The whole ragdoll's mass, kg. Default 70. */
+  /** The whole ragdoll's mass, kg. Default the rig's `ragdoll.totalMass`, else 70. */
   totalMass?: number;
   /** Whether the hands are bodies of their own (16 bodies) rather than in the forearms (14).
-   * Default false. */
+   * Default false: as the rig's `ragdoll` has them. */
   hands?: boolean;
   /** How far the masses go from the segments' fractions toward all alike, 0-1. Default 0.25: a
    * light foot or forearm under a heavy leg or arm strains its joint at a landing, and de Leva's
@@ -161,7 +171,6 @@ export type RagdollPlan = {
   totalMass: number;
 };
 
-const TRS_FLOATS = 10;
 const MATRIX_FLOATS = 16;
 const DEGREES = Math.PI / 180;
 
@@ -205,7 +214,7 @@ const toRotation = (q: Readonly<Quat>): PhysRotation => ({ x: q[0], y: q[1], z: 
 /** A segment as the plan resolves it on the rig */
 type Resolved = {
   id: RagdollSegmentId;
-  def: Readonly<RagdollSegmentDefault>;
+  def: Readonly<RagdollSegmentResolved>;
   bone: number;
   parent: number;
   toward: number;
@@ -218,6 +227,7 @@ type Resolved = {
  */
 const resolveSegments = (
   input: RagdollPlanInput,
+  table: RagdollSegmentTable,
   hands: boolean
 ): { segments: Resolved[]; missing?: undefined } | { segments?: undefined; missing: string[] } => {
   const indexOf = new Map(input.rig.names.map((name, i) => [name, i]));
@@ -232,7 +242,7 @@ const resolveSegments = (
   const bones = new Map<RagdollSegmentId, number>();
   const missing: string[] = [];
   for (const id of RAGDOLL_SEGMENT_IDS) {
-    const def = HUMANOID_RAGDOLL_SEGMENTS[id];
+    const def = table[id];
     const isEnabled = def.enabled || (hands && (id === 'LEFT_HAND' || id === 'RIGHT_HAND'));
     const bone = boneOf(def);
     if (bone < 0) {
@@ -244,9 +254,9 @@ const resolveSegments = (
   if (missing.length) return { missing };
   // A segment whose bone a required one has goes (one spine bone: the chest, no abdomen)
   for (const [id, bone] of bones) {
-    if (HUMANOID_RAGDOLL_SEGMENTS[id].required) continue;
+    if (table[id].required) continue;
     for (const [other, otherBone] of bones) {
-      if (other !== id && otherBone === bone && HUMANOID_RAGDOLL_SEGMENTS[other].required) {
+      if (other !== id && otherBone === bone && table[other].required) {
         bones.delete(id);
         break;
       }
@@ -261,7 +271,7 @@ const resolveSegments = (
   for (const id of RAGDOLL_SEGMENT_IDS) {
     const bone = bones.get(id);
     if (bone === undefined) continue;
-    const def = HUMANOID_RAGDOLL_SEGMENTS[id];
+    const def = table[id];
     const parentId = first(def.parent);
     if (def.parent && parentId === undefined) {
       missing.push(`${id}'s parent (${def.parent.join(' or ')})`);
@@ -525,6 +535,11 @@ const placeBody = (
     radiusScale
   );
   const reference = getReferenceRotation(segment.def);
+  // The rig's overrides: the sizes over the fitted ones, the move in the body's frame
+  const { radius, halfHeight, offset } = segment.def;
+  if (radius !== undefined) fit.radius = radius;
+  if (halfHeight !== undefined) fit.halfHeight = halfHeight;
+  if (offset) fit.centre = add(fit.centre, rotate(reference, offset));
   const unturn = conjugate(turn);
   const restPosition = add(start, rotate(unturn, fit.centre));
   const restRotation = mulQuat(unturn, reference);
@@ -549,6 +564,7 @@ const placeBody = (
  */
 const getSegmentMasses = (
   input: RagdollPlanInput,
+  table: RagdollSegmentTable,
   segments: readonly Resolved[],
   boneSegments: Int16Array,
   totalMass: number,
@@ -558,7 +574,7 @@ const getSegmentMasses = (
   const indexOf = new Map(input.rig.names.map((name, i) => [name, i]));
   for (const id of RAGDOLL_SEGMENT_IDS) {
     if (segments.some((s) => s.id === id)) continue;
-    const def = HUMANOID_RAGDOLL_SEGMENTS[id];
+    const def = table[id];
     let receiver = -1;
     for (const role of def.bone) {
       const name = input.roles[role];
@@ -586,7 +602,7 @@ const getSegmentMasses = (
  * `hands`) fitted to the vertices its bones carry in the rest pose, its mass by de Leva's
  * fractions (a quarter of the way toward all alike by default), and its joint to its parent with anatomical limits about a reference posture (the
  * figure standing, its arms down), so a T-pose and an A-pose rig get the same joints.
- * @returns the plan, or an error naming the roles the rig lacks
+ * @returns the plan, or an error naming the roles the rig lacks or what's wrong with its `ragdoll`
  * @remarks Made once per rig and kept: it skins every vertex on the CPU. A body's pose follows its
  * bone (`offset` in the bone's frame); the joints' params lack only their bodies' ids.
  * @example
@@ -600,12 +616,17 @@ export const createRagdollPlan = (
   input: RagdollPlanInput,
   opts: RagdollPlanOptions = {}
 ): { plan: RagdollPlan; error?: undefined } | { plan?: undefined; error: string } => {
-  const totalMass = opts.totalMass ?? 70;
+  if (input.ragdoll) {
+    const problems = getRagdollDefProblems(input.ragdoll, input.roles);
+    if (problems.length) return { error: `the rig's ragdoll: ${problems.join('; ')}` };
+  }
+  const table = mergeRagdollSegments(input.ragdoll);
+  const totalMass = opts.totalMass ?? input.ragdoll?.totalMass ?? 70;
   const uniformity = Math.min(1, Math.max(0, opts.massUniformity ?? 0.25));
   const radiusScale = opts.radiusScale ?? 1;
   const angularDamping = opts.angularDamping ?? 2;
   const friction = opts.jointFriction ?? 0.5;
-  const resolved = resolveSegments(input, opts.hands ?? false);
+  const resolved = resolveSegments(input, table, opts.hands ?? false);
   if (resolved.missing) {
     return { error: `the rig has no ragdoll: it lacks ${resolved.missing.join(', ')}` };
   }
@@ -627,7 +648,7 @@ export const createRagdollPlan = (
   const bodies = segments.map((segment, s) =>
     placeBody(input, segments, segment, vertices[s], bonePose, radiusScale)
   );
-  const masses = getSegmentMasses(input, segments, boneSegments, totalMass, uniformity);
+  const masses = getSegmentMasses(input, table, segments, boneSegments, totalMass, uniformity);
 
   const bonesOf = segments.map((segment, s) => {
     const list = [segment.bone];
@@ -686,100 +707,4 @@ export const createRagdollPlan = (
       totalMass: masses.reduce((sum, mass) => sum + mass, 0),
     },
   };
-};
-
-/**
- * A body's pose in the rig's space: its position and its rotation.
- * @internal
- */
-export type RagdollBodyPose = { position: Vec3; rotation: Quat };
-
-/**
- * Each body's pose for the rig's bones' world matrices (16 floats a bone, the rig's space): its
- * bone's matrix without its scale × its offset.
- * @internal
- */
-export const getRagdollBodyPoses = (
-  plan: RagdollPlan,
-  worldMatrices: ArrayLike<number>
-): RagdollBodyPose[] => {
-  const rigid = new Float64Array(7);
-  return plan.bodies.map((body) => {
-    decomposeRigidMatrix(worldMatrices, body.bone * MATRIX_FLOATS, rigid);
-    const rotation: Quat = [rigid[3], rigid[4], rigid[5], rigid[6]];
-    const { position: p, rotation: r } = body.offset;
-    return {
-      position: add([rigid[0], rigid[1], rigid[2]], rotate(rotation, [p.x, p.y, p.z])),
-      rotation: mulQuat(rotation, [r.x, r.y, r.z, r.w]),
-    };
-  });
-};
-
-/**
- * Each body's pose in the reference posture (its rotation the plan's `reference`, each child placed
- * by its joint's anchors on its parent), the pelvis at `pelvis`: the figure standing with its arms
- * down.
- * @internal
- */
-export const getRagdollReferencePoses = (
-  plan: RagdollPlan,
-  pelvis: Readonly<Vec3> = [0, 0, 0]
-): RagdollBodyPose[] => {
-  const poses: RagdollBodyPose[] = [];
-  plan.bodies.forEach((body, b) => {
-    const rotation: Quat = [body.reference.x, body.reference.y, body.reference.z, body.reference.w];
-    if (body.parent < 0) {
-      poses.push({ position: [...pelvis], rotation });
-      return;
-    }
-    const joint = plan.joints.find((j) => j.child === b)!;
-    const parent = poses[body.parent];
-    const a1 = joint.params.anchor1;
-    const a2 = joint.params.anchor2;
-    const point = add(parent.position, rotate(parent.rotation, [a1.x, a1.y, a1.z]));
-    poses.push({ position: sub(point, rotate(rotation, [a2.x, a2.y, a2.z])), rotation });
-  });
-  return poses;
-};
-
-/**
- * A joint's angles in degrees for its bodies' rotations, as Rapier's limits read them (the joint
- * frames' relative rotation, each axis `2 asin` of its quaternion part) plus its centre: a ball
- * joint's `[AngX, AngY, AngZ]`, a hinge's `[angle, 0, 0]`. Inside `ranges` is inside its limits
- * exactly; as the anatomical angle it's exact for a hinge and about one axis, a few degrees off
- * when a centre turns about several (a T-pose's arm, 90° out: 86.9°).
- * @internal
- */
-export const measureRagdollJoint = (
-  joint: RagdollJointPlan,
-  parentRotation: Readonly<Quat>,
-  childRotation: Readonly<Quat>
-): [number, number, number] => {
-  const { frame1: f1, frame2: f2 } = joint.params as {
-    frame1: PhysRotation;
-    frame2: PhysRotation;
-  };
-  const world1 = mulQuat(parentRotation, [f1.x, f1.y, f1.z, f1.w]);
-  const world2 = mulQuat(childRotation, [f2.x, f2.y, f2.z, f2.w]);
-  let r = mulQuat(conjugate(world1), world2);
-  if (r[3] < 0) r = [-r[0], -r[1], -r[2], -r[3]];
-  const angle = (part: number) => 2 * Math.asin(Math.max(-1, Math.min(1, part)));
-  if (joint.params.type === 'REVOLUTE') {
-    return [(angle(r[0]) + joint.centre[0]) / DEGREES, 0, 0];
-  }
-  return [
-    (angle(r[0]) + joint.centre[0]) / DEGREES,
-    (angle(r[1]) + joint.centre[1]) / DEGREES,
-    (angle(r[2]) + joint.centre[2]) / DEGREES,
-  ];
-};
-
-/**
- * The rig's bones' world matrices at its rest pose (16 floats a bone, the rig's space).
- * @internal
- */
-export const getRestWorldMatrices = (rig: RagdollPlanInput['rig']) => {
-  const out = new Float32Array((rig.restTRS.length / TRS_FLOATS) * MATRIX_FLOATS);
-  computeRigWorldMatrices(rig.parents, rig.restTRS, out);
-  return out;
 };

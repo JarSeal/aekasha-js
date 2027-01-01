@@ -232,6 +232,50 @@ describe('the checks against an import’s animation manifest', () => {
     ]);
   });
 
+  // p406 Phase 2
+  it('refuses a ragdoll’s required segment off, a joint of the other kind, a segment without its role and a rig without a ragdoll’s roles', () => {
+    const roles = {
+      HIPS: 'pelvis',
+      SPINE_1: 'spine_01',
+      HEAD: 'head',
+      LEFT_UPPER_ARM: 'upperarm_l',
+      LEFT_LOWER_ARM: 'lowerarm_l',
+      RIGHT_UPPER_ARM: 'upperarm_r',
+      RIGHT_LOWER_ARM: 'lowerarm_r',
+      LEFT_UPPER_LEG: 'thigh_l',
+      LEFT_LOWER_LEG: 'calf_l',
+      RIGHT_UPPER_LEG: 'thigh_r',
+      RIGHT_LOWER_LEG: 'calf_r',
+    };
+    const ragdoll: NonNullable<RigAsset['ragdoll']> = {
+      segments: {
+        PELVIS: { joint: { AngX: [-10, 10] } },
+        HEAD: { enabled: false, joint: { hinge: [0, 90] } },
+        LEFT_LOWER_ARM: { joint: { AngY: [-10, 10], hinge: [0, 130] } },
+        LEFT_HAND: { enabled: true },
+        LEFT_FOOT: { enabled: false },
+      },
+    };
+    const errors = [
+      'ragdoll.segments.PELVIS.joint: PELVIS has no joint (it’s the root)',
+      'ragdoll.segments.HEAD.enabled: HEAD can’t be off: a ragdoll needs it',
+      'ragdoll.segments.HEAD.joint.hinge: HEAD’s joint is a ball joint: give AngX, AngY or AngZ',
+      'ragdoll.segments.LEFT_LOWER_ARM.joint.AngY: LEFT_LOWER_ARM’s joint is a hinge: give hinge',
+      'ragdoll.segments.LEFT_HAND.enabled: the rig has no role LEFT_HAND',
+    ].map((line) => line.replaceAll('’', "'"));
+    // No manifest: the ragdoll's checks need none
+    expect(getRigErrors(reg, { importedAsset: 'noManifest', roles, ragdoll })).toEqual(errors);
+    expect(
+      getRigErrors(reg, { importedAsset: 'noManifest', roles: { HIPS: 'pelvis' }, ragdoll: {} })
+    ).toEqual([
+      'ragdoll: the rig lacks the roles SPINE_3 or SPINE_2 or SPINE_1, NECK or HEAD, LEFT_UPPER_ARM, LEFT_LOWER_ARM, RIGHT_UPPER_ARM, RIGHT_LOWER_ARM, LEFT_UPPER_LEG, LEFT_LOWER_LEG, RIGHT_UPPER_LEG, RIGHT_LOWER_LEG',
+    ]);
+    // A rig without a ragdoll isn't a humanoid's
+    expect(getRigErrors(reg, { importedAsset: 'noManifest', roles: { HIPS: 'pelvis' } })).toEqual(
+      []
+    );
+  });
+
   it('refuses a clip set’s unknown import, a clip the import lacks and a time past its end', () => {
     expect(
       getClipSetErrors(reg, {

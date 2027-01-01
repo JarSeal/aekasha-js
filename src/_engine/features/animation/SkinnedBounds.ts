@@ -23,9 +23,14 @@ const restBounds = new WeakMap<
   WeakMap<TransferableSkin, { readonly box: THREE.Box3; readonly sphere: THREE.Sphere }>
 >();
 
-/** An attribute's values as floats, a normalized one denormalized (a quantized position, an
- * 8-bit weight) */
-const readFloats = (attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => {
+/**
+ * An attribute's values as floats, a normalized one denormalized (a quantized position, an 8-bit
+ * weight): what the CPU skinning reads (the bounds, a ragdoll's plan).
+ * @internal
+ */
+export const readAttributeFloats = (
+  attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute
+) => {
   const { count, itemSize } = attribute;
   const out = new Float32Array(count * itemSize);
   for (let i = 0; i < count; i++) {
@@ -69,9 +74,9 @@ const getRestBounds = (
     computeSkinMatrices(worldMatrices, skin.joints, skin.inverseBindMatrices, skinMatrices);
     const skinned = new Float32Array(position.count * 3);
     skinPositions(
-      readFloats(position),
-      readFloats(skinIndex),
-      readFloats(skinWeight),
+      readAttributeFloats(position),
+      readAttributeFloats(skinIndex),
+      readAttributeFloats(skinWeight),
       skinMatrices,
       skinned
     );

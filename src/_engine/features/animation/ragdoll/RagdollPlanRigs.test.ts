@@ -2,24 +2,26 @@ import { readFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import type * as THREE from 'three/webgpu';
+import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { extractPrimitives } from '../../../kernel/assets/import/GLTFExtract';
-import { extractGLTFAnimationAsync } from '../AnimationGLTF';
+import type { ECSWorld } from '../../../kernel/ecs/ECS';
+import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
+import { extractGLTFAnimationAsync, type TransferableAnimation } from '../AnimationGLTF';
+import type { AnimationMeshLevels } from '../AnimationTypes';
 import type { BoneRoleMap } from '../graph/AnimGraphTypes';
 import { computeSkinMatrices, skinPositions } from '../RigMatrices';
 import { add, dot, length, rotate, scale, sub, type Vec3 } from './RagdollMath';
+import { createRagdollPlan, type RagdollPlan, type RagdollPlanInput } from './RagdollPlan';
+import { readInstanceRagdollMeshes } from './RagdollMeshes';
 import {
-  createRagdollPlan,
   getRagdollBodyPoses,
   getRagdollReferencePoses,
   getRestWorldMatrices,
   measureRagdollJoint,
   type RagdollBodyPose,
-  type RagdollPlan,
-  type RagdollPlanInput,
-} from './RagdollPlan';
+} from './RagdollPoses';
 
 // The body plan on the toolkit's three humanoids (p406 Phase 2), each GLB read in Node and
 // extracted as the import does (`HandIkRigs.test.ts`' reader). `AEK_RAGDOLL_FIGURES=1` prints each
@@ -45,6 +47,10 @@ const readFloats = (attribute: THREE.BufferAttribute | THREE.InterleavedBufferAt
   return out;
 };
 
+/** A rig's GLB as the import extracts it: its animation and each primitive's geometry */
+type RigSource = { animation: TransferableAnimation; geometries: THREE.BufferGeometry[] };
+const sources = new Map<RigId, RigSource>();
+
 /** A rig's GLB extracted as the import does (meshopt left out), as the plan's input */
 const readRigAsync = async (id: RigId): Promise<RagdollPlanInput> => {
   await MeshoptDecoder.ready;
@@ -62,6 +68,7 @@ const readRigAsync = async (id: RigId): Promise<RagdollPlanInput> => {
   if (extracted.error !== undefined) throw new Error(extracted.error);
   const animation = await extractGLTFAnimationAsync(gltf, extracted);
   if (!animation) throw new Error(`${id} has no animation`);
+  sources.set(id, { animation, geometries: extracted.primitives.map((p) => p.geometry) });
   const meshes: RagdollPlanInput['meshes'][number][] = [];
   for (const skin of animation.skins) {
     for (const primitive of skin.primitives) {
@@ -310,6 +317,51 @@ describe.each(Object.keys(RIGS) as RigId[])('the body plan on %s', (id) => {
     expect(angles.get('LEFT_LOWER_ARM')![0]).toBeCloseTo(id === 'mpfbHuman' ? 47 : 2, -1);
     // Each foot points down a little from its toes' line flattened
     expect(angles.get('LEFT_FOOT')![1]).toBeGreaterThan(10);
+  });
+
+  test("an instance's level-0 skinned meshes read as the import extracted them", () => {
+    const { animation, geometries } = sources.get(id)!;
+    // The instance as the spawn makes it: a bone per rig node, a skeleton per skin, every
+    // skinned primitive bound (its distant levels too)
+    const bones = animation.rig.names.map(() => new THREE.Bone());
+    const objects: THREE.SkinnedMesh[] = [];
+    const first: number[] = [];
+    for (const skin of animation.skins) {
+      const skeleton = new THREE.Skeleton(
+        Array.from(skin.joints, (joint) => bones[joint]),
+        Array.from(skin.joints, (_, j) =>
+          new THREE.Matrix4().fromArray(skin.inverseBindMatrices, j * 16)
+        )
+      );
+      for (const primitive of skin.primitives) {
+        const mesh = new THREE.SkinnedMesh(geometries[primitive]);
+        mesh.bind(skeleton, new THREE.Matrix4());
+        objects.push(mesh);
+        first.push(animation.primitiveLevels?.[primitive] ?? 0);
+      }
+    }
+    const world = {
+      getComponent: (entityId: number, type: ComponentType) =>
+        type === ComponentType.OBJECT3D ? { value: objects[entityId] } : undefined,
+    } as unknown as ECSWorld;
+    const read = readInstanceRagdollMeshes(
+      {
+        bones,
+        meshEntityIds: objects.map((_, i) => i),
+        meshLevels: { first: Uint8Array.from(first) } as AnimationMeshLevels,
+      },
+      world
+    );
+    const input = inputs.get(id)!;
+    expect(read).toHaveLength(input.meshes.length);
+    read.forEach((mesh, i) => {
+      const expected = input.meshes[i];
+      expect(mesh.positions).toEqual(expected.positions);
+      expect(mesh.skinIndex).toEqual(expected.skinIndex);
+      expect(mesh.skinWeight).toEqual(expected.skinWeight);
+      expect(Array.from(mesh.joints)).toEqual(Array.from(expected.joints));
+      expect(mesh.inverseBindMatrices).toEqual(Float32Array.from(expected.inverseBindMatrices));
+    });
   });
 });
 

@@ -706,6 +706,50 @@ The runs: 10 solver iterations, joint friction 0.5, 10 s a run, on the three pla
 
 Code: `createRagdollPlan`'s `massUniformity` now defaults to 0.25. The tests that check de Leva's shares ask for 0, and `RagdollPlanRigs.test.ts` checks the default.
 
+**Section 3: the rig JSON's `ragdoll`, the cache, the reader (2027-01-01).**
+- **The rig JSON's `ragdoll`** (`RigRagdollDef`, `RigRagdollSegmentDef`, `RigRagdollJointDef` on `aekasha/animation`; `RigAssetSchema`'s `ragdoll`, `.schemas/rig.schema.json`):
+  - `totalMass` (kg; the options' `totalMass` over it, 70 without either);
+  - `segments`, by segment id, each key over its default:
+    - `enabled` (the hands on, a foot or the abdomen off);
+    - `capsule` (`ALONG` / `ACROSS`: the shape);
+    - `radius` and `halfHeight` (metres, over the fitted ones);
+    - `offset` (`{ x, y, z }`, metres in the body's frame, its capsule along y: the body moves, its joints' anchors stay at the joints);
+    - `massPercent` (the shares are made to sum to the whole, as before);
+    - `joint` (degrees: `AngX`, `AngY`, `AngZ` for a ball joint, `hinge` for a hinge; an axis left out keeps its default). A chest's ranges go on both its joints (on the abdomen, and the whole spine's on the pelvis).
+
+  Each segment's values are its own side's, as the table writes them: the right side's aren't mirrored from the left's. No rig-level `massUniformity` or `hands`: those stay options in code (the hands are a segment's `enabled`).
+- **The checks are one list** (`RagdollOverrides.ts`' `getRagdollDefProblems`, as `path: problem` lines). `getRigErrors` runs it when the rig has `ragdoll`, so the gather and the animation editor's saves refuse the same. `createRagdollPlan` runs it too and returns them as its error. It refuses:
+  - a required segment turned off;
+  - an `enabled` segment none of whose roles the rig maps;
+  - a joint on the pelvis;
+  - a ball joint's axis on a hinge, or `hinge` on a ball joint;
+  - a range out of order or past ±180;
+  - a size or share not over 0;
+  - a rig with `ragdoll` that lacks a required segment's roles.
+
+  It needs no manifest. The schema is generic (any segment takes a `joint` of either kind), so the kinds are the checks', not the JSON Schema's.
+- **The merge** (`mergeRagdollSegments`): the humanoid table with the overrides over it, the same object when the rig gives no `segments`. `createRagdollPlan` reads the merged table everywhere it read `HUMANOID_RAGDOLL_SEGMENTS`. A capsule's sizes and move are applied after its fit.
+- **The cache** (`RagdollPlanCache.ts`' `getRigRagdollPlan(rig, roles, ragdoll, readMeshes, opts?)`, `@internal`): by the identity of the rig, the role map, the `ragdoll` (or none) and the options (or none), as `getRigJointLimits`. `readMeshes` is called only on a miss, and an error is kept too.
+- **The reader** (`RagdollMeshes.ts`, `@internal`):
+  - `readInstanceRagdollMeshes(data, world)`: an instance's skinned meshes at mesh level 0 (`meshLevels.first`), in `meshEntityIds`' order;
+  - `readRagdollMesh(mesh, boneIndices)`: one mesh, its joints from its skeleton's bones as indices into the instance's, its inverse binds from `boneInverses`.
+
+  Its vertices come through `SkinnedBounds.ts`' float reader, now exported as `readAttributeFloats`. It imports three's types and `SkinnedBounds` (three at runtime), so it isn't in the import-free plan's file.
+- **Moved:** `getRagdollBodyPoses`, `getRagdollReferencePoses`, `measureRagdollJoint` and `getRestWorldMatrices` into `RagdollPoses.ts` (the plan's file was at 785 lines; it's 710 now). `devTools/engineImports.test.ts` lists `RagdollPoses.ts` for the sweep.
+- Tests:
+  - `AnimationSchema.test.ts`: a ragdoll of every key, with its type; an unknown segment, a size and a share not over 0, a range the wrong way round, an unknown joint key, an unknown capsule.
+  - `devTools/gather/animation.test.ts`: every check of `getRagdollDefProblems` through `getRigErrors`, without a manifest; a rig without `ragdoll` isn't checked for a humanoid's roles.
+  - `RagdollPlan.test.ts`:
+    - the overrides on the ring figure: the sizes, the head's move with its joint's anchors still together, the shares, a shoulder's range with its centre and limits, a knee's hinge, the rig's mass and the options' over it;
+    - the abdomen and a foot off with the hands on: 14 bodies, the chest on the pelvis with the whole spine's range and the rig's twist, the shin carrying the foot's bones and share;
+    - the checks' error;
+    - the cache: one plan and one read per key, a new object a new plan, the options, an error kept.
+  - `RagdollPlanRigs.test.ts`: on each of the three GLBs, the instance's meshes built as the spawn binds them (a bone per node, a skeleton per skin, MPFB's distant level among them) read back equal to the extraction's level-0 meshes.
+- The checks: `yarn test` 8381 passed; tsc (both projects) clean; lint clean but the two `no-console` warnings; the docs ratchet unchanged (nothing to look at); `yarn gatherAppData` changes only `.schemas/rig.schema.json`.
+- **For Phase 3:**
+  - **A scene's data lists a rig only for role masks, IK, role notifies or sockets** (`devTools/gather/animation.ts`). A ragdolling scene needs its import's rig for the roles and the `ragdoll`, so whatever opts a character in (the character asset's `ragdoll` key) has to list its visual's rig too.
+  - The plan's keys are object identities: the scene data's rig objects and role maps are stable, and an instance's roles are its graph's (`AnimGraphInstance.roles`) or its import's rig's.
+
 ### Phase 3: The ragdoll and `RAGDOLL`
 - The start and stop, both modes (the bodies pooled: Phase 0's V3), the modifier, the root following the pelvis, the bounds. Tests on real Rapier (`MAIN_THREAD`): a fall, the pose read back, `SIMULATED`'s path the same on every run.
 

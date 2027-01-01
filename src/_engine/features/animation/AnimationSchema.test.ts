@@ -9,6 +9,7 @@ import {
 } from './AnimationSchema';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './graph/AnimGraphTypes';
 import type { RigJointLimitDef, RigSocketDef } from './AnimationTypes';
+import type { RigRagdollDef } from './ragdoll/RagdollOverrides';
 
 // p384 Phase 4: the animation assets' schemas. The gather's own tests are
 // devTools/gather/animation.test.ts.
@@ -706,6 +707,50 @@ describe('RigAssetSchema', () => {
       'limits.wrist.swing: Too small: expected number to be >=0',
       'limits.toe.hinge: Invalid option: expected one of "X"|"Y"|"Z"',
       'limits.ankle: Unrecognized key: "bend"',
+    ]);
+  });
+
+  // p406 Phase 2
+  it('takes a ragdoll: its mass and per segment its shape, sizes, move, share and ranges', () => {
+    const rig = { importedAsset: 'aekashaMannequin', roles: { HIPS: 'pelvis' } };
+    const ragdoll = {
+      totalMass: 80,
+      segments: {
+        LEFT_HAND: { enabled: true },
+        ABDOMEN: { enabled: false },
+        CHEST: { capsule: 'ALONG', radius: 0.14, halfHeight: 0.05, massPercent: 18 },
+        HEAD: { offset: { x: 0, y: 0.02, z: 0.01 }, joint: { AngY: [-30, 40] } },
+        LEFT_LOWER_LEG: { joint: { hinge: [0, 130] } },
+      },
+    };
+    expect(getIssues(RigAssetSchema, { ...rig, ragdoll })).toEqual([]);
+    expectTypeOf<z.output<typeof RigAssetSchema>['ragdoll']>().toExtend<
+      RigRagdollDef | undefined
+    >();
+  });
+
+  it('refuses a ragdoll segment it doesn’t know, a size or share not over 0 and a range the wrong way round', () => {
+    const rig = { importedAsset: 'aekashaMannequin', roles: {} };
+    expect(
+      getIssues(RigAssetSchema, {
+        ...rig,
+        ragdoll: {
+          totalMass: 0,
+          segments: {
+            TAIL: {},
+            HEAD: { radius: 0, massPercent: -1, joint: { AngX: [20, -20], bend: [0, 1] } },
+            CHEST: { capsule: 'ROUND' },
+          },
+        },
+      })
+    ).toEqual([
+      'ragdoll.totalMass: Too small: expected number to be >0',
+      expect.stringMatching(/^ragdoll\.segments\.TAIL: Invalid option: expected one of "PELVIS"/),
+      'ragdoll.segments.HEAD.radius: Too small: expected number to be >0',
+      'ragdoll.segments.HEAD.massPercent: Too small: expected number to be >0',
+      'ragdoll.segments.HEAD.joint.AngX: The range is [min, max]: min ≤ max.',
+      'ragdoll.segments.HEAD.joint: Unrecognized key: "bend"',
+      'ragdoll.segments.CHEST.capsule: Invalid option: expected one of "ALONG"|"ACROSS"',
     ]);
   });
 });

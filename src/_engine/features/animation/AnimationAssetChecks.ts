@@ -2,7 +2,7 @@
 /**
  * What the gather refuses in a rig, a clip set or a graph beyond its schema, as `path: problem`
  * lines: a rig's import, its roles', sockets' and limits' bones in the import's skeleton, its
- * sockets' and limits' roles, and a bone two limits name (`getRigErrors`); a clip set's imports, its clips in their imports and each marker's,
+ * sockets' and limits' roles, a bone two limits name, and its ragdoll's overrides (`getRigErrors`); a clip set's imports, its clips in their imports and each marker's,
  * notify's and contact's time within its clip (`getClipSetErrors`); a graph's compile problems
  * (`getAnimGraphErrors`). An import's skeleton and clips are its animation manifest's
  * (`__animation`, the development data's, from the asset pipeline's run): without one, only what
@@ -14,6 +14,7 @@ import type { AnimationManifest } from '../../schemas/AnimationManifestSchema';
 import type { AnimGraphAsset, ClipSetAsset, RigAsset } from './AnimationSchema';
 import { compileAnimGraph } from './graph/AnimGraphCompile';
 import { BONE_ROLES, type BoneRole } from './graph/AnimGraphTypes';
+import { getRagdollDefProblems } from './ragdoll/RagdollOverrides';
 
 /**
  * The imports the checks look up, by id: an import's animation manifest, when the pipeline's run
@@ -147,13 +148,15 @@ const getLimitKeyErrors = (rig: Pick<RigAsset, 'roles' | 'limits'>) => {
 
 /**
  * What's wrong with a rig: an import no JSON has, a socket's or a limit's role the rig lacks, a
- * bone two limits name, or, with the import's manifest, a role's, socket's or limit's bone that
- * isn't one of its nodes. A limit's key is a role when it's one of `BONE_ROLES`, else a bone name.
+ * bone two limits name, its ragdoll's overrides (a required segment off, a joint's ranges for the
+ * other kind of joint, the roles a ragdoll needs), or, with the import's manifest, a role's,
+ * socket's or limit's bone that isn't one of its nodes. A limit's key is a role when it's one of
+ * `BONE_ROLES`, else a bone name.
  * @internal
  */
 export const getRigErrors = (
   imports: AnimationCheckImports,
-  rig: Pick<RigAsset, 'importedAsset' | 'roles' | 'sockets' | 'limits'>
+  rig: Pick<RigAsset, 'importedAsset' | 'roles' | 'sockets' | 'limits' | 'ragdoll'>
 ) => {
   if (!imports.importedAssets[rig.importedAsset]) {
     return [`importedAsset: no *.importedAsset.json has the id "${rig.importedAsset}"`];
@@ -163,6 +166,8 @@ export const getRigErrors = (
     .filter(([, socket]) => socket.bone === undefined && !(socket.role! in rig.roles))
     .map(([name, socket]) => `sockets.${name}.role: the rig has no role ${socket.role}`);
   errors.push(...getLimitKeyErrors(rig));
+  // p406 Phase 2: the plan's own checks, so a plan never meets what the gather refuses
+  if (rig.ragdoll) errors.push(...getRagdollDefProblems(rig.ragdoll, rig.roles));
   const manifest = getAnimationManifest(imports, rig.importedAsset);
   if (!manifest) return errors;
   const names = new Set(manifest.nodes.map((node) => node.name));

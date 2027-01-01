@@ -87,6 +87,11 @@ export type {
   RagdollPlanMesh,
   RagdollPlanOptions,
 } from './ragdoll/RagdollPlan';
+export type {
+  RigRagdollDef,
+  RigRagdollJointDef,
+  RigRagdollSegmentDef,
+} from './ragdoll/RagdollOverrides';
 export { HUMANOID_RAGDOLL_SEGMENTS, RAGDOLL_SEGMENT_IDS } from './ragdoll/RagdollSegments';
 export type {
   RagdollJointDefault,
