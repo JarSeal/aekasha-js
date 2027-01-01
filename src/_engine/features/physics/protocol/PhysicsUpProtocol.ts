@@ -12,6 +12,7 @@ import type {
 import type { PhysRotation, PhysVector } from '../types/PhysicsCommonTypes';
 import type { PhysicsState } from '../types/PhysicsConfigTypes';
 import type {
+  JointAngularAxis,
   JointMotorModel,
   JointParams,
   MultibodyJointParams,
@@ -519,6 +520,44 @@ export type PhysicsUpProtocol =
         jointId: number;
         userData: Record<string, unknown>;
         addToExisting?: boolean;
+      }
+    | { type: PhysicsProtocolType.JOINT_AXIS_LIMITS; jointId: number; axis: JointAngularAxis }
+    | {
+        type: PhysicsProtocolType.JOINT_SET_AXIS_LIMITS;
+        jointId: number;
+        axis: JointAngularAxis;
+        min: number;
+        max: number;
+      }
+    | {
+        type: PhysicsProtocolType.JOINT_CONFIGURE_AXIS_MOTOR_MODEL;
+        jointId: number;
+        axis: JointAngularAxis;
+        model: JointMotorModel;
+      }
+    | {
+        type: PhysicsProtocolType.JOINT_CONFIGURE_AXIS_MOTOR_VELOCITY;
+        jointId: number;
+        axis: JointAngularAxis;
+        targetVel: number;
+        factor: number;
+      }
+    | {
+        type: PhysicsProtocolType.JOINT_CONFIGURE_AXIS_MOTOR_POSITION;
+        jointId: number;
+        axis: JointAngularAxis;
+        targetPos: number;
+        stiffness: number;
+        damping: number;
+      }
+    | {
+        type: PhysicsProtocolType.JOINT_CONFIGURE_AXIS_MOTOR;
+        jointId: number;
+        axis: JointAngularAxis;
+        targetPos: number;
+        targetVel: number;
+        stiffness: number;
+        damping: number;
       }
     // Multibody joint (p250) -----------------------
     | { type: PhysicsProtocolType.CREATE_MULTIBODY_JOINT; params: MultibodyJointParams }

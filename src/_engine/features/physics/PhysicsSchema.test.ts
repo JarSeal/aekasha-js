@@ -247,6 +247,43 @@ describe('physics objects as data (p845 D1-D4)', () => {
       { kind: 'IMPULSE', type: 'GENERIC', body1: 'a', body2: 'b', axis, axesMask: 9 },
       { kind: 'MULTIBODY', type: 'SPHERICAL', body1: 'a', body2: 'b' },
       { kind: 'MULTIBODY', type: 'PRISMATIC', body1: 'a', body2: 'b', axis },
+      // p406 Phase 1: a revolute's frames, a spherical's and a generic's per-axis settings
+      {
+        kind: 'IMPULSE',
+        type: 'REVOLUTE',
+        body1: 'a',
+        body2: 'b',
+        axis,
+        frame1: { x: 0, y: -0.7071, z: 0, w: 0.7071 },
+        frame2: { x: 0, y: -0.7071, z: 0, w: 0.7071 },
+      },
+      {
+        kind: 'IMPULSE',
+        type: 'SPHERICAL',
+        body1: 'a',
+        body2: 'b',
+        frame1: { x: 0, y: 0, z: -0.2164, w: 0.9763 },
+        frame2: { x: 0, y: 0, z: 0, w: 1 },
+        limits: { AngX: { min: -0.2, max: 0.2 }, AngZ: { min: -0.6, max: 0.6 } },
+        motors: { AngY: { model: 'FORCE_BASED', targetVel: 0, damping: 0.5 } },
+      },
+      {
+        kind: 'IMPULSE',
+        type: 'GENERIC',
+        body1: 'a',
+        body2: 'b',
+        axis,
+        axesMask: ['LinX', 'LinY', 'LinZ'],
+        limits: { AngY: { min: -0.1, max: 0.1 } },
+        motors: { AngZ: { targetPos: 0.2, stiffness: 5 } },
+      },
+      {
+        kind: 'MULTIBODY',
+        type: 'FIXED',
+        body1: 'a',
+        body2: 'b',
+        frame1: { x: 0, y: 0, z: 0, w: 1 },
+      },
     ];
     const scene = { id: 'a', sceneFile: 'a.ts', joints };
     expect(SceneSchema.parse(scene).joints).toEqual(joints);
@@ -276,6 +313,45 @@ describe('physics objects as data (p845 D1-D4)', () => {
       { kind: 'IMPULSE', type: 'GENERIC', body1: 'a', body2: 'b', axis, axesMask: 64 },
       { type: 'FIXED', body1: 'a', body2: 'b' },
       { kind: 'IMPULSE', type: 'FIXED', body1: 'a', body2: 'b', body1Id: 3 },
+      // p406 Phase 1: the impulse joints' frames, limits and motors
+      {
+        kind: 'MULTIBODY',
+        type: 'SPHERICAL',
+        body1: 'a',
+        body2: 'b',
+        frame1: { x: 0, y: 0, z: 0, w: 1 },
+      },
+      {
+        kind: 'MULTIBODY',
+        type: 'SPHERICAL',
+        body1: 'a',
+        body2: 'b',
+        motors: { AngX: { damping: 1 } },
+      },
+      {
+        kind: 'IMPULSE',
+        type: 'SPHERICAL',
+        body1: 'a',
+        body2: 'b',
+        limits: { AngW: { min: 0, max: 1 } },
+      },
+      {
+        kind: 'IMPULSE',
+        type: 'SPHERICAL',
+        body1: 'a',
+        body2: 'b',
+        limits: { AngX: { min: 1, max: 0 } },
+      },
+      { kind: 'IMPULSE', type: 'SPHERICAL', body1: 'a', body2: 'b', motor: { damping: 1 } },
+      { kind: 'IMPULSE', type: 'REVOLUTE', body1: 'a', body2: 'b', axis, motors: {} },
+      {
+        kind: 'IMPULSE',
+        type: 'PRISMATIC',
+        body1: 'a',
+        body2: 'b',
+        axis,
+        frame1: { x: 0, y: 0, z: 0, w: 1 },
+      },
     ];
     for (const joint of refused) {
       expect(SceneJointSchema.safeParse(joint).success, JSON.stringify(joint)).toBe(false);

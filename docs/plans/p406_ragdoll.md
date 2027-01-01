@@ -456,6 +456,49 @@ What this asks of the later phases:
 
   So a motor given as a `configureMotor` makes the same world as the spike's `configureMotorVelocity(0, f)`.
 
+**Section 2 (2027-01-01).**
+- `JointAPI` has P3's methods. `axisLimits` answers `JointLimits | null`, null for an axis without limits. The type's summary now names both groups and the create-time settings.
+- Protocol 819-824: `JOINT_AXIS_LIMITS` (a query with its `axis`, answered `{ limits }`, `JointAxisLimitsResponse`), `JOINT_SET_AXIS_LIMITS`, and `JOINT_CONFIGURE_AXIS_MOTOR_MODEL` / `_VELOCITY` / `_POSITION` / `JOINT_CONFIGURE_AXIS_MOTOR`, all one-way. The joint switch calls the backend proxy's methods.
+- Both proxies keep the joint's type (a constructor argument from the params). `PhysicsJointKinds.ts` is a leaf the worker bundles. Its `assertUnitJoint` / `assertAxisJoint` are the one check for both targets.
+  - **A change on `WORKER_THREAD`:** a unit-joint call (`setLimits`, `configureMotor*`, `limitsEnabled`) on the wrong type now throws at the call, as it does on `MAIN_THREAD`. It used to go out as a command, fail in the worker, and be logged as an `ERROR` without a request.
+  - The backend proxy's unit check is by type, no longer `instanceof UnitImpulseJoint`.
+- `toRawJointAxis` and `toRawMotorModel` moved to `RapierEnums.ts` as plain number maps, so the proxy doesn't import `RapierJoints.ts` (which imports the proxy). `EngineRapier.test.ts` pins both against Rapier's `JointAxis` and `MotorModel`.
+- Tests:
+  - `PhysicsFacade.test.ts` (`MAIN_THREAD`): a spherical joint's create-time contacts, limits and motors read back; each axis method; each group's refusal on a spherical, a revolute and a rope joint.
+  - `PhysicsWorkerRequests.test.ts` (`WORKER_THREAD`): the frames sent as plain objects and the limits as given; the contacts and limits read back through the worker; each axis command sent; `axisLimitsSync` throwing; the wrong type throwing before a message.
+- The checks: `yarn test` 8332 passed, tsc clean, `verify:baselines --docs` at 100 %.
+
+**Section 3 (2027-01-01).**
+- The schema (`PhysicsSchema.ts`'s `SceneJointSchema`):
+  - `REVOLUTE` gains `frame1` / `frame2`.
+  - `SPHERICAL` gains the frames, `limits` and `motors`.
+  - `GENERIC` gains `limits` and `motors` too, to match `JointParams`.
+  - The per-axis fields are strict objects of optional `AngX` / `AngY` / `AngZ`, each with its description, so an unknown axis fails.
+  - `JointLimitsSchema` and `JointMotorSchema` are shared with the unit joints' `limits` / `motor`.
+  - `MULTIBODY` refuses `motors`, and frames on anything but `FIXED`.
+- `toSceneJointParams` copies every setting into the params, contacts included. `createSceneJointsAsync` no longer calls anything after a create: its old `applyJointSettings` is gone. A multibody joint's `contactsEnabled` now goes through the backend's create (Section 1).
+- `physicsJson` and `physicsJsonCode` gain a swing and a flap at x = 15, z = 5 and 8:
+  - each is a fixed anchor with a 1.2 m bar level to its right (`physicsJsonBarGeo`);
+  - the swing hangs on a ball joint, pushed sideways at 2 m/s. Its frame on the anchor is turned -25° about z, with `AngZ` ±35°, `AngY` ±0.3, `AngX` ±0.2, and friction 0.3 on each axis.
+  - The flap hangs on a hinge whose frames' x is world z, the anchor's turned -25°, with ±35° and friction 0.3.
+  - So both hold -60° to +10° from level.
+  - The code scene writes the JSON's decimals as constants (not computed), so both give Rapier the same f32s.
+  - The door's hinge and the rope's joints in code take their settings in the create. The Hub shows the `door-hinge` region; the new region is `ball-joint-limits`.
+- `EngineRapier.test.ts` gains the centring's sign: a bar on a centred hinge and one on a centred ball joint both rest at -60° ±1.6°. They don't hang at -90°, and they don't stop at -10°, which a centre of the opposite sign would give.
+- Tests:
+  - `PhysicsSchema.test.ts`: the new fields taken, seven refusals;
+  - `ScenePhysicsJoints.test.ts`: a spherical joint through a load (contacts, axis limits, a multibody's contacts off) and `toSceneJointParams`' copies;
+  - `PhysicsWorkerRequests.test.ts`: the JSON joint test checks the limits and motor in `CREATE_JOINT`'s params and no setter after.
+- The Hub's physics page:
+  - the scene panel's list;
+  - the Scene joints bullets (the frames, the per-axis `limits` and `motors`);
+  - the Joints table's controls row;
+  - a short "Limits, motors and frames" section including `ball-joint-limits`.
+
+  Phase 7 writes the rest. The physics notes' JSON paragraphs say the same.
+- The checks: `yarn test` 8336 passed; tsc clean; `verify:baselines --docs` at 100 %; `yarn hub:build` passes with no new warning (`MultibodyJointParams`' omitted keys are inline, so it names no type off the entry).
+- `verify:scenes --only physicsJson,physicsJsonCode` in all three targets: both scenes hash `fb9d2338` in all six runs, against the old baseline's `2778de80`, which differs because the scenes changed. Their screenshots are within tolerance, since the bars are outside the default camera's view.
+
 ### Phase 2: The body plan
 - `createRagdollPlan`, the rig JSON's `ragdoll`, the defaults, the Skeleton tab. Tests: the plan on the three humanoid rigs (segment sizes against the mesh, masses summing to the total).
 

@@ -18,7 +18,7 @@ import type { WorldAPI } from '../../types/PhysicsWorldTypes';
 import { initPhysicsEngine } from '../../PhysicsUtils';
 import { physicsSwitchColl } from '../../worker/PhysicsSwitchColl';
 import { physicsSwitchWorld } from '../../worker/PhysicsSwitchWorld';
-import { toRawJointAxis } from './RapierJoints';
+import { toRawJointAxis, toRawMotorModel } from './RapierEnums';
 import { backend, colliders, multibodyParents, rigidBodies } from './RapierState';
 
 // The Rapier backend in Node: the compat build carries its WASM inline, so no GPU or DOM is needed.
@@ -173,6 +173,8 @@ describe('EngineRapier', () => {
     // The joint axes' names by Rapier's JointAxis numbers, which its raw set takes
     expect(JOINT_ANGULAR_AXES.map((axis) => toRawJointAxis(axis))).toEqual([3, 4, 5]);
     expect(JOINT_ANGULAR_AXES.map((axis) => RAPIER.JointAxis[axis])).toEqual([3, 4, 5]);
+    expect(toRawMotorModel('ACCELERATION_BASED')).toBe(RAPIER.MotorModel.AccelerationBased);
+    expect(toRawMotorModel('FORCE_BASED')).toBe(RAPIER.MotorModel.ForceBased);
   });
 
   it('reuses one Rapier ray across queries, also from inside an intersectionsWithRay callback (R4)', () => {
@@ -1225,6 +1227,62 @@ describe('EngineRapier joints: frames, limits and motors in the create (p406)', 
     // A turn about y alone: 2 · atan2(y, w)
     expect(2 * Math.atan2(q.y, q.w)).toBeCloseTo(0.5, 1);
     expect(Math.hypot(q.x, q.z)).toBeLessThan(0.02);
+  });
+
+  it('holds an uneven range about a frame turned to its centre, for a hinge and a ball joint', () => {
+    // A bar level along +x from a fixed anchor, free to fall about world z: its range -60°..+10°
+    // as ±35° about a frame turned by the centre, -25° (physicsJson's swing and flap)
+    const centre = (-25 * Math.PI) / 180;
+    const half = (35 * Math.PI) / 180;
+    const [sin, cos] = [Math.sin(centre / 2), Math.cos(centre / 2)];
+    const s = Math.SQRT1_2;
+    /** The bar's angle about world z after 4 s, in degrees */
+    const restAngle = (type: 'REVOLUTE' | 'SPHERICAL') => {
+      engAPI.deleteWorld();
+      engAPI.createWorld({ x: 0, y: -9.81, z: 0 }, { timestep: 1 / 60 });
+      const anchor = engAPI.createRigidBody({
+        rigidType: 'FIXED',
+        translation: { x: 0, y: 3, z: 0 },
+      });
+      const bar = engAPI.createRigidBody({
+        rigidType: 'DYNAMIC',
+        translation: { x: 0.8, y: 3, z: 0 },
+        angularDamping: 2,
+      });
+      engAPI.createCollider({ type: 'CUBOID', hx: 0.6, hy: 0.1, hz: 0.1 }, bar.id);
+      const common = {
+        body1Id: anchor.id,
+        body2Id: bar.id,
+        anchor1: { x: 0.2, y: 0, z: 0 },
+        anchor2: { x: -0.6, y: 0, z: 0 },
+      };
+      if (type === 'REVOLUTE') {
+        // The hinge's x along world z (X_TO_Z), the first body's turned by the centre about it
+        engAPI.createJoint({
+          ...common,
+          type: 'REVOLUTE',
+          axis: { x: 0, y: 0, z: 1 },
+          frame1: { x: s * sin, y: -s * cos, z: s * sin, w: s * cos },
+          frame2: { x: 0, y: -s, z: 0, w: s },
+          limits: { min: -half, max: half },
+        });
+      } else {
+        // The frame's x along the bar, the first body's turned by the centre about z
+        engAPI.createJoint({
+          ...common,
+          type: 'SPHERICAL',
+          frame1: { x: 0, y: 0, z: sin, w: cos },
+          frame2: { x: 0, y: 0, z: 0, w: 1 },
+          limits: { AngZ: { min: -half, max: half } },
+        });
+      }
+      for (let i = 0; i < 240; i++) engAPI.step();
+      const q = bar.rotation();
+      return (2 * Math.atan2(q.z, q.w) * 180) / Math.PI;
+    };
+    // Held at the range's end, not hanging straight down (-90°), nor at -10° (a centre of +25°)
+    expect(restAngle('REVOLUTE')).toBeCloseTo(-60, -0.5);
+    expect(restAngle('SPHERICAL')).toBeCloseTo(-60, -0.5);
   });
 
   it("sets a revolute joint's frames, limits, motor and contacts in the create", () => {

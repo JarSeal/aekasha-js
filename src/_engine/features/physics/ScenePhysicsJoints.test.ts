@@ -120,7 +120,7 @@ describe("a scene's joints (p845 D4)", () => {
       bodyIdOf('p845Link1'),
     ]);
     expect(hinge.anchor1Sync().x).toBeCloseTo(ENDS.anchor1.x, 6); // Rapier's f32
-    // Set after the create
+    // Set in the create (p406 Phase 1: no call follows it)
     expect(hinge.contactsEnabledSync()).toBe(false);
     expect(hinge.limitsEnabledSync()).toBe(true);
     const [link] = [...multibodyJoints.values()];
@@ -129,6 +129,39 @@ describe("a scene's joints (p845 D4)", () => {
       bodyIdOf('p845Link2'),
     ]);
     expect(link.contactsEnabledSync()).toBe(true);
+  });
+
+  test("make a SPHERICAL joint with its frames, axis limits and motors, and a MULTIBODY joint's contacts off", async () => {
+    await loadAsync(
+      sceneWith('p406Spherical', CHAIN, [
+        {
+          kind: 'IMPULSE',
+          type: 'SPHERICAL',
+          body1: 'p845Anchor',
+          body2: 'p845Link1',
+          ...ENDS,
+          frame1: { x: 0, y: 0, z: -0.2164, w: 0.9763 },
+          limits: { AngZ: { min: -0.6, max: 0.6 } },
+          motors: { AngX: { targetVel: 0, damping: 0.5 } },
+          contactsEnabled: false,
+        },
+        {
+          kind: 'MULTIBODY',
+          type: 'SPHERICAL',
+          body1: 'p845Link1',
+          body2: 'p845Link2',
+          ...ENDS,
+          contactsEnabled: false,
+        },
+      ])
+    );
+    expect(fns.lerror).not.toHaveBeenCalled();
+    const [ball] = [...joints.values()];
+    expect(ball.contactsEnabledSync()).toBe(false);
+    expect(ball.axisLimitsSync('AngZ')?.max).toBeCloseTo(0.6, 5);
+    expect(ball.axisLimitsSync('AngX')).toBeNull();
+    const [link] = [...multibodyJoints.values()];
+    expect(link.contactsEnabledSync()).toBe(false);
   });
 
   test('log and skip a missing app id, a body-less entity and a refused create; make the rest', async () => {
@@ -213,6 +246,78 @@ describe('toSceneJointParams', () => {
     });
     expect(params.anchor2).not.toBe(def.anchor2);
     expect(params.userData).not.toBe(def.userData);
+  });
+
+  test("puts a SPHERICAL joint's frames, per-axis limits, motors and contacts in the params, copied", () => {
+    const def = SceneJointSchema.parse({
+      kind: 'IMPULSE',
+      type: 'SPHERICAL',
+      body1: 'a',
+      body2: 'b',
+      frame1: { x: 0, y: 0, z: -0.2164, w: 0.9763 },
+      limits: { AngX: { min: -0.2, max: 0.2 }, AngZ: { min: -0.6, max: 0.6 } },
+      motors: { AngY: { targetVel: 0, damping: 0.5 } },
+      contactsEnabled: false,
+    });
+    const params = toSceneJointParams(def, 2, 3);
+    expect(params).toEqual({
+      type: 'SPHERICAL',
+      body1Id: 2,
+      body2Id: 3,
+      anchor1: { x: 0, y: 0, z: 0 },
+      anchor2: { x: 0, y: 0, z: 0 },
+      frame1: { x: 0, y: 0, z: -0.2164, w: 0.9763 },
+      limits: { AngX: { min: -0.2, max: 0.2 }, AngZ: { min: -0.6, max: 0.6 } },
+      motors: { AngY: { targetVel: 0, damping: 0.5 } },
+      contactsEnabled: false,
+    });
+    const spherical = params as Extract<typeof params, { type: 'SPHERICAL' }>;
+    expect(spherical.frame1).not.toBe(def.type === 'SPHERICAL' && def.frame1);
+    expect(spherical.limits?.AngZ).not.toBe(def.type === 'SPHERICAL' && def.limits?.AngZ);
+    expect(spherical.motors?.AngY).not.toBe(def.type === 'SPHERICAL' && def.motors?.AngY);
+  });
+
+  test("puts a REVOLUTE joint's frames, limits and motor, and a MULTIBODY joint's contacts, in the params", () => {
+    const revolute = toSceneJointParams(
+      SceneJointSchema.parse({
+        kind: 'IMPULSE',
+        type: 'REVOLUTE',
+        body1: 'a',
+        body2: 'b',
+        axis: Z,
+        frame1: { x: 0, y: -0.7071, z: 0, w: 0.7071 },
+        frame2: { x: 0, y: -0.7071, z: 0, w: 0.7071 },
+        limits: { min: -0.6, max: 0.6 },
+        motor: { model: 'FORCE_BASED', targetVel: 0, damping: 0.5 },
+      }),
+      0,
+      1
+    );
+    expect(revolute).toMatchObject({
+      frame1: { x: 0, y: -0.7071, z: 0, w: 0.7071 },
+      frame2: { x: 0, y: -0.7071, z: 0, w: 0.7071 },
+      limits: { min: -0.6, max: 0.6 },
+      motor: { model: 'FORCE_BASED', targetVel: 0, damping: 0.5 },
+    });
+    const multibody = toSceneJointParams(
+      SceneJointSchema.parse({
+        kind: 'MULTIBODY',
+        type: 'SPHERICAL',
+        body1: 'a',
+        body2: 'b',
+        contactsEnabled: false,
+      }),
+      0,
+      1
+    );
+    expect(multibody).toEqual({
+      type: 'SPHERICAL',
+      body1Id: 0,
+      body2Id: 1,
+      anchor1: { x: 0, y: 0, z: 0 },
+      anchor2: { x: 0, y: 0, z: 0 },
+      contactsEnabled: false,
+    });
   });
 
   test("turns a GENERIC joint's axis names into JointAxesMask's bits, and keeps its bits", () => {

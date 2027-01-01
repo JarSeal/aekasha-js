@@ -15,7 +15,7 @@ const sendNoJointErrorMessage = (sendMessage: PhysicsWorkerReply, data: PhysicsU
 
 /**
  * The worker's switch for the joints' messages (800-999): creates and deletes (one or several),
- * and each getter and setter of one joint by id (motors, limits, contacts between the bodies). An unknown joint id
+ * and each getter and setter of one joint by id (motors, limits, per axis too, contacts between the bodies). An unknown joint id
  * replies `ERROR`; a throw reaches `PhysicsWorker.ts`' catch, which does the same with the
  * request's id.
  * @internal
@@ -136,6 +136,48 @@ export const physicsSwitchJoint = async (
     case PhysicsProtocolType.JOINT_CONFIGURE_MOTOR: {
       if (!jointAPI) return sendNoJointErrorMessage(sendMessage, data);
       return jointAPI.configureMotor(data.targetPos, data.targetVel, data.stiffness, data.damping);
+    }
+
+    // --- SPHERICAL / GENERIC only: per-axis limits & motors (p406) ---
+    case PhysicsProtocolType.JOINT_AXIS_LIMITS: {
+      if (!jointAPI) return sendNoJointErrorMessage(sendMessage, data);
+      return sendMessage({ type: data.type, limits: jointAPI.axisLimitsSync(data.axis) }, data);
+    }
+
+    case PhysicsProtocolType.JOINT_SET_AXIS_LIMITS: {
+      if (!jointAPI) return sendNoJointErrorMessage(sendMessage, data);
+      return jointAPI.setAxisLimits(data.axis, data.min, data.max);
+    }
+
+    case PhysicsProtocolType.JOINT_CONFIGURE_AXIS_MOTOR_MODEL: {
+      if (!jointAPI) return sendNoJointErrorMessage(sendMessage, data);
+      return jointAPI.configureAxisMotorModel(data.axis, data.model);
+    }
+
+    case PhysicsProtocolType.JOINT_CONFIGURE_AXIS_MOTOR_VELOCITY: {
+      if (!jointAPI) return sendNoJointErrorMessage(sendMessage, data);
+      return jointAPI.configureAxisMotorVelocity(data.axis, data.targetVel, data.factor);
+    }
+
+    case PhysicsProtocolType.JOINT_CONFIGURE_AXIS_MOTOR_POSITION: {
+      if (!jointAPI) return sendNoJointErrorMessage(sendMessage, data);
+      return jointAPI.configureAxisMotorPosition(
+        data.axis,
+        data.targetPos,
+        data.stiffness,
+        data.damping
+      );
+    }
+
+    case PhysicsProtocolType.JOINT_CONFIGURE_AXIS_MOTOR: {
+      if (!jointAPI) return sendNoJointErrorMessage(sendMessage, data);
+      return jointAPI.configureAxisMotor(
+        data.axis,
+        data.targetPos,
+        data.targetVel,
+        data.stiffness,
+        data.damping
+      );
     }
 
     default:

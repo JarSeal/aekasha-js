@@ -47,7 +47,20 @@ const createGeometries = () => ({
   anchor: createBoxGeometry('physicsJsonAnchorGeo', 0.4, 0.4, 0.4),
   link: createBoxGeometry('physicsJsonLinkGeo', 0.6, 0.2, 0.2),
   weight: createGeometry({ id: 'physicsJsonWeightGeo', type: 'SPHERE', params: { radius: 0.35 } }),
+  bar: createBoxGeometry('physicsJsonBarGeo', 1.2, 0.2, 0.2),
 });
+
+// The swing's and the flap's range, -60° to +10° from level, as ±35° about a frame turned to its
+// centre, -25°. Written as physicsJson's decimals (not computed), so both scenes give Rapier the
+// same f32s.
+/** ±35° in radians */
+const BAR_HALF_RANGE = 0.61086524;
+/** A turn of -25° about z: the swing's frame on its anchor */
+const SWING_FRAME1 = { x: 0, y: 0, z: -0.21643961, w: 0.97629601 };
+/** The hinge's x along world z (a turn of -90° about y): the flap's frame on the bar */
+const FLAP_FRAME2 = { x: 0, y: -0.70710678, z: 0, w: 0.70710678 };
+/** FLAP_FRAME2 turned by -25° about its x: the flap's frame on its anchor */
+const FLAP_FRAME1 = { x: -0.15304592, y: -0.69034553, z: -0.15304592, w: 0.69034553 };
 
 /** A geometry's positions, for a TRIMESH's or a CONVEXHULL's vertices */
 const readVertices = (geo: THREE.BufferGeometry) =>
@@ -296,6 +309,35 @@ export const scene = async () => {
     )
   );
 
+  // Two bars level to their anchors' right: one on a ball joint (pushed sideways), one on a hinge
+  const barPair = async (name: 'Swing' | 'Flap', z: number, colors: Record<string, string>) => [
+    await createBodyMeshAsync(
+      {
+        appId: `physicsJson${name}Anchor`,
+        geo: geo.anchor,
+        mat: grid,
+        position: { x: 15, y: 5, z },
+      },
+      { type: 'BOX' }
+    ),
+    await createBodyMeshAsync(
+      {
+        appId: `physicsJson${name}Bar`,
+        geo: geo.bar,
+        mat: checkerboard,
+        matOverrides: { nodes: { colorNode: colors } },
+        position: { x: 15.8, y: 5, z },
+      },
+      { type: 'BOX' },
+      name === 'Swing' ? { rigidType: 'DYNAMIC', linvel: { x: 0, y: 0, z: 2 } } : dynamic
+    ),
+  ];
+  const swingIds = await barPair('Swing', 5, {
+    checkerColorA: '#6f8f5a',
+    checkerColorB: '#5a7549',
+  });
+  const flapIds = await barPair('Flap', 8, { checkerColorA: '#8f5a6f', checkerColorB: '#754959' });
+
   // The bodies without meshes: the sensor under the stack and the door's post
   await createHeadlessBodyAsync(
     'physicsJsonSensor',
@@ -312,29 +354,66 @@ export const scene = async () => {
 
   // #region door-hinge (shown in the Hub: features/physics, Physics in JSON)
   // The door's hinge: a motor turns it at 1.5 rad/s until its limit
-  const hinge = await createJoint({
+  await createJoint({
     type: 'REVOLUTE',
     body1Id: doorPostId,
     body2Id: doorId,
     anchor1: { x: 0.1, y: 0, z: 0 },
     anchor2: { x: -1, y: 0, z: 0 },
     axis: { x: 0, y: 1, z: 0 },
+    limits: { min: -1.4, max: 1.4 },
+    motor: { targetVel: 1.5, damping: 4 },
+    contactsEnabled: false,
   });
-  hinge.setContactsEnabled(false);
-  hinge.setLimits(-1.4, 1.4);
-  hinge.configureMotor(0, 1.5, 0, 4);
   // #endregion door-hinge
 
   // The rope's joints, from the anchor to the weight (each parent to its child)
   for (let i = 1; i < ropeIds.length; i++) {
     const isWeight = i === ropeIds.length - 1;
-    const joint = await createMultibodyJoint({
+    await createMultibodyJoint({
       type: 'SPHERICAL',
       body1Id: ropeIds[i - 1],
       body2Id: ropeIds[i],
       anchor1: { x: i === 1 ? 0.2 : 0.3, y: 0, z: 0 },
       anchor2: { x: isWeight ? -0.35 : -0.3, y: 0, z: 0 },
+      contactsEnabled: false,
     });
-    joint.setContactsEnabled(false);
   }
+
+  // #region ball-joint-limits (shown in the Hub: features/physics, Joints)
+  // The swing: a ball joint whose frame on the anchor is turned to its range's centre, limited per
+  // axis of that frame (AngX the twist along the bar), with friction on each axis
+  const friction = { targetVel: 0, damping: 0.3 };
+  await createJoint({
+    type: 'SPHERICAL',
+    body1Id: swingIds[0],
+    body2Id: swingIds[1],
+    anchor1: { x: 0.2, y: 0, z: 0 },
+    anchor2: { x: -0.6, y: 0, z: 0 },
+    frame1: SWING_FRAME1,
+    frame2: { x: 0, y: 0, z: 0, w: 1 },
+    limits: {
+      AngX: { min: -0.2, max: 0.2 },
+      AngY: { min: -0.3, max: 0.3 },
+      AngZ: { min: -BAR_HALF_RANGE, max: BAR_HALF_RANGE },
+    },
+    motors: { AngX: friction, AngY: friction, AngZ: friction },
+    contactsEnabled: false,
+  });
+  // #endregion ball-joint-limits
+
+  // The flap: the same range on a hinge, its frames' x the hinge axis
+  await createJoint({
+    type: 'REVOLUTE',
+    body1Id: flapIds[0],
+    body2Id: flapIds[1],
+    anchor1: { x: 0.2, y: 0, z: 0 },
+    anchor2: { x: -0.6, y: 0, z: 0 },
+    axis: { x: 0, y: 0, z: 1 },
+    frame1: FLAP_FRAME1,
+    frame2: FLAP_FRAME2,
+    limits: { min: -BAR_HALF_RANGE, max: BAR_HALF_RANGE },
+    motor: friction,
+    contactsEnabled: false,
+  });
 };

@@ -401,6 +401,78 @@ describe('physics worker requests (WORKER_THREAD, in-process worker)', () => {
     expect(body.isEnabledSync()).toBe(true);
   });
 
+  it("p406: a spherical joint's frames, limits, motors and contacts go in the create, its axis methods through the worker", async () => {
+    const frame = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+    const [body1, body2] = await createRigidBodies([
+      { rigidType: 'FIXED' },
+      { rigidType: 'DYNAMIC', translation: { x: 0, y: -1, z: 0 } },
+    ]);
+    const friction = { targetVel: 0, damping: 0.5 };
+    const joint = await createJoint({
+      type: 'SPHERICAL',
+      body1Id: body1.id,
+      body2Id: body2.id,
+      anchor1: { x: 0, y: 0, z: 0 },
+      anchor2: { x: 0, y: 1, z: 0 },
+      frame1: frame,
+      frame2: frame,
+      limits: { AngY: { min: -0.5, max: 0.25 } },
+      motors: { AngX: friction, AngY: friction, AngZ: friction },
+      contactsEnabled: false,
+    });
+    // The frames cross as plain objects, the rest as given
+    const sent = lastSent(PhysicsProtocolType.CREATE_JOINT)?.params as {
+      frame1: object;
+      frame2: object;
+      limits: object;
+    };
+    expect(sent.frame1).toEqual(plain(frame));
+    expect(sent.frame2).toEqual(plain(frame));
+    expect(sent.limits).toEqual({ AngY: { min: -0.5, max: 0.25 } });
+
+    expect(await joint.contactsEnabled()).toBe(false);
+    const angY = await joint.axisLimits('AngY');
+    expect(angY?.min).toBeCloseTo(-0.5, 5);
+    expect(angY?.max).toBeCloseTo(0.25, 5);
+    expect(await joint.axisLimits('AngX')).toBeNull();
+
+    joint.setAxisLimits('AngX', -0.1, 0.1);
+    expect(lastSent(PhysicsProtocolType.JOINT_SET_AXIS_LIMITS)).toMatchObject({
+      jointId: joint.id,
+      axis: 'AngX',
+      min: -0.1,
+      max: 0.1,
+    });
+    expect((await joint.axisLimits('AngX'))?.max).toBeCloseTo(0.1, 5);
+    joint.configureAxisMotorModel('AngZ', 'FORCE_BASED');
+    joint.configureAxisMotorVelocity('AngZ', 0, 2);
+    joint.configureAxisMotorPosition('AngZ', 0.2, 10, 1);
+    joint.configureAxisMotor('AngZ', 0.2, 0, 10, 1);
+    expect(lastSent(PhysicsProtocolType.JOINT_CONFIGURE_AXIS_MOTOR)).toMatchObject({
+      axis: 'AngZ',
+      targetPos: 0.2,
+      stiffness: 10,
+    });
+    // The worker took every command: a query after them answers
+    expect(await joint.isValid()).toBe(true);
+
+    // The sync getter is the worker's; the wrong type throws here, before a message
+    expect(() => joint.axisLimitsSync('AngY')).toThrow(/WORKER_THREAD|axisLimits/);
+    expect(() => joint.setLimits(0, 1)).toThrow(/SPHERICAL joint, not a REVOLUTE or PRISMATIC/);
+    const hinge = await createJoint({
+      type: 'REVOLUTE',
+      body1Id: body1.id,
+      body2Id: body2.id,
+      anchor1: { x: 0, y: 0, z: 0 },
+      anchor2: { x: 0, y: 1, z: 0 },
+      axis: { x: 0, y: 0, z: 1 },
+      limits: { min: -1, max: 1 },
+    });
+    expect(await hinge.limitsEnabled()).toBe(true);
+    expect(() => hinge.setAxisLimits('AngX', 0, 1)).toThrow(/REVOLUTE joint, not a SPHERICAL/);
+    await deleteRigidBody(body2.id);
+  });
+
   it('a deleted body, its colliders and its joints are marked isBeingDeleted', async () => {
     const [body1, body2] = await createRigidBodies([
       { rigidType: 'DYNAMIC' },
@@ -1080,6 +1152,7 @@ describe('physics worker requests (WORKER_THREAD, in-process worker)', () => {
         { kind: 'MULTIBODY', type: 'REVOLUTE', body1: 'p845Link1', body2: 'p845Link2', ...hinge },
       ].map((joint) => SceneJointSchema.parse(joint)),
     };
+    const sentBefore = bridge.state.sent.length;
     physicsSceneHooks.loadStart!();
     await physicsSceneHooks.assetsLoaded!(sceneData);
     physicsSceneHooks.objectsCreated!(sceneData);
@@ -1104,17 +1177,14 @@ describe('physics worker requests (WORKER_THREAD, in-process worker)', () => {
       (j) => j.body2IdSync() === bodyIdOf('p845Link2')
     );
     expect(multibody?.body1IdSync()).toBe(bodyIdOf('p845Link1'));
-    // The limits and the motor, sent after the create (one-way, ahead of any STEP)
-    expect(lastSent(PhysicsProtocolType.JOINT_SET_LIMITS)).toMatchObject({ min: -1, max: 1 });
-    expect(lastSent(PhysicsProtocolType.JOINT_CONFIGURE_MOTOR_MODEL)).toMatchObject({
-      model: 'FORCE_BASED',
+    // p406 Phase 1: the limits and the motor ride in the create's params, and nothing follows it
+    expect(lastSent(PhysicsProtocolType.CREATE_JOINT)?.params).toMatchObject({
+      limits: { min: -1, max: 1 },
+      motor: { model: 'FORCE_BASED', targetVel: 2, damping: 10 },
     });
-    expect(lastSent(PhysicsProtocolType.JOINT_CONFIGURE_MOTOR)).toMatchObject({
-      targetPos: 0,
-      targetVel: 2,
-      stiffness: 0,
-      damping: 10,
-    });
+    const afterCreates = bridge.state.sent.slice(sentBefore).map((message) => message.type);
+    expect(afterCreates).not.toContain(PhysicsProtocolType.JOINT_SET_LIMITS);
+    expect(afterCreates).not.toContain(PhysicsProtocolType.JOINT_CONFIGURE_MOTOR);
     expect(await impulse!.limitsEnabled()).toBe(true);
     deleteAllPhysicsEntities(world);
     await flushPhysics();

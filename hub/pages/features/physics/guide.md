@@ -62,7 +62,8 @@ Every body, collider and joint of this scene is in its JSON. It has:
 - a cone's convex hull tipped onto a post's triangles;
 - a box that falls through a plank by its collision groups;
 - a door on a motorised hinge;
-- a rope of multibody links.
+- a rope of multibody links;
+- two bars stopped partway down by their joints' limits: one on a ball joint, one on a hinge.
 
 `physicsJsonCode` makes the same objects in code, and the determinism probe gives both scenes the
 same hash.
@@ -172,7 +173,7 @@ in the options:
 A scene JSON's `joints` join two bodies named by app id: a mesh's `appId` or a `physicsBodies`
 entry's `id`. `kind` picks [the solver](#joints):
 
-- `IMPULSE`: every type, with limits and a motor;
+- `IMPULSE`: every type, with limits and motors;
 - `MULTIBODY`: `FIXED`, `REVOLUTE`, `PRISMATIC` and `SPHERICAL`, with `body1` the parent.
 
 `physicsJson`'s door hangs on its post this way:
@@ -199,13 +200,17 @@ entry's `id`. `kind` picks [the solver](#joints):
   - `axis` for a revolute, prismatic or generic joint;
   - `length` for a rope;
   - `restLength`, `stiffness` and `damping` for a spring;
-  - `frame1` / `frame2` for a fixed joint;
+  - `frame1` / `frame2` for a fixed joint, and optionally for a revolute or spherical one (see
+    [Limits, motors and frames](#limits-motors-and-frames));
   - a generic joint's `axesMask`, as names (`["LinX", "AngY"]`) or `JointAxesMask`'s bits.
 
   The anchors are in each body's own space and default to the bodies' origins.
-- **Limits and motor** (impulse revolute and prismatic joints only):
-  - `limits` are radians for a revolute joint, metres for a prismatic one;
-  - `motor` takes `targetPos`, `targetVel`, `stiffness`, `damping` and `model`.
+- **Limits and motors** (impulse joints only):
+  - a revolute or prismatic joint's `limits` are radians for a revolute joint, metres for a
+    prismatic one, and its `motor` takes `targetPos`, `targetVel`, `stiffness`, `damping` and
+    `model`;
+  - a spherical or generic joint's `limits` and `motors` are per angular axis of its frame
+    (`AngX`, `AngY`, `AngZ`), each as above.
 
   `"contactsEnabled": false` keeps the two bodies from colliding with each other. `id` names the
   joint in the logs only.
@@ -564,7 +569,7 @@ A joint ties two bodies together. Rapier has two solvers for them, and each has 
 | Types     | fixed, revolute, prismatic, spherical, rope, spring, generic                           | fixed, revolute, prismatic, spherical                                     |
 | Bodies    | any two, loops included                                                                | a tree: each body has at most one parent                                  |
 | Solved as | constraints between the bodies: under load, a long chain can drift apart at its joints | one articulated body, in reduced coordinates: a chain never comes apart   |
-| Controls  | motors and limits                                                                      | none: the bodies, contacts and user data only                             |
+| Controls  | motors and limits (per axis on spherical and generic joints)                           | none: the bodies, contacts and user data only                             |
 | For       | doors, wheels, ropes, springs, anything driven by a motor                              | chains that must hold their shape: robot arms, cranes, ragdolls' limbs    |
 
 Both take the same params (`body1Id`, `body2Id`, the anchors in each body's own space, the axis),
@@ -573,6 +578,29 @@ kinds. The `physicsTest` scene's joint row shows each impulse type, and a chain 
 side by side (`?isDebug=true&startScene=physicsTest`):
 
 <<< src/app/scenes/physicsTest/physicsTest.ts#multibody-chain
+
+### Limits, motors and frames
+
+An impulse joint's settings can all be given in `createJoint`'s params, and are applied before
+its first step, so a joint made inside an `APP_PHYSICS_STEP` system needs no call after it:
+
+- `contactsEnabled`, on every type;
+- a revolute or prismatic joint's `limits` and `motor`, or later `setLimits` and
+  `configureMotor*`;
+- a spherical or generic joint's `limits` and `motors` per angular axis of its frame: `AngX` turns
+  about the frame's x (a ball joint's twist), `AngY` and `AngZ` about its y and z (the swing). Later
+  calls are `setAxisLimits` and `configureAxisMotor*`.
+- a revolute or spherical joint's `frame1` / `frame2`: the rotation, in each body's space, of the
+  frame its axes are read in (a hinge turns about its x).
+
+A motor with a `targetVel` of 0 and some `damping` is joint friction. A ball joint's limits are per
+axis, so they hold a box rather than a cone, and a range centred on 0 holds best. For an uneven
+range, turn `frame1` to the range's centre and give each axis half the range. `physicsJson`'s swing
+holds -60° to +10° from level as ±35° about a frame turned -25°:
+
+<<< src/app/scenes/physicsJsonCode/physicsJsonCode.ts#ball-joint-limits
+
+Calling one group's methods on another type throws, in both worker targets.
 
 ### Multibody joints
 

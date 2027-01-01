@@ -1,14 +1,22 @@
 // The Rapier backend's impulse joint API object.
 
 import type Rapier from '@dimforge/rapier3d-compat';
-import type { JointAPI, JointMotorModel } from '../../../types/PhysicsJointTypes';
+import type {
+  JointAngularAxis,
+  JointAPI,
+  JointLimits,
+  JointMotorModel,
+  JointParams,
+} from '../../../types/PhysicsJointTypes';
 import type { PhysVector } from '../../../types/PhysicsCommonTypes';
 import { existsOrThrow } from '../../../../../utils/Assert';
+import { assertAxisJoint, assertUnitJoint } from '../../../PhysicsJointKinds';
+import { toRawJointAxis, toRawMotorModel } from '../RapierEnums';
 import { backend, getJoint } from '../RapierState';
 
 /**
- * An impulse joint as a {@link JointAPI} on its Rapier joint. Its async forms run their `*Sync`
- * twins.
+ * An impulse joint as a {@link JointAPI} on its Rapier joint, knowing its type from its params
+ * (the limits' and motors' methods check it). Its async forms run their `*Sync` twins.
  * @internal
  */
 export class EngineJointProxyAPI implements JointAPI {
@@ -21,6 +29,7 @@ export class EngineJointProxyAPI implements JointAPI {
   constructor(
     /** The joint's running id. */
     public id: number,
+    private _type: JointParams['type'],
     private _body1Id: number,
     private _body2Id: number,
     userData?: Record<string, unknown>
@@ -41,12 +50,17 @@ export class EngineJointProxyAPI implements JointAPI {
     this.joint = joint;
   }
 
-  /** Revolute/Prismatic only (Rapier's UnitImpulseJoint). Throws for every other joint type. */
+  /** REVOLUTE / PRISMATIC only (Rapier's UnitImpulseJoint). Throws for every other joint type. */
   private asUnitJoint(): Rapier.UnitImpulseJoint {
-    return existsOrThrow(
-      this.joint instanceof backend.RAPIER.UnitImpulseJoint ? this.joint : undefined,
-      `Joint (id: ${this.id}) is not a Revolute or Prismatic joint — limits/motor config is not available on this joint type.`
-    );
+    assertUnitJoint(this._type, this.id);
+    return this.joint as Rapier.UnitImpulseJoint;
+  }
+
+  /** SPHERICAL / GENERIC only: the joint's handle in the raw set, whose calls take an axis (Rapier
+   * JS types a spherical joint as a plain ImpulseJoint). Throws for every other joint type. */
+  private axisHandle(): number {
+    assertAxisJoint(this._type, this.id);
+    return this.joint.handle;
   }
 
   // --- Metadata ---
@@ -116,11 +130,7 @@ export class EngineJointProxyAPI implements JointAPI {
     this.asUnitJoint().setLimits(min, max);
   }
   configureMotorModel(model: JointMotorModel) {
-    this.asUnitJoint().configureMotorModel(
-      model === 'FORCE_BASED'
-        ? backend.RAPIER.MotorModel.ForceBased
-        : backend.RAPIER.MotorModel.AccelerationBased
-    );
+    this.asUnitJoint().configureMotorModel(toRawMotorModel(model) as number);
   }
   configureMotorVelocity(targetVel: number, factor: number) {
     this.asUnitJoint().configureMotorVelocity(targetVel, factor);
@@ -130,5 +140,70 @@ export class EngineJointProxyAPI implements JointAPI {
   }
   configureMotor(targetPos: number, targetVel: number, stiffness: number, damping: number) {
     this.asUnitJoint().configureMotor(targetPos, targetVel, stiffness, damping);
+  }
+
+  // --- SPHERICAL / GENERIC only, per angular axis ---
+  axisLimitsSync(axis: JointAngularAxis): JointLimits | null {
+    const handle = this.axisHandle();
+    const raw = backend.world.impulseJoints.raw;
+    const rawAxis = toRawJointAxis(axis);
+    if (!raw.jointLimitsEnabled(handle, rawAxis)) return null;
+    return { min: raw.jointLimitsMin(handle, rawAxis), max: raw.jointLimitsMax(handle, rawAxis) };
+  }
+  async axisLimits(axis: JointAngularAxis) {
+    return this.axisLimitsSync(axis);
+  }
+  setAxisLimits(axis: JointAngularAxis, min: number, max: number) {
+    backend.world.impulseJoints.raw.jointSetLimits(
+      this.axisHandle(),
+      toRawJointAxis(axis),
+      min,
+      max
+    );
+  }
+  configureAxisMotorModel(axis: JointAngularAxis, model: JointMotorModel) {
+    backend.world.impulseJoints.raw.jointConfigureMotorModel(
+      this.axisHandle(),
+      toRawJointAxis(axis),
+      toRawMotorModel(model)
+    );
+  }
+  configureAxisMotorVelocity(axis: JointAngularAxis, targetVel: number, factor: number) {
+    backend.world.impulseJoints.raw.jointConfigureMotorVelocity(
+      this.axisHandle(),
+      toRawJointAxis(axis),
+      targetVel,
+      factor
+    );
+  }
+  configureAxisMotorPosition(
+    axis: JointAngularAxis,
+    targetPos: number,
+    stiffness: number,
+    damping: number
+  ) {
+    backend.world.impulseJoints.raw.jointConfigureMotorPosition(
+      this.axisHandle(),
+      toRawJointAxis(axis),
+      targetPos,
+      stiffness,
+      damping
+    );
+  }
+  configureAxisMotor(
+    axis: JointAngularAxis,
+    targetPos: number,
+    targetVel: number,
+    stiffness: number,
+    damping: number
+  ) {
+    backend.world.impulseJoints.raw.jointConfigureMotor(
+      this.axisHandle(),
+      toRawJointAxis(axis),
+      targetPos,
+      targetVel,
+      stiffness,
+      damping
+    );
   }
 }

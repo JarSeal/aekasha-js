@@ -171,6 +171,57 @@ describe('the facade (MAIN_THREAD)', () => {
     expect(createRigidBodySync({ rigidType: 'DYNAMIC' }).id).toBeTypeOf('number');
   });
 
+  it("p406: a spherical joint's settings in the create and its axis methods; each group throws on the other types", () => {
+    const anchor = createRigidBodySync({ rigidType: 'FIXED', translation: { x: 0, y: 3, z: 0 } });
+    const bob = createRigidBodySync({ rigidType: 'DYNAMIC', translation: { x: 0, y: 2, z: 0 } });
+    const joint = createJointSync({
+      type: 'SPHERICAL',
+      body1Id: anchor.id,
+      body2Id: bob.id,
+      anchor1: { x: 0, y: 0, z: 0 },
+      anchor2: { x: 0, y: 1, z: 0 },
+      frame1: { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 },
+      limits: { AngY: { min: -0.3, max: 0.3 } },
+      motors: { AngX: { targetVel: 0, damping: 0.5 } },
+      contactsEnabled: false,
+    });
+    expect(joint.contactsEnabledSync()).toBe(false);
+    expect(joint.axisLimitsSync('AngY')?.max).toBeCloseTo(0.3, 5);
+    expect(joint.axisLimitsSync('AngZ')).toBeNull();
+    joint.setAxisLimits('AngZ', -0.2, 0.4);
+    expect(joint.axisLimitsSync('AngZ')?.min).toBeCloseTo(-0.2, 5);
+    joint.configureAxisMotorModel('AngZ', 'FORCE_BASED');
+    joint.configureAxisMotorVelocity('AngZ', 0, 1);
+    joint.configureAxisMotorPosition('AngZ', 0.1, 5, 1);
+    joint.configureAxisMotor('AngZ', 0.1, 0, 5, 1);
+    expect(() => joint.setLimits(0, 1)).toThrow(/SPHERICAL joint, not a REVOLUTE or PRISMATIC/);
+    expect(() => joint.limitsEnabledSync()).toThrow(/SPHERICAL joint/);
+
+    const hinge = createJointSync({
+      type: 'REVOLUTE',
+      body1Id: anchor.id,
+      body2Id: bob.id,
+      anchor1: { x: 0, y: 0, z: 0 },
+      anchor2: { x: 0, y: 1, z: 0 },
+      axis: { x: 0, y: 0, z: 1 },
+      limits: { min: -1, max: 0.5 },
+    });
+    expect(hinge.limitsEnabledSync()).toBe(true);
+    expect(() => hinge.axisLimitsSync('AngX')).toThrow(/REVOLUTE joint, not a SPHERICAL/);
+    const rope = createJointSync({
+      type: 'ROPE',
+      body1Id: anchor.id,
+      body2Id: bob.id,
+      anchor1: { x: 0, y: 0, z: 0 },
+      anchor2: { x: 0, y: 0, z: 0 },
+      length: 2,
+    });
+    expect(() => rope.configureAxisMotor('AngX', 0, 0, 1, 1)).toThrow(/ROPE joint/);
+    expect(() => rope.configureMotor(0, 0, 1, 1)).toThrow(/ROPE joint/);
+    deleteRigidBodySync(bob.id);
+    deleteRigidBodySync(anchor.id);
+  });
+
   it('A10: a body whose collider fails is deleted with the colliders made before it', () => {
     const bodies = count(getAllRigidBodyEntries());
     const engineBodies = count(getAllRigidBodyIds());

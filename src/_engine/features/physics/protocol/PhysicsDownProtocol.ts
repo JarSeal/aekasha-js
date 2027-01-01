@@ -5,6 +5,7 @@ import type {
   ShapeType,
 } from '../types/PhysicsColliderTypes';
 import type { PhysRotation, PhysVector } from '../types/PhysicsCommonTypes';
+import type { JointLimits } from '../types/PhysicsJointTypes';
 import type { CollisionEventRecord, ContactForceEventRecord } from '../types/PhysicsEventTypes';
 import type { OutOfBoundsRecord } from '../types/PhysicsWorldBoundsTypes';
 import type { PhysicsSnapshot, RestoreSnapshotDelta } from '../types/PhysicsWorldTypes';
@@ -263,6 +264,7 @@ export type PhysicsDownProtocol =
     | { type: PhysicsProtocolType.JOINT_CONTACTS_ENABLED; contactsEnabled: boolean }
     | { type: PhysicsProtocolType.JOINT_LIMITS_ENABLED; limitsEnabled: boolean }
     | { type: PhysicsProtocolType.JOINT_GET_USERDATA; userData: Record<string, unknown> }
+    | { type: PhysicsProtocolType.JOINT_AXIS_LIMITS; limits: JointLimits | null }
     // Multibody joint (p250) -----------------------
     | { type: PhysicsProtocolType.CREATE_MULTIBODY_JOINT; id: number }
     | { type: PhysicsProtocolType.DELETE_MULTIBODY_JOINT; id: number }

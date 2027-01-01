@@ -1,17 +1,31 @@
 // The WORKER_THREAD impulse joint: each call a message to the worker.
 
-import { commandWorker, queryWorker, throwWorkerSync } from '../PhysicsMessaging';
+import {
+  commandWorker,
+  messageWorkerAsync,
+  queryWorker,
+  throwWorkerSync,
+} from '../PhysicsMessaging';
+import type { JointAxisLimitsResponse } from '../protocol/PhysicsResponses';
 import type { PhysicsCommandFor, PhysicsQueryType } from '../PhysicsMessaging';
 import { PhysicsProtocolType } from '../protocol/PhysicsProtocolType';
 import type { PhysVector } from '../types/PhysicsCommonTypes';
-import type { JointAPI, JointMotorModel } from '../types/PhysicsJointTypes';
+import { assertAxisJoint, assertUnitJoint } from '../PhysicsJointKinds';
+import type {
+  JointAngularAxis,
+  JointAPI,
+  JointLimits,
+  JointMotorModel,
+  JointParams,
+} from '../types/PhysicsJointTypes';
 
 /** The `*Sync` twins this proxy can't answer: their value is the worker's. */
 const asyncOnly = (getter: string): never => throwWorkerSync('JointAPI', getter);
 
 /**
- * An impulse joint in WORKER_THREAD mode: each call is a message to the worker, its two bodies
- * known from its creation.
+ * An impulse joint in WORKER_THREAD mode: each call is a message to the worker, its type and two
+ * bodies known from its creation (a limits or motor call on the wrong type throws here, as on
+ * MAIN_THREAD).
  * @internal
  */
 export class JointProxyAPI implements JointAPI {
@@ -19,10 +33,12 @@ export class JointProxyAPI implements JointAPI {
 
   isBeingDeleted: boolean = false;
 
-  /** The proxy of a joint the worker made: its two bodies are its params', which never change. */
+  /** The proxy of a joint the worker made: its type and two bodies are its params', which never
+   * change. */
   constructor(
     /** The joint's id. */
     public id: number,
+    private _type: JointParams['type'],
     private _body1Id: number,
     private _body2Id: number,
     userData?: Record<string, unknown>
@@ -106,21 +122,27 @@ export class JointProxyAPI implements JointAPI {
 
   // --- Revolute/Prismatic only ---
   async limitsEnabled(): Promise<boolean> {
+    assertUnitJoint(this._type, this.id);
     return (await this.ask(PhysicsProtocolType.JOINT_LIMITS_ENABLED)).limitsEnabled;
   }
   limitsEnabledSync(): boolean {
+    assertUnitJoint(this._type, this.id);
     return asyncOnly('limitsEnabled');
   }
   setLimits(min: number, max: number): void {
+    assertUnitJoint(this._type, this.id);
     this.command({ type: PhysicsProtocolType.JOINT_SET_LIMITS, min, max });
   }
   configureMotorModel(model: JointMotorModel): void {
+    assertUnitJoint(this._type, this.id);
     this.command({ type: PhysicsProtocolType.JOINT_CONFIGURE_MOTOR_MODEL, model });
   }
   configureMotorVelocity(targetVel: number, factor: number): void {
+    assertUnitJoint(this._type, this.id);
     this.command({ type: PhysicsProtocolType.JOINT_CONFIGURE_MOTOR_VELOCITY, targetVel, factor });
   }
   configureMotorPosition(targetPos: number, stiffness: number, damping: number): void {
+    assertUnitJoint(this._type, this.id);
     this.command({
       type: PhysicsProtocolType.JOINT_CONFIGURE_MOTOR_POSITION,
       targetPos,
@@ -129,8 +151,73 @@ export class JointProxyAPI implements JointAPI {
     });
   }
   configureMotor(targetPos: number, targetVel: number, stiffness: number, damping: number): void {
+    assertUnitJoint(this._type, this.id);
     this.command({
       type: PhysicsProtocolType.JOINT_CONFIGURE_MOTOR,
+      targetPos,
+      targetVel,
+      stiffness,
+      damping,
+    });
+  }
+
+  // --- SPHERICAL / GENERIC only, per angular axis (p406) ---
+  async axisLimits(axis: JointAngularAxis): Promise<JointLimits | null> {
+    assertAxisJoint(this._type, this.id);
+    const res = await messageWorkerAsync<JointAxisLimitsResponse>({
+      type: PhysicsProtocolType.JOINT_AXIS_LIMITS,
+      jointId: this.id,
+      axis,
+    });
+    return res.limits;
+  }
+  axisLimitsSync(): JointLimits | null {
+    assertAxisJoint(this._type, this.id);
+    return asyncOnly('axisLimits');
+  }
+  setAxisLimits(axis: JointAngularAxis, min: number, max: number): void {
+    assertAxisJoint(this._type, this.id);
+    this.command({ type: PhysicsProtocolType.JOINT_SET_AXIS_LIMITS, axis, min, max });
+  }
+  configureAxisMotorModel(axis: JointAngularAxis, model: JointMotorModel): void {
+    assertAxisJoint(this._type, this.id);
+    this.command({ type: PhysicsProtocolType.JOINT_CONFIGURE_AXIS_MOTOR_MODEL, axis, model });
+  }
+  configureAxisMotorVelocity(axis: JointAngularAxis, targetVel: number, factor: number): void {
+    assertAxisJoint(this._type, this.id);
+    this.command({
+      type: PhysicsProtocolType.JOINT_CONFIGURE_AXIS_MOTOR_VELOCITY,
+      axis,
+      targetVel,
+      factor,
+    });
+  }
+  configureAxisMotorPosition(
+    axis: JointAngularAxis,
+    targetPos: number,
+    stiffness: number,
+    damping: number
+  ): void {
+    assertAxisJoint(this._type, this.id);
+    this.command({
+      type: PhysicsProtocolType.JOINT_CONFIGURE_AXIS_MOTOR_POSITION,
+      axis,
+      targetPos,
+      stiffness,
+      damping,
+    });
+  }
+  configureAxisMotor(
+    axis: JointAngularAxis,
+    targetPos: number,
+    targetVel: number,
+    stiffness: number,
+    damping: number
+  ): void {
+    assertAxisJoint(this._type, this.id);
+    this.command({
+      type: PhysicsProtocolType.JOINT_CONFIGURE_AXIS_MOTOR,
+      axis,
       targetPos,
       targetVel,
       stiffness,

@@ -557,6 +557,11 @@ export type JointLimitsEnabledResponse = PhysicsResponse<PhysicsProtocolType.JOI
  * @internal
  */
 export type JointGetUserDataResponse = PhysicsResponse<PhysicsProtocolType.JOINT_GET_USERDATA>;
+/**
+ * The worker's reply to `JOINT_AXIS_LIMITS`.
+ * @internal
+ */
+export type JointAxisLimitsResponse = PhysicsResponse<PhysicsProtocolType.JOINT_AXIS_LIMITS>;
 
 // Multibody joint (p250)
 /**

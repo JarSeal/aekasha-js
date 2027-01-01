@@ -215,9 +215,6 @@ export type JointParams =
       userData?: Record<string, unknown>;
     };
 
-/** The impulse joints' settings a multibody joint can't take */
-type ImpulseOnlyJointKeys = 'frame1' | 'frame2' | 'limits' | 'motor' | 'motors';
-
 // p250
 /**
  * Params for creating a multibody joint: {@link JointParams}' `FIXED`, `REVOLUTE`,
@@ -234,9 +231,9 @@ type ImpulseOnlyJointKeys = 'frame1' | 'frame2' | 'limits' | 'motor' | 'motors';
  */
 export type MultibodyJointParams =
   | Extract<JointParams, { type: 'FIXED' }>
-  | Omit<Extract<JointParams, { type: 'REVOLUTE' }>, ImpulseOnlyJointKeys>
-  | Omit<Extract<JointParams, { type: 'PRISMATIC' }>, ImpulseOnlyJointKeys>
-  | Omit<Extract<JointParams, { type: 'SPHERICAL' }>, ImpulseOnlyJointKeys>;
+  | Omit<Extract<JointParams, { type: 'REVOLUTE' }>, 'frame1' | 'frame2' | 'limits' | 'motor'>
+  | Omit<Extract<JointParams, { type: 'PRISMATIC' }>, 'limits' | 'motor'>
+  | Omit<Extract<JointParams, { type: 'SPHERICAL' }>, 'frame1' | 'frame2' | 'limits' | 'motors'>;
 
 // p250
 /**
@@ -287,11 +284,11 @@ export type MultibodyJointAPI = {
 };
 
 /**
- * An impulse joint connecting two rigid bodies (by id). Covers creation, anchors, contacts,
- * and (for Revolute/Prismatic only) limits and motor config — not every method Rapier
- * exposes (e.g. frameX1()/frameX2() orientation getters/setters are skipped as low-value
- * for v1). The limits/motor methods throw when called on a joint that isn't Revolute or
- * Prismatic (Rapier's UnitImpulseJoint subset).
+ * An impulse joint connecting two rigid bodies (by id): its bodies, anchors and contacts, a
+ * `REVOLUTE` or `PRISMATIC` joint's limits and motor, and a `SPHERICAL` or `GENERIC` joint's
+ * limits and motors per angular axis ({@link JointAngularAxis}). Each group throws on the joint
+ * types that aren't its own. Every setting can also be given in the create ({@link JointParams}),
+ * which a joint made inside a step needs.
  * @remarks Every query has an async form and a `*Sync` twin. On MAIN_THREAD both answer at
  * once. On WORKER_THREAD the async form asks the worker and the `*Sync` twin throws, except
  * `getUserDataSync`, `body1IdSync` and `body2IdSync`, which answer from the proxy's own copy.
@@ -344,19 +341,50 @@ export type JointAPI = {
   /** Lets the two bodies collide with each other or not. */
   setContactsEnabled(enabled: boolean): void;
 
-  // Revolute/Prismatic (UnitImpulseJoint) only — throws for every other joint type.
-  /** Whether `setLimits` limits the joint (Revolute/Prismatic only). */
+  // REVOLUTE / PRISMATIC (UnitImpulseJoint) only: throws for every other joint type
+  /** Whether `setLimits` limits the joint (`REVOLUTE` / `PRISMATIC` only). */
   limitsEnabled(): Promise<boolean>;
   /** `limitsEnabled()` without the wait: MAIN_THREAD only. */
   limitsEnabledSync(): boolean;
-  /** Limits the angle (Revolute, radians) or the distance (Prismatic) to [min, max]. */
+  /** Limits the angle (`REVOLUTE`, radians) or the distance (`PRISMATIC`) to [min, max]. */
   setLimits(min: number, max: number): void;
-  /** Sets how the motor's stiffness and damping are read (Revolute/Prismatic only). */
+  /** Sets how the motor's stiffness and damping are read (`REVOLUTE` / `PRISMATIC` only). */
   configureMotorModel(model: JointMotorModel): void;
-  /** Drives the joint toward `targetVel` with the strength `factor` (Revolute/Prismatic only). */
+  /** Drives the joint toward `targetVel` with the strength `factor` (`REVOLUTE` / `PRISMATIC`
+   * only); a `targetVel` of 0 is joint friction. */
   configureMotorVelocity(targetVel: number, factor: number): void;
-  /** Drives the joint toward `targetPos` like a spring (Revolute/Prismatic only). */
+  /** Drives the joint toward `targetPos` like a spring (`REVOLUTE` / `PRISMATIC` only). */
   configureMotorPosition(targetPos: number, stiffness: number, damping: number): void;
-  /** Drives the joint toward a position and a velocity at once (Revolute/Prismatic only). */
+  /** Drives the joint toward a position and a velocity at once (`REVOLUTE` / `PRISMATIC` only). */
   configureMotor(targetPos: number, targetVel: number, stiffness: number, damping: number): void;
+
+  // p406 Phase 1 P3: SPHERICAL / GENERIC only, per angular axis: throws for every other joint type
+  /** An angular axis's limits, or null when it has none (`SPHERICAL` / `GENERIC` only). */
+  axisLimits(axis: JointAngularAxis): Promise<JointLimits | null>;
+  /** `axisLimits()` without the wait: MAIN_THREAD only. */
+  axisLimitsSync(axis: JointAngularAxis): JointLimits | null;
+  /** Limits an angular axis to [min, max] radians, about the joint's frame (`SPHERICAL` /
+   * `GENERIC` only; a `GENERIC` joint's free axes). */
+  setAxisLimits(axis: JointAngularAxis, min: number, max: number): void;
+  /** Sets how an axis motor's stiffness and damping are read (`SPHERICAL` / `GENERIC` only). */
+  configureAxisMotorModel(axis: JointAngularAxis, model: JointMotorModel): void;
+  /** Drives an angular axis toward `targetVel` with the strength `factor` (`SPHERICAL` /
+   * `GENERIC` only); a `targetVel` of 0 is joint friction. */
+  configureAxisMotorVelocity(axis: JointAngularAxis, targetVel: number, factor: number): void;
+  /** Drives an angular axis toward `targetPos` like a spring (`SPHERICAL` / `GENERIC` only). */
+  configureAxisMotorPosition(
+    axis: JointAngularAxis,
+    targetPos: number,
+    stiffness: number,
+    damping: number
+  ): void;
+  /** Drives an angular axis toward a position and a velocity at once (`SPHERICAL` / `GENERIC`
+   * only). */
+  configureAxisMotor(
+    axis: JointAngularAxis,
+    targetPos: number,
+    targetVel: number,
+    stiffness: number,
+    damping: number
+  ): void;
 };

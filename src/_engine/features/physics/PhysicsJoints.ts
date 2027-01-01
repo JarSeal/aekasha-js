@@ -66,7 +66,13 @@ export const createJoint = async (params: JointParams): Promise<JointAPI> => {
   } finally {
     countJointInFlight(params, -1);
   }
-  const jointProxy = new JointProxyAPI(res.id, params.body1Id, params.body2Id, params.userData);
+  const jointProxy = new JointProxyAPI(
+    res.id,
+    params.type,
+    params.body1Id,
+    params.body2Id,
+    params.userData
+  );
   joints.set(res.id, jointProxy);
   return jointProxy;
 };

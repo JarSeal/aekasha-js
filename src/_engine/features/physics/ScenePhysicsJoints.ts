@@ -12,15 +12,39 @@ import { createMultibodyJoint } from './PhysicsMultibodyJoints';
 import type { SceneJointDef } from './PhysicsSchema';
 import type { PhysRotation, PhysVector } from './types/PhysicsCommonTypes';
 import {
+  JOINT_ANGULAR_AXES,
   JointAxesMask,
-  type JointAPI,
+  type JointAngularAxis,
+  type JointLimits,
+  type JointMotorParams,
   type JointParams,
-  type MultibodyJointAPI,
   type MultibodyJointParams,
 } from './types/PhysicsJointTypes';
 
 const copyVector = ({ x, y, z }: PhysVector): PhysVector => ({ x, y, z });
 const copyRotation = ({ x, y, z, w }: PhysRotation): PhysRotation => ({ x, y, z, w });
+const copyLimits = ({ min, max }: JointLimits): JointLimits => ({ min, max });
+const copyMotor = (motor: JointMotorParams): JointMotorParams => ({ ...motor });
+
+/** Copies of the axes' entries a per-axis record has */
+const copyPerAxis = <T extends object>(
+  record: Partial<Record<JointAngularAxis, T>> | undefined,
+  copy: (value: T) => T
+): Partial<Record<JointAngularAxis, T>> | undefined => {
+  if (!record) return undefined;
+  const copied: Partial<Record<JointAngularAxis, T>> = {};
+  for (const axis of JOINT_ANGULAR_AXES) {
+    const value = record[axis];
+    if (value) copied[axis] = copy(value);
+  }
+  return copied;
+};
+
+/** A revolute's or spherical's frames, when the data gives them */
+const copyFrames = (def: { frame1?: PhysRotation; frame2?: PhysRotation }) => ({
+  ...(def.frame1 && { frame1: copyRotation(def.frame1) }),
+  ...(def.frame2 && { frame2: copyRotation(def.frame2) }),
+});
 
 /** A GENERIC joint's locked axes as `JointAxesMask`'s bits */
 const toAxesMask = (axesMask: number | readonly (keyof typeof JointAxesMask)[]) =>
@@ -29,7 +53,8 @@ const toAxesMask = (axesMask: number | readonly (keyof typeof JointAxesMask)[]) 
     : axesMask.reduce((mask, name) => mask | JointAxesMask[name], 0);
 
 /**
- * A scene joint's data as `createJoint`'s params: its anchors at the bodies' origins and a
+ * A scene joint's data as `createJoint`'s params, every setting in them (contacts, frames, limits,
+ * motors: the backend applies them in the create): its anchors at the bodies' origins and a
  * `FIXED` joint's frames unrotated unless given, a `GENERIC` joint's axis names as
  * `JointAxesMask`'s bits. Fresh objects: the scene's data is reused on every visit.
  * @internal
@@ -44,6 +69,7 @@ export const toSceneJointParams = (
     body2Id,
     anchor1: def.anchor1 ? copyVector(def.anchor1) : { x: 0, y: 0, z: 0 },
     anchor2: def.anchor2 ? copyVector(def.anchor2) : { x: 0, y: 0, z: 0 },
+    ...(def.contactsEnabled !== undefined && { contactsEnabled: def.contactsEnabled }),
     ...(def.wakeUp !== undefined && { wakeUp: def.wakeUp }),
     ...(def.userData && { userData: { ...def.userData } }),
   };
@@ -57,9 +83,22 @@ export const toSceneJointParams = (
       };
     case 'REVOLUTE':
     case 'PRISMATIC':
-      return { ...common, type: def.type, axis: copyVector(def.axis) };
+      return {
+        ...common,
+        type: def.type,
+        axis: copyVector(def.axis),
+        ...(def.type === 'REVOLUTE' && copyFrames(def)),
+        ...(def.limits && { limits: copyLimits(def.limits) }),
+        ...(def.motor && { motor: copyMotor(def.motor) }),
+      };
     case 'SPHERICAL':
-      return { ...common, type: 'SPHERICAL' };
+      return {
+        ...common,
+        type: 'SPHERICAL',
+        ...copyFrames(def),
+        ...(def.limits && { limits: copyPerAxis(def.limits, copyLimits) }),
+        ...(def.motors && { motors: copyPerAxis(def.motors, copyMotor) }),
+      };
     case 'ROPE':
       return { ...common, type: 'ROPE', length: def.length };
     case 'SPRING':
@@ -76,26 +115,10 @@ export const toSceneJointParams = (
         type: 'GENERIC',
         axis: copyVector(def.axis),
         axesMask: toAxesMask(def.axesMask),
+        ...(def.limits && { limits: copyPerAxis(def.limits, copyLimits) }),
+        ...(def.motors && { motors: copyPerAxis(def.motors, copyMotor) }),
       };
   }
-};
-
-/** What `createJoint` can't take: contacts, and an impulse hinge's or slider's limits and motor */
-const applyJointSettings = (joint: JointAPI | MultibodyJointAPI, def: SceneJointDef) => {
-  if (joint.isBeingDeleted) return;
-  if (def.contactsEnabled !== undefined) joint.setContactsEnabled(def.contactsEnabled);
-  if (def.kind !== 'IMPULSE' || (def.type !== 'REVOLUTE' && def.type !== 'PRISMATIC')) return;
-  const impulseJoint = joint as JointAPI;
-  if (def.limits) impulseJoint.setLimits(def.limits.min, def.limits.max);
-  const motor = def.motor;
-  if (!motor) return;
-  if (motor.model) impulseJoint.configureMotorModel(motor.model);
-  impulseJoint.configureMotor(
-    motor.targetPos ?? 0,
-    motor.targetVel ?? 0,
-    motor.stiffness ?? 0,
-    motor.damping ?? 0
-  );
 };
 
 /** The body id of the default world's entity with the app id, or a reason it has none */
@@ -110,7 +133,7 @@ const findBodyId = (appId: string): number | string => {
 /**
  * Makes a scene's `joints` between the default world's physics entities named by `body1` and
  * `body2` (app ids), in their order: each create starts at once, in the JSON's order on both
- * worker targets, then a joint's `contactsEnabled`, `limits` and `motor` are set as it resolves.
+ * worker targets, every setting in its params (`toSceneJointParams`), so nothing follows it.
  * A joint whose app id names no entity, or an entity without a body, is logged naming the scene
  * and skipped; a create the backend refuses (a multibody loop, a child that isn't `DYNAMIC`) is
  * logged when it rejects.
@@ -142,7 +165,7 @@ export const createSceneJointsAsync = async (
         : createJoint(params);
     creates.push(
       create.then(
-        (joint) => applyJointSettings(joint, def),
+        () => undefined,
         (err: unknown) => lerror(`${label} couldn't be made.`, err)
       )
     );

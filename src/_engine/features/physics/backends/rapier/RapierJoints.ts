@@ -3,17 +3,16 @@
 import type Rapier from '@dimforge/rapier3d-compat';
 import {
   JOINT_ANGULAR_AXES,
-  type JointAngularAxis,
   type JointAxisLimits,
   type JointAxisMotors,
   type JointLimits,
-  type JointMotorModel,
   type JointMotorParams,
   type JointParams,
 } from '../../types/PhysicsJointTypes';
 import { existsOrThrow } from '../../../../utils/Assert';
 import { lwarn } from '../../../../utils/Logger';
 import { EngineJointProxyAPI } from './proxies/EngineJointProxyAPI';
+import { toRawJointAxis, toRawMotorModel } from './RapierEnums';
 import { backend, getRigidBody, handleToJointId, jointAPIs, joints } from './RapierState';
 
 // The running id (see RapierState.ts' maps)
@@ -48,31 +47,6 @@ const createImpulseJointOnDisabled = (
 // after it (MAIN_THREAD's createJoint returns the joint's API a microtask later, after the
 // frame's steps)
 
-type RawJointAxis = Parameters<Rapier.World['impulseJoints']['raw']['jointSetLimits']>[1];
-
-/**
- * An angular axis' number in Rapier's raw joint set (`JointAxis`: `AngX` 3, `AngY` 4, `AngZ` 5;
- * `EngineRapier.test.ts` pins them).
- * @internal
- */
-export const toRawJointAxis = (axis: JointAngularAxis): RawJointAxis =>
-  backend.RAPIER.JointAxis[axis] as number as RawJointAxis;
-
-/** Rapier's MotorModel for the API's */
-const toRapierMotorModel = (model: JointMotorModel) =>
-  model === 'FORCE_BASED'
-    ? backend.RAPIER.MotorModel.ForceBased
-    : backend.RAPIER.MotorModel.AccelerationBased;
-
-/**
- * Rapier's raw MotorModel for the API's, for the raw joint set's per-axis calls.
- * @internal
- */
-export const toRawMotorModel = (model: JointMotorModel) =>
-  toRapierMotorModel(model) as number as Parameters<
-    Rapier.World['impulseJoints']['raw']['jointConfigureMotorModel']
-  >[2];
-
 /** A revolute or prismatic joint's limits and motor (Rapier's UnitImpulseJoint) */
 const applyUnitJointSettings = (
   joint: Rapier.UnitImpulseJoint,
@@ -81,7 +55,7 @@ const applyUnitJointSettings = (
 ) => {
   if (limits) joint.setLimits(limits.min, limits.max);
   if (!motor) return;
-  if (motor.model) joint.configureMotorModel(toRapierMotorModel(motor.model));
+  if (motor.model) joint.configureMotorModel(toRawMotorModel(motor.model) as number);
   joint.configureMotor(
     motor.targetPos ?? 0,
     motor.targetVel ?? 0,
@@ -208,7 +182,13 @@ export const createJoint = (params: JointParams) => {
   nextJointId += 1;
   joints.set(id, joint.handle);
   handleToJointId.set(joint.handle, id);
-  const jointAPI = new EngineJointProxyAPI(id, params.body1Id, params.body2Id, params.userData);
+  const jointAPI = new EngineJointProxyAPI(
+    id,
+    params.type,
+    params.body1Id,
+    params.body2Id,
+    params.userData
+  );
   jointAPIs.set(id, jointAPI);
 
   return jointAPI;

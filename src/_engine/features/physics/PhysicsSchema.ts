@@ -516,51 +516,95 @@ const JOINT_FIELDS = {
 
 const AxisSchema = Vector3Schema.describe("The joint's axis, in the first body's space.");
 
+/** A joint axis's range */
+const JointLimitsSchema = z
+  .strictObject({
+    /** The lower end. */
+    min: z.number().describe('The lower end.'),
+    /** The upper end. */
+    max: z.number().describe('The upper end.'),
+  })
+  .refine(({ min, max }) => min <= max, { message: 'limits.min must not be above limits.max.' });
+
+/** A joint motor: every value 0 unless given, so `{ targetVel: 0, damping }` is joint friction */
+const JointMotorSchema = z.strictObject({
+  /** How stiffness and damping are read. Default `ACCELERATION_BASED`. */
+  model: z
+    .enum(['ACCELERATION_BASED', 'FORCE_BASED'])
+    .optional()
+    .describe(
+      "How stiffness and damping are read: ACCELERATION_BASED (the default, whatever the bodies' mass) or FORCE_BASED."
+    ),
+  /** The target angle (radians) or distance. Default 0. */
+  targetPos: z.number().optional().describe('The target angle (radians) or distance. Default 0.'),
+  /** The target velocity. Default 0. */
+  targetVel: z.number().optional().describe('The target velocity. Default 0.'),
+  /** How hard it pulls toward `targetPos`. Default 0. */
+  stiffness: z
+    .number()
+    .nonnegative()
+    .optional()
+    .describe('How hard it pulls toward targetPos. Default 0.'),
+  /** How hard it pulls toward `targetVel`. Default 0. */
+  damping: z
+    .number()
+    .nonnegative()
+    .optional()
+    .describe(
+      'How hard it pulls toward targetVel (with a targetVel of 0: joint friction). Default 0.'
+    ),
+});
+
 /** A revolute or prismatic impulse joint's limits and motor */
 const UNIT_JOINT_FIELDS = {
   /** The angle (`REVOLUTE`, radians) or distance (`PRISMATIC`) range. `IMPULSE` only. */
-  limits: z
-    .strictObject({
-      /** The lower end. */
-      min: z.number().describe('The lower end.'),
-      /** The upper end. */
-      max: z.number().describe('The upper end.'),
-    })
-    .refine(({ min, max }) => min <= max, { message: 'limits.min must not be above limits.max.' })
-    .optional()
-    .describe('The angle (REVOLUTE, radians) or distance (PRISMATIC, metres) range. IMPULSE only.'),
+  limits: JointLimitsSchema.optional().describe(
+    'The angle (REVOLUTE, radians) or distance (PRISMATIC, metres) range. IMPULSE only.'
+  ),
   /** Drives the joint toward a position and a velocity. `IMPULSE` only. */
-  motor: z
-    .strictObject({
-      /** How stiffness and damping are read. Default `ACCELERATION_BASED`. */
-      model: z
-        .enum(['ACCELERATION_BASED', 'FORCE_BASED'])
-        .optional()
-        .describe(
-          "How stiffness and damping are read: ACCELERATION_BASED (the default, whatever the bodies' mass) or FORCE_BASED."
-        ),
-      /** The target angle (radians) or distance. Default 0. */
-      targetPos: z
-        .number()
-        .optional()
-        .describe('The target angle (radians) or distance. Default 0.'),
-      /** The target velocity. Default 0. */
-      targetVel: z.number().optional().describe('The target velocity. Default 0.'),
-      /** How hard it pulls toward `targetPos`. Default 0. */
-      stiffness: z
-        .number()
-        .nonnegative()
-        .optional()
-        .describe('How hard it pulls toward targetPos. Default 0.'),
-      /** How hard it pulls toward `targetVel`. Default 0. */
-      damping: z
-        .number()
-        .nonnegative()
-        .optional()
-        .describe('How hard it pulls toward targetVel. Default 0.'),
-    })
+  motor: JointMotorSchema.optional().describe(
+    'Drives the joint toward a position and a velocity. IMPULSE only.'
+  ),
+};
+
+// p406 Phase 1: a revolute's or spherical's frames, a spherical's or generic's per-axis settings
+/** A revolute or spherical impulse joint's frames */
+const AXIS_FRAME_FIELDS = {
+  /** The joint's frame on the first body (x the hinge or twist axis). `IMPULSE` only. */
+  frame1: Vector4Schema.optional().describe(
+    "The joint's frame on the first body, a quaternion: x the hinge (REVOLUTE, in place of axis) or twist (SPHERICAL) axis. Turn it to a range's centre to hold an uneven range. IMPULSE only."
+  ),
+  /** The joint's frame on the second body. `IMPULSE` only. */
+  frame2: Vector4Schema.optional().describe(
+    "The joint's frame on the second body, a quaternion (x as frame1's). IMPULSE only."
+  ),
+};
+
+/** A value per angular axis of a joint's frame, each optional */
+const perAngularAxis = <T extends z.ZodType>(value: T, what: string) =>
+  z.strictObject({
+    /** About the frame's x: a ball joint's twist. */
+    AngX: value.optional().describe(`The ${what} about the frame's x axis (a ball joint's twist).`),
+    /** About the frame's y: a part of the swing. */
+    AngY: value.optional().describe(`The ${what} about the frame's y axis (a part of the swing).`),
+    /** About the frame's z: a part of the swing. */
+    AngZ: value.optional().describe(`The ${what} about the frame's z axis (a part of the swing).`),
+  });
+
+/** A spherical or generic impulse joint's per-axis limits and motors */
+const AXIS_JOINT_FIELDS = {
+  /** Per angular axis of the joint's frame (`AngX` the twist), radians. `IMPULSE` only. */
+  limits: perAngularAxis(JointLimitsSchema, 'range, in radians,')
     .optional()
-    .describe('Drives the joint toward a position and a velocity. IMPULSE only.'),
+    .describe(
+      "The range per angular axis of the joint's frame, radians: AngX the twist, AngY and AngZ the swing's parts. An axis not listed is free. IMPULSE only."
+    ),
+  /** A motor per angular axis. `IMPULSE` only. */
+  motors: perAngularAxis(JointMotorSchema, 'motor')
+    .optional()
+    .describe(
+      'A motor per angular axis (AngX, AngY, AngZ): { targetVel: 0, damping } is joint friction. IMPULSE only.'
+    ),
 };
 
 /** A joint in a scene's `joints`: its kind, its bodies by app id, and its type's data. */
@@ -579,6 +623,7 @@ export const SceneJointSchema = z
       /** A hinge turning around `axis`. */
       type: z.literal('REVOLUTE'),
       axis: AxisSchema,
+      ...AXIS_FRAME_FIELDS,
       ...UNIT_JOINT_FIELDS,
       ...JOINT_FIELDS,
     }),
@@ -592,6 +637,8 @@ export const SceneJointSchema = z
     z.strictObject({
       /** A ball joint: free rotation around the anchors. */
       type: z.literal('SPHERICAL'),
+      ...AXIS_FRAME_FIELDS,
+      ...AXIS_JOINT_FIELDS,
       ...JOINT_FIELDS,
     }),
     z.strictObject({
@@ -625,6 +672,7 @@ export const SceneJointSchema = z
         .describe(
           "The axes locked, in the joint's frame (x along axis): names (LinX … AngZ) or JointAxesMask's bits."
         ),
+      ...AXIS_JOINT_FIELDS,
       ...JOINT_FIELDS,
     }),
   ])
@@ -644,7 +692,14 @@ export const SceneJointSchema = z
         message: `A MULTIBODY joint is FIXED, REVOLUTE, PRISMATIC or SPHERICAL, not ${joint.type}.`,
       });
     }
-    for (const field of ['limits', 'motor'] as const) {
+    // A FIXED joint's frames are its own; the others' are the impulse joints'
+    const impulseOnly = [
+      'limits',
+      'motor',
+      'motors',
+      ...(joint.type === 'FIXED' ? [] : ['frame1', 'frame2']),
+    ];
+    for (const field of impulseOnly) {
       if (field in joint && joint[field as keyof typeof joint] !== undefined) {
         ctx.addIssue({
           code: 'custom',

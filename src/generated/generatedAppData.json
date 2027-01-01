@@ -88917,7 +88917,7 @@
     },
     "physicsJson": {
       "name": "Physics in JSON",
-      "description": "Physics objects declared in the scene JSON alone: meshes with physics (a box ground and ramp, boxes, a ball, a convex hull cone on a trimesh post, a plank a box falls through by its collision groups), a sensor and a door post without meshes, a hinge door on an impulse joint with limits and a motor, and a rope on multibody joints. physicsJsonCode builds the same in code: the probe hashes of the two match.",
+      "description": "Physics objects declared in the scene JSON alone: meshes with physics (a box ground and ramp, boxes, a ball, a convex hull cone on a trimesh post, a plank a box falls through by its collision groups), a sensor and a door post without meshes, a hinge door on an impulse joint with limits and a motor, a rope on multibody joints, and two bars held at the end of an uneven range (-60° to +10° from level) about frames turned to its centre: one on a ball joint with per-axis limits and friction motors, one on a hinge. physicsJsonCode builds the same in code: the probe hashes of the two match.",
       "cameras": [
         {
           "camProps": {
@@ -89115,6 +89115,15 @@
           "type": "SPHERE",
           "params": {
             "radius": 0.35
+          }
+        },
+        {
+          "id": "physicsJsonBarGeo",
+          "type": "BOX",
+          "params": {
+            "width": 1.2,
+            "height": 0.2,
+            "depth": 0.2
           }
         }
       ],
@@ -89755,6 +89764,117 @@
               ]
             }
           }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonAnchorGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 15,
+              "y": 5,
+              "z": 5
+            },
+            "appId": "physicsJsonSwingAnchor",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonBarGeo",
+            "mat": "triplanarCheckerboard",
+            "matOverrides": {
+              "nodes": {
+                "colorNode": {
+                  "checkerColorA": "#6f8f5a",
+                  "checkerColorB": "#5a7549"
+                }
+              }
+            },
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 15.8,
+              "y": 5,
+              "z": 5
+            },
+            "appId": "physicsJsonSwingBar",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC",
+                "linvel": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 2
+                }
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonAnchorGeo",
+            "mat": "triplanarGrid",
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 15,
+              "y": 5,
+              "z": 8
+            },
+            "appId": "physicsJsonFlapAnchor",
+            "physics": {
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "props": {
+            "geo": "physicsJsonBarGeo",
+            "mat": "triplanarCheckerboard",
+            "matOverrides": {
+              "nodes": {
+                "colorNode": {
+                  "checkerColorA": "#8f5a6f",
+                  "checkerColorB": "#754959"
+                }
+              }
+            },
+            "castShadow": true,
+            "receiveShadow": true,
+            "position": {
+              "x": 15.8,
+              "y": 5,
+              "z": 8
+            },
+            "appId": "physicsJsonFlapBar",
+            "physics": {
+              "body": {
+                "rigidType": "DYNAMIC"
+              },
+              "colliders": [
+                {
+                  "type": "BOX"
+                }
+              ]
+            }
+          }
         }
       ],
       "physicsBodies": [
@@ -89912,6 +90032,107 @@
           },
           "anchor2": {
             "x": -0.35,
+            "y": 0,
+            "z": 0
+          },
+          "contactsEnabled": false
+        },
+        {
+          "type": "SPHERICAL",
+          "frame1": {
+            "x": 0,
+            "y": 0,
+            "z": -0.21643961,
+            "w": 0.97629601
+          },
+          "frame2": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          },
+          "limits": {
+            "AngX": {
+              "min": -0.2,
+              "max": 0.2
+            },
+            "AngY": {
+              "min": -0.3,
+              "max": 0.3
+            },
+            "AngZ": {
+              "min": -0.61086524,
+              "max": 0.61086524
+            }
+          },
+          "motors": {
+            "AngX": {
+              "targetVel": 0,
+              "damping": 0.3
+            },
+            "AngY": {
+              "targetVel": 0,
+              "damping": 0.3
+            },
+            "AngZ": {
+              "targetVel": 0,
+              "damping": 0.3
+            }
+          },
+          "id": "swingBall",
+          "kind": "IMPULSE",
+          "body1": "physicsJsonSwingAnchor",
+          "body2": "physicsJsonSwingBar",
+          "anchor1": {
+            "x": 0.2,
+            "y": 0,
+            "z": 0
+          },
+          "anchor2": {
+            "x": -0.6,
+            "y": 0,
+            "z": 0
+          },
+          "contactsEnabled": false
+        },
+        {
+          "type": "REVOLUTE",
+          "axis": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "frame1": {
+            "x": -0.15304592,
+            "y": -0.69034553,
+            "z": -0.15304592,
+            "w": 0.69034553
+          },
+          "frame2": {
+            "x": 0,
+            "y": -0.70710678,
+            "z": 0,
+            "w": 0.70710678
+          },
+          "limits": {
+            "min": -0.61086524,
+            "max": 0.61086524
+          },
+          "motor": {
+            "targetVel": 0,
+            "damping": 0.3
+          },
+          "id": "flapHinge",
+          "kind": "IMPULSE",
+          "body1": "physicsJsonFlapAnchor",
+          "body2": "physicsJsonFlapBar",
+          "anchor1": {
+            "x": 0.2,
+            "y": 0,
+            "z": 0
+          },
+          "anchor2": {
+            "x": -0.6,
             "y": 0,
             "z": 0
           },
