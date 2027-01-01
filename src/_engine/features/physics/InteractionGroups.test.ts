@@ -5,6 +5,7 @@ import {
   FEET_ONLY_COLLISION_GROUPS,
   FOOT_CAST_QUERY_GROUPS,
   packInteractionGroups,
+  RAGDOLL_COLLISION_GROUPS,
   RESERVED_INTERACTION_GROUPS,
 } from './InteractionGroups';
 
@@ -35,7 +36,7 @@ const interacts = (a: number, b: number) =>
 const DEFAULT_GROUPS = 0xffff_ffff;
 
 describe('the reserved groups', () => {
-  const { CHARACTER, FEET_ONLY, BODY_ONLY } = RESERVED_INTERACTION_GROUPS;
+  const { CHARACTER, FEET_ONLY, BODY_ONLY, RAGDOLL } = RESERVED_INTERACTION_GROUPS;
   const all = [...Array(16).keys()];
 
   it('packs each preset as packInteractionGroups would', () => {
@@ -47,6 +48,12 @@ describe('the reserved groups', () => {
     );
     expect(FEET_ONLY_COLLISION_GROUPS).toBe(packInteractionGroups([FEET_ONLY], all));
     expect(BODY_ONLY_COLLISION_GROUPS).toBe(packInteractionGroups([BODY_ONLY], all));
+    expect(RAGDOLL_COLLISION_GROUPS).toBe(
+      packInteractionGroups(
+        [RAGDOLL],
+        all.filter((g) => g !== CHARACTER)
+      )
+    );
     expect(FOOT_CAST_QUERY_GROUPS).toBe(
       packInteractionGroups(
         [CHARACTER],
@@ -70,6 +77,16 @@ describe('the reserved groups', () => {
     expect(interacts(FOOT_CAST_QUERY_GROUPS, DEFAULT_GROUPS)).toBe(true);
     expect(interacts(FOOT_CAST_QUERY_GROUPS, CHARACTER_COLLISION_GROUPS)).toBe(false);
     expect(interacts(FOOT_CAST_QUERY_GROUPS, BODY_ONLY_COLLISION_GROUPS)).toBe(false);
+  });
+
+  it('keeps a ragdoll off every character and its casts, meeting the rest and other ragdolls', () => {
+    expect(RAGDOLL).toBe(12);
+    expect(interacts(RAGDOLL_COLLISION_GROUPS, CHARACTER_COLLISION_GROUPS)).toBe(false);
+    expect(interacts(RAGDOLL_COLLISION_GROUPS, FOOT_CAST_QUERY_GROUPS)).toBe(false);
+    expect(interacts(RAGDOLL_COLLISION_GROUPS, DEFAULT_GROUPS)).toBe(true);
+    expect(interacts(RAGDOLL_COLLISION_GROUPS, RAGDOLL_COLLISION_GROUPS)).toBe(true);
+    expect(interacts(RAGDOLL_COLLISION_GROUPS, FEET_ONLY_COLLISION_GROUPS)).toBe(true);
+    expect(interacts(RAGDOLL_COLLISION_GROUPS, BODY_ONLY_COLLISION_GROUPS)).toBe(true);
   });
 
   it('lets other bodies meet both the feet-only and the body-only colliders', () => {

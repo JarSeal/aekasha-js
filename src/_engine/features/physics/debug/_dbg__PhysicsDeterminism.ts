@@ -154,8 +154,8 @@ const collectBodies = (targetStep: number) => {
       const tier = world.getComponent(entityId, ComponentType.PHYSICS_SIM_TIER)?.tier;
       if (tieredOnly && !tier) continue;
       const rb = storage.get(entityId)!;
-      // p406 Phase 0 spike (docs/plans/p406_ragdoll.md S2): a body that asks to be left out (a
-      // visual ragdoll's), counted apart as characters are. Phase 1 reshapes or reverts it.
+      // p406 Phase 1 P6: a body that asks to be left out (a visual ragdoll's: its user data's
+      // excludeFromProbe), counted apart as characters are
       if (rb.getUserDataSync()?.excludeFromProbe === true) {
         excludedCount++;
         continue;

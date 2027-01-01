@@ -51,6 +51,7 @@ import {
   getRigidBody,
   getRigidBodyAPIWithId,
 } from '../RapierState';
+import { getStepHooks } from '../RapierVisualGroups';
 
 // p614 R4
 /** The one Rapier ray every ray query reuses, made on the first query (Rapier is loaded
@@ -118,9 +119,11 @@ export class EngineWorldProxyAPI implements WorldAPI {
   }
 
   // --- Stepping & Propagation ---
-  // The backend steps on its own event queue: the contract's `eventQueue` isn't read
+  // The backend steps on its own event queue: the contract's `eventQueue` isn't read. With the
+  // visual groups' hooks, as every step of the world (RapierVisualGroups.ts)
   step(): void {
-    backend.world.step(backend.eventQueue);
+    const hooks = getStepHooks();
+    backend.world.step(backend.eventQueue, hooks);
     drainAndDispatchEvents();
   }
 

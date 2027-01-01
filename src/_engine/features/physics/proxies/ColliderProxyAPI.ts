@@ -37,9 +37,15 @@ export class ColliderProxyAPI implements ColliderAPI {
     public id: number,
     /** The rigid body it's attached to, if any. */
     public parentId?: number,
-    userData?: Record<string, unknown>
+    userData?: Record<string, unknown>,
+    private _visualGroup?: number
   ) {
     if (userData) this.uData = userData;
+  }
+
+  // Its create's param, which never changes
+  visualGroupSync(): number | undefined {
+    return this._visualGroup;
   }
 
   /** A one-way command about this collider. */

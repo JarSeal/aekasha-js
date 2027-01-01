@@ -93,6 +93,7 @@ export {
   CHARACTER_COLLISION_GROUPS,
   FEET_ONLY_COLLISION_GROUPS,
   packInteractionGroups,
+  RAGDOLL_COLLISION_GROUPS,
   RESERVED_INTERACTION_GROUPS,
 } from './InteractionGroups';
 export { createJoint, deleteJoint } from './PhysicsJoints';

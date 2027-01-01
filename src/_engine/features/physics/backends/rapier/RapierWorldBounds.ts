@@ -17,6 +17,7 @@ import {
   handleToRigidBodyId,
   rigidBodies,
 } from './RapierState';
+import { noteBodyType } from './RapierVisualGroups';
 
 /** [minX, minY, minZ, maxX, maxY, maxZ], open sides ±Infinity; null while there are no bounds. */
 let globalBounds: Float64Array | null = null;
@@ -114,8 +115,12 @@ const exitBody = (rb: Rapier.RigidBody, id: number, source: OutOfBoundsSource) =
   if (isInMultibody(id)) return exitMultibody(id, source);
   const t = rb.translation();
   const frozen = isJointed(rb);
-  if (frozen) rb.setBodyType(backend.RAPIER.RigidBodyType.Fixed, false);
-  else rb.setEnabled(false);
+  if (frozen) {
+    rb.setBodyType(backend.RAPIER.RigidBodyType.Fixed, false);
+    noteBodyType(rb);
+  } else {
+    rb.setEnabled(false);
+  }
   const { stepCount: step } = backend;
   pendingRecords.push({ bodyId: id, step, x: t.x, y: t.y, z: t.z, source, frozen });
 };

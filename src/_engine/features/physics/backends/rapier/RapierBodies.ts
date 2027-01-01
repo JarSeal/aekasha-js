@@ -14,6 +14,7 @@ import { EngineColliderProxyAPI } from './proxies/EngineColliderProxyAPI';
 import { EngineRigidBodyProxyAPI } from './proxies/EngineRigidBodyProxyAPI';
 import { toRapierBodyType } from './RapierEnums';
 import { cleanupColliderEventRegistrations } from './RapierEvents';
+import { forgetBodyHandle, noteBodyType } from './RapierVisualGroups';
 import { isInMultibody, reapBodyMultibodyJoints } from './RapierMultibodyJoints';
 import { forgetBodyWorldBounds, queueBodyCheck } from './RapierWorldBounds';
 import {
@@ -102,6 +103,8 @@ export const createRigidBody = (params: RigidBodyParams) => {
       break;
   }
 
+  // The visual groups' hook reads which bodies are dynamic (RapierVisualGroups.ts)
+  noteBodyType(rigidBody);
   const wakeUp = params.wakeUp !== false ? true : false;
 
   if (params.enabled !== undefined) rigidBody.setEnabled(params.enabled);
@@ -241,6 +244,7 @@ export const deleteRigidBody = (id: number) => {
   });
   // The same for its multibody joints, which Rapier removes too, splitting the multibody (p250)
   multibodyJointIds = reapBodyMultibodyJoints(rbHandle);
+  forgetBodyHandle(rbHandle);
   backend.world.removeRigidBody(rb);
   rigidBodyAPIs.delete(id);
   rigidBodies.delete(id);
@@ -350,6 +354,7 @@ export const detachRigidBody = (id: number): RigidBodyPose | undefined => {
   });
 
   handleToRigidBodyId.delete(rb.handle);
+  forgetBodyHandle(rb.handle);
   // Removes its colliders too
   backend.world.removeRigidBody(rb);
   rigidBodies.delete(id);
@@ -422,6 +427,7 @@ export const reattachRigidBody = (
   if (!isZeroVector(detached.userTorque)) rb.addTorque(detached.userTorque, false);
   rigidBodies.set(id, rb.handle);
   handleToRigidBodyId.set(rb.handle, id);
+  noteBodyType(rb);
   api._rebind(rb);
   // It may have come back asleep outside its bounds
   queueBodyCheck(id);

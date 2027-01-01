@@ -434,7 +434,9 @@ export type RigidBodyParams = {
   /** Whether the body should be waken up or not (default true) */
   wakeUp?: boolean;
 
-  /** User data to be added to the rigid body */
+  /** User data to be added to the rigid body. `excludeFromProbe: true` leaves the body out of
+   * the determinism probe's hash, counted apart as characters are (a visual body, which the
+   * simulation's other bodies never meet). */
   userData?: Record<string, unknown>;
 };
 

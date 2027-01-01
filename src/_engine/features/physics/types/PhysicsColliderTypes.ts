@@ -121,6 +121,10 @@ export type ColliderAPI = {
   /** `isValid()` without the wait: MAIN_THREAD only. */
   isValidSync(): boolean;
 
+  /** The collider's visual group (`ColliderParams`' `visualGroup`), or undefined: from its
+   * create, in both worker targets. */
+  visualGroupSync(): number | undefined;
+
   // --- Transformation ---
   /** The world-space translation. */
   translation(): Promise<PhysVector>;
@@ -373,10 +377,18 @@ export type ColliderParams = ShapeParams & {
   /** Enabled (default true)  */
   enabled?: boolean;
 
-  // p406 Phase 0 spike (docs/plans/p406_ragdoll.md S2): a visual ragdoll's number. The collider
-  // then meets fixed and kinematic bodies and its own ragdoll's colliders only (a contact-pair
-  // hook). Phase 1 reshapes or reverts it.
-  visualRagdoll?: number;
+  // p406 Phase 1 P4
+  /**
+   * A visual group (any number): the collider meets fixed and kinematic bodies and the colliders
+   * of its own group only, never another dynamic body, so it leaves the rest of the simulation as
+   * it was (a visual ragdoll, debris that only shows). Sensors still see it: their
+   * `collisionEventFn` tells it apart by the other collider's `visualGroupSync()`. Set at the
+   * create only.
+   * @remarks It's a contact-pair filter, asked only for this collider's pairs: a scene without
+   * visual colliders steps as before. Keep a visual body out of the determinism probe's hash with
+   * its body's user data `excludeFromProbe: true` (`RigidBodyParams`' `userData`).
+   */
+  visualGroup?: number;
 
   /** Density (default 1.0, Rapier's): the collider gives its body volume × density of mass */
   density?: number;

@@ -1,8 +1,8 @@
 // p845 D5: collision and solver groups as group numbers, packed into Rapier's 32 bits. Code calls
 // it for ColliderParams' `collisionGroups` / `solverGroups`; the data's `{ memberships, filter }`
 // goes through it too (PhysicsObjectData.ts).
-// p402 Phase 1: the engine's reserved groups (the top of the 16, taken downward: p406's ragdoll
-// takes 12 next) and the packed groups the characters, their probes and the feet's casts use.
+// p402 Phase 1: the engine's reserved groups (the top of the 16, taken downward) and the packed
+// groups the characters, their probes and the feet's casts use. p406 Phase 1 P5: the ragdolls'.
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- ColliderAPI: the JSDoc's {@link ColliderAPI.setCollisionGroups} resolves through it
 import type { ColliderAPI, InteractionGroupsAPI } from './types/PhysicsColliderTypes';
@@ -64,6 +64,8 @@ export const packInteractionGroups = (
  *   ramp a character walks up), {@link FEET_ONLY_COLLISION_GROUPS}.
  * - `BODY_ONLY`: what a character's body walks on and its feet don't see (the ramp over those
  *   steps), {@link BODY_ONLY_COLLISION_GROUPS}.
+ * - `RAGDOLL`: a ragdoll's bodies ({@link RAGDOLL_COLLISION_GROUPS}), which no character capsule
+ *   meets.
  * @example
  * ```ts
  * // Stairs: the steps for the feet, a ramp through their nosings for the body, the landing for both
@@ -83,6 +85,7 @@ export const RESERVED_INTERACTION_GROUPS = {
   CHARACTER: 15,
   FEET_ONLY: 14,
   BODY_ONLY: 13,
+  RAGDOLL: 12,
 } as const;
 
 // Packed as `packInteractionGroups` packs them (plain expressions: nothing runs at module load)
@@ -90,6 +93,7 @@ const ALL_GROUP_BITS = 0xffff;
 const CHARACTER_BIT = 1 << RESERVED_INTERACTION_GROUPS.CHARACTER;
 const FEET_ONLY_BIT = 1 << RESERVED_INTERACTION_GROUPS.FEET_ONLY;
 const BODY_ONLY_BIT = 1 << RESERVED_INTERACTION_GROUPS.BODY_ONLY;
+const RAGDOLL_BIT = 1 << RESERVED_INTERACTION_GROUPS.RAGDOLL;
 
 /**
  * A character's colliders' groups (the body plan's, unless its params give their own): in
@@ -117,6 +121,17 @@ export const FEET_ONLY_COLLISION_GROUPS: InteractionGroupsAPI =
  */
 export const BODY_ONLY_COLLISION_GROUPS: InteractionGroupsAPI =
   ((BODY_ONLY_BIT << 16) | ALL_GROUP_BITS) >>> 0;
+
+/**
+ * A ragdoll's colliders' groups: in `RAGDOLL` alone, interacting with every group but
+ * `CHARACTER`, so no character's capsule (its own, held or disabled under it, included) meets a
+ * ragdoll, and the characters' floor rays and feet's casts don't stand on one. Everything else
+ * does, a collider with Rapier's default groups too.
+ * @remarks A `VISUAL` ragdoll's colliders also have a `visualGroup` (`ColliderParams`), which
+ * keeps them off every dynamic body but their own ragdoll's: the groups alone don't.
+ */
+export const RAGDOLL_COLLISION_GROUPS: InteractionGroupsAPI =
+  ((RAGDOLL_BIT << 16) | (ALL_GROUP_BITS & ~CHARACTER_BIT)) >>> 0;
 
 /**
  * The query groups of a character's feet's casts: as a character ({@link CHARACTER_COLLISION_GROUPS}'

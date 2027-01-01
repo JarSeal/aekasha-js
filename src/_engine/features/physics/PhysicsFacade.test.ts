@@ -568,6 +568,39 @@ describe('the facade (MAIN_THREAD)', () => {
     expect(pw.intersectionPairSync(sensor, ungrouped)).toBe(true);
   });
 
+  it('p406: a visual collider passes through a dynamic body, and a sensor sees it and its group', async () => {
+    await resetPhysicsWorld();
+    const {
+      colliders: [sensor],
+    } = await createRigidBodyWithColliders(
+      { rigidType: 'FIXED', translation: { x: 0, y: 5, z: 0 } },
+      [{ type: 'BALL', radius: 2, isSensor: true }]
+    );
+    const {
+      rigidBody: boxBody,
+      colliders: [box],
+    } = await createRigidBodyWithColliders(
+      { rigidType: 'DYNAMIC', gravityScale: 0, translation: { x: 0, y: 5, z: 0 } },
+      [{ type: 'BALL', radius: 0.5 }]
+    );
+    const {
+      rigidBody: ball,
+      colliders: [visual],
+    } = await createRigidBodyWithColliders(
+      { rigidType: 'DYNAMIC', gravityScale: 0, translation: { x: 0.3, y: 5, z: 0 } },
+      [{ type: 'BALL', radius: 0.25, visualGroup: 7 }]
+    );
+    expect(visual.visualGroupSync()).toBe(7);
+    expect(box.visualGroupSync()).toBeUndefined();
+    const pw = getPhysicsWorld();
+    for (let i = 0; i < 3; i++) pw.step();
+    // Inside the dynamic ball, 0.3 m off its centre, and neither pushed: no contact between them
+    expect(ball!.translation().x).toBeCloseTo(0.3, 5);
+    expect(boxBody!.translation().x).toBeCloseTo(0, 5);
+    // Inside the sensor, and seen
+    expect(pw.intersectionPairSync(sensor, visual)).toBe(true);
+  });
+
   it('p102: the world bounds hand their exits to the handler at the next flush, in order', async () => {
     await resetPhysicsWorld();
     const handled: OutOfBoundsRecord[][] = [];

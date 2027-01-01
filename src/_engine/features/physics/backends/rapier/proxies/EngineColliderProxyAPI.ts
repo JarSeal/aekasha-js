@@ -72,7 +72,8 @@ export class EngineColliderProxyAPI implements ColliderAPI {
     public id: number,
     /** The rigid body it's attached to, if any. */
     public parentId?: number,
-    userData?: Record<string, unknown>
+    userData?: Record<string, unknown>,
+    private _visualGroup?: number
   ) {
     if (userData) this.uData = userData;
     // Retrieve the raw Rapier collider using the helper in RapierState.ts
@@ -106,6 +107,10 @@ export class EngineColliderProxyAPI implements ColliderAPI {
   }
   setUserData(userData: Record<string, unknown>, addToExisting?: boolean) {
     this.uData = addToExisting ? { ...this.uData, ...userData } : userData;
+  }
+
+  visualGroupSync(): number | undefined {
+    return this._visualGroup;
   }
 
   isValidSync() {

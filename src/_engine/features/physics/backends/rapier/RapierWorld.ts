@@ -13,7 +13,8 @@ import type {
 import type { LoopState } from '../../../../kernel/loop/MainLoop';
 import { existsOrThrow } from '../../../../utils/Assert';
 import { EngineWorldProxyAPI } from './proxies/EngineWorldProxyAPI';
-import { clearEventRegistrations, drainAndDispatchEvents, getStepHooks } from './RapierEvents';
+import { clearEventRegistrations, drainAndDispatchEvents } from './RapierEvents';
+import { clearVisualGroups, getStepHooks, rebuildDynamicBodyHandles } from './RapierVisualGroups';
 import { clearMultibodyJoints } from './RapierMultibodyJoints';
 import { rebindRestoredWorld } from './RapierRestore';
 import { checkQueuedWorldBounds, checkWorldBounds, clearWorldBounds } from './RapierWorldBounds';
@@ -109,6 +110,8 @@ export const createWorld = (
   // 0 is a value (CCD off); without one, Rapier's 1 stays
   const maxCcdSubsteps = opts?.maxCcdSubsteps ?? physicsState?.maxCcdSubsteps;
   if (maxCcdSubsteps !== undefined) backend.world.maxCcdSubsteps = maxCcdSubsteps;
+  // A new world starts without visual colliders or bodies
+  clearVisualGroups();
   physicsWorldAPI = new EngineWorldProxyAPI();
   worldCreated = true;
   worldEpoch++;
@@ -201,6 +204,8 @@ export const restoreSnapshot = (
   try {
     backend.world = restored;
     sweep = rebindRestoredWorld(restored, opts);
+    // The restored world's bodies, for the visual groups' hook
+    rebuildDynamicBodyHandles(restored);
   } finally {
     worldAPI.restoringWorld = false;
   }
@@ -239,9 +244,8 @@ export const debugRender = () => {
  */
 export const step = () => {
   checkQueuedWorldBounds();
+  // The visual groups' hooks (and with them the event queue Rapier JS needs to pass them)
   const hooks = getStepHooks();
-  // p406 Phase 0 spike: Rapier JS passes the hooks only to its step with events
-  if (hooks && !backend.eventQueue) backend.eventQueue = new backend.RAPIER.EventQueue(true);
   backend.world.step(backend.eventQueue, hooks);
   backend.stepCount++;
   drainAndDispatchEvents();

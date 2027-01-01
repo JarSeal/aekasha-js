@@ -20,6 +20,7 @@ import { physicsSwitchColl } from '../../worker/PhysicsSwitchColl';
 import { physicsSwitchWorld } from '../../worker/PhysicsSwitchWorld';
 import { toRawJointAxis, toRawMotorModel } from './RapierEnums';
 import { backend, colliders, multibodyParents, rigidBodies } from './RapierState';
+import { getDynamicBodyHandlesForTests } from './RapierVisualGroups';
 
 // The Rapier backend in Node: the compat build carries its WASM inline, so no GPU or DOM is needed.
 
@@ -1362,41 +1363,131 @@ describe('EngineRapier joints: frames, limits and motors in the create (p406)', 
   });
 });
 
-// p406 Phase 0 spike (docs/plans/p406_ragdoll.md S2): the visual filter, reshaped in Phase 1's
-// Section 4
-describe('EngineRapier p406 Phase 0 spike: the visual filter', () => {
+// p406 Phase 1 P4: visual groups, a contact-pair hook on the backend's own state
+describe('EngineRapier visual groups (p406)', () => {
   beforeEach(() => {
     engAPI.deleteWorld();
-    engAPI.createWorld({ x: 0, y: -9.81, z: 0 }, { timestep: 1 / 60 });
+    world = engAPI.createWorld({ x: 0, y: -9.81, z: 0 }, { timestep: 1 / 60 });
   });
 
-  it("lets a visual ragdoll's collider through dynamic bodies, onto fixed ones and its own", () => {
-    // The ground a FIXED body, as a scene's is (a parentless collider takes another branch)
+  /** A FIXED ground, as a scene's is (a collider without a body takes another branch) */
+  const createGround = () => {
     const ground = engAPI.createRigidBody({ rigidType: 'FIXED' });
     engAPI.createCollider({ type: 'CUBOID', hx: 5, hy: 0.5, hz: 5 }, ground.id);
-    // A dynamic box resting on the ground, and two visual balls dropped on it: one of ragdoll 1,
-    // one of ragdoll 2 dropped onto the first
-    const box = engAPI.createRigidBody({ rigidType: 'DYNAMIC', translation: { x: 0, y: 1, z: 0 } });
+    return ground;
+  };
+  /** A box resting on the ground, its top at 1.5 */
+  const createBox = (rigidType: 'DYNAMIC' | 'FIXED' = 'DYNAMIC') => {
+    const box = engAPI.createRigidBody({ rigidType, translation: { x: 0, y: 1, z: 0 } });
     engAPI.createCollider({ type: 'CUBOID', hx: 0.5, hy: 0.5, hz: 0.5 }, box.id);
-    const dropBall = (y: number, visualRagdoll: number) => {
-      const ball = engAPI.createRigidBody({
-        rigidType: 'DYNAMIC',
-        translation: { x: 0, y, z: 0 },
-      });
-      engAPI.createCollider({ type: 'BALL', radius: 0.2, visualRagdoll }, ball.id);
-      return ball;
-    };
+    return box;
+  };
+  /** A ball of a visual group dropped from `y` */
+  const dropBall = (y: number, visualGroup: number) => {
+    const ball = engAPI.createRigidBody({ rigidType: 'DYNAMIC', translation: { x: 0, y, z: 0 } });
+    const collider = engAPI.createCollider({ type: 'BALL', radius: 0.2, visualGroup }, ball.id);
+    return { ball, collider };
+  };
+  /** The world's dynamic bodies' handles, as Rapier has them */
+  const worldDynamicHandles = () => {
+    const handles: number[] = [];
+    backend.world.forEachRigidBody((rb) => {
+      if (rb.isDynamic()) handles.push(rb.handle);
+    });
+    return handles.sort((a, b) => a - b);
+  };
+  const keptDynamicHandles = () => [...getDynamicBodyHandlesForTests()].sort((a, b) => a - b);
+
+  it("lets a visual collider through dynamic bodies, onto fixed ones and its own group's", () => {
+    createGround();
+    const box = createBox();
+    // Two balls of group 1, the second dropped onto the first, and one of group 2 onto both
     const first = dropBall(3, 1);
-    const sameRagdoll = dropBall(4, 1);
-    const otherRagdoll = dropBall(5, 2);
+    const sameGroup = dropBall(4, 1);
+    const otherGroup = dropBall(5, 2);
+    expect(first.collider.visualGroupSync()).toBe(1);
     for (let i = 0; i < 180; i++) engAPI.step();
     // Through the box (its top at 1.5) onto the ground (its top at 0.5)
-    expect(first.translation().y).toBeCloseTo(0.7, 1);
-    // On the first ball: the same ragdoll's colliders meet
-    expect(sameRagdoll.translation().y).toBeGreaterThan(0.95);
-    // Through both onto the ground: another visual ragdoll's don't
-    expect(otherRagdoll.translation().y).toBeLessThan(0.95);
+    expect(first.ball.translation().y).toBeCloseTo(0.7, 1);
+    // On the first ball: the same group's colliders meet
+    expect(sameGroup.ball.translation().y).toBeGreaterThan(0.95);
+    // Through both onto the ground: another group's don't
+    expect(otherGroup.ball.translation().y).toBeLessThan(0.95);
     // The box never felt them
     expect(box.translation().y).toBeCloseTo(1, 2);
+  });
+
+  it('lands on a body made fixed since, and falls through it again once it is dynamic', () => {
+    createGround();
+    const box = createBox();
+    const boxAPI = engAPI.getRigidBodyAPIWithId(box.id)!;
+    boxAPI.setBodyType(RigidBodyTypeAPI.Fixed, false);
+    const { ball } = dropBall(3, 1);
+    for (let i = 0; i < 120; i++) engAPI.step();
+    // On the box's top (1.5) now that it's fixed
+    expect(ball.translation().y).toBeCloseTo(1.7, 1);
+    boxAPI.setBodyType(RigidBodyTypeAPI.Dynamic, true);
+    for (let i = 0; i < 120; i++) engAPI.step();
+    expect(ball.translation().y).toBeCloseTo(0.7, 1);
+  });
+
+  it("keeps the dynamic bodies' set as the world has them through every change of a body's type", () => {
+    createGround();
+    dropBall(3, 1);
+    const box = createBox();
+    const boxAPI = engAPI.getRigidBodyAPIWithId(box.id)!;
+    const other = createBox();
+    const check = () => expect(keptDynamicHandles()).toEqual(worldDynamicHandles());
+    check();
+    boxAPI.setBodyType(RigidBodyTypeAPI.KinematicPositionBased, false);
+    check();
+    boxAPI.setBodyType(RigidBodyTypeAPI.Dynamic, false);
+    check();
+    // Detached and back (the REMOVED tier): a new handle
+    engAPI.detachRigidBody(other.id);
+    check();
+    engAPI.reattachRigidBody(other.id, { bodyType: RigidBodyTypeAPI.Dynamic, enabled: true });
+    check();
+    // A snapshot restore's new world, with a body made since reaped
+    const snapshot = engAPI.takeSnapshot()!;
+    createBox();
+    check();
+    world.restoreSnapshotSync(snapshot);
+    check();
+    engAPI.deleteRigidBody(box.id);
+    check();
+    // The world bounds' freeze of a jointed body (FIXED: i250)
+    const anchor = engAPI.createRigidBody({
+      rigidType: 'FIXED',
+      translation: { x: 0, y: 3, z: 0 },
+    });
+    const hanging = engAPI.createRigidBody({
+      rigidType: 'DYNAMIC',
+      translation: { x: 0, y: 2, z: 0 },
+    });
+    engAPI.createCollider({ type: 'BALL', radius: 0.2 }, hanging.id);
+    engAPI.createJoint({
+      type: 'SPHERICAL',
+      body1Id: anchor.id,
+      body2Id: hanging.id,
+      anchor1: { x: 0, y: 0, z: 0 },
+      anchor2: { x: 0, y: 1, z: 0 },
+    });
+    engAPI.setWorldBounds({ min: { y: 2.5 } });
+    engAPI.step();
+    expect(engAPI.getRigidBodyAPIWithId(hanging.id)!.bodyTypeSync()).toBe(RigidBodyTypeAPI.Fixed);
+    check();
+    engAPI.setWorldBounds(null);
+    engAPI.deleteWorld();
+    expect(keptDynamicHandles()).toEqual([]);
+  });
+
+  it('passes the hooks to WorldAPI.step() too, which a world with a visual collider needs', () => {
+    createGround();
+    createBox();
+    const { ball } = dropBall(3, 1);
+    // App code's step: without the hooks Rapier's wasm throws, and the ball would land on the box
+    for (let i = 0; i < 180; i++) world.step();
+    expect(ball.translation().y).toBeCloseTo(0.7, 1);
   });
 });

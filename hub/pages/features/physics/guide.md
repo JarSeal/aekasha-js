@@ -252,9 +252,9 @@ plank (group 1) and lands on the ground (every group).
 
 ### Reserved groups
 
-The engine takes three groups for itself from the top of the 16, so an app's own start at 0:
+The engine takes four groups for itself from the top of the 16, so an app's own start at 0:
 [`RESERVED_INTERACTION_GROUPS`](api:RESERVED_INTERACTION_GROUPS)' `CHARACTER` (15), `FEET_ONLY`
-(14) and `BODY_ONLY` (13). Each has its colliders' packed groups, for a collider's
+(14), `BODY_ONLY` (13) and `RAGDOLL` (12). Each has its colliders' packed groups, for a collider's
 `collisionGroups`:
 
 - [`CHARACTER_COLLISION_GROUPS`](api:CHARACTER_COLLISION_GROUPS): a
@@ -266,6 +266,9 @@ The engine takes three groups for itself from the top of the 16, so an app's own
 - [`BODY_ONLY_COLLISION_GROUPS`](api:BODY_ONLY_COLLISION_GROUPS): what a character's body walks on
   and its [feet's casts](hub:features/animation#pose-modifiers) don't see. Other bodies meet it
   too.
+- [`RAGDOLL_COLLISION_GROUPS`](api:RAGDOLL_COLLISION_GROUPS): a ragdoll's bodies, in `RAGDOLL`
+  alone and interacting with every group but `CHARACTER`. No character's capsule meets one, and
+  neither do its floor ray and feet's casts; everything else does.
 
 They're for stairs. A character's capsule climbs a ramp smoothly, but its feet should stand on the
 steps. Put the ramp in `BODY_ONLY` and the steps under it in `FEET_ONLY`; a landing both should
@@ -288,6 +291,21 @@ A collider with Rapier's default groups (every group, interacting with every gro
 character. One whose `filter` names only your groups doesn't: add
 `RESERVED_INTERACTION_GROUPS.CHARACTER` to its filter.
 :::
+
+### Visual groups
+
+A group filter knows groups, not body types, so it can't keep a collider off dynamic bodies while
+it still lands on the ground. A collider's `visualGroup` (any number) does that: it meets fixed
+and kinematic bodies and the colliders of its own group, and never another dynamic body. A body
+of such colliders falls, lands and tumbles, and the rest of the simulation steps as if it weren't
+there. A ragdoll that only shows is one; so is debris.
+
+- It's a filter Rapier asks only about that collider's pairs, so a scene without one steps as
+  before, and it costs nothing measurable.
+- Sensors still see it. A sensor's `collisionEventFn` tells it apart by the other collider's
+  `visualGroupSync()`, the group it was made with (both worker targets).
+- The [determinism probe](#deterministic-scene-loads) still hashes its body: leave it out with
+  `userData: { excludeFromProbe: true }` on the body.
 
 ### The same scene in code
 

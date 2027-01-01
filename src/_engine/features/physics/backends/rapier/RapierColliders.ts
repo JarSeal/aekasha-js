@@ -4,11 +4,7 @@ import type Rapier from '@dimforge/rapier3d-compat';
 import type { ColliderParams } from '../../types/PhysicsColliderTypes';
 import { lwarn } from '../../../../utils/Logger';
 import { EngineColliderProxyAPI } from './proxies/EngineColliderProxyAPI';
-import {
-  cleanupColliderEventRegistrations,
-  registerColliderEventFns,
-  registerVisualRagdollCollider,
-} from './RapierEvents';
+import { cleanupColliderEventRegistrations, registerColliderEventFns } from './RapierEvents';
 import { paramsToShape } from './RapierShapes';
 import {
   backend,
@@ -18,6 +14,7 @@ import {
   handleToColliderId,
   toRapierCombineRule,
 } from './RapierState';
+import { registerVisualGroupCollider } from './RapierVisualGroups';
 
 // The running id (see RapierState.ts' maps)
 let nextColliderId = 0;
@@ -69,8 +66,8 @@ export const createCollider = (params: ColliderParams, parentIdArg?: number) => 
   // A collider created disabled must never have been enabled at all: an enabled one would
   // collide and, more subtly, count towards its rigid body's mass until switched off.
   if (params.enabled !== undefined) colliderDesc.setEnabled(params.enabled);
-  // p406 Phase 0 spike: a visual ragdoll's collider asks the step's contact-pair hook
-  if (params.visualRagdoll !== undefined) {
+  // A visual group's collider asks the step's contact-pair hook (RapierVisualGroups.ts)
+  if (params.visualGroup !== undefined) {
     colliderDesc.setActiveHooks(backend.RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS);
   }
 
@@ -105,13 +102,13 @@ export const createCollider = (params: ColliderParams, parentIdArg?: number) => 
   nextColliderId += 1;
   colliders.set(id, collider.handle);
   handleToColliderId.set(collider.handle, id);
-  const colliderAPI = new EngineColliderProxyAPI(id, parentId, params.userData);
+  const colliderAPI = new EngineColliderProxyAPI(id, parentId, params.userData, params.visualGroup);
   // ColliderDesc's default density is 1
   colliderAPI.massMode = { density: params.density ?? 1 };
   colliderAPI.ownEnabled = params.enabled ?? true;
 
   registerColliderEventFns(id, params, hasCollisionFn, hasContactForceFn);
-  if (params.visualRagdoll !== undefined) registerVisualRagdollCollider(id, params.visualRagdoll);
+  if (params.visualGroup !== undefined) registerVisualGroupCollider(id, params.visualGroup);
   colliderAPIs.set(id, colliderAPI);
 
   return colliderAPI;

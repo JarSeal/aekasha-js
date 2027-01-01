@@ -30,7 +30,7 @@ export const registerColliderProxy = (
   parentId: number | undefined,
   params: ColliderParams
 ): ColliderAPI => {
-  const collAPI = new ColliderProxyAPI(id, parentId, params.userData);
+  const collAPI = new ColliderProxyAPI(id, parentId, params.userData, params.visualGroup);
   colliders.set(id, collAPI);
   registerWorkerColliderEventFns(id, params);
   return collAPI;

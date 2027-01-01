@@ -1,4 +1,4 @@
-Status: draft | not-implemented
+Status: in progress | Phases 0-1 implemented
 Category: Animation, Characters, Physics
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Blocks: p407_powered-ragdoll-and-hit-reactions.md
@@ -56,7 +56,7 @@ A powered ragdoll and hits (p407). A powered `SIMULATED` ragdoll (p400's Later).
 
 ## Phases
 
-### Phase 0: The spike (Risks 1, 2 and 6)
+### Phase 0: The spike (Risks 1, 2 and 6) — done
 - **Joint stability:** a hand-made 13-body ragdoll on spherical impulse joints with per-axis limits through the raw set, dropped, piled (three) and lying in the gym, in all three targets: no jitter at rest, no explosion, within its limits. Solver iterations and masses noted.
 - **The hash:** the gym's probe hash with and without a `VISUAL` ragdoll lying in a corner, all three targets. If it differs, try a second Rapier world for visual bodies, stepped with the first, and measure its cost.
 - **i250 on 0.21:** a pool of jointed bodies disabled since the load, then enabled at a step, against the same bodies made at that step. Check the other joints' solve and the determinism in both, and pick pooled or created.
@@ -408,7 +408,7 @@ What this asks of the later phases:
 - the visual filter's hook (Section 3's list);
 - the probe flag.
 
-### Phase 1: The Physics API
+### Phase 1: The Physics API — done
 - The axis limits and motors, the JSON, the probe flag, the groups. From Phase 0: `SPHERICAL`'s and `REVOLUTE`'s frames, the joints' create-time settings (contacts, limits, motors), per-axis joint friction, the visual filter's contact-pair hook with its dynamic body set, and the hooks on every step. Their tests in both targets (`PhysicsFacade.test.ts`, `PhysicsWorkerRequests.test.ts`, `ScenePhysicsJoints.test.ts`).
 
 #### Decided (2027-01-01)
@@ -498,6 +498,46 @@ What this asks of the later phases:
   Phase 7 writes the rest. The physics notes' JSON paragraphs say the same.
 - The checks: `yarn test` 8336 passed; tsc clean; `verify:baselines --docs` at 100 %; `yarn hub:build` passes with no new warning (`MultibodyJointParams`' omitted keys are inline, so it names no type off the entry).
 - `verify:scenes --only physicsJson,physicsJsonCode` in all three targets: both scenes hash `fb9d2338` in all six runs, against the old baseline's `2778de80`, which differs because the scenes changed. Their screenshots are within tolerance, since the bars are outside the default camera's view.
+
+**Section 4 (2027-01-01).**
+- Visual groups (`backends/rapier/RapierVisualGroups.ts`, out of `RapierEvents.ts`):
+  - `ColliderParams.visualGroup` is public; the spike's `visualRagdoll` is gone.
+  - The hook reads the visual colliders' groups and the dynamic bodies' handles.
+  - The set is kept by `noteBodyType` (the create in `RapierBodies.ts`, `EngineRigidBodyProxyAPI.setBodyType`, the world bounds' freeze in `RapierWorldBounds.ts`, a reattach) and by `forgetBodyHandle` (a delete, a detach). It is rebuilt from the restored world in `RapierWorld.ts`' `restoreSnapshot`, and cleared with the world (`clearEventRegistrations`, and again in `createWorld`).
+  - The groups' map is cleaned with each collider's event registrations. Those cover its delete, its body's, a restore's reaped colliders and the world's delete; the spike already called that cleanup, and a detached collider keeps its id.
+  - `getStepHooks` also makes the event queue. Both steps pass the hooks: `RapierWorld.ts`' and `WorldAPI.step()`'s (`EngineWorldProxyAPI`).
+- `ColliderAPI.visualGroupSync()`, in both proxies from the create's params (a new constructor argument). Sensors aren't filtered.
+- The group (`InteractionGroups.ts`, on `aekasha/physics`): `RESERVED_INTERACTION_GROUPS.RAGDOLL` 12 and `RAGDOLL_COLLISION_GROUPS` (P5). The gym's spike module uses the preset, which has the same value as its own packing.
+- The probe flag (P6): `RigidBodyParams.userData`'s JSDoc names `excludeFromProbe`, and the probe's comment lost its spike mark. No `p406 Phase 0 spike` is left in `src/_engine/`.
+- Tests:
+  - `EngineRapier.test.ts`, the spike's describe made permanent:
+    - the filter on a `FIXED` ground;
+    - a ball landing on a box made `FIXED` and falling through again once it is `DYNAMIC`;
+    - the kept set equal to the world's dynamic bodies after a kinematic change, a detach, a reattach, a body made since, a restore that reaps it, a delete, the world bounds' freeze of a jointed body and the world's delete;
+    - `WorldAPI.step()` with a visual collider. With the hooks taken out, this fails with Rapier's `Cannot read properties of null (reading 'bind')`, checked.
+  - `PhysicsFacade.test.ts` and `PhysicsWorkerRequests.test.ts`: a visual ball 0.3 m off a dynamic ball's centre, neither pushed, inside a sensor and seen, with `visualGroupSync` from the create. Without the group, the worker case fails (the balls 0.12 m apart), checked.
+  - `InteractionGroups.test.ts`: the preset packed as `packInteractionGroups` would, no character or feet's cast meeting a ragdoll, everything else meeting it.
+- Notes and Hub:
+  - the physics notes gain two bullets, Impulse joints' settings and Visual groups; the layout lists name `PhysicsJointKinds.ts` and `RapierVisualGroups.ts`; the groups and probe paragraphs are updated;
+  - the root `CLAUDE.md`'s Physics paragraph says four reserved groups and `visualGroup`;
+  - the Hub's physics page's Reserved groups gains `RAGDOLL_COLLISION_GROUPS`, and a Visual groups section follows it.
+- The checks: `yarn test` 8342 passed; tsc and lint clean; `verify:baselines --docs` at 100 %; `yarn hub:build` passes with no new warning.
+- `verify:scenes --only 'thirdPersonGymScene,thirdPersonGymScene@*,physicsTiers,physicsJson,physicsJsonCode'` in all three targets:
+  - `physicsJson` / `physicsJsonCode`: `fb9d2338`;
+  - `physicsTiers`: `d4cd17ec`, as its baseline;
+  - the gym's `@course` and `@stairs`: their baselines;
+  - every spike variant: Phase 0's hashes (`ef57ca55`; `spikeCourseVisual` `0ab89064` on `mainThread`; `f3daa4cc`).
+  - One run failed, `@course` on `workerSab`: its screenshot differs by 53 % and it hashed `320053e2`. The same run gave `spikeCourseVisual` on `workerMsg` `320053e2` too. Four reruns of `@course` in both worker targets gave its baseline `e25fd69e` and passed. So it's the course's characters' timing in the worker targets (p428: they tick on the main thread against the latched snapshot), which this run caught in both the screenshot and the hash, not this phase.
+
+**What Phase 1 gives the later phases:**
+- **Phase 2's plan** writes its joints as `JointParams` with everything in them:
+  - a ball joint's `frame1` turned to its range's centre, `frame2` along the bone, and `limits` per axis (`AngX` the twist);
+  - a hinge's frames and `limits`;
+  - friction as `motors` / `motor` of `{ targetVel: 0, damping }`;
+  - `contactsEnabled: false` between joined bodies.
+
+  Its colliders take `RAGDOLL_COLLISION_GROUPS`.
+- **Phase 3's `VISUAL` ragdoll** gives each collider `visualGroup` (a number per ragdoll instance) and each body `userData: { excludeFromProbe: true }`. A pooled ragdoll's joints are made in the load with their settings, so an enable at a step needs no joint call.
 
 ### Phase 2: The body plan
 - `createRagdollPlan`, the rig JSON's `ragdoll`, the defaults, the Skeleton tab. Tests: the plan on the three humanoid rigs (segment sizes against the mesh, masses summing to the total).

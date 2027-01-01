@@ -10,7 +10,6 @@ import {
 } from 'aekasha';
 import type { GeoProps } from 'aekasha';
 import {
-  RESERVED_INTERACTION_GROUPS,
   addPhysicsStepGate,
   createJoint,
   createPhysicsEntity,
@@ -18,7 +17,7 @@ import {
   getPhysicsState,
   getPhysicsSubStepIndex,
   getPhysicsWorld,
-  packInteractionGroups,
+  RAGDOLL_COLLISION_GROUPS,
 } from 'aekasha/physics';
 import type { JointAxisLimits, JointParams } from 'aekasha/physics';
 import {
@@ -44,10 +43,10 @@ import {
  * - `?ragdollSpike=drop`: one ragdoll standing, tilted 20°, its feet 2 m over the ground, 9 m
  *   from the player's start; `pile`: three lying, dropped over each other.
  * - `visualCorner` and `visualProps` (Section 3, the hash): a visual ragdoll (its colliders'
- *   `visualRagdoll`, the contact-pair hook refusing dynamic bodies; its bodies' user data
+ *   `visualGroup` (Phase 1's name for the spike's `visualRagdoll`), the contact-pair hook refusing dynamic bodies; its bodies' user data
  *   `excludeFromProbe`) lying in the ground's corner 90 m out, or dropped through the cube and the
  *   two Suzannes as they fall. Both keep the world's PGS iterations (so their base run is the gym
- *   with no ragdoll param). `?ragdollSpikeHook=off` leaves their `visualRagdoll` out (still left
+ *   with no ragdoll param). `?ragdollSpikeHook=off` leaves their `visualGroup` out (still left
  *   out of the probe, but meeting every body): the hash check seen to fail.
  * - `pool`, `create` and `soak` (Section 4, i250): a simulated ragdoll lying from the load, 4 m
  *   from the spot ("the other joints"), and one that starts falling at step 300 (its feet 2 m up,
@@ -144,11 +143,8 @@ const REPORT_SECONDS = [5, 10];
 const REST_SECONDS = 2;
 const STEP_HZ = 60;
 
-// The engine's RAGDOLL group, filtering all but CHARACTER
-const RAGDOLL_GROUPS = packInteractionGroups(
-  [12],
-  Array.from({ length: 16 }, (_, i) => i).filter((g) => g !== RESERVED_INTERACTION_GROUPS.CHARACTER)
-);
+// The engine's RAGDOLL group, filtering all but CHARACTER (Phase 1's preset)
+const RAGDOLL_GROUPS = RAGDOLL_COLLISION_GROUPS;
 
 const X = { x: 1, y: 0, z: 0 };
 const Y = { x: 0, y: 1, z: 0 };
@@ -235,7 +231,7 @@ type RagdollMakeOpts = {
 
 /** Starts a ragdoll's bodies, a mesh each. On MAIN_THREAD each body exists on return (the create
  * is synchronous up to its first await); `created` resolves once it does in both targets. A
- * visual one's colliders carry its number (`visualRagdoll`) and its bodies `excludeFromProbe`. */
+ * visual one's colliders carry its number (`visualGroup`) and its bodies `excludeFromProbe`. */
 const startRagdollBodies = (
   ragdoll: SpikeRagdoll,
   index: number,
@@ -267,7 +263,7 @@ const startRagdollBodies = (
         rotation: b.colliderRotation,
         density: b.density,
         collisionGroups: RAGDOLL_GROUPS,
-        ...(opts.isVisual && !opts.isHookOff ? { visualRagdoll: index + 1 } : {}),
+        ...(opts.isVisual && !opts.isHookOff ? { visualGroup: index + 1 } : {}),
       },
       body: {
         rigidType: 'DYNAMIC',

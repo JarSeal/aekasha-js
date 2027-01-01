@@ -19,6 +19,7 @@ import {
   toPlainRotation,
   toPlainVec,
 } from '../RapierState';
+import { noteBodyType } from '../RapierVisualGroups';
 /**
  * A body's additional mass, as last set: the mass alone, or full mass properties.
  * @internal
@@ -434,6 +435,7 @@ export class EngineRigidBodyProxyAPI implements RigidBodyAPI {
       );
     }
     this.rb.setBodyType(toRapierBodyType(type), wakeUp);
+    noteBodyType(this.rb);
   }
 
   isSleepingSync() {
