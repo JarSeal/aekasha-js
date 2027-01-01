@@ -542,6 +542,119 @@ What this asks of the later phases:
 ### Phase 2: The body plan
 - `createRagdollPlan`, the rig JSON's `ragdoll`, the defaults, the Skeleton tab. Tests: the plan on the three humanoid rigs (segment sizes against the mesh, masses summing to the total).
 
+#### Grounding (2027-01-01)
+
+- The rest poses differ: UAL and Ækasha are T-poses, MPFB an A-pose with its elbows bent about 47°. The spike's anatomical ranges are about a figure standing with its arms down.
+- The trunks differ: UAL and Ækasha have `pelvis`, `spine_01`-`03`, the clavicles and `neck_01`. MPFB has `pelvis.L` / `.R`, `spine05`-`01` (`spine05` and `spine03` unmapped), `neck01`-`03`, 167 nodes, and two meshes of 8 primitives between them. UAL has 2 primitives. So the plan reads every skinned primitive of an instance.
+- Only MPFB maps twist roles (8). `HandIkRigs.test.ts` reads the three GLBs in Node as the import does, so the tests can run on the real meshes.
+
+#### Decided (2027-01-01)
+
+- **R1. A reference posture, not the rest pose.** Each segment's axis in the rest pose (its joint to the next one) is turned the shortest way onto a fixed direction in the rig's space: up for the spine and head, down for the arms and legs, forward (+z) for the feet. That gives a standing posture with the arms down. Each joint's frame is built in that posture as the spike's was: x along the bone, y the figure's left (+x), z = x × y.
+  - `frame2` is the child body's reference rotation, inverted, × the frame.
+  - `frame1` is the parent's, inverted, × the frame × the centre (the spike's order, Y·Z·X).
+  - So T-pose and A-pose rigs get the same joints, and MPFB's bent rest elbows don't matter.
+- **R2. The ranges are the spike's `ANATOMICAL_CENTRED`,** in the plan's own table: each segment's roles, its de Leva fraction, its fixed direction, its capsule's axis, its joint's kind and ranges. They are written for the left side, and the right side's AngZ is mirrored. D4's `limits` aren't read: they're measured from the rest pose, and a symmetric cone about a T-pose is what Phase 0 found Rapier can't hold. The rig JSON's `ragdoll` overrides them per segment.
+- **R3. Bones to segments.**
+  - A segment owns its roles' bones. An unmapped bone goes with its nearest mapped ancestor: MPFB's `spine05` to the pelvis, `spine03` to the abdomen, the face bones to the head.
+  - A vertex goes to the segment carrying most of its weight.
+  - A joint sits at its child segment's first bone.
+  - A body's pose is given in its bone's frame, the capsule along the body's y, so no collider rotation.
+  - The plan lists the bones each body drives (for Phase 3's `RAGDOLL` modifier) and each segment's p407 limb group.
+- **R4. The capsules.**
+  - A limb's axis runs from its joint to the next joint. An end segment's (the head, a foot, a forearm with its hand) runs to its vertices' far end.
+  - Its radius is a percentile of the vertices' distances from the axis over the middle of its length, chosen by Section 1's tests on the meshes.
+  - The pelvis lies across the body, as in the spike.
+  - Joined capsules may overlap (their contacts are off). Unjoined ones may not in the reference posture, which a test checks.
+- **R5. The spike's tuning:** angular damping 2 on each body; friction 0.5 on each joint (motors of `{ targetVel: 0, damping }`); contacts off between joined bodies; `RAGDOLL_COLLISION_GROUPS`. The joints come out as `JointParams` without the body ids, which Phase 3 fills in.
+- **R6. Humanoids only.** A rig lacking a required role gets an error naming the missing roles, not a plan. The required roles are `HIPS`, a spine role, `HEAD`, and each arm's and leg's upper and lower bones.
+- **R7. 14 bodies:** pelvis, abdomen, chest, head, and per side the upper arm, the forearm with the hand, the upper leg, the lower leg and the foot. That's the spike's 13 with the trunk split, so a ragdoll folds at the waist. The hands stay in the forearms (a hand is 0.43 kg, and Phase 0 found thin, light bodies the ones that never settle). A rig's `ragdoll` can turn on `LEFT_HAND` / `RIGHT_HAND` as segments (16 bodies). The spike's one spine joint (±30 / -30..50 / ±30) is split between the two spine joints, and Section 2 sets the split.
+- **R8. Masses against PGS iterations are measured,** by Section 2 on the real plans: de Leva's masses at 4 internal PGS iterations against masses halfway to uniform at 1-2. The world's PGS iterations apply to every body in it.
+- **R9. Capsules only,** unless the sweep shows the chest rolling when it lies on the floor.
+- **R10. The public names:**
+  - `createRagdollPlan(input, opts?)`: plain arrays in (the rig, the roles, each skinned primitive's positions, skin indices, weights and skin), and no three in its maths;
+  - `HUMANOID_RAGDOLL_SEGMENTS` (the defaults, as `HUMANOID_JOINT_LIMITS`);
+  - `RigRagdollDef`.
+
+  The per-rig cache and the instance's geometry reader are internal. Phase 3 decides whether an instance-level `getRagdollPlan(entityId)` goes public.
+
+#### Sections
+
+1. **The plan's maths and defaults** (`features/animation/ragdoll/`): R1-R7 and the segment table. Tests on `AnimGraphTestRig`'s humanoid and the three GLBs:
+   - the capsules against the mesh (the share of each segment's vertices inside, the radius against their spread);
+   - the masses summing to the total;
+   - no unjoined overlap;
+   - each joint's two anchors at one point;
+   - each joint centred in the reference posture (its relative rotation the centre's inverse).
+
+   **Stop.**
+2. **The plan in the sweep.** `devTools/bench/ragdollSpike.ts --plan ualMannequin,aekashaMannequin,mpfbHuman`: the bodies from the real plans; drop, pile, lie; 16 seeds; R8's masses at 1, 2 and 4 PGS iterations. The verdict goes here, and the table's defaults (the spine split, the masses, the radius percentile) are set from it. **Stop:** the figures, and the choice of masses and PGS iterations.
+3. **The rig JSON's `ragdoll`, the cache, the entry:**
+   - `RigAssetSchema`'s key: per segment its shape, size, offset, mass share, its joint's ranges, and whether it's on; a total mass;
+   - `getRigErrors`' checks;
+   - the overrides merged over the defaults;
+   - the cache by the rig, roles and overrides objects (as `getRigJointLimits`);
+   - the geometry reader (`SkinnedBounds`' float reader shared, level 0's primitives only);
+   - the exports;
+   - tests in `AnimationSchema.test.ts`, `devTools/gather/animation.test.ts` and the plan's.
+
+   **Stop.**
+4. **The Skeleton tab:**
+   - the plan drawn on the stage (the capsules, each joint's frame and ranges);
+   - a Ragdoll folder: the selected bone's segment, the plan's values, the override's fields, each edit through `editAsset`;
+   - pure in `_dbg__RagdollEdit.ts` with its tests (as `_dbg__LimitEdit.ts`).
+
+   **Stop.**
+5. **The close:**
+   - the animation and editor `CLAUDE.md` notes and the root's animation line (a bullet in an existing section, so no new `aek:covers`);
+   - `yarn test`, `verify:baselines` (the API baseline grows), the docs ratchet;
+   - `yarn sbp` (nothing new in the first download);
+   - "What Phase 2 gives Phase 3"; the phase marked done.
+
+   **Stop.**
+
+#### As built
+
+**Section 1 (2027-01-01).**
+- The folder `features/animation/ragdoll/`, import-free but for the rig maths and types (no three):
+  - `RagdollMath.ts`: tuples and quaternions, the spike's `frameFromBone` / `frameFromAxis` and its centre order, `shortestArc`, `percentile`.
+  - `RagdollSegments.ts`: `RAGDOLL_SEGMENT_IDS` (16) and `HUMANOID_RAGDOLL_SEGMENTS`. Per segment:
+    - its first bone by role candidates (`CHEST`: `SPINE_3`, `SPINE_2`, `SPINE_1`; `HEAD`: `NECK`, `HEAD`);
+    - its parent and `toward` candidates;
+    - its direction (`UP`, `DOWN`, `FORWARD`) and capsule (`ALONG`, `ACROSS`);
+    - its de Leva share, its p407 limb group;
+    - its joint (`SPHERICAL` per-axis ranges, `REVOLUTE` axis and range; degrees, left side written, the right's twist and `AngZ` mirrored in the table), and the chest's `jointOnLastParent` (the whole spine's range when there's no abdomen);
+    - `enabled`, `required`.
+
+    The spine's two joints each take half the spike's range: ±15 / -15..25 / ±15. The wrist, for `hands`: ±45 / -20..35 / -80..70 (left).
+  - `RagdollPlan.ts`: `createRagdollPlan(input, opts?)` → `{ plan } | { error }`.
+    - The input is `RagdollPlanInput`: the rig, the roles, and `RagdollPlanMesh`es (positions, skin indices and weights as floats, the skin's joints and inverse binds).
+    - The options are `RagdollPlanOptions`: `totalMass` 70, `hands` false, `massUniformity` 0, `radiusScale` 1, `angularDamping` 2, `jointFriction` 0.5.
+    - The plan: `bodies` (`RagdollBodyPlan`: segment, group, bone, bones carried, parent, `offset` in the bone's rigid frame, `reference` rotation, radius, half height, mass, damping, vertex count), `joints` (`RagdollJointPlan`: parent, child, `params` as `RagdollJointParams`, `ranges` in degrees, `centre` in radians) and `totalMass`.
+    - Internal helpers: `getRagdollBodyPoses` (bodies from bone world matrices), `getRagdollReferencePoses` (the standing posture built from the anchors), `measureRagdollJoint` (Rapier's per-axis angle plus the centre) and `getRestWorldMatrices`.
+  - All of it is on `aekasha/animation` now, not in Section 3: the `@example` check type-checks examples against the entries.
+- **Changed from R4 while building:**
+  - **The radius** is the geometric mean of the segment's two cross-section half-widths (5th-95th percentile) over the middle three fifths of its length, × `radiusScale`. It isn't a percentile of the vertices' distances, which followed how the vertices are spread: Ækasha's low-poly chest has 25 vertices. `radiusPercentile` became `radiusScale`.
+  - **The chest lies across the body** (`ACROSS`) like the pelvis and abdomen. Along the spine its span (spine_03 to the neck, about 0.25 m) under a 0.15 m radius made it a sphere.
+- The bodies are placed by the rest pose's bones. A limb's capsule runs on its joint line, a torso piece's and an end's on its vertices' centre. A body's y is its capsule's axis, and its reference rotation is fixed by its capsule: identity up, a half turn about x down, a quarter about x forward, -90° about z across.
+- **Measured on the three rigs** (`RagdollPlanRigs.test.ts`, the GLBs in Node in about 0.5 s, so it runs in `yarn test`; `AEK_RAGDOLL_FIGURES=1` prints):
+  - The radii: UAL pelvis 0.102, abdomen 0.108, chest 0.124, head 0.091, upper arm 0.063, forearm 0.051, thigh 0.080, shin 0.058, foot 0.058.
+  - Each body holds 40-83 % of its vertices within 1 cm and 82-100 % within 5 cm. Two exceptions inside 1 cm: MPFB's pelvis 9 % (its cross-section is an ellipse, 0.15 × 0.26 m) and Ækasha's segmented parts 21-35 %.
+  - The rest pose's angles, with the signs as the table means them:
+    - UAL and Ækasha shoulders `AngZ` +86.7° on the left and -86.7° on the right (T-pose); MPFB ±41° (A-pose);
+    - MPFB's elbows 47.3° (its bent rest), the mannequins' 2°;
+    - the feet `AngY` +16-26° (pointing down at rest).
+  - No unjoined capsules overlap in the rest pose (the thighs 1-2 cm apart).
+- **Found:**
+  - **The measure is approximate where a centre turns about several axes.** Rapier limits each quaternion part, and the centre composes three turns, so the reference posture reads up to 11° of twist at the shoulders and 4° at the hips. A T-pose arm 90° out reads 86.9°. Inside the limits is exact; as an anatomical angle it's a few degrees off. This was so in the spike too.
+  - **In the reference posture, the hanging arms overlap the hips:** the forearms up to 10 cm into MPFB's thighs and 6 cm into its pelvis, and up to 4 cm on Ækasha. The arms hang straight down from the shoulder joint, where a real arm hangs a little out. The bodies are never placed there (they start from the shown pose), so the overlap test is on the rest pose. But:
+    - **Section 2** doesn't drop the reference posture as it is: the arms are abducted about 10° for the drop (a start pose, not a frame change);
+    - **Phase 3** has to deal with a start pose whose arms rest on the hips (an idle), where unjoined capsules touch.
+- Tests:
+  - `RagdollPlan.test.ts`, a hand-made T-pose figure of rings: the capsules' radii and spans exact; the forearm carrying the hand and finger; the T-pose arms 90° out and mirrored; the frames putting the reference posture at the centre; the limits about it; the friction motors and contacts; the hinges' axis agreeing with their frames; `hands` (16 bodies, the shares); one spine bone (no abdomen, the chest on the pelvis with the whole range); a missing role's error; `massUniformity`.
+  - `RagdollPlanRigs.test.ts`, on the three GLBs: the 14 bodies and their bones; the masses; the capsules against the mesh; no unjoined overlap at rest; the anchors together at rest and in the reference posture; the reference inside every joint's limits within 12° of their middle; the rest pose's signs.
+- The checks: `yarn test` 8371 passed; tsc clean; the docs ratchet at 100 % (39 of 39 in `ragdoll/`). `RagdollPlan.ts` is 783 lines, so Section 3's overrides go in a file of their own.
+
 ### Phase 3: The ragdoll and `RAGDOLL`
 - The start and stop, both modes (the bodies pooled: Phase 0's V3), the modifier, the root following the pelvis, the bounds. Tests on real Rapier (`MAIN_THREAD`): a fall, the pose read back, `SIMULATED`'s path the same on every run.
 

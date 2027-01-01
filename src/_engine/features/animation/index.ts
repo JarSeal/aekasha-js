@@ -77,6 +77,23 @@ export type {
 } from './graph/AnimGraphApi';
 export { BONE_ROLES } from './graph/AnimGraphTypes';
 export { HUMANOID_JOINT_LIMITS } from './graph/JointLimits';
+export { createRagdollPlan } from './ragdoll/RagdollPlan';
+export type {
+  RagdollBodyPlan,
+  RagdollJointParams,
+  RagdollJointPlan,
+  RagdollPlan,
+  RagdollPlanInput,
+  RagdollPlanMesh,
+  RagdollPlanOptions,
+} from './ragdoll/RagdollPlan';
+export { HUMANOID_RAGDOLL_SEGMENTS, RAGDOLL_SEGMENT_IDS } from './ragdoll/RagdollSegments';
+export type {
+  RagdollJointDefault,
+  RagdollLimbGroup,
+  RagdollSegmentDefault,
+  RagdollSegmentId,
+} from './ragdoll/RagdollSegments';
 export type {
   AnimAimIkDef,
   AnimAimYawDef,
