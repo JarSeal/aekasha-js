@@ -22,7 +22,7 @@ the [rigging guide](hub:techniques/animation-blender-rigging); every option of t
 
 - **`keep`:** the clips to ship, by name or glob; the others are removed from the output. A pack
   you bought or downloaded has far more clips than a game plays: the toolkit's `ualHumanoid` keeps
-  73 of the 254 in Quaternius' two packs. An entry that matches no clip warns, listing the file's
+  74 of the 254 in Quaternius' two packs. An entry that matches no clip warns, listing the file's
   clips. Without `keep`, every clip ships.
 - **`stripConstantTracks`** (on): a track that holds its bone at its rest for the whole clip is
   dropped, and the bone then plays its own rest. Most of a humanoid's tracks are its bones' translations and scales, which never change: of the library's 14,235 channels, 10,501 are dropped so. It also keeps a
@@ -133,7 +133,7 @@ human's 164.
 When your character's skeleton isn't the library's (other bones, other proportions, an A-pose for
 the library's T-pose), the library's clips are moved onto it once, in Blender, and baked into a
 clip GLB of its own: the engine does no retargeting at runtime. The toolkit's MPFB human, 164 bones
-in an A-pose, plays the library's 73 clips and its gap clips this way.
+in an A-pose, plays the library's 74 clips and its gap clips this way.
 
 The toolkit's retarget is a Python module, [`retarget.py`](repo:devTools/blender/retarget.py),
 that names no rig: you give it a map of the two skeletons. Each frame it:
@@ -244,8 +244,8 @@ feet, hands and head of `Walk_Fwd_Loop` within 0.004 mm of the shipped `mpfbHuma
 ### After the bake
 
 1. **Its import JSON and `yarn assets`**, as any clip library: a `keep` isn't needed, the bake has
-   the library's kept clips. Give it a `downloadMB` (the MPFB human's: 1.4 MB for the 73 clips on
-   its 164 bones, against the library's 1.23 MB on 65).
+   the library's kept clips. Give it a `downloadMB` (the MPFB human's: 1.45 MB for the 74 clips on
+   its 164 bones, against the library's 1.3 MB on 65).
 2. **Its clip sets.** A clip set names the import its clips are in, so each set your character
    uses gets a copy naming your clip GLB, with the same slots, markers, notifies and contacts: the
    toolkit's `humanoidLocomotionMpfb` is `humanoidLocomotion` for the MPFB human. A character asset's

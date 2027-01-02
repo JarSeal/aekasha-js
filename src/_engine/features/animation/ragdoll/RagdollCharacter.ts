@@ -10,7 +10,7 @@ import type {
   CharacterPlace,
 } from '../../character/CharacterTypes';
 import type { AnimationData } from '../AnimationTypes';
-import type { RagdollMode, StartRagdollOptions } from './RagdollTypes';
+import type { RagdollMode, StartRagdollDeathOptions, StartRagdollOptions } from './RagdollTypes';
 
 /**
  * The character whose body an instance rides on: its root's `CHARACTER` (a JSON character's
@@ -62,6 +62,47 @@ export const withCharacterGetUp = (
   if (opts.getUp !== undefined) return opts;
   const getUp = characterGetUps.get(data);
   return getUp ? { ...opts, getUp } : opts;
+};
+
+// p406 Phase 5 (T8)
+/** A JSON character's `ragdoll.onDeath`: the defaults its deaths take */
+export type RagdollCharacterDeath = Pick<
+  StartRagdollDeathOptions,
+  'slot' | 'notify' | 'rest' | 'atRest'
+>;
+
+/** The death defaults a JSON character's `ragdoll.onDeath` gives, by its visual's instance */
+const characterDeaths = new WeakMap<AnimationData, RagdollCharacterDeath>();
+
+/**
+ * Sets the defaults an instance's deaths take where they give none (a JSON character's
+ * `ragdoll.onDeath`, at its scene's load); undefined for none.
+ * @internal
+ */
+export const setRagdollCharacterDeath = (
+  data: AnimationData,
+  death: RagdollCharacterDeath | undefined
+) => {
+  if (death) characterDeaths.set(data, death);
+  else characterDeaths.delete(data);
+};
+
+/**
+ * A death's options with its character's defaults under them (a copy then; else `opts` itself).
+ * @internal
+ */
+export const withCharacterDeath = (
+  data: AnimationData,
+  opts: StartRagdollDeathOptions
+): StartRagdollDeathOptions => {
+  const death = characterDeaths.get(data);
+  if (!death) return opts;
+  const merged: StartRagdollDeathOptions = { ...opts };
+  if (merged.slot === undefined && death.slot !== undefined) merged.slot = death.slot;
+  if (merged.notify === undefined && death.notify !== undefined) merged.notify = death.notify;
+  if (merged.rest === undefined && death.rest !== undefined) merged.rest = death.rest;
+  if (merged.atRest === undefined && death.atRest !== undefined) merged.atRest = death.atRest;
+  return merged;
 };
 
 /**

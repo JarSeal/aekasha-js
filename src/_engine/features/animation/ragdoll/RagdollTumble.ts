@@ -150,8 +150,27 @@ export const setRagdollOnTumble = (
     lwarn(`${label}: not set: ${why}.`);
     return false;
   }
+  bindRagdollTumble(data, entityId, character!.entityId, opts, ecsWorld);
+  return true;
+};
+
+// p406 Phase 5 (T8)
+/**
+ * Binds an instance's tumbles to its `VISUAL` ragdoll by its character's entity, unchecked: a JSON
+ * character's `ragdoll.onTumble` in the scene's load, before its body (and so its `CHARACTER`)
+ * exists. `setRagdollOnTumble` after its checks. A binding before is removed.
+ * @internal
+ */
+export const bindRagdollTumble = (
+  data: AnimationData,
+  entityId: number,
+  characterEntityId: number,
+  opts: RagdollTumbleOptions,
+  ecsWorld: ECSWorld
+) => {
+  data.ragdollTumble?.remove();
   const tumble: RagdollTumble = {
-    characterEntityId: character!.entityId,
+    characterEntityId,
     tether: createTetherNumbers(opts.tether),
   };
   const removeListener = onEvent(
@@ -169,5 +188,4 @@ export const setRagdollOnTumble = (
   data.ragdollTumble = binding;
   // The first tumble's start taken in its call
   void loadRagdollRuntimeAsync();
-  return true;
 };

@@ -2249,6 +2249,15 @@
         }
       ]
     },
+    "death": {
+      "clip": "Death01",
+      "notifies": [
+        {
+          "name": "ragdoll",
+          "time": 0.667
+        }
+      ]
+    },
     "crouchEnter": {
       "clip": "Crouch_Enter",
       "contacts": [

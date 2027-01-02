@@ -562,6 +562,59 @@ const CharacterAnimationSchema = z
 
 // p406 Phase 4 (H9)
 /** A character's ragdoll: the animation feature pools it in the scene's load */
+// p406 Phase 5 (T8): the death's defaults and the tumble's binding
+/** When a dead ragdoll lies still enough to freeze (`RagdollAtRestOptions`). */
+const CharacterRagdollAtRestSchema = z
+  .strictObject({
+    /** Seconds after the start before it may rest. */
+    minTime: z
+      .number()
+      .nonnegative()
+      .optional()
+      .describe('Seconds after the start before it may rest (default 1.5).'),
+    /** Metres no body may move over half a second for it to lie still. */
+    still: z
+      .number()
+      .positive()
+      .optional()
+      .describe(
+        "Metres: it lies still once no body's position has moved more than this over the last half second (default 0.02)."
+      ),
+  })
+  .describe('When the dead ragdoll lies still enough to rest (its atRest).');
+
+/** The defaults of a character's deaths (`StartRagdollDeathOptions`' slot, notify, rest and
+ * atRest). */
+const CharacterRagdollDeathSchema = z
+  .strictObject({
+    /** The graph's clip slot its death AnimState plays. */
+    slot: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("The character's graph's clip slot its death AnimState plays (default death)."),
+    /** The clip's notify the ragdoll starts at. */
+    notify: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "The death clip's notify the ragdoll starts at (default ragdoll): where the knees give. Its clip sets must name it."
+      ),
+    /** How the dead ragdoll rests once it lies still. */
+    rest: z
+      .enum(['FREEZE', 'SLEEP'])
+      .optional()
+      .describe(
+        'How the dead ragdoll rests once it lies still: FREEZE (its bodies disabled where they lie, the pose held, no bones a frame; the default for VISUAL) or SLEEP (the bodies stay in the world for Rapier to sleep, a hit wakes them; the default for SIMULATED).'
+      ),
+    /** When it lies still enough to freeze. */
+    atRest: CharacterRagdollAtRestSchema.optional(),
+  })
+  .describe(
+    "The defaults of the character's startRagdollDeathAsync calls (a call's own options win): the death clip's slot and notify, and how it rests."
+  );
+
 const CharacterRagdollSchema = z
   .strictObject({
     /** How the ragdoll lives in the world: `VISUAL` (presentation only) or `SIMULATED`. */
@@ -592,6 +645,26 @@ const CharacterRagdollSchema = z
       .describe(
         "The default of the character's ragdoll starts (startRagdollAsync's getUp): MANUAL (the default) gets up at the app's stopRagdoll, AT_REST by itself once the ragdoll lies still."
       ),
+    /** Its tumbles shown as its ragdoll (`setRagdollOnTumble`): `VISUAL` only. */
+    onTumble: z
+      .literal('VISUAL')
+      .optional()
+      .describe(
+        "The character's tumbles shown as its VISUAL ragdoll (setRagdollOnTumble, bound in the load): the capsule tumbles as before, the ragdoll lies where it falls and gets up where the capsule is. Needs mode VISUAL."
+      ),
+    /** The defaults of the character's `startRagdollDeathAsync` calls. */
+    onDeath: CharacterRagdollDeathSchema.optional(),
+  })
+  .superRefine((ragdoll, ctx) => {
+    // p406 T1: a tumble shows a VISUAL ragdoll, and an instance has one mode
+    if (ragdoll.onTumble && ragdoll.mode !== 'VISUAL') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['onTumble'],
+        message:
+          "a tumble is shown as a VISUAL ragdoll (the capsule tumbles on), and the character's ragdoll is SIMULATED",
+      });
+    }
   })
   .describe(
     "The character's ragdoll (needs its animation): its bodies pooled in the scene's load, before the first physics step, for startRagdollAsync on its visual's instance. The visual's import needs a *.rig.json with the humanoid roles."

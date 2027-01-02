@@ -16,7 +16,11 @@ import { getAnimationInstances } from '../AnimationSystem';
 import type { AnimationClipRef, AnimationData } from '../AnimationTypes';
 import type { AnimGraphInstance } from '../graph/AnimGraphSeam';
 import { checkRagdollInstance, loadRagdollRuntimeAsync, startRagdollAsync } from './RagdollApi';
-import { findRagdollCharacter, setRagdollCharacterMode } from './RagdollCharacter';
+import {
+  findRagdollCharacter,
+  setRagdollCharacterMode,
+  withCharacterDeath,
+} from './RagdollCharacter';
 import { endRagdollDeath } from './RagdollDeathEnd';
 import { writeRagdollDeadFact } from './RagdollFacts';
 import { getRagdollRuntime } from './RagdollSeam';
@@ -161,7 +165,9 @@ export const stepRagdollDeaths = (world: ECSWorld, dt: number) => {
  * The dead ragdoll rests as `rest` says: `FREEZE` (its bodies leave the simulation where they lie
  * and the instance isn't posed any more) or `SLEEP`. Once its pose is the ragdoll's alone (weight
  * 1) its graph isn't run. `stopRagdoll` revives it (its get-up, the Fact `dead` false); a stop
- * while its clip plays cancels the death, the character given back where it stands.
+ * while its clip plays cancels the death, the character given back where it stands. A JSON
+ * character's `ragdoll.onDeath` gives its calls' `slot`, `notify`, `rest` and `atRest` where they
+ * give none.
  * @returns whether the ragdoll started (resolved at its start: after the clip's notify): false
  * (warned) for an entity that isn't an animated instance of the default world, a prop with
  * kinematic bodies, physics without a world, no mode (no pooled ragdoll and no `mode`), a
@@ -184,9 +190,9 @@ export const stepRagdollDeaths = (world: ECSWorld, dt: number) => {
  */
 export const startRagdollDeathAsync = (
   entityId: number,
-  opts: StartRagdollDeathOptions = {}
+  callOpts: StartRagdollDeathOptions = {}
 ): Promise<boolean> => {
-  const world = opts.world ?? getECSWorld();
+  const world = callOpts.world ?? getECSWorld();
   const label = `startRagdollDeathAsync (entity ${entityId})`;
   const refuse = (why: string) => {
     lwarn(`${label}: not dead: ${why}.`);
@@ -197,6 +203,8 @@ export const startRagdollDeathAsync = (
   const data = checked.data!;
   const existing = data.ragdollDeath;
   if (existing) return existing.promise;
+  // A JSON character's `ragdoll.onDeath` under the call's own (p406 T8)
+  const opts = withCharacterDeath(data, callOpts);
   const ragdoll = data.ragdoll;
   const isGoing = ragdoll?.phase === 'ACTIVE';
   const mode = isGoing ? ragdoll.mode : opts.mode ?? ragdoll?.mode;

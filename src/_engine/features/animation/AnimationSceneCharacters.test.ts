@@ -53,6 +53,7 @@ import { PRESENTATION } from './AnimationTypes';
 import { getAnimState } from './graph/AnimGraphApi';
 import { graphTestRuntime, registerGraphTestImport } from './graph/AnimGraphTestRig';
 import { getRagdollBodies, startRagdollAsync, stopRagdoll } from './ragdoll/RagdollApi';
+import { startRagdollDeathAsync } from './ragdoll/RagdollDeath';
 import { makeRagdollTestImport, RAGDOLL_TEST_ROLES } from './ragdoll/RagdollTestFigure';
 
 // p384 Phase 4 (G19): a scene JSON's character on an animated imported visual through a scene
@@ -248,6 +249,59 @@ test("a scene's character's ragdoll is pooled in the load after the bodies, its 
   expect(ragdoll.atRest).toBeNull();
   expect(instance.ragdoll).toBe(ragdoll);
   fns.step = -1;
+  characterSceneHooks.exit?.(undefined);
+  world.clearWorld();
+  getAnimationInstances(world).entityIds.length = 0;
+  getAnimationInstances(world).data.length = 0;
+});
+
+// p406 Phase 5 (T8)
+test("a scene's character's onTumble binds its tumbles in the load, its onDeath its deaths' defaults", async () => {
+  const scene = {
+    ...RAGDOLL_SCENE,
+    id: 'p406Tumble',
+    characters: [
+      {
+        ...RAGDOLL_SCENE.characters![0],
+        ragdoll: {
+          mode: 'VISUAL',
+          onTumble: 'VISUAL',
+          onDeath: { slot: 'fall', rest: 'SLEEP', atRest: { minTime: 3 } },
+        },
+      },
+    ],
+  } as SceneData;
+  setAppData({
+    json: { scenes: { [scene.id]: scene }, ...RAGDOLL_TABLES },
+    sceneFiles: {},
+    tslMaterialFiles: {},
+    postFxFiles: {},
+  });
+  fns.lwarn.mockClear();
+  fns.lerror.mockClear();
+  await loadAsync(scene);
+  const entityId = world.getEntityIdByAppId('fallingMan')!;
+  const instance = world.getComponent(entityId, ComponentType.ANIMATION)!;
+  expect(instance.ragdoll).toMatchObject({ mode: 'VISUAL', phase: 'POOLED' });
+  // Bound in the load by the instance's entity, the character's (its body came after)
+  expect(instance.ragdollTumble?.tumble.characterEntityId).toBe(entityId);
+  expect(getCharacterById('fallingMan')!.entityId).toBe(entityId);
+  // (The test before leaves its character registered: replaced, warned)
+  expect(fns.lwarn).not.toHaveBeenCalledWith(expect.stringMatching(/ragdoll|Ragdoll/));
+  expect(fns.lerror).not.toHaveBeenCalled();
+
+  // A death from code takes the key's slot (the graph has none: at once), rest and atRest; its
+  // own options win
+  expect(await startRagdollDeathAsync(entityId)).toBe(true);
+  expect(fns.lwarn).toHaveBeenCalledWith(
+    expect.stringContaining('its graph has no slot "fall": the ragdoll starts at once.')
+  );
+  expect(instance.ragdollDeath).toMatchObject({ rest: 'SLEEP', opts: { atRest: { minTime: 3 } } });
+  expect(stopRagdoll(entityId, { getUp: false })).toBe(true);
+  expect(await startRagdollDeathAsync(entityId, { slot: 'stand', rest: 'FREEZE' })).toBe(true);
+  expect(instance.ragdollDeath).toMatchObject({ rest: 'FREEZE', opts: { slot: 'stand' } });
+  expect(stopRagdoll(entityId, { getUp: false })).toBe(true);
+
   characterSceneHooks.exit?.(undefined);
   world.clearWorld();
   getAnimationInstances(world).entityIds.length = 0;

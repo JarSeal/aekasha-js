@@ -765,6 +765,101 @@ describe('the gather', () => {
     expect(saved.errors).toContain('__saveData.a[0].ragdoll: "library" has no *.rig.json');
   });
 
+  // p406 Phase 5 (T8)
+  it('fails a death’s slot the graph doesn’t play, a notify its clip lacks and variants for a SIMULATED one', () => {
+    const { roles } = JSON.parse(
+      fs.readFileSync(
+        path.join(SRC_DIR, 'toolkit/models/characters/aekashaMannequin/aekashaMannequin.rig.json'),
+        'utf8'
+      )
+    ) as { roles: Record<string, string> };
+    const hero = FILES['app/characters/hero.character.json'];
+    const withDeath = (ragdoll: object, extra: Record<string, unknown> = {}) =>
+      gather({
+        ...FILES,
+        'toolkit/mannequin/mannequin.rig.json': { importedAsset: 'mannequin', roles },
+        'app/animation/base.clipSet.json': {
+          importId: 'library',
+          clips: {
+            idle: 'Idle',
+            walk: { clip: 'Walk', notifies: [{ name: 'limp', time: 0.2 }] },
+          },
+        },
+        'app/characters/hero.character.json': { ...hero, ragdoll },
+        ...extra,
+      });
+    // The slot and the notify given; the tumble bound too
+    const given = withDeath({
+      mode: 'VISUAL',
+      onTumble: 'VISUAL',
+      onDeath: { slot: 'walk', notify: 'limp', rest: 'SLEEP', atRest: { minTime: 2 } },
+    });
+    expect(given.errors).toBe('');
+    expect((given.json!.scenes.a.characters as { ragdoll: unknown }[])[0].ragdoll).toEqual({
+      mode: 'VISUAL',
+      onTumble: 'VISUAL',
+      onDeath: { slot: 'walk', notify: 'limp', rest: 'SLEEP', atRest: { minTime: 2 } },
+    });
+    // No onDeath: nothing checked (a death from code falls back to straight away)
+    expect(withDeath({ mode: 'VISUAL' }).errors).toBe('');
+    // The defaults: the graph has no slot death
+    const noSlot = withDeath({ mode: 'VISUAL', onDeath: {} });
+    expect(noSlot.isGathered).toBe(false);
+    expect(noSlot.errors).toContain(
+      'hero.character.json: ragdoll.onDeath.slot: the graph "walkRun" plays no clip slot "death" (its death AnimState\'s)'
+    );
+    const noNotify = withDeath({ mode: 'VISUAL', onDeath: { slot: 'walk' } });
+    expect(noNotify.isGathered).toBe(false);
+    expect(noNotify.errors).toContain(
+      'hero.character.json: ragdoll.onDeath.notify: no clip set of the character gives the slot "walk"\'s clip "Walk" the notify "ragdoll" (where its ragdoll starts)'
+    );
+    // A later set's variants fill the slot: their first clip's notify (another set's registration
+    // of the clip counts), one clip for a SIMULATED death
+    const variants = {
+      'app/animation/dying.clipSet.json': {
+        importId: 'library',
+        clips: { walk: { variants: [{ clip: 'Walk' }, { clip: 'Walk_Limp' }] } },
+      },
+      'app/characters/hero.character.json': {
+        ...hero,
+        animation: { graph: 'walkRun', clipSets: ['base', 'tired', 'dying'] },
+        ragdoll: { mode: 'SIMULATED', onDeath: { slot: 'walk', notify: 'limp' } },
+      },
+    };
+    const simulated = withDeath({}, variants);
+    expect(simulated.isGathered).toBe(false);
+    expect(simulated.errors).toContain(
+      'hero.character.json: ragdoll.onDeath.slot: the clip set "dying"\'s slot "walk" has variants, and a SIMULATED death needs one clip (its steps are counted from the clip\'s notify)'
+    );
+    expect(simulated.errors).not.toContain('ragdoll.onDeath.notify');
+    const visual = withDeath(
+      {},
+      {
+        ...variants,
+        'app/characters/hero.character.json': {
+          ...variants['app/characters/hero.character.json'],
+          ragdoll: { mode: 'VISUAL', onDeath: { slot: 'walk', notify: 'limp' } },
+        },
+      }
+    );
+    expect(visual.errors).toBe('');
+    // A save entry's
+    const saved = withDeath(
+      { mode: 'VISUAL' },
+      {
+        'app/characters/hero.character.json': {
+          ...hero,
+          ragdoll: { mode: 'VISUAL' },
+          __saveData: { a: [{ ragdoll: { mode: 'VISUAL', onDeath: { notify: 'limp' } } }] },
+        },
+      }
+    );
+    expect(saved.isGathered).toBe(false);
+    expect(saved.errors).toContain(
+      '__saveData.a[0].ragdoll.onDeath.slot: the graph "walkRun" plays no clip slot "death"'
+    );
+  });
+
   it('checks an inline character’s animation, and a save entry’s', () => {
     const inline = gather({
       ...FILES,

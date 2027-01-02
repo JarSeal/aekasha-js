@@ -77,7 +77,8 @@
         "Hit_Stomach",
         "Yes",
         "Idle_No_Loop",
-        "Dance_Loop"
+        "Dance_Loop",
+        "Death01"
       ]
     },
     "budget": { "downloadMB": 1.3 }

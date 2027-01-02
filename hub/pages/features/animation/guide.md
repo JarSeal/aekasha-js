@@ -24,7 +24,7 @@ An animated model is an ordinary [imported asset](hub:features/scenes-and-assets
 a GLB with skins (a character, a creature, a robot arm) or with animated nodes (a chest, a door,
 a lever). Its clips can be in the same file or in a **clip library**: a GLB of a skeleton and
 clips with no mesh, which every model on that skeleton plays, matched by bone name. The toolkit's
-`ualHumanoid` is one (73 clips for its mannequins). List both in the scene's `importedAssets`.
+`ualHumanoid` is one (74 clips for its mannequins). List both in the scene's `importedAssets`.
 
 The asset pipeline cleans the clips up when it encodes the file (a keep-list, constant tracks,
 redundant keys, cubic curves baked): see
@@ -2469,7 +2469,7 @@ for the copy of the graph.
 
 ### Its clip sets
 
-- `humanoidLocomotion`: the `ualHumanoid` library (73 clips of Quaternius' Universal Animation
+- `humanoidLocomotion`: the `ualHumanoid` library (74 clips of Quaternius' Universal Animation
   Library, CC0) and `ualHumanoid_gapClips` (what the library lacks, made by script, test quality:
   the starts, stops, pivots, crouch turns, running take-off, log roll and get-up, the pistol's draw
   and holster, the carry's idle, the pick-ups and put-downs), for the Ækasha and the UAL mannequin.

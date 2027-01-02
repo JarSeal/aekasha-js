@@ -38,6 +38,7 @@ import {
   getClipSetImportIds,
   getRigErrors,
   listSetClips,
+  readSetClip,
 } from '../../src/_engine/features/animation/AnimationAssetChecks';
 import {
   claimIds,
@@ -227,15 +228,80 @@ export const getCharacterAnimationProblems = (
   return { errors, warnings };
 };
 
+/** A death's defaults (startRagdollDeathAsync's) */
+const DEATH_SLOT = 'death';
+const DEATH_NOTIFY = 'ragdoll';
+
+// p406 Phase 5 (T8)
+/** A character's `ragdoll.onDeath` against its graph and clip sets: its slot one the graph plays,
+ * one clip for a `SIMULATED` ragdoll (its steps are counted from it), and its clip's notify named
+ * by one of its sets. Nothing for what the animation's check reports (an unknown graph or set, an
+ * unfilled slot, a graph with problems). */
+const getRagdollDeathProblems = (
+  reg: Pick<Registries, 'animGraphs' | 'clipSets'>,
+  ragdoll: NonNullable<CharacterFields['ragdoll']>,
+  animation: NonNullable<CharacterFields['animation']>,
+  where: string
+): string[] => {
+  const { onDeath, mode } = ragdoll;
+  const graph = reg.animGraphs[animation.graph];
+  const slots = onDeath && graph ? getAnimGraphSlots(graph) : null;
+  if (!onDeath || !slots) return [];
+  const slot = onDeath.slot ?? DEATH_SLOT;
+  const notify = onDeath.notify ?? DEATH_NOTIFY;
+  if (!slots.includes(slot)) {
+    return [
+      `${where}ragdoll.onDeath.slot: the graph "${animation.graph}" plays no clip slot "${slot}" (its death AnimState's)`,
+    ];
+  }
+  const sets = (animation.clipSets ?? []).flatMap((id) =>
+    reg.clipSets[id] ? [[id, reg.clipSets[id]] as const] : []
+  );
+  // The slot as the attach resolves it: from the last set to the first
+  const filling = [...sets].reverse().find(([, set]) => set.clips[slot] !== undefined);
+  if (!filling) return [];
+  const [setId, set] = filling;
+  const def = set.clips[slot];
+  const errors: string[] = [];
+  const isVariants = typeof def === 'object' && 'variants' in def;
+  if (isVariants && mode === 'SIMULATED') {
+    errors.push(
+      `${where}ragdoll.onDeath.slot: the clip set "${setId}"'s slot "${slot}" has variants, and a SIMULATED death needs one clip (its steps are counted from the clip's notify)`
+    );
+  }
+  const clip = readSetClip(set, isVariants ? def.variants[0].clip : def);
+  // A clip's notifies are the clip's, whichever set gives them
+  const isNamed = sets.some(([, other]) =>
+    listSetClips(other).some(([, otherDef]) => {
+      const { importId, name } = readSetClip(other, otherDef);
+      return (
+        importId === clip.importId &&
+        name === clip.name &&
+        typeof otherDef === 'object' &&
+        'clip' in otherDef &&
+        !!otherDef.notifies?.some((n) => n.name === notify)
+      );
+    })
+  );
+  if (!isNamed) {
+    errors.push(
+      `${where}ragdoll.onDeath.notify: no clip set of the character gives the slot "${slot}"'s clip "${clip.name}" the notify "${notify}" (where its ragdoll starts)`
+    );
+  }
+  return errors;
+};
+
 // p406 Phase 4 (H9)
 /**
  * A character's `ragdoll` against its animation and its visual's import: it needs the
  * `animation` (its visual's instance gets the ragdoll) and the import's rig JSON with the roles a
- * ragdoll needs (the body plan is made from them). Errors only.
+ * ragdoll needs (the body plan is made from them); p406 Phase 5: its `onDeath`'s slot one its graph
+ * plays, its notify one its clip sets give that slot's clip, and one clip for a `SIMULATED`
+ * ragdoll. Errors only.
  * @internal
  */
 export const getCharacterRagdollProblems = (
-  reg: Pick<Registries, 'importedAssets' | 'rigs' | 'rigsByImport'>,
+  reg: Pick<Registries, 'animGraphs' | 'clipSets' | 'importedAssets' | 'rigs' | 'rigsByImport'>,
   { ragdoll, animation, visual }: Pick<CharacterFields, 'ragdoll' | 'animation' | 'visual'>,
   where = ''
 ): string[] => {
@@ -245,13 +311,17 @@ export const getCharacterRagdollProblems = (
       `${where}ragdoll: needs the character's animation (the ragdoll is its visual's animated instance's)`,
     ];
   }
+  const death = getRagdollDeathProblems(reg, ragdoll, animation, where);
   // A visual that isn't an import: the animation's error says so
   const importId = 'mesh' in visual && reg.importedAssets[visual.mesh] ? visual.mesh : undefined;
-  if (importId === undefined) return [];
+  if (importId === undefined) return death;
   const rigId = reg.rigsByImport[importId];
-  return getCharacterRagdollRigErrors(importId, rigId ? reg.rigs[rigId] : undefined).map(
-    (error) => `${where}${error}`
-  );
+  return [
+    ...getCharacterRagdollRigErrors(importId, rigId ? reg.rigs[rigId] : undefined).map(
+      (error) => `${where}${error}`
+    ),
+    ...death,
+  ];
 };
 
 /** A character's graph's IK modifiers against its visual's import (p401): a bone by name its

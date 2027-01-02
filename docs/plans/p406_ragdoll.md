@@ -1371,6 +1371,36 @@ Code: `createRagdollPlan`'s `massUniformity` now defaults to 0.25. The tests tha
   - **The revive:** a frozen corpse at the ragdoll (placed, handed over once shown, into a get-up, `dead` false); at the capsule (handed over at once, the capsule untouched); a stop during the clip (the death cancelled, the promise false, never started).
 - **Checks:** `yarn test` 8489 passed. `tsc` on both projects is clean. Lint is clean. The docs ratchet is at 100 % (ragdoll 123 → 144 exports), not recorded yet.
 
+**Section 3: the key, the toolkit graph and the clip (2027-01-02).**
+- **The key** (T8, `CharacterSchema.ts`): `CharacterRagdollSchema` gains `onTumble?: 'VISUAL'` (a literal) and `onDeath?` (`CharacterRagdollDeathSchema`, strict: `slot?`, `notify?` (non-empty strings), `rest?: 'FREEZE' | 'SLEEP'`, `atRest?: { minTime? (≥ 0), still? (> 0) }`, strict too). A `superRefine` refuses `onTumble` on a `SIMULATED` key at `ragdoll.onTumble`, naming why.
+- **The load** (`AnimationSceneSpawn.ts`' `createSceneCharacterRagdolls`, after the pool's create):
+  - `setRagdollCharacterDeath(data, onDeath)` keeps the defaults in a `WeakMap` beside the get-up's (`RagdollCharacter.ts`; `withCharacterDeath` puts them under a call's own, a copy only when there are some). `startRagdollDeathAsync` applies them after its instance check, so `death.opts` holds the merged options and the runtime's `atRest` read needs no change.
+  - **Found: `setRagdollOnTumble` can't be called from the load.** The character's body, and so its `CHARACTER`, comes in the physics settle, after `objectsCreated`, so `findRagdollCharacter` finds none and the call refuses. The binding is split out as `bindRagdollTumble(data, entityId, characterEntityId, opts, world)` (`@internal`, unchecked), which `setRagdollOnTumble` calls after its checks and the load calls with the instance's own entity: a JSON character's `CHARACTER` is made on its visual's group, the instance's root. The listener filters `character.stepEvent` by that entity, so it hears the character once it exists.
+- **The gather** (`devTools/gather/animation.ts`' `getCharacterRagdollProblems`, now given the graphs and sets too, so the asset, a save entry and an inline character are all checked): only with `onDeath`, whose slot (default `death`) must be one the graph plays (`compileAnimGraph`'s slots), the set filling it (the last of the character's that does) one clip for a `SIMULATED` key, and its clip (a variant's first) given the notify (default `ragdoll`) by any of the character's sets (a clip's notifies are the clip's). Errors, as T8 says. A notify a scene registers in code fails the gather then: a JSON character's death names its notify in data. Nothing is checked without `onDeath` (a death from code starts at once without a slot, warned).
+- **The clip** (T9): `Death01` (UAL 1, 72 frames at 30 fps: it clutches its stomach, the knees bend, and it falls onto its back, its root still until 0.8 s and then 0.65 m back) falls cleanly; `Death02` isn't needed.
+  - **The notify `ragdoll` at 0.667 s** (frame 20): the knees have given (the pelvis 0.21 m down) and the topple back has begun (the pelvis moving back at 0.8 m/s, speeding up). Measured in a background Blender from UAL1.blend (the pelvis, head and knee angles per frame, and renders from the side and front). The same time in both sets (the MPFB clips are baked frame for frame). Not yet looked at in the animation editor: Section 4's look.
+  - **The builds:** the keep list gains `Death01` at its end. `buildUalHumanoid.py library` and `buildMpfbHuman.py clips`: each GLB gains `Death01`, and every other clip's channels are byte-identical to before (a script comparing each animation's samplers' bytes). Only an accessor index moved in the skins, their inverse binds unchanged. `mpfbHumanGapClips.glb` and `mpfbHumanRifleClips.glb` came out byte-identical.
+  - **The retarget's check:** `Death01`'s ankle is 56.1 mm off the library's. That's in line with the other clips that lie or roll (`KipUp` 67.6, `Roll` 66.0, `LayToIdle` 53.6).
+  - **The encode:** `checkUalPlayback.py library mpfb` puts the encoded `Death01` within 0.38 mm of its source on the library and 0.76 mm on the MPFB human.
+  - **The budgets:** `ualHumanoid` is 1.26 MB of 1.3. `mpfbHumanClips` at 1.41 MB went over its 1.4 MB budget, raised to 1.45. The Hub's counts (73 → 74 clips: the toolkit, animation and the two animation technique pages), the readme's and the root's are updated. The root's and the readme's other lines wait for Section 5.
+- **The toolkit graph** (T9):
+  - The Fact `dead` (`BOOL`) and the AnimState `death` (`{ slot: 'death' }`, `ONCE`, `onEnter` `airborne` false, `fullBody` true, `bodyAction` true; `BODY` yaw, tilt and height: the capsule is `HELD` and the clip lies down in place).
+  - The rows: `* → death` on `dead && !ragdoll` (priority 4, 0.2 s `INERTIALIZE`), and `&& !dead` on the tumble's, both take-offs' and the slide's any-state rows.
+  - Section 2's row out: `death → idle` on `!dead` (priority 3, 0.3 s `INERTIALIZE`), for a death cancelled during its clip. So `death` leaves only by `* → ragdoll` or a cancel.
+  - `FOOT_LOCK`'s and `FOOT_IK`'s weights gain `&& !dead`.
+  - The `LIMB_CLAMP` isn't on `death`: the ragdoll takes over at the clip's knees, before the body is near the floor.
+  - With `bodyAction` true, the `hit` layer's weight stays open: a hit still plays on the dying.
+  - The graph's description has a sentence on the death.
+  - The clip sets: `death` (`Death01`, the notify `ragdoll` at 0.667 s) in `humanoidLocomotion` and `humanoidLocomotionMpfb`, after the get-ups. The library's description says where the time comes from.
+- **Still open, for the look (Section 4):** the toolkit `ragdoll` AnimState's `HOLD` (Section 1's note) stays `BODY`.
+- **Tests:**
+  - `CharacterSchema.test.ts`: the keys, the refinement, and the key's refusals.
+  - `devTools/gather/animation.test.ts`: given and at the defaults, no slot, no notify, a later set's variants for `SIMULATED` (refused) and `VISUAL` (the first variant's notify, given by another set), and a save entry's.
+  - `AnimationSceneCharacters.test.ts`: a `VISUAL` key with both, on real Rapier. The binding is made in the load by the instance's entity, which is the character's once its body exists. A death from code takes the key's slot, rest and `atRest`, and a call's own options win.
+  - `humanoidLocomotionGraph.test.ts`: the Fact; `death`'s slot, loop, modes and Vars; in from eleven AnimStates over the tumble, a take-off and the slide; the ragdoll's row over it; nothing but the ragdoll and a cancel out of it; the other any-state rows shut while dead; the feet off; the upper layers off and the hit layer open. Its lists gain `death`, and the any-state rows now number 6.
+  - `humanoidLocomotionClipSets.test.ts` passes unchanged: the two sets agree, and the notify isn't a foot's.
+- **Checks:** `yarn test` 8492 passed. `tsc` on both projects is clean. Lint is clean. The docs ratchet is at 100 % (ragdoll 123 → 148 exports, graph 429 → 431), not recorded yet. `yarn assets` was run whole, pruning the old outputs.
+
 ### Phase 6: The `ragdoll` example
 - `src/app/examples/ragdoll/`: a character knocked down (a push), lying, getting up; a death; a `SIMULATED` body falling on crates. The scene runner's configurations.
 

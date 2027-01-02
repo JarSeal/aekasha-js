@@ -256,7 +256,7 @@ yarn assets --only myHeroClips
 
 Its run line counts the clips and their channels before and after: the pipeline drops the tracks
 your clips leave at rest and the keys their neighbours interpolate to, the pose kept within a
-hair (the library's 73 clips within 1 mm). How the import JSON's
+hair (the library's 74 clips within 1 mm). How the import JSON's
 `optimize.animation` keeps some clips of a large file and what the manifest says of each clip:
 [Skins and animations](hub:techniques/asset-optimization#skins-and-animations).
 

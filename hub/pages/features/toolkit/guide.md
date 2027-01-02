@@ -304,9 +304,9 @@ The animated models, each with its import JSON (CC0, the sources in `models/CRED
 The clip libraries (`animations/<id>/`, the sources in `animations/CREDITS.md`) and the locomotion
 graph, for the [Animation](hub:features/animation) feature:
 
-- **`ualHumanoid`:** 73 clips of Quaternius' Universal Animation Library 1 and 2 (CC0): idles,
+- **`ualHumanoid`:** 74 clips of Quaternius' Universal Animation Library 1 and 2 (CC0): idles,
   walks and jogs in eight directions, a sprint, the crouch, jumps, landings, a roll, a slide,
-  getting up and more, with root motion. A GLB of a skeleton and clips, no mesh: every model on
+  getting up, a death and more, with root motion. A GLB of a skeleton and clips, no mesh: every model on
   its skeleton plays them.
 - **`ualHumanoid_gapClips`:** 31 clips the library lacks: movement (walk and jog starts, starts
   at an angle, stops, the jog pivots, crouch turns, a running take-off, a log roll and its start,

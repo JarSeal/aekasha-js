@@ -167,7 +167,7 @@ describe('CharacterAssetSchema', () => {
     ).toEqual([]);
   });
 
-  it('takes a ragdoll: its mode, mass, hands and default get-up (p406 Phase 4)', () => {
+  it('takes a ragdoll: its mode, mass, hands, default get-up, tumbles and deaths (p406 Phases 4-5)', () => {
     const asset = (ragdoll: unknown) => ({
       controller: { kind: 'DYNAMIC_CHARACTER' },
       visual: { mesh: 'aekashaMannequin' },
@@ -186,8 +186,39 @@ describe('CharacterAssetSchema', () => {
     ).toEqual([
       'ragdoll.totalMass: Too small: expected number to be >0',
       'ragdoll.getUp: Invalid option: expected one of "MANUAL"|"AT_REST"',
-      // Phase 5's keys aren't yet
-      'ragdoll: Unrecognized key: "onTumble"',
+      'ragdoll.onTumble: Invalid input: expected "VISUAL"',
+    ]);
+    // Phase 5 (T8): the tumbles shown as a VISUAL ragdoll, and the deaths' defaults
+    expect(
+      getIssues(
+        asset({
+          mode: 'VISUAL',
+          onTumble: 'VISUAL',
+          onDeath: {
+            slot: 'fall',
+            notify: 'limp',
+            rest: 'SLEEP',
+            atRest: { minTime: 2, still: 0.01 },
+          },
+        })
+      )
+    ).toEqual([]);
+    expect(getIssues(asset({ mode: 'SIMULATED', onDeath: {} }))).toEqual([]);
+    expect(getIssues(asset({ mode: 'SIMULATED', onTumble: 'VISUAL' }))).toEqual([
+      "ragdoll.onTumble: a tumble is shown as a VISUAL ragdoll (the capsule tumbles on), and the character's ragdoll is SIMULATED",
+    ]);
+    expect(
+      getIssues(
+        asset({
+          mode: 'VISUAL',
+          onDeath: { slot: '', rest: 'FROZEN', atRest: { still: 0 }, at: 1 },
+        })
+      )
+    ).toEqual([
+      'ragdoll.onDeath.slot: Too small: expected string to have >=1 characters',
+      'ragdoll.onDeath.rest: Invalid option: expected one of "FREEZE"|"SLEEP"',
+      'ragdoll.onDeath.atRest.still: Too small: expected number to be >0',
+      'ragdoll.onDeath: Unrecognized key: "at"',
     ]);
     // Inline in a scene, and in a save entry
     expect(

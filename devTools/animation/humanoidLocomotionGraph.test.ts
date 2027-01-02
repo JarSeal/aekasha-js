@@ -24,7 +24,7 @@ import { SRC_DIR } from '../paths';
 // L37): its crouch and the ground ahead; p386 Phase 1 (U2, U4, U5): its upper layer, and Phase 2
 // (U9, U10): the stances' machine and the one-hand carry's layer, Phase 3 (U13-U15): the aim
 // layer and the AIM_YAW, Phase 4 (U17, U21-U24): the actions and the gesture layer, and Phase 5
-// (U29-U32): the hits, the breath and the rifle's aim; p403 Phase 3: the AIM_IK and the LOOK_AT; p404 Phase 2: the HAND_IKs, and Phase 5: the rifle's; p406 Phase 4 (H7): the ragdoll's way in and out; its compiled rows and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
+// (U29-U32): the hits, the breath and the rifle's aim; p403 Phase 3: the AIM_IK and the LOOK_AT; p404 Phase 2: the HAND_IKs, and Phase 5: the rifle's; p406 Phase 4 (H7): the ragdoll's way in and out, and Phase 5 (T9): the death; its compiled rows and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
 // checks the graph's data says what the plan decided)
 
 const HUMANOID_LOCOMOTION_DIR = path.join(SRC_DIR, 'toolkit/animations/humanoidLocomotion');
@@ -326,6 +326,7 @@ describe('the humanoid locomotion graph', () => {
       'tumble',
       'getUpBack',
       'ragdoll',
+      'death',
       'slide loop',
       'slideExit',
     ]) {
@@ -369,8 +370,10 @@ describe('the humanoid locomotion graph', () => {
     for (const locomotionState of ['SLIDE', 'TUMBLE', 'GET_UP']) {
       expect(weightOf({ isGrounded: true, locomotionState }), locomotionState).toBe(0);
     }
-    // A ragdoll: a VISUAL one's held capsule reads IDLE, grounded (p406 Phase 4)
+    // A ragdoll: a VISUAL one's held capsule reads IDLE, grounded (p406 Phase 4), and a death's
+    // clip on a held capsule (Phase 5)
     expect(weightOf({ isGrounded: true, locomotionState: 'IDLE', ragdoll: true })).toBe(0);
+    expect(weightOf({ isGrounded: true, locomotionState: 'IDLE', dead: true })).toBe(0);
   });
 
   // p403 Phase 3
@@ -631,6 +634,7 @@ describe('the humanoid locomotion graph', () => {
       expect(weightOf({ isGrounded: true, locomotionState }), locomotionState).toBe(0);
     }
     expect(weightOf({ isGrounded: true, locomotionState: 'IDLE', ragdoll: true })).toBe(0);
+    expect(weightOf({ isGrounded: true, locomotionState: 'IDLE', dead: true })).toBe(0);
   });
 
   it('lands back on the ground under 6.5 m/s, hard or rolling past it; the tumble wins', () => {
@@ -675,7 +679,7 @@ describe('the humanoid locomotion graph', () => {
     for (const name of ['air', 'jumpStart', 'jumpStartRunning']) {
       expect(setsAirborne(stateOf(name)), name).toBe(1);
     }
-    for (const name of ['landHard', 'roll', 'tumble', 'ragdoll']) {
+    for (const name of ['landHard', 'roll', 'tumble', 'ragdoll', 'death']) {
       expect(setsAirborne(stateOf(name)), name).toBe(0);
     }
     expect(setsAirborne(impact.states[1])).toBe(0);
@@ -769,6 +773,8 @@ describe('the humanoid locomotion graph', () => {
       'getUpFront',
       'getUpBack',
       'ragdoll',
+      // p406 Phase 5 (T9)
+      'death',
       // p386 U22: the full-body actions (the carries' ways in and out aren't: U23)
       'interactLow',
       'throw',
@@ -1161,9 +1167,11 @@ describe('the humanoid locomotion graph', () => {
       expect(
         written.filter(([name, value]) => value === null && !name.includes(' stop: '))
       ).toEqual([]);
-      expect(written.filter(([, value]) => value === 1).map(([name]) => name)).toEqual(
-        BODY_ACTIONS
-      );
+      // A death (p406 T9): the hits still land on the dying
+      expect(written.filter(([, value]) => value === 1).map(([name]) => name)).toEqual([
+        'death',
+        ...BODY_ACTIONS,
+      ]);
       // The carries' halves in the upper layers aren't full body (U23)
       for (const name of ['carryPickUp', 'carryPutDown']) {
         expect(writesVar(base, name, 'fullBody'), name).toBe(0);
@@ -1518,7 +1526,7 @@ describe('the humanoid locomotion graph', () => {
 
     // Every other any-state row waits for the ragdoll's end; the hits' are the full body's
     const anyRows = base.rows[base.states.indexOf(stateOf('idle'))].filter(({ isAny }) => isAny);
-    expect(anyRows.length).toBe(5);
+    expect(anyRows.length).toBe(6);
     for (const row of anyRows) {
       if (row === into) continue;
       const set = { ragdoll: true, takeOff: true, speed: 3, locomotionStateTime: 1 };
@@ -1529,6 +1537,104 @@ describe('the humanoid locomotion graph', () => {
       }
     }
     expect(fire('none', { hit: true, fullBody: true }, -1, hit)).toBeNull();
+  });
+
+  // p406 Phase 5 (T9)
+  it('plays the death clip from anywhere while dead, until its ragdoll takes over', () => {
+    expect(definition.facts?.dead).toEqual({ type: 'BOOL' });
+    expect(graph.valueSlots.get('dead')).toBeLessThan(graph.factCount);
+    const death = stateOf('death');
+    expect(Array.from(death.slots, (slot) => graph.slots[slot])).toEqual(['death']);
+    expect(death).toMatchObject({
+      loop: 'ONCE',
+      yaw: ANIM_YAW.BODY,
+      tilt: ANIM_TILT.BODY,
+      height: ANIM_HEIGHT.BODY,
+    });
+    expect(writesVar(base, 'death', 'fullBody')).toBe(1);
+    expect(writesVar(base, 'death', 'bodyAction')).toBe(1);
+    expect(writesVar(base, 'death', 'airborne')).toBe(0);
+
+    // In from anywhere, over the tumble, a take-off and a slide, the ragdoll's row over it
+    const froms = [
+      'idle',
+      'move loop',
+      'move start: jogStartFwd',
+      'crouchMove',
+      'air',
+      'landHard',
+      'slide loop',
+      'tumble',
+      'getUpFront',
+      'dance',
+      'carryPickUp',
+    ];
+    for (const from of froms) {
+      expect(fire(from, { dead: true }), from).toBe('death');
+      expect(fire(from, { dead: true, locomotionState: 'TUMBLE' }), from).toBe('death');
+      expect(fire(from, { dead: true, takeOff: true, speed: 3 }), from).toBe('death');
+      expect(
+        fire(from, { dead: true, locomotionState: 'SLIDE', locomotionStateTime: 1 }),
+        from
+      ).toBe('death');
+      expect(fire(from, { dead: true, ragdoll: true }), from).toBe('ragdoll');
+    }
+    const into = base.rows[base.states.indexOf(stateOf('idle'))].find(
+      (row) => row.to === base.states.indexOf(death)
+    )!;
+    expect(into).toMatchObject({
+      isAny: true,
+      priority: 4,
+      duration: 0.2,
+      kind: ANIM_TRANSITION_KIND.INERTIALIZE,
+    });
+    // A dead ragdoll stays in ragdoll: nothing takes it back into the clip
+    expect(fire('ragdoll', { dead: true, ragdoll: true })).toBeNull();
+
+    // Out only by the ragdoll's start, or by a cancel (dead false) into idle: not by the held
+    // capsule's state, a take-off, a land, a move, a crouch or an action
+    const held: Values[] = [
+      {},
+      { locomotionState: 'IDLE', isGrounded: true },
+      { locomotionState: 'TUMBLE', locomotionStateTime: 3 },
+      { locomotionState: 'SLIDE', locomotionStateTime: 1 },
+      { locomotionState: 'FALL', groundGap: 2 },
+      { takeOff: true, speed: 3 },
+      { land: true, landSpeed: 8 },
+      { ...STANDING, intentForward: 1 },
+      { wantsCrouch: true },
+      { stopAction: true },
+    ];
+    for (const set of held) {
+      expect(fire('death', { ...set, dead: true }), JSON.stringify(set)).toBeNull();
+    }
+    expect(fireAt('death', { dead: true }, 1, base)).toBeNull();
+    expect(fire('death', { dead: true, ragdoll: true })).toBe('ragdoll');
+    expect(fire('death', {})).toBe('idle');
+    expect(fire('death', { locomotionState: 'TUMBLE' })).toBe('idle');
+    const out = base.rows[base.states.indexOf(death)].filter(({ isAny }) => !isAny);
+    expect(out.map((row) => nameOf(row.to))).toEqual(['idle']);
+    expect(out[0]).toMatchObject({
+      priority: 3,
+      duration: 0.3,
+      kind: ANIM_TRANSITION_KIND.INERTIALIZE,
+    });
+
+    // While dead no other any-state row fires: the tumble, the take-offs and the slide
+    const anyRows = base.rows[base.states.indexOf(stateOf('idle'))].filter(({ isAny }) => isAny);
+    for (const row of anyRows) {
+      if (row === into) continue;
+      const set = { dead: true, takeOff: true, speed: 3, locomotionStateTime: 1 };
+      for (const locomotionState of ['TUMBLE', 'SLIDE']) {
+        expect(
+          evaluateCondition(row.condition!, valuesOf({ ...set, locomotionState }), stack),
+          `${anyRows.indexOf(row)} ${locomotionState}`
+        ).toBe(false);
+      }
+    }
+    // The upper layers are off (fullBody); the hits' layer takes a hit (bodyAction)
+    expect(weightOf(upper, { upperOn: true, fullBody: true })).toBe(0);
+    expect(weightOf(hit, { hitOn: true, fullBody: true, bodyAction: true })).toBe(1);
   });
 
   describe('the ground ahead', () => {

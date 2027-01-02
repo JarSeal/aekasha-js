@@ -30,10 +30,10 @@
       "$ref": "#/definitions/__schema188"
     },
     "__sourcePath": {
-      "$ref": "#/definitions/__schema196"
+      "$ref": "#/definitions/__schema210"
     },
     "__saveData": {
-      "$ref": "#/definitions/__schema197"
+      "$ref": "#/definitions/__schema211"
     }
   },
   "required": [
@@ -2015,6 +2015,12 @@
         },
         "getUp": {
           "$ref": "#/definitions/__schema194"
+        },
+        "onTumble": {
+          "$ref": "#/definitions/__schema196"
+        },
+        "onDeath": {
+          "$ref": "#/definitions/__schema198"
         }
       },
       "required": [
@@ -2070,18 +2076,125 @@
       ]
     },
     "__schema196": {
-      "type": "string",
-      "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
-    },
-    "__schema197": {
-      "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
+      "description": "The character's tumbles shown as its VISUAL ragdoll (setRagdollOnTumble, bound in the load): the capsule tumbles as before, the ragdoll lies where it falls and gets up where the capsule is. Needs mode VISUAL.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema198"
+          "$ref": "#/definitions/__schema197"
         }
       ]
     },
+    "__schema197": {
+      "type": "string",
+      "const": "VISUAL"
+    },
     "__schema198": {
+      "type": "object",
+      "properties": {
+        "slot": {
+          "$ref": "#/definitions/__schema199"
+        },
+        "notify": {
+          "$ref": "#/definitions/__schema201"
+        },
+        "rest": {
+          "$ref": "#/definitions/__schema203"
+        },
+        "atRest": {
+          "$ref": "#/definitions/__schema205"
+        }
+      },
+      "additionalProperties": false,
+      "description": "The defaults of the character's startRagdollDeathAsync calls (a call's own options win): the death clip's slot and notify, and how it rests."
+    },
+    "__schema199": {
+      "description": "The character's graph's clip slot its death AnimState plays (default death).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema200"
+        }
+      ]
+    },
+    "__schema200": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema201": {
+      "description": "The death clip's notify the ragdoll starts at (default ragdoll): where the knees give. Its clip sets must name it.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema202"
+        }
+      ]
+    },
+    "__schema202": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema203": {
+      "description": "How the dead ragdoll rests once it lies still: FREEZE (its bodies disabled where they lie, the pose held, no bones a frame; the default for VISUAL) or SLEEP (the bodies stay in the world for Rapier to sleep, a hit wakes them; the default for SIMULATED).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema204"
+        }
+      ]
+    },
+    "__schema204": {
+      "type": "string",
+      "enum": [
+        "FREEZE",
+        "SLEEP"
+      ]
+    },
+    "__schema205": {
+      "type": "object",
+      "properties": {
+        "minTime": {
+          "$ref": "#/definitions/__schema206"
+        },
+        "still": {
+          "$ref": "#/definitions/__schema208"
+        }
+      },
+      "additionalProperties": false,
+      "description": "When the dead ragdoll lies still enough to rest (its atRest)."
+    },
+    "__schema206": {
+      "description": "Seconds after the start before it may rest (default 1.5).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema207"
+        }
+      ]
+    },
+    "__schema207": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema208": {
+      "description": "Metres: it lies still once no body's position has moved more than this over the last half second (default 0.02).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema209"
+        }
+      ]
+    },
+    "__schema209": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema210": {
+      "type": "string",
+      "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
+    },
+    "__schema211": {
+      "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema212"
+        }
+      ]
+    },
+    "__schema212": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -2124,19 +2237,19 @@
               "type": "object",
               "properties": {
                 "date": {
-                  "$ref": "#/definitions/__schema199"
+                  "$ref": "#/definitions/__schema213"
                 },
                 "engineVersion": {
-                  "$ref": "#/definitions/__schema201"
+                  "$ref": "#/definitions/__schema215"
                 },
                 "toolkitVersion": {
-                  "$ref": "#/definitions/__schema203"
+                  "$ref": "#/definitions/__schema217"
                 },
                 "appVersion": {
-                  "$ref": "#/definitions/__schema204"
+                  "$ref": "#/definitions/__schema218"
                 },
                 "author": {
-                  "$ref": "#/definitions/__schema205"
+                  "$ref": "#/definitions/__schema219"
                 }
               },
               "additionalProperties": false,
@@ -2147,54 +2260,54 @@
         }
       }
     },
-    "__schema199": {
+    "__schema213": {
       "description": "When the entry was saved: milliseconds since the UNIX epoch.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema200"
+          "$ref": "#/definitions/__schema214"
         }
       ]
     },
-    "__schema200": {
+    "__schema214": {
       "type": "number"
     },
-    "__schema201": {
+    "__schema215": {
       "description": "The engine's version when it was saved.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema202"
+          "$ref": "#/definitions/__schema216"
         }
       ]
     },
-    "__schema202": {
+    "__schema216": {
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$"
     },
-    "__schema203": {
+    "__schema217": {
       "description": "The toolkit's version when it was saved.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema202"
+          "$ref": "#/definitions/__schema216"
         }
       ]
     },
-    "__schema204": {
+    "__schema218": {
       "description": "The app's version when it was saved.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema202"
+          "$ref": "#/definitions/__schema216"
         }
       ]
     },
-    "__schema205": {
+    "__schema219": {
       "description": "Who saved the entry: git's user.name on the dev server's machine.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema206"
+          "$ref": "#/definitions/__schema220"
         }
       ]
     },
-    "__schema206": {
+    "__schema220": {
       "type": "string"
     }
   }

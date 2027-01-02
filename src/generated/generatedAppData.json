@@ -1724,12 +1724,12 @@
             "name": "UAL humanoid clips",
             "description": "Quaternius' Universal Animation Library 1 and 2 (CC0, quaternius.com): the clips on the animation epic's list, with root motion on root, on the library's 65-bone skeleton (no mesh). Built from source/raw/ by devTools/blender/buildUalHumanoid.py; the keep list here is the one it exports."
           },
-          "__fileSize": 4387748,
+          "__fileSize": 4491400,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.be15d005.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.fe481ecd.glb",
           "__bytes": {
-            "in": 4387748,
-            "out": 1230200
+            "in": 4491400,
+            "out": 1260956
           },
           "__vramBytes": {
             "in": 0,
@@ -3418,6 +3418,23 @@
                   ],
                   "distance": 0,
                   "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Death01",
+                "duration": 2.4,
+                "frameRate": 30,
+                "frames": 72,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -0.65
+                  ],
+                  "distance": 0.65,
+                  "speed": 0.2708,
                   "turn": 0
                 }
               },
@@ -10107,12 +10124,12 @@
             "name": "UAL humanoid clips",
             "description": "Quaternius' Universal Animation Library 1 and 2 (CC0, quaternius.com): the clips on the animation epic's list, with root motion on root, on the library's 65-bone skeleton (no mesh). Built from source/raw/ by devTools/blender/buildUalHumanoid.py; the keep list here is the one it exports."
           },
-          "__fileSize": 4387748,
+          "__fileSize": 4491400,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.be15d005.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.fe481ecd.glb",
           "__bytes": {
-            "in": 4387748,
-            "out": 1230200
+            "in": 4491400,
+            "out": 1260956
           },
           "__vramBytes": {
             "in": 0,
@@ -11801,6 +11818,23 @@
                   ],
                   "distance": 0,
                   "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Death01",
+                "duration": 2.4,
+                "frameRate": 30,
+                "frames": 72,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -0.65
+                  ],
+                  "distance": 0.65,
+                  "speed": 0.2708,
                   "turn": 0
                 }
               },
@@ -16855,12 +16889,12 @@
             "name": "UAL humanoid clips",
             "description": "Quaternius' Universal Animation Library 1 and 2 (CC0, quaternius.com): the clips on the animation epic's list, with root motion on root, on the library's 65-bone skeleton (no mesh). Built from source/raw/ by devTools/blender/buildUalHumanoid.py; the keep list here is the one it exports."
           },
-          "__fileSize": 4387748,
+          "__fileSize": 4491400,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.be15d005.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.fe481ecd.glb",
           "__bytes": {
-            "in": 4387748,
-            "out": 1230200
+            "in": 4491400,
+            "out": 1260956
           },
           "__vramBytes": {
             "in": 0,
@@ -18549,6 +18583,23 @@
                   ],
                   "distance": 0,
                   "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Death01",
+                "duration": 2.4,
+                "frameRate": 30,
+                "frames": 72,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -0.65
+                  ],
+                  "distance": 0.65,
+                  "speed": 0.2708,
                   "turn": 0
                 }
               },
@@ -25353,12 +25404,12 @@
             "name": "UAL humanoid clips",
             "description": "Quaternius' Universal Animation Library 1 and 2 (CC0, quaternius.com): the clips on the animation epic's list, with root motion on root, on the library's 65-bone skeleton (no mesh). Built from source/raw/ by devTools/blender/buildUalHumanoid.py; the keep list here is the one it exports."
           },
-          "__fileSize": 4387748,
+          "__fileSize": 4491400,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.be15d005.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.fe481ecd.glb",
           "__bytes": {
-            "in": 4387748,
-            "out": 1230200
+            "in": 4491400,
+            "out": 1260956
           },
           "__vramBytes": {
             "in": 0,
@@ -27047,6 +27098,23 @@
                   ],
                   "distance": 0,
                   "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Death01",
+                "duration": 2.4,
+                "frameRate": 30,
+                "frames": 72,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -0.65
+                  ],
+                  "distance": 0.65,
+                  "speed": 0.2708,
                   "turn": 0
                 }
               },
@@ -35824,14 +35892,14 @@
           "fileName": "./mpfbHumanClips.glb",
           "debugData": {
             "name": "MPFB human clips",
-            "description": "ualHumanoid's clips (Quaternius' Universal Animation Library 1 and 2, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame: the 73 clips under their library names, root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
+            "description": "ualHumanoid's clips (Quaternius' Universal Animation Library 1 and 2, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame: the 74 clips under their library names, root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
           },
-          "__fileSize": 9319552,
+          "__fileSize": 9490884,
           "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanClips.glb",
-          "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanClips.3b15a54c.glb",
+          "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanClips.3e9a0588.glb",
           "__bytes": {
-            "in": 9319552,
-            "out": 1372084
+            "in": 9490884,
+            "out": 1405320
           },
           "__vramBytes": {
             "in": 0,
@@ -39698,6 +39766,23 @@
                   ],
                   "distance": 0,
                   "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Death01",
+                "duration": 2.4,
+                "frameRate": 30,
+                "frames": 72,
+                "tracks": 56,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -0.6473
+                  ],
+                  "distance": 0.6473,
+                  "speed": 0.2697,
                   "turn": 0
                 }
               },
@@ -48175,12 +48260,12 @@
             "name": "UAL humanoid clips",
             "description": "Quaternius' Universal Animation Library 1 and 2 (CC0, quaternius.com): the clips on the animation epic's list, with root motion on root, on the library's 65-bone skeleton (no mesh). Built from source/raw/ by devTools/blender/buildUalHumanoid.py; the keep list here is the one it exports."
           },
-          "__fileSize": 4387748,
+          "__fileSize": 4491400,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.be15d005.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.fe481ecd.glb",
           "__bytes": {
-            "in": 4387748,
-            "out": 1230200
+            "in": 4491400,
+            "out": 1260956
           },
           "__vramBytes": {
             "in": 0,
@@ -49869,6 +49954,23 @@
                   ],
                   "distance": 0,
                   "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Death01",
+                "duration": 2.4,
+                "frameRate": 30,
+                "frames": 72,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -0.65
+                  ],
+                  "distance": 0.65,
+                  "speed": 0.2708,
                   "turn": 0
                 }
               },
@@ -58232,14 +58334,14 @@
           "fileName": "./mpfbHumanClips.glb",
           "debugData": {
             "name": "MPFB human clips",
-            "description": "ualHumanoid's clips (Quaternius' Universal Animation Library 1 and 2, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame: the 73 clips under their library names, root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
+            "description": "ualHumanoid's clips (Quaternius' Universal Animation Library 1 and 2, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame: the 74 clips under their library names, root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
           },
-          "__fileSize": 9319552,
+          "__fileSize": 9490884,
           "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanClips.glb",
-          "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanClips.3b15a54c.glb",
+          "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanClips.3e9a0588.glb",
           "__bytes": {
-            "in": 9319552,
-            "out": 1372084
+            "in": 9490884,
+            "out": 1405320
           },
           "__vramBytes": {
             "in": 0,
@@ -62106,6 +62208,23 @@
                   ],
                   "distance": 0,
                   "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Death01",
+                "duration": 2.4,
+                "frameRate": 30,
+                "frames": 72,
+                "tracks": 56,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -0.6473
+                  ],
+                  "distance": 0.6473,
+                  "speed": 0.2697,
                   "turn": 0
                 }
               },
@@ -93957,12 +94076,12 @@
             "name": "UAL humanoid clips",
             "description": "Quaternius' Universal Animation Library 1 and 2 (CC0, quaternius.com): the clips on the animation epic's list, with root motion on root, on the library's 65-bone skeleton (no mesh). Built from source/raw/ by devTools/blender/buildUalHumanoid.py; the keep list here is the one it exports."
           },
-          "__fileSize": 4387748,
+          "__fileSize": 4491400,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.be15d005.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.fe481ecd.glb",
           "__bytes": {
-            "in": 4387748,
-            "out": 1230200
+            "in": 4491400,
+            "out": 1260956
           },
           "__vramBytes": {
             "in": 0,
@@ -95651,6 +95770,23 @@
                   ],
                   "distance": 0,
                   "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Death01",
+                "duration": 2.4,
+                "frameRate": 30,
+                "frames": 72,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -0.65
+                  ],
+                  "distance": 0.65,
+                  "speed": 0.2708,
                   "turn": 0
                 }
               },
@@ -113262,12 +113398,12 @@
             "name": "UAL humanoid clips",
             "description": "Quaternius' Universal Animation Library 1 and 2 (CC0, quaternius.com): the clips on the animation epic's list, with root motion on root, on the library's 65-bone skeleton (no mesh). Built from source/raw/ by devTools/blender/buildUalHumanoid.py; the keep list here is the one it exports."
           },
-          "__fileSize": 4387748,
+          "__fileSize": 4491400,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.be15d005.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.fe481ecd.glb",
           "__bytes": {
-            "in": 4387748,
-            "out": 1230200
+            "in": 4491400,
+            "out": 1260956
           },
           "__vramBytes": {
             "in": 0,
@@ -114956,6 +115092,23 @@
                   ],
                   "distance": 0,
                   "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Death01",
+                "duration": 2.4,
+                "frameRate": 30,
+                "frames": 72,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -0.65
+                  ],
+                  "distance": 0.65,
+                  "speed": 0.2708,
                   "turn": 0
                 }
               },
@@ -128332,12 +128485,12 @@
             "name": "UAL humanoid clips",
             "description": "Quaternius' Universal Animation Library 1 and 2 (CC0, quaternius.com): the clips on the animation epic's list, with root motion on root, on the library's 65-bone skeleton (no mesh). Built from source/raw/ by devTools/blender/buildUalHumanoid.py; the keep list here is the one it exports."
           },
-          "__fileSize": 4387748,
+          "__fileSize": 4491400,
           "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid.glb",
-          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.be15d005.glb",
+          "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.fe481ecd.glb",
           "__bytes": {
-            "in": 4387748,
-            "out": 1230200
+            "in": 4491400,
+            "out": 1260956
           },
           "__vramBytes": {
             "in": 0,
@@ -130026,6 +130179,23 @@
                   ],
                   "distance": 0,
                   "speed": 0,
+                  "turn": 0
+                }
+              },
+              {
+                "name": "Death01",
+                "duration": 2.4,
+                "frameRate": 30,
+                "frames": 72,
+                "tracks": 52,
+                "rootMotion": {
+                  "delta": [
+                    0,
+                    0,
+                    -0.65
+                  ],
+                  "distance": 0.65,
+                  "speed": 0.2708,
                   "turn": 0
                 }
               },
@@ -152314,7 +152484,8 @@
             "Hit_Stomach",
             "Yes",
             "Idle_No_Loop",
-            "Dance_Loop"
+            "Dance_Loop",
+            "Death01"
           ]
         },
         "budget": {
@@ -152322,12 +152493,12 @@
         }
       },
       "__sourcePath": "src/toolkit/animations/ualHumanoid/ualHumanoid.importedAsset.json",
-      "__fileSize": 4387748,
+      "__fileSize": 4491400,
       "__sourceUrl": "/toolkit/animations/ualHumanoid/ualHumanoid.glb",
-      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.be15d005.glb",
+      "__url": "/aek-assets/toolkit/animations/ualHumanoid/ualHumanoid.fe481ecd.glb",
       "__bytes": {
-        "in": 4387748,
-        "out": 1230200
+        "in": 4491400,
+        "out": 1260956
       },
       "__vramBytes": {
         "in": 0,
@@ -154016,6 +154187,23 @@
               ],
               "distance": 0,
               "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Death01",
+            "duration": 2.4,
+            "frameRate": 30,
+            "frames": 72,
+            "tracks": 52,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                -0.65
+              ],
+              "distance": 0.65,
+              "speed": 0.2708,
               "turn": 0
             }
           },
@@ -164138,20 +164326,20 @@
       "fileName": "./mpfbHumanClips.glb",
       "debugData": {
         "name": "MPFB human clips",
-        "description": "ualHumanoid's clips (Quaternius' Universal Animation Library 1 and 2, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame: the 73 clips under their library names, root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
+        "description": "ualHumanoid's clips (Quaternius' Universal Animation Library 1 and 2, CC0) retargeted onto mpfbHuman's skeleton in Blender and baked per frame: the 74 clips under their library names, root motion on ground, the face and toe bones at rest; the skeleton, no mesh. Built from ualHumanoid.glb by devTools/blender/buildMpfbHuman.py (clips; the retarget in retarget.py)."
       },
       "optimize": {
         "budget": {
-          "downloadMB": 1.4
+          "downloadMB": 1.45
         }
       },
       "__sourcePath": "src/toolkit/models/characters/mpfbHuman/mpfbHumanClips.importedAsset.json",
-      "__fileSize": 9319552,
+      "__fileSize": 9490884,
       "__sourceUrl": "/toolkit/models/characters/mpfbHuman/mpfbHumanClips.glb",
-      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanClips.3b15a54c.glb",
+      "__url": "/aek-assets/toolkit/models/characters/mpfbHuman/mpfbHumanClips.3e9a0588.glb",
       "__bytes": {
-        "in": 9319552,
-        "out": 1372084
+        "in": 9490884,
+        "out": 1405320
       },
       "__vramBytes": {
         "in": 0,
@@ -168018,6 +168206,23 @@
               ],
               "distance": 0,
               "speed": 0,
+              "turn": 0
+            }
+          },
+          {
+            "name": "Death01",
+            "duration": 2.4,
+            "frameRate": 30,
+            "frames": 72,
+            "tracks": 56,
+            "rootMotion": {
+              "delta": [
+                0,
+                0,
+                -0.6473
+              ],
+              "distance": 0.6473,
+              "speed": 0.2697,
               "turn": 0
             }
           },

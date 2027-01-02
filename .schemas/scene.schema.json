@@ -117,10 +117,10 @@
       "$ref": "#/definitions/__schema1017"
     },
     "animGraphs": {
-      "$ref": "#/definitions/__schema1224"
+      "$ref": "#/definitions/__schema1238"
     },
     "clipSets": {
-      "$ref": "#/definitions/__schema1227"
+      "$ref": "#/definitions/__schema1241"
     },
     "id": {
       "type": "string",
@@ -141,7 +141,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1230"
+          "$ref": "#/definitions/__schema1244"
         }
       ]
     }
@@ -12393,13 +12393,13 @@
           "$ref": "#/definitions/__schema1022"
         },
         "position": {
-          "$ref": "#/definitions/__schema1220"
+          "$ref": "#/definitions/__schema1234"
         },
         "rotation": {
-          "$ref": "#/definitions/__schema1221"
+          "$ref": "#/definitions/__schema1235"
         },
         "brain": {
-          "$ref": "#/definitions/__schema1222"
+          "$ref": "#/definitions/__schema1236"
         }
       },
       "required": [
@@ -14436,6 +14436,12 @@
         },
         "getUp": {
           "$ref": "#/definitions/__schema1218"
+        },
+        "onTumble": {
+          "$ref": "#/definitions/__schema1220"
+        },
+        "onDeath": {
+          "$ref": "#/definitions/__schema1222"
         }
       },
       "required": [
@@ -14491,6 +14497,113 @@
       ]
     },
     "__schema1220": {
+      "description": "The character's tumbles shown as its VISUAL ragdoll (setRagdollOnTumble, bound in the load): the capsule tumbles as before, the ragdoll lies where it falls and gets up where the capsule is. Needs mode VISUAL.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1221"
+        }
+      ]
+    },
+    "__schema1221": {
+      "type": "string",
+      "const": "VISUAL"
+    },
+    "__schema1222": {
+      "type": "object",
+      "properties": {
+        "slot": {
+          "$ref": "#/definitions/__schema1223"
+        },
+        "notify": {
+          "$ref": "#/definitions/__schema1225"
+        },
+        "rest": {
+          "$ref": "#/definitions/__schema1227"
+        },
+        "atRest": {
+          "$ref": "#/definitions/__schema1229"
+        }
+      },
+      "additionalProperties": false,
+      "description": "The defaults of the character's startRagdollDeathAsync calls (a call's own options win): the death clip's slot and notify, and how it rests."
+    },
+    "__schema1223": {
+      "description": "The character's graph's clip slot its death AnimState plays (default death).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1224"
+        }
+      ]
+    },
+    "__schema1224": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema1225": {
+      "description": "The death clip's notify the ragdoll starts at (default ragdoll): where the knees give. Its clip sets must name it.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1226"
+        }
+      ]
+    },
+    "__schema1226": {
+      "type": "string",
+      "minLength": 1
+    },
+    "__schema1227": {
+      "description": "How the dead ragdoll rests once it lies still: FREEZE (its bodies disabled where they lie, the pose held, no bones a frame; the default for VISUAL) or SLEEP (the bodies stay in the world for Rapier to sleep, a hit wakes them; the default for SIMULATED).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1228"
+        }
+      ]
+    },
+    "__schema1228": {
+      "type": "string",
+      "enum": [
+        "FREEZE",
+        "SLEEP"
+      ]
+    },
+    "__schema1229": {
+      "type": "object",
+      "properties": {
+        "minTime": {
+          "$ref": "#/definitions/__schema1230"
+        },
+        "still": {
+          "$ref": "#/definitions/__schema1232"
+        }
+      },
+      "additionalProperties": false,
+      "description": "When the dead ragdoll lies still enough to rest (its atRest)."
+    },
+    "__schema1230": {
+      "description": "Seconds after the start before it may rest (default 1.5).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1231"
+        }
+      ]
+    },
+    "__schema1231": {
+      "type": "number",
+      "minimum": 0
+    },
+    "__schema1232": {
+      "description": "Metres: it lies still once no body's position has moved more than this over the last half second (default 0.02).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1233"
+        }
+      ]
+    },
+    "__schema1233": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema1234": {
       "description": "Where the character starts. Default: the origin.",
       "allOf": [
         {
@@ -14498,7 +14611,7 @@
         }
       ]
     },
-    "__schema1221": {
+    "__schema1235": {
       "description": "Its starting rotation, Euler angles in radians (XYZ order): usually its yaw (y) alone.",
       "allOf": [
         {
@@ -14506,15 +14619,15 @@
         }
       ]
     },
-    "__schema1222": {
+    "__schema1236": {
       "description": "A brain in place of the asset's, whole (null: none, code drives the character through its intent).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1223"
+          "$ref": "#/definitions/__schema1237"
         }
       ]
     },
-    "__schema1223": {
+    "__schema1237": {
       "anyOf": [
         {
           "$ref": "#/definitions/__schema1119"
@@ -14524,43 +14637,43 @@
         }
       ]
     },
-    "__schema1224": {
+    "__schema1238": {
       "description": "Animation graph ids (*.animGraph.json) the scene's code names (setAnimationGraphAsync), each once; its characters' are added.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1225"
+          "$ref": "#/definitions/__schema1239"
         }
       ]
     },
-    "__schema1225": {
+    "__schema1239": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema1226"
+        "$ref": "#/definitions/__schema1240"
       }
     },
-    "__schema1226": {
+    "__schema1240": {
       "type": "string",
       "minLength": 1
     },
-    "__schema1227": {
+    "__schema1241": {
       "description": "Clip set ids (*.clipSet.json) the scene's code names (setAnimationGraphAsync, setAnimationClipSet), each once; its characters' are added.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1228"
+          "$ref": "#/definitions/__schema1242"
         }
       ]
     },
-    "__schema1228": {
+    "__schema1242": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema1229"
+        "$ref": "#/definitions/__schema1243"
       }
     },
-    "__schema1229": {
+    "__schema1243": {
       "type": "string",
       "minLength": 1
     },
-    "__schema1230": {
+    "__schema1244": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -14692,10 +14805,10 @@
               "$ref": "#/definitions/__schema1017"
             },
             "animGraphs": {
-              "$ref": "#/definitions/__schema1224"
+              "$ref": "#/definitions/__schema1238"
             },
             "clipSets": {
-              "$ref": "#/definitions/__schema1227"
+              "$ref": "#/definitions/__schema1241"
             }
           },
           "additionalProperties": false

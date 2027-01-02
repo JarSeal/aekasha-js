@@ -7,7 +7,8 @@
 // are the scene data's, the component the kernel's. p406 Phase 4 (H9): a character's `ragdoll` is
 // pooled in `objectsCreated`, after character()'s, so its bodies come after every character's body
 // in the list's order; the runtime's chunk loaded in `assetsLoaded`, so each create starts there
-// and then, and its bodies are in the world before the first step on every visit.
+// and then, and its bodies are in the world before the first step on every visit. p406 Phase 5
+// (T8): its `onTumble` binds the tumbles there too, by the instance's entity (the character's).
 
 import { getECSWorld, getEntityIdByAppId } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
@@ -17,9 +18,10 @@ import { setAnimationLod } from './AnimationLodApi';
 import type { AnimationLodDef } from './AnimationTypes';
 import { attachAnimationGraphAsync } from './graph/AnimGraphApi';
 import { createRagdollAsync, loadRagdollRuntimeAsync } from './ragdoll/RagdollApi';
-import { setRagdollCharacterGetUp } from './ragdoll/RagdollCharacter';
+import { setRagdollCharacterDeath, setRagdollCharacterGetUp } from './ragdoll/RagdollCharacter';
 import type { RagdollPlanOptions } from './ragdoll/RagdollPlan';
 import { getRagdollRuntime } from './ragdoll/RagdollSeam';
+import { bindRagdollTumble } from './ragdoll/RagdollTumble';
 
 /** Whether a scene's JSON characters have a ragdoll (on their animation's instance) */
 const hasRagdolls = (sceneData: Pick<SceneData, 'characters'>) =>
@@ -71,6 +73,9 @@ export const loadSceneRagdollsAsync = async (sceneData: Pick<SceneData, 'charact
   if (hasRagdolls(sceneData)) await loadRagdollRuntimeAsync();
 };
 
+/** A JSON character's tumble binding: the tether at its defaults */
+const TUMBLE_DEFAULTS = {};
+
 /** Each character's plan options, by its data's `ragdoll` (the plan's cache is by their identity,
  * so a visit makes none again) */
 const planOptionsByDef = new WeakMap<object, RagdollPlanOptions>();
@@ -92,7 +97,8 @@ const getPlanOptions = (ragdoll: { totalMass?: number; hands?: boolean }) => {
 /**
  * A scene load's `objectsCreated` step for its JSON characters' ragdolls: each character with a
  * `ragdoll`, in order, its instance's ragdoll pooled (`createRagdollAsync`, whose create is a
- * physics settle wait of the load) and its `getUp` made its starts' default; a `SIMULATED` one
+ * physics settle wait of the load), its `getUp` made its starts' default and its `onDeath` its
+ * deaths', and with `onTumble` its tumbles bound to the ragdoll; a `SIMULATED` one
  * warned (debug env) when the world steps under the 4 internal PGS iterations its joints want (the
  * scene code has run). One without an instance was logged by the graph's attach.
  * @internal
@@ -118,5 +124,9 @@ export const createSceneCharacterRagdolls = (sceneData: Pick<SceneData, 'id' | '
       planOptions: getPlanOptions(ragdoll),
       world,
     });
+    // p406 Phase 5 (T8): the deaths' defaults, and the tumbles bound by the character's entity,
+    // the instance's own (its body, and so its `CHARACTER`, comes in the physics settle)
+    setRagdollCharacterDeath(data, ragdoll.onDeath);
+    if (ragdoll.onTumble) bindRagdollTumble(data, entityId!, entityId!, TUMBLE_DEFAULTS, world);
   }
 };
