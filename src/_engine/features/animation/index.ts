@@ -89,6 +89,7 @@ export {
 } from './ragdoll/RagdollApi';
 export type {
   CreateRagdollOptions,
+  RagdollAtRestOptions,
   RagdollBody,
   RagdollGetUpSlots,
   RagdollImpulse,

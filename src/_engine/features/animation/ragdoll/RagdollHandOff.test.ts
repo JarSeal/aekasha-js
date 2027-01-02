@@ -15,30 +15,6 @@ vi.mock(import('../../physics/PhysicsStepping'), async (importOriginal) => ({
   getPhysicsSubStepIndex: () => stepping.index,
 }));
 
-import { initEnvironment, loadConfig, type AppConfig } from '../../../kernel/config/Config';
-import { ECSWorld } from '../../../kernel/ecs/ECS';
-import { ComponentType } from '../../../kernel/ecs/ECSCoreComponents';
-import { createFeatureHost } from '../../../kernel/init/Features';
-import { setPresentationStepSource } from '../../../kernel/loop/PresentationClock';
-import { createGroupEntity } from '../../../kernel/scene/Group';
-import { createRootScene } from '../../../kernel/scene/Scene';
-import {
-  createDynamicCharacter,
-  type DynamicCharacter,
-} from '../../character/controllers/dynamic/DynamicCharacter';
-import { createPhysicsEntity, installPhysicsEntities } from '../../physics/PhysicsEntity';
-import { flushPhysicsEvents } from '../../physics/PhysicsMessaging';
-import { facade, getPhysicsState } from '../../physics/PhysicsState';
-import { createPhysicsWorld, initPhysics } from '../../physics/PhysicsWorld';
-import { animation } from '../AnimationFeature';
-import { animationSystem, setAnimationRuntime } from '../AnimationSystem';
-import { defineAnimGraph, setAnimationGraphAsync } from '../graph/AnimGraphApi';
-import {
-  createGraphTestInstance,
-  graphTestRuntime,
-  registerGraphTestImport,
-} from '../graph/AnimGraphTestRig';
-import { computeRigWorldMatrices } from '../RigMatrices';
 import {
   createRagdollAsync,
   deleteRagdoll,
@@ -46,174 +22,32 @@ import {
   startRagdollAsync,
   stopRagdoll,
 } from './RagdollApi';
-import { createRagdollPlan, type RagdollPlan } from './RagdollPlan';
-import { getRagdollBodyPoses } from './RagdollPoses';
+import { createHandOffRig, HAND_OFF_HEIGHT as HEIGHT } from './RagdollHandOffRig';
 import { RAGDOLL_NUMBER } from './RagdollTypes';
-import {
-  makeRagdollTestFigure,
-  makeRagdollTestImport,
-  RAGDOLL_TEST_CLIPS,
-  RAGDOLL_TEST_GET_UP_TRAVEL,
-} from './RagdollTestFigure';
+import { RAGDOLL_TEST_CLIPS, RAGDOLL_TEST_GET_UP_TRAVEL } from './RagdollTestFigure';
 
 // p406 Phase 4 section 2 (H1, H3-H5's steps 1-3): a dynamic character whose visual is the ring
 // figure on a small graph (its get-up slots the figure's clips), on real Rapier (MAIN_THREAD): the
 // start's hand-off of the capsule, the side by facing, the capsule's place at the stop, and the
 // stage holding the ragdoll's last pose in the world until the capsule shows at its place. The
-// shown step clock is the test's own; physics' interpolation doesn't run (the bodies' poses are
-// copied into their Object3Ds, as it would).
+// harness is `RagdollHandOffRig.ts`; this graph knows nothing of the ragdoll (no Facts), so the
+// hand-over is the stage's blend back (section 3's graph is `RagdollHandOver.test.ts`').
 
-const IMPORT_ID = 'ragdollFigureClips';
-const HEIGHT = 1.8;
 const TRS = 10;
-let world: ECSWorld;
-let plan: RagdollPlan;
-let stepsRun = 0;
-/** The step the shown clock is at (null: no clock) */
-let shown: number | null = null;
-const characters: DynamicCharacter[] = [];
+const rig = createHandOffRig(stepping);
+const { world, step, steps, frame, bodyPosition, lowestPoint, clipStartBodies } = rig;
+const makeCharacter = (id: string, x: number, z: number, yaw: number, isGraph = true) =>
+  rig.makeCharacterAsync(id, x, z, yaw, isGraph ? undefined : null);
 
-const GRAPH = defineAnimGraph({
-  facts: {},
-  layers: [
-    {
-      name: 'base',
-      entry: 'stand',
-      states: [
-        { name: 'stand', motion: { slot: 'stand' } },
-        { name: 'getUpFront', motion: { slot: 'getUpFront' } },
-        { name: 'getUpBack', motion: { slot: 'getUpBack' } },
-      ],
-      transitions: [],
-    },
-  ],
-});
+beforeAll(() => rig.setupAsync());
 
-beforeAll(async () => {
-  world = new ECSWorld();
-  createRootScene();
-  initEnvironment({ search: '?isDebug=true', env: { VITE_APP_ENV: 'development' } });
-  loadConfig({
-    physics: { enabled: true, workerTarget: 'MAIN_THREAD', gravity: { x: 0, y: -9.81, z: 0 } },
-  });
-  await initPhysics(true);
-  await createPhysicsWorld();
-  const { ctx } = createFeatureHost({} as AppConfig);
-  installPhysicsEntities(ctx, world);
-  animation().install(ctx);
-  setAnimationRuntime(graphTestRuntime);
-  registerGraphTestImport(IMPORT_ID, makeRagdollTestImport(undefined, true));
-  plan = createRagdollPlan(makeRagdollTestFigure()).plan!;
-  setPresentationStepSource((_world, out) => {
-    if (shown === null) return false;
-    out[0] = shown;
-    if (out.length > 1) out[1] = getPhysicsState().timestepRatio;
-    return true;
-  });
-  await createPhysicsEntity(
-    {
-      colliders: { type: 'BOX', hx: 50, hy: 0.5, hz: 50, friction: 2 },
-      body: { rigidType: 'FIXED', translation: { x: 0, y: -0.5, z: 0 } },
-    },
-    { world }
-  );
-});
-
-afterAll(() => setPresentationStepSource(null));
+afterAll(() => rig.teardown());
 
 beforeEach(() => {
   fns.lwarn.mockClear();
-  shown = null;
+  rig.shown = null;
   stepping.index = -1;
 });
-
-/** A character facing `yaw`, standing at x, z, its visual the figure on the graph; its skin frame a
- * stand-in skinned mesh the presentation places */
-const makeCharacter = async (id: string, x: number, z: number, yaw: number, isGraph = true) => {
-  const entityId = createGroupEntity(
-    { appId: `${id}Visual`, position: { x, y: HEIGHT / 2, z }, rotation: { x: 0, y: yaw, z: 0 } },
-    { world }
-  );
-  const { instance, root } = createGraphTestInstance(world, entityId, IMPORT_ID);
-  const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry());
-  root.add(mesh);
-  const meshId = world.createEntity();
-  world.addComponent(meshId, ComponentType.OBJECT3D, { value: mesh, _lastVersion: 0 });
-  (instance as { skinFrame: THREE.Object3D }).skinFrame = mesh;
-  (instance.meshEntityIds as number[]).push(meshId);
-  const dc = await createDynamicCharacter({
-    id,
-    visual: root,
-    config: { height: HEIGHT, radius: 0.3 },
-  });
-  characters.push(dc);
-  if (isGraph) {
-    const clips = {
-      stand: RAGDOLL_TEST_CLIPS.stand,
-      getUpFront: RAGDOLL_TEST_CLIPS.getUpFront,
-      getUpBack: RAGDOLL_TEST_CLIPS.getUpBack,
-    };
-    const attached = await setAnimationGraphAsync(entityId, GRAPH, {
-      clips,
-      character: dc.character,
-      world,
-    });
-    expect(attached).toBe(true);
-  }
-  await createRagdollAsync(entityId, { mode: 'VISUAL', plan, world });
-  return { entityId, instance, root, mesh, dc };
-};
-
-/** Each character's capsule and each ragdoll's bodies into their Object3Ds (the interpolation's
- * stand-in) */
-const syncObjects = () => {
-  for (const { character } of characters) {
-    if (!world.isAlive(character.entityId)) continue;
-    const body = world.getRigidBody(character.entityId)!;
-    const object = world.getComponent(character.entityId, ComponentType.OBJECT3D)!.value;
-    const { x, y, z } = body.translation();
-    const r = body.rotation();
-    object.position.set(x, y, z);
-    object.quaternion.set(r.x, r.y, r.z, r.w);
-    for (const b of getRagdollBodies(character.entityId, world) ?? []) {
-      const rb = world.getRigidBody(b.entityId)!;
-      const bodyObject = world.getComponent(b.entityId, ComponentType.OBJECT3D)!.value;
-      const t = rb.translation();
-      const q = rb.rotation();
-      bodyObject.position.set(t.x, t.y, t.z);
-      bodyObject.quaternion.set(q.x, q.y, q.z, q.w);
-    }
-  }
-};
-
-/** A step as the MAIN_THREAD driver runs it (the events, the ticks, the step), `inStep` run first
- * as an APP_PHYSICS_STEP system at order 0 would be */
-const step = (inStep?: () => void) => {
-  stepping.index = stepsRun;
-  inStep?.();
-  flushPhysicsEvents();
-  for (const dc of characters) {
-    if (world.isAlive(dc.character.entityId)) {
-      dc.controller.tick(getPhysicsState().timestepRatio, dc.intent, stepsRun);
-    }
-  }
-  stepping.index = -1;
-  stepsRun++;
-  facade.engAPI!.step();
-  syncObjects();
-};
-
-const steps = (count: number) => {
-  for (let i = 0; i < count; i++) step();
-};
-
-/** A frame: the animation system poses the instances */
-const frame = () => animationSystem(world, 1 / 60);
-
-const bodyPosition = (entityId: number) => {
-  const t = world.getRigidBody(entityId)!.translation();
-  return new THREE.Vector3(t.x, t.y, t.z);
-};
 
 /** A direction's heading on the ground (0 along +z, positive toward +x) */
 const headingOf = (x: number, z: number) => Math.atan2(x, z);
@@ -222,32 +56,7 @@ const headingOf = (x: number, z: number) => Math.atan2(x, z);
 const headingError = (a: number, b: number) =>
   (Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) * 180) / Math.PI;
 
-/** The clip's first frame by hand (the rest pose, the hips' translation and turn about x the
- * clip's keys): each body's pose in the rig's space */
-const clipStartBodies = (height: number, degrees: number) => {
-  const { rig } = makeRagdollTestFigure();
-  const pose = Float32Array.from(rig.restTRS);
-  const half = (degrees * Math.PI) / 360;
-  pose.set([0, height, 0, Math.sin(half), 0, 0, Math.cos(half)], 1 * TRS);
-  const matrices = new Float32Array(rig.parents.length * 16);
-  computeRigWorldMatrices(rig.parents, pose, matrices);
-  return getRagdollBodyPoses(plan, matrices);
-};
-
-const CHEST = () => plan.bodies.findIndex((body) => body.segment === 'CHEST');
-
-/** The ragdoll's lowest capsule point (world y) */
-const lowestPoint = (entityId: number) =>
-  Math.min(
-    ...getRagdollBodies(entityId, world)!.map((b, i) => {
-      const rb = world.getRigidBody(b.entityId)!;
-      const r = rb.rotation();
-      const axis = new THREE.Vector3(0, plan.bodies[i].halfHeight, 0).applyQuaternion(
-        new THREE.Quaternion(r.x, r.y, r.z, r.w)
-      );
-      return rb.translation().y - Math.abs(axis.y) - plan.bodies[i].radius;
-    })
-  );
+const CHEST = () => rig.plan.bodies.findIndex((body) => body.segment === 'CHEST');
 
 describe('the hand-off', () => {
   test('a VISUAL start holds the capsule (HELD), still; a push on it going leaves the mode', async () => {
@@ -276,7 +85,7 @@ describe('the hand-off', () => {
 
   test('a SIMULATED start at a step takes the capsule out (DETACHED) in that step', async () => {
     const { entityId, dc } = await makeCharacter('detached', 5, 0, 0);
-    await createRagdollAsync(entityId, { mode: 'SIMULATED', plan, world });
+    await createRagdollAsync(entityId, { mode: 'SIMULATED', plan: rig.plan, world });
     steps(30);
     frame();
     let started: Promise<boolean> | null = null;
@@ -305,7 +114,7 @@ describe('the hand-off', () => {
     deleteRagdoll(entityId, world);
     steps(30);
     frame();
-    const started = startRagdollAsync(entityId, { mode: 'VISUAL', plan, world });
+    const started = startRagdollAsync(entityId, { mode: 'VISUAL', plan: rig.plan, world });
     expect(dc.character.controlMode).toBe('HELD');
     // Until its create is on its way (a microtask later) and waiting for its bodies
     for (let i = 0; i < 20 && !instance.ragdoll?.pendingStart; i++) await Promise.resolve();
@@ -327,12 +136,12 @@ describe("the stop's place", () => {
     async (side, clip, travel, mode) => {
       const yaw = 0.7;
       const { entityId, instance, dc } = await makeCharacter(`lies${side}`, 10, 10, yaw);
-      if (mode === 'SIMULATED') await createRagdollAsync(entityId, { mode, plan, world });
+      if (mode === 'SIMULATED') await createRagdollAsync(entityId, { mode, plan: rig.plan, world });
       steps(30);
       frame();
       const capsule = bodyPosition(entityId);
       const yawNow = dc.controller.state.charRotation;
-      stepping.index = stepsRun;
+      stepping.index = rig.stepsRun;
       expect(
         await startRagdollAsync(entityId, { mode, from: { clip, time: 0 }, blendTime: 0, world })
       ).toBe(true);
@@ -404,7 +213,7 @@ describe("the stop's place", () => {
     const { entityId, instance, dc } = await makeCharacter('noGetUp', 20, 0, 0);
     steps(30);
     frame();
-    stepping.index = stepsRun;
+    stepping.index = rig.stepsRun;
     await startRagdollAsync(entityId, {
       mode: 'VISUAL',
       from: { clip: RAGDOLL_TEST_CLIPS.getUpBack, time: 0 },
@@ -450,7 +259,7 @@ describe('the hand-back', () => {
     const { entityId, instance, mesh, dc } = await makeCharacter('handBack', 0, -10, 1.1);
     steps(30);
     frame();
-    stepping.index = stepsRun;
+    stepping.index = rig.stepsRun;
     await startRagdollAsync(entityId, {
       mode: 'VISUAL',
       from: { clip: RAGDOLL_TEST_CLIPS.getUpBack, time: 0 },
@@ -459,7 +268,7 @@ describe('the hand-back', () => {
     });
     stepping.index = -1;
     frame();
-    shown = stepsRun;
+    rig.shown = rig.stepsRun;
     expect(stopRagdoll(entityId, { world })).toBe(true);
     const ragdoll = instance.ragdoll!;
     const held = mesh.getWorldPosition(new THREE.Vector3());
@@ -470,12 +279,12 @@ describe('the hand-back', () => {
     step();
     const getUpStep = (dc.controller.internal as { isGettingUpStartStep: number })
       .isGettingUpStartStep;
-    expect(getUpStep).toBe(stepsRun - 1);
+    expect(getUpStep).toBe(rig.stepsRun - 1);
     expect(dc.controller.state.locomotionState).toBe('GET_UP');
     const place = dc.character.controlPlace;
     expect(place).toBeUndefined();
     for (const at of [getUpStep - 1, getUpStep]) {
-      shown = at;
+      rig.shown = at;
       frame();
       expect(ragdoll.phase).toBe('HANDING_BACK');
       expect(ragdoll.numbers[RAGDOLL_NUMBER.WEIGHT]).toBe(1);
@@ -483,18 +292,20 @@ describe('the hand-back', () => {
       const rotation = mesh.getWorldQuaternion(new THREE.Quaternion());
       expect(Math.abs(rotation.dot(heldRotation))).toBeGreaterThan(1 - 1e-9);
       // The body bones at the stop's pose
-      for (const body of plan.bodies) {
+      for (const body of rig.plan.bodies) {
         const o = body.bone * TRS;
         for (let k = 0; k < 7; k++) {
           expect(instance.pose[o + k]).toBeCloseTo(ragdoll.snapshot[o + k], 5);
         }
       }
     }
-    // Shown at its place: the blend back from the stop's pose starts
-    shown = getUpStep + 1;
+    // Shown at its place: this frame the ragdoll's last, then the blend back from the stop's pose
+    rig.shown = getUpStep + 1;
     frame();
     expect(ragdoll.phase).toBe('POOLED');
     expect(ragdoll.character).toBeNull();
+    expect(ragdoll.numbers[RAGDOLL_NUMBER.WEIGHT]).toBe(1);
+    frame();
     expect(ragdoll.numbers[RAGDOLL_NUMBER.WEIGHT]).toBeLessThan(1);
     deleteRagdoll(entityId, world);
   });
@@ -503,7 +314,7 @@ describe('the hand-back', () => {
     const { entityId, instance } = await makeCharacter('noClock', 10, -10, 0);
     steps(30);
     frame();
-    stepping.index = stepsRun;
+    stepping.index = rig.stepsRun;
     await startRagdollAsync(entityId, {
       mode: 'VISUAL',
       from: { clip: RAGDOLL_TEST_CLIPS.getUpFront, time: 0 },

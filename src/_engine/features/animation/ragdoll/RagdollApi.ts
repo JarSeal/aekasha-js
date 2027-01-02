@@ -8,6 +8,7 @@ import { isPhysicsWorldEnabled } from '../../physics/PhysicsState';
 import { addPhysicsStepGate, getPhysicsSubStepIndex } from '../../physics/PhysicsStepping';
 import { PRESENTATION, type AnimationData } from '../AnimationTypes';
 import { findRagdollCharacter, getHandOffMode, setRagdollCharacterMode } from './RagdollCharacter';
+import { writeRagdollFacts } from './RagdollFacts';
 import { getRagdollRuntime, setRagdollRuntime, type RagdollRuntime } from './RagdollSeam';
 import {
   RAGDOLL_NUMBER,
@@ -171,7 +172,12 @@ const readRootState = (data: AnimationData, entityId: number, world: ECSWorld) =
  * `character`) the start hands the body off (`handOff`, default true): a `SIMULATED` ragdoll's
  * capsule leaves the simulation (the control mode `DETACHED`), a `VISUAL` one's stands still where
  * it is (`HELD`), from the controller's next tick (this step's for a start at a step). The stop gives
- * it back.
+ * it back, at the app's call (`getUp: 'MANUAL'`, the default) or by itself once the ragdoll lies
+ * still (`'AT_REST'`).
+ *
+ * A graph declaring the Facts `ragdoll` (`BOOL`) and `ragdollGetUp` (`ENUM` of `NONE`, `FRONT`,
+ * `BACK`) is told: `ragdoll` is true from the start (a start waiting for its ragdoll's create
+ * included) until the stop hands the pose back, `ragdollGetUp` the side it gets up from then.
  * @returns whether it started (or pushed a ragdoll already going): false (warned) for an entity
  * that isn't an animated instance of the default world, a prop with kinematic bodies, physics
  * without a world, a `SIMULATED` start outside an `APP_PHYSICS_STEP` system or from `'SHOWN'`, a
@@ -222,10 +228,11 @@ export const startRagdollAsync = async (
   if (runtime && ragdoll && ragdoll.mode === opts.mode && ragdoll.phase !== 'CREATING') {
     return runtime.start(data, entityId, world, opts, root, character);
   }
-  // No pool: the character handed off at the call all the same (this step's tick applies it); a
-  // SIMULATED start holds the next step until its ragdoll is made and started
+  // No pool: the character handed off at the call all the same (this step's tick applies it), the
+  // graph told at once; a SIMULATED start holds the next step until its ragdoll is made and started
   const handOffMode = getHandOffMode(opts.mode);
   if (character) setRagdollCharacterMode(character, handOffMode);
+  writeRagdollFacts(data, true, 'NONE');
   const releaseGate = opts.mode === 'SIMULATED' ? addPhysicsStepGate(step + 1) : null;
   let isStarted = false;
   try {
@@ -255,6 +262,9 @@ export const startRagdollAsync = async (
     ) {
       setRagdollCharacterMode(character, 'CONTROLLED');
     }
+    // And its graph's Facts, unless a ragdoll is going or waiting
+    const isGoingNow = holder?.phase === 'ACTIVE' || holder?.phase === 'HANDING_BACK';
+    if (!isStarted && !isGoingNow && !holder?.pendingStart) writeRagdollFacts(data, false, 'NONE');
   }
 };
 
@@ -268,8 +278,12 @@ export const startRagdollAsync = async (
  * moved upright to where the get-up ends: the get-up clip the side it lies on plays (`getUp`: its
  * graph's slots `getUpFront` and `getUpBack` by default) turned so its first frame lies on the
  * ragdoll, on the floor it lies on; the meshes stay where the ragdoll lay until the capsule shows
- * there. Without the clip, or with `getUp: false`, the capsule goes under the pelvis along the
- * trunk and the pose blends back at once. The place is read from the bodies at the call: a
+ * there. Then, when its graph declares the Facts `ragdoll` and `ragdollGetUp`, the graph takes the
+ * pose at once: the Facts set (`ragdoll` false, `ragdollGetUp` the side) and the stop's pose made the
+ * graph's last, so an `INERTIALIZE` row from its ragdoll AnimState into the get-up starts from where
+ * the ragdoll lies; without them the pose blends back. Without the clip, or with `getUp: false`, the
+ * capsule goes under the pelvis along the trunk, `ragdollGetUp` is `NONE`, and the pose blends back
+ * at once. The place is read from the bodies at the call: a
  * `SIMULATED` stop's at the step, so deterministic on `MAIN_THREAD`.
  * @returns whether it stopped a ragdoll or a waiting start: false for an instance without one
  * going, and (warned) for a `SIMULATED` stop outside an `APP_PHYSICS_STEP` system

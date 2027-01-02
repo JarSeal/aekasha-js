@@ -77,12 +77,27 @@ const trunkHeading = (
   return Math.atan2(forward[0], forward[2]);
 };
 
-/** A get-up clip's first frame, as the place needs it: the pelvis body (the rig's space, in place),
- * the trunk's heading and the root's ground path to the clip's end */
-type GetUpStart = { pelvisX: number; pelvisZ: number; heading: number; endX: number; endZ: number };
+/**
+ * A get-up clip's first frame, as the place and the hand-over need it: its pose (the rig's local
+ * TRS, 10 floats a bone, in place), its pelvis body (the rig's space), the trunk's heading and the
+ * root's ground path to the clip's end (the rig's units).
+ * @internal
+ */
+export type RagdollGetUpStart = {
+  /** The clip's pose at its start, in place (10 floats a bone). */
+  readonly pose: Float32Array;
+  /** Its pelvis body's x and z in the rig's space. */
+  readonly pelvisX: number;
+  readonly pelvisZ: number;
+  /** Its trunk's heading (radians, 0 along +z, positive toward +x). */
+  readonly heading: number;
+  /** The root's ground offset at the clip's end from its start (the rig's units). */
+  readonly endX: number;
+  readonly endZ: number;
+};
 
 /** Per clip, per plan (a plan is of one rig): its get-up start */
-const clipStarts = new WeakMap<TransferableClip, WeakMap<RagdollPlan, GetUpStart>>();
+const clipStarts = new WeakMap<TransferableClip, WeakMap<RagdollPlan, RagdollGetUpStart>>();
 
 /** A get-up clip's start for the instance's plan, made once per clip and plan; null without the
  * clip (warned by `createPlayback`) */
@@ -90,7 +105,7 @@ const getGetUpStart = (
   data: AnimationData,
   plan: RagdollPlan,
   ref: AnimationClipRef
-): GetUpStart | null => {
+): RagdollGetUpStart | null => {
   const playback = createPlayback(data, ref, 'stopRagdoll');
   if (!playback) return null;
   let byPlan = clipStarts.get(playback.clip);
@@ -106,6 +121,7 @@ const getGetUpStart = (
   const motion = getClipRootMotion(playback.clip.buffer, playback.animation.rig);
   const last = motion.offsetsX.length - 1;
   start = {
+    pose,
     pelvisX: pelvis[0],
     pelvisZ: pelvis[2],
     heading: trunkHeading(
@@ -181,6 +197,22 @@ const lowestPoint = (ragdoll: RagdollInstance, poses: Float64Array) => {
 };
 
 /**
+ * A character's capsule's height: its controller's `config.values.height` (read by name, as the
+ * mount does), else the instance's rest height at the ragdoll's scale.
+ * @internal
+ */
+export const readCharacterHeight = (
+  data: AnimationData,
+  ragdoll: RagdollInstance,
+  character: CharacterObject
+) => {
+  const values = character.controller?.config?.values as { height?: unknown } | undefined;
+  return typeof values?.height === 'number' && values.height > 0
+    ? values.height
+    : data.restHeight * ragdoll.scale;
+};
+
+/**
  * Where a stop puts the character's capsule.
  * @internal
  */
@@ -193,6 +225,8 @@ export type RagdollGetUpPlace = {
   visualYaw: number;
   /** The capsule's place: upright at the clip's end, turned by the visual's yaw less the mount's. */
   place: CharacterPlace;
+  /** The get-up clip's start, null without a clip. */
+  start: RagdollGetUpStart | null;
 };
 
 /**
@@ -221,14 +255,10 @@ export const writeRagdollGetUpPlace = (
     MIN_TRUNK
   );
   const mountYaw = data.presentation?.values[PRESENTATION.YAW] ?? 0;
-  const values = character.controller?.config?.values as { height?: unknown } | undefined;
-  const height =
-    typeof values?.height === 'number' && values.height > 0
-      ? values.height
-      : data.restHeight * scale;
+  const height = readCharacterHeight(data, ragdoll, character);
   const y = lowestPoint(ragdoll, poses) + height / 2 + FLOOR_CLEARANCE;
 
-  let start: GetUpStart | null = null;
+  let start: RagdollGetUpStart | null = null;
   if (getUp !== false) {
     const slots = { ...DEFAULT_SLOTS, ...(typeof getUp === 'object' ? getUp : {}) };
     const slot = side === 'FRONT' ? slots.front : slots.back;
@@ -250,6 +280,7 @@ export const writeRagdollGetUpPlace = (
         position: { x: pelvis.position[0], y, z: pelvis.position[2] },
         yaw: wrapAngle(heading - mountYaw),
       },
+      start: null,
     };
   }
   // The visual turned so the clip's trunk lies along the ragdoll's, its origin where the clip's
@@ -273,5 +304,6 @@ export const writeRagdollGetUpPlace = (
       },
       yaw: wrapAngle(yaw - mountYaw),
     },
+    start,
   };
 };

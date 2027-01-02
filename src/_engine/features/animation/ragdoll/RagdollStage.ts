@@ -7,8 +7,9 @@
 // stop to the stop's snapshot, and writes every bone's matrix. After a stop the skinned meshes stay
 // where the ragdoll lay in the world (`heldFrame`), whatever the root does (a character's capsule
 // put at its get-up's place, p406 Phase 4); stopped on a character (`HANDING_BACK`), the stage shows
-// the snapshot until the capsule shows at its place, then hands over. The bones a body carries, and those
-// above the pelvis, keep their animated locals. In the runtime's chunk; every posed frame of a
+// the snapshot until the capsule shows at its place, then, after that frame's bone write, hands the
+// pose over to the graph (`RagdollHandOver.ts`) and ends. The bones a body carries, and those above
+// the pelvis, keep their animated locals. In the runtime's chunk; every posed frame of a
 // ragdoll runs it, so it allocates nothing and takes its doubles in typed arrays.
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import { readPresentationStep } from '../../../kernel/loop/PresentationClock';
@@ -25,6 +26,7 @@ import { createPresentation } from '../AnimationMount';
 import { BOUNDS_NUMBER, PRESENTATION, type AnimationData } from '../AnimationTypes';
 import { composeTRSMatrix, decomposeRigidMatrix, multiplyAffineMatrices } from '../RigMatrices';
 import type { RagdollPlan } from './RagdollPlan';
+import { handOverRagdoll } from './RagdollHandOver';
 import { getOffsets, getRestPelvisHeight, POSE_FLOATS } from './RagdollStart';
 import { RAGDOLL_NUMBER, type RagdollInstance } from './RagdollTypes';
 
@@ -302,16 +304,6 @@ export const isCapsuleShown = (world: ECSWorld, character: CharacterObject) => {
   return shownStep[0] >= start + 1;
 };
 
-/** A stop on a character: once the capsule shows at its place, the pose is handed back (the blend
- * back to the animation's from the snapshot) */
-const updateHandingBack = (ragdoll: RagdollInstance, world: ECSWorld) => {
-  if (ragdoll.phase !== 'HANDING_BACK') return;
-  if (ragdoll.character && !isCapsuleShown(world, ragdoll.character)) return;
-  ragdoll.character = null;
-  ragdoll.phase = 'POOLED';
-  ragdoll.numbers[RAGDOLL_NUMBER.TARGET] = 0;
-};
-
 /** How much the capsules' sphere is grown: the mesh reaches past its capsules here and there */
 const SPHERE_GROW = 1.1;
 
@@ -398,6 +390,12 @@ export const releaseRagdollPresentation = (data: AnimationData) => {
   data.player.dirty = true;
 };
 
+/** The stage's end: the presentation and the sphere the animation's again from the next pose */
+const endRagdollPose = (data: AnimationData, ragdoll: RagdollInstance) => {
+  ragdoll.isPosing = false;
+  releaseRagdollPresentation(data);
+};
+
 /**
  * The `RAGDOLL` stage: an instance's bone write while its ragdoll shows (`isPosing`). At weight 0
  * after a stop it ends: the presentation is the root's again and the pose the animation's.
@@ -406,11 +404,9 @@ export const releaseRagdollPresentation = (data: AnimationData) => {
 export const applyRagdollPose = (data: AnimationData, world: ECSWorld) => {
   const ragdoll = data.ragdoll!;
   const { numbers } = ragdoll;
-  updateHandingBack(ragdoll, world);
   easeWeight(data, numbers);
-  if (numbers[RAGDOLL_NUMBER.WEIGHT] <= 0 && ragdoll.phase !== 'ACTIVE') {
-    ragdoll.isPosing = false;
-    releaseRagdollPresentation(data);
+  if (numbers[RAGDOLL_NUMBER.WEIGHT] <= 0 && ragdoll.phase === 'POOLED') {
+    endRagdollPose(data, ragdoll);
     writePresentation(data, world);
     writeBoneMatrices(data);
     return;
@@ -448,4 +444,13 @@ export const applyRagdollPose = (data: AnimationData, world: ECSWorld) => {
   }
   data.matricesVersion++;
   writeRagdollSphere(data, ragdoll, world);
+  // A stop on a character: once its capsule shows at its place, this frame is the ragdoll's last
+  // (the graph takes the pose from the next), else the stage's own blend back from the next
+  if (
+    ragdoll.phase === 'HANDING_BACK' &&
+    (!ragdoll.character || isCapsuleShown(world, ragdoll.character)) &&
+    handOverRagdoll(data, ragdoll, world)
+  ) {
+    endRagdollPose(data, ragdoll);
+  }
 };

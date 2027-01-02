@@ -29,7 +29,9 @@ import type { RagdollPlan, RagdollPlanMesh } from './RagdollPlan';
 import { getRigRagdollPlan } from './RagdollPlanCache';
 import type { RagdollRuntime } from './RagdollSeam';
 import type { CharacterObject } from '../../character/CharacterTypes';
+import { checkRagdollsAtRest, createRagdollAtRest } from './RagdollAtRest';
 import { getHandOffMode, setRagdollCharacterMode } from './RagdollCharacter';
+import { writeRagdollFacts } from './RagdollFacts';
 import { readRagdollBodyPoses, writeRagdollGetUpPlace } from './RagdollGetUp';
 import { applyRagdollPose, holdRagdollFrame, releaseRagdollPresentation } from './RagdollStage';
 import {
@@ -264,7 +266,9 @@ const deleteRagdoll = (data: AnimationData, world: ECSWorld) => {
   if (!ragdoll) return;
   ragdoll.isDeleted = true;
   releaseCharacter(ragdoll);
+  ragdoll.atRest = null;
   data.ragdoll = null;
+  writeRagdollFacts(data, false, 'NONE');
   // A blend stops at once: the animation's pose at the root's place from the next frame
   if (ragdoll.isPosing) releaseRagdollPresentation(data);
   deleteBodies(ragdoll, world);
@@ -329,6 +333,8 @@ const createRagdoll = (
     heldFrame: Float64Array.of(0, 0, 0, 0, 0, 0, 1),
     character: null,
     side: null,
+    getUp: null,
+    atRest: null,
     numbers: new Float64Array(RAGDOLL_NUMBER_COUNT),
     records: new Float64Array(2 * count * POSE_FLOATS),
     scratch: {
@@ -451,9 +457,13 @@ const startRagdoll: RagdollRuntime['start'] = (data, entityId, world, opts, root
     rb.setAngvel({ x: velocities[v + 3], y: velocities[v + 4], z: velocities[v + 5] }, true);
   }
   if (opts.impulse) applyRagdollImpulse(ragdoll, world, opts.impulse, label);
-  // The character's body handed off (its tick applies it, this step's for a start at a step)
+  // The character's body handed off (its tick applies it, this step's for a start at a step), and
+  // its get-up at rest asked for
   ragdoll.character = character ?? null;
+  ragdoll.getUp = null;
+  ragdoll.atRest = character ? createRagdollAtRest(entityId, count, opts.getUp) : null;
   if (character) setRagdollCharacterMode(character, getHandOffMode(ragdoll.mode));
+  writeRagdollFacts(data, true, 'NONE');
   const { numbers } = ragdoll;
   const blendTime = opts.blendTime ?? 0.1;
   numbers[RAGDOLL_NUMBER.TARGET] = 1;
@@ -513,17 +523,18 @@ const startAfterCreateAsync: RagdollRuntime['startAfterCreateAsync'] = async (
 
 /** A stop on a character: its capsule put where the get-up ends (or under the pelvis), upright,
  * through its control mode; with a get-up clip the stage shows the stop's pose until the capsule
- * shows there (`HANDING_BACK`), else the blend back starts at once */
+ * shows there (`HANDING_BACK`) and hands it over to the graph, else the blend back starts at once.
+ * Whether it's handing back */
 const handBackCharacter = (
   data: AnimationData,
   ragdoll: RagdollInstance,
   character: CharacterObject,
   world: ECSWorld,
   opts: StopRagdollOptions
-) => {
+): boolean => {
   const poses = ragdoll.scratch.poses;
   readRagdollBodyPoses(ragdoll, world, poses);
-  const { side, isClip, place } = writeRagdollGetUpPlace(
+  const { side, isClip, place, start } = writeRagdollGetUpPlace(
     data,
     ragdoll,
     character,
@@ -532,14 +543,16 @@ const handBackCharacter = (
   );
   setRagdollCharacterMode(character, 'CONTROLLED', place);
   ragdoll.side = isClip ? side : null;
+  ragdoll.getUp = start;
   if (!isClip) {
     ragdoll.character = null;
-    return;
+    return false;
   }
   // Shown as the stop found it, at weight 1, until the capsule shows at its place
   ragdoll.phase = 'HANDING_BACK';
   ragdoll.numbers[RAGDOLL_NUMBER.WEIGHT] = 1;
   ragdoll.numbers[RAGDOLL_NUMBER.TARGET] = 1;
+  return true;
 };
 
 /** Stops a ragdoll: its bodies disabled where they lie (a waiting start dropped), a character it
@@ -566,8 +579,14 @@ const stopRagdoll: RagdollRuntime['stop'] = (data, entityId, world, opts) => {
   data.player.dirty = true;
   ragdoll.phase = 'POOLED';
   ragdoll.side = null;
+  ragdoll.getUp = null;
+  ragdoll.atRest = null;
   const character = ragdoll.character;
-  if (character) handBackCharacter(data, ragdoll, character, world, opts);
+  const isHandingBack = character
+    ? handBackCharacter(data, ragdoll, character, world, opts)
+    : false;
+  // No get-up to hand over to (not a character's, `getUp: false`, no clip): the graph's Facts now
+  if (!isHandingBack) writeRagdollFacts(data, false, 'NONE');
   return true;
 };
 
@@ -594,6 +613,7 @@ export const ragdollRuntime: RagdollRuntime = {
   startAfterCreateAsync,
   stop: stopRagdoll,
   countSleeping,
+  checkAtRest: checkRagdollsAtRest,
   applyPose: applyRagdollPose,
   recordPose: (data, world) => {
     const ragdoll = data.ragdoll!;

@@ -6,6 +6,7 @@ import type { CharacterObject } from '../../character/CharacterTypes';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import type { PhysVector } from '../../physics/types/PhysicsCommonTypes';
 import type { AnimationClipRef } from '../AnimationTypes';
+import type { RagdollGetUpStart } from './RagdollGetUp';
 import type { RagdollPlan, RagdollPlanOptions } from './RagdollPlan';
 import type { RagdollSegmentId } from './RagdollSegments';
 
@@ -83,6 +84,22 @@ type StartRagdollCommon = {
    * is (a ragdoll on a character still standing). Ignored on a ragdoll already going.
    */
   handOff?: boolean;
+  /**
+   * On a character the start hands off, when it gets up: `'MANUAL'` (the default) at the app's
+   * `stopRagdoll`; `'AT_REST'`, or `{ atRest }` with its settings, by itself once the ragdoll lies
+   * still, stopped at that physics step with its get-up (so on `MAIN_THREAD` a `SIMULATED` one gets
+   * up at the same step on every visit). Ignored elsewhere, and on a ragdoll already going.
+   */
+  getUp?: 'MANUAL' | 'AT_REST' | { atRest: RagdollAtRestOptions };
+};
+
+/** When a ragdoll lies still enough to get up by itself (`getUp: { atRest }`). */
+export type RagdollAtRestOptions = {
+  /** Seconds after the start before it may get up (default 1.5). */
+  minTime?: number;
+  /** Metres: it lies still once no body's position has moved more than this over the last half
+   * second (default 0.02). */
+  still?: number;
 };
 
 /**
@@ -155,6 +172,27 @@ export type RagdollPhase = 'CREATING' | 'POOLED' | 'ACTIVE' | 'HANDING_BACK';
  * @internal
  */
 export type RagdollSide = 'FRONT' | 'BACK';
+
+/**
+ * A ragdoll waiting to get up at rest: its settings, the step it was first seen going at and the
+ * step its bodies' positions were last taken at (`anchor`, 3 floats a body), which a body moving
+ * past `still` from them takes again.
+ * @internal
+ */
+export type RagdollAtRest = {
+  /** The instance's entity (the stop's). */
+  readonly entityId: number;
+  /** Seconds from the start before it may get up. */
+  readonly minTime: number;
+  /** Metres a body may move and still lie still. */
+  readonly still: number;
+  /** The step it was first seen at (-1 until then). */
+  startStep: number;
+  /** The step `anchor` was taken at. */
+  anchorStep: number;
+  /** The bodies' positions at `anchorStep` (3 floats a body). */
+  readonly anchor: Float64Array;
+};
 
 /**
  * A ragdoll's numbers' slots (`RagdollInstance.numbers`): the weight applied and aimed at and its
@@ -251,6 +289,11 @@ export type RagdollInstance = {
   /** The side the last stop on a character found it lying on, null before one (or without a
    * get-up). */
   side: RagdollSide | null;
+  /** The last stop's get-up clip's start (what the hand-over rebases its pose into), null
+   * without one. */
+  getUp: RagdollGetUpStart | null;
+  /** A start's get-up at rest (`getUp: 'AT_REST'`), null without one. */
+  atRest: RagdollAtRest | null;
   /** Scratch for a start's or a record's body poses (7 floats a body) and velocities (6). */
   readonly scratch: { readonly poses: Float64Array; readonly velocities: Float64Array };
   /** Whether it was deleted (a create in flight then undoes what it made). */
