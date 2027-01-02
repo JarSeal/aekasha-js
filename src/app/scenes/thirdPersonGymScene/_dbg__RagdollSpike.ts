@@ -78,6 +78,9 @@ import {
  *   at 1 s (pushed in the chest, the seed's direction) and stopped at 6 s (a 0.3 s blend back),
  *   each logged with its state. It keeps the world's PGS iterations, as the visual cases do, and
  *   puts the scene's camera 3.5 m from the spot (the characters off, no rig moves it).
+ * - `character` (p406 Phase 4 section 4): two mannequins as characters on the toolkit graph, a
+ *   SIMULATED and a VISUAL ragdoll each, knocked down and getting up at rest
+ *   (`_dbg__RagdollSpikeCharacter.ts`).
  * - `?ragdollSpikeSetup=tuned` (the default: Section 1's pick, centred anatomical limits, angular
  *   damping 2, joint friction 0.5, the world's internal PGS iterations 4) or `plan` (p401's
  *   ranges, no damping or friction, the world's settings).
@@ -100,7 +103,8 @@ export type RagdollSpikeCase =
   | 'soak'
   | 'lie'
   | 'soakLie'
-  | 'mannequin';
+  | 'mannequin'
+  | 'character';
 
 const VISUAL_CASES: RagdollSpikeCase[] = ['visualCorner', 'visualProps', 'mannequin'];
 /** Section 4's cases (i250) */
@@ -742,6 +746,12 @@ export const createRagdollSpikeAsync = async (params: RagdollSpikeParams, sceneI
   if (!params.spikeCase) return;
   if (params.spikeCase === 'mannequin') {
     await createMannequinCaseAsync(params, sceneId);
+    return;
+  }
+  // p406 Phase 4 section 4: its own module (this one is at the size standard)
+  if (params.spikeCase === 'character') {
+    const { createRagdollSpikeCharacterCaseAsync } = await import('./_dbg__RagdollSpikeCharacter');
+    await createRagdollSpikeCharacterCaseAsync(params.seed, sceneId);
     return;
   }
   const ragdolls = getCaseRagdolls(params.spikeCase, setup.limitSet, params.seed);

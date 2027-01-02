@@ -150,7 +150,12 @@ describe('the hand-over to the graph', () => {
     rig.shown = readGetUpStep(instance) + 1;
     frame();
     expect(ragdoll.phase).toBe('POOLED');
-    expect(ragdoll.isPosing).toBe(false);
+    // This frame is still the ragdoll's as shown (the stage ends at the next frame's write): its
+    // skin frame where it lay, not the mount's place under the snapshot's bones
+    expect(ragdoll.isPosing).toBe(true);
+    expect(instance.presentation!.values[PRESENTATION.RAGDOLL]).toBe(1);
+    const handOver = readHips(entityId);
+    expect(handOver.position.distanceTo(lay.position)).toBeLessThan(1e-4);
     expect(ragdoll.character).toBeNull();
     expect(ragdoll.numbers[RAGDOLL_NUMBER.WEIGHT]).toBe(0);
     expect(readFact(instance, 'ragdoll')).toBe(false);
@@ -163,6 +168,7 @@ describe('the hand-over to the graph', () => {
       side === 'FRONT' ? 'getUpFront' : 'getUpBack'
     );
     expect(instance.presentation!.values[PRESENTATION.RAGDOLL]).toBe(0);
+    expect(ragdoll.isPosing).toBe(false);
     const hips = readHips(entityId);
     expect(hips.position.distanceTo(lay.position)).toBeLessThan(1e-3);
     expect((hips.rotation.angleTo(lay.rotation) * 180) / Math.PI).toBeLessThan(0.5);

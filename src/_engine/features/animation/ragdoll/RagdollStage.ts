@@ -445,12 +445,13 @@ export const applyRagdollPose = (data: AnimationData, world: ECSWorld) => {
   data.matricesVersion++;
   writeRagdollSphere(data, ragdoll, world);
   // A stop on a character: once its capsule shows at its place, this frame is the ragdoll's last
-  // (the graph takes the pose from the next), else the stage's own blend back from the next
+  // (the graph takes the pose from the next), else the stage's own blend back from the next. The
+  // hand-over leaves the stage at weight 0, so it ends at the next frame's write (the branch above),
+  // with the graph's pose: ended here, this frame's snapshot bones would show in the mount's place
   if (
     ragdoll.phase === 'HANDING_BACK' &&
-    (!ragdoll.character || isCapsuleShown(world, ragdoll.character)) &&
-    handOverRagdoll(data, ragdoll, world)
+    (!ragdoll.character || isCapsuleShown(world, ragdoll.character))
   ) {
-    endRagdollPose(data, ragdoll);
+    handOverRagdoll(data, ragdoll, world);
   }
 };

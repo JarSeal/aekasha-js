@@ -15,11 +15,17 @@
  * workerSab,workerMsg`), and their controls `lie` and `soakLie` (the lying ragdoll alone). `--create-gate` adds `ragdollSpikeCreate=gate` (the gated create on
  * MAIN_THREAD too).
  *
+ * p406 Phase 4 section 4's `character` (two mannequins on the toolkit graph, a SIMULATED and a
+ * VISUAL ragdoll, three knockdowns each getting up at rest): its lines printed (a get-up's figures
+ * at its end), a screenshot into `.cache/bench/ragdollSpike/` at each `shot` the page asks for,
+ * and its `end` line ending the page. Run it with `--cases character --setups tuned`.
+ *
  * It starts the scene runner's dev server (unless `--url`) and browser (on WSL2 the Windows
  * Chrome on the real GPU), and sets each target the way the runner does (the debug boot override
  * in localStorage). Output: `.cache/bench/progress.log` too.
  */
 
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT } from '../paths';
@@ -28,6 +34,8 @@ import { launchVerifyChromiumAsync, withTimeout } from '../verify/browser';
 import { startVerifyServerAsync } from '../verify/devServer';
 
 const LOG_FILE = path.join(ROOT, '.cache/bench/progress.log');
+/** The character case's screenshots */
+const SHOT_DIR = path.join(ROOT, '.cache/bench/ragdollSpike');
 /** `DEBUG_PHYSICS_API_BOOT_LS_KEY`, as the scene runner has it */
 const PHYSICS_BOOT_LS_KEY = 'AEK_debugPhysicsApiBoot';
 const TARGETS = {
@@ -98,7 +106,10 @@ const main = async () => {
             const page = await launched.browser.newPage({ viewport: { width: 1024, height: 576 } });
             const errors: string[] = [];
             let figures: Figures | null = null;
-            const isI250 = ['pool', 'create', 'soak', 'lie', 'soakLie'].includes(spikeCase);
+            const isI250 = ['pool', 'create', 'soak', 'lie', 'soakLie', 'character'].includes(
+              spikeCase
+            );
+            const shots: Promise<unknown>[] = [];
             try {
               await page.addInitScript(
                 ({ key, boot }) => localStorage.setItem(key, JSON.stringify(boot)),
@@ -109,6 +120,26 @@ const main = async () => {
                 page.on('console', (msg) => {
                   const text = msg.text();
                   if (msg.type() === 'error') errors.push(text.slice(0, 300));
+                  // p406 Phase 4 section 4's character case: its figures, its shots, its end
+                  const c = text.indexOf('[RagdollSpike] character ');
+                  if (c >= 0) {
+                    const line = text.slice(c + 25);
+                    if (line.startsWith('shot ')) {
+                      fs.mkdirSync(SHOT_DIR, { recursive: true });
+                      const file = path.join(SHOT_DIR, `${target}-${seed}-${line.slice(5)}.png`);
+                      shots.push(page.screenshot({ path: file }).catch(() => undefined));
+                      return;
+                    }
+                    out(`  ${name}: ${line}`);
+                    if (
+                      line.startsWith('{') &&
+                      (JSON.parse(line) as { label: string }).label === 'end'
+                    ) {
+                      i250Done = true;
+                      resolve();
+                    }
+                    return;
+                  }
                   // Section 4: its lines printed as they come, the last one ending the page
                   for (const tag of ['[RagdollSpike] i250 ', '[RagdollSpike] soak ']) {
                     const i = text.indexOf(tag);
@@ -145,6 +176,7 @@ const main = async () => {
                 spikeCase.startsWith('soak') ? SOAK_TIMEOUT_MS : PAGE_TIMEOUT_MS,
                 `${name}: the ${isI250 ? 'last' : '10 s'} figures`
               );
+              await Promise.all(shots);
             } catch (err) {
               errors.push((err as Error).message);
             } finally {
