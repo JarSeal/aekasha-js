@@ -9,6 +9,27 @@ import type { AnimationData, AnimationMount } from '../AnimationTypes';
 
 const derived = new Float64Array(5);
 
+// p406 Phase 5 (Section 5): the JSON pool's scale
+/**
+ * Mounts an instance on a body of the given height: `mount`'s fields over the body's (down half the
+ * height, a quarter turn, scaled from the instance's rest height to it; without a height, the turn
+ * alone). A JSON character's ragdoll's pool, before its body exists, and `mountOnCharacter`.
+ * @internal
+ */
+export const mountOnHeight = (
+  data: AnimationData,
+  height: number | undefined,
+  mount: AnimationMount | undefined
+) => {
+  const hasHeight = height !== undefined && height > 0;
+  derived[0] = 0;
+  derived[1] = hasHeight ? -height / 2 : 0;
+  derived[2] = 0;
+  derived[3] = Math.PI / 2;
+  derived[4] = hasHeight && data.restHeight > 0 ? height / data.restHeight : 1;
+  applyAnimationMount(data, mount, derived);
+};
+
 /**
  * Mounts an instance on its character's body: `mount`'s fields over the body's (down half the
  * controller's `height`, a quarter turn, scaled from the instance's rest height to it; without a
@@ -21,11 +42,5 @@ export const mountOnCharacter = (
   mount: AnimationMount | undefined
 ) => {
   const height = character.controller?.config?.values.height;
-  const hasHeight = typeof height === 'number' && height > 0;
-  derived[0] = 0;
-  derived[1] = hasHeight ? -height / 2 : 0;
-  derived[2] = 0;
-  derived[3] = Math.PI / 2;
-  derived[4] = hasHeight && data.restHeight > 0 ? height / data.restHeight : 1;
-  applyAnimationMount(data, mount, derived);
+  mountOnHeight(data, typeof height === 'number' ? height : undefined, mount);
 };

@@ -3537,7 +3537,7 @@
           ]
         },
         "maxYaw": {
-          "description": "The most a HOLD AnimState lets the visual lag the body, degrees (default 120).",
+          "description": "The most a HOLD AnimState lets the visual lag the body, degrees (default 120; 180 lets it lag any angle, the drift wrapping at ±180°).",
           "allOf": [
             {
               "$ref": "#/definitions/__schema306"

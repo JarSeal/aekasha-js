@@ -32,15 +32,23 @@ import {
   stopRagdoll,
 } from './RagdollApi';
 import { createHandOffRig, HAND_OFF_IMPORT_ID } from './RagdollHandOffRig';
+import { getRagdollChestBody, writeGetUpSpots, writeTrunkFrame } from './RagdollGetUp';
+import { POSE_FLOATS } from './RagdollStart';
 import { setRagdollOnTumble } from './RagdollTumble';
-import { RAGDOLL_NUMBER, type RagdollTumbleOptions } from './RagdollTypes';
+import {
+  GET_UP_SPOT,
+  RAGDOLL_NUMBER,
+  TRUNK_FRAME,
+  type RagdollTumbleOptions,
+} from './RagdollTypes';
 
 // p406 Phase 5 section 1 (T1-T3): a character's tumbles shown as its VISUAL ragdoll. The capsule
 // tumbles as it would without it (its path the same bit for bit), the ragdoll starts at the shown
-// TUMBLE without handing the character off, is pulled toward the capsule, and at the shown GET_UP
+// TUMBLE without handing the character off, is pulled toward where the get-up at the capsule will
+// put its pelvis (Section 5: the get-up's pelvis spot), and at the shown GET_UP
 // hands over to the graph's get-up on the capsule where it is: the pelvis where it lay, no place
 // given. On `RagdollHandOffRig.ts`, the characters' shown step events told each frame.
-// `AEK_RAGDOLL_FIGURES=1` prints the tether's figure.
+// `AEK_RAGDOLL_FIGURES=1` prints the tether's figures.
 
 const isPrinted = Boolean(process.env.AEK_RAGDOLL_FIGURES);
 const HIPS = 1;
@@ -154,6 +162,29 @@ const makeDropAsync = async (id: string, x: number, z: number) => {
   return made;
 };
 
+/** The ground distance from a ragdoll's pelvis body to its get-up's pelvis spot (the capsule's
+ * centre plus the side's clip offset, turned as the ragdoll lies), as the tether reads it */
+const pelvisToSpot = (entityId: number) => {
+  const instance = world.getComponent(entityId, ComponentType.ANIMATION)!;
+  const ragdoll = instance.ragdoll!;
+  const spots = new Float64Array(GET_UP_SPOT.COUNT);
+  writeGetUpSpots(instance, ragdoll, spots);
+  const poses = new Float64Array(POSE_FLOATS * 2);
+  const bodies = getRagdollBodies(entityId, world)!;
+  const chest = getRagdollChestBody(ragdoll.plan);
+  world.getRigidBody(bodies[0].entityId)!.readPoseInto(poses, 0);
+  world.getRigidBody(bodies[chest].entityId)!.readPoseInto(poses, POSE_FLOATS);
+  const trunk = new Float64Array(2);
+  writeTrunkFrame(ragdoll.plan, poses, true, trunk);
+  const o = trunk[TRUNK_FRAME.FRONT] === 1 ? GET_UP_SPOT.FRONT : GET_UP_SPOT.BACK;
+  expect(Number.isNaN(spots[o])).toBe(false);
+  const yaw = trunk[TRUNK_FRAME.HEADING] - spots[o + 2];
+  const capsule = world.getRigidBody(entityId)!.translation();
+  const x = capsule.x + spots[o] * Math.cos(yaw) + spots[o + 1] * Math.sin(yaw);
+  const z = capsule.z + spots[o + 1] * Math.cos(yaw) - spots[o] * Math.sin(yaw);
+  return Math.hypot(poses[0] - x, poses[2] - z);
+};
+
 /** The ground distance from a ragdoll's pelvis body to its capsule's centre */
 const pelvisToCapsule = (entityId: number) => {
   const pelvis = world.getRigidBody(getRagdollBodies(entityId, world)![0].entityId)!.translation();
@@ -168,6 +199,8 @@ type DropRun = {
   states: LocomotionState[];
   /** The pelvis' ground distance from the capsule at the shown GET_UP's stop (NaN: none) */
   distanceAtStop: number;
+  /** The pelvis' ground distance from its get-up's spot there (NaN: none) */
+  spotDistanceAtStop: number;
 };
 
 /** Drops a character on a fresh world (a scene's visit), bound with `opts` (undefined: unbound),
@@ -179,6 +212,7 @@ const runDropAsync = async (opts: RagdollTumbleOptions | undefined): Promise<Dro
   const path: number[] = [];
   const states: LocomotionState[] = [];
   let distanceAtStop = NaN;
+  let spotDistanceAtStop = NaN;
   for (let i = 0; i < 600; i++) {
     step();
     const { x, y, z } = world.getRigidBody(entityId)!.translation();
@@ -188,10 +222,14 @@ const runDropAsync = async (opts: RagdollTumbleOptions | undefined): Promise<Dro
     rig.shown = rig.stepsRun;
     const wasGoing = getRagdollState(entityId, world)?.isActive;
     const distance = wasGoing ? pelvisToCapsule(entityId) : NaN;
+    const spotDistance = wasGoing ? pelvisToSpot(entityId) : NaN;
     frame();
-    if (wasGoing && !getRagdollState(entityId, world)?.isActive) distanceAtStop = distance;
+    if (wasGoing && !getRagdollState(entityId, world)?.isActive) {
+      distanceAtStop = distance;
+      spotDistanceAtStop = spotDistance;
+    }
   }
-  return { path, states, distanceAtStop };
+  return { path, states, distanceAtStop, spotDistanceAtStop };
 };
 
 describe('a character whose tumbles show as its ragdoll', () => {
@@ -206,12 +244,14 @@ describe('a character whose tumbles show as its ragdoll', () => {
     expect(shown.distanceAtStop).toBeGreaterThanOrEqual(0);
     const untethered = await runDropAsync({ tether: false });
     expect(untethered.path).toEqual(plain.path);
-    // The tether keeps the ragdoll near where the capsule lies
-    expect(shown.distanceAtStop).toBeLessThan(untethered.distanceAtStop);
+    // The tether keeps the ragdoll nearer where the get-up will put its pelvis (the figure lies still
+    // in a few tenths of a second, its ground's friction over the pull's cap, and the capsule rolls
+    // on after: 0.52 m tethered, 0.72 not)
+    expect(shown.spotDistanceAtStop).toBeLessThan(untethered.spotDistanceAtStop);
     if (isPrinted) {
-      // eslint-disable-next-line no-console -- the figure AEK_RAGDOLL_FIGURES asks for
+      // eslint-disable-next-line no-console -- the figures AEK_RAGDOLL_FIGURES asks for
       console.log(
-        `the pelvis from the capsule at the get-up: ${shown.distanceAtStop.toFixed(3)} m tethered, ${untethered.distanceAtStop.toFixed(3)} m not`
+        `at the get-up, the pelvis from its spot: ${shown.spotDistanceAtStop.toFixed(3)} m tethered, ${untethered.spotDistanceAtStop.toFixed(3)} m not; from the capsule: ${shown.distanceAtStop.toFixed(3)} m, ${untethered.distanceAtStop.toFixed(3)} m`
       );
     }
     // The rig's visits make the character again under its id (its delete hook isn't installed)

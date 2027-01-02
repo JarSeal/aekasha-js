@@ -8,7 +8,9 @@
 // pooled in `objectsCreated`, after character()'s, so its bodies come after every character's body
 // in the list's order; the runtime's chunk loaded in `assetsLoaded`, so each create starts there
 // and then, and its bodies are in the world before the first step on every visit. p406 Phase 5
-// (T8): its `onTumble` binds the tumbles there too, by the instance's entity (the character's).
+// (T8): its `onTumble` binds the tumbles there too, by the instance's entity (the character's);
+// (Section 5) the visual is mounted first from the character's data, so the pool's scale is the
+// mount's (the body's own mount comes later, with the same values).
 
 import { getECSWorld, getEntityIdByAppId } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
@@ -17,6 +19,7 @@ import { lerror } from '../../utils/Logger';
 import { setAnimationLod } from './AnimationLodApi';
 import type { AnimationLodDef } from './AnimationTypes';
 import { attachAnimationGraphAsync } from './graph/AnimGraphApi';
+import { mountOnHeight } from './graph/CharacterMount';
 import { createRagdollAsync, loadRagdollRuntimeAsync } from './ragdoll/RagdollApi';
 import { setRagdollCharacterDeath, setRagdollCharacterGetUp } from './ragdoll/RagdollCharacter';
 import type { RagdollPlanOptions } from './ragdoll/RagdollPlan';
@@ -73,6 +76,24 @@ export const loadSceneRagdollsAsync = async (sceneData: Pick<SceneData, 'charact
   if (hasRagdolls(sceneData)) await loadRagdollRuntimeAsync();
 };
 
+/**
+ * The dynamic controller's default standing height (its `DEFAULT_CONFIG.height`; no character code
+ * here, so `AnimationSceneCharacters.test.ts` checks the two agree).
+ * @internal
+ */
+export const DYNAMIC_CHARACTER_DEFAULT_HEIGHT = 1.6;
+
+/**
+ * A JSON character's standing height from its data, as its controller's config will have it: its
+ * config's `height`, else the dynamic controller's default; undefined for another kind without one.
+ */
+const readCharacterDefHeight = (def: NonNullable<SceneData['characters']>[number]) => {
+  const params = def.controller.params as { config?: { height?: unknown } } | undefined;
+  const height = params?.config?.height;
+  if (typeof height === 'number') return height;
+  return def.controller.kind === 'DYNAMIC_CHARACTER' ? DYNAMIC_CHARACTER_DEFAULT_HEIGHT : undefined;
+};
+
 /** A JSON character's tumble binding: the tether at its defaults */
 const TUMBLE_DEFAULTS = {};
 
@@ -96,7 +117,9 @@ const getPlanOptions = (ragdoll: { totalMass?: number; hands?: boolean }) => {
 
 /**
  * A scene load's `objectsCreated` step for its JSON characters' ragdolls: each character with a
- * `ragdoll`, in order, its instance's ragdoll pooled (`createRagdollAsync`, whose create is a
+ * `ragdoll`, in order, its instance mounted as its body will mount it (the controller's height from
+ * its data, the asset's `animation.mount` over it) and its ragdoll pooled at that scale
+ * (`createRagdollAsync`, whose create is a
  * physics settle wait of the load), its `getUp` made its starts' default and its `onDeath` its
  * deaths', and with `onTumble` its tumbles bound to the ragdoll; a `SIMULATED` one
  * warned (debug env) when the world steps under the 4 internal PGS iterations its joints want (the
@@ -118,6 +141,10 @@ export const createSceneCharacterRagdolls = (sceneData: Pick<SceneData, 'id' | '
         `The scene "${sceneData.id}"'s character "${def.id}"`
       );
     }
+    // p406 Phase 5 (Section 5): mounted first as its body will mount it (`bindRootCharacter`, the
+    // same values then), so the pool's scale is the mount's: the body comes in the physics settle,
+    // and pooled again then it wouldn't be deterministic for SIMULATED on a worker
+    if (data.graph) mountOnHeight(data, readCharacterDefHeight(def), data.graph.mount);
     // Started here and then (the runtime is loaded): a refusal is warned by the create
     void createRagdollAsync(entityId!, {
       mode: ragdoll.mode,

@@ -1415,7 +1415,9 @@ const GRAPH_SHAPE = {
         .min(0)
         .max(180)
         .optional()
-        .describe('The most a HOLD AnimState lets the visual lag the body, degrees (default 120).'),
+        .describe(
+          'The most a HOLD AnimState lets the visual lag the body, degrees (default 120; 180 lets it lag any angle, the drift wrapping at ±180°).'
+        ),
       /** The seconds the visual's height takes to go half the way to its target. */
       heightHalfLife: z
         .number()

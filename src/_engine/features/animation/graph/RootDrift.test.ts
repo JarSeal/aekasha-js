@@ -101,6 +101,33 @@ describe("the drift's yaw", () => {
     expect(stateOf()).toBe('turn');
   });
 
+  test('HOLD with maxYaw 180° clamps nothing: the drift wraps at ±180° and the visual holds', async () => {
+    const holdAny = defineAnimGraph({
+      facts: {},
+      drift: { maxYaw: 180 },
+      layers: [
+        {
+          name: 'base',
+          entry: 'lie',
+          states: [{ name: 'lie', motion: { slot: 'idle' }, yaw: 'HOLD' }],
+          transitions: [],
+        },
+      ],
+    });
+    expect(await setAnimationGraphAsync(entityId, holdAny, { clips: GRAPH_TEST_CLIPS })).toBe(true);
+    animationSystem(world, 0.25);
+    // The body turns left in steps under half a turn, past 180° and on: the visual stays put in the
+    // world (its yaw in the root the body's turn back), the drift the short way round
+    let yaw = 0;
+    for (const step of [1.2, 1.2, 1.2, 1.2]) {
+      yaw += step;
+      frame(yaw);
+      const wrapped = Math.atan2(Math.sin(-yaw), Math.cos(-yaw));
+      expect(driftOf(), `body at ${yaw}`).toBeCloseTo(wrapped, 9);
+      expect(Math.cos(meshYaw() + yaw), `body at ${yaw}`).toBeCloseTo(1, 9);
+    }
+  });
+
   test("CLIP turns the visual onto the body by its clip's turn, chasing a body that turns on", () => {
     frame(1.2);
     // The row read this frame's yawDrift

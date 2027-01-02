@@ -1454,6 +1454,8 @@ describe('the humanoid locomotion graph', () => {
     // The tumble's loop: the pose the ragdoll blends from; full body, not in the air, no action
     const ragdoll = stateOf('ragdoll');
     expect(Array.from(ragdoll.slots, (slot) => graph.slots[slot])).toEqual(['tumbleLoop']);
+    // The visual keeps its yaw as it lies (a get-up at the capsule hands over the ragdoll's heading)
+    expect(ragdoll.yaw).toBe(ANIM_YAW.HOLD);
     expect(writesVar(base, 'ragdoll', 'fullBody')).toBe(1);
     expect(writesVar(base, 'ragdoll', 'bodyAction')).toBe(0);
     expect(writesVar(base, 'ragdoll', 'airborne')).toBe(0);
@@ -1707,9 +1709,15 @@ describe('the humanoid locomotion graph', () => {
     for (const part of ['slide start: slideStart', 'slide loop', 'slideExit']) {
       expect(stateOf(part), part).toMatchObject({ yaw: ANIM_YAW.TRAVEL, tilt: ANIM_TILT.GROUND });
     }
+    // The get-ups face as the body lay while it rights itself: HOLD, the drift unclamped
     for (const getUp of ['getUpFront', 'getUpBack']) {
-      expect(stateOf(getUp), getUp).toMatchObject({ speed: 1.5, tilt: ANIM_TILT.UPRIGHT });
+      expect(stateOf(getUp), getUp).toMatchObject({
+        speed: 1.5,
+        yaw: ANIM_YAW.HOLD,
+        tilt: ANIM_TILT.UPRIGHT,
+      });
     }
+    expect(graph.driftMaxYaw).toBeCloseTo(Math.PI, 12);
     expect(stateOf('tumble')).toMatchObject({ yaw: ANIM_YAW.BODY, tilt: ANIM_TILT.BODY });
   });
 

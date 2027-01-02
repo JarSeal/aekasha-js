@@ -4,7 +4,8 @@
 // `STATE_ENTERED` `TUMBLE`, told once the shown step clock reaches it) to the frame that first shows
 // it getting up (any other state), where the get-up plays on the capsule (`getUp.at: 'CAPSULE'`).
 // The start is from the shown pose, moving as it moved (its last two frames' records), at weight 1 at
-// once: the bodies are where the pose is. It doesn't hand the character off, and a ragdoll the app
+// once: the bodies are where the pose is, pulled toward where the get-up will start (the tether,
+// `RagdollTether.ts`). It doesn't hand the character off, and a ragdoll the app
 // has going is left alone. Each binding is a listener on the character's entity, removed with the
 // instance (the feature's dispose hook) or by `setRagdollOnTumble(…, null)`.
 import { getECSWorld, type ECSWorld } from '../../../kernel/ecs/ECS';
@@ -16,6 +17,7 @@ import type { AnimationData } from '../AnimationTypes';
 import { loadRagdollRuntimeAsync, startRagdollAsync, stopRagdoll } from './RagdollApi';
 import { findRagdollCharacter } from './RagdollCharacter';
 import {
+  GET_UP_SPOT,
   TETHER,
   type RagdollTetherOptions,
   type RagdollTumble,
@@ -23,9 +25,9 @@ import {
 } from './RagdollTypes';
 
 /** The tether's defaults (`RagdollTetherOptions`) */
-const DEFAULT_SLACK = 0.25;
-const DEFAULT_TIME = 0.5;
-const DEFAULT_MAX_ACCELERATION = 6;
+const DEFAULT_SLACK = 0.1;
+const DEFAULT_TIME = 0.3;
+const DEFAULT_MAX_ACCELERATION = 12;
 
 /**
  * A tumble's tether's numbers (`TETHER`'s slots) from its options, null for `false`.
@@ -56,7 +58,10 @@ const createTumbleListener = (
   let isStarting = false;
   const markTumble = () => {
     const ragdoll = data.ragdoll;
-    if (ragdoll?.phase === 'ACTIVE' && !ragdoll.tumble) ragdoll.tumble = tumble;
+    if (ragdoll?.phase !== 'ACTIVE' || ragdoll.tumble) return;
+    ragdoll.tumble = tumble;
+    // The get-up's spots read again at the tether's first pull (the graph's clips may have changed)
+    tumble.hasSpots = false;
   };
   return (event: CharacterShownStepEvent) => {
     if (event.type !== 'STATE_ENTERED') return;
@@ -96,7 +101,8 @@ const createTumbleListener = (
 /**
  * Shows an animated character's tumbles as its `VISUAL` ragdoll: from the frame that first shows the
  * controller's tumble (the locomotion state `TUMBLE`) the ragdoll takes the visual's place, starting
- * from the pose as shown and moving as it moved, pulled toward the tumbling capsule (`tether`), and
+ * from the pose as shown and moving as it moved, pulled toward where the get-up at the tumbling
+ * capsule will put its pelvis (`tether`), and
  * from the frame that shows it getting up the graph's get-up plays where the capsule is
  * (`stopRagdoll`'s `getUp.at: 'CAPSULE'`), the side the ragdoll lies on picking the clip. The
  * capsule tumbles as it would without it: the simulation doesn't change. A ragdoll the app has going
@@ -172,6 +178,8 @@ export const bindRagdollTumble = (
   const tumble: RagdollTumble = {
     characterEntityId,
     tether: createTetherNumbers(opts.tether),
+    spots: new Float64Array(GET_UP_SPOT.COUNT),
+    hasSpots: false,
   };
   const removeListener = onEvent(
     getEventChannel('character.stepEvent'),

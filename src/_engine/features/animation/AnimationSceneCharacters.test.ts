@@ -29,7 +29,11 @@ vi.mock(import('../../kernel/assets/import/SpawnImported'), async (importOrigina
         groupEntityId,
         isFigure ? id : undefined
       );
-      if (isFigure) skinRagdollTestFigure(getECSWorld(), instance);
+      if (isFigure) {
+        skinRagdollTestFigure(getECSWorld(), instance);
+        // A rest height to fit to (the generated figure's is left at 0)
+        (instance as { restHeight: number }).restHeight = 1.6;
+      }
       return { meshEntityIds: [], physicsEntityIds: [], groupEntityId };
     }) as never,
   };
@@ -44,10 +48,12 @@ import { getCharacterById } from '../character/Character';
 import { HUMANOID_CAPSULE } from '../character/CharacterBodyPlans';
 import { characterSceneHooks } from '../character/CharacterFeature';
 import { registerCharacterBodyPlan } from '../character/CharacterRegistries';
+import { DEFAULT_CONFIG } from '../character/controllers/dynamic/DynamicCharacterData';
 import { registerDynamicCharacterKind } from '../character/DynamicCharacterKind';
 import { physicsSceneHooks } from '../physics/PhysicsFeature';
 import { createPhysicsWorld, initPhysics } from '../physics/PhysicsWorld';
 import { animationSceneHooks } from './AnimationFeature';
+import { DYNAMIC_CHARACTER_DEFAULT_HEIGHT } from './AnimationSceneSpawn';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from './AnimationSystem';
 import { PRESENTATION } from './AnimationTypes';
 import { getAnimState } from './graph/AnimGraphApi';
@@ -223,6 +229,19 @@ test("a scene's character's ragdoll is pooled in the load after the bodies, its 
   const ragdoll = instance.ragdoll!;
   expect(ragdoll).toMatchObject({ mode: 'SIMULATED', phase: 'POOLED' });
   expect(ragdoll.plan.totalMass).toBeCloseTo(60);
+  // p406 Phase 5 (Section 5): pooled at the mount's scale (the config's height over the rest
+  // height), before the body's bind mounts it with the same values
+  const fit = 1.8 / instance.restHeight;
+  expect(Math.abs(fit - 1)).toBeGreaterThan(0.05);
+  expect(ragdoll.scale).toBeCloseTo(fit, 9);
+  expect(instance.presentation!.values[PRESENTATION.SCALE]).toBeCloseTo(fit, 9);
+  expect(instance.presentation!.values[PRESENTATION.Y]).toBeCloseTo(-0.9, 9);
+  const mounted = Array.from(instance.presentation!.values.subarray(0, PRESENTATION.SCALE + 1));
+  animationSystem(world, 1 / 60);
+  expect(instance.graph!.character).not.toBeNull();
+  expect(Array.from(instance.presentation!.values.subarray(0, PRESENTATION.SCALE + 1))).toEqual(
+    mounted
+  );
   const bodies = getRagdollBodies(entityId, world)!;
   expect(bodies.length).toBe(14);
   for (const body of bodies) expect(world.getRigidBody(body.entityId)!.isEnabledSync()).toBe(false);
@@ -263,6 +282,9 @@ test("a scene's character's onTumble binds its tumbles in the load, its onDeath 
     characters: [
       {
         ...RAGDOLL_SCENE.characters![0],
+        // No height (the dynamic controller's default) and the asset's mount scale over the fit
+        controller: { kind: 'DYNAMIC_CHARACTER' },
+        animation: { graph: 'stand', clipSets: ['figure'], mount: { scale: 0.9 } },
         ragdoll: {
           mode: 'VISUAL',
           onTumble: 'VISUAL',
@@ -283,6 +305,13 @@ test("a scene's character's onTumble binds its tumbles in the load, its onDeath 
   const entityId = world.getEntityIdByAppId('fallingMan')!;
   const instance = world.getComponent(entityId, ComponentType.ANIMATION)!;
   expect(instance.ragdoll).toMatchObject({ mode: 'VISUAL', phase: 'POOLED' });
+  // Pooled at the asset's mount's scale, down half the controller's default height
+  expect(instance.ragdoll!.scale).toBeCloseTo(0.9, 9);
+  expect(instance.presentation!.values[PRESENTATION.Y]).toBeCloseTo(
+    -DYNAMIC_CHARACTER_DEFAULT_HEIGHT / 2,
+    9
+  );
+  expect(DYNAMIC_CHARACTER_DEFAULT_HEIGHT).toBe(DEFAULT_CONFIG.height);
   // Bound in the load by the instance's entity, the character's (its body came after)
   expect(instance.ragdollTumble?.tumble.characterEntityId).toBe(entityId);
   expect(getCharacterById('fallingMan')!.entityId).toBe(entityId);

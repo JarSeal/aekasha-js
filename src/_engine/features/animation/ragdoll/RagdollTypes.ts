@@ -162,18 +162,21 @@ export type StopRagdollOptions = {
 };
 
 /**
- * How a tumble's ragdoll is pulled toward its character's capsule (`setRagdollOnTumble`'s
- * `tether`): past `slack` on the ground, every body is pushed alike toward the ground under the
- * capsule's centre, as a critically damped spring of time constant `time`, at most
- * `maxAcceleration`, at each physics step.
+ * How a tumble's ragdoll is pulled toward where its character's get-up will start
+ * (`setRagdollOnTumble`'s `tether`): at each physics step, past `slack` on the ground, every body is
+ * pushed alike toward the spot the get-up at the capsule puts the pelvis (the ground under the
+ * capsule's centre plus the get-up clip's own pelvis offset, the clip by the side the ragdoll lies
+ * on, turned as it lies), as a critically damped spring of time constant `time`, at most
+ * `maxAcceleration`.
  */
 export type RagdollTetherOptions = {
-  /** Metres on the ground the pelvis may be from the capsule before the pull (default 0.25). */
+  /** Metres on the ground the pelvis may be from its spot before the pull (default 0.1). */
   slack?: number;
-  /** The spring's time constant, seconds (default 0.5). */
+  /** The spring's time constant, seconds (default 0.3). */
   time?: number;
-  /** The most the pull accelerates the ragdoll, m/s² (default 6: under a lying body's friction on
-   * most ground, so it steers a fall or a roll and doesn't drag a body at rest). */
+  /** The most the pull accelerates the ragdoll, m/s² (default 12: under a lying body's friction on
+   * grounds of friction 1.25 and up, so it steers a fall or a roll and doesn't drag a body at rest;
+   * on a slipperier ground it can drag a body lying still). */
   maxAcceleration?: number;
 };
 
@@ -337,7 +340,24 @@ export type RagdollTumble = {
   readonly characterEntityId: number;
   /** The tether's slack, time and most acceleration, null for none. */
   readonly tether: Float64Array | null;
+  /** The get-up's pelvis spots from the capsule by side (`GET_UP_SPOT`), the tether's target. */
+  readonly spots: Float64Array;
+  /** Whether `spots` is this tumble's (cleared at each start, written at its first pull). */
+  hasSpots: boolean;
 };
+
+/**
+ * `RagdollTumble.spots`' offsets: per side the get-up clip's first frame's pelvis from the clip's
+ * end on the ground (x, z: the rig's frame at the ragdoll's scale) and its trunk heading.
+ * @internal
+ */
+export const GET_UP_SPOT = { FRONT: 0, BACK: 3, COUNT: 6 } as const;
+
+/**
+ * `writeTrunkFrame`'s out slots: the ragdoll's trunk heading, and 1 on its front (0 on its back).
+ * @internal
+ */
+export const TRUNK_FRAME = { HEADING: 0, FRONT: 1 } as const;
 
 /**
  * A tumble's tether's numbers' slots (`RagdollTumble.tether`): `RagdollTetherOptions`' values.

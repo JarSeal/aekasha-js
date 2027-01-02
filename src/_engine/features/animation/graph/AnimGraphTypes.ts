@@ -365,7 +365,8 @@ export type AnimYawMode = 'BODY' | 'HOLD' | 'CLIP' | 'TRAVEL';
 export type AnimDriftDef = {
   /** Degrees a second a `'BODY'` AnimState's drift eases back at (default 180). */
   yawRate?: number;
-  /** The most a `'HOLD'` AnimState lets the visual lag the body, degrees (default 120). */
+  /** The most a `'HOLD'` AnimState lets the visual lag the body, degrees (default 120; 180 lets
+   * it lag any angle, the drift wrapping at ±180°). */
   maxYaw?: number;
   /** The seconds the visual's height takes to go half the way to its target (a step's edge, a
    * switch between `'BODY'` and `'GROUND'`; default 0.05). See {@link AnimHeightMode}. */

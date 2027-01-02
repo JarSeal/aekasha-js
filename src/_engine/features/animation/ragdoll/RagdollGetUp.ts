@@ -17,7 +17,13 @@ import { conjugate, rotate, type Quat, type Vec3 } from './RagdollMath';
 import type { RagdollPlan } from './RagdollPlan';
 import { getRagdollBodyPoses } from './RagdollPoses';
 import { POSE_FLOATS } from './RagdollStart';
-import type { RagdollGetUpSlots, RagdollInstance, RagdollSide } from './RagdollTypes';
+import {
+  GET_UP_SPOT,
+  TRUNK_FRAME,
+  type RagdollGetUpSlots,
+  type RagdollInstance,
+  type RagdollSide,
+} from './RagdollTypes';
 
 const MATRIX_FLOATS = 16;
 /** The trunk's shortest run on the ground that gives its heading (metres; in the rig's units for a
@@ -148,6 +154,92 @@ const findSlotClip = (data: AnimationData, slot: string): AnimationClipRef | nul
   const index = graph.graph.slots.indexOf(slot);
   const clip = index >= 0 ? graph.slots[index]?.[0] : undefined;
   return clip ? { importId: clip.importId, name: clip.name } : null;
+};
+
+// p406 Phase 5 (Section 5): the tether's target
+/**
+ * A tumble's get-up spots for its tether (`RagdollTumble.spots`): per side (`GET_UP_SPOT`'s
+ * offsets), the get-up clip's first frame's pelvis from where the clip's root path ends (at a get-up
+ * at the capsule, the ground under the capsule's centre), on the ground in the rig's frame at the
+ * ragdoll's scale, and the clip's trunk heading; x NaN for a side whose slot has no clip. By the
+ * graph's default slots, as a tumble's stop. Once a tumble (the clips' starts are cached), so it may
+ * allocate.
+ * @internal
+ */
+export const writeGetUpSpots = (
+  data: AnimationData,
+  ragdoll: RagdollInstance,
+  out: Float64Array
+) => {
+  const sides = [
+    [GET_UP_SPOT.FRONT, DEFAULT_SLOTS.front],
+    [GET_UP_SPOT.BACK, DEFAULT_SLOTS.back],
+  ] as const;
+  for (const [o, slot] of sides) {
+    const clip = findSlotClip(data, slot);
+    const start = clip ? getGetUpStart(data, ragdoll.plan, clip) : null;
+    out[o] = start ? (start.pelvisX - start.endX) * ragdoll.scale : NaN;
+    out[o + 1] = start ? (start.pelvisZ - start.endZ) * ragdoll.scale : NaN;
+    out[o + 2] = start ? start.heading : 0;
+  }
+};
+
+/**
+ * A plan's chest body (else its abdomen's), whose place from the pelvis gives the trunk's heading;
+ * -1 for none.
+ * @internal
+ */
+export const getRagdollChestBody = (plan: RagdollPlan) => getFigureAxes(plan).chest;
+
+/** `TRUNK_FRAME`'s scratch: a body's axis turned into the world */
+const turned = new Float64Array(3);
+
+/** `turned` = the pose's rotation (at `o + 3`) applied to `v` (inline: no double crosses a call) */
+const turnByPose = (poses: Float64Array, o: number, v: Readonly<Vec3>) => {
+  const qx = poses[o + 3];
+  const qy = poses[o + 4];
+  const qz = poses[o + 5];
+  const qw = poses[o + 6];
+  const cx = qy * v[2] - qz * v[1] + qw * v[0];
+  const cy = qz * v[0] - qx * v[2] + qw * v[1];
+  const cz = qx * v[1] - qy * v[0] + qw * v[2];
+  turned[0] = v[0] + 2 * (qy * cz - qz * cy);
+  turned[1] = v[1] + 2 * (qz * cx - qx * cz);
+  turned[2] = v[2] + 2 * (qx * cy - qy * cx);
+};
+
+/**
+ * The ragdoll's trunk heading and side from its pelvis body's pose (at 0 of `poses`) and its
+ * chest's (at `POSE_FLOATS`, when `hasChest`), as a stop reads them (`writeRagdollGetUpPlace`,
+ * `readRagdollSide`), into `out`: `TRUNK_FRAME.HEADING` (radians, 0 along +z, positive toward +x)
+ * and `TRUNK_FRAME.FRONT` (1 on the front, 0 on the back). Every physics step of a tether: it
+ * allocates nothing.
+ * @internal
+ */
+export const writeTrunkFrame = (
+  plan: RagdollPlan,
+  poses: Float64Array,
+  hasChest: boolean,
+  out: Float64Array
+) => {
+  const axes = getFigureAxes(plan);
+  turnByPose(poses, 0, axes.forward);
+  out[TRUNK_FRAME.FRONT] = turned[1] < 0 ? 1 : 0;
+  const forwardX = turned[0];
+  const forwardZ = turned[2];
+  if (hasChest) {
+    const x = poses[POSE_FLOATS] - poses[0];
+    const z = poses[POSE_FLOATS + 2] - poses[2];
+    if (x * x + z * z > MIN_TRUNK * MIN_TRUNK) {
+      out[TRUNK_FRAME.HEADING] = Math.atan2(x, z);
+      return;
+    }
+  }
+  turnByPose(poses, 0, axes.up);
+  out[TRUNK_FRAME.HEADING] =
+    turned[0] * turned[0] + turned[2] * turned[2] > 1e-6
+      ? Math.atan2(turned[0], turned[2])
+      : Math.atan2(forwardX, forwardZ);
 };
 
 /**

@@ -165,8 +165,9 @@ export const updateDrift = (
   }
   if (mode === ANIM_YAW.HOLD) {
     yaw -= turned;
+    // 180° (or more) clamps nothing: the drift wraps at ±180° below
     const max = graph.driftMaxYaw;
-    yaw = yaw > max ? max : yaw < -max ? -max : yaw;
+    if (max < Math.PI) yaw = yaw > max ? max : yaw < -max ? -max : yaw;
   } else if (mode === ANIM_YAW.BODY) {
     const step = graph.driftYawRate * syncNumbers[SYNC_NUMBER.DT];
     yaw = yaw > step ? yaw - step : yaw < -step ? yaw + step : 0;
