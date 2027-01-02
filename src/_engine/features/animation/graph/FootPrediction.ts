@@ -12,7 +12,7 @@
 import { PLAYBACK } from '../AnimationPlayer';
 import type { AnimationData, ClipPlayback } from '../AnimationTypes';
 import { readRootOffsetX, readRootOffsetZ, rootValue } from '../RootMotion';
-import { sampleReferencePose } from './AdditiveReferences';
+import { sampleClipPose } from '../ClipPoseSample';
 import type { AnimGraphInstance, AnimModifierInstance } from './AnimGraphSeam';
 import { MESH_FLOATS, writeChainMesh } from './PoseMath';
 
@@ -55,7 +55,7 @@ const getLands = (data: AnimationData, playback: ClipPlayback, modifier: AnimMod
     const foot = contacts.bones[c];
     const side = foot === bones[3] ? 0 : foot === bones[6] ? 1 : -1;
     if (side < 0) continue;
-    sampleReferencePose(data, playback, contacts.starts[c], landPose);
+    sampleClipPose(data, playback, contacts.starts[c], landPose);
     writeChainMesh(landPose, parents, chain, landMesh);
     const toes = bones.length > 7 ? bones[7 + side] : -1;
     for (let i = 0; i < 3; i++) {

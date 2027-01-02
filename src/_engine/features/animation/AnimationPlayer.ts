@@ -116,8 +116,12 @@ const findPlayback = (data: AnimationData, ref: AnimationClipRef) => {
   );
 };
 
-/** A new playback of a clip (not added), or null with a warning */
-const createPlayback = (data: AnimationData, ref: AnimationClipRef, caller: string) => {
+/**
+ * A new playback of a clip on an instance (not added to its player), or null with a warning naming
+ * `caller`.
+ * @internal
+ */
+export const createPlayback = (data: AnimationData, ref: AnimationClipRef, caller: string) => {
   const importId = typeof ref === 'string' ? data.importId : ref.importId;
   const name = typeof ref === 'string' ? ref : ref.name;
   const found = getAnimationRuntime()?.findClip(importId, name);

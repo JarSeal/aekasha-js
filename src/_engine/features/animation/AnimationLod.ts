@@ -223,6 +223,19 @@ const stampMeshes = (meshes: readonly THREE.SkinnedMesh[], numbers: Float64Array
   }
 };
 
+/**
+ * Writes an instance's sphere into its LOD's numbers again from its meshes' spheres (the level-0
+ * meshes' merged one, else every skinned mesh's): after its bounds put the spawn's back.
+ * @internal
+ */
+export const resetAnimationLodSphere = (data: AnimationData, world: ECSWorld) => {
+  const numbers = data.lod?.numbers;
+  if (!numbers) return;
+  const levelSphere = data.meshLevels?.sphere;
+  if (levelSphere && levelSphere[3] > 0) numbers.set(levelSphere, LOD_NUMBER.CENTER_X);
+  else writeSphere(getSkinnedMeshes(data, world), numbers);
+};
+
 /** A new instance's state, its def resolved */
 const createState = (): AnimationLodState => {
   const numbers = new Float64Array(7);

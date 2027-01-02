@@ -1,0 +1,74 @@
+// The ragdoll runtime's seam (p406 Phase 3, K1): the API's entry file and the feature's hooks reach
+// the runtime's lazy chunk through it, as the graph runtime's seam. A leaf: types only.
+import type { ECSWorld } from '../../../kernel/ecs/ECS';
+import type { AnimationData } from '../AnimationTypes';
+import type { CreateRagdollOptions, StartRagdollOptions, StopRagdollOptions } from './RagdollTypes';
+
+/**
+ * The ragdoll runtime: what its chunk does for the API and the feature's hooks.
+ * @internal
+ */
+export type RagdollRuntime = {
+  /** Makes an instance's ragdoll (`createRagdollAsync`), its checks done but the instance's. */
+  create: (
+    data: AnimationData,
+    entityId: number,
+    world: ECSWorld,
+    opts: CreateRagdollOptions
+  ) => Promise<boolean>;
+  /** Deletes an instance's ragdoll: its bodies (their joints with them), a create stopped. */
+  delete: (data: AnimationData, world: ECSWorld) => void;
+  /** Starts an instance's pooled ragdoll of the start's mode, or pushes one already going, from
+   * the root state the API read at the call (`ROOT_STATE`). */
+  start: (
+    data: AnimationData,
+    entityId: number,
+    world: ECSWorld,
+    opts: StartRagdollOptions,
+    root: Float64Array
+  ) => boolean;
+  /** A start without a pool of its mode: the ragdoll made (or its create awaited), then started.
+   * `isGated`: a step gate holds the next step until it resolves. */
+  startAfterCreateAsync: (
+    data: AnimationData,
+    entityId: number,
+    world: ECSWorld,
+    opts: StartRagdollOptions,
+    root: Float64Array,
+    isGated: boolean
+  ) => Promise<boolean>;
+  /** Stops an instance's ragdoll (or drops its waiting start): whether it had either. */
+  stop: (
+    data: AnimationData,
+    entityId: number,
+    world: ECSWorld,
+    opts: StopRagdollOptions
+  ) => boolean;
+  /** How many of an active ragdoll's bodies sleep (0 pooled; undefined on a worker). */
+  countSleeping: (data: AnimationData, world: ECSWorld) => number | undefined;
+  /** The evaluator's bone write while a ragdoll shows (`isPosing`, the `RAGDOLL` stage): its
+   * weight eased, the skin frame put under the pelvis, the pose blended to the bodies' (or a
+   * stop's snapshot) and the bones' matrices written. */
+  applyPose: (data: AnimationData, world: ECSWorld) => void;
+  /** The evaluator's bone write, for an instance with a ragdoll: a pooled `VISUAL` one records
+   * its bodies' shown poses. */
+  recordPose: (data: AnimationData, world: ECSWorld) => void;
+  /** A scene's exit: every instance's ragdoll dropped (physics deletes the bodies). */
+  exitScene: (world: ECSWorld) => void;
+};
+
+let runtime: RagdollRuntime | null = null;
+
+/**
+ * Sets the ragdoll runtime (its chunk, once loaded).
+ * @internal
+ */
+export const setRagdollRuntime = (next: RagdollRuntime) => {
+  runtime = next;
+};
+
+/**
+ * The ragdoll runtime, null until a ragdoll was first made (no instance has one before).
+ * @internal
+ */
+export const getRagdollRuntime = () => runtime;

@@ -21,6 +21,8 @@ export {
   stopClip,
 } from './AnimationPlayer';
 export type { CrossFadeOptions, PlayClipOptions, StopClipOptions } from './AnimationPlayer';
+export { setAnimationBounds } from './AnimationBoundsApi';
+export type { AnimationBoundsDef } from './AnimationBoundsApi';
 export { ANIMATION_LOD_PRESET, setAnimationLod } from './AnimationLodApi';
 export { setAnimationMount } from './AnimationMount';
 export { attachToBone, detachFromBone } from './BoneSockets';
@@ -77,6 +79,24 @@ export type {
 } from './graph/AnimGraphApi';
 export { BONE_ROLES } from './graph/AnimGraphTypes';
 export { HUMANOID_JOINT_LIMITS } from './graph/JointLimits';
+export {
+  createRagdollAsync,
+  deleteRagdoll,
+  getRagdollBodies,
+  getRagdollState,
+  startRagdollAsync,
+  stopRagdoll,
+} from './ragdoll/RagdollApi';
+export type {
+  CreateRagdollOptions,
+  RagdollBody,
+  RagdollImpulse,
+  RagdollMode,
+  RagdollStartPose,
+  RagdollState,
+  StartRagdollOptions,
+  StopRagdollOptions,
+} from './ragdoll/RagdollTypes';
 export { createRagdollPlan } from './ragdoll/RagdollPlan';
 export type {
   RagdollBodyPlan,

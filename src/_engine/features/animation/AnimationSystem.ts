@@ -5,7 +5,7 @@
 // the instance spawn's lazy chunk sets before it makes the first instance); its step system
 // (Phase 4, E6) poses the simulated ones at `APP_PHYSICS_STEP` (`AnimationStep.ts`); its socket
 // system (p386 U11) places the entities attached to bones right after it (`BoneSockets.ts`).
-import type { ComponentHook, ECSWorld } from '../../kernel/ecs/ECS';
+import { getECSWorld, type ComponentHook, type ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import type { FeatureContext } from '../../kernel/init/Features';
 import { readPresentationAdvance } from '../../kernel/loop/PresentationClock';
@@ -19,6 +19,7 @@ import {
   startAnimationTiming,
 } from './AnimationStats';
 import type { AnimationData, BoneSocketData } from './AnimationTypes';
+import { getRagdollRuntime } from './ragdoll/RagdollSeam';
 
 /**
  * A world's animation clock: its time and this frame's advance, in seconds, and its frames (an
@@ -218,11 +219,14 @@ export const setAnimationSceneExit = (exit: (prevSceneId: string | undefined) =>
 };
 
 /**
- * The feature's `exit` scene hook: what the graph's chunk set, if it's loaded.
+ * The feature's `exit` scene hook: what the graph's chunk set, if it's loaded, and the ragdolls
+ * dropped, if any was made.
  * @internal
  */
 export const runAnimationSceneExit = (prevSceneId: string | undefined) => {
   sceneExit?.(prevSceneId);
+  // p406 Phase 3: the ragdolls' state (physics' exit, after this one, deletes their bodies)
+  getRagdollRuntime()?.exitScene(getECSWorld());
 };
 
 /**

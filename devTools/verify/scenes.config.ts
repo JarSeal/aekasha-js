@@ -1041,6 +1041,25 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
           reason: 'the contact-pair hook keeps a visual ragdoll off the dynamic props',
         },
       },
+      // p406 Phase 3: the Ækasha mannequin's VISUAL ragdoll through aekasha/animation's API,
+      // started at 1 s of every 7 and stopped at 6 s (a 0.3 s blend back)
+      {
+        id: 'spikeVisualMannequin',
+        params: { gymCharacters: 'off', ragdollSpike: 'mannequin' },
+        reason: 'The mannequin’s visual ragdoll lying at 10 s, 2 s into its second fall',
+        debugger: false,
+        sameHashAs: {
+          run: 'thirdPersonGymScene@spikeBase',
+          reason: 'a visual ragdoll through the API changes no other body',
+        },
+      },
+      {
+        id: 'spikeMannequinBlend',
+        params: { gymCharacters: 'off', ragdollSpike: 'mannequin' },
+        reason: 'The mannequin a third into its blend back from the ragdoll (6.1 s)',
+        probeSteps: 366,
+        debugger: false,
+      },
       {
         id: 'spikeCourseVisual',
         params: { ragdollSpike: 'visualCorner' },

@@ -20,8 +20,11 @@ import {
  */
 export const NO_MOUNT = Float64Array.of(0, 0, 0, 0, 1);
 
-/** A presentation at the root's origin, no drift, no tilt */
-const createPresentation = () => {
+/**
+ * A presentation at the root's origin, no drift, no tilt.
+ * @internal
+ */
+export const createPresentation = () => {
   const values = new Float64Array(PRESENTATION_COUNT);
   values[PRESENTATION.SCALE] = 1;
   values[PRESENTATION.TILT_W] = 1;

@@ -285,7 +285,9 @@ const resolveSegments = (
       parent: parentId === undefined ? -1 : order.get(parentId)!,
       toward: -1,
       isOnLastParent:
-        parentId !== undefined && def.parent!.length > 1 && parentId === def.parent!.at(-1),
+        parentId !== undefined &&
+        def.parent!.length > 1 &&
+        parentId === def.parent![def.parent!.length - 1],
     });
   }
   if (missing.length) return { missing };

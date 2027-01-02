@@ -8,6 +8,7 @@ import type { AnimationLodState } from './AnimationLod';
 import type { AnimGraphInstance } from './graph/AnimGraphSeam';
 import type { BoneRole } from './graph/AnimGraphTypes';
 import type { SyncMap } from './graph/SyncMarkers';
+import type { RagdollInstance } from './ragdoll/RagdollTypes';
 import type { RigidBodyAPI } from '../physics/types/PhysicsBodyTypes';
 
 /**
@@ -214,6 +215,54 @@ export type AnimationData = {
    * @internal
    */
   meshLevels?: AnimationMeshLevels;
+  /**
+   * Its ragdoll (`createRagdollAsync`, `ragdoll/RagdollRuntime.ts`): its bodies and joints, pooled
+   * until a start; none (null or left out) without one.
+   * @internal
+   */
+  ragdoll?: RagdollInstance | null;
+  /**
+   * Its bounds while they follow its pose (`setAnimationBounds`, a ragdoll showing): the spheres
+   * written and the spawn's kept; none (null or left out) keeps the spawn's spheres.
+   * @internal
+   */
+  bounds?: AnimationBoundsState | null;
+};
+
+/**
+ * `AnimationBoundsState.numbers`' slots: the sphere written (the meshes' space: x, y, z, radius),
+ * the ragdoll's, whether a ragdoll gave one, `setAnimationBounds`' margin (metres) and whether the
+ * spawn's spheres are replaced.
+ * @internal
+ */
+export const BOUNDS_NUMBER = {
+  X: 0,
+  RADIUS: 3,
+  RAGDOLL_X: 4,
+  RAGDOLL_RADIUS: 7,
+  HAS_RAGDOLL: 8,
+  MARGIN: 9,
+  IS_APPLIED: 10,
+} as const;
+
+/**
+ * An instance's bounds that follow its pose (`AnimationBounds.ts`): each posed frame a sphere, from
+ * a showing ragdoll's capsules or else `setAnimationBounds`' bones, is written on every skinned
+ * mesh's `boundingSphere`, on the mesh levels' sphere and on the animation LOD's; with neither the
+ * spawn's are put back and the state dropped.
+ * @internal
+ */
+export type AnimationBoundsState = {
+  /** The instance's skinned meshes with a bounding sphere (distant levels too). */
+  readonly meshes: readonly THREE.SkinnedMesh[];
+  /** Each mesh's spawn sphere, 4 floats a mesh (x, y, z, radius). */
+  readonly spawn: Float64Array;
+  /** The mesh levels' spawn sphere (zeros without levels). */
+  readonly levelSpawn: Float64Array;
+  /** `setAnimationBounds`' bones (rig indices); null for none. */
+  bones: Int16Array | null;
+  /** `BOUNDS_NUMBER`'s slots. */
+  readonly numbers: Float64Array;
 };
 
 // p388 Phase 5 section 4
@@ -302,7 +351,9 @@ export type AnimationLodDef = {
  * a turn the presentation adds frame to frame: a turn in place's lag, a step's smoothing), and the
  * drift's tilt (a rotation about the root's origin, x, y, z, w: a get-up held upright, a slide laid
  * on its slope). The meshes' place in the root is the drift's move + the tilt × the mount's
- * place, turned by the tilt × the mount's and the drift's yaws.
+ * place, turned by the tilt × the mount's and the drift's yaws. While `RAGDOLL` is 1 (a ragdoll
+ * showing) it's the ragdoll's place (`RAGDOLL_X`-`Z`: under its pelvis body) turned by the mount's
+ * yaw alone, the drift and the tilt left out.
  * @internal
  */
 export const PRESENTATION = {
@@ -319,13 +370,17 @@ export const PRESENTATION = {
   TILT_Y: 10,
   TILT_Z: 11,
   TILT_W: 12,
+  RAGDOLL_X: 13,
+  RAGDOLL_Y: 14,
+  RAGDOLL_Z: 15,
+  RAGDOLL: 16,
 } as const;
 
 /**
  * How many slots `AnimationPresentation.values` has.
  * @internal
  */
-export const PRESENTATION_COUNT = PRESENTATION.TILT_W + 1;
+export const PRESENTATION_COUNT = PRESENTATION.RAGDOLL + 1;
 
 // p380 D6
 /**

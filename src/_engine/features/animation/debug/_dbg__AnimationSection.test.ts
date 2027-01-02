@@ -16,6 +16,7 @@ import { _getEntityWindowOpener, registerEntityWindowOpener } from '../../../deb
 import { playClip } from '../AnimationPlayer';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from '../AnimationSystem';
 import type { AnimationData } from '../AnimationTypes';
+import { RAGDOLL_NUMBER, type RagdollInstance } from '../ragdoll/RagdollTypes';
 import {
   clearAnimationGraph,
   defineAnimGraph,
@@ -232,6 +233,29 @@ describe('the Animation section', () => {
     const player = openSections();
     expect(getText(player.root, 'Clips')).toMatch(/^walk 1\.00 · 0\.10 \/ 1\.00 s$/);
     expect(getText(player.root, 'Status')).toBe('posed every frame');
+  });
+
+  // p406 Phase 3 section 5
+  test('a Ragdoll folder while it has one: its state and bodies from the update, a rebuild when made', () => {
+    const { update } = openSections();
+    expect(() => getField(document.body, 'Bodies')).toThrow();
+    // A stand-in ragdoll: what getRagdollState reads
+    const numbers = new Float64Array(8);
+    numbers[RAGDOLL_NUMBER.WEIGHT] = 0.5;
+    data.ragdoll = {
+      mode: 'VISUAL',
+      phase: 'ACTIVE',
+      pendingStart: null,
+      numbers,
+      bodies: new Array(14).fill({}),
+    } as unknown as RagdollInstance;
+    expect(update()).toBe(true);
+    const made = openSections();
+    made.update();
+    expect(getText(made.root, 'State')).toBe('VISUAL · active · weight 0.50');
+    expect(getText(made.root, 'Bodies')).toMatch(/^14 bodies/);
+    data.ragdoll = null;
+    expect(made.update()).toBe(true);
   });
 
   test("a graph's pose modifiers: a row each, what it did in the last frame", async () => {

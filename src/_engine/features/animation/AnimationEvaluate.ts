@@ -50,6 +50,8 @@ import type { TransferableClip } from './AnimationGLTF';
 import { bindClip, type BoundClip } from './ClipBinding';
 import { readClipBuffer } from './ClipFormat';
 import { ANIM_EVALUATED, getAnimGraphRuntime } from './graph/AnimGraphSeam';
+import { getRagdollRuntime } from './ragdoll/RagdollSeam';
+import { updateAnimationBounds } from './AnimationBounds';
 import { computeRigWorldMatrices, multiplyMatrices } from './RigMatrices';
 import {
   accumulateClip,
@@ -174,6 +176,20 @@ export const presentationTransform = new Float64Array(8);
  * @internal
  */
 export const writePresentationTransform = (values: Float64Array) => {
+  const out = presentationTransform;
+  if (values[PRESENTATION.RAGDOLL] > 0) {
+    // A ragdoll's place (p406 K10): under its pelvis, the mount's yaw and scale, no drift or tilt
+    const half = values[PRESENTATION.YAW] / 2;
+    out[0] = values[PRESENTATION.RAGDOLL_X];
+    out[1] = values[PRESENTATION.RAGDOLL_Y];
+    out[2] = values[PRESENTATION.RAGDOLL_Z];
+    out[3] = 0;
+    out[4] = Math.sin(half);
+    out[5] = 0;
+    out[6] = Math.cos(half);
+    out[7] = values[PRESENTATION.SCALE];
+    return;
+  }
   // The tilt (a unit quaternion) turns the mount's place about the root's origin, then its yaw
   const tx = values[PRESENTATION.TILT_X];
   const ty = values[PRESENTATION.TILT_Y];
@@ -186,7 +202,6 @@ export const writePresentationTransform = (values: Float64Array) => {
   const cx = 2 * (ty * mz - tz * my);
   const cy = 2 * (tz * mx - tx * mz);
   const cz = 2 * (tx * my - ty * mx);
-  const out = presentationTransform;
   out[0] = mx + tw * cx + (ty * cz - tz * cy) + values[PRESENTATION.DRIFT_X];
   out[1] = my + tw * cy + (tz * cx - tx * cz) + values[PRESENTATION.DRIFT_Y];
   out[2] = mz + tw * cz + (tx * cy - ty * cx) + values[PRESENTATION.DRIFT_Z];
@@ -597,7 +612,14 @@ export const samplePose = (data: AnimationData) => {
 
 /** Writes an instance's bones, pieces and morph meshes from its pose */
 const writePose = (data: AnimationData, world: ECSWorld) => {
-  writeBoneMatrices(data);
+  const ragdoll = data.ragdoll;
+  // p406: a ragdoll showing blends the pose to its bodies' and writes the bones (the RAGDOLL
+  // stage); a pooled VISUAL one keeps its bodies' shown poses (a start's velocities)
+  if (ragdoll?.isPosing) getRagdollRuntime()!.applyPose(data, world);
+  else writeBoneMatrices(data);
+  if (ragdoll) getRagdollRuntime()?.recordPose(data, world);
+  // p406 K11: bounds that follow the pose (a ragdoll's, setAnimationBounds')
+  if (data.bounds) updateAnimationBounds(data, world);
   if (data.pieces.length) writePieces(data, world);
   if (data.morphMeshes.length) writeMorphWeights(data);
 };
@@ -729,7 +751,8 @@ const evaluateInstance = (
   }
   samplePose(instance);
   writePose(instance, world);
-  player.dirty = false;
+  // A ragdoll showing is posed every frame, whatever plays
+  player.dirty = instance.ragdoll?.isPosing === true;
   animationFrameCounts[ANIMATION_COUNT.POSED]++;
 };
 

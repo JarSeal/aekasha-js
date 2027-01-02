@@ -1,7 +1,9 @@
 // A hand-made T-pose figure for the ragdoll plan's tests (p406 Phase 2; tests only): every bone
 // unrotated, each one a ring of vertices round its line to its child (weight 1), so each capsule's
 // radius and span are known. The plan's tests and the animation editor's ragdoll tests make their
-// plans from it.
+// plans from it; the ragdoll's tests (p406 Phase 3) make an instance of its rig from
+// `makeRagdollTestImport`.
+import type { TransferableAnimation } from '../AnimationGLTF';
 import type { BoneRoleMap } from '../graph/AnimGraphTypes';
 import type { Vec3 } from './RagdollMath';
 import type { RagdollPlanInput } from './RagdollPlan';
@@ -153,6 +155,31 @@ export const makeRagdollTestFigure = (
         inverseBindMatrices,
       },
     ],
+  };
+};
+
+/**
+ * The figure's rig as an import without skins or clips (`registerGraphTestImport`'s), so a test
+ * makes an instance of it (`createGraphTestInstance`) and gives its ragdoll the figure's plan.
+ */
+export const makeRagdollTestImport = (
+  bones: readonly RagdollTestBone[] = RAGDOLL_TEST_BONES
+): TransferableAnimation => {
+  const { rig } = makeRagdollTestFigure(bones);
+  return {
+    rig: {
+      names: [...rig.names],
+      nodeIndices: Int32Array.from(rig.names, (_, i) => i),
+      parents: Int16Array.from(rig.parents),
+      restTRS: Float32Array.from(rig.restTRS),
+      morphOffsets: new Uint16Array(rig.names.length + 1),
+      restWeights: new Float32Array(0),
+    },
+    skins: [],
+    clips: [],
+    primitiveNodes: new Int16Array(0),
+    primitiveAnchors: new Int16Array(0),
+    warnings: [],
   };
 };
 

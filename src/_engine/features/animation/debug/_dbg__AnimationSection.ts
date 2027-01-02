@@ -10,7 +10,7 @@
 // `animation.notify`), or the clip player's clips. Its rows read the view
 // (`_dbg__AnimationSectionView.ts`) the window's update fills, so a frozen window keeps its moment;
 // the controls act on the instance (G21: they outlive the window, and the Animation tab's row
-// shows them). The animation editor mounts it too, on its sandbox's instance
+// shows them). Its ragdoll (p406 Phase 3): `_dbg__AnimationSectionRagdoll.ts`' folder. The animation editor mounts it too, on its sandbox's instance
 // (`AnimationSectionOptions`, p383 V8).
 import type {
   EntityWindowSection,
@@ -71,6 +71,9 @@ import {
   setModifierDrawn,
 } from './_dbg__ModifierDebugOverlay';
 import { canShowSkeletons, isSkeletonShown, setSkeletonShown } from './_dbg__SkeletonOverlay';
+import { getRagdollFolder } from './_dbg__AnimationSectionRagdoll';
+import { getRagdollState } from '../ragdoll/RagdollApi';
+import type { RagdollState } from '../ragdoll/RagdollTypes';
 import styles from './AnimationSection.module.scss';
 
 /**
@@ -551,6 +554,12 @@ export const buildAnimationSection = (
       )
     );
   }
+  // Its ragdoll (p406 Phase 3): the last update's state
+  let shownRagdoll: RagdollState | undefined;
+  const hasRagdoll = Boolean(data.ragdoll);
+  if (hasRagdoll) {
+    items.push(getRagdollFolder(ctx, ANIMATION_SECTION_ID, () => shownRagdoll));
+  }
   if (view.graph) {
     const graph = view.graph;
     items.push(
@@ -614,6 +623,7 @@ export const buildAnimationSection = (
       shownNotifies = notifies.getRecords();
       shownActions = actionEvents.getRecords();
       shownAt = readStatsClock();
+      if (hasRagdoll) shownRagdoll = getRagdollState(entityId, world);
       shownAttachments = listInstanceAttachments(entityId, world).map(
         ({ entityId: id, socket }) => ({
           name: world.getComponent(id, ComponentType.DEBUG_DATA)?.name || `#${id}`,
@@ -629,8 +639,11 @@ export const buildAnimationSection = (
     },
     onFreezeChange: (isFrozen) => draw.setFrozen?.(isFrozen),
     // A graph set, cleared or replaced: its folders are another graph's
-    needsRebuild: () =>
-      (world.getComponent(entityId, ComponentType.ANIMATION)?.graph ?? null) !== view.graph,
+    // A ragdoll made or deleted: its folder comes or goes
+    needsRebuild: () => {
+      const current = world.getComponent(entityId, ComponentType.ANIMATION);
+      return (current?.graph ?? null) !== view.graph || Boolean(current?.ragdoll) !== hasRagdoll;
+    },
     dispose: () => {
       for (const dispose of disposers) dispose();
       // A closed window holds nothing: its instance's drawn modifiers go on (until toggled off)

@@ -409,6 +409,38 @@ export const writeRagdollPlan = (
 ) => {
   const scratch = getScratch(plan);
   writePoses(plan, worldMatrices, scratch.poses);
+  writePlanAtPoses(writers, plan, scratch, toGroup, selected);
+};
+
+// p406 Phase 3 section 5
+/**
+ * Appends a plan at its bodies' poses (a live ragdoll's, taken into the rig's space), as
+ * `writeRagdollPlan` at a bone pose.
+ * @internal
+ * @param poses each body's position and rotation in the rig's space, 7 floats a body
+ * @param toGroup the rig's space in the lines' (a column-major 4 × 4)
+ * @param selected the selected body, an index into the plan's; -1 for none
+ */
+export const writeRagdollBodies = (
+  writers: RagdollWriters,
+  plan: RagdollPlan,
+  poses: ArrayLike<number>,
+  toGroup: ArrayLike<number>,
+  selected: number
+) => {
+  const scratch = getScratch(plan);
+  for (let i = 0; i < plan.bodies.length * POSE_FLOATS; i++) scratch.poses[i] = poses[i];
+  writePlanAtPoses(writers, plan, scratch, toGroup, selected);
+};
+
+/** The capsules and the joints' frames at the scratch's poses */
+const writePlanAtPoses = (
+  writers: RagdollWriters,
+  plan: RagdollPlan,
+  scratch: PlanScratch,
+  toGroup: ArrayLike<number>,
+  selected: number
+) => {
   for (let b = 0; b < plan.bodies.length; b++) {
     const { radius, halfHeight } = plan.bodies[b];
     const writer = b === selected ? writers.selected : writers.bodies;
@@ -436,6 +468,12 @@ export type RagdollLines = {
     selected: number
   ) => void;
   setOnTop: (isOnTop: boolean) => void;
+  /** Starts a refill of several plans (`writeRagdollPlan`, `writeRagdollBodies` into the writers). */
+  beginWrite: () => RagdollWriters;
+  /** Ends a refill: an empty line hidden. */
+  endWrite: () => void;
+  /** The lines, one a colour (a scene's overlay marks them as debug helpers). */
+  readonly objects: readonly LineObject[];
 };
 
 /**
@@ -463,16 +501,26 @@ export const createRagdollLines = (opts: {
       attach: opts.attach,
     });
   }
+  const beginWrite = () => {
+    for (const id of LINE_IDS) writers[id] = lines[id].beginWrite();
+    return writers;
+  };
+  const endWrite = () => {
+    // An empty one is hidden: WebGPU warns about a draw without vertices
+    for (const id of LINE_IDS) {
+      lines[id].endWrite();
+      lines[id].setVisible(lines[id].segmentCount > 0);
+    }
+  };
   return {
     write: (plan, worldMatrices, toGroup, selected) => {
-      for (const id of LINE_IDS) writers[id] = lines[id].beginWrite();
+      beginWrite();
       if (plan) writeRagdollPlan(writers, plan, worldMatrices, toGroup, selected);
-      // An empty one is hidden: WebGPU warns about a draw without vertices
-      for (const id of LINE_IDS) {
-        lines[id].endWrite();
-        lines[id].setVisible(lines[id].segmentCount > 0);
-      }
+      endWrite();
     },
+    beginWrite,
+    endWrite,
+    objects: Object.values(lines),
     setOnTop: (isOnTop) => {
       for (const id of LINE_IDS) lines[id].setDepthTest(!isOnTop);
     },

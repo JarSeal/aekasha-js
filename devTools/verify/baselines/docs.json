@@ -2,8 +2,8 @@
   "formatVersion": 2,
   "total": {
     "exports": {
-      "documented": 6287,
-      "total": 6287
+      "documented": 6335,
+      "total": 6335
     },
     "members": {
       "documented": 1567,
@@ -13,8 +13,8 @@
   "subtrees": {
     "engine": {
       "exports": {
-        "documented": 5731,
-        "total": 5731
+        "documented": 5779,
+        "total": 5779
       },
       "members": {
         "documented": 1391,
@@ -63,8 +63,8 @@
     },
     "engine/features/animation": {
       "exports": {
-        "documented": 235,
-        "total": 235
+        "documented": 247,
+        "total": 247
       },
       "members": {
         "documented": 0,
@@ -91,8 +91,8 @@
     },
     "engine/features/animation/ragdoll": {
       "exports": {
-        "documented": 53,
-        "total": 53
+        "documented": 89,
+        "total": 89
       },
       "members": {
         "documented": 0,

@@ -8,7 +8,7 @@ import {
   setTransform,
   spawnImportedAsset,
 } from 'aekasha';
-import { playClip, type AnimationClipRef } from 'aekasha/animation';
+import { playClip, setAnimationBounds, type AnimationClipRef } from 'aekasha/animation';
 import { loadDebugModuleAsync } from 'aekasha/debug';
 
 // p382 Phase 2 step 3's check of the skinned imports' bounds (E4): four rigged models, each
@@ -18,10 +18,17 @@ import { loadDebugModuleAsync } from 'aekasha/debug';
 // margin), so three's culling, the camera's and the shadow map's, never skins it on the CPU. What
 // to look for: no model vanishes while a part of it is in view, and one just off the view's left
 // edge still casts its shadow into it (the sun is low from the left). `_dbg__skinnedBounds.ts`
-// draws each sphere and the ECS culling's state above it.
+// draws each sphere and the ECS culling's state above it. p406 Phase 3 section 4: the robot arm's
+// sphere follows its pose (`setAnimationBounds` round its turret and claw), so it swings with the
+// arm's pick and place rather than holding the bind pose's.
 
 export const SKINNED_BOUNDS_SCENE_ID = 'skinnedBounds';
 const SYSTEM_ID = 'skinnedBounds:walk';
+
+/** The bones a lane's bounds follow (`setAnimationBounds`): the robot arm's base and claw */
+const FOLLOWED_BONES: Record<string, readonly string[]> = {
+  roboticArm: ['turret', 'finger_l', 'finger_r'],
+};
 
 /** Each model's lane: how far it walks each side of the middle, and in how many seconds there
  * and back */
@@ -88,6 +95,8 @@ export const scene = async () => {
       continue;
     }
     playClip(animationEntityId, lane.clip);
+    const followed = FOLLOWED_BONES[lane.importId];
+    if (followed) setAnimationBounds(animationEntityId, { bones: followed, margin: 0.3 });
     subjects.push({
       importId: lane.importId,
       rootEntityId: animationEntityId,

@@ -15,6 +15,7 @@ import {
 import type { SceneAnimGraphDef, SceneClipSetDef, SceneRigDef } from '../AnimationSchema';
 import type { RigJointLimitDef, RigSocketDef } from '../AnimationTypes';
 import type { AnimGraphDef, BoneRoleMap, ClipSetDef } from './AnimGraphTypes';
+import type { RigRagdollDef } from '../ragdoll/RagdollOverrides';
 
 /** The gathered data's animation tables, by id */
 type AnimationTables = {
@@ -96,3 +97,12 @@ export const findSceneRigLimits = (
   importId: string
 ): Readonly<Record<string, Readonly<RigJointLimitDef>>> | undefined =>
   findSceneRig(importId)?.limits;
+
+// p406 Phase 3
+/**
+ * The ragdoll overrides of an import's rig (its `*.rig.json`'s `ragdoll`) in the scene's data, if
+ * it has some: the same object on every visit, a ragdoll plan's cache key.
+ * @internal
+ */
+export const findSceneRigRagdoll = (importId: string): Readonly<RigRagdollDef> | undefined =>
+  findSceneRig(importId)?.ragdoll;

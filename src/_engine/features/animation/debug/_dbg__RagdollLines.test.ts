@@ -4,7 +4,12 @@ import { createRagdollPlan, type RagdollPlan } from '../ragdoll/RagdollPlan';
 import { getRagdollBodyPoses, getRestWorldMatrices } from '../ragdoll/RagdollPoses';
 import { rotate, type Vec3 } from '../ragdoll/RagdollMath';
 import { makeRagdollTestFigure } from '../ragdoll/RagdollTestFigure';
-import { type RagdollLineId, type RagdollWriters, writeRagdollPlan } from './_dbg__RagdollLines';
+import {
+  type RagdollLineId,
+  type RagdollWriters,
+  writeRagdollBodies,
+  writeRagdollPlan,
+} from './_dbg__RagdollLines';
 
 // p406 Phase 2 section 4: the body plan drawn at a pose, on the plan's ring figure at rest
 
@@ -20,8 +25,13 @@ const CAPSULE_SEGMENTS = 100;
 const DEGREES = Math.PI / 180;
 
 type Segment = [Vec3, Vec3];
-/** A writer per line collecting its segments */
-const draw = (selected: number, toGroup: ArrayLike<number> = IDENTITY) => {
+/** A writer per line collecting its segments; with `poses` at those body poses
+ * (`writeRagdollBodies`), else at the rest pose's bones */
+const draw = (
+  selected: number,
+  toGroup: ArrayLike<number> = IDENTITY,
+  poses?: ArrayLike<number>
+) => {
   const segments = {} as Record<RagdollLineId, Segment[]>;
   const writers = {} as Record<string, unknown>;
   for (const id of ['bodies', 'selected', 'axisX', 'axisY', 'axisZ', 'ranges'] as const) {
@@ -36,7 +46,8 @@ const draw = (selected: number, toGroup: ArrayLike<number> = IDENTITY) => {
       },
     } as unknown as LineWriter;
   }
-  writeRagdollPlan(writers as RagdollWriters, PLAN, WORLD, toGroup, selected);
+  if (poses) writeRagdollBodies(writers as RagdollWriters, PLAN, poses, toGroup, selected);
+  else writeRagdollPlan(writers as RagdollWriters, PLAN, WORLD, toGroup, selected);
   return segments;
 };
 
@@ -152,6 +163,20 @@ test("drawn in the group's space: every point through its matrix", () => {
     plain[id].forEach(([a, b], i) => {
       expect(lines[id][i][0]).toEqual(through(a).map((n) => expect.closeTo(n, 9)));
       expect(lines[id][i][1]).toEqual(through(b).map((n) => expect.closeTo(n, 9)));
+    });
+  }
+});
+
+// p406 Phase 3 section 5
+test("at the bodies' poses: the same lines as at the bones that put them there", () => {
+  const poses = POSES.flatMap(({ position, rotation }) => [...position, ...rotation]);
+  const atBodies = draw(bodyOf('CHEST'), IDENTITY, poses);
+  const atBones = draw(bodyOf('CHEST'));
+  for (const id of Object.keys(atBones) as RagdollLineId[]) {
+    expect(atBodies[id]).toHaveLength(atBones[id].length);
+    atBodies[id].forEach(([a, b], i) => {
+      expect(len(sub(a, atBones[id][i][0]))).toBeLessThan(1e-9);
+      expect(len(sub(b, atBones[id][i][1]))).toBeLessThan(1e-9);
     });
   }
 });

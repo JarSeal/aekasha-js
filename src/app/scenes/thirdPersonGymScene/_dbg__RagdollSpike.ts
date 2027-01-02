@@ -21,6 +21,14 @@ import {
 } from 'aekasha/physics';
 import type { JointAxisLimits, JointParams } from 'aekasha/physics';
 import {
+  createRagdollAsync as createInstanceRagdollAsync,
+  getRagdollState,
+  startRagdollAsync,
+  stopRagdoll,
+} from 'aekasha/animation';
+import { getEntityIdByAppId, spawnImportedAsset } from 'aekasha';
+import * as THREE from 'three/webgpu';
+import {
   axisAngle,
   buildSpikeRagdoll,
   createSpikeRunStats,
@@ -64,6 +72,12 @@ import {
  *   step 300, and the fallers' fastest body.
  *   `lie` and `soakLie`: the lying ragdoll alone (kept awake the same way), the controls of
  *   `pool` and `create` and of `soak`.
+ * - `mannequin` (p406 Phase 3 section 3, through `aekasha/animation`'s ragdoll API): the Ækasha
+ *   mannequin (the gym's player's import, its rig in the scene's data) standing in its bind pose at
+ *   the spot, its `VISUAL` ragdoll pooled in the load; every 7 s it's started from the shown pose
+ *   at 1 s (pushed in the chest, the seed's direction) and stopped at 6 s (a 0.3 s blend back),
+ *   each logged with its state. It keeps the world's PGS iterations, as the visual cases do, and
+ *   puts the scene's camera 3.5 m from the spot (the characters off, no rig moves it).
  * - `?ragdollSpikeSetup=tuned` (the default: Section 1's pick, centred anatomical limits, angular
  *   damping 2, joint friction 0.5, the world's internal PGS iterations 4) or `plan` (p401's
  *   ranges, no damping or friction, the world's settings).
@@ -85,9 +99,10 @@ export type RagdollSpikeCase =
   | 'create'
   | 'soak'
   | 'lie'
-  | 'soakLie';
+  | 'soakLie'
+  | 'mannequin';
 
-const VISUAL_CASES: RagdollSpikeCase[] = ['visualCorner', 'visualProps'];
+const VISUAL_CASES: RagdollSpikeCase[] = ['visualCorner', 'visualProps', 'mannequin'];
 /** Section 4's cases (i250) */
 const I250_CASES: RagdollSpikeCase[] = ['pool', 'create', 'soak', 'lie', 'soakLie'];
 export type RagdollSpikeSetupName = 'tuned' | 'plan';
@@ -640,6 +655,80 @@ const logI250Figures = (
   });
 };
 
+/** The mannequin case's cycle (s of simulated time): started at 1 s, stopped at 6 s, every 7 s (a
+ * fall lies by 2 s after its start and sleeps by 3 s) */
+const MANNEQUIN_CYCLE = 7;
+const MANNEQUIN_START = 1;
+const MANNEQUIN_STOP = 6;
+/** The chest's push (N·s), before the seed's turn */
+const MANNEQUIN_PUSH = 45;
+
+/** The mannequin case: the gym player's import standing at the spot, its VISUAL ragdoll pooled in
+ * the load, started and stopped on a cycle through the API */
+const createMannequinCaseAsync = async (params: RagdollSpikeParams, sceneId: string) => {
+  const { animationEntityId } = await spawnImportedAsset('aekashaMannequin', {
+    group: true,
+    material: 'mannequinVertexColors',
+    castShadow: true,
+    receiveShadow: true,
+    transform: { position: { x: SPOT.x, y: GROUND_Y, z: SPOT.z } },
+    entityOpts: { appId: 'ragdollSpikeMannequin' },
+  });
+  if (animationEntityId === undefined) {
+    lerror('[RagdollSpike] mannequin: the import spawned no animated instance.');
+    return;
+  }
+  const isMade = await createInstanceRagdollAsync(animationEntityId, { mode: 'VISUAL' });
+  llog(`[RagdollSpike] mannequin: its VISUAL ragdoll ${isMade ? 'pooled' : 'not made'}.`);
+  if (!isMade) return;
+  const world = getECSWorld();
+  const startStep = getPhysicsSimClock();
+  const angle = (params.seed * Math.PI) / 4;
+  const push = {
+    x: Math.sin(angle) * MANNEQUIN_PUSH,
+    y: 0.2 * MANNEQUIN_PUSH,
+    z: Math.cos(angle) * MANNEQUIN_PUSH,
+  };
+  let lastPhase = -1;
+  let isViewPlaced = false;
+  const logState = (what: string) => {
+    const state = getRagdollState(animationEntityId);
+    llog(`[RagdollSpike] mannequin ${what}: ${JSON.stringify(state)}`);
+  };
+  world.addSystem(ECSSystemStage.APP_POST_PHYSICS, SYSTEM_ID, () => {
+    if (getCurrentSceneId() !== sceneId) {
+      world.removeSystem(SYSTEM_ID);
+      return;
+    }
+    // The look, once the scene has entered (its JSON camera made and set up): the scene's camera
+    // (no character's rig with the characters off) 3.5 m from the spot
+    if (!isViewPlaced) {
+      isViewPlaced = true;
+      const cameraId = getEntityIdByAppId('thirdPersonGymCamera', world);
+      if (cameraId !== undefined) {
+        const view = new THREE.PerspectiveCamera();
+        view.position.set(SPOT.x + 2.4, GROUND_Y + 1.6, SPOT.z + 2.4);
+        view.lookAt(SPOT.x, GROUND_Y + 0.4, SPOT.z);
+        const { x, y, z, w } = view.quaternion;
+        world.setTransform(cameraId, { pos: view.position, rot: { x, y, z, w } });
+      }
+    }
+    const seconds = ((getPhysicsSimClock() - startStep) / STEP_HZ) % MANNEQUIN_CYCLE;
+    const phase = seconds >= MANNEQUIN_STOP ? 2 : seconds >= MANNEQUIN_START ? 1 : 0;
+    if (phase === lastPhase) return;
+    lastPhase = phase;
+    if (phase === 1) {
+      void startRagdollAsync(animationEntityId, {
+        mode: 'VISUAL',
+        impulse: { value: push, segment: 'CHEST' },
+      }).then((isStarted) => logState(isStarted ? 'started' : 'not started'));
+    } else if (phase === 2) {
+      logState('lying');
+      stopRagdoll(animationEntityId, { blendTime: 0.3 });
+    }
+  });
+};
+
 /**
  * Makes the case's ragdolls after everything else in the gym (so every earlier body keeps its
  * handle), sets the world's PGS iterations, and logs S4's figures at 5 s and 10 s.
@@ -651,6 +740,10 @@ export const createRagdollSpikeAsync = async (params: RagdollSpikeParams, sceneI
   const pgs = params.pgs ?? (params.spikeCase && !isVisual ? setup.pgs : null);
   if (pgs !== null) getPhysicsWorld()?.setNumInternalPgsIterations(pgs);
   if (!params.spikeCase) return;
+  if (params.spikeCase === 'mannequin') {
+    await createMannequinCaseAsync(params, sceneId);
+    return;
+  }
   const ragdolls = getCaseRagdolls(params.spikeCase, setup.limitSet, params.seed);
   if (I250_CASES.includes(params.spikeCase)) {
     await createI250CaseAsync(params, sceneId, setup, ragdolls);

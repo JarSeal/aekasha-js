@@ -364,6 +364,16 @@
       "listSetClips": "Function",
       "readSetClip": "Function"
     },
+    "src/_engine/features/animation/AnimationBounds.ts": {
+      "fitBoundsSphere": "Function",
+      "getBoundsPoints": "Function",
+      "updateAnimationBounds": "Function"
+    },
+    "src/_engine/features/animation/AnimationBoundsApi.ts": {
+      "AnimationBoundsDef": "TypeAlias",
+      "getAnimationBoundsState": "Function",
+      "setAnimationBounds": "Function"
+    },
     "src/_engine/features/animation/AnimationEvaluate.ts": {
       "advancePlaybacks": "Function",
       "evaluateAnimation": "Function",
@@ -408,6 +418,7 @@
       "LOD_GATE": "Variable",
       "LOD_NUMBER": "Variable",
       "resetAnimationLodConfig": "Function",
+      "resetAnimationLodSphere": "Function",
       "ResolvedAnimationLod": "TypeAlias",
       "updateAnimationLod": "Function"
     },
@@ -424,6 +435,7 @@
     },
     "src/_engine/features/animation/AnimationMount.ts": {
       "applyAnimationMount": "Function",
+      "createPresentation": "Function",
       "NO_MOUNT": "Variable",
       "setAnimationMount": "Function"
     },
@@ -444,6 +456,7 @@
     },
     "src/_engine/features/animation/AnimationPlayer.ts": {
       "createAnimationPlayer": "Function",
+      "createPlayback": "Function",
       "CrossFadeOptions": "TypeAlias",
       "crossFadeTo": "Function",
       "emitAnimationClipEvent": "Function",
@@ -537,6 +550,7 @@
     },
     "src/_engine/features/animation/AnimationTypes.ts": {
       "AnimationActionEvent": "TypeAlias",
+      "AnimationBoundsState": "TypeAlias",
       "AnimationClipEvent": "TypeAlias",
       "AnimationClipRef": "TypeAlias",
       "AnimationData": "TypeAlias",
@@ -554,6 +568,7 @@
       "BoneSocketData": "TypeAlias",
       "BoneSocketJiggle": "TypeAlias",
       "BoneSocketOffset": "TypeAlias",
+      "BOUNDS_NUMBER": "Variable",
       "ClipNotifyList": "TypeAlias",
       "ClipPlayback": "TypeAlias",
       "PiecePlatformData": "TypeAlias",
@@ -595,6 +610,9 @@
       "readClipDuration": "Function",
       "writeClipBuffer": "Function"
     },
+    "src/_engine/features/animation/ClipPoseSample.ts": {
+      "sampleClipPose": "Function"
+    },
     "src/_engine/features/animation/graph/AdditiveRebase.ts": {
       "createRebaseScratch": "Function",
       "rebaseAdditivePose": "Function",
@@ -603,7 +621,6 @@
     "src/_engine/features/animation/graph/AdditiveReferences.ts": {
       "getReferencePlayback": "Function",
       "getStateReferencePlaybacks": "Function",
-      "sampleReferencePose": "Function",
       "sampleStateReferences": "Function"
     },
     "src/_engine/features/animation/graph/AimIk.ts": {
@@ -689,6 +706,7 @@
       "findSceneAnimGraph": "Function",
       "findSceneClipSet": "Function",
       "findSceneRigLimits": "Function",
+      "findSceneRigRagdoll": "Function",
       "findSceneRigRoles": "Function",
       "findSceneRigSockets": "Function"
     },
@@ -1145,6 +1163,14 @@
       "resolvePose": "Function",
       "SLERP_MIN_DOT": "Variable"
     },
+    "src/_engine/features/animation/ragdoll/RagdollApi.ts": {
+      "createRagdollAsync": "Function",
+      "deleteRagdoll": "Function",
+      "getRagdollBodies": "Function",
+      "getRagdollState": "Function",
+      "startRagdollAsync": "Function",
+      "stopRagdoll": "Function"
+    },
     "src/_engine/features/animation/ragdoll/RagdollMath.ts": {
       "add": "Function",
       "axisAngle": "Function",
@@ -1200,6 +1226,14 @@
       "measureRagdollJoint": "Function",
       "RagdollBodyPose": "TypeAlias"
     },
+    "src/_engine/features/animation/ragdoll/RagdollRuntime.ts": {
+      "ragdollRuntime": "Variable"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollSeam.ts": {
+      "getRagdollRuntime": "Function",
+      "RagdollRuntime": "TypeAlias",
+      "setRagdollRuntime": "Function"
+    },
     "src/_engine/features/animation/ragdoll/RagdollSegments.ts": {
       "HUMANOID_RAGDOLL_SEGMENTS": "Variable",
       "RAGDOLL_SEGMENT_IDS": "Variable",
@@ -1208,11 +1242,43 @@
       "RagdollSegmentDefault": "TypeAlias",
       "RagdollSegmentId": "TypeAlias"
     },
+    "src/_engine/features/animation/ragdoll/RagdollStage.ts": {
+      "applyRagdollPose": "Function",
+      "releaseRagdollPresentation": "Function"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollStart.ts": {
+      "getOffsets": "Function",
+      "getRestPelvisHeight": "Function",
+      "POSE_FLOATS": "Variable",
+      "recordShownPoses": "Function",
+      "VELOCITY_FLOATS": "Variable",
+      "writeRecordVelocities": "Function",
+      "writeRootVelocities": "Function",
+      "writeStartPoses": "Function"
+    },
     "src/_engine/features/animation/ragdoll/RagdollTestFigure.ts": {
       "makeRagdollTestFigure": "Function",
+      "makeRagdollTestImport": "Function",
       "RAGDOLL_TEST_BONES": "Variable",
       "RAGDOLL_TEST_ROLES": "Variable",
       "RagdollTestBone": "TypeAlias"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollTypes.ts": {
+      "CreateRagdollOptions": "TypeAlias",
+      "RAGDOLL_NUMBER": "Variable",
+      "RAGDOLL_NUMBER_COUNT": "Variable",
+      "RagdollBody": "TypeAlias",
+      "RagdollImpulse": "TypeAlias",
+      "RagdollInstance": "TypeAlias",
+      "RagdollMode": "TypeAlias",
+      "RagdollPendingStart": "TypeAlias",
+      "RagdollPhase": "TypeAlias",
+      "RagdollStartPose": "TypeAlias",
+      "RagdollState": "TypeAlias",
+      "ROOT_STATE": "Variable",
+      "ROOT_STATE_COUNT": "Variable",
+      "StartRagdollOptions": "TypeAlias",
+      "StopRagdollOptions": "TypeAlias"
     },
     "src/_engine/features/animation/RigMatrices.ts": {
       "areMatricesAffine": "Function",
@@ -8720,6 +8786,7 @@
       "AnimYawMode",
       "AnimationActionEvent",
       "AnimationBoneTarget",
+      "AnimationBoundsDef",
       "AnimationClipEvent",
       "AnimationClipRef",
       "AnimationData",
@@ -8752,23 +8819,29 @@
       "ClipSetDef",
       "ClipSlotDef",
       "ClipVariantDef",
+      "CreateRagdollOptions",
       "CrossFadeOptions",
       "GetAimAnglesOptions",
       "HUMANOID_JOINT_LIMITS",
       "HUMANOID_RAGDOLL_SEGMENTS",
       "PlayClipOptions",
       "RAGDOLL_SEGMENT_IDS",
+      "RagdollBody",
       "RagdollBodyPlan",
+      "RagdollImpulse",
       "RagdollJointDefault",
       "RagdollJointParams",
       "RagdollJointPlan",
       "RagdollLimbGroup",
+      "RagdollMode",
       "RagdollPlan",
       "RagdollPlanInput",
       "RagdollPlanMesh",
       "RagdollPlanOptions",
       "RagdollSegmentDefault",
       "RagdollSegmentId",
+      "RagdollStartPose",
+      "RagdollState",
       "RequestAnimationActionOptions",
       "RigJointLimitDef",
       "RigRagdollDef",
@@ -8777,14 +8850,18 @@
       "RigSocketDef",
       "SetAnimationClipSetOptions",
       "SetAnimationGraphOptions",
+      "StartRagdollOptions",
       "StopClipOptions",
+      "StopRagdollOptions",
       "animation",
       "attachToBone",
       "clearAnimationGraph",
+      "createRagdollAsync",
       "createRagdollPlan",
       "crossFadeTo",
       "defineAnimGraph",
       "defineClipSet",
+      "deleteRagdoll",
       "detachFromBone",
       "getAimAngles",
       "getAnimFootLock",
@@ -8798,6 +8875,8 @@
       "getBoneIndex",
       "getBoneWorldMatrix",
       "getClipTime",
+      "getRagdollBodies",
+      "getRagdollState",
       "getSceneAnimGraph",
       "isAnimationPaused",
       "onAnimationClipEvent",
@@ -8807,6 +8886,7 @@
       "registerClipNotifies",
       "requestAnimationAction",
       "resumeAnimation",
+      "setAnimationBounds",
       "setAnimationClipSet",
       "setAnimationFact",
       "setAnimationGraphAsync",
@@ -8815,7 +8895,9 @@
       "setAnimationTarget",
       "setClipTime",
       "setClipWeight",
+      "startRagdollAsync",
       "stopClip",
+      "stopRagdoll",
       "unregisterClipNotifies"
     ],
     "aekasha/character": [

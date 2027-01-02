@@ -69,6 +69,7 @@ const readRagdollSpikeParams = () => {
           'soak',
           'lie',
           'soakLie',
+          'mannequin',
         ] as const
       ).find((c) => c === spikeCase) ?? null,
     setup: search.get('ragdollSpikeSetup') === 'plan' ? ('plan' as const) : ('tuned' as const),

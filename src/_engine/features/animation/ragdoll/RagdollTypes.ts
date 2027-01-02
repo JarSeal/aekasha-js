@@ -1,0 +1,218 @@
+// A ragdoll instance's types (p406 Phase 3, K1-K9): an animated instance's ragdoll, its bodies and
+// joints made once and pooled (disabled until a start), the options of its calls, and the slots of
+// its numbers and of a start's root state. Import-free but for types.
+import type * as THREE from 'three/webgpu';
+import type { ECSWorld } from '../../../kernel/ecs/ECS';
+import type { PhysVector } from '../../physics/types/PhysicsCommonTypes';
+import type { AnimationClipRef } from '../AnimationTypes';
+import type { RagdollPlan, RagdollPlanOptions } from './RagdollPlan';
+import type { RagdollSegmentId } from './RagdollSegments';
+
+/**
+ * How a ragdoll lives in the world:
+ * - `VISUAL`: presentation only. Its bodies meet fixed and kinematic bodies and each other, never
+ *   a dynamic body or a character (a collider's `visualGroup`), and the determinism probe leaves
+ *   them out, so the rest of the simulation steps as it would without it. Started from any code.
+ * - `SIMULATED`: a world object that pushes and is pushed, started and stopped at the physics step
+ *   from the step's state, so it's deterministic on `MAIN_THREAD`.
+ */
+export type RagdollMode = 'VISUAL' | 'SIMULATED';
+
+/** What `createRagdollAsync` makes an instance's ragdoll from. */
+export type CreateRagdollOptions = {
+  /** The ragdoll's mode: its bodies are made for it. */
+  mode: RagdollMode;
+  /** The body plan, made with `createRagdollPlan` on the instance's rig (its bones are the rig's
+   * indices). Default: the rig's own, from its roles, its skinned meshes and its rig JSON's
+   * `ragdoll` (the scene's data must list the rig). */
+  plan?: RagdollPlan;
+  /** The default plan's options (ignored with `plan`). */
+  planOptions?: RagdollPlanOptions;
+  /** The instance's world (default: the default world, the only one with physics). */
+  world?: ECSWorld;
+};
+
+/** One body of an instance's ragdoll: its segment and its physics entity. */
+export type RagdollBody = {
+  /** The segment it stands for. */
+  readonly segment: RagdollSegmentId;
+  /** Its physics entity (a group, no mesh), the body's pose its transform. */
+  readonly entityId: number;
+};
+
+/**
+ * The pose a ragdoll's bodies start in:
+ * - `'SHOWN'`: the instance's pose as last shown, each body moving as its bone did over the last
+ *   posed frames (`VISUAL` only: the shown pose is the frame's, not the step's).
+ * - `'REFERENCE'`: the plan's standing posture (arms down), the pelvis where the rest pose has it,
+ *   placed by the instance's root and mount.
+ * - `{ clip, time }`: the clip's pose at `time` seconds, its root's travel left out, placed the same.
+ *
+ * `REFERENCE` and a clip start with the root's body's velocity (none without one).
+ */
+export type RagdollStartPose = 'SHOWN' | 'REFERENCE' | { clip: AnimationClipRef; time: number };
+
+/** A push at a ragdoll's start (or on one already going). */
+export type RagdollImpulse = {
+  /** The impulse, N·s in world space. */
+  value: PhysVector;
+  /** The segment whose body takes it, at its centre. Default: every body, by its share of the
+   * mass, so each changes by the same velocity. */
+  segment?: RagdollSegmentId;
+};
+
+/** What every `startRagdollAsync` takes. */
+type StartRagdollCommon = {
+  /** A push at the start, or on a ragdoll already going. */
+  impulse?: RagdollImpulse;
+  /** Seconds the pose blends from the animation's to the bodies' (default 0.1). */
+  blendTime?: number;
+  /** The plan for a ragdoll the start has to make (no pool, or the other mode's): as
+   * `createRagdollAsync`'s. */
+  plan?: RagdollPlan;
+  /** The default plan's options for a ragdoll the start has to make. */
+  planOptions?: RagdollPlanOptions;
+  /** The instance's world (default: the default world, the only one with physics). */
+  world?: ECSWorld;
+};
+
+/**
+ * `startRagdollAsync`'s options: a `VISUAL` start from any code, from the shown pose by default; a
+ * `SIMULATED` one inside an `APP_PHYSICS_STEP` system, from a pose the step's state places.
+ */
+export type StartRagdollOptions =
+  | (StartRagdollCommon & {
+      /** The ragdoll's mode. */
+      mode: 'VISUAL';
+      /** The pose the bodies start in (default `'SHOWN'`). */
+      from?: RagdollStartPose;
+    })
+  | (StartRagdollCommon & {
+      /** The ragdoll's mode. */
+      mode: 'SIMULATED';
+      /** The pose the bodies start in: the step's, so not `'SHOWN'`. */
+      from: Exclude<RagdollStartPose, 'SHOWN'>;
+    });
+
+/** How `stopRagdoll` hands the pose back, and in which world. */
+export type StopRagdollOptions = {
+  /** Seconds the pose blends from where the ragdoll lay back to the animation's (default 0.2). */
+  blendTime?: number;
+  /** The instance's world (default: the default world). */
+  world?: ECSWorld;
+};
+
+/** An instance's ragdoll as `getRagdollState` reads it. */
+export type RagdollState = {
+  /** Its mode. */
+  mode: RagdollMode;
+  /** Whether its bodies are in the simulation (started, not stopped), or a start is waiting for
+   * them to be made. */
+  isActive: boolean;
+  /** The weight the pose takes the bodies' at, 0 to 1. */
+  weight: number;
+  /** Its bodies' count (0 while they're being made). */
+  bodyCount: number;
+  /** How many of its bodies sleep while it's active (`MAIN_THREAD` only: undefined on a worker). */
+  sleeping: number | undefined;
+};
+
+/**
+ * Where a ragdoll is in its life: its bodies being made, made and pooled (disabled), started.
+ * @internal
+ */
+export type RagdollPhase = 'CREATING' | 'POOLED' | 'ACTIVE';
+
+/**
+ * A ragdoll's numbers' slots (`RagdollInstance.numbers`): the weight applied and aimed at and its
+ * rate a second, and the shown poses' records (`VISUAL`, pooled: two slots of the bodies' world
+ * poses, the latest one's index, how many are kept, each one's animation clock time).
+ * @internal
+ */
+export const RAGDOLL_NUMBER = {
+  WEIGHT: 0,
+  TARGET: 1,
+  RATE: 2,
+  RECORD_LATEST: 3,
+  RECORD_COUNT: 4,
+  RECORD_TIME_0: 5,
+  RECORD_TIME_1: 6,
+} as const;
+
+/**
+ * `RAGDOLL_NUMBER`'s count.
+ * @internal
+ */
+export const RAGDOLL_NUMBER_COUNT = 7;
+
+/**
+ * A start's root state's slots (`startRagdollAsync` reads it at the call): the root's world pose
+ * (its body's at the step, else its `TRANSFORM`) and scale, its body's velocities (0 without one),
+ * and the presentation's mount (offset, yaw; none without one). The mount's scale is in the
+ * ragdoll's.
+ * @internal
+ */
+export const ROOT_STATE = {
+  X: 0,
+  QX: 3,
+  SCALE: 7,
+  LINVEL: 8,
+  ANGVEL: 11,
+  MOUNT_X: 14,
+  MOUNT_YAW: 17,
+} as const;
+
+/**
+ * `ROOT_STATE`'s count.
+ * @internal
+ */
+export const ROOT_STATE_COUNT = 18;
+
+/**
+ * A fallback start waiting for its ragdoll's bodies: a stop or a later start replaces it.
+ * @internal
+ */
+export type RagdollPendingStart = { readonly opts: StartRagdollOptions };
+
+/**
+ * An animated instance's ragdoll (`AnimationData.ragdoll`): its plan, mode, scale, its bodies'
+ * entities and ids and its joints' ids, in the plan's order.
+ * @internal
+ */
+export type RagdollInstance = {
+  /** Its mode, fixed at the create (a collider's visual group is). */
+  readonly mode: RagdollMode;
+  /** The plan the bodies were made from. */
+  readonly plan: RagdollPlan;
+  /** The skin frame's uniform world scale at the create: the plan's sizes × it. */
+  readonly scale: number;
+  /** The visual group of a `VISUAL` ragdoll's colliders, undefined for `SIMULATED`. */
+  readonly visualGroup: number | undefined;
+  /** Its bodies' entities and segments, in the plan's order (filled as they're made). */
+  readonly bodies: RagdollBody[];
+  /** Its bodies' physics ids, in the plan's order. */
+  readonly bodyIds: number[];
+  /** Its joints' ids, in the plan's order. */
+  readonly jointIds: number[];
+  /** Its phase. */
+  phase: RagdollPhase;
+  /** A start waiting for the bodies (K5's fallback), null without one. */
+  pendingStart: RagdollPendingStart | null;
+  /** Its numbers, `RAGDOLL_NUMBER`'s slots. */
+  readonly numbers: Float64Array;
+  /** The shown poses' records: two slots of 7 floats a body (position, rotation), world space. */
+  readonly records: Float64Array;
+  /** Whether the `RAGDOLL` stage poses the instance: from a start until its weight is back at 0
+   * after a stop. */
+  isPosing: boolean;
+  /** Its bodies' Object3Ds (their interpolated poses), in the plan's order, once made. */
+  readonly bodyObjects: THREE.Object3D[];
+  /** The pose (10 floats a bone) as a stop found it: what its blend back holds the body bones at. */
+  readonly snapshot: Float32Array;
+  /** Scratch for a start's or a record's body poses (7 floats a body) and velocities (6). */
+  readonly scratch: { readonly poses: Float64Array; readonly velocities: Float64Array };
+  /** Whether it was deleted (a create in flight then undoes what it made). */
+  isDeleted: boolean;
+  /** The create, resolving with whether it made the ragdoll. */
+  created: Promise<boolean>;
+};

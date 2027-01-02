@@ -263,9 +263,19 @@ export const decomposeRigidMatrix = (m: ArrayLike<number>, offset: number, out: 
   out[0] = m[offset + 12];
   out[1] = m[offset + 13];
   out[2] = m[offset + 14];
-  const sx = Math.hypot(m[offset], m[offset + 1], m[offset + 2]) || 1;
-  const sy = Math.hypot(m[offset + 4], m[offset + 5], m[offset + 6]) || 1;
-  const sz = Math.hypot(m[offset + 8], m[offset + 9], m[offset + 10]) || 1;
+  // Not Math.hypot: a builtin call whose arguments V8 boxes (a per-frame caller's allocation)
+  const ax = m[offset];
+  const ay = m[offset + 1];
+  const az = m[offset + 2];
+  const bx = m[offset + 4];
+  const by = m[offset + 5];
+  const bz = m[offset + 6];
+  const cx = m[offset + 8];
+  const cy = m[offset + 9];
+  const cz = m[offset + 10];
+  const sx = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
+  const sy = Math.sqrt(bx * bx + by * by + bz * bz) || 1;
+  const sz = Math.sqrt(cx * cx + cy * cy + cz * cz) || 1;
   // The rotation's elements, row r column c (three's Quaternion.setFromRotationMatrix)
   const m11 = m[offset] / sx;
   const m21 = m[offset + 1] / sx;

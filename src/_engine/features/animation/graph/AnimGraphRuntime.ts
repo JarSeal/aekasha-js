@@ -77,9 +77,9 @@ import { createRebaseScratch, rebaseAdditivePose } from './AdditiveRebase';
 import {
   getReferencePlayback,
   getStateReferencePlaybacks,
-  sampleReferencePose,
   sampleStateReferences,
 } from './AdditiveReferences';
+import { sampleClipPose } from '../ClipPoseSample';
 import { evaluateAnimValue, evaluateCondition } from './AnimCondition';
 import {
   ANIM_MOTION,
@@ -255,7 +255,7 @@ const attach: AnimGraphRuntime['attach'] = (data, def, opts) => {
       reference = rig.restTRS;
       if (layer.referenceSlot >= 0) {
         const playback = getReferencePlayback(build, slots, layer, l);
-        if (playback) reference = sampleReferencePose(data, playback, layer.referenceTime, null);
+        if (playback) reference = sampleClipPose(data, playback, layer.referenceTime, null);
       }
     }
     const stateReferencePlaybacks = getStateReferencePlaybacks(build, slots, layer, l);
@@ -1151,7 +1151,7 @@ const setClipSet: AnimGraphRuntime['setClipSet'] = (data, name, set, blend) => {
     );
     const reference = references[l];
     if (reference && layer.reference) {
-      sampleReferencePose(data, reference, layer.layer.referenceTime, layer.reference);
+      sampleClipPose(data, reference, layer.layer.referenceTime, layer.reference);
     }
     layer.stateReferences = sampleStateReferences(
       data,
