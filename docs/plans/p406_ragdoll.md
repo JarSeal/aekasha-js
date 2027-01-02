@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-3 implemented
+Status: in progress | Phases 0-4 implemented
 Category: Animation, Characters, Physics
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Blocks: p407_powered-ragdoll-and-hit-reactions.md
@@ -1030,7 +1030,7 @@ Code: `createRagdollPlan`'s `massUniformity` now defaults to 0.25. The tests tha
 - **The bounds:** a showing ragdoll's sphere is its capsules' as drawn, so the culling and the LOD follow it through the get-up's blend too.
 - **Known:** the residual per-frame allocation (open question 4); the zero-size capsule made a ball (i090).
 
-### Phase 4: The hand-off and the get-up
+### Phase 4: The hand-off and the get-up — done
 - The control mode, the capsule, the snapshot, the get-up by facing, the toolkit graph's `ragdoll` AnimState, the character asset's key.
 
 #### Grounding (2027-01-02, on `4923ff2c`)
@@ -1196,6 +1196,42 @@ Code: `createRagdollPlan`'s `massUniformity` now defaults to 0.25. The tests tha
   - **Found: the front get-up's stance is held** (`docs/issues/i087_front-get-up-stance-held-by-foot-lock.md`): the idle's feet are 46.75 cm apart, `getUpBack` ends at 46.77, `getUpFront` at 57.12 and still 57.12 1.5 s later in `idle` (`MAIN_THREAD`), a visible lean. `FOOT_LOCK` takes `GetUp_Front`'s wide stance once the controller leaves `GET_UP` (its contacts run to the clip's end) and `Idle_Loop`'s keep it. The tumble's get-up has it too: the toolkit graph's and the clip's, not the hand-over. Not fixed here.
 - **Checks after the look:** `yarn test` 8469 passed, `tsc` on both projects and lint clean, the docs ratchet at 100 % (not recorded). A Stop hook run under the browser's load failed `DeviceCapabilities.test.ts` once ("starts a later boot corrected, …"), 3/3 alone: `docs/issues/i165_device-capabilities-test-flaky-cache-read.md`'s area, unrelated.
 - **Not yet:** the notes (the gather's, Characters in JSON's asset, the toolkit graph's line: Section 5).
+
+**Section 5: the close (2027-01-02).**
+- **The notes:**
+  - the animation notes: The ragdoll's hand-off, after The ragdoll (the start, the place, the wait, the hand-over, the Facts, the get-up at rest, in JSON, the tests, the look, i087); The ragdoll's own bullet (the stop's held frame, the skin frame's rotation, the root moved only by a character's stop: Phase 3's "the root is never moved" and "Phase 4's input" were stale); the toolkit graph's line (the `ragdoll` AnimState, its rows, the any-state rows' and the feet's `&& !ragdoll`); The data assets' pointer to the key;
+  - the character notes: Characters in JSON's asset line (`ragdoll?`) and the save entry's merge (`ragdoll` replaces). Section 1 had done the control modes;
+  - the gather notes: `getCharacterRagdollProblems` beside the animation check, and `rigs` listing a ragdoll character's rig;
+  - the root's `animation()` line (p406 Phase 4's hand-off) and the map's lines for the animation notes (the hand-off) and the character notes (the control modes).
+
+  The readme has no ragdoll line yet (Phase 3 left it too): Phase 7's, with the Hub.
+- **The scene runner's variant** `thirdPersonGymScene@spikeCharacterSimulated` (`gymCharacters=off&ragdollSpike=character&ragdollSpikeCharacter=simulated`, 1620 steps, no `debugger`). The spike's `?ragdollSpikeCharacter=simulated` is new: `ragdollSpikeSim` alone (`createRagdollSpikeCharacterCaseAsync`'s `isSimulatedOnly`). `ragdollSpikeVis` is left out because its at-rest get-up is read from bodies started by frame code, so its capsule's placed path would differ run to run in the path hash. The driver gained `--simulated-only` for it.
+  - **The steps:** with the driver on `MAIN_THREAD`, the three knockdowns stop at steps 320 and 883 (both `getUpBack`: the forward push lands it on its back too) and 1378 (`getUpFront`, from the side push; it ends at about 1495). The first setting, 1200 steps, held only the two back get-ups, so the probe moved to 1620 (27 s), 2 s into the idle after the front one. The driver's figures are Section 4's again: the hand-over's pelvis jump 0.17-0.18 cm (the next frame 0.18-0.22), the heading ≤ 0.05°, the front get-up's stance 57.12 cm (i087).
+  - **The hashes:** on `mainThread`, the probe `5e3f69b5` and the character path `a97246b0` (`TUMBLE` / `GET_UP` / `IDLE`), the same on the recording run and the one after it. At 1200 steps, three runs agreed the same way (`d2a63c9c`, `ee39aed1`). Its bodies are in the probe: a `SIMULATED` ragdoll's bodies aren't `excludeFromProbe`. The worker targets hash `fc3029d7` (both), under the gym's `unstableHash` (the character's tick, p428), which every variant inherits. So the variant needs no setting of its own (a variant's own `unstableHash` was added to the runner and taken out again).
+- **The scene runs** (the Windows Chrome, WebGPU, AMD RDNA 3; the gym's variants, `characterCourse`, `animationShowcase`'s 22 variants, `terrainShowcase`, `exampleCharacter`, `exampleArmedCharacter`, `exampleEvents`, `exampleIkReach`, `skinnedBounds`, `propAnimation`, `physicsJson`, `physicsTiers`, `topDownTestScene`, in the three targets, `prodTest` and `debugger`): 180 passed, 0 failed, 40 new.
+  - **The base hashes are kept:** every run with a baseline passed. That covers the gym's course and stairs, the character course's paths (Section 1's "by construction"), the showcase's rows on the toolkit graph (Section 4's "no pose changes by construction") and the examples.
+  - **The 40 new** were the gym's spike variants, which no run had recorded. Their hashes are Phase 3's: `@spikeBase`, `@spikeVisualCorner`, `@spikeVisualProps` and `@spikeVisualMannequin` `ef57ca55` in all three targets, `@spikeMannequinBlend` `61d425a6`, `@spikePool`, `@spikeCreate` and `@spikeCreateGate` `f3daa4cc`, `@spikeCourseVisual` the course's (`e25fd69e` in the workers, `0ab89064` on `mainThread`). They're now recorded as local baselines for Phase 5's runs.
+- **`yarn test`:** 8469 passed.
+- **`yarn verify:baselines --update`:**
+  - **The API:** `aekasha/animation` + `RagdollAtRestOptions`, `RagdollGetUpSlots`; `aekasha/character` + `CharacterControlModeOptions`, `CharacterPlace`. The internal modules' exports; `applyControlMode` moved to `ControlMode.ts`.
+  - **The docs:** 100 % (animation 247 → 251, ragdoll 89 → 123, character 115 → 117).
+  - **The bundle:**
+    - `RagdollRuntime.js` is new in the production build (15.3 kB gzip, lazy): the scene hook's `loadSceneRagdollsAsync` reaches it, where in Phase 3 nothing shipped did.
+    - `ClipPoseSample.js` (10.0 kB) and `SkinnedBounds.js` (0.7 kB) are chunks of their own now that the ragdoll's runtime shares them with the graph's (`AnimGraphRuntime.js` −9.3 kB, `AnimationSpawn.js` −0.4 kB).
+    - `AnimationSceneSpawn.js` +1.0 kB, `DynamicCharacter.js` +0.3 kB.
+    - The main chunk's animation group is 3 → 4 modules, 1.26 → 1.38 kB gzip: `RagdollSeam.ts` (37 B minified), since `animationStepSystem` calls `checkAtRest` through it.
+
+    No debug code in the production build or either embed.
+- **`yarn sbp`:** 64 budgets within; the animation feature 1.3 kB in the first download, 122.2 kB lazy.
+
+**What Phase 4 gives Phase 5:**
+- **The hand-off:** a `startRagdollAsync` on a character's instance takes the character (`SIMULATED` → `DETACHED`, `VISUAL` → `HELD`; `handOff: false` leaves it), and its `stopRagdoll` places the capsule at the get-up of the side the pelvis faces, waits for it to show there, and hands the pose to the graph. A death is a start whose stop never comes: the Facts hold `ragdoll` true, the capsule stays detached or held, and nothing is placed.
+- **The get-up at rest** (`getUp: 'AT_REST'`, `RagdollAtRestOptions`) is checked at each step by `animationStepSystem`. A `SIMULATED` one stops at the same step on every visit on `MAIN_THREAD`. A dead ragdoll's sleep (Phase 5) can use the same check's anchor, at a step, without the stop.
+- **`VISUAL` tumbles need the other way round** (H4's last bullet): the character tumbles its own capsule (`PHYSICS_ONLY` / `TUMBLE`, not `HELD`), so the get-up goes where the capsule is: `getUp.at: 'CAPSULE'` on the hand-back, with a start that doesn't hand off (`handOff: false`) and a stop that doesn't place. Today's hand-off would hold the capsule still (`HELD`) and then move it to the ragdoll.
+- **The key:** `CharacterRagdollSchema` is strict, so `onTumble` and `onDeath` are refused today (`CharacterSchema.test.ts` checks `onTumble`). Phase 5 adds them. A start of the other mode pools again with the rig's default plan, without the key's `totalMass` or `hands` (Section 4's "Not kept").
+- **The toolkit graph:** `ragdoll` and `ragdollGetUp` with their rows. A death's clip into the ragdoll (a notify at its fall) starts from `SHOWN` (`VISUAL`) or from the clip at its time (`SIMULATED`). The `ragdoll` AnimState (`tumbleLoop`) is what the stage blends in from.
+- **The check:** `@spikeCharacterSimulated`'s hashes on `mainThread`, and the spike variants' local baselines.
+- **Known:** the front get-up's stance held by `FOOT_LOCK` (i087, the tumble's get-up too); a stop mid-fall loses the ragdoll's motion (no velocity in the layer's outputs); a side get-up (open question 2); the showing ragdoll's last bytes a frame (open question 4); the worker targets not deterministic (p428).
 
 ### Phase 5: Tumbles and deaths
 - `onTumble: 'VISUAL'`, the death clips' notify, the dead ragdoll's sleep.

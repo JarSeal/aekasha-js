@@ -78,6 +78,7 @@ const readRagdollSpikeParams = () => {
     seed: Number(search.get('ragdollSpikeSeed') ?? 0),
     isHookOff: search.get('ragdollSpikeHook') === 'off',
     isCreateGated: search.get('ragdollSpikeCreate') === 'gate',
+    isSimulatedOnly: search.get('ragdollSpikeCharacter') === 'simulated',
   };
 };
 

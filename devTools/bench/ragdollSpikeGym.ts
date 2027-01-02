@@ -6,6 +6,7 @@
  *
  *   npx tsx devTools/bench/ragdollSpikeGym.ts [--cases drop,pile] [--setups tuned,plan]
  *     [--targets mainThread,workerSab,workerMsg] [--seeds 1] [--url <server>] [--headed]
+ *     [--create-gate] [--simulated-only]
  *
  * `--seeds` runs each page that many times, the case turned by seed × 45° about y.
  *
@@ -18,7 +19,9 @@
  * p406 Phase 4 section 4's `character` (two mannequins on the toolkit graph, a SIMULATED and a
  * VISUAL ragdoll, three knockdowns each getting up at rest): its lines printed (a get-up's figures
  * at its end), a screenshot into `.cache/bench/ragdollSpike/` at each `shot` the page asks for,
- * and its `end` line ending the page. Run it with `--cases character --setups tuned`.
+ * and its `end` line ending the page. Run it with `--cases character --setups tuned`;
+ * `--simulated-only` adds `ragdollSpikeCharacter=simulated` (the SIMULATED one alone, as the scene
+ * runner's `thirdPersonGymScene@spikeCharacterSimulated` runs it).
  *
  * It starts the scene runner's dev server (unless `--url`) and browser (on WSL2 the Windows
  * Chrome on the real GPU), and sets each target the way the runner does (the debug boot override
@@ -78,6 +81,7 @@ const parseArgs = (argv: string[]) => {
     url: get('url'),
     headed: argv.includes('--headed'),
     createGate: argv.includes('--create-gate'),
+    simulatedOnly: argv.includes('--simulated-only'),
   };
 };
 
@@ -169,6 +173,7 @@ const main = async () => {
                 ragdollSpikeSetup: setup,
                 ragdollSpikeSeed: String(seed),
                 ...(args.createGate ? { ragdollSpikeCreate: 'gate' } : {}),
+                ...(args.simulatedOnly ? { ragdollSpikeCharacter: 'simulated' } : {}),
               });
               await page.goto(`${baseUrl}/?${params}`, { waitUntil: 'domcontentloaded' });
               await withTimeout(

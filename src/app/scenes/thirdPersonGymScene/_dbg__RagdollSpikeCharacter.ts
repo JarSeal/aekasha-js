@@ -33,7 +33,10 @@ import * as THREE from 'three/webgpu';
  * Every 10 s of simulated time, from 1 s, both are pushed over in the chest (backward, forward, then
  * to the side; the seed turns it by n × 45°) and get up by themselves once they lie still
  * (`getUp: 'AT_REST'`), three times. The world steps 4 internal PGS iterations (the SIMULATED
- * joints'). The scene's camera is put 5 m off (run it with `gymCharacters=off`).
+ * joints'). The scene's camera is put 5 m off (run it with `gymCharacters=off`). With `isSimulatedOnly`
+ * (`?ragdollSpikeCharacter=simulated`) only `ragdollSpikeSim` is made: the scene runner's
+ * `thirdPersonGymScene@spikeCharacterSimulated` hashes its path, which `ragdollSpikeVis`' get-up
+ * (at rest on bodies started from frame code) would make differ run to run.
  *
  * Logged as `[RagdollSpike] character {…}`, one line a get-up 1.5 s after its end: the side, the step the
  * ragdoll stopped at, the hand-over's pelvis jump (the first frame of the get-up against the
@@ -329,14 +332,19 @@ const placeView = () => {
 };
 
 /**
- * The character case: both mannequins made in the load (after every other body of the gym), then
- * knocked down on the cycle and watched each frame.
+ * The character case: both mannequins (the SIMULATED one alone with `isSimulatedOnly`) made in the
+ * load (after every other body of the gym), then knocked down on the cycle and watched each frame.
  */
-export const createRagdollSpikeCharacterCaseAsync = async (seed: number, sceneId: string) => {
+export const createRagdollSpikeCharacterCaseAsync = async (
+  seed: number,
+  sceneId: string,
+  isSimulatedOnly = false
+) => {
   getPhysicsWorld()?.setNumInternalPgsIterations(PGS);
   const sim = await createTrackedAsync('ragdollSpikeSim', 'SIMULATED', -1.2);
-  const vis = await createTrackedAsync('ragdollSpikeVis', 'VISUAL', 1.2);
-  if (!sim || !vis) return;
+  const vis = isSimulatedOnly ? null : await createTrackedAsync('ragdollSpikeVis', 'VISUAL', 1.2);
+  if (!sim || (!vis && !isSimulatedOnly)) return;
+  const trackedCount = vis ? 2 : 1;
   const world = getECSWorld();
   const startStep = getPhysicsSimClock();
   let ended = 0;
@@ -344,7 +352,8 @@ export const createRagdollSpikeCharacterCaseAsync = async (seed: number, sceneId
   let lyingShots = 0;
   const onGetUpEnd = () => {
     ended++;
-    if (ended === 2 * CYCLES) llog(`[RagdollSpike] character ${JSON.stringify({ label: 'end' })}`);
+    if (ended === trackedCount * CYCLES)
+      llog(`[RagdollSpike] character ${JSON.stringify({ label: 'end' })}`);
   };
   const isCurrent = (id: string) => {
     if (getCurrentSceneId() === sceneId) return true;
@@ -383,7 +392,7 @@ export const createRagdollSpikeCharacterCaseAsync = async (seed: number, sceneId
       isViewPlaced = true;
       placeView();
     }
-    drive(vis);
+    if (vis) drive(vis);
     const { seconds, knock } = readCycle(startStep);
     if (
       knock >= 0 &&
@@ -399,7 +408,9 @@ export const createRagdollSpikeCharacterCaseAsync = async (seed: number, sceneId
   world.addSystem(ECSSystemStage.LATE_MAIN, `${SYSTEM_ID}:watch`, (_w, dt) => {
     if (!isCurrent(`${SYSTEM_ID}:watch`)) return;
     watchFrame(sim, dt, onGetUpEnd);
-    watchFrame(vis, dt, onGetUpEnd);
+    if (vis) watchFrame(vis, dt, onGetUpEnd);
   });
-  llog(`[RagdollSpike] character: both made, the world at ${PGS} internal PGS iterations.`);
+  llog(
+    `[RagdollSpike] character: ${vis ? 'both' : 'the SIMULATED one'} made, the world at ${PGS} internal PGS iterations.`
+  );
 };

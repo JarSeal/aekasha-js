@@ -358,6 +358,7 @@
     "src/_engine/features/animation/AnimationAssetChecks.ts": {
       "AnimationCheckImports": "TypeAlias",
       "getAnimGraphErrors": "Function",
+      "getCharacterRagdollRigErrors": "Function",
       "getClipSetErrors": "Function",
       "getClipSetImportIds": "Function",
       "getRigErrors": "Function",
@@ -401,7 +402,8 @@
     },
     "src/_engine/features/animation/AnimationFeature.ts": {
       "animation": "Function",
-      "animationImportExtension": "Variable"
+      "animationImportExtension": "Variable",
+      "animationSceneHooks": "Variable"
     },
     "src/_engine/features/animation/AnimationGLTF.ts": {
       "addAnimationToTransfer": "Function",
@@ -480,7 +482,9 @@
       "animationRuntime": "Variable"
     },
     "src/_engine/features/animation/AnimationSceneSpawn.ts": {
-      "attachSceneCharacterGraphsAsync": "Function"
+      "attachSceneCharacterGraphsAsync": "Function",
+      "createSceneCharacterRagdolls": "Function",
+      "loadSceneRagdollsAsync": "Function"
     },
     "src/_engine/features/animation/AnimationSchema.ts": {
       "animationSchemaPart": "Variable",
@@ -1168,8 +1172,45 @@
       "deleteRagdoll": "Function",
       "getRagdollBodies": "Function",
       "getRagdollState": "Function",
+      "loadRagdollRuntimeAsync": "Function",
       "startRagdollAsync": "Function",
       "stopRagdoll": "Function"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollAtRest.ts": {
+      "checkRagdollsAtRest": "Function",
+      "createRagdollAtRest": "Function"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollCharacter.ts": {
+      "findRagdollCharacter": "Function",
+      "getHandOffMode": "Function",
+      "setRagdollCharacterGetUp": "Function",
+      "setRagdollCharacterMode": "Function",
+      "withCharacterGetUp": "Function"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollFacts.ts": {
+      "hasRagdollFacts": "Function",
+      "RagdollGetUpFact": "TypeAlias",
+      "writeRagdollFacts": "Function"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollGetUp.ts": {
+      "RagdollGetUpPlace": "TypeAlias",
+      "RagdollGetUpStart": "TypeAlias",
+      "readCharacterHeight": "Function",
+      "readRagdollBodyPoses": "Function",
+      "readRagdollSide": "Function",
+      "writeRagdollGetUpPlace": "Function"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollHandOffRig.ts": {
+      "createHandOffRig": "Function",
+      "HAND_OFF_CLIPS": "Variable",
+      "HAND_OFF_HEIGHT": "Variable",
+      "HAND_OFF_IMPORT_ID": "Variable",
+      "HAND_OFF_PLAIN_GRAPH": "Variable",
+      "HandOffRig": "TypeAlias",
+      "skinRagdollTestFigure": "Function"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollHandOver.ts": {
+      "handOverRagdoll": "Function"
     },
     "src/_engine/features/animation/ragdoll/RagdollMath.ts": {
       "add": "Function",
@@ -1199,6 +1240,7 @@
     },
     "src/_engine/features/animation/ragdoll/RagdollOverrides.ts": {
       "getRagdollDefProblems": "Function",
+      "getRagdollLackingRoles": "Function",
       "mergeRagdollSegments": "Function",
       "RagdollSegmentResolved": "TypeAlias",
       "RagdollSegmentTable": "TypeAlias",
@@ -1244,6 +1286,8 @@
     },
     "src/_engine/features/animation/ragdoll/RagdollStage.ts": {
       "applyRagdollPose": "Function",
+      "holdRagdollFrame": "Function",
+      "isCapsuleShown": "Function",
       "releaseRagdollPresentation": "Function"
     },
     "src/_engine/features/animation/ragdoll/RagdollStart.ts": {
@@ -1260,6 +1304,8 @@
       "makeRagdollTestFigure": "Function",
       "makeRagdollTestImport": "Function",
       "RAGDOLL_TEST_BONES": "Variable",
+      "RAGDOLL_TEST_CLIPS": "Variable",
+      "RAGDOLL_TEST_GET_UP_TRAVEL": "Variable",
       "RAGDOLL_TEST_ROLES": "Variable",
       "RagdollTestBone": "TypeAlias"
     },
@@ -1267,12 +1313,16 @@
       "CreateRagdollOptions": "TypeAlias",
       "RAGDOLL_NUMBER": "Variable",
       "RAGDOLL_NUMBER_COUNT": "Variable",
+      "RagdollAtRest": "TypeAlias",
+      "RagdollAtRestOptions": "TypeAlias",
       "RagdollBody": "TypeAlias",
+      "RagdollGetUpSlots": "TypeAlias",
       "RagdollImpulse": "TypeAlias",
       "RagdollInstance": "TypeAlias",
       "RagdollMode": "TypeAlias",
       "RagdollPendingStart": "TypeAlias",
       "RagdollPhase": "TypeAlias",
+      "RagdollSide": "TypeAlias",
       "RagdollStartPose": "TypeAlias",
       "RagdollState": "TypeAlias",
       "ROOT_STATE": "Variable",
@@ -1459,6 +1509,7 @@
       "CharacterController": "TypeAlias",
       "CharacterControllerConfig": "TypeAlias",
       "CharacterControlMode": "TypeAlias",
+      "CharacterControlModeOptions": "TypeAlias",
       "CharacterCrouchPose": "TypeAlias",
       "CharacterDimensions": "TypeAlias",
       "CharacterIntent": "TypeAlias",
@@ -1467,6 +1518,7 @@
       "CharacterMotionFacts": "TypeAlias",
       "CharacterMovementConfig": "TypeAlias",
       "CharacterObject": "TypeAlias",
+      "CharacterPlace": "TypeAlias",
       "CharacterProbeDimensions": "TypeAlias",
       "CharacterProbes": "TypeAlias",
       "CharacterShownStepEvent": "TypeAlias",
@@ -1493,6 +1545,9 @@
       "resolveCastRecord": "Function",
       "setRot": "Function",
       "setVec": "Function"
+    },
+    "src/_engine/features/character/controllers/dynamic/ControlMode.ts": {
+      "applyControlMode": "Function"
     },
     "src/_engine/features/character/controllers/dynamic/Crouch.ts": {
       "updateCrouch": "Function"
@@ -1548,7 +1603,6 @@
       "followMovingPlatform": "Function"
     },
     "src/_engine/features/character/controllers/dynamic/Tumble.ts": {
-      "applyControlMode": "Function",
       "applyPendingTumble": "Function",
       "updateGettingUp": "Function",
       "updateTumbling": "Function"
@@ -8826,8 +8880,10 @@
       "HUMANOID_RAGDOLL_SEGMENTS",
       "PlayClipOptions",
       "RAGDOLL_SEGMENT_IDS",
+      "RagdollAtRestOptions",
       "RagdollBody",
       "RagdollBodyPlan",
+      "RagdollGetUpSlots",
       "RagdollImpulse",
       "RagdollJointDefault",
       "RagdollJointParams",
@@ -8914,6 +8970,7 @@
       "CharacterCastRecord",
       "CharacterConfigValues",
       "CharacterControlMode",
+      "CharacterControlModeOptions",
       "CharacterController",
       "CharacterControllerConfig",
       "CharacterControllerFactory",
@@ -8928,6 +8985,7 @@
       "CharacterMotionFacts",
       "CharacterMovementConfig",
       "CharacterObject",
+      "CharacterPlace",
       "CharacterProbeDimensions",
       "CharacterProbes",
       "CharacterShownStepEvent",

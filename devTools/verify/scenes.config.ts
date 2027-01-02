@@ -1060,6 +1060,26 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
         probeSteps: 366,
         debugger: false,
       },
+      // p406 Phase 4: a character's SIMULATED ragdoll through the hand-off, the mannequin on the
+      // toolkit graph knocked down at 1 s (backward), 11 s (forward) and 21 s (to the side),
+      // getting up at rest each time (the capsule detached, placed at the get-up, the graph's
+      // get-up by side): on its back from steps 320 and 883, on its front from 1378 (its get-up
+      // ends at about 1495); the probe at 27 s, 2 s into the idle after it. Its character path
+      // hash and the probe hash (the ragdoll's bodies) are the check on MAIN_THREAD; in the
+      // worker targets neither is deterministic (the character's tick, p428: the scene's
+      // unstableHash)
+      {
+        id: 'spikeCharacterSimulated',
+        params: {
+          gymCharacters: 'off',
+          ragdollSpike: 'character',
+          ragdollSpikeCharacter: 'simulated',
+        },
+        reason:
+          'The mannequin character’s SIMULATED ragdoll knocked down three times, getting up at rest from its back twice, then its front',
+        probeSteps: 1620,
+        debugger: false,
+      },
       {
         id: 'spikeCourseVisual',
         params: { ragdollSpike: 'visualCorner' },
