@@ -2,21 +2,25 @@
 // capsule shows at the get-up's place, in that frame's stage after its bone write, the stop's
 // snapshot is rebased into the get-up's start frame and written as the base layer's last two
 // outputs, so the next frame's `INERTIALIZE` row into the get-up starts from the ragdoll's pose.
-// The start frame is the visual's place the graph's `UPRIGHT` gives the clip's first frame: the
-// ground under the capsule, less the clip's root path to its end, turned by the mount's yaw (the
-// drift put at none), at the mount's scale. In it the bones not below the pelvis take the clip's
-// first frame, the pelvis bone's local is rewritten so its world pose is the ragdoll's as shown, and
-// the bones below keep the snapshot's locals. Then the drift is put at the get-up's start (no yaw,
-// the tilt's weight 1), the Facts written (`ragdoll` false, `ragdollGetUp` the side), and the stage's
-// weight put at 0, so it ends at once. A graph without the Facts (or gone, or the character gone) gets the stage's own
-// blend back instead. In the runtime's chunk; once a stop, so it may allocate.
+// The start frame is the visual's place the graph's `UPRIGHT` gives the clip's first frame on the
+// capsule as it is (`RootTilt.ts`' righting, shared: a placed capsule is upright, a tumble's may
+// lie), the drift's yaw turning the visual to face as the stop's get-up says (the clip's trunk along
+// the ragdoll's; p406 Phase 5: on a capsule placed for it that's no drift, on a tumble's the
+// difference its `BODY` yaw then eases away): the ground under the capsule's centre, less the clip's
+// root path to its end, turned by the tilt and the mount's and drift's yaws, at the mount's scale.
+// In it the bones not below the pelvis take the clip's first frame, the pelvis bone's local is
+// rewritten so its world pose is the ragdoll's as shown, and the bones below keep the snapshot's
+// locals. Then the drift is put at the get-up's start (that yaw, the tilt's weight 1), the Facts
+// written (`ragdoll` false, `ragdollGetUp` the side), and the stage's weight put at 0, so it ends at
+// once. A graph without the Facts (or gone, or the character gone) gets the stage's own blend back
+// instead. In the runtime's chunk; once a stop, so it may allocate.
 import * as THREE from 'three/webgpu';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import { PRESENTATION, type AnimationData } from '../AnimationTypes';
 import { DRIFT, LAYER_VALUE } from '../graph/AnimGraphSeam';
+import { addUprightRootPath, writeUprightFrame } from '../graph/RootTilt';
 import { computeRigWorldMatrices } from '../RigMatrices';
 import { hasRagdollFacts, writeRagdollFacts } from './RagdollFacts';
-import { readCharacterHeight } from './RagdollGetUp';
 import { RAGDOLL_NUMBER, type RagdollInstance } from './RagdollTypes';
 
 const TRS_FLOATS = 10;
@@ -33,6 +37,11 @@ const scale = new THREE.Vector3();
 const place = new THREE.Vector3();
 const yaw = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
+/** `RootTilt.ts`' in and out: the righted root's heading, then the clip's root path */
+const upright = new Float64Array(2);
+
+/** An angle wrapped to -π..π */
+const wrapAngle = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 /** The stage's own blend back from the snapshot (a graph that can't take the pose) */
 const blendBack = (data: AnimationData, ragdoll: RagdollInstance) => {
@@ -43,24 +52,34 @@ const blendBack = (data: AnimationData, ragdoll: RagdollInstance) => {
   writeRagdollFacts(data, false, 'NONE');
 };
 
-/** The visual's world matrix at the get-up's first frame (`UPRIGHT` at the clip's start, the
- * capsule upright, no drift) into `visual` */
-const writeStartVisual = (data: AnimationData, ragdoll: RagdollInstance, half: number) => {
+/** The visual's world matrix at the get-up's first frame into `visual`: `UPRIGHT` at the clip's
+ * start on the capsule as it is, the drift's yaw turning the visual to the stop's get-up yaw; the
+ * drift's tilt, place and yaw left as that frame's */
+const writeStartVisual = (data: AnimationData, ragdoll: RagdollInstance) => {
+  const instance = data.graph!;
+  const { drift } = instance;
   const values = data.presentation!.values;
   const start = ragdoll.getUp!;
   data.root.updateWorldMatrix(true, false);
-  const root = data.root.matrixWorld;
-  // The ground under the capsule's centre, in the root's space
-  place.setFromMatrixPosition(root);
-  place.y -= half;
-  place.applyMatrix4(parent.copy(root).invert());
-  // Less the clip's root path to its end, turned by the mount's yaw and scaled
-  const s = values[PRESENTATION.SCALE];
-  yaw.setFromAxisAngle(UP, values[PRESENTATION.YAW]);
-  position.set(-start.endX * s, 0, -start.endZ * s).applyQuaternion(yaw);
-  place.add(position);
-  scale.setScalar(s);
-  visual.compose(place, yaw, scale).premultiply(root);
+  writeUprightFrame(data, instance, upright);
+  // The visual's heading is the righted root's + the mount's yaw + the drift's
+  const driftYaw = wrapAngle(
+    ragdoll.numbers[RAGDOLL_NUMBER.GET_UP_YAW] - upright[0] - values[PRESENTATION.YAW]
+  );
+  drift[DRIFT.YAW] = driftYaw;
+  instance.values[instance.graph.yawDriftSlot] = driftYaw;
+  values[PRESENTATION.DRIFT_YAW] = driftYaw;
+  // Less the clip's root path to its end
+  upright[0] = -start.endX;
+  upright[1] = -start.endZ;
+  addUprightRootPath(data, instance, upright);
+  // The presentation at the tilt's weight 1: the place, the tilt × the yaws, the mount's scale
+  place.set(drift[DRIFT.PLACE_X], drift[DRIFT.PLACE_Y], drift[DRIFT.PLACE_Z]);
+  rotation.set(drift[DRIFT.TILT_X], drift[DRIFT.TILT_Y], drift[DRIFT.TILT_Z], drift[DRIFT.TILT_W]);
+  rotation.multiply(yaw.setFromAxisAngle(UP, values[PRESENTATION.YAW] + driftYaw));
+  scale.setScalar(values[PRESENTATION.SCALE]);
+  data.root.updateWorldMatrix(true, false);
+  visual.compose(place, rotation, scale).premultiply(data.root.matrixWorld);
 };
 
 /** The snapshot rebased into the get-up's start frame, into the base layer's last two outputs */
@@ -105,26 +124,17 @@ const writeRebasedPose = (data: AnimationData, ragdoll: RagdollInstance) => {
   base.values[LAYER_VALUE.HISTORY] = 2;
 };
 
-/** The graph's drift at the get-up's start: no yaw, the tilt's weight 1 (its target the next
- * frame's), the height and the lean afresh; the presentation's drift and tilt none meanwhile */
+/** The graph's drift at the get-up's start (its yaw, tilt and place `writeStartVisual`'s): the
+ * tilt's weight 1 (its target the next frame's), the height and the lean afresh; the presentation's
+ * drift move and tilt none meanwhile (the next frame's graph writes them) */
 const resetGetUpDrift = (data: AnimationData) => {
   const instance = data.graph!;
   const { drift } = instance;
   const values = data.presentation!.values;
-  drift[DRIFT.YAW] = 0;
-  instance.values[instance.graph.yawDriftSlot] = 0;
   drift[DRIFT.TILT_WEIGHT] = 1;
-  drift[DRIFT.TILT_X] = 0;
-  drift[DRIFT.TILT_Y] = 0;
-  drift[DRIFT.TILT_Z] = 0;
-  drift[DRIFT.TILT_W] = 1;
-  drift[DRIFT.PLACE_X] = values[PRESENTATION.X];
-  drift[DRIFT.PLACE_Y] = values[PRESENTATION.Y];
-  drift[DRIFT.PLACE_Z] = values[PRESENTATION.Z];
   drift[DRIFT.HAS_HEIGHT] = 0;
   drift[DRIFT.LEAN_X] = 0;
   drift[DRIFT.LEAN_Z] = 0;
-  values[PRESENTATION.DRIFT_YAW] = 0;
   values[PRESENTATION.DRIFT_X] = 0;
   values[PRESENTATION.DRIFT_Y] = 0;
   values[PRESENTATION.DRIFT_Z] = 0;
@@ -160,12 +170,13 @@ export const handOverRagdoll = (
     blendBack(data, ragdoll);
     return false;
   }
-  writeStartVisual(data, ragdoll, readCharacterHeight(data, ragdoll, character) / 2);
+  writeStartVisual(data, ragdoll);
   writeRebasedPose(data, ragdoll);
   resetGetUpDrift(data);
   writeRagdollFacts(data, false, side);
   ragdoll.character = null;
   ragdoll.getUp = null;
+  ragdoll.isGetUpAtCapsule = false;
   ragdoll.phase = 'POOLED';
   ragdoll.numbers[RAGDOLL_NUMBER.WEIGHT] = 0;
   ragdoll.numbers[RAGDOLL_NUMBER.TARGET] = 0;

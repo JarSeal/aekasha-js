@@ -35,13 +35,15 @@ export const animationImportExtension: ImportExtension = {
   },
 };
 
-/** Releases an instance's skeletons, deletes its ragdoll, detaches what's attached to its bones and
- * unlists it: the `ANIMATION` component's removal and its entity's delete (each runs only its own
- * hooks) */
+/** Releases an instance's skeletons, deletes its ragdoll (and its tumbles' binding), detaches
+ * what's attached to its bones and unlists it: the `ANIMATION` component's removal and its entity's
+ * delete (each runs only its own hooks) */
 const disposeInstance = (entityId: number, world: ECSWorld) => {
   const data = world.getComponent(entityId, ComponentType.ANIMATION);
   if (data) for (const skeleton of data.skeletons) skeleton.dispose();
   if (data?.ragdoll) getRagdollRuntime()?.delete(data, world);
+  // p406 Phase 5: its tumbles' listener
+  data?.ragdollTumble?.remove();
   detachInstanceSockets(entityId, world);
   untrackAnimationInstance(entityId, world);
 };

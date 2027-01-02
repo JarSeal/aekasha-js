@@ -7,8 +7,9 @@
 // a scene's load the whole create is a physics settle wait, so it's in the world before the first
 // step on every visit. Then the start (the bodies enabled, moved, given their velocities and the
 // push: `RagdollStart.ts`' poses; a character's body handed off, p406 Phase 4), the stop (disabled
-// where they lie; a character's capsule put at its get-up's place, `RagdollGetUp.ts`) and the
-// shown poses' records.
+// where they lie; a character's capsule put at its get-up's place, `RagdollGetUp.ts`, or its get-up
+// played where the capsule is, p406 Phase 5), the shown poses' records and the physics step's work
+// (the get-ups at rest, `RagdollAtRest.ts`; the tumbles' tethers, `RagdollTether.ts`).
 import * as THREE from 'three/webgpu';
 import { IS_DEBUG_ENV } from '../../../kernel/config/Config';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
@@ -30,10 +31,11 @@ import { getRigRagdollPlan } from './RagdollPlanCache';
 import type { RagdollRuntime } from './RagdollSeam';
 import type { CharacterObject } from '../../character/CharacterTypes';
 import { checkRagdollsAtRest, createRagdollAtRest } from './RagdollAtRest';
-import { getHandOffMode, setRagdollCharacterMode } from './RagdollCharacter';
+import { findRagdollCharacter, getHandOffMode, setRagdollCharacterMode } from './RagdollCharacter';
 import { writeRagdollFacts } from './RagdollFacts';
 import { readRagdollBodyPoses, writeRagdollGetUpPlace } from './RagdollGetUp';
 import { applyRagdollPose, holdRagdollFrame, releaseRagdollPresentation } from './RagdollStage';
+import { pullRagdollTethers } from './RagdollTether';
 import {
   POSE_FLOATS,
   recordShownPoses,
@@ -267,6 +269,7 @@ const deleteRagdoll = (data: AnimationData, world: ECSWorld) => {
   ragdoll.isDeleted = true;
   releaseCharacter(ragdoll);
   ragdoll.atRest = null;
+  ragdoll.tumble = null;
   data.ragdoll = null;
   writeRagdollFacts(data, false, 'NONE');
   // A blend stops at once: the animation's pose at the root's place from the next frame
@@ -334,6 +337,8 @@ const createRagdoll = (
     character: null,
     side: null,
     getUp: null,
+    isGetUpAtCapsule: false,
+    tumble: null,
     atRest: null,
     numbers: new Float64Array(RAGDOLL_NUMBER_COUNT),
     records: new Float64Array(2 * count * POSE_FLOATS),
@@ -461,6 +466,9 @@ const startRagdoll: RagdollRuntime['start'] = (data, entityId, world, opts, root
   // its get-up at rest asked for
   ragdoll.character = character ?? null;
   ragdoll.getUp = null;
+  ragdoll.isGetUpAtCapsule = false;
+  // A tumble's start marks its ragdoll after this call (`setRagdollOnTumble`)
+  ragdoll.tumble = null;
   ragdoll.atRest = character ? createRagdollAtRest(entityId, count, opts.getUp) : null;
   if (character) setRagdollCharacterMode(character, getHandOffMode(ragdoll.mode));
   writeRagdollFacts(data, true, 'NONE');
@@ -521,6 +529,28 @@ const startAfterCreateAsync: RagdollRuntime['startAfterCreateAsync'] = async (
   return startRagdoll(data, entityId, world, opts, root, character);
 };
 
+/** A stop's get-up kept for the hand-over (the side, the clip's start, the visual's yaw): with a
+ * clip, the stage shows the stop's pose at weight 1 (`HANDING_BACK`) until it hands it over, else
+ * the character is dropped. Whether it's handing back */
+const startHandingBack = (
+  ragdoll: RagdollInstance,
+  side: RagdollInstance['side'],
+  start: RagdollInstance['getUp'],
+  visualYaw: number
+) => {
+  ragdoll.side = side;
+  ragdoll.getUp = start;
+  if (!start) {
+    ragdoll.character = null;
+    return false;
+  }
+  ragdoll.phase = 'HANDING_BACK';
+  ragdoll.numbers[RAGDOLL_NUMBER.GET_UP_YAW] = visualYaw;
+  ragdoll.numbers[RAGDOLL_NUMBER.WEIGHT] = 1;
+  ragdoll.numbers[RAGDOLL_NUMBER.TARGET] = 1;
+  return true;
+};
+
 /** A stop on a character: its capsule put where the get-up ends (or under the pelvis), upright,
  * through its control mode; with a get-up clip the stage shows the stop's pose until the capsule
  * shows there (`HANDING_BACK`) and hands it over to the graph, else the blend back starts at once.
@@ -534,7 +564,7 @@ const handBackCharacter = (
 ): boolean => {
   const poses = ragdoll.scratch.poses;
   readRagdollBodyPoses(ragdoll, world, poses);
-  const { side, isClip, place, start } = writeRagdollGetUpPlace(
+  const { side, isClip, place, start, visualYaw } = writeRagdollGetUpPlace(
     data,
     ragdoll,
     character,
@@ -542,17 +572,36 @@ const handBackCharacter = (
     opts.getUp
   );
   setRagdollCharacterMode(character, 'CONTROLLED', place);
-  ragdoll.side = isClip ? side : null;
-  ragdoll.getUp = start;
-  if (!isClip) {
-    ragdoll.character = null;
-    return false;
-  }
-  // Shown as the stop found it, at weight 1, until the capsule shows at its place
-  ragdoll.phase = 'HANDING_BACK';
-  ragdoll.numbers[RAGDOLL_NUMBER.WEIGHT] = 1;
-  ragdoll.numbers[RAGDOLL_NUMBER.TARGET] = 1;
-  return true;
+  return startHandingBack(ragdoll, isClip ? side : null, start, visualYaw);
+};
+
+/** A stop whose get-up plays where the capsule is (`getUp.at: 'CAPSULE'`, a tumble's): on its
+ * instance's character (the start's, else the root's), the capsule left where it is (a character
+ * the start held given back where it stands), the side and the clip the ragdoll's; handed over at
+ * once. Whether it's handing back */
+const handBackAtCapsule = (
+  data: AnimationData,
+  entityId: number,
+  ragdoll: RagdollInstance,
+  world: ECSWorld,
+  opts: StopRagdollOptions
+): boolean => {
+  const held = ragdoll.character;
+  const character = held ?? findRagdollCharacter(data, entityId, world);
+  if (!character) return false;
+  if (held) setRagdollCharacterMode(held, 'CONTROLLED');
+  const poses = ragdoll.scratch.poses;
+  readRagdollBodyPoses(ragdoll, world, poses);
+  const { side, isClip, visualYaw, start } = writeRagdollGetUpPlace(
+    data,
+    ragdoll,
+    character,
+    poses,
+    opts.getUp
+  );
+  ragdoll.character = character;
+  ragdoll.isGetUpAtCapsule = true;
+  return startHandingBack(ragdoll, isClip ? side : null, start, visualYaw);
 };
 
 /** Stops a ragdoll: its bodies disabled where they lie (a waiting start dropped), a character it
@@ -580,11 +629,17 @@ const stopRagdoll: RagdollRuntime['stop'] = (data, entityId, world, opts) => {
   ragdoll.phase = 'POOLED';
   ragdoll.side = null;
   ragdoll.getUp = null;
+  ragdoll.isGetUpAtCapsule = false;
   ragdoll.atRest = null;
+  ragdoll.tumble = null;
   const character = ragdoll.character;
-  const isHandingBack = character
-    ? handBackCharacter(data, ragdoll, character, world, opts)
-    : false;
+  const getUp = opts.getUp;
+  const isAtCapsule = typeof getUp === 'object' && getUp.at === 'CAPSULE';
+  const isHandingBack = isAtCapsule
+    ? handBackAtCapsule(data, entityId, ragdoll, world, opts)
+    : character
+      ? handBackCharacter(data, ragdoll, character, world, opts)
+      : false;
   // No get-up to hand over to (not a character's, `getUp: false`, no clip): the graph's Facts now
   if (!isHandingBack) writeRagdollFacts(data, false, 'NONE');
   return true;
@@ -613,7 +668,10 @@ export const ragdollRuntime: RagdollRuntime = {
   startAfterCreateAsync,
   stop: stopRagdoll,
   countSleeping,
-  checkAtRest: checkRagdollsAtRest,
+  step: (world, dt) => {
+    checkRagdollsAtRest(world, dt);
+    pullRagdollTethers(world, dt);
+  },
   checkSimulatedWorld: (label) => {
     if (IS_DEBUG_ENV) checkPgsIterations(label);
   },

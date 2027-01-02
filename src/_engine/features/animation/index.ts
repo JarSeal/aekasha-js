@@ -87,15 +87,19 @@ export {
   startRagdollAsync,
   stopRagdoll,
 } from './ragdoll/RagdollApi';
+export { setRagdollOnTumble } from './ragdoll/RagdollTumble';
 export type {
   CreateRagdollOptions,
   RagdollAtRestOptions,
   RagdollBody,
+  RagdollGetUpOptions,
   RagdollGetUpSlots,
   RagdollImpulse,
   RagdollMode,
   RagdollStartPose,
   RagdollState,
+  RagdollTetherOptions,
+  RagdollTumbleOptions,
   StartRagdollOptions,
   StopRagdollOptions,
 } from './ragdoll/RagdollTypes';

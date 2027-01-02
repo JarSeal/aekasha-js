@@ -128,20 +128,59 @@ export type RagdollGetUpSlots = {
   back?: string;
 };
 
+/**
+ * Where a character's get-up from a ragdoll starts, and its clips' slots (`stopRagdoll`'s `getUp`).
+ */
+export type RagdollGetUpOptions = RagdollGetUpSlots & {
+  /**
+   * Where the get-up plays:
+   * - `'RAGDOLL'` (the default): the capsule is put where the get-up clip ends, turned so the clip's
+   *   first frame lies on the ragdoll, and the pose is handed over once the capsule shows there.
+   * - `'CAPSULE'`: the capsule is left where it is (a tumble's, which the controller rights by
+   *   itself); the clip plays where `UPRIGHT` puts it on the capsule, the visual turned to lie as the
+   *   ragdoll lies and turning back onto the capsule's facing as the get-up's yaw eases, and the pose
+   *   is handed over at once. A character the start held is given back where it stands.
+   */
+  at?: 'RAGDOLL' | 'CAPSULE';
+};
+
 /** How `stopRagdoll` hands the pose back, and in which world. */
 export type StopRagdollOptions = {
   /** Seconds the pose blends from where the ragdoll lay back to the animation's (default 0.2). */
   blendTime?: number;
   /**
-   * On a character the start handed off: whether it gets up by its graph's get-up clip (default
-   * true). The side it lies on picks the clip (its slots, `getUpFront` and `getUpBack` by default,
-   * or these), and the capsule is put where that clip ends, turned so the clip's first frame lies
-   * on the ragdoll. False, or an instance without the clip: the capsule under the pelvis along the
-   * trunk. Ignored on an instance that isn't a character's.
+   * On a character's instance: whether it gets up by its graph's get-up clip (default true). The
+   * side it lies on picks the clip (its slots, `getUpFront` and `getUpBack` by default, or these),
+   * and the capsule is put where that clip ends, turned so the clip's first frame lies on the
+   * ragdoll (or left where it is: `at: 'CAPSULE'`). False, or an instance without the clip: the
+   * capsule under the pelvis along the trunk. Ignored on an instance that isn't a character's, and
+   * (but for `at: 'CAPSULE'`) on a character the start didn't hand off.
    */
-  getUp?: boolean | RagdollGetUpSlots;
+  getUp?: boolean | RagdollGetUpOptions;
   /** The instance's world (default: the default world). */
   world?: ECSWorld;
+};
+
+/**
+ * How a tumble's ragdoll is pulled toward its character's capsule (`setRagdollOnTumble`'s
+ * `tether`): past `slack` on the ground, every body is pushed alike toward the ground under the
+ * capsule's centre, as a critically damped spring of time constant `time`, at most
+ * `maxAcceleration`, at each physics step.
+ */
+export type RagdollTetherOptions = {
+  /** Metres on the ground the pelvis may be from the capsule before the pull (default 0.25). */
+  slack?: number;
+  /** The spring's time constant, seconds (default 0.5). */
+  time?: number;
+  /** The most the pull accelerates the ragdoll, m/s² (default 6: under a lying body's friction on
+   * most ground, so it steers a fall or a roll and doesn't drag a body at rest). */
+  maxAcceleration?: number;
+};
+
+/** How a character's tumbles show as its ragdoll (`setRagdollOnTumble`). */
+export type RagdollTumbleOptions = {
+  /** The pull toward the tumbling capsule, or false for none (default: the tether's defaults). */
+  tether?: RagdollTetherOptions | false;
 };
 
 /** An instance's ragdoll as `getRagdollState` reads it. */
@@ -197,7 +236,8 @@ export type RagdollAtRest = {
 /**
  * A ragdoll's numbers' slots (`RagdollInstance.numbers`): the weight applied and aimed at and its
  * rate a second, and the shown poses' records (`VISUAL`, pooled: two slots of the bodies' world
- * poses, the latest one's index, how many are kept, each one's animation clock time).
+ * poses, the latest one's index, how many are kept, each one's animation clock time), and the
+ * visual's yaw a stop's get-up starts at (the world heading of the rig's +z).
  * @internal
  */
 export const RAGDOLL_NUMBER = {
@@ -208,13 +248,14 @@ export const RAGDOLL_NUMBER = {
   RECORD_COUNT: 4,
   RECORD_TIME_0: 5,
   RECORD_TIME_1: 6,
+  GET_UP_YAW: 7,
 } as const;
 
 /**
  * `RAGDOLL_NUMBER`'s count.
  * @internal
  */
-export const RAGDOLL_NUMBER_COUNT = 7;
+export const RAGDOLL_NUMBER_COUNT = 8;
 
 /**
  * A start's root state's slots (`startRagdollAsync` reads it at the call): the root's world pose
@@ -238,6 +279,35 @@ export const ROOT_STATE = {
  * @internal
  */
 export const ROOT_STATE_COUNT = 18;
+
+/**
+ * A tumble's ragdoll (`setRagdollOnTumble`): the character whose capsule tumbles and the tether's
+ * numbers (`slack`, `time`, `maxAcceleration`; null for none).
+ * @internal
+ */
+export type RagdollTumble = {
+  /** The character's entity (its capsule's body). */
+  readonly characterEntityId: number;
+  /** The tether's slack, time and most acceleration, null for none. */
+  readonly tether: Float64Array | null;
+};
+
+/**
+ * A tumble's tether's numbers' slots (`RagdollTumble.tether`): `RagdollTetherOptions`' values.
+ * @internal
+ */
+export const TETHER = { SLACK: 0, TIME: 1, MAX_ACCELERATION: 2 } as const;
+
+/**
+ * An instance's binding of its character's tumbles to its ragdoll (`AnimationData.ragdollTumble`).
+ * @internal
+ */
+export type RagdollTumbleBinding = {
+  /** The tumble's settings. */
+  readonly tumble: RagdollTumble;
+  /** Removes the binding's listener. */
+  readonly remove: () => void;
+};
 
 /**
  * A fallback start waiting for its ragdoll's bodies: a stop or a later start replaces it.
@@ -292,6 +362,11 @@ export type RagdollInstance = {
   /** The last stop's get-up clip's start (what the hand-over rebases its pose into), null
    * without one. */
   getUp: RagdollGetUpStart | null;
+  /** Whether the last stop's get-up plays on the capsule where it is (`at: 'CAPSULE'`): handed
+   * over at once, the drift's yaw turning the visual to lie as the ragdoll lies. */
+  isGetUpAtCapsule: boolean;
+  /** A tumble's ragdoll: its character and tether, from the start to the stop; null otherwise. */
+  tumble: RagdollTumble | null;
   /** A start's get-up at rest (`getUp: 'AT_REST'`), null without one. */
   atRest: RagdollAtRest | null;
   /** Scratch for a start's or a record's body poses (7 floats a body) and velocities (6). */

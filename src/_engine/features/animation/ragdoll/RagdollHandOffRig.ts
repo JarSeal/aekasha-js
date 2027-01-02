@@ -17,6 +17,7 @@ import {
   createDynamicCharacter,
   type DynamicCharacter,
 } from '../../character/controllers/dynamic/DynamicCharacter';
+import type { DynamicCharacterConfig } from '../../character/controllers/dynamic/DynamicCharacterData';
 import { createPhysicsEntity, installPhysicsEntities } from '../../physics/PhysicsEntity';
 import { flushPhysicsEvents } from '../../physics/PhysicsMessaging';
 import { facade, getPhysicsState } from '../../physics/PhysicsState';
@@ -31,6 +32,7 @@ import {
 } from '../graph/AnimGraphTestRig';
 import type { AnimGraphDef } from '../graph/AnimGraphTypes';
 import type { AnimationData } from '../AnimationTypes';
+import { resetRandomStreams } from '../../../utils/RandomStreams';
 import { computeRigWorldMatrices } from '../RigMatrices';
 import { createRagdollAsync, getRagdollBodies } from './RagdollApi';
 import { createRagdollPlan, type RagdollPlan } from './RagdollPlan';
@@ -109,17 +111,19 @@ export type HandOffRig = {
   setupAsync: () => Promise<void>;
   /** The shown clock's source dropped (the tests' `afterAll`). */
   teardown: () => void;
-  /** Every character deleted and the physics world made again with its ground, the step count
-   * back at 0: a scene's visit again. */
+  /** Every character deleted, the random streams restarted and the physics world made again with
+   * its ground, the step count back at 0: a scene's visit again. */
   resetWorldAsync: () => Promise<void>;
   /** A character facing `yaw`, standing at x, z, its visual the figure on `graph` (null: none),
-   * its skin frame a stand-in skinned mesh the presentation places, and a `VISUAL` ragdoll. */
+   * its skin frame a stand-in skinned mesh the presentation places, and a `VISUAL` ragdoll;
+   * `config` over the rig's size. */
   makeCharacterAsync: (
     id: string,
     x: number,
     z: number,
     yaw: number,
-    graph?: AnimGraphDef | null
+    graph?: AnimGraphDef | null,
+    config?: Partial<DynamicCharacterConfig>
   ) => Promise<{
     entityId: number;
     instance: AnimationData;
@@ -216,12 +220,14 @@ export const createHandOffRig = (stepping: { index: number }): HandOffRig => {
       for (const { character } of characters.splice(0)) {
         if (world.isAlive(character.entityId)) world.deleteEntity(character.entityId);
       }
-      // As a scene load does: a fresh Rapier world, none of the last one's history
+      // As a scene load does: the random streams restarted (a tumble's push draws from its
+      // character's), a fresh Rapier world, none of the last one's history
+      resetRandomStreams();
       await resetPhysicsWorld();
       stepsRun = 0;
       await makeGround();
     },
-    makeCharacterAsync: async (id, x, z, yaw, graph = HAND_OFF_PLAIN_GRAPH) => {
+    makeCharacterAsync: async (id, x, z, yaw, graph = HAND_OFF_PLAIN_GRAPH, config) => {
       const entityId = createGroupEntity(
         {
           appId: `${id}Visual`,
@@ -240,7 +246,7 @@ export const createHandOffRig = (stepping: { index: number }): HandOffRig => {
       const dc = await createDynamicCharacter({
         id,
         visual: root,
-        config: { height: HAND_OFF_HEIGHT, radius: 0.3 },
+        config: { height: HAND_OFF_HEIGHT, radius: 0.3, ...config },
       });
       characters.push(dc);
       if (graph) {

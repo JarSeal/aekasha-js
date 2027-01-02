@@ -84,7 +84,7 @@ const isStill = (ragdoll: RagdollInstance, atRest: RagdollAtRest, world: ECSWorl
 
 /**
  * At a physics step: each ragdoll waiting to get up at rest checked, and stopped with its get-up
- * once it lies still (the runtime's `checkAtRest`).
+ * once it lies still (the runtime's `step`).
  * @internal
  */
 export const checkRagdollsAtRest = (world: ECSWorld, dt: number) => {

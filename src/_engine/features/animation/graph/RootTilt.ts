@@ -163,9 +163,9 @@ const readRoot = (e: ArrayLike<number>) => {
   normalize(ROOT);
 };
 
-/** `UPRIGHT`'s target into the drift: the tilt and the place (before the mount's place is taken
- * off) */
-const writeUprightTarget = (data: AnimationData, instance: AnimGraphInstance) => {
+/** `UPRIGHT`'s righting and ground into the drift (the tilt, and the place at the ground under the
+ * root's centre), after `readRoot`; leaves the righted root (R Q, the world) in `q[SCRATCH]` */
+const writeUprightGround = (data: AnimationData, instance: AnimGraphInstance) => {
   const { drift } = instance;
   const values = data.presentation!.values;
   const numbers = instance.character?.numbers;
@@ -199,6 +199,38 @@ const writeUprightTarget = (data: AnimationData, instance: AnimGraphInstance) =>
   drift[DRIFT.PLACE_X] = q[V];
   drift[DRIFT.PLACE_Y] = q[V + 1];
   drift[DRIFT.PLACE_Z] = q[V + 2];
+};
+
+/** A root path offset (`q[V]`, the root's ground plane, the rig's units) turned as the visual (the
+ * drift's tilt × the mount's and drift's yaw), scaled by the mount's scale and added to the drift's
+ * place */
+const addUprightPath = (data: AnimationData, instance: AnimGraphInstance) => {
+  const { drift } = instance;
+  const values = data.presentation!.values;
+  const scale = values[PRESENTATION.SCALE];
+  q[V] *= scale;
+  q[V + 1] = 0;
+  q[V + 2] *= scale;
+  const halfYaw = (values[PRESENTATION.YAW] + values[PRESENTATION.DRIFT_YAW]) / 2;
+  q[YAW] = 0;
+  q[YAW + 1] = Math.sin(halfYaw);
+  q[YAW + 2] = 0;
+  q[YAW + 3] = Math.cos(halfYaw);
+  q[TILT] = drift[DRIFT.TILT_X];
+  q[TILT + 1] = drift[DRIFT.TILT_Y];
+  q[TILT + 2] = drift[DRIFT.TILT_Z];
+  q[TILT + 3] = drift[DRIFT.TILT_W];
+  rotate(YAW, V, false);
+  rotate(TILT, V, false);
+  drift[DRIFT.PLACE_X] += q[V];
+  drift[DRIFT.PLACE_Y] += q[V + 1];
+  drift[DRIFT.PLACE_Z] += q[V + 2];
+};
+
+/** `UPRIGHT`'s target into the drift: the tilt and the place (before the mount's place is taken
+ * off) */
+const writeUprightTarget = (data: AnimationData, instance: AnimGraphInstance) => {
+  writeUprightGround(data, instance);
   // The clip's root path from its end, turned as the visual (tilt × its yaw) and scaled
   const base = instance.layers[0];
   const stateIndex = base.activeStates[base.activeCount - 1];
@@ -207,24 +239,53 @@ const writeUprightTarget = (data: AnimationData, instance: AnimGraphInstance) =>
   const motion = playback.rootMotion;
   const count = motion ? motion.offsetsX.length : 0;
   if (!motion || !count) return;
-  const scale = values[PRESENTATION.SCALE];
   rootValue[0] = playback.values[PLAYBACK.TIME];
   readRootOffsetX(motion);
-  q[V] = (rootValue[0] - motion.offsetsX[count - 1]) * scale;
+  q[V] = rootValue[0] - motion.offsetsX[count - 1];
   rootValue[0] = playback.values[PLAYBACK.TIME];
   readRootOffsetZ(motion);
-  q[V + 2] = (rootValue[0] - motion.offsetsZ[count - 1]) * scale;
-  q[V + 1] = 0;
-  const halfYaw = (values[PRESENTATION.YAW] + values[PRESENTATION.DRIFT_YAW]) / 2;
-  q[YAW] = 0;
-  q[YAW + 1] = Math.sin(halfYaw);
-  q[YAW + 2] = 0;
-  q[YAW + 3] = Math.cos(halfYaw);
-  rotate(YAW, V, false);
-  rotate(TILT, V, false);
-  drift[DRIFT.PLACE_X] += q[V];
-  drift[DRIFT.PLACE_Y] += q[V + 1];
-  drift[DRIFT.PLACE_Z] += q[V + 2];
+  q[V + 2] = rootValue[0] - motion.offsetsZ[count - 1];
+  addUprightPath(data, instance);
+};
+
+// p406 Phase 5 (T2)
+/**
+ * `UPRIGHT`'s righting of the root as its world matrix is now (update it first), for a ragdoll's
+ * hand-over into a get-up: the tilt and the ground under the root's centre into the drift's
+ * `TILT_*` and `PLACE_*`, and the righted root's heading in the world (radians about +y, 0 along
+ * +z, positive toward +x) into `out[0]`.
+ * @internal
+ */
+export const writeUprightFrame = (
+  data: AnimationData,
+  instance: AnimGraphInstance,
+  out: Float64Array
+) => {
+  readRoot(data.root.matrixWorld.elements);
+  writeUprightGround(data, instance);
+  // +z turned by the righted root
+  const x = q[SCRATCH];
+  const y = q[SCRATCH + 1];
+  const z = q[SCRATCH + 2];
+  const w = q[SCRATCH + 3];
+  out[0] = Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
+};
+
+/**
+ * Adds a clip's root path (`path[0]`, `path[1]`: its ground offset x and z, the rig's units) to the
+ * drift's place as `UPRIGHT` does, turned by the drift's tilt and the presentation's yaw and drift
+ * yaw and scaled by its scale: `writeUprightFrame`'s place, then this with the clip's start less its
+ * end, is where `UPRIGHT` puts the clip's first frame.
+ * @internal
+ */
+export const addUprightRootPath = (
+  data: AnimationData,
+  instance: AnimGraphInstance,
+  path: Float64Array
+) => {
+  q[V] = path[0];
+  q[V + 2] = path[1];
+  addUprightPath(data, instance);
 };
 
 /** `GROUND`'s target into the drift: the tilt up to the ground's normal and the place where the

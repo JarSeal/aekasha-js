@@ -42,6 +42,7 @@ p386's hits are one additive clip turned to the hit's side, so a hit from behind
 
 ### Phase 3: The bench and the figures
 - The bench path and the M2's figures, recorded here and in the Hub.
+- p406's open question 4: the showing ragdoll's 8-50 B a frame, measured by the bench's allocation sampling on the "N lying limp" path.
 
 ### Phase 4: The example and the showcase
 - The `ragdoll` example's hits (a click shoots), the showcase's hit row (the additive hits beside the physical ones).

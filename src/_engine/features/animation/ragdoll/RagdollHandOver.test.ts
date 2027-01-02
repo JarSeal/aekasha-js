@@ -160,7 +160,8 @@ describe('the hand-over to the graph', () => {
     expect(ragdoll.numbers[RAGDOLL_NUMBER.WEIGHT]).toBe(0);
     expect(readFact(instance, 'ragdoll')).toBe(false);
     expect(readFact(instance, 'ragdollGetUp')).toBe(side);
-    expect(instance.graph!.drift[DRIFT.YAW]).toBe(0);
+    // On a capsule placed for the get-up the drift is the yaw's difference, nil but for rounding
+    expect(Math.abs(instance.graph!.drift[DRIFT.YAW])).toBeLessThan(1e-6);
     expect(instance.graph!.drift[DRIFT.TILT_WEIGHT]).toBe(1);
     // The next frame is the graph's: into the get-up from the ragdoll's pose, the pelvis where it lay
     frame();

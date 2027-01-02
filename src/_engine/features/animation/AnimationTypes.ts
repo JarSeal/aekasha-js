@@ -8,7 +8,7 @@ import type { AnimationLodState } from './AnimationLod';
 import type { AnimGraphInstance } from './graph/AnimGraphSeam';
 import type { BoneRole } from './graph/AnimGraphTypes';
 import type { SyncMap } from './graph/SyncMarkers';
-import type { RagdollInstance } from './ragdoll/RagdollTypes';
+import type { RagdollInstance, RagdollTumbleBinding } from './ragdoll/RagdollTypes';
 import type { RigidBodyAPI } from '../physics/types/PhysicsBodyTypes';
 
 /**
@@ -221,6 +221,12 @@ export type AnimationData = {
    * @internal
    */
   ragdoll?: RagdollInstance | null;
+  /**
+   * Its character's tumbles shown as its ragdoll (`setRagdollOnTumble`): the binding's settings and
+   * its listener's remover; none (null or left out) without one.
+   * @internal
+   */
+  ragdollTumble?: RagdollTumbleBinding | null;
   /**
    * Its bounds while they follow its pose (`setAnimationBounds`, a ragdoll showing): the spheres
    * written and the spawn's kept; none (null or left out) keeps the spawn's spheres.
