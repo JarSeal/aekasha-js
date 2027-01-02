@@ -9,8 +9,8 @@ import {
 import type { CharacterObject } from '../../character/CharacterTypes';
 import { defineAnimGraph } from './AnimGraphApi';
 import { compileAnimGraph } from './AnimGraphCompile';
+import { CHARACTER_FACT_NUMBER } from './AnimGraphSeam';
 import {
-  CHARACTER_FACT_NUMBER,
   DEFAULT_GRIP_DECELERATION,
   createCharacterFactSource,
   writeCharacterFacts,

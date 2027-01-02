@@ -41,7 +41,7 @@ import {
   type AnimGraphInstance,
   type AnimModifierInstance,
 } from './AnimGraphSeam';
-import { CHARACTER_FACT_NUMBER } from './CharacterFacts';
+import { CHARACTER_FACT_NUMBER } from './AnimGraphSeam';
 import {
   addFootCastPoints,
   flushFootCastsInFrame,

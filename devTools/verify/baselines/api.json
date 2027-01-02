@@ -484,6 +484,7 @@
     "src/_engine/features/animation/AnimationSceneSpawn.ts": {
       "attachSceneCharacterGraphsAsync": "Function",
       "createSceneCharacterRagdolls": "Function",
+      "DYNAMIC_CHARACTER_DEFAULT_HEIGHT": "Variable",
       "loadSceneRagdollsAsync": "Function"
     },
     "src/_engine/features/animation/AnimationSchema.ts": {
@@ -724,6 +725,7 @@
       "AnimGraphRuntime": "TypeAlias",
       "AnimLayerInstance": "TypeAlias",
       "AnimModifierInstance": "TypeAlias",
+      "CHARACTER_FACT_NUMBER": "Variable",
       "DISTANCE_MATCH": "Variable",
       "DISTANCE_MATCH_COUNT": "Variable",
       "DRIFT": "Variable",
@@ -852,7 +854,6 @@
     },
     "src/_engine/features/animation/graph/CharacterFacts.ts": {
       "bindRootCharacter": "Function",
-      "CHARACTER_FACT_NUMBER": "Variable",
       "CHARACTER_FACTS": "Variable",
       "CharacterFactSource": "TypeAlias",
       "createCharacterFactSource": "Function",
@@ -860,7 +861,8 @@
       "writeCharacterFacts": "Function"
     },
     "src/_engine/features/animation/graph/CharacterMount.ts": {
-      "mountOnCharacter": "Function"
+      "mountOnCharacter": "Function",
+      "mountOnHeight": "Function"
     },
     "src/_engine/features/animation/graph/ClipSets.ts": {
       "clearClipSetMetadata": "Function",
@@ -1142,6 +1144,18 @@
       "toSyncRate": "Function",
       "toSyncTime": "Function"
     },
+    "src/_engine/features/animation/graph/UprightFrame.ts": {
+      "addUprightPath": "Function",
+      "addUprightRootPath": "Function",
+      "normalize": "Function",
+      "readRoot": "Function",
+      "rotate": "Function",
+      "UPRIGHT_SCRATCH": "Variable",
+      "UPRIGHT_SLOT": "Variable",
+      "writeFromUp": "Function",
+      "writeUprightFrame": "Function",
+      "writeUprightGround": "Function"
+    },
     "src/_engine/features/animation/JiggleSpring.ts": {
       "JIGGLE_IO": "Variable",
       "JIGGLE_POINT": "Variable",
@@ -1168,6 +1182,7 @@
       "SLERP_MIN_DOT": "Variable"
     },
     "src/_engine/features/animation/ragdoll/RagdollApi.ts": {
+      "checkRagdollInstance": "Function",
       "createRagdollAsync": "Function",
       "deleteRagdoll": "Function",
       "getRagdollBodies": "Function",
@@ -1178,27 +1193,43 @@
     },
     "src/_engine/features/animation/ragdoll/RagdollAtRest.ts": {
       "checkRagdollsAtRest": "Function",
-      "createRagdollAtRest": "Function"
+      "createRagdollAtRest": "Function",
+      "createRagdollFreeze": "Function",
+      "freezeRagdoll": "Function"
     },
     "src/_engine/features/animation/ragdoll/RagdollCharacter.ts": {
       "findRagdollCharacter": "Function",
       "getHandOffMode": "Function",
+      "RagdollCharacterDeath": "TypeAlias",
+      "setRagdollCharacterDeath": "Function",
       "setRagdollCharacterGetUp": "Function",
       "setRagdollCharacterMode": "Function",
+      "withCharacterDeath": "Function",
       "withCharacterGetUp": "Function"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollDeath.ts": {
+      "startRagdollDeathAsync": "Function",
+      "stepRagdollDeaths": "Function"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollDeathEnd.ts": {
+      "endRagdollDeath": "Function"
     },
     "src/_engine/features/animation/ragdoll/RagdollFacts.ts": {
       "hasRagdollFacts": "Function",
       "RagdollGetUpFact": "TypeAlias",
+      "writeRagdollDeadFact": "Function",
       "writeRagdollFacts": "Function"
     },
     "src/_engine/features/animation/ragdoll/RagdollGetUp.ts": {
+      "getRagdollChestBody": "Function",
       "RagdollGetUpPlace": "TypeAlias",
       "RagdollGetUpStart": "TypeAlias",
       "readCharacterHeight": "Function",
       "readRagdollBodyPoses": "Function",
       "readRagdollSide": "Function",
-      "writeRagdollGetUpPlace": "Function"
+      "writeGetUpSpots": "Function",
+      "writeRagdollGetUpPlace": "Function",
+      "writeTrunkFrame": "Function"
     },
     "src/_engine/features/animation/ragdoll/RagdollHandOffRig.ts": {
       "createHandOffRig": "Function",
@@ -1291,6 +1322,7 @@
       "releaseRagdollPresentation": "Function"
     },
     "src/_engine/features/animation/ragdoll/RagdollStart.ts": {
+      "addClipVelocities": "Function",
       "getOffsets": "Function",
       "getRestPelvisHeight": "Function",
       "POSE_FLOATS": "Variable",
@@ -1309,26 +1341,46 @@
       "RAGDOLL_TEST_ROLES": "Variable",
       "RagdollTestBone": "TypeAlias"
     },
+    "src/_engine/features/animation/ragdoll/RagdollTether.ts": {
+      "pullRagdollTethers": "Function"
+    },
+    "src/_engine/features/animation/ragdoll/RagdollTumble.ts": {
+      "bindRagdollTumble": "Function",
+      "createTetherNumbers": "Function",
+      "setRagdollOnTumble": "Function"
+    },
     "src/_engine/features/animation/ragdoll/RagdollTypes.ts": {
       "CreateRagdollOptions": "TypeAlias",
+      "GET_UP_SPOT": "Variable",
       "RAGDOLL_NUMBER": "Variable",
       "RAGDOLL_NUMBER_COUNT": "Variable",
       "RagdollAtRest": "TypeAlias",
       "RagdollAtRestOptions": "TypeAlias",
       "RagdollBody": "TypeAlias",
+      "RagdollDeath": "TypeAlias",
+      "RagdollDeathState": "TypeAlias",
+      "RagdollGetUpOptions": "TypeAlias",
       "RagdollGetUpSlots": "TypeAlias",
       "RagdollImpulse": "TypeAlias",
       "RagdollInstance": "TypeAlias",
       "RagdollMode": "TypeAlias",
       "RagdollPendingStart": "TypeAlias",
       "RagdollPhase": "TypeAlias",
+      "RagdollRest": "TypeAlias",
       "RagdollSide": "TypeAlias",
       "RagdollStartPose": "TypeAlias",
       "RagdollState": "TypeAlias",
+      "RagdollTetherOptions": "TypeAlias",
+      "RagdollTumble": "TypeAlias",
+      "RagdollTumbleBinding": "TypeAlias",
+      "RagdollTumbleOptions": "TypeAlias",
       "ROOT_STATE": "Variable",
       "ROOT_STATE_COUNT": "Variable",
+      "StartRagdollDeathOptions": "TypeAlias",
       "StartRagdollOptions": "TypeAlias",
-      "StopRagdollOptions": "TypeAlias"
+      "StopRagdollOptions": "TypeAlias",
+      "TETHER": "Variable",
+      "TRUNK_FRAME": "Variable"
     },
     "src/_engine/features/animation/RigMatrices.ts": {
       "areMatricesAffine": "Function",
@@ -8883,6 +8935,7 @@
       "RagdollAtRestOptions",
       "RagdollBody",
       "RagdollBodyPlan",
+      "RagdollGetUpOptions",
       "RagdollGetUpSlots",
       "RagdollImpulse",
       "RagdollJointDefault",
@@ -8894,10 +8947,13 @@
       "RagdollPlanInput",
       "RagdollPlanMesh",
       "RagdollPlanOptions",
+      "RagdollRest",
       "RagdollSegmentDefault",
       "RagdollSegmentId",
       "RagdollStartPose",
       "RagdollState",
+      "RagdollTetherOptions",
+      "RagdollTumbleOptions",
       "RequestAnimationActionOptions",
       "RigJointLimitDef",
       "RigRagdollDef",
@@ -8906,6 +8962,7 @@
       "RigSocketDef",
       "SetAnimationClipSetOptions",
       "SetAnimationGraphOptions",
+      "StartRagdollDeathOptions",
       "StartRagdollOptions",
       "StopClipOptions",
       "StopRagdollOptions",
@@ -8951,7 +9008,9 @@
       "setAnimationTarget",
       "setClipTime",
       "setClipWeight",
+      "setRagdollOnTumble",
       "startRagdollAsync",
+      "startRagdollDeathAsync",
       "stopClip",
       "stopRagdoll",
       "unregisterClipNotifies"

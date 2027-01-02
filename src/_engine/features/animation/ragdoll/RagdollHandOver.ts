@@ -3,8 +3,8 @@
 // snapshot is rebased into the get-up's start frame and written as the base layer's last two
 // outputs, so the next frame's `INERTIALIZE` row into the get-up starts from the ragdoll's pose.
 // The start frame is the visual's place the graph's `UPRIGHT` gives the clip's first frame on the
-// capsule as it is (`RootTilt.ts`' righting, shared: a placed capsule is upright, a tumble's may
-// lie), the drift's yaw turning the visual to face as the stop's get-up says (the clip's trunk along
+// capsule as it is (`UprightFrame.ts`' righting, shared with `UPRIGHT`: a placed capsule is
+// upright, a tumble's may lie), the drift's yaw turning the visual to face as the stop's get-up says (the clip's trunk along
 // the ragdoll's; p406 Phase 5: on a capsule placed for it that's no drift, on a tumble's the
 // difference its `BODY` yaw then eases away): the ground under the capsule's centre, less the clip's
 // root path to its end, turned by the tilt and the mount's and drift's yaws, at the mount's scale.
@@ -18,7 +18,7 @@ import * as THREE from 'three/webgpu';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import { PRESENTATION, type AnimationData } from '../AnimationTypes';
 import { DRIFT, LAYER_VALUE } from '../graph/AnimGraphSeam';
-import { addUprightRootPath, writeUprightFrame } from '../graph/RootTilt';
+import { addUprightRootPath, writeUprightFrame } from '../graph/UprightFrame';
 import { computeRigWorldMatrices } from '../RigMatrices';
 import { hasRagdollFacts, writeRagdollFacts } from './RagdollFacts';
 import { RAGDOLL_NUMBER, type RagdollInstance } from './RagdollTypes';
@@ -37,7 +37,7 @@ const scale = new THREE.Vector3();
 const place = new THREE.Vector3();
 const yaw = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
-/** `RootTilt.ts`' in and out: the righted root's heading, then the clip's root path */
+/** `UprightFrame.ts`' in and out: the righted root's heading, then the clip's root path */
 const upright = new Float64Array(2);
 
 /** An angle wrapped to -π..π */

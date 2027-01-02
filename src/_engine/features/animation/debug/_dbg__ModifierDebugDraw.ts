@@ -36,7 +36,7 @@ import {
   type AnimGraphInstance,
   type AnimModifierInstance,
 } from '../graph/AnimGraphSeam';
-import { CHARACTER_FACT_NUMBER } from '../graph/CharacterFacts';
+import { CHARACTER_FACT_NUMBER } from '../graph/AnimGraphSeam';
 import { IK_PLANE, LOCK } from '../graph/FootModifiers';
 import { LIMB_FLOOR, LIMB_FLOOR_FLOATS, LIMB_FLOOR_KIND } from '../graph/LimbClamp';
 import { IK_SOLVE, JOINT_LIMIT_FLOATS, TWO_BONE } from '../graph/PoseIK';

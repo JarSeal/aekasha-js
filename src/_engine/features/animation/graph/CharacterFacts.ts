@@ -20,7 +20,7 @@ import { lwarn } from '../../../utils/Logger';
 import type { CharacterObject, CharacterStepEvents } from '../../character/CharacterTypes';
 import type { AnimationData } from '../AnimationTypes';
 import type { CompiledAnimGraph } from './AnimGraphCompile';
-import { ANIM_VALUE_KIND, type AnimGraphInstance } from './AnimGraphSeam';
+import { ANIM_VALUE_KIND, CHARACTER_FACT_NUMBER, type AnimGraphInstance } from './AnimGraphSeam';
 import { mountOnCharacter } from './CharacterMount';
 
 /**
@@ -117,47 +117,6 @@ const FACT = Object.fromEntries(NAMES.map((name, i) => [name, i])) as Record<
   keyof typeof CHARACTER_FACTS,
   number
 >;
-
-/**
- * `CharacterFactSource.numbers`' slots: the events read up to (the ring's count), the seconds in
- * the locomotion state without a step clock, the frame's advance (the runtime writes it), and the
- * grip's observation: its deceleration (m/s²), the time (the shown step clock's seconds, else the
- * advances' sum), the speed a stop started at (-1 outside one) and its time. Then what the drift's
- * tilt and travel read (each evaluation): the ground's normal (world), the capsule's half height
- * and radius (the config's `height` / 2 and `radius`), and the ground velocity (`relVelocity`'s x
- * and z). Then the floor the pose modifiers and the drift's height read: whether the floor ray's
- * last result hit (1 or 0), its world hit point, and `groundGap`. Then the gravity's down part,
- * m/s² (the config's, read at the source's creation), for `timeToGround`. Then the frame's own
- * figures the writes read here rather than take as arguments (a double crossing a call V8 doesn't
- * inline is boxed, an allocation a frame): the ground speed, the move's amount (up to 1) and the
- * vertical velocity.
- * @internal
- */
-export const CHARACTER_FACT_NUMBER = {
-  READ: 0,
-  STATE_TIME: 1,
-  DELTA: 2,
-  GRIP: 3,
-  TIME: 4,
-  STOP_SPEED: 5,
-  STOP_TIME: 6,
-  NORMAL_X: 7,
-  NORMAL_Y: 8,
-  NORMAL_Z: 9,
-  HALF_HEIGHT: 10,
-  RADIUS: 11,
-  VELOCITY_X: 12,
-  VELOCITY_Z: 13,
-  FLOOR_HIT: 14,
-  FLOOR_X: 15,
-  FLOOR_Y: 16,
-  FLOOR_Z: 17,
-  FLOOR_GAP: 18,
-  GRAVITY: 19,
-  SPEED: 20,
-  AMOUNT: 21,
-  VELOCITY_Y: 22,
-} as const;
 
 /** How many slots `CharacterFactSource.numbers` has */
 const NUMBER_COUNT = CHARACTER_FACT_NUMBER.VELOCITY_Y + 1;

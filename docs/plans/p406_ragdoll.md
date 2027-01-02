@@ -1,4 +1,4 @@
-Status: in progress | Phases 0-4 implemented
+Status: in progress | Phases 0-5 implemented
 Category: Animation, Characters, Physics
 Epic: p400_procedural-animation-ik-and-ragdoll.md
 Blocks: p407_powered-ragdoll-and-hit-reactions.md
@@ -1233,7 +1233,7 @@ Code: `createRagdollPlan`'s `massUniformity` now defaults to 0.25. The tests tha
 - **The check:** `@spikeCharacterSimulated`'s hashes on `mainThread`, and the spike variants' local baselines.
 - **Known:** the front get-up's stance held by `FOOT_LOCK` (i087, the tumble's get-up too); a stop mid-fall loses the ragdoll's motion (no velocity in the layer's outputs); a side get-up (open question 2); the showing ragdoll's last bytes a frame (open question 4); the worker targets not deterministic (p428).
 
-### Phase 5: Tumbles and deaths
+### Phase 5: Tumbles and deaths — done
 - `onTumble: 'VISUAL'`, the death clips' notify, the dead ragdoll's sleep.
 
 #### Grounding (2027-01-02, on `a3621749`)
@@ -1479,16 +1479,52 @@ Code: `createRagdollPlan`'s `massUniformity` now defaults to 0.25. The tests tha
   - `RagdollTumble.test.ts`: the pelvis' distance from its spot at the stop (`pelvisToSpot`, the tether's maths), tethered under untethered. `AEK_RAGDOLL_FIGURES=1` prints 0.52 m tethered against 0.72 m untethered from the spot, and 0.06 against 0.49 m from the capsule. The test figure lies still within a few tenths of a second, its ground's friction is over the pull's cap, and its side flips mid-roll, so the gap left is mostly the capsule rolling on.
 - **The look** (the Windows Chrome, WebGPU, 144 fps; `ragdollSpikeGym.ts --cases tumble,death --setups tuned` at the defaults, the log `.cache/runs/p406p5s5-look.log`):
   - **The tumble on `MAIN_THREAD`** (the course's one, a back get-up): the pelvis 34 cm from the capsule at the get-up (29.6 along, 17.0 across), 19 cm from its spot (`getUpBack`'s own vector is 21 cm along); the slide over the blend 46 cm at 1.96 m/s at most; the hand-over's jump 0.35 cm, the next frame 0.09 cm, the heading -0.44°. That's Section 4's last row ("tether 0.1 m, 0.3 s, 12 m/s², held": 35 cm, 18 cm, 46 cm, 1.9 m/s), so the target changes nothing here. The ragdoll settles before the capsule stops rolling (the farthest over the tumble 44 cm), and 12 m/s² doesn't drag a lying body. The gap left is the capsule's own roll after, as Section 4 found.
-  - **The tumble on the workers** (a front get-up): the pelvis 17 cm from the capsule (7.4, -14.9), about 35 cm from its spot (`getUpFront`'s vector is about (-22.9, 3.1)); the slide 32 cm at 2.2 m/s. Section 4 (the old defaults, the capsule's centre) had 60 cm from the capsule, about 70 cm from the spot, and a 97 cm slide at 4.3 m/s.
+  - **The tumble on the workers** (a front get-up): the pelvis 17 cm from the capsule, about 39 cm from its spot (`getUpFront`'s vector is about (-23, 3)); the slide 32 cm at 2.2 m/s. Section 4 (the old defaults, the capsule's centre) had 60 cm from the capsule, about 70 cm from the spot, and a 97 cm slide at 4.3 m/s.
   - **The side flips mid-roll:** the pelvis ends near the capsule on the workers, 35 cm off the front spot. The spot follows the side read at each step, so a roll that ends on its front may have been pulled toward the back spot until its last turn.
-  - **Found (from Section 4, not from this section): a front get-up at the capsule's "heading jump".** The watch's trunk heading (the pelvis bone to `spine_03` on the ground) jumps 29.8° at the hand-over on the workers' front get-up, with the pelvis 0.06 cm. Section 4's front get-ups at the capsule had 10-33° too, the back ones about 0.4-3°, and every get-up at the ragdoll (the death's revives, front or back) ≤ 0.12°. The rebase keeps the bones below the pelvis as the snapshot had them, so something in frame k + 1's graph pose turns the spine on a front get-up at a tilted capsule. The suspect is the get-ups' `LIMB_CLAMP` (its floor casts under a face-down head) or the inertialization's first frame. To look at (below).
+  - **Found and fixed (from Section 4): the front get-up at the capsule's trunk turned 30° in a frame.** The watch's trunk heading (the pelvis bone to `spine_03` on the ground) jumped 29.8° at the hand-over on the workers' front get-up, with the pelvis 0.06 cm. Section 4's front get-ups at the capsule had 10-33° too; every get-up at the ragdoll had ≤ 0.12°.
+    - **The cause:** the toolkit graph's `ORIENTATION_WARP`, at weight 1 in every AnimState. The capsule is still sliding at `GET_UP` (under 1.4 m/s), so the warp turned the hips about the world's up by the move's angle (up to 45°) and the spine back. On a body lying face down that swings the trunk round the pelvis. A placed capsule (at the ragdoll) is still, so there it did nothing. A tumble's get-up without a ragdoll had the same turn since p385.
+    - **The fix:** its weight is `locomotionState != 'TUMBLE' && locomotionState != 'GET_UP' && !ragdoll && !dead`, `weightBlendTime` 0.2 (the graph's description says why). The workers' front get-up now turns -0.1°. `MAIN_THREAD`'s back one is unchanged (-0.44°, the capsule still there). The heading's fix also moves the watch's "pelvis from capsule" (in the trunk's frame): (13.9, -9.3) cm, about 39 cm from the front spot.
+    - Kept as it was: the side read at each step (the stop reads it the same way, so the spot is right at the end; a lock would add state for a gap that's mostly the capsule's own roll).
+    - `humanoidLocomotionGraph.test.ts`: the warp's weight by values and its ease.
   - **The death** (at 2 s): `SIMULATED` `HELD` at n, `DETACHED` and started at n + 41, the jump 0.3-1.0 cm in every target; `VISUAL` started at the notify (0.65-0.67 s after the call), the jump 0, but 1.9 cm once on `MAIN_THREAD`'s first death, about a frame of the clip's fall. Frozen 1.5-1.85 s after the start. Two frozen corpses 0.003 ms a frame, two asleep 0.021-0.024 ms, two standing 0.10-0.22 ms. The revives at the ragdoll: jump 0.18-0.22 cm, heading ≤ 0.12°, `getUpBack` 21.0-21.3 cm along, `getUpFront` -23.1 to -23.2 cm along and 2.9-3.8 across (Section 4's guess at the right scale was (-22.9, 3.1)). So the pool's scale fix holds.
 - **The scene runner** (the Windows Chrome, WebGPU; `--only thirdPersonGymScene` and `animationShowcase`'s locomotion runs and `@landings`, the log `.cache/runs/p406p5s5-scenes.log`):
   - Every gym variant but `@spikeCharacterSimulated` passes, `@course` and `@stairs` included. The character paths are the simulation, which the graph's yaw modes don't touch, so the course's paths didn't move (the plan expected they would). Its snapshot at step 600 is within the tolerance.
   - `@spikeCharacterSimulated` changed as Section 4 said (`MAIN_THREAD` 94ee0cac, workers 615e7a92, snapshots 1.01 % and 0.62 %): recorded again.
   - `@spikeTumbleCourse` is new with `@course`'s hashes (0ab89064, e25fd69e). `@spikeDeathSimulated` is new, 7ae82aaf in all three targets. Both recorded.
   - `animationShowcase@locomotionMoving`, `@locomotionHill`, `@locomotionWall` and `@locomotionLean` tell 2-3 more `animation.clipEvent`s on `MAIN_THREAD` (1676 against 1674, 1652 / 1650, 2189 / 2186, 1733 / 1731), their paths and snapshots unchanged. Inferred, not traced per clip: at their 530-700 steps the landings row's tumbled copy (`animationShowcaseLanding2`) has got up. Its get-up now holds the visual's yaw, so it ends with the capsule's righting turn in the drift (Section 4's -105°), and the idle's turn in place plays it off: a turn clip's events. Recorded. `@locomotion`, `@locomotionArmed`, `@locomotionActions`, `@locomotionHits` and `@landings` pass (their probes before any get-up).
-- **Checks:** `yarn test` 8494 passed. `tsc` on both projects is clean. Lint is clean. The docs ratchet is at 100 % (animation 251 → 252, graph 429 → 432, ragdoll 123 → 153 exports), not recorded yet.
+- **Checks:** `yarn test` 8494 passed (8495 with the warp's test). `tsc` on both projects is clean. Lint is clean. The docs ratchet is at 100 % (animation 251 → 252, graph 429 → 432, ragdoll 123 → 153 exports), recorded in Section 6.
+
+**Section 6: the close (2027-01-02).**
+- **Built here after Section 5's commit:** Section 5's front get-up finding (the `ORIENTATION_WARP`'s gate in the toolkit graph and its test, the look's run `.cache/runs/p406p5s5-warp.log`), decided at Section 5's review with the side kept as read each step.
+- **The notes:**
+  - The animation notes gain two bullets after The ragdoll's hand-off: The tumble's ragdoll and The death. In JSON says what the load does with `onTumble`, `onDeath` and the mount before the pool. The toolkit graph's lines give the get-ups' and `ragdoll`'s `HOLD`, `maxYaw` 180 and the `ORIENTATION_WARP`'s gate; The drift gives 180° clamping nothing; the graph's file list names `UprightFrame.ts`.
+  - The character notes' Characters in JSON gain `onTumble` and `onDeath`.
+  - The gather notes gain `onDeath`'s checks.
+  - The root `CLAUDE.md`'s map entry and the animation feature's lines gain the tumble and the death.
+  - The readme's ragdoll line stays Phase 7's (Phase 4's note).
+- **Found: the ragdoll's runtime pulled in the graph's compile.** Section 1's import of `RootTilt.ts` (for `writeUprightFrame`) made Rollup's shared chunk between the graph's runtime and the ragdoll's `RootTilt.js`: 30.8 kB gzip, holding `AnimGraphCompile`, `Phrases`, `BlendSpace`, the conditions, `PoseIK` and `CharacterFacts` with it. `RootTilt.ts` imports `ANIM_TILT` from the compile, `CHARACTER_FACT_NUMBER` from the fact source and `SyncGroups`. So a ragdoll without a graph would have downloaded about 20 kB more than before; a graph's user the same total.
+  - **The fix:** `graph/UprightFrame.ts` (new) holds `UPRIGHT`'s frame (the scratch array and its slots `UPRIGHT_SCRATCH`, `UPRIGHT_SLOT`; `rotate`, `normalize`, `writeFromUp`, `readRoot`, `writeUprightGround`, `addUprightPath`, `writeUprightFrame`, `addUprightRootPath`), importing only `AnimationTypes`, the seam and `PoseMath`. `RootTilt.ts` imports it and shares its scratch, so the maths is value for value (the tilt's and the hand-over's tests unchanged). `CHARACTER_FACT_NUMBER` moved from `CharacterFacts.ts` to `AnimGraphSeam.ts` (its eight importers updated).
+  - The shared chunk is now `UprightFrame.js`, 10.8 kB gzip, where `ClipPoseSample.js` (10.2 kB) was. `AnimGraphRuntime.js` is back at its size.
+- **The baselines** (`verify:baselines --update`, recorded):
+  - `bundle.json`: `AnimationSceneSpawn.js` +2.0 kB (Section 3's tumble binding and death defaults, Section 5's mount), `RagdollRuntime.js` +1.7 kB (the tumble, the death, the freeze, the tether), `AnimationEvaluate.js` +0.1 kB (the frozen skip), `AnimGraphSeam.js` +0.1 kB; new `UprightFrame.js` 10.8 kB, `CharacterMount.js` 0.5 kB (shared by the scene spawn and the graph's runtime), `RagdollTypes.js` 0.2 kB (the tumble's slots); gone `ClipPoseSample.js`.
+  - One run showed both embeds' "main app" group 0.3-0.4 kB bigger, with no embed file changed. The next run had it unchanged, and that's what was recorded.
+  - `api.json`: the phase's exports (`setRagdollOnTumble`, `startRagdollDeathAsync`, their types and the `@internal` ones).
+  - `docs.json`: 100 % (animation 252, graph 432, ragdoll 153 exports).
+- **`yarn sbp --profile all`:** every budget within (64, 30 and 43 checked), the diff against the baselines unchanged.
+- **The scene runs:** the 70 runs after the warp's gate passed (the gym's course runs, the showcase's locomotion runs and landings), the base hashes kept. After the split, `thirdPersonGymScene@course`, `@spikeTumbleCourse`, `@spikeCharacterSimulated`, `@spikeDeathSimulated`, `animationShowcase@locomotionMoving` and `@landings` again: all 27 runs pass.
+- **Checks:** `yarn test` 8495 passed. `tsc` on both projects is clean. Lint is clean.
+
+**What Phase 5 gives Phase 6:**
+- **The tumble:** `setRagdollOnTumble(visualId, {})` (or a character asset's `ragdoll: { mode: 'VISUAL', onTumble: 'VISUAL' }`) shows a character's tumbles as its ragdoll, from the shown `TUMBLE` to the get-up at the capsule, the simulation unchanged. The example's push is a tumble's: a hard landing or a wall hit past the controller's thresholds (the gym's course and the showcase's drops do it). A push on a standing character without a tumble is `startRagdollAsync` with an `impulse` and its `stopRagdoll` (Phase 4's hand-off).
+- **The death:** `startRagdollDeathAsync(visualId)` on the toolkit graph plays `Death01` to its `ragdoll` notify, then the ragdoll. `SIMULATED` from an `APP_PHYSICS_STEP` system (deterministic on `MAIN_THREAD`), `VISUAL` from anywhere. It rests frozen (`VISUAL`'s default) or asleep (`SIMULATED`'s), and `stopRagdoll` revives it into the get-up. A JSON character's `ragdoll.onDeath` gives the defaults.
+- **A `SIMULATED` body on crates:** a `SIMULATED` ragdoll meets the scene's dynamic bodies (Phase 3). A death at a step is the example's way to drop one; its `SLEEP` rest lets a crate's hit wake it.
+- **The check:** the scene runner's `thirdPersonGymScene@spikeTumbleCourse` (`sameHashAs` `@course`) and `@spikeDeathSimulated` show the runs the example's variants can copy: a `SIMULATED` death's path and probe hashes on `MAIN_THREAD`, a `VISUAL` tumble's `sameHashAs` its scene without it.
+- **The limits to say on the Hub (Phase 7):**
+  - A `SIMULATED` death's clip start leaves out the additive layers (a death during a landing's dip jumps 6-10 cm).
+  - A tumble's pelvis lies 19-39 cm from its get-up's spot, because the capsule rolls on after the ragdoll settles.
+  - A roll that flips side pulls toward the other side's spot until its last turn.
+  - The front get-up's wider stance held by `FOOT_LOCK` (i087).
+  - The worker targets aren't deterministic (p428).
 
 ### Phase 6: The `ragdoll` example
 - `src/app/examples/ragdoll/`: a character knocked down (a push), lying, getting up; a death; a `SIMULATED` body falling on crates. The scene runner's configurations.

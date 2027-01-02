@@ -22,7 +22,7 @@
 import { PRESENTATION, type AnimationData } from '../AnimationTypes';
 import { ANIM_DRIFT_GROUND, ANIM_HEIGHT } from './AnimGraphCompile';
 import { ANIM_MODIFIER, DRIFT, type AnimGraphInstance } from './AnimGraphSeam';
-import { CHARACTER_FACT_NUMBER } from './CharacterFacts';
+import { CHARACTER_FACT_NUMBER } from './AnimGraphSeam';
 import { IK_PLANE } from './FootModifiers';
 import { SYNC_NUMBER, syncNumbers } from './SyncGroups';
 

@@ -32,7 +32,7 @@ import {
   type AnimGraphInstance,
   type AnimModifierInstance,
 } from './AnimGraphSeam';
-import { CHARACTER_FACT_NUMBER } from './CharacterFacts';
+import { CHARACTER_FACT_NUMBER } from './AnimGraphSeam';
 import { flushFootCastsInFrame, FootPoint, queueFootCast, setFootCastPoints } from './FootCasts';
 import {
   IK_PLANE,

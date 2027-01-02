@@ -31,7 +31,7 @@ import { PRESENTATION, type AnimationData, type ClipPlayback } from '../Animatio
 import { readRootYaw, rootValue } from '../RootMotion';
 import { ANIM_YAW } from './AnimGraphCompile';
 import { DRIFT, type AnimGraphInstance } from './AnimGraphSeam';
-import { CHARACTER_FACT_NUMBER } from './CharacterFacts';
+import { CHARACTER_FACT_NUMBER } from './AnimGraphSeam';
 import { getMainClip, setPlaybackTime, SYNC_NUMBER, syncNumbers } from './SyncGroups';
 
 /** A clip whose root turns less than this (radians, 1°) has no turn to play into the drift */

@@ -15,8 +15,8 @@ import { facade, getPhysicsState } from '../../physics/PhysicsState';
 import { createPhysicsWorld, initPhysics } from '../../physics/PhysicsWorld';
 import { defineAnimGraph } from './AnimGraphApi';
 import { compileAnimGraph } from './AnimGraphCompile';
+import { CHARACTER_FACT_NUMBER } from './AnimGraphSeam';
 import {
-  CHARACTER_FACT_NUMBER,
   createCharacterFactSource,
   writeCharacterFacts,
   type CharacterFactSource,

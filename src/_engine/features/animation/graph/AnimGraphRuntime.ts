@@ -103,13 +103,13 @@ import {
   TARGET,
   TARGET_FLOATS,
   TRAVEL_COUNT,
+  CHARACTER_FACT_NUMBER,
 } from './AnimGraphSeam';
 import { writeBlend1DWeights, writeBlend2DWeights } from './BlendSpace';
 import { getBoneMaskWeights } from './BoneMask';
 import { updateBoneLists, updateLodBones } from './BoneLists';
 import {
   bindRootCharacter,
-  CHARACTER_FACT_NUMBER,
   createCharacterFactSource,
   type CharacterFactSource,
   writeCharacterFacts,

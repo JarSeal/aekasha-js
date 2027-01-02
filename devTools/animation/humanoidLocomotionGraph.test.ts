@@ -376,6 +376,25 @@ describe('the humanoid locomotion graph', () => {
     expect(weightOf({ isGrounded: true, locomotionState: 'IDLE', dead: true })).toBe(0);
   });
 
+  // p406 Phase 5 section 5: on a lying body the warp's turn about the up swung the trunk round the
+  // pelvis (a get-up at a still-sliding capsule: 30° in a frame)
+  it('has the ORIENTATION_WARP off while tumbling, getting up, in a ragdoll or dead, eased back', () => {
+    const warp = modifierOf('ORIENTATION_WARP');
+    expect(warp.weightRate).toBeCloseTo(1 / 0.2, 9);
+    const expression = graph.expressions.find(({ slot }) => slot === warp.weightSlot)!;
+    const weightOf = (set: Values) => {
+      evaluateAnimValue(expression.program, valuesOf(set), stack);
+      return stack[0];
+    };
+    expect(weightOf({ locomotionState: 'WALK' })).toBe(1);
+    expect(weightOf({ locomotionState: 'SLIDE' })).toBe(1);
+    for (const locomotionState of ['TUMBLE', 'GET_UP']) {
+      expect(weightOf({ locomotionState }), locomotionState).toBe(0);
+    }
+    expect(weightOf({ locomotionState: 'IDLE', ragdoll: true })).toBe(0);
+    expect(weightOf({ locomotionState: 'IDLE', dead: true })).toBe(0);
+  });
+
   // p403 Phase 3
   it("closes the aim with an AIM_IK in the guns' idles alone, and looks with a LOOK_AT outside the full-body AnimStates", () => {
     expect(definition.targets).toEqual({
