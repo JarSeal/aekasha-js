@@ -49,16 +49,25 @@ const disposeInstance = (entityId: number, world: ECSWorld) => {
 /** The JSON characters' graphs' chunk, once a scene needed it */
 let sceneSpawn: typeof import('./AnimationSceneSpawn') | null = null;
 
-// p384 G19, p379 Phase 4
-/** Animation's part of a scene load: its JSON characters' graphs, after their visuals (the
- * character feature's `assetsLoaded`, installed before), before the scene code runs; and at the
- * exit, the clip sets' metadata the scene registered forgotten */
-const animationSceneHooks: SceneHooks = {
+// p384 G19, p379 Phase 4, p406 Phase 4 (H9)
+/**
+ * Animation's part of a scene load: its JSON characters' graphs, after their visuals (the
+ * character feature's `assetsLoaded`, installed before), before the scene code runs, and their
+ * ragdolls' runtime; their ragdolls pooled after their bodies' creates started (character()'s
+ * `objectsCreated`); and at the exit, the clip sets' metadata the scene registered forgotten.
+ * @internal
+ */
+export const animationSceneHooks: SceneHooks = {
   exit: runAnimationSceneExit,
   assetsLoaded: async (sceneData) => {
     if (!sceneData.characters?.some((def) => def.animation)) return;
     sceneSpawn ??= await import('./AnimationSceneSpawn');
     await sceneSpawn.attachSceneCharacterGraphsAsync(sceneData);
+    await sceneSpawn.loadSceneRagdollsAsync(sceneData);
+  },
+  // Synchronous: each ragdoll's create starts here, so physics' `entered` settle waits for it
+  objectsCreated: (sceneData) => {
+    if (sceneData.characters?.length) sceneSpawn?.createSceneCharacterRagdolls(sceneData);
   },
 };
 

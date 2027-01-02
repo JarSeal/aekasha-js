@@ -10,6 +10,7 @@ import {
   ANIM_HEIGHT,
   ANIM_REFERENCE,
   ANIM_TILT,
+  ANIM_TRANSITION_KIND,
   ANIM_YAW,
   compileAnimGraph,
 } from '../../src/_engine/features/animation/graph/AnimGraphCompile';
@@ -23,7 +24,7 @@ import { SRC_DIR } from '../paths';
 // L37): its crouch and the ground ahead; p386 Phase 1 (U2, U4, U5): its upper layer, and Phase 2
 // (U9, U10): the stances' machine and the one-hand carry's layer, Phase 3 (U13-U15): the aim
 // layer and the AIM_YAW, Phase 4 (U17, U21-U24): the actions and the gesture layer, and Phase 5
-// (U29-U32): the hits, the breath and the rifle's aim; p403 Phase 3: the AIM_IK and the LOOK_AT; p404 Phase 2: the HAND_IKs, and Phase 5: the rifle's; its compiled rows and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
+// (U29-U32): the hits, the breath and the rifle's aim; p403 Phase 3: the AIM_IK and the LOOK_AT; p404 Phase 2: the HAND_IKs, and Phase 5: the rifle's; p406 Phase 4 (H7): the ragdoll's way in and out; its compiled rows and its Phrases' choices run on chosen values (the runtime's own tests run the machine; this one
 // checks the graph's data says what the plan decided)
 
 const HUMANOID_LOCOMOTION_DIR = path.join(SRC_DIR, 'toolkit/animations/humanoidLocomotion');
@@ -324,6 +325,7 @@ describe('the humanoid locomotion graph', () => {
       'jumpStart',
       'tumble',
       'getUpBack',
+      'ragdoll',
       'slide loop',
       'slideExit',
     ]) {
@@ -367,6 +369,8 @@ describe('the humanoid locomotion graph', () => {
     for (const locomotionState of ['SLIDE', 'TUMBLE', 'GET_UP']) {
       expect(weightOf({ isGrounded: true, locomotionState }), locomotionState).toBe(0);
     }
+    // A ragdoll: a VISUAL one's held capsule reads IDLE, grounded (p406 Phase 4)
+    expect(weightOf({ isGrounded: true, locomotionState: 'IDLE', ragdoll: true })).toBe(0);
   });
 
   // p403 Phase 3
@@ -626,6 +630,7 @@ describe('the humanoid locomotion graph', () => {
     for (const locomotionState of ['SLIDE', 'TUMBLE', 'GET_UP']) {
       expect(weightOf({ isGrounded: true, locomotionState }), locomotionState).toBe(0);
     }
+    expect(weightOf({ isGrounded: true, locomotionState: 'IDLE', ragdoll: true })).toBe(0);
   });
 
   it('lands back on the ground under 6.5 m/s, hard or rolling past it; the tumble wins', () => {
@@ -670,7 +675,7 @@ describe('the humanoid locomotion graph', () => {
     for (const name of ['air', 'jumpStart', 'jumpStartRunning']) {
       expect(setsAirborne(stateOf(name)), name).toBe(1);
     }
-    for (const name of ['landHard', 'roll', 'tumble']) {
+    for (const name of ['landHard', 'roll', 'tumble', 'ragdoll']) {
       expect(setsAirborne(stateOf(name)), name).toBe(0);
     }
     expect(setsAirborne(impact.states[1])).toBe(0);
@@ -763,6 +768,7 @@ describe('the humanoid locomotion graph', () => {
       'tumble',
       'getUpFront',
       'getUpBack',
+      'ragdoll',
       // p386 U22: the full-body actions (the carries' ways in and out aren't: U23)
       'interactLow',
       'throw',
@@ -1425,6 +1431,104 @@ describe('the humanoid locomotion graph', () => {
     expect(fire('getUpFront', { ...STANDING, locomotionState: 'GET_UP' })).toBeNull();
     expect(fire('getUpBack', { ...STANDING, intentForward: 1 })).toBe('move start: jogStartFwd');
     expect(fire('getUpBack', {})).toBeNull();
+  });
+
+  // p406 Phase 4 (H7)
+  it('hands the base to a ragdoll from anywhere, and back into the get-up of the side it chose', () => {
+    // The Facts as the ragdoll's runtime needs them
+    expect(definition.facts?.ragdoll).toEqual({ type: 'BOOL' });
+    expect(graph.valueSlots.get('ragdoll')).toBeLessThan(graph.factCount);
+    expect(graph.valueSlots.get('ragdollGetUp')).toBeLessThan(graph.factCount);
+    expect(definition.facts?.ragdollGetUp).toEqual({
+      type: 'ENUM',
+      names: ['NONE', 'FRONT', 'BACK'],
+    });
+    // The tumble's loop: the pose the ragdoll blends from; full body, not in the air, no action
+    const ragdoll = stateOf('ragdoll');
+    expect(Array.from(ragdoll.slots, (slot) => graph.slots[slot])).toEqual(['tumbleLoop']);
+    expect(writesVar(base, 'ragdoll', 'fullBody')).toBe(1);
+    expect(writesVar(base, 'ragdoll', 'bodyAction')).toBe(0);
+    expect(writesVar(base, 'ragdoll', 'airborne')).toBe(0);
+
+    // In from anywhere, over the tumble and a take-off, at once (the ragdoll's blend is the way in)
+    for (const from of [
+      'idle',
+      'move loop',
+      'move start: jogStartFwd',
+      'crouchMove',
+      'air',
+      'landHard',
+      'slide loop',
+      'tumble',
+      'getUpFront',
+      'getUpBack',
+      'dance',
+    ]) {
+      expect(fire(from, { ragdoll: true }), from).toBe('ragdoll');
+      expect(fire(from, { ragdoll: true, locomotionState: 'TUMBLE' }), from).toBe('ragdoll');
+      expect(fire(from, { ragdoll: true, takeOff: true }), from).toBe('ragdoll');
+    }
+    const into = base.rows[base.states.indexOf(stateOf('idle'))].find(
+      (row) => row.to === base.states.indexOf(ragdoll)
+    )!;
+    expect(into).toMatchObject({ isAny: true, priority: 3, duration: 0 });
+
+    // Nothing leaves it on the capsule's state: a VISUAL one's held capsule (IDLE), a SIMULATED
+    // one's detached one (TUMBLE), or whatever the body does meanwhile
+    const held: Values[] = [
+      {},
+      { locomotionState: 'IDLE', isGrounded: true },
+      { locomotionState: 'TUMBLE', locomotionStateTime: 3 },
+      { locomotionState: 'GET_UP' },
+      { locomotionState: 'SLIDE', locomotionStateTime: 1 },
+      { locomotionState: 'FALL', groundGap: 2 },
+      { takeOff: true },
+      { land: true, landSpeed: 8 },
+      { ...STANDING, intentForward: 1 },
+      { wantsCrouch: true },
+      { stopAction: true },
+      // A stop's side written before the hand-over's false (it never is: both at once)
+      { ragdollGetUp: 'FRONT' },
+    ];
+    for (const set of held) {
+      expect(fire('ragdoll', { ...set, ragdoll: true }), JSON.stringify(set)).toBeNull();
+    }
+
+    // Out at the hand-over, by its side, the controller getting up at the capsule's place
+    const handBack = { ragdoll: false, locomotionState: 'GET_UP' };
+    expect(fire('ragdoll', { ...handBack, ragdollGetUp: 'FRONT' })).toBe('getUpFront');
+    expect(fire('ragdoll', { ...handBack, ragdollGetUp: 'BACK', faceUp: -1 })).toBe('getUpBack');
+    expect(fire('ragdoll', { ...handBack, ragdollGetUp: 'NONE' })).toBe('idle');
+    // Without a get-up (getUp: false): idle, over the tumble's row while a detached capsule still
+    // reads TUMBLE (its tick takes the place at the next step)
+    expect(fire('ragdoll', { ragdoll: false, locomotionState: 'TUMBLE' })).toBe('idle');
+    expect(
+      fire('ragdoll', { ragdoll: false, ragdollGetUp: 'BACK', locomotionState: 'TUMBLE' })
+    ).toBe('getUpBack');
+    const rows = base.rows[base.states.indexOf(ragdoll)];
+    for (const getUp of ['getUpFront', 'getUpBack']) {
+      expect(
+        rows.find((row) => row.to === base.states.indexOf(stateOf(getUp))),
+        getUp
+      ).toMatchObject({ priority: 3, duration: 0.4, kind: ANIM_TRANSITION_KIND.INERTIALIZE });
+    }
+    // The get-ups go on as a tumble's do
+    expect(fire('getUpBack', { ...STANDING, intentForward: 1 })).toBe('move start: jogStartFwd');
+    expect(fireAt('getUpFront', {}, 1, base)).toBe('idle');
+
+    // Every other any-state row waits for the ragdoll's end; the hits' are the full body's
+    const anyRows = base.rows[base.states.indexOf(stateOf('idle'))].filter(({ isAny }) => isAny);
+    expect(anyRows.length).toBe(5);
+    for (const row of anyRows) {
+      if (row === into) continue;
+      const set = { ragdoll: true, takeOff: true, speed: 3, locomotionStateTime: 1 };
+      for (const locomotionState of ['TUMBLE', 'SLIDE']) {
+        expect(
+          evaluateCondition(row.condition!, valuesOf({ ...set, locomotionState }), stack)
+        ).toBe(false);
+      }
+    }
+    expect(fire('none', { hit: true, fullBody: true }, -1, hit)).toBeNull();
   });
 
   describe('the ground ahead', () => {

@@ -614,6 +614,9 @@ export const ragdollRuntime: RagdollRuntime = {
   stop: stopRagdoll,
   countSleeping,
   checkAtRest: checkRagdollsAtRest,
+  checkSimulatedWorld: (label) => {
+    if (IS_DEBUG_ENV) checkPgsIterations(label);
+  },
   applyPose: applyRagdollPose,
   recordPose: (data, world) => {
     const ragdoll = data.ragdoll!;

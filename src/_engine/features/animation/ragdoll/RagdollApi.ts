@@ -7,7 +7,12 @@ import { lwarn } from '../../../utils/Logger';
 import { isPhysicsWorldEnabled } from '../../physics/PhysicsState';
 import { addPhysicsStepGate, getPhysicsSubStepIndex } from '../../physics/PhysicsStepping';
 import { PRESENTATION, type AnimationData } from '../AnimationTypes';
-import { findRagdollCharacter, getHandOffMode, setRagdollCharacterMode } from './RagdollCharacter';
+import {
+  findRagdollCharacter,
+  getHandOffMode,
+  setRagdollCharacterMode,
+  withCharacterGetUp,
+} from './RagdollCharacter';
 import { writeRagdollFacts } from './RagdollFacts';
 import { getRagdollRuntime, setRagdollRuntime, type RagdollRuntime } from './RagdollSeam';
 import {
@@ -24,8 +29,12 @@ import {
 /** The runtime chunk's load, started by the first create */
 let runtimeLoad: Promise<RagdollRuntime> | null = null;
 
-/** The ragdoll runtime, its chunk loaded at the first call */
-const loadRagdollRuntimeAsync = () =>
+/**
+ * The ragdoll runtime, its chunk loaded at the first call (a scene load with JSON characters'
+ * ragdolls loads it first, so their creates start synchronously).
+ * @internal
+ */
+export const loadRagdollRuntimeAsync = () =>
   (runtimeLoad ??= import('./RagdollRuntime').then(({ ragdollRuntime }) => {
     setRagdollRuntime(ragdollRuntime);
     return ragdollRuntime;
@@ -225,8 +234,10 @@ export const startRagdollAsync = async (
   const isGoing = ragdoll?.phase === 'ACTIVE' && ragdoll.mode === opts.mode;
   const character =
     opts.handOff === false || isGoing ? undefined : findRagdollCharacter(data, entityId, world);
+  // A JSON character's `ragdoll.getUp` is its starts' default
+  const startOpts = character ? withCharacterGetUp(data, opts) : opts;
   if (runtime && ragdoll && ragdoll.mode === opts.mode && ragdoll.phase !== 'CREATING') {
-    return runtime.start(data, entityId, world, opts, root, character);
+    return runtime.start(data, entityId, world, startOpts, root, character);
   }
   // No pool: the character handed off at the call all the same (this step's tick applies it), the
   // graph told at once; a SIMULATED start holds the next step until its ragdoll is made and started
@@ -242,7 +253,7 @@ export const startRagdollAsync = async (
       data,
       entityId,
       world,
-      opts,
+      startOpts,
       root,
       !!releaseGate,
       character

@@ -60,6 +60,9 @@ export type RagdollRuntime = {
   /** The evaluator's bone write, for an instance with a ragdoll: a pooled `VISUAL` one records
    * its bodies' shown poses. */
   recordPose: (data: AnimationData, world: ECSWorld) => void;
+  /** Warns once per physics world (debug env) that a `SIMULATED` ragdoll's joints want more
+   * internal PGS iterations than it steps: a start's, and a JSON character's at its load. */
+  checkSimulatedWorld: (label: string) => void;
   /** A scene's exit: every instance's ragdoll dropped (physics deletes the bodies). */
   exitScene: (world: ECSWorld) => void;
 };

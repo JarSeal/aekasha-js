@@ -2,21 +2,34 @@ import { beforeAll, expect, test, vi } from 'vitest';
 
 // The logs are stand-ins; an imported asset's grouped spawn is the kernel's
 // (SpawnImported.test.ts), here a group carrying the animation test rig's instance
-const fns = vi.hoisted(() => ({ lerror: vi.fn(), lwarn: vi.fn() }));
+const fns = vi.hoisted(() => ({ lerror: vi.fn(), lwarn: vi.fn(), step: -1 }));
 vi.mock(import('../../utils/Logger'), async (importOriginal) => ({
   ...(await importOriginal()),
   lerror: fns.lerror,
   lwarn: fns.lwarn,
 }));
+// The step clock: a SIMULATED ragdoll's start and stop are at a step
+vi.mock(import('../physics/PhysicsStepping'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getPhysicsSubStepIndex: () => fns.step,
+}));
 vi.mock(import('../../kernel/assets/import/SpawnImported'), async (importOriginal) => {
   const { createGroupEntity } = await import('../../kernel/scene/Group');
   const { getECSWorld } = await import('../../kernel/ecs/ECS');
   const { createGraphTestInstance } = await import('./graph/AnimGraphTestRig');
+  const { skinRagdollTestFigure } = await import('./ragdoll/RagdollHandOffRig');
   return {
     ...(await importOriginal()),
-    spawnImportedAsset: (async (_id: string, params: { entityOpts: { appId: string } }) => {
+    spawnImportedAsset: (async (id: string, params: { entityOpts: { appId: string } }) => {
       const groupEntityId = createGroupEntity({ appId: params.entityOpts.appId });
-      createGraphTestInstance(getECSWorld(), groupEntityId);
+      // The ring figure's import as a skinned mesh, else the graph rig's character
+      const isFigure = id === 'ragdollFigure';
+      const { instance } = createGraphTestInstance(
+        getECSWorld(),
+        groupEntityId,
+        isFigure ? id : undefined
+      );
+      if (isFigure) skinRagdollTestFigure(getECSWorld(), instance);
       return { meshEntityIds: [], physicsEntityIds: [], groupEntityId };
     }) as never,
   };
@@ -34,15 +47,19 @@ import { registerCharacterBodyPlan } from '../character/CharacterRegistries';
 import { registerDynamicCharacterKind } from '../character/DynamicCharacterKind';
 import { physicsSceneHooks } from '../physics/PhysicsFeature';
 import { createPhysicsWorld, initPhysics } from '../physics/PhysicsWorld';
-import { attachSceneCharacterGraphsAsync } from './AnimationSceneSpawn';
+import { animationSceneHooks } from './AnimationFeature';
 import { animationSystem, getAnimationInstances, setAnimationRuntime } from './AnimationSystem';
 import { PRESENTATION } from './AnimationTypes';
 import { getAnimState } from './graph/AnimGraphApi';
-import { graphTestRuntime } from './graph/AnimGraphTestRig';
+import { graphTestRuntime, registerGraphTestImport } from './graph/AnimGraphTestRig';
+import { getRagdollBodies, startRagdollAsync, stopRagdoll } from './ragdoll/RagdollApi';
+import { makeRagdollTestImport, RAGDOLL_TEST_ROLES } from './ragdoll/RagdollTestFigure';
 
 // p384 Phase 4 (G19): a scene JSON's character on an animated imported visual through a scene
 // load's steps, on a MAIN_THREAD physics world with the DYNAMIC_CHARACTER kind: its graph attached
-// before its body exists, the character's state bound once its create has put it on the group.
+// before its body exists, the character's state bound once its create has put it on the group;
+// p406 Phase 4 (H9): a character's ragdoll pooled in the load, after the bodies, before the first
+// step.
 // This side imports the character feature (the animation feature names only its types), so its
 // tests may: the other way would be a feature cycle. The hooks' own cases: AnimationSceneSpawn.test.ts.
 
@@ -57,6 +74,7 @@ beforeAll(async () => {
   registerDynamicCharacterKind();
   registerCharacterBodyPlan('HUMANOID_CAPSULE', HUMANOID_CAPSULE);
   setAnimationRuntime(graphTestRuntime);
+  registerGraphTestImport('ragdollFigure', makeRagdollTestImport(undefined, true));
 });
 
 /** The data's graph and its set, by id, as the gather writes them */
@@ -98,16 +116,17 @@ const SCENE = {
 } as SceneData;
 
 /** The load's steps physics, characters and animation take part in, in its order (the animation
- * feature's `assetsLoaded` after the character's: the install order) */
+ * feature's hooks after the character's: the install order) */
 const loadAsync = async (sceneData: SceneData) => {
   setLoadingSceneId(sceneData.id);
   physicsSceneHooks.loadStart!();
   await physicsSceneHooks.beforeAssets!();
   await physicsSceneHooks.assetsLoaded!(sceneData);
   await characterSceneHooks.assetsLoaded!(sceneData);
-  await attachSceneCharacterGraphsAsync(sceneData);
+  await animationSceneHooks.assetsLoaded!(sceneData);
   physicsSceneHooks.objectsCreated!(sceneData);
   characterSceneHooks.objectsCreated!(sceneData);
+  animationSceneHooks.objectsCreated!(sceneData);
   setLoadingSceneId(null);
   await physicsSceneHooks.entered!();
   physicsSceneHooks.loadSettled!();
@@ -145,6 +164,92 @@ test("a scene's character gets its graph, its Facts from its state once it's mad
   characterSceneHooks.exit?.(undefined);
   world.clearWorld();
   // No animation() install here to unlist the instance with its entity
+  getAnimationInstances(world).entityIds.length = 0;
+  getAnimationInstances(world).data.length = 0;
+});
+
+/** The figure's graph (its stand) and set, and its rig, by id, as the gather writes them */
+const RAGDOLL_TABLES = {
+  animGraphs: {
+    stand: {
+      id: 'stand',
+      facts: {},
+      layers: [
+        { name: 'base', entry: 'stand', states: [{ name: 'stand', motion: { slot: 'stand' } }] },
+      ],
+    },
+  },
+  clipSets: { figure: { id: 'figure', clips: { stand: 'stand' } } },
+  rigs: {
+    figureRig: { id: 'figureRig', importedAsset: 'ragdollFigure', roles: RAGDOLL_TEST_ROLES },
+  },
+};
+
+/** A scene with a character on the ring figure, its ragdoll SIMULATED, getting up at rest by
+ * default; its data lists the figure's rig (the gather lists a ragdoll's) */
+const RAGDOLL_SCENE = {
+  id: 'p406Ragdoll',
+  sceneFile: 'p406Ragdoll.ts',
+  characters: [
+    {
+      id: 'fallingMan',
+      controller: { kind: 'DYNAMIC_CHARACTER', params: { config: { height: 1.8, radius: 0.3 } } },
+      visual: { mesh: 'ragdollFigure', __imported: true },
+      animation: { graph: 'stand', clipSets: ['figure'] },
+      ragdoll: { mode: 'SIMULATED', totalMass: 60, getUp: 'AT_REST' },
+    },
+  ],
+  animGraphs: ['stand'],
+  clipSets: ['figure'],
+  rigs: ['figureRig'],
+} as SceneData;
+
+test("a scene's character's ragdoll is pooled in the load after the bodies, its getUp its starts' default", async () => {
+  setAppData({
+    json: { scenes: { [RAGDOLL_SCENE.id]: RAGDOLL_SCENE }, ...RAGDOLL_TABLES },
+    sceneFiles: {},
+    tslMaterialFiles: {},
+    postFxFiles: {},
+  });
+  fns.lwarn.mockClear();
+  fns.lerror.mockClear();
+  await loadAsync(RAGDOLL_SCENE);
+  const entityId = world.getEntityIdByAppId('fallingMan')!;
+  const instance = world.getComponent(entityId, ComponentType.ANIMATION)!;
+  const character = getCharacterById('fallingMan')!;
+  expect(character.entityId).toBe(entityId);
+  // Pooled before the first step (the load's settle waited for it), of the key's mode and mass
+  const ragdoll = instance.ragdoll!;
+  expect(ragdoll).toMatchObject({ mode: 'SIMULATED', phase: 'POOLED' });
+  expect(ragdoll.plan.totalMass).toBeCloseTo(60);
+  const bodies = getRagdollBodies(entityId, world)!;
+  expect(bodies.length).toBe(14);
+  for (const body of bodies) expect(world.getRigidBody(body.entityId)!.isEnabledSync()).toBe(false);
+  // After the character's body in the fresh world (the load's order: the list's characters first)
+  const capsule = world.getRigidBody(entityId)!.id;
+  expect(ragdoll.bodyIds.every((id) => id > capsule)).toBe(true);
+  // The world's PGS iterations told at the load, after the scene code
+  expect(fns.lwarn).toHaveBeenCalledWith(
+    expect.stringContaining(
+      `The scene "p406Ragdoll"'s character "fallingMan": the world steps 1 internal PGS iteration(s)`
+    )
+  );
+  expect(fns.lerror).not.toHaveBeenCalled();
+
+  // A start on the character gets up at rest by default; one giving its getUp keeps it
+  fns.step = 0;
+  expect(await startRagdollAsync(entityId, { mode: 'SIMULATED', from: 'REFERENCE' })).toBe(true);
+  expect(character.controlMode).toBe('DETACHED');
+  expect(ragdoll.atRest).not.toBeNull();
+  expect(stopRagdoll(entityId, { getUp: false })).toBe(true);
+  expect(
+    await startRagdollAsync(entityId, { mode: 'SIMULATED', from: 'REFERENCE', getUp: 'MANUAL' })
+  ).toBe(true);
+  expect(ragdoll.atRest).toBeNull();
+  expect(instance.ragdoll).toBe(ragdoll);
+  fns.step = -1;
+  characterSceneHooks.exit?.(undefined);
+  world.clearWorld();
   getAnimationInstances(world).entityIds.length = 0;
   getAnimationInstances(world).data.length = 0;
 });

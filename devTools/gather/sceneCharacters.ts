@@ -17,7 +17,7 @@ import {
   type SceneCharacterDef,
   type SceneCharacterMeshVisual,
 } from '../../src/_engine/schemas';
-import { getCharacterAnimationProblems } from './animation';
+import { getCharacterAnimationProblems, getCharacterRagdollProblems } from './animation';
 import type { Registries } from './context';
 import { getSaveEntry } from './saveEntries';
 import type { SceneRun } from './sceneAssets';
@@ -109,7 +109,8 @@ const resolveMeshVisual = (
   return { mesh: meshId, __mesh: meshData as unknown as SceneCharacterMeshVisual['__mesh'] };
 };
 
-/** An inline character's `animation` checked as pass 1 checks an asset's (p384 G19): its errors
+/** An inline character's `animation` and `ragdoll` checked as pass 1 checks an asset's (p384 G19,
+ * p406 Phase 4): its errors
  * fail the gather and leave it out, its warnings are logged */
 const checkInlineAnimation = (
   { ctx, reg, sceneId }: SceneRun,
@@ -117,6 +118,7 @@ const checkInlineAnimation = (
   fields: CharacterFields
 ) => {
   const { errors, warnings } = getCharacterAnimationProblems(reg, fields);
+  errors.push(...getCharacterRagdollProblems(reg, fields));
   const label = `Scene "${sceneId}": the character "${characterId}"`;
   for (const warning of warnings) ctx.log.warn(`${label}: ${warning}`);
   for (const error of errors) ctx.log.error(`${label}: ${error}`);

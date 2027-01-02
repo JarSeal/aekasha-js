@@ -10,7 +10,7 @@ import type {
   CharacterPlace,
 } from '../../character/CharacterTypes';
 import type { AnimationData } from '../AnimationTypes';
-import type { RagdollMode } from './RagdollTypes';
+import type { RagdollMode, StartRagdollOptions } from './RagdollTypes';
 
 /**
  * The character whose body an instance rides on: its root's `CHARACTER` (a JSON character's
@@ -31,6 +31,37 @@ export const findRagdollCharacter = (
   return graph.characterRoot >= 0
     ? world.getComponent(graph.characterRoot, ComponentType.CHARACTER)
     : undefined;
+};
+
+// p406 Phase 4 (H9)
+/** The get-up a JSON character's `ragdoll` gives its starts, by its visual's instance */
+const characterGetUps = new WeakMap<AnimationData, 'MANUAL' | 'AT_REST'>();
+
+/**
+ * Sets the get-up an instance's starts on its character take when they give none (a JSON
+ * character's `ragdoll.getUp`, at its scene's load); undefined for none.
+ * @internal
+ */
+export const setRagdollCharacterGetUp = (
+  data: AnimationData,
+  getUp: 'MANUAL' | 'AT_REST' | undefined
+) => {
+  if (getUp) characterGetUps.set(data, getUp);
+  else characterGetUps.delete(data);
+};
+
+/**
+ * A start's options with its character's default get-up when they give none (a copy then; else
+ * `opts` itself).
+ * @internal
+ */
+export const withCharacterGetUp = (
+  data: AnimationData,
+  opts: StartRagdollOptions
+): StartRagdollOptions => {
+  if (opts.getUp !== undefined) return opts;
+  const getUp = characterGetUps.get(data);
+  return getUp ? { ...opts, getUp } : opts;
 };
 
 /**

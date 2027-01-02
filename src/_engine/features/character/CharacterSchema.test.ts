@@ -166,6 +166,42 @@ describe('CharacterAssetSchema', () => {
       })
     ).toEqual([]);
   });
+
+  it('takes a ragdoll: its mode, mass, hands and default get-up (p406 Phase 4)', () => {
+    const asset = (ragdoll: unknown) => ({
+      controller: { kind: 'DYNAMIC_CHARACTER' },
+      visual: { mesh: 'aekashaMannequin' },
+      animation: { graph: 'humanoidLocomotion' },
+      ragdoll,
+    });
+    expect(getIssues(asset({ mode: 'VISUAL' }))).toEqual([]);
+    expect(
+      getIssues(asset({ mode: 'SIMULATED', totalMass: 80, hands: true, getUp: 'AT_REST' }))
+    ).toEqual([]);
+    expect(getIssues(asset({ getUp: 'MANUAL' }))).toEqual([
+      'ragdoll.mode: Invalid option: expected one of "VISUAL"|"SIMULATED"',
+    ]);
+    expect(
+      getIssues(asset({ mode: 'VISUAL', totalMass: 0, getUp: 'SOON', onTumble: true }))
+    ).toEqual([
+      'ragdoll.totalMass: Too small: expected number to be >0',
+      'ragdoll.getUp: Invalid option: expected one of "MANUAL"|"AT_REST"',
+      // Phase 5's keys aren't yet
+      'ragdoll: Unrecognized key: "onTumble"',
+    ]);
+    // Inline in a scene, and in a save entry
+    expect(
+      characterSchemaPart.scene.characters.safeParse([
+        { id: 'a', character: asset({ mode: 'VISUAL' }) },
+      ]).success
+    ).toBe(true);
+    expect(
+      getIssues({
+        ...asset({ mode: 'VISUAL' }),
+        __saveData: { sceneA: [{ ragdoll: { mode: 'SIMULATED' }, __meta: { date: 1 } }] },
+      })
+    ).toEqual([]);
+  });
 });
 
 describe('applyCharacterSaveEntry (p846 Phase 3)', () => {
@@ -219,6 +255,14 @@ describe('applyCharacterSaveEntry (p846 Phase 3)', () => {
         brain: { kind: 'WORLD_FIXED', params: { releaseGraceMs: 0 } },
       }).brain
     ).toEqual({ kind: 'WORLD_FIXED', params: { bindings: 'default', releaseGraceMs: 0 } });
+  });
+
+  it('replaces the ragdoll whole (p406 Phase 4)', () => {
+    const falling = { ...character, ragdoll: { mode: 'VISUAL' as const, totalMass: 80 } };
+    expect(applyCharacterSaveEntry(falling, { ragdoll: { mode: 'SIMULATED' } }).ragdoll).toEqual({
+      mode: 'SIMULATED',
+    });
+    expect(applyCharacterSaveEntry(falling, { name: 'x' }).ragdoll).toBe(falling.ragdoll);
   });
 
   it('replaces the animation whole (p384 G19)', () => {

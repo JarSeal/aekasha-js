@@ -20,7 +20,7 @@ import type { MeshProps } from '../../kernel/mesh/Mesh';
 
 // p846 D1: the character asset (`*.character.json`): a character's controller with its config,
 // its brain with its params, its visual and its world bounds (and, p384 G19, its animation graph
-// and clip sets by id). The engine's kinds' params are
+// and clip sets by id; p406 Phase 4, its ragdoll). The engine's kinds' params are
 // checked here (the gather checks them); an app's kind's params pass as a record, checked at the
 // spawn by the schema its debug module registers (registerCharacterBrainParamsSchema). A zod-only
 // module: the kinds' params mirror their types (`DynamicCharacterParams`, the player brains'),
@@ -560,9 +560,46 @@ const CharacterAnimationSchema = z
     "The character's animation graph and clip sets: its visual (an imported asset) is posed by the graph, its Facts filled by the character's state."
   );
 
+// p406 Phase 4 (H9)
+/** A character's ragdoll: the animation feature pools it in the scene's load */
+const CharacterRagdollSchema = z
+  .strictObject({
+    /** How the ragdoll lives in the world: `VISUAL` (presentation only) or `SIMULATED`. */
+    mode: z
+      .enum(['VISUAL', 'SIMULATED'])
+      .describe(
+        "How the ragdoll lives in the world: VISUAL (presentation only: it meets no dynamic body nor character, and changes no step of the rest), SIMULATED (a world object pushing and pushed, started at a physics step; the scene's load code sets 4 internal PGS iterations for its joints). A start of the other mode makes it again."
+      ),
+    /** The body plan's total mass, kg, over the rig JSON's. */
+    totalMass: z
+      .number()
+      .positive()
+      .optional()
+      .describe(
+        "The body plan's total mass, kg, over the rig JSON's ragdoll.totalMass (default 70)."
+      ),
+    /** Whether the hands get bodies of their own. */
+    hands: z
+      .boolean()
+      .optional()
+      .describe(
+        'Whether the hands get bodies of their own (16 bodies; default: the forearms carry them, 14).'
+      ),
+    /** When the character gets up by default: at the app's stop, or once the ragdoll lies still. */
+    getUp: z
+      .enum(['MANUAL', 'AT_REST'])
+      .optional()
+      .describe(
+        "The default of the character's ragdoll starts (startRagdollAsync's getUp): MANUAL (the default) gets up at the app's stopRagdoll, AT_REST by itself once the ragdoll lies still."
+      ),
+  })
+  .describe(
+    "The character's ragdoll (needs its animation): its bodies pooled in the scene's load, before the first physics step, for startRagdollAsync on its visual's instance. The visual's import needs a *.rig.json with the humanoid roles."
+  );
+
 /** The fields a character's save entry may give: its name, controller, brain, visual, world
- * bounds and animation, each replacing the asset's (a controller's or brain's `params` merged key
- * by key). */
+ * bounds, animation and ragdoll, each replacing the asset's (a controller's or brain's `params`
+ * merged key by key). */
 const CHARACTER_OVERRIDE_FIELDS = {
   /** A display name (the debug tools show it). */
   name: z.string().optional().describe('A display name (the debug tools show it).'),
@@ -573,6 +610,8 @@ const CHARACTER_OVERRIDE_FIELDS = {
   worldBounds: EntityWorldBoundsDataSchema.optional(),
   /** Its animation graph and clip sets (needs an imported asset visual). */
   animation: CharacterAnimationSchema.optional(),
+  /** Its ragdoll, pooled in the scene's load (needs its `animation`). */
+  ragdoll: CharacterRagdollSchema.optional(),
 };
 
 /** A character's save entry: the fields it replaces, and when it was saved. */
@@ -605,7 +644,7 @@ export const CharacterAssetSchema = z
     __saveData: createSaveDataSchema(CharacterOverridesSchema),
   })
   .describe(
-    'A character as data: its controller, brain, visual, world bounds action and animation. A scene places it in its characters.'
+    'A character as data: its controller, brain, visual, world bounds action, animation and ragdoll. A scene places it in its characters.'
   );
 
 /** A character asset JSON ({@link CharacterAssetSchema}). */
@@ -617,7 +656,7 @@ export type CharacterDef = Omit<CharacterAsset, '$schema' | 'id'> & { id: string
 /** A character's fields a save entry replaces or merges into ({@link applyCharacterSaveEntry}). */
 export type CharacterFields = Pick<
   CharacterAsset,
-  'name' | 'controller' | 'brain' | 'visual' | 'worldBounds' | 'animation'
+  'name' | 'controller' | 'brain' | 'visual' | 'worldBounds' | 'animation' | 'ragdoll'
 >;
 
 /** A character's save entry (`__saveData`'s): the fields it changes. */
@@ -660,8 +699,8 @@ const mergeBrainSpec = (base: AnySpec | undefined, over: AnySpec | undefined) =>
 };
 
 /**
- * A character with a scene's save entry over it: the entry's `name`, `visual`, `worldBounds` and
- * `animation` replace the character's; its `controller` and `brain`, of the character's kind, merge their
+ * A character with a scene's save entry over it: the entry's `name`, `visual`, `worldBounds`,
+ * `animation` and `ragdoll` replace the character's; its `controller` and `brain`, of the character's kind, merge their
  * `params` key by key (the controller's `config` key by key too; a player brain's `bindings` or
  * `inputMap` replacing both), of another kind replace them.
  * @template C the character's type

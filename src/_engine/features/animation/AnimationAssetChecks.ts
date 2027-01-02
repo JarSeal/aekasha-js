@@ -14,7 +14,7 @@ import type { AnimationManifest } from '../../schemas/AnimationManifestSchema';
 import type { AnimGraphAsset, ClipSetAsset, RigAsset } from './AnimationSchema';
 import { compileAnimGraph } from './graph/AnimGraphCompile';
 import { BONE_ROLES, type BoneRole } from './graph/AnimGraphTypes';
-import { getRagdollDefProblems } from './ragdoll/RagdollOverrides';
+import { getRagdollDefProblems, getRagdollLackingRoles } from './ragdoll/RagdollOverrides';
 
 /**
  * The imports the checks look up, by id: an import's animation manifest, when the pipeline's run
@@ -199,4 +199,26 @@ export const getAnimGraphErrors = (graph: AnimGraphAsset) => {
       .slice(1)
       .map((line) => line.replace(/^- /, ''));
   }
+};
+
+// p406 Phase 4 (H9)
+/**
+ * What keeps a character's ragdoll from its visual's import: no rig JSON (the body plan is made
+ * from its roles), or a rig lacking the roles a ragdoll needs. Its `ragdoll` overrides are the
+ * rig's own errors (`getRigErrors`).
+ * @internal
+ */
+export const getCharacterRagdollRigErrors = (
+  importId: string,
+  rig: { id: string; roles: RigAsset['roles'] } | undefined
+): string[] => {
+  if (!rig) {
+    return [
+      `ragdoll: "${importId}" has no *.rig.json, whose roles the ragdoll's body plan is made from`,
+    ];
+  }
+  const lacking = getRagdollLackingRoles(rig.roles);
+  return lacking.length
+    ? [`ragdoll: the rig "${rig.id}" of "${importId}" lacks the roles ${lacking.join(', ')}`]
+    : [];
 };

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from
 import type { AnimationManifest } from '../../src/_engine/schemas/AnimationManifestSchema';
 import type { RigAsset } from '../../src/_engine/schemas';
 import { gatherSceneData } from '../gatherAppData';
+import { SRC_DIR } from '../paths';
 import {
   getAnimGraphErrors,
   getClipSetErrors,
@@ -684,6 +685,84 @@ describe('the gather', () => {
       'mannequin.rig.json: importedAsset: the import "mannequin" has a rig already ("other", src/app/animation/other.rig.json)'
     );
     expect(errors).toContain('Scene "a" lists the animation graph "missing"');
+  });
+
+  // p406 Phase 4 (H9)
+  it('lists the rig of a character with a ragdoll, and fails one without its animation or its rig’s roles', () => {
+    const { masks, ...noMasks } = GRAPH;
+    const { roles } = JSON.parse(
+      fs.readFileSync(
+        path.join(SRC_DIR, 'toolkit/models/characters/aekashaMannequin/aekashaMannequin.rig.json'),
+        'utf8'
+      )
+    ) as { roles: Record<string, string> };
+    const hero = FILES['app/characters/hero.character.json'];
+    const files = {
+      ...FILES,
+      // A graph naming no role: the ragdoll's rig is listed for the ragdoll alone
+      'app/animation/walkRun.animGraph.json': { ...noMasks, layers: [GRAPH.layers[0]] },
+      'toolkit/mannequin/mannequin.rig.json': { importedAsset: 'mannequin', roles },
+      'app/characters/hero.character.json': {
+        ...hero,
+        ragdoll: { mode: 'SIMULATED', totalMass: 80, getUp: 'AT_REST' },
+      },
+    };
+    const { json, errors } = gather(files);
+    expect(errors).toBe('');
+    const scene = json!.scenes.a;
+    expect(scene.rigs).toEqual(['mannequin']);
+    expect((scene.characters as { ragdoll: unknown }[])[0].ragdoll).toEqual({
+      mode: 'SIMULATED',
+      totalMass: 80,
+      getUp: 'AT_REST',
+    });
+
+    const { animation, ...notAnimated } = files['app/characters/hero.character.json'];
+    const unanimated = gather({ ...files, 'app/characters/hero.character.json': notAnimated });
+    expect(unanimated.isGathered).toBe(false);
+    expect(unanimated.errors).toContain(
+      "hero.character.json: ragdoll: needs the character's animation (the ragdoll is its visual's animated instance's)"
+    );
+    const lacking = gather({
+      ...files,
+      'toolkit/mannequin/mannequin.rig.json': FILES['toolkit/mannequin/mannequin.rig.json'],
+    });
+    expect(lacking.isGathered).toBe(false);
+    expect(lacking.errors).toContain(
+      'ragdoll: the rig "mannequin" of "mannequin" lacks the roles NECK or HEAD, LEFT_UPPER_ARM,'
+    );
+    // An inline character's, on an import without a rig
+    const inline = gather({
+      ...files,
+      'app/scenes/a/a.scene.json': {
+        id: 'a',
+        sceneFile: 'scenes/a/a.ts',
+        characters: [
+          {
+            id: 'plain',
+            character: {
+              ...files['app/characters/hero.character.json'],
+              visual: { mesh: 'library' },
+            },
+          },
+        ],
+      },
+    });
+    expect(inline.isGathered).toBe(false);
+    expect(inline.errors).toContain(
+      'Scene "a": the character "plain": ragdoll: "library" has no *.rig.json, whose roles the ragdoll\'s body plan is made from'
+    );
+    // A save entry's, giving the ragdoll
+    const saved = gather({
+      ...files,
+      'app/characters/hero.character.json': {
+        ...hero,
+        visual: { mesh: 'library' },
+        __saveData: { a: [{ ragdoll: { mode: 'VISUAL' } }] },
+      },
+    });
+    expect(saved.isGathered).toBe(false);
+    expect(saved.errors).toContain('__saveData.a[0].ragdoll: "library" has no *.rig.json');
   });
 
   it('checks an inline character’s animation, and a save entry’s', () => {

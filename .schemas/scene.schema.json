@@ -117,10 +117,10 @@
       "$ref": "#/definitions/__schema1017"
     },
     "animGraphs": {
-      "$ref": "#/definitions/__schema1216"
+      "$ref": "#/definitions/__schema1224"
     },
     "clipSets": {
-      "$ref": "#/definitions/__schema1219"
+      "$ref": "#/definitions/__schema1227"
     },
     "id": {
       "type": "string",
@@ -141,7 +141,7 @@
       "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1222"
+          "$ref": "#/definitions/__schema1230"
         }
       ]
     }
@@ -12393,13 +12393,13 @@
           "$ref": "#/definitions/__schema1022"
         },
         "position": {
-          "$ref": "#/definitions/__schema1212"
+          "$ref": "#/definitions/__schema1220"
         },
         "rotation": {
-          "$ref": "#/definitions/__schema1213"
+          "$ref": "#/definitions/__schema1221"
         },
         "brain": {
-          "$ref": "#/definitions/__schema1214"
+          "$ref": "#/definitions/__schema1222"
         }
       },
       "required": [
@@ -12463,6 +12463,9 @@
         },
         "animation": {
           "$ref": "#/definitions/__schema1187"
+        },
+        "ragdoll": {
+          "$ref": "#/definitions/__schema1212"
         }
       },
       "required": [
@@ -14420,23 +14423,37 @@
       "const": "NONE"
     },
     "__schema1212": {
-      "description": "Where the character starts. Default: the origin.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema32"
+      "type": "object",
+      "properties": {
+        "mode": {
+          "$ref": "#/definitions/__schema1213"
+        },
+        "totalMass": {
+          "$ref": "#/definitions/__schema1214"
+        },
+        "hands": {
+          "$ref": "#/definitions/__schema1216"
+        },
+        "getUp": {
+          "$ref": "#/definitions/__schema1218"
         }
-      ]
+      },
+      "required": [
+        "mode"
+      ],
+      "additionalProperties": false,
+      "description": "The character's ragdoll (needs its animation): its bodies pooled in the scene's load, before the first physics step, for startRagdollAsync on its visual's instance. The visual's import needs a *.rig.json with the humanoid roles."
     },
     "__schema1213": {
-      "description": "Its starting rotation, Euler angles in radians (XYZ order): usually its yaw (y) alone.",
-      "allOf": [
-        {
-          "$ref": "#/definitions/__schema32"
-        }
-      ]
+      "type": "string",
+      "enum": [
+        "VISUAL",
+        "SIMULATED"
+      ],
+      "description": "How the ragdoll lives in the world: VISUAL (presentation only: it meets no dynamic body nor character, and changes no step of the rest), SIMULATED (a world object pushing and pushed, started at a physics step; the scene's load code sets 4 internal PGS iterations for its joints). A start of the other mode makes it again."
     },
     "__schema1214": {
-      "description": "A brain in place of the asset's, whole (null: none, code drives the character through its intent).",
+      "description": "The body plan's total mass, kg, over the rig JSON's ragdoll.totalMass (default 70).",
       "allOf": [
         {
           "$ref": "#/definitions/__schema1215"
@@ -14444,6 +14461,60 @@
       ]
     },
     "__schema1215": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema1216": {
+      "description": "Whether the hands get bodies of their own (16 bodies; default: the forearms carry them, 14).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1217"
+        }
+      ]
+    },
+    "__schema1217": {
+      "type": "boolean"
+    },
+    "__schema1218": {
+      "description": "The default of the character's ragdoll starts (startRagdollAsync's getUp): MANUAL (the default) gets up at the app's stopRagdoll, AT_REST by itself once the ragdoll lies still.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1219"
+        }
+      ]
+    },
+    "__schema1219": {
+      "type": "string",
+      "enum": [
+        "MANUAL",
+        "AT_REST"
+      ]
+    },
+    "__schema1220": {
+      "description": "Where the character starts. Default: the origin.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema32"
+        }
+      ]
+    },
+    "__schema1221": {
+      "description": "Its starting rotation, Euler angles in radians (XYZ order): usually its yaw (y) alone.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema32"
+        }
+      ]
+    },
+    "__schema1222": {
+      "description": "A brain in place of the asset's, whole (null: none, code drives the character through its intent).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1223"
+        }
+      ]
+    },
+    "__schema1223": {
       "anyOf": [
         {
           "$ref": "#/definitions/__schema1119"
@@ -14453,43 +14524,43 @@
         }
       ]
     },
-    "__schema1216": {
+    "__schema1224": {
       "description": "Animation graph ids (*.animGraph.json) the scene's code names (setAnimationGraphAsync), each once; its characters' are added.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1217"
+          "$ref": "#/definitions/__schema1225"
         }
       ]
     },
-    "__schema1217": {
+    "__schema1225": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema1218"
+        "$ref": "#/definitions/__schema1226"
       }
     },
-    "__schema1218": {
+    "__schema1226": {
       "type": "string",
       "minLength": 1
     },
-    "__schema1219": {
+    "__schema1227": {
       "description": "Clip set ids (*.clipSet.json) the scene's code names (setAnimationGraphAsync, setAnimationClipSet), each once; its characters' are added.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema1220"
+          "$ref": "#/definitions/__schema1228"
         }
       ]
     },
-    "__schema1220": {
+    "__schema1228": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema1221"
+        "$ref": "#/definitions/__schema1229"
       }
     },
-    "__schema1221": {
+    "__schema1229": {
       "type": "string",
       "minLength": 1
     },
-    "__schema1222": {
+    "__schema1230": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -14621,10 +14692,10 @@
               "$ref": "#/definitions/__schema1017"
             },
             "animGraphs": {
-              "$ref": "#/definitions/__schema1216"
+              "$ref": "#/definitions/__schema1224"
             },
             "clipSets": {
-              "$ref": "#/definitions/__schema1219"
+              "$ref": "#/definitions/__schema1227"
             }
           },
           "additionalProperties": false

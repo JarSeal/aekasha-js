@@ -11,13 +11,15 @@
  * `sceneCharacters.ts`) as their ids each once, appends the sets' imports to `importedAssets`, and
  * writes `rigs`: the ids of the rig of each import the scene then lists, when its graphs' masks or
  * pose modifiers or its sets' notifies name a role, or a graph has an IK modifier (p401: the rig's
- * limits and sockets), else those of the rigs with sockets. The definitions are the data's tables
+ * limits and sockets), else those of the rigs with sockets; and each character's with a `ragdoll`
+ * (p406 Phase 4). The definitions are the data's tables
  * by id, once each however many scenes list them (`selectAnimationTables`, p385 Phase 5).
  */
 import {
   type CharacterFields,
   type ClipSetAsset,
   type SceneAnimGraphDef,
+  type SceneCharacterDef,
   type SceneClipSetDef,
   AnimGraphAssetSchema,
   ClipSetAssetSchema,
@@ -31,6 +33,7 @@ import {
 } from '../../src/_engine/features/animation/graph/PoseModifierCompile';
 import {
   getAnimGraphErrors,
+  getCharacterRagdollRigErrors,
   getClipSetErrors,
   getClipSetImportIds,
   getRigErrors,
@@ -224,6 +227,33 @@ export const getCharacterAnimationProblems = (
   return { errors, warnings };
 };
 
+// p406 Phase 4 (H9)
+/**
+ * A character's `ragdoll` against its animation and its visual's import: it needs the
+ * `animation` (its visual's instance gets the ragdoll) and the import's rig JSON with the roles a
+ * ragdoll needs (the body plan is made from them). Errors only.
+ * @internal
+ */
+export const getCharacterRagdollProblems = (
+  reg: Pick<Registries, 'importedAssets' | 'rigs' | 'rigsByImport'>,
+  { ragdoll, animation, visual }: Pick<CharacterFields, 'ragdoll' | 'animation' | 'visual'>,
+  where = ''
+): string[] => {
+  if (!ragdoll) return [];
+  if (!animation) {
+    return [
+      `${where}ragdoll: needs the character's animation (the ragdoll is its visual's animated instance's)`,
+    ];
+  }
+  // A visual that isn't an import: the animation's error says so
+  const importId = 'mesh' in visual && reg.importedAssets[visual.mesh] ? visual.mesh : undefined;
+  if (importId === undefined) return [];
+  const rigId = reg.rigsByImport[importId];
+  return getCharacterRagdollRigErrors(importId, rigId ? reg.rigs[rigId] : undefined).map(
+    (error) => `${where}${error}`
+  );
+};
+
 /** A character's graph's IK modifiers against its visual's import (p401): a bone by name its
  * manifest lacks (checked only with the run's manifest), a `CHAIN_IK`'s tip socket its rig lacks
  * (errors), a `HAND_IK`'s (warnings: that hand is off) */
@@ -389,6 +419,12 @@ const resolveRigs = ({ reg, scene }: SceneRun, isSocketsOnly: boolean) => {
     if (isSocketsOnly && !Object.keys(reg.rigs[rigId].sockets ?? {}).length) continue;
     rigIds.push(rigId);
   }
+  // p406 Phase 4 (H9): a ragdoll's body plan is made from its import's rig, listed or not
+  for (const def of (scene.characters ?? []) as unknown as SceneCharacterDef[]) {
+    if (!def.ragdoll || !('mesh' in def.visual)) continue;
+    const rigId = reg.rigsByImport[def.visual.mesh];
+    if (rigId && !rigIds.includes(rigId)) rigIds.push(rigId);
+  }
   if (rigIds.length) (scene as { rigs?: string[] }).rigs = rigIds;
 };
 
@@ -415,7 +451,7 @@ export const getProductionAnimationTables = (
  * IK one's rig gives its limits and tip sockets) or one of its sets' notifies a bone by role,
  * `rigs`: the ids of the rig of each import the scene
  * then lists; otherwise only the rigs with sockets (p386 U11: `attachToBone`'s `socket` reads
- * them), since the data is in the first download, and a graph without a role reads none (a code
+ * them), and either way the rig of each character with a `ragdoll` (its body plan's roles), since the data is in the first download, and a graph without a role reads none (a code
  * graph's role masks in a scene without one take their `roles` from the code).
  */
 export const resolveSceneAnimation = (run: SceneRun) => {

@@ -122,6 +122,18 @@ const hasSegmentRole = (def: Readonly<RagdollSegmentDefault>, roles: BoneRoleMap
   def.bone.some((role) => roles[role] !== undefined);
 
 /**
+ * The bone roles a ragdoll's required segments need that a rig lacks, one entry a segment (its
+ * candidates, `SPINE_3 or SPINE_2 or SPINE_1`); empty when the rig can have a ragdoll.
+ * @internal
+ */
+export const getRagdollLackingRoles = (roles: BoneRoleMap): string[] =>
+  RAGDOLL_SEGMENT_IDS.filter(
+    (id) =>
+      HUMANOID_RAGDOLL_SEGMENTS[id].required &&
+      !hasSegmentRole(HUMANOID_RAGDOLL_SEGMENTS[id], roles)
+  ).map((id) => HUMANOID_RAGDOLL_SEGMENTS[id].bone.join(' or '));
+
+/**
  * What's wrong with a rig's ragdoll, as `path: problem` lines (the path from the rig's top,
  * `ragdoll.segments.LEFT_HAND.enabled`): an unknown segment, a required one turned off, one turned
  * on that the rig has no role for, a joint on the pelvis, a ball joint's axis on a hinge or a
@@ -137,11 +149,7 @@ export const getRagdollDefProblems = (
   if (ragdoll.totalMass !== undefined && !(ragdoll.totalMass > 0)) {
     problems.push('ragdoll.totalMass: the mass is over 0 kg');
   }
-  const lacking = RAGDOLL_SEGMENT_IDS.filter(
-    (id) =>
-      HUMANOID_RAGDOLL_SEGMENTS[id].required &&
-      !hasSegmentRole(HUMANOID_RAGDOLL_SEGMENTS[id], roles)
-  ).map((id) => HUMANOID_RAGDOLL_SEGMENTS[id].bone.join(' or '));
+  const lacking = getRagdollLackingRoles(roles);
   if (lacking.length) problems.push(`ragdoll: the rig lacks the roles ${lacking.join(', ')}`);
   for (const [key, segment] of Object.entries(ragdoll.segments ?? {})) {
     const path = `ragdoll.segments.${key}`;

@@ -26,11 +26,14 @@
     "animation": {
       "$ref": "#/definitions/__schema163"
     },
-    "__sourcePath": {
+    "ragdoll": {
       "$ref": "#/definitions/__schema188"
     },
+    "__sourcePath": {
+      "$ref": "#/definitions/__schema196"
+    },
     "__saveData": {
-      "$ref": "#/definitions/__schema189"
+      "$ref": "#/definitions/__schema197"
     }
   },
   "required": [
@@ -38,7 +41,7 @@
     "visual"
   ],
   "additionalProperties": false,
-  "description": "A character as data: its controller, brain, visual, world bounds action and animation. A scene places it in its characters.",
+  "description": "A character as data: its controller, brain, visual, world bounds action, animation and ragdoll. A scene places it in its characters.",
   "definitions": {
     "__schema0": {
       "type": "string",
@@ -1999,18 +2002,86 @@
       "const": "NONE"
     },
     "__schema188": {
-      "type": "string",
-      "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
+      "type": "object",
+      "properties": {
+        "mode": {
+          "$ref": "#/definitions/__schema189"
+        },
+        "totalMass": {
+          "$ref": "#/definitions/__schema190"
+        },
+        "hands": {
+          "$ref": "#/definitions/__schema192"
+        },
+        "getUp": {
+          "$ref": "#/definitions/__schema194"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "additionalProperties": false,
+      "description": "The character's ragdoll (needs its animation): its bodies pooled in the scene's load, before the first physics step, for startRagdollAsync on its visual's instance. The visual's import needs a *.rig.json with the humanoid roles."
     },
     "__schema189": {
-      "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
+      "type": "string",
+      "enum": [
+        "VISUAL",
+        "SIMULATED"
+      ],
+      "description": "How the ragdoll lives in the world: VISUAL (presentation only: it meets no dynamic body nor character, and changes no step of the rest), SIMULATED (a world object pushing and pushed, started at a physics step; the scene's load code sets 4 internal PGS iterations for its joints). A start of the other mode makes it again."
+    },
+    "__schema190": {
+      "description": "The body plan's total mass, kg, over the rig JSON's ragdoll.totalMass (default 70).",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema190"
+          "$ref": "#/definitions/__schema191"
         }
       ]
     },
-    "__schema190": {
+    "__schema191": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "__schema192": {
+      "description": "Whether the hands get bodies of their own (16 bodies; default: the forearms carry them, 14).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema193"
+        }
+      ]
+    },
+    "__schema193": {
+      "type": "boolean"
+    },
+    "__schema194": {
+      "description": "The default of the character's ragdoll starts (startRagdollAsync's getUp): MANUAL (the default) gets up at the app's stopRagdoll, AT_REST by itself once the ragdoll lies still.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema195"
+        }
+      ]
+    },
+    "__schema195": {
+      "type": "string",
+      "enum": [
+        "MANUAL",
+        "AT_REST"
+      ]
+    },
+    "__schema196": {
+      "type": "string",
+      "description": "Set by the gatherer: the JSON file the asset came from. Not written by hand."
+    },
+    "__schema197": {
+      "description": "Per scene id, its save entries, newest first: the gatherer applies only the first, over the asset. Written by the debugger and the dev files.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema198"
+        }
+      ]
+    },
+    "__schema198": {
       "type": "object",
       "propertyNames": {
         "type": "string"
@@ -2046,23 +2117,26 @@
             "animation": {
               "$ref": "#/definitions/__schema163"
             },
+            "ragdoll": {
+              "$ref": "#/definitions/__schema188"
+            },
             "__meta": {
               "type": "object",
               "properties": {
                 "date": {
-                  "$ref": "#/definitions/__schema191"
+                  "$ref": "#/definitions/__schema199"
                 },
                 "engineVersion": {
-                  "$ref": "#/definitions/__schema193"
+                  "$ref": "#/definitions/__schema201"
                 },
                 "toolkitVersion": {
-                  "$ref": "#/definitions/__schema195"
+                  "$ref": "#/definitions/__schema203"
                 },
                 "appVersion": {
-                  "$ref": "#/definitions/__schema196"
+                  "$ref": "#/definitions/__schema204"
                 },
                 "author": {
-                  "$ref": "#/definitions/__schema197"
+                  "$ref": "#/definitions/__schema205"
                 }
               },
               "additionalProperties": false,
@@ -2073,54 +2147,54 @@
         }
       }
     },
-    "__schema191": {
+    "__schema199": {
       "description": "When the entry was saved: milliseconds since the UNIX epoch.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema192"
+          "$ref": "#/definitions/__schema200"
         }
       ]
     },
-    "__schema192": {
+    "__schema200": {
       "type": "number"
     },
-    "__schema193": {
+    "__schema201": {
       "description": "The engine's version when it was saved.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema194"
+          "$ref": "#/definitions/__schema202"
         }
       ]
     },
-    "__schema194": {
+    "__schema202": {
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$"
     },
-    "__schema195": {
+    "__schema203": {
       "description": "The toolkit's version when it was saved.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema194"
+          "$ref": "#/definitions/__schema202"
         }
       ]
     },
-    "__schema196": {
+    "__schema204": {
       "description": "The app's version when it was saved.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema194"
+          "$ref": "#/definitions/__schema202"
         }
       ]
     },
-    "__schema197": {
+    "__schema205": {
       "description": "Who saved the entry: git's user.name on the dev server's machine.",
       "allOf": [
         {
-          "$ref": "#/definitions/__schema198"
+          "$ref": "#/definitions/__schema206"
         }
       ]
     },
-    "__schema198": {
+    "__schema206": {
       "type": "string"
     }
   }

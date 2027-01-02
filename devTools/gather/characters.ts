@@ -2,7 +2,8 @@
  * Character assets (p846 D1): pass 1 registers each `*.character.json` in its own id space, after
  * checking the ids it names that the gather knows: a `{ mesh }` visual's mesh or imported asset
  * and its material, an engine brain's `inputMap` (its own and its save entries') and its
- * `animation` (p384 G19, `animation.ts`' `getCharacterAnimationProblems`). A body plan, a visual factory
+ * `animation` (p384 G19, `animation.ts`' `getCharacterAnimationProblems`) and `ragdoll` (p406
+ * Phase 4, `getCharacterRagdollProblems`: its animation, its import's rig with the roles). A body plan, a visual factory
  * and an app's kind are registered by code at runtime, so the spawn checks those. The development
  * data has a `characters` section (each file's character with its `__sourcePath`).
  */
@@ -11,7 +12,7 @@ import {
   CharacterAssetSchema,
   type CharacterAsset,
 } from '../../src/_engine/schemas';
-import { getCharacterAnimationProblems } from './animation';
+import { getCharacterAnimationProblems, getCharacterRagdollProblems } from './animation';
 import {
   claimIds,
   readAssetJsons,
@@ -48,20 +49,18 @@ export const readCharacters = (ctx: GatherContext, reg: Registries, taken: Taken
   readAssetJsons(ctx, 'character', CharacterAssetSchema, (characterJSON, { file, sourcePath }) => {
     const errors = getCharacterRefErrors(reg, characterJSON);
     const animation = getCharacterAnimationProblems(reg, characterJSON);
-    errors.push(...animation.errors);
+    errors.push(...animation.errors, ...getCharacterRagdollProblems(reg, characterJSON));
     const warnings = animation.warnings;
     for (const [sceneId, entries] of Object.entries(characterJSON.__saveData ?? {})) {
       if (!entries[0]) continue;
       const where = `__saveData.${sceneId}[0].`;
       errors.push(...getCharacterRefErrors(reg, entries[0], where));
-      // The character as that scene gets it, when its entry changes the animation or the visual
-      if (!entries[0].animation && !entries[0].visual) continue;
-      const saved = getCharacterAnimationProblems(
-        reg,
-        applyCharacterSaveEntry(characterJSON, entries[0]),
-        where
-      );
-      errors.push(...saved.errors);
+      // The character as that scene gets it, when its entry changes the animation, the ragdoll or
+      // the visual
+      if (!entries[0].animation && !entries[0].ragdoll && !entries[0].visual) continue;
+      const savedCharacter = applyCharacterSaveEntry(characterJSON, entries[0]);
+      const saved = getCharacterAnimationProblems(reg, savedCharacter, where);
+      errors.push(...saved.errors, ...getCharacterRagdollProblems(reg, savedCharacter, where));
       warnings.push(...saved.warnings);
     }
     for (const warning of warnings) ctx.log.warn(`${file}: ${warning}`);

@@ -41,6 +41,32 @@ import {
   RAGDOLL_TEST_CLIPS,
 } from './RagdollTestFigure';
 
+/**
+ * Gives an instance of the figure's import its ring mesh as a real skinned mesh on the instance's
+ * bones (its skin frame too), so a ragdoll's default plan is fitted to it as to an import's (the
+ * scene load's pool, with the rig's roles in the scene's data).
+ * @internal
+ */
+export const skinRagdollTestFigure = (world: ECSWorld, instance: AnimationData) => {
+  const [figure] = makeRagdollTestFigure().meshes;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(figure.positions, 3));
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(figure.skinIndex, 4));
+  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(figure.skinWeight, 4));
+  const bones = Array.from(figure.joints, (j) => instance.bones[j]);
+  const inverses = bones.map((_, j) =>
+    new THREE.Matrix4().fromArray(figure.inverseBindMatrices, j * 16)
+  );
+  const mesh = new THREE.SkinnedMesh(geometry);
+  mesh.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4());
+  instance.root.add(mesh);
+  const meshId = world.createEntity();
+  world.addComponent(meshId, ComponentType.OBJECT3D, { value: mesh, _lastVersion: 0 });
+  (instance as { skinFrame: THREE.Object3D }).skinFrame = mesh;
+  (instance.meshEntityIds as number[]).push(meshId);
+  return mesh;
+};
+
 /** The figure's import, its clips included */
 export const HAND_OFF_IMPORT_ID = 'ragdollFigureClips';
 /** The characters' capsule height */
