@@ -10,6 +10,10 @@
 // binding is made once per clip and rig, the clip events are queued into reused slots, and the
 // frame's delta reaches the playbacks through `stepDelta` (a double passed to a function V8
 // doesn't inline is boxed: Phase 0).
+//
+// Over 800 lines: the frame's loop and each instance's gates (the player's, the graph's, animation
+// LOD's, a ragdoll's and a dead one's, p406) read together here; split, the order they're taken in
+// would be spread over files.
 import type * as THREE from 'three/webgpu';
 import type { ECSWorld } from '../../kernel/ecs/ECS';
 import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
@@ -51,6 +55,7 @@ import { bindClip, type BoundClip } from './ClipBinding';
 import { readClipBuffer } from './ClipFormat';
 import { ANIM_EVALUATED, getAnimGraphRuntime } from './graph/AnimGraphSeam';
 import { getRagdollRuntime } from './ragdoll/RagdollSeam';
+import { RAGDOLL_NUMBER } from './ragdoll/RagdollTypes';
 import { updateAnimationBounds } from './AnimationBounds';
 import { computeRigWorldMatrices, multiplyMatrices } from './RigMatrices';
 import {
@@ -671,6 +676,21 @@ const takePendingAdvance = (lod: AnimationLodState) => {
   lod.numbers[LOD_NUMBER.PENDING] = 0;
 };
 
+// p406 Phase 5 (T6)
+/** Whether an instance is dead and its ragdoll shows at weight 1: its body bones are the bodies',
+ * so its graph or clips aren't run, only the ragdoll's stage (the carried bones keep their last
+ * locals) */
+const isDeadAtFullWeight = (instance: AnimationData) => {
+  const ragdoll = instance.ragdoll;
+  return (
+    !!ragdoll &&
+    !!instance.ragdollDeath &&
+    ragdoll.isPosing &&
+    (ragdoll.phase === 'ACTIVE' || ragdoll.phase === 'FROZEN') &&
+    ragdoll.numbers[RAGDOLL_NUMBER.WEIGHT] >= 1
+  );
+};
+
 /** One instance's advance and pose for the frame (`evaluateAnimation`'s), its frame's advance
  * from the world's clock */
 const evaluateInstance = (
@@ -690,6 +710,14 @@ const evaluateInstance = (
   instance.frameAdvance[0] = player.paused && !isStepping ? 0 : stepDelta[0];
   // Posed at the steps (AnimationStep.ts)
   if (instance.isSimulated) return;
+  // A dead ragdoll frozen where it lay (p406 Phase 5, T6): its pose held, nothing to do
+  const ragdoll = instance.ragdoll;
+  if (ragdoll?.phase === 'FROZEN' && ragdoll.isFrozenPosed) {
+    player.stepSeconds = 0;
+    if (hasPieceRootMoved(instance)) writePieces(instance, world);
+    animationFrameCounts[ANIMATION_COUNT.IDLE]++;
+    return;
+  }
   // Its significance (p388 D8), after its presentation: its sphere is its skinned meshes'
   const lod = updateAnimationLod(instance, world);
   // Its animation LOD's gate (p388 D9, D10); the debugger's pause and step aren't gated
@@ -702,6 +730,18 @@ const evaluateInstance = (
     (player.dirty || (instance.graph?.needsSettle ?? false))
   ) {
     gate = LOD_GATE.EVALUATE;
+  }
+  // Dead at weight 1 (T6): its ragdoll's stage alone, off screen too (its sphere follows the bodies)
+  if (isDeadAtFullWeight(instance)) {
+    player.stepSeconds = 0;
+    if (gate === LOD_GATE.HOLD) {
+      holdInstance(instance, lod, world);
+      return;
+    }
+    writePose(instance, world);
+    player.dirty = false;
+    animationFrameCounts[ANIMATION_COUNT.POSED]++;
+    return;
   }
   // A graph's instance: its graph runs every frame unless paused (its playbacks are the graph's)
   if (instance.graph) {

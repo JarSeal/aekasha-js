@@ -53,6 +53,31 @@ const parentRigid = new Float64Array(POSE_FLOATS);
 const target = new Float64Array(POSE_FLOATS);
 /** A point taken into an affine matrix's space */
 const point = new Float64Array(3);
+/** A body's world pose the stage reads: position, rotation */
+const bodyPose = new Float64Array(POSE_FLOATS);
+
+/** Whether the stage reads the bodies (going, or frozen and not yet posed), not a stop's snapshot */
+const isFromBodies = (ragdoll: RagdollInstance) =>
+  ragdoll.phase === 'ACTIVE' || (ragdoll.phase === 'FROZEN' && !ragdoll.isFrozenPosed);
+
+/** Body `b`'s world pose into `bodyPose`: its Object3D's (physics' interpolation), or a frozen
+ * ragdoll's at its freeze's step */
+const readBodyPose = (ragdoll: RagdollInstance, b: number) => {
+  if (ragdoll.phase === 'FROZEN') {
+    const poses = ragdoll.scratch.poses;
+    const o = b * POSE_FLOATS;
+    for (let k = 0; k < POSE_FLOATS; k++) bodyPose[k] = poses[o + k];
+    return;
+  }
+  const { position: p, quaternion: q } = ragdoll.bodyObjects[b];
+  bodyPose[0] = p.x;
+  bodyPose[1] = p.y;
+  bodyPose[2] = p.z;
+  bodyPose[3] = q.x;
+  bodyPose[4] = q.y;
+  bodyPose[5] = q.z;
+  bodyPose[6] = q.w;
+};
 
 /** `point` into the space of the affine matrix at `m[o]` (its inverse applied), in place */
 const toMatrixSpace = (m: ArrayLike<number>, o: number) => {
@@ -87,14 +112,14 @@ const writeTargetPlace = () => {
 };
 
 /** Body `b`'s bone's local pose (its parent's matrix at `parent` in `matrices`, -1 for none) from
- * the body's Object3D, into `target` */
+ * the body's pose (`readBodyPose`), into `target` */
 const writeBodyTarget = (
   ragdoll: RagdollInstance,
   b: number,
   parent: number,
   matrices: Float32Array
 ) => {
-  const object = ragdoll.bodyObjects[b];
+  readBodyPose(ragdoll, b);
   const offsets = getOffsets(ragdoll.plan);
   const o = b * POSE_FLOATS;
   // The body into the rig's space: the skin frame's rotation and scale undone
@@ -102,9 +127,9 @@ const writeBodyTarget = (
   const fy = -frame[4];
   const fz = -frame[5];
   const fw = frame[6];
-  const dx = (object.position.x - frame[0]) / frame[7];
-  const dy = (object.position.y - frame[1]) / frame[7];
-  const dz = (object.position.z - frame[2]) / frame[7];
+  const dx = (bodyPose[0] - frame[0]) / frame[7];
+  const dy = (bodyPose[1] - frame[1]) / frame[7];
+  const dz = (bodyPose[2] - frame[2]) / frame[7];
   // d turned by the frame's inverse: d + 2w (f × d) + 2 f × (f × d)
   let cx = 2 * (fy * dz - fz * dy);
   let cy = 2 * (fz * dx - fx * dz);
@@ -112,7 +137,10 @@ const writeBodyTarget = (
   const px = dx + fw * cx + (fy * cz - fz * cy);
   const py = dy + fw * cy + (fz * cx - fx * cz);
   const pz = dz + fw * cz + (fx * cy - fy * cx);
-  const { x: qx, y: qy, z: qz, w: qw } = object.quaternion;
+  const qx = bodyPose[3];
+  const qy = bodyPose[4];
+  const qz = bodyPose[5];
+  const qw = bodyPose[6];
   const rx = fw * qx + fx * qw + fy * qz - fz * qy;
   const ry = fw * qy - fx * qz + fy * qw + fz * qx;
   const rz = fw * qz + fx * qy - fy * qx + fz * qw;
@@ -244,11 +272,11 @@ const placeSkinFrame = (data: AnimationData, ragdoll: RagdollInstance, world: EC
   const { values } = presentation;
   data.root.updateWorldMatrix(true, false);
   const m = data.root.matrixWorld.elements;
-  if (ragdoll.phase === 'ACTIVE') {
-    const pelvis = ragdoll.bodyObjects[0].position;
-    point[0] = pelvis.x;
-    point[1] = pelvis.y;
-    point[2] = pelvis.z;
+  if (isFromBodies(ragdoll)) {
+    readBodyPose(ragdoll, 0);
+    point[0] = bodyPose[0];
+    point[1] = bodyPose[1];
+    point[2] = bodyPose[2];
     toMatrixSpace(m, 0);
     // The origin under the pelvis along the root's up, by the rest pose's pelvis height
     const height = getRestPelvisHeight(ragdoll.plan, data) * values[PRESENTATION.SCALE];
@@ -416,7 +444,7 @@ export const applyRagdollPose = (data: AnimationData, world: ECSWorld) => {
   const { parents } = data.rig;
   const { pose, worldMatrices: matrices } = data;
   const boneBodies = getBoneBodies(ragdoll.plan, parents.length);
-  const isActive = ragdoll.phase === 'ACTIVE';
+  const isActive = isFromBodies(ragdoll);
   const { snapshot } = ragdoll;
   for (let i = 0; i < parents.length; i++) {
     const parent = parents[i];
@@ -444,6 +472,12 @@ export const applyRagdollPose = (data: AnimationData, world: ECSWorld) => {
   }
   data.matricesVersion++;
   writeRagdollSphere(data, ragdoll, world);
+  // A frozen ragdoll's last pose: held from here (the evaluator skips the instance)
+  if (ragdoll.phase === 'FROZEN' && !ragdoll.isFrozenPosed) {
+    ragdoll.snapshot.set(pose);
+    holdRagdollFrame(data, ragdoll);
+    ragdoll.isFrozenPosed = true;
+  }
   // A stop on a character: once its capsule shows at its place (at once for a get-up where the
   // capsule is), this frame is the ragdoll's last (the graph takes the pose from the next), else the
   // stage's own blend back from the next. The hand-over leaves the stage at weight 0, so it ends at

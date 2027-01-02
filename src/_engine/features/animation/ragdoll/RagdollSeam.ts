@@ -50,10 +50,14 @@ export type RagdollRuntime = {
   ) => boolean;
   /** How many of an active ragdoll's bodies sleep (0 pooled; undefined on a worker). */
   countSleeping: (data: AnimationData, world: ECSWorld) => number | undefined;
-  /** At a physics step (the animation step system's): each ragdoll waiting to get up at rest
-   * checked, and stopped with its get-up once it lies still; each tumble's ragdoll pulled toward
-   * its capsule (its tether). */
+  /** At a physics step (the animation step system's): each death's schedule run (its capsule
+   * detached, its ragdoll started); each ragdoll waiting to get up at rest checked, and stopped
+   * with its get-up once it lies still (a dead one's `FREEZE` frozen); each tumble's ragdoll pulled
+   * toward its capsule (its tether). */
   step: (world: ECSWorld, dt: number) => void;
+  /** An instance whose ragdoll is going marked dead by its death (`data.ragdollDeath`): its
+   * character the death's, no tumble's, its rest asked for, the death's call resolved. */
+  markDead: (data: AnimationData, entityId: number) => void;
   /** The evaluator's bone write while a ragdoll shows (`isPosing`, the `RAGDOLL` stage): its
    * weight eased, the skin frame put under the pelvis, the pose blended to the bodies' (or a
    * stop's snapshot) and the bones' matrices written. */

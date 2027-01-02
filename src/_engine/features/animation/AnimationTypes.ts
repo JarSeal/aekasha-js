@@ -8,7 +8,7 @@ import type { AnimationLodState } from './AnimationLod';
 import type { AnimGraphInstance } from './graph/AnimGraphSeam';
 import type { BoneRole } from './graph/AnimGraphTypes';
 import type { SyncMap } from './graph/SyncMarkers';
-import type { RagdollInstance, RagdollTumbleBinding } from './ragdoll/RagdollTypes';
+import type { RagdollDeath, RagdollInstance, RagdollTumbleBinding } from './ragdoll/RagdollTypes';
 import type { RigidBodyAPI } from '../physics/types/PhysicsBodyTypes';
 
 /**
@@ -227,6 +227,12 @@ export type AnimationData = {
    * @internal
    */
   ragdollTumble?: RagdollTumbleBinding | null;
+  /**
+   * Its death (`startRagdollDeathAsync`): its clip's schedule, then its dead ragdoll's rest, until
+   * a stop revives it; none (null or left out) while it lives.
+   * @internal
+   */
+  ragdollDeath?: RagdollDeath | null;
   /**
    * Its bounds while they follow its pose (`setAnimationBounds`, a ragdoll showing): the spheres
    * written and the spawn's kept; none (null or left out) keeps the spawn's spheres.

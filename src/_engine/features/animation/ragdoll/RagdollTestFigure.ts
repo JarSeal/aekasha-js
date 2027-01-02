@@ -209,15 +209,19 @@ const gettingUp = (
   };
 };
 
+// p406 Phase 5: `death`
 /**
  * The figure's clips (with `makeRagdollTestImport`'s `withClips`): `stand` (its rest pose held for
- * 1 s), `getUpBack` (lying on its back, the head toward -z, up in 1 s, the root 0.6 m along +z) and
- * `getUpFront` (on its front, the head toward +z, the root 0.3 m along +x and 0.5 m along +z).
+ * 1 s), `getUpBack` (lying on its back, the head toward -z, up in 1 s, the root 0.6 m along +z),
+ * `getUpFront` (on its front, the head toward +z, the root 0.3 m along +x and 0.5 m along +z) and
+ * `death` (from standing onto its back in 1 s, `getUpBack`'s first frame at its end, no root
+ * travel; the hips going down at 0.85 m/s and turning back at 90°/s throughout).
  */
 export const RAGDOLL_TEST_CLIPS = {
   stand: 'stand',
   getUpBack: 'getUpBack',
   getUpFront: 'getUpFront',
+  death: 'death',
 } as const;
 
 /** The get-up clips' root travel on the ground (x, z), as `RAGDOLL_TEST_CLIPS` says. */
@@ -241,6 +245,25 @@ const makeClips = (): TransferableClip[] => [
   },
   gettingUp(RAGDOLL_TEST_CLIPS.getUpBack, 0.15, -90, RAGDOLL_TEST_GET_UP_TRAVEL.getUpBack),
   gettingUp(RAGDOLL_TEST_CLIPS.getUpFront, 0.2, 90, RAGDOLL_TEST_GET_UP_TRAVEL.getUpFront),
+  {
+    name: RAGDOLL_TEST_CLIPS.death,
+    buffer: writeClipBuffer([
+      {
+        target: HIPS,
+        path: CLIP_TRACK_PATH.TRANSLATION,
+        interpolation: CLIP_INTERPOLATION.LINEAR,
+        times: Float32Array.of(0, 1),
+        values: Float32Array.of(0, 1, 0, 0, 0.15, 0),
+      },
+      {
+        target: HIPS,
+        path: CLIP_TRACK_PATH.ROTATION,
+        interpolation: CLIP_INTERPOLATION.LINEAR,
+        times: Float32Array.of(0, 1),
+        values: Float32Array.of(0, 0, 0, 1, ...aboutX(-90)),
+      },
+    ]),
+  },
 ];
 
 /**

@@ -87,6 +87,7 @@ export {
   startRagdollAsync,
   stopRagdoll,
 } from './ragdoll/RagdollApi';
+export { startRagdollDeathAsync } from './ragdoll/RagdollDeath';
 export { setRagdollOnTumble } from './ragdoll/RagdollTumble';
 export type {
   CreateRagdollOptions,
@@ -97,9 +98,11 @@ export type {
   RagdollImpulse,
   RagdollMode,
   RagdollStartPose,
+  RagdollRest,
   RagdollState,
   RagdollTetherOptions,
   RagdollTumbleOptions,
+  StartRagdollDeathOptions,
   StartRagdollOptions,
   StopRagdollOptions,
 } from './ragdoll/RagdollTypes';

@@ -13,6 +13,7 @@ import {
   setRagdollCharacterMode,
   withCharacterGetUp,
 } from './RagdollCharacter';
+import { endRagdollDeath } from './RagdollDeathEnd';
 import { writeRagdollFacts } from './RagdollFacts';
 import { getRagdollRuntime, setRagdollRuntime, type RagdollRuntime } from './RagdollSeam';
 import {
@@ -40,8 +41,11 @@ export const loadRagdollRuntimeAsync = () =>
     return ragdollRuntime;
   }));
 
-/** An instance a ragdoll can be made for, or why not */
-const checkInstance = (
+/**
+ * An instance a ragdoll can be made for, or why not.
+ * @internal
+ */
+export const checkRagdollInstance = (
   entityId: number,
   world: ECSWorld
 ): { data: AnimationData; why?: undefined } | { data?: undefined; why: string } => {
@@ -86,7 +90,7 @@ export const createRagdollAsync = async (
   opts: CreateRagdollOptions
 ): Promise<boolean> => {
   const world = opts.world ?? getECSWorld();
-  const checked = checkInstance(entityId, world);
+  const checked = checkRagdollInstance(entityId, world);
   if (checked.why) {
     lwarn(`createRagdollAsync: entity ${entityId} gets no ragdoll: ${checked.why}.`);
     return false;
@@ -213,7 +217,7 @@ export const startRagdollAsync = async (
 ): Promise<boolean> => {
   const world = opts.world ?? getECSWorld();
   const label = `startRagdollAsync (entity ${entityId})`;
-  const checked = checkInstance(entityId, world);
+  const checked = checkRagdollInstance(entityId, world);
   const step = getPhysicsSubStepIndex();
   const why =
     checked.why ??
@@ -296,8 +300,12 @@ export const startRagdollAsync = async (
  * capsule goes under the pelvis along the trunk, `ragdollGetUp` is `NONE`, and the pose blends back
  * at once. The place is read from the bodies at the call: a
  * `SIMULATED` stop's at the step, so deterministic on `MAIN_THREAD`.
- * @returns whether it stopped a ragdoll or a waiting start: false for an instance without one
- * going, and (warned) for a `SIMULATED` stop outside an `APP_PHYSICS_STEP` system
+ *
+ * On a dead instance (`startRagdollDeathAsync`) the stop revives it: a dead ragdoll, frozen or
+ * not, gets up as any (the Fact `dead` false); a death whose clip still plays is cancelled, its
+ * character given back where it stands.
+ * @returns whether it stopped a ragdoll, a waiting start or a death: false for an instance without
+ * one going, and (warned) for a `SIMULATED` stop outside an `APP_PHYSICS_STEP` system
  * @example
  * ```ts
  * import { stopRagdoll } from 'aekasha/animation';
@@ -309,19 +317,28 @@ export const stopRagdoll = (entityId: number, opts: StopRagdollOptions = {}): bo
   const world = opts.world ?? getECSWorld();
   const data = world.getComponent(entityId, ComponentType.ANIMATION);
   const runtime = getRagdollRuntime();
-  if (!data?.ragdoll || !runtime) return false;
-  if (data.ragdoll.mode === 'SIMULATED' && getPhysicsSubStepIndex() < 0) {
+  const death = data?.ragdollDeath;
+  const mode = data?.ragdoll?.mode ?? death?.mode;
+  if (!mode) return false;
+  if (mode === 'SIMULATED' && getPhysicsSubStepIndex() < 0) {
     lwarn(
       `stopRagdoll (entity ${entityId}): not stopped: a SIMULATED ragdoll is stopped inside an APP_PHYSICS_STEP system.`
     );
     return false;
   }
+  // A death whose ragdoll isn't going yet: cancelled (a waiting start dropped too)
+  if (data && death && death.state !== 'DEAD') {
+    endRagdollDeath(data, false);
+    if (data.ragdoll?.pendingStart && runtime) runtime.stop(data, entityId, world, opts);
+    return true;
+  }
+  if (!data?.ragdoll || !runtime) return false;
   return runtime.stop(data, entityId, world, opts);
 };
 
 /**
- * An animated instance's ragdoll: its mode, whether it's going, the weight the pose takes its
- * bodies' at, its bodies' count and how many sleep.
+ * An animated instance's ragdoll: its mode, whether it's going, dead, frozen or a tumble's, the
+ * weight the pose takes its bodies' at, its bodies' count and how many sleep.
  * @returns the state, or undefined without a ragdoll
  * @example
  * ```ts
@@ -340,6 +357,9 @@ export const getRagdollState = (entityId: number, world?: ECSWorld): RagdollStat
   return {
     mode: ragdoll.mode,
     isActive: ragdoll.phase === 'ACTIVE' || ragdoll.pendingStart !== null,
+    isDead: !!data.ragdollDeath,
+    isFrozen: ragdoll.phase === 'FROZEN',
+    isTumble: !!ragdoll.tumble,
     weight: ragdoll.numbers[RAGDOLL_NUMBER.WEIGHT],
     bodyCount: isCreating ? 0 : ragdoll.bodies.length,
     sleeping: getRagdollRuntime()?.countSleeping(data, ecsWorld),

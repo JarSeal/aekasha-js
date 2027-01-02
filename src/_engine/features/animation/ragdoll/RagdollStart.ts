@@ -1,5 +1,6 @@
 // A ragdoll's start (p406 Phase 3, K6-K7): the bodies' world poses and velocities for each `from`,
-// and the shown poses' records a `SHOWN` start takes its velocities from. In the runtime's chunk.
+// and the shown poses' records a `SHOWN` start takes its velocities from; a clip start's own motion
+// on top of the root's (p406 Phase 5, T5). In the runtime's chunk.
 // The records are written every posed frame of a pooled `VISUAL` ragdoll, so that path allocates
 // nothing and takes its doubles in typed arrays (integers only as arguments: V8 boxes a double
 // passed to a call it doesn't inline). A pose is 7 floats (position, rotation x y z w), a
@@ -233,6 +234,50 @@ export const writeRootVelocities = (
 };
 
 /**
+ * A body's velocity from its pose in `earlier` (at `e`) to its pose in `later` (at `l`) over `dt`
+ * seconds: linear, then angular (the shorter turn), written (or added, `isAdd`) at `out[v]`.
+ */
+const writePoseVelocity = (
+  later: Float64Array,
+  l: number,
+  earlier: Float64Array,
+  e: number,
+  dt: number,
+  out: Float64Array,
+  v: number,
+  isAdd: boolean
+) => {
+  const keep = isAdd ? 1 : 0;
+  out[v] = out[v] * keep + (later[l] - earlier[e]) / dt;
+  out[v + 1] = out[v + 1] * keep + (later[l + 1] - earlier[e + 1]) / dt;
+  out[v + 2] = out[v + 2] * keep + (later[l + 2] - earlier[e + 2]) / dt;
+  // The turn from the earlier to the later: q1 × q0⁻¹, the shorter way
+  const ax = later[l + 3];
+  const ay = later[l + 4];
+  const az = later[l + 5];
+  const aw = later[l + 6];
+  const bx = -earlier[e + 3];
+  const by = -earlier[e + 4];
+  const bz = -earlier[e + 5];
+  const bw = earlier[e + 6];
+  let x = aw * bx + ax * bw + ay * bz - az * by;
+  let y = aw * by - ax * bz + ay * bw + az * bx;
+  let z = aw * bz + ax * by - ay * bx + az * bw;
+  const w = aw * bw - ax * bx - ay * by - az * bz;
+  if (w < 0) {
+    x = -x;
+    y = -y;
+    z = -z;
+  }
+  const sin = Math.sqrt(x * x + y * y + z * z);
+  // The angle over the sine (2 as the turn goes to 0), over the time
+  const k = (sin > 1e-9 ? (2 * Math.atan2(sin, Math.abs(w))) / sin : 2) / dt;
+  out[v + 3] = out[v + 3] * keep + x * k;
+  out[v + 4] = out[v + 4] * keep + y * k;
+  out[v + 5] = out[v + 5] * keep + z * k;
+};
+
+/**
  * Each body's velocity over the two shown poses recorded last, 6 floats a body into `out`.
  * @internal
  * @returns false when there aren't two recent ones (the caller takes the root's)
@@ -254,37 +299,37 @@ export const writeRecordVelocities = (
   const e = (1 - latest) * slot;
   for (let b = 0; b < count; b++) {
     const p = b * POSE_FLOATS;
-    const v = b * VELOCITY_FLOATS;
-    out[v] = (records[l + p] - records[e + p]) / dt;
-    out[v + 1] = (records[l + p + 1] - records[e + p + 1]) / dt;
-    out[v + 2] = (records[l + p + 2] - records[e + p + 2]) / dt;
-    // The turn from the earlier to the latest: q1 × q0⁻¹, the shorter way
-    const ax = records[l + p + 3];
-    const ay = records[l + p + 4];
-    const az = records[l + p + 5];
-    const aw = records[l + p + 6];
-    const bx = -records[e + p + 3];
-    const by = -records[e + p + 4];
-    const bz = -records[e + p + 5];
-    const bw = records[e + p + 6];
-    let x = aw * bx + ax * bw + ay * bz - az * by;
-    let y = aw * by - ax * bz + ay * bw + az * bx;
-    let z = aw * bz + ax * by - ay * bx + az * bw;
-    let w = aw * bw - ax * bx - ay * by - az * bz;
-    if (w < 0) {
-      x = -x;
-      y = -y;
-      z = -z;
-      w = -w;
-    }
-    const sin = Math.sqrt(x * x + y * y + z * z);
-    // The angle over the sine (2 as the turn goes to 0), over the time
-    const k = (sin > 1e-9 ? (2 * Math.atan2(sin, w)) / sin : 2) / dt;
-    out[v + 3] = x * k;
-    out[v + 4] = y * k;
-    out[v + 5] = z * k;
+    writePoseVelocity(records, l + p, records, e + p, dt, out, b * VELOCITY_FLOATS, false);
   }
   return true;
+};
+
+/**
+ * A clip start's own motion added to each body's velocity in `out` (6 floats a body; the root's
+ * already there): the clip's pose `step` seconds before `from.time` (clamped at its start) against
+ * the start's poses in `poses`, placed the same. So a death from its clip keeps falling the way the
+ * clip fell. Once a start: it allocates.
+ * @internal
+ */
+export const addClipVelocities = (
+  data: AnimationData,
+  ragdoll: Pick<RagdollInstance, 'plan' | 'scale'>,
+  from: Extract<RagdollStartPose, { clip: unknown }>,
+  root: Float64Array,
+  poses: Float64Array,
+  step: number,
+  out: Float64Array
+) => {
+  const earlierTime = Math.max(0, from.time - step);
+  const dt = from.time - earlierTime;
+  if (!(dt > 0)) return;
+  const earlier = new Float64Array(poses.length);
+  if (writeStartPoses(data, ragdoll, { clip: from.clip, time: earlierTime }, root, earlier)) return;
+  const count = ragdoll.plan.bodies.length;
+  for (let b = 0; b < count; b++) {
+    const p = b * POSE_FLOATS;
+    writePoseVelocity(poses, p, earlier, p, dt, out, b * VELOCITY_FLOATS, true);
+  }
 };
 
 /**

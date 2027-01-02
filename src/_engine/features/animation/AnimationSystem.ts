@@ -273,7 +273,8 @@ export const ANIMATION_STEP_ORDER = -1;
 
 /**
  * Advances the world's simulated instances (a prop with kinematic bodies) by the fixed step and
- * moves their bodies, and steps the ragdolls (their get-ups at rest, the tumbles' tethers), while
+ * moves their bodies, and steps the ragdolls (the deaths' schedules, their get-ups and freezes at
+ * rest, the tumbles' tethers), while
  * it has instances (the `ANIMATION` step system, `APP_PHYSICS_STEP`).
  * @internal
  */
@@ -285,7 +286,7 @@ export const animationStepSystem = (world: ECSWorld, dt: number) => {
   if (isMeasuring) endAnimationStepTiming();
   // p406 Phase 4: the ragdolls getting up at rest, before the brains (here, not a system of its own
   // added at the first such start: a system added while its stage runs shifts the stage's list);
-  // Phase 5: the tumbles' tethers
+  // Phase 5: the deaths' schedules, the dead ragdolls' freezes and the tumbles' tethers
   getRagdollRuntime()?.step(world, dt);
 };
 

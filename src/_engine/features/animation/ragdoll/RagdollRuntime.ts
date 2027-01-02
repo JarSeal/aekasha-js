@@ -9,7 +9,9 @@
 // push: `RagdollStart.ts`' poses; a character's body handed off, p406 Phase 4), the stop (disabled
 // where they lie; a character's capsule put at its get-up's place, `RagdollGetUp.ts`, or its get-up
 // played where the capsule is, p406 Phase 5), the shown poses' records and the physics step's work
-// (the get-ups at rest, `RagdollAtRest.ts`; the tumbles' tethers, `RagdollTether.ts`).
+// (the deaths' schedules, `RagdollDeath.ts`; the get-ups and the dead's freezes at rest,
+// `RagdollAtRest.ts`; the tumbles' tethers, `RagdollTether.ts`). A start on an instance whose death
+// waits for it (p406 Phase 5, T4) marks it dead: its character held, its rest asked for.
 import * as THREE from 'three/webgpu';
 import { IS_DEBUG_ENV } from '../../../kernel/config/Config';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
@@ -21,7 +23,7 @@ import { RAGDOLL_COLLISION_GROUPS } from '../../physics/InteractionGroups';
 import { addPhysicsSettleWait, createPhysicsEntity } from '../../physics/PhysicsEntity';
 import { createJoint } from '../../physics/PhysicsJoints';
 import type { JointParams } from '../../physics/types/PhysicsJointTypes';
-import { getPhysicsWorld, isWorkerTarget } from '../../physics/PhysicsState';
+import { getPhysicsState, getPhysicsWorld, isWorkerTarget } from '../../physics/PhysicsState';
 import { getAnimationClock, getAnimationInstances } from '../AnimationSystem';
 import type { AnimationData } from '../AnimationTypes';
 import { findSceneRigRagdoll, findSceneRigRoles } from '../graph/AnimGraphSceneData';
@@ -30,13 +32,16 @@ import type { RagdollPlan, RagdollPlanMesh } from './RagdollPlan';
 import { getRigRagdollPlan } from './RagdollPlanCache';
 import type { RagdollRuntime } from './RagdollSeam';
 import type { CharacterObject } from '../../character/CharacterTypes';
-import { checkRagdollsAtRest, createRagdollAtRest } from './RagdollAtRest';
+import { checkRagdollsAtRest, createRagdollAtRest, createRagdollFreeze } from './RagdollAtRest';
 import { findRagdollCharacter, getHandOffMode, setRagdollCharacterMode } from './RagdollCharacter';
+import { stepRagdollDeaths } from './RagdollDeath';
+import { endRagdollDeath } from './RagdollDeathEnd';
 import { writeRagdollFacts } from './RagdollFacts';
 import { readRagdollBodyPoses, writeRagdollGetUpPlace } from './RagdollGetUp';
 import { applyRagdollPose, holdRagdollFrame, releaseRagdollPresentation } from './RagdollStage';
 import { pullRagdollTethers } from './RagdollTether';
 import {
+  addClipVelocities,
   POSE_FLOATS,
   recordShownPoses,
   VELOCITY_FLOATS,
@@ -249,15 +254,14 @@ const buildRagdollAsync = async (
   return true;
 };
 
-/** A character a ragdoll still holds (`HELD`, `DETACHED`) back to its controller where its capsule
- * is (a delete's; a stop places it) */
+/** A character a ragdoll still holds (`HELD`, `DETACHED`: a death detaches a `VISUAL` one's too)
+ * back to its controller where its capsule is (a delete's; a stop places it) */
 const releaseCharacter = (ragdoll: RagdollInstance) => {
   const character = ragdoll.character;
   ragdoll.character = null;
-  if (character && ragdoll.phase === 'ACTIVE') {
-    if (character.controlMode === getHandOffMode(ragdoll.mode)) {
-      setRagdollCharacterMode(character, 'CONTROLLED');
-    }
+  if (character && (ragdoll.phase === 'ACTIVE' || ragdoll.phase === 'FROZEN')) {
+    const mode = character.controlMode;
+    if (mode === 'HELD' || mode === 'DETACHED') setRagdollCharacterMode(character, 'CONTROLLED');
   }
 };
 
@@ -271,6 +275,8 @@ const deleteRagdoll = (data: AnimationData, world: ECSWorld) => {
   ragdoll.atRest = null;
   ragdoll.tumble = null;
   data.ragdoll = null;
+  // Its death ends with it (the Fact `dead` written with the others)
+  endRagdollDeath(data, false);
   writeRagdollFacts(data, false, 'NONE');
   // A blend stops at once: the animation's pose at the root's place from the next frame
   if (ragdoll.isPosing) releaseRagdollPresentation(data);
@@ -340,6 +346,7 @@ const createRagdoll = (
     isGetUpAtCapsule: false,
     tumble: null,
     atRest: null,
+    isFrozenPosed: false,
     numbers: new Float64Array(RAGDOLL_NUMBER_COUNT),
     records: new Float64Array(2 * count * POSE_FLOATS),
     scratch: {
@@ -423,6 +430,25 @@ const clearRecords = (ragdoll: RagdollInstance) => {
   ragdoll.numbers[RAGDOLL_NUMBER.RECORD_COUNT] = 0;
 };
 
+/** A ragdoll just started on an instance whose death waits for it: dead, its character the
+ * death's (the schedule sets its control mode), no tumble's, its rest asked for (a `FREEZE` at rest)
+ * and the death's call resolved */
+const markDead = (data: AnimationData, entityId: number) => {
+  const ragdoll = data.ragdoll!;
+  const death = data.ragdollDeath!;
+  death.state = 'DEAD';
+  ragdoll.character = death.character ?? ragdoll.character;
+  ragdoll.tumble = null;
+  ragdoll.atRest =
+    death.rest === 'FREEZE'
+      ? createRagdollFreeze(entityId, ragdoll.plan.bodies.length, death.opts.atRest)
+      : null;
+  death.removeListener?.();
+  death.removeListener = null;
+  death.settle?.(true);
+  death.settle = null;
+};
+
 /** Starts a pooled ragdoll (or pushes one already going), handing `character` off: the API's
  * checks done */
 const startRagdoll: RagdollRuntime['start'] = (data, entityId, world, opts, root, character) => {
@@ -445,6 +471,18 @@ const startRagdoll: RagdollRuntime['start'] = (data, entityId, world, opts, root
   const isShownMotion =
     from === 'SHOWN' && writeRecordVelocities(ragdoll, getAnimationClock(world), velocities);
   if (!isShownMotion) writeRootVelocities(count, root, poses, velocities);
+  // A clip's own motion on top (T5): a death from its clip keeps falling as the clip fell
+  if (typeof from === 'object') {
+    addClipVelocities(
+      data,
+      ragdoll,
+      from,
+      root,
+      poses,
+      getPhysicsState().timestepRatio,
+      velocities
+    );
+  }
   if (IS_DEBUG_ENV && ragdoll.mode === 'SIMULATED') checkPgsIterations(label);
   for (let b = 0; b < count; b++) {
     const bodyEntityId = ragdoll.bodies[b].entityId;
@@ -471,6 +509,7 @@ const startRagdoll: RagdollRuntime['start'] = (data, entityId, world, opts, root
   ragdoll.tumble = null;
   ragdoll.atRest = character ? createRagdollAtRest(entityId, count, opts.getUp) : null;
   if (character) setRagdollCharacterMode(character, getHandOffMode(ragdoll.mode));
+  if (data.ragdollDeath && data.ragdollDeath.state !== 'DEAD') markDead(data, entityId);
   writeRagdollFacts(data, true, 'NONE');
   const { numbers } = ragdoll;
   const blendTime = opts.blendTime ?? 0.1;
@@ -613,8 +652,10 @@ const stopRagdoll: RagdollRuntime['stop'] = (data, entityId, world, opts) => {
     ragdoll.pendingStart = null;
     return true;
   }
-  if (ragdoll.phase !== 'ACTIVE') return false;
+  if (ragdoll.phase !== 'ACTIVE' && ragdoll.phase !== 'FROZEN') return false;
   if (!checkBodies(data, world, `stopRagdoll (entity ${entityId})`)) return true;
+  // A revive (T7): the death ends, the Fact `dead` false at once (the get-up's rows read `ragdoll`)
+  endRagdollDeath(data, false);
   for (const body of ragdoll.bodies) world.getRigidBody(body.entityId)!.setEnabled(false);
   // The pose as shown (the stage's last): what the blend back holds the body bones at, where the
   // meshes are now in the world (the root may move under them)
@@ -632,6 +673,7 @@ const stopRagdoll: RagdollRuntime['stop'] = (data, entityId, world, opts) => {
   ragdoll.isGetUpAtCapsule = false;
   ragdoll.atRest = null;
   ragdoll.tumble = null;
+  ragdoll.isFrozenPosed = false;
   const character = ragdoll.character;
   const getUp = opts.getUp;
   const isAtCapsule = typeof getUp === 'object' && getUp.at === 'CAPSULE';
@@ -669,9 +711,11 @@ export const ragdollRuntime: RagdollRuntime = {
   stop: stopRagdoll,
   countSleeping,
   step: (world, dt) => {
+    stepRagdollDeaths(world, dt);
     checkRagdollsAtRest(world, dt);
     pullRagdollTethers(world, dt);
   },
+  markDead,
   checkSimulatedWorld: (label) => {
     if (IS_DEBUG_ENV) checkPgsIterations(label);
   },
@@ -685,6 +729,7 @@ export const ragdollRuntime: RagdollRuntime = {
     // Physics' exit deletes the bodies with every physics entity: only the state goes here
     const { data } = getAnimationInstances(world);
     for (const instance of data) {
+      endRagdollDeath(instance, false);
       if (!instance.ragdoll) continue;
       if (instance.ragdoll.isPosing) releaseRagdollPresentation(instance);
       instance.ragdoll.isDeleted = true;

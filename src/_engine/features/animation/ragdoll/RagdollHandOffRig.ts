@@ -95,6 +95,7 @@ export const HAND_OFF_PLAIN_GRAPH = defineAnimGraph({
 /** The clips by the graphs' slots */
 export const HAND_OFF_CLIPS = {
   stand: RAGDOLL_TEST_CLIPS.stand,
+  death: RAGDOLL_TEST_CLIPS.death,
   getUpFront: RAGDOLL_TEST_CLIPS.getUpFront,
   getUpBack: RAGDOLL_TEST_CLIPS.getUpBack,
 };

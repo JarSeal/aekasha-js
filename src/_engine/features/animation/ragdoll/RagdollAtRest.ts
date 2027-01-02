@@ -5,13 +5,21 @@
 // (`anchor`, taken again whenever one has) for `AT_REST_WINDOW`. The bodies are read at the step
 // (`readPoseInto`: the step's state on `MAIN_THREAD`, the latched snapshot on a worker), so on
 // `MAIN_THREAD` a `SIMULATED` ragdoll gets up at the same step on every visit. In the runtime's chunk;
-// every step of a waiting ragdoll runs it, so it allocates nothing.
+// every step of a waiting ragdoll runs it, so it allocates nothing. A dead ragdoll's `FREEZE` (p406
+// Phase 5, T6) is checked the same way, and freezes it at rest instead: its bodies disabled where they
+// lie at that step, their poses kept for the stage's last pose (`FROZEN`).
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import { getPhysicsSubStepIndex } from '../../physics/PhysicsStepping';
 import { getAnimationInstances } from '../AnimationSystem';
 import { getRagdollRuntime } from './RagdollSeam';
 import { POSE_FLOATS } from './RagdollStart';
-import type { RagdollAtRest, RagdollInstance, StartRagdollOptions } from './RagdollTypes';
+import { readRagdollBodyPoses } from './RagdollGetUp';
+import type {
+  RagdollAtRest,
+  RagdollAtRestOptions,
+  RagdollInstance,
+  StartRagdollOptions,
+} from './RagdollTypes';
 
 /** Seconds every body has to stay within `still` of its anchor */
 const AT_REST_WINDOW = 0.5;
@@ -27,6 +35,22 @@ const pose = new Float64Array(POSE_FLOATS);
 /** The stop's options (its get-up by the graph's default slots) */
 const stopOptions: { getUp: true; world: ECSWorld | undefined } = { getUp: true, world: undefined };
 
+/** A get-up's or a freeze's at-rest check */
+const makeAtRest = (
+  entityId: number,
+  count: number,
+  opts: RagdollAtRestOptions,
+  isFreeze: boolean
+): RagdollAtRest => ({
+  entityId,
+  isFreeze,
+  minTime: opts.minTime ?? DEFAULT_MIN_TIME,
+  still: opts.still ?? DEFAULT_STILL,
+  startStep: -1,
+  anchorStep: -1,
+  anchor: new Float64Array(count * 3),
+});
+
 /**
  * A start's get-up at rest for a ragdoll of `count` bodies, null for `'MANUAL'` (the default).
  * @internal
@@ -37,16 +61,18 @@ export const createRagdollAtRest = (
   getUp: StartRagdollOptions['getUp']
 ): RagdollAtRest | null => {
   if (!getUp || getUp === 'MANUAL') return null;
-  const opts = typeof getUp === 'object' ? getUp.atRest : {};
-  return {
-    entityId,
-    minTime: opts.minTime ?? DEFAULT_MIN_TIME,
-    still: opts.still ?? DEFAULT_STILL,
-    startStep: -1,
-    anchorStep: -1,
-    anchor: new Float64Array(count * 3),
-  };
+  return makeAtRest(entityId, count, typeof getUp === 'object' ? getUp.atRest : {}, false);
 };
+
+/**
+ * A dead ragdoll's freeze at rest for a ragdoll of `count` bodies (`rest: 'FREEZE'`).
+ * @internal
+ */
+export const createRagdollFreeze = (
+  entityId: number,
+  count: number,
+  opts: RagdollAtRestOptions = {}
+): RagdollAtRest => makeAtRest(entityId, count, opts, true);
 
 /** Every body's position at this step into the anchor */
 const takeAnchor = (
@@ -83,8 +109,21 @@ const isStill = (ragdoll: RagdollInstance, atRest: RagdollAtRest, world: ECSWorl
 };
 
 /**
+ * Freezes a dead ragdoll where it lies: its bodies disabled at this step (a `SIMULATED` one leaves
+ * the world), their poses kept (`scratch.poses`, read first) for the stage's last pose.
+ * @internal
+ */
+export const freezeRagdoll = (ragdoll: RagdollInstance, world: ECSWorld) => {
+  readRagdollBodyPoses(ragdoll, world, ragdoll.scratch.poses);
+  for (const body of ragdoll.bodies) world.getRigidBody(body.entityId)!.setEnabled(false);
+  ragdoll.atRest = null;
+  ragdoll.phase = 'FROZEN';
+  ragdoll.isFrozenPosed = false;
+};
+
+/**
  * At a physics step: each ragdoll waiting to get up at rest checked, and stopped with its get-up
- * once it lies still (the runtime's `step`).
+ * once it lies still (the runtime's `step`); a dead one's `FREEZE` frozen.
  * @internal
  */
 export const checkRagdollsAtRest = (world: ECSWorld, dt: number) => {
@@ -107,6 +146,11 @@ export const checkRagdollsAtRest = (world: ECSWorld, dt: number) => {
     }
     if ((step - atRest.startStep) * dt < atRest.minTime - TIME_EPSILON) continue;
     if ((step - atRest.anchorStep) * dt < AT_REST_WINDOW - TIME_EPSILON) continue;
+    if (atRest.isFreeze) {
+      freezeRagdoll(ragdoll, world);
+      data[i].player.dirty = true;
+      continue;
+    }
     stopOptions.world = world;
     getRagdollRuntime()!.stop(data[i], atRest.entityId, world, stopOptions);
     stopOptions.world = undefined;

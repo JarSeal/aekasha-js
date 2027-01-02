@@ -10,13 +10,21 @@ import { canDrawRagdolls, isRagdollDrawn, setRagdollDrawn } from './_dbg__Ragdol
 
 /**
  * A ragdoll's state in a line: `VISUAL · active · weight 0.62` (`blending back` after a stop,
- * `pooled` at rest).
+ * `pooled` at rest, `frozen` a dead one frozen), then `dead` and `tumble` when it is.
  * @internal
  */
 export const formatRagdollState = (state: RagdollState | undefined) => {
   if (!state) return 'none';
-  const phase = state.isActive ? 'active' : state.weight > 0 ? 'blending back' : 'pooled';
-  return `${state.mode} · ${phase} · weight ${state.weight.toFixed(2)}`;
+  const phase = state.isFrozen
+    ? 'frozen'
+    : state.isActive
+      ? 'active'
+      : state.weight > 0
+        ? 'blending back'
+        : 'pooled';
+  const dead = state.isDead ? ' · dead' : '';
+  const tumble = state.isTumble ? ' · tumble' : '';
+  return `${state.mode} · ${phase} · weight ${state.weight.toFixed(2)}${dead}${tumble}`;
 };
 
 /**
@@ -53,7 +61,7 @@ export const getRagdollFolder = (
         kind: 'monitor',
         readonly: true,
         interval: 'refresh',
-        hint: 'Its mode, whether it shows (startRagdollAsync, until a stop) and the weight of its pose over the animation',
+        hint: "Its mode, whether it shows (startRagdollAsync, until a stop) or lies frozen, the weight of its pose over the animation, and whether it's dead (startRagdollDeathAsync) or a tumble's (setRagdollOnTumble)",
       },
       {
         label: 'Bodies',

@@ -42,8 +42,15 @@ const disposeInstance = (entityId: number, world: ECSWorld) => {
   const data = world.getComponent(entityId, ComponentType.ANIMATION);
   if (data) for (const skeleton of data.skeletons) skeleton.dispose();
   if (data?.ragdoll) getRagdollRuntime()?.delete(data, world);
-  // p406 Phase 5: its tumbles' listener
+  // p406 Phase 5: its tumbles' listener, and a death's still waiting for its ragdoll (the ragdoll's
+  // delete ends a going one's)
   data?.ragdollTumble?.remove();
+  const death = data?.ragdollDeath;
+  if (death) {
+    death.removeListener?.();
+    death.settle?.(false);
+    data.ragdollDeath = null;
+  }
   detachInstanceSockets(entityId, world);
   untrackAnimationInstance(entityId, world);
 };

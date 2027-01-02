@@ -183,13 +183,57 @@ export type RagdollTumbleOptions = {
   tether?: RagdollTetherOptions | false;
 };
 
+/**
+ * How a dead ragdoll rests once it lies still (`startRagdollDeathAsync`'s `rest`):
+ * - `FREEZE`: its bodies leave the simulation where they lie and its pose is held, so the instance
+ *   is no longer posed (no bone, graph or body work a frame) until a stop, a start or a delete.
+ * - `SLEEP`: its bodies stay in the world and the physics world puts them to sleep; a hit wakes
+ *   them. Each posed frame reads them.
+ */
+export type RagdollRest = 'FREEZE' | 'SLEEP';
+
+/**
+ * `startRagdollDeathAsync`'s options: the ragdoll's mode, the death clip's slot and notify on the
+ * instance's graph, the start's pose, push and blend, and how it rests.
+ */
+export type StartRagdollDeathOptions = {
+  /** The ragdoll's mode (default: its pooled ragdoll's; required without one). */
+  mode?: RagdollMode;
+  /** The instance's graph's clip slot its death AnimState plays (default `'death'`). */
+  slot?: string;
+  /** The clip's notify the ragdoll starts at (default `'ragdoll'`): where the knees give. */
+  notify?: string;
+  /** The pose the bodies start in (default: a `SIMULATED` one the clip's at the notify's time,
+   * placed by the root at the step, else the plan's `'REFERENCE'`; a `VISUAL` one the shown pose,
+   * moving as it moved). */
+  from?: RagdollStartPose;
+  /** A push at the start. */
+  impulse?: RagdollImpulse;
+  /** How it rests once it lies still (default `FREEZE` for `VISUAL`, `SLEEP` for `SIMULATED`). */
+  rest?: RagdollRest;
+  /** When it lies still enough to freeze (`rest: 'FREEZE'`). */
+  atRest?: RagdollAtRestOptions;
+  /** Seconds the pose blends from the animation's to the bodies' (default 0: the bodies start at
+   * the clip's pose, and the graph's ragdoll AnimState would show under a blend). */
+  blendTime?: number;
+  /** The instance's world (default: the default world, the only one with physics). */
+  world?: ECSWorld;
+};
+
 /** An instance's ragdoll as `getRagdollState` reads it. */
 export type RagdollState = {
   /** Its mode. */
   mode: RagdollMode;
-  /** Whether its bodies are in the simulation (started, not stopped), or a start is waiting for
-   * them to be made. */
+  /** Whether its bodies are in the simulation (started, not stopped, not frozen), or a start is
+   * waiting for them to be made. */
   isActive: boolean;
+  /** Whether it's dead (`startRagdollDeathAsync`, its clip playing included) until a stop. */
+  isDead: boolean;
+  /** Whether a dead ragdoll lies frozen (`rest: 'FREEZE'`): its bodies out of the simulation, its
+   * pose held. */
+  isFrozen: boolean;
+  /** Whether it shows its character's tumble (`setRagdollOnTumble`). */
+  isTumble: boolean;
   /** The weight the pose takes the bodies' at, 0 to 1. */
   weight: number;
   /** Its bodies' count (0 while they're being made). */
@@ -199,12 +243,13 @@ export type RagdollState = {
 };
 
 /**
- * Where a ragdoll is in its life: its bodies being made, made and pooled (disabled), started, or
+ * Where a ragdoll is in its life: its bodies being made, made and pooled (disabled), started,
  * stopped on a character and showing its last pose until the capsule shows at the get-up's place
- * (its bodies pooled meanwhile).
+ * (its bodies pooled meanwhile), or dead and frozen where it lay (its bodies disabled, its pose
+ * held).
  * @internal
  */
-export type RagdollPhase = 'CREATING' | 'POOLED' | 'ACTIVE' | 'HANDING_BACK';
+export type RagdollPhase = 'CREATING' | 'POOLED' | 'ACTIVE' | 'HANDING_BACK' | 'FROZEN';
 
 /**
  * The side a ragdoll lies on at a stop: its get-up's.
@@ -221,6 +266,8 @@ export type RagdollSide = 'FRONT' | 'BACK';
 export type RagdollAtRest = {
   /** The instance's entity (the stop's). */
   readonly entityId: number;
+  /** Whether it freezes at rest (a death's `FREEZE`) rather than stopping with its get-up. */
+  readonly isFreeze: boolean;
   /** Seconds from the start before it may get up. */
   readonly minTime: number;
   /** Metres a body may move and still lie still. */
@@ -310,6 +357,56 @@ export type RagdollTumbleBinding = {
 };
 
 /**
+ * Where a death is (`RagdollDeath.state`): its clip playing toward its notify, its ragdoll's start
+ * called but not yet going (a create to wait for), or dead (its ragdoll going or frozen).
+ * @internal
+ */
+export type RagdollDeathState = 'CLIP' | 'STARTING' | 'DEAD';
+
+/**
+ * An instance's death (`AnimationData.ragdollDeath`), from `startRagdollDeathAsync` until a stop,
+ * a delete or a start that failed: its character, its clip and the step schedule (counted from the
+ * call's step), its start's options and its rest.
+ * @internal
+ */
+export type RagdollDeath = {
+  /** The instance's entity. */
+  readonly entityId: number;
+  /** Its world. */
+  readonly world: ECSWorld;
+  /** The ragdoll's mode. */
+  readonly mode: RagdollMode;
+  /** The character it rides on, null for none. */
+  readonly character: CharacterObject | null;
+  /** The death clip (its slot's), null for none (straight away). */
+  readonly clip: AnimationClipRef | null;
+  /** The notify's time in the clip (seconds): a `SIMULATED` start's pose. */
+  readonly clipTime: number;
+  /** Seconds from the call to the notify (its time over the AnimState's speed). */
+  readonly wait: number;
+  /** The notify's name's number (`getAnimationNotifyId`), -1 for none. */
+  readonly notifyId: number;
+  /** The call's options (the start's pose, push and blend, the rest). */
+  readonly opts: StartRagdollDeathOptions;
+  /** How it rests. */
+  readonly rest: RagdollRest;
+  /** Where it is. */
+  state: RagdollDeathState;
+  /** The call's step (-1 from frame code, until the first step that sees it). */
+  startStep: number;
+  /** The step the capsule is `DETACHED` at and a `SIMULATED` ragdoll starts at (-1 until known). */
+  fireStep: number;
+  /** The step a `VISUAL` ragdoll starts at if the notify never comes (-1 until known). */
+  fallbackStep: number;
+  /** Removes its notify listener (null for none). */
+  removeListener: (() => void) | null;
+  /** Resolves the call's promise: whether the ragdoll started (null once resolved). */
+  settle: ((isStarted: boolean) => void) | null;
+  /** The call's promise (a second call returns it). */
+  readonly promise: Promise<boolean>;
+};
+
+/**
  * A fallback start waiting for its ragdoll's bodies: a stop or a later start replaces it.
  * @internal
  */
@@ -367,8 +464,12 @@ export type RagdollInstance = {
   isGetUpAtCapsule: boolean;
   /** A tumble's ragdoll: its character and tether, from the start to the stop; null otherwise. */
   tumble: RagdollTumble | null;
-  /** A start's get-up at rest (`getUp: 'AT_REST'`), null without one. */
+  /** A start's get-up at rest (`getUp: 'AT_REST'`), or a death's freeze, null without one. */
   atRest: RagdollAtRest | null;
+  /** Whether a frozen ragdoll's pose was posed and held (`FROZEN`): the evaluator then skips the
+   * instance. Until then the stage poses it from the bodies' poses at the freeze's step
+   * (`scratch.poses`). */
+  isFrozenPosed: boolean;
   /** Scratch for a start's or a record's body poses (7 floats a body) and velocities (6). */
   readonly scratch: { readonly poses: Float64Array; readonly velocities: Float64Array };
   /** Whether it was deleted (a create in flight then undoes what it made). */
