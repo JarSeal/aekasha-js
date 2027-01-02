@@ -211,8 +211,8 @@ export type CharacterBodyPlan<Dims extends CharacterDimensions = CharacterDimens
  * - `FALL`: in the air without a jump (eg. off a ledge), or after a jump's highest point.
  * - `SLIDE`: grounded and sliding on too steep ground, or faster than the character moves by
  *   itself (eg. pushed). Slowing down after a move is not a slide.
- * - `TUMBLE`, `GET_UP`: knocked over (or in `PHYSICS_ONLY` control mode), and turning upright
- *   again.
+ * - `TUMBLE`, `GET_UP`: knocked over (or in the `PHYSICS_ONLY` or `DETACHED` control mode), and
+ *   turning upright again.
  */
 export type LocomotionState =
   | 'IDLE'
@@ -341,11 +341,42 @@ export type CharacterMotionFacts = {
 /**
  * Who moves the character's body:
  * - `CONTROLLED`: the controller (velocities, turning, upright rotation lock).
- * - `PHYSICS_ONLY`: physics alone (eg. a ragdoll). The controller applies no velocities, torques
- *   or rotation locks, and starts no tumbling, but keeps its data and locomotion state up to date.
- *   Back to `CONTROLLED`, the character gets up first (the getting-up path).
+ * - `PHYSICS_ONLY`: physics alone (eg. a knock-back). The controller applies no velocities,
+ *   torques or rotation locks, and starts no tumbling, but keeps its data and locomotion state up
+ *   to date (`TUMBLE`).
+ * - `HELD`: the controller keeps the body upright and where it stands, as `CONTROLLED` with no
+ *   input: the intent's moves, turn, `faceYaw`, jump and crouch are ignored (the per-step ones
+ *   still cleared as read), no tumble starts, and the capsules grip. Other bodies still meet it,
+ *   and a tumble already going on gets up as usual. A visual ragdoll's character is held.
+ * - `DETACHED`: the body is out of the simulation (disabled): nothing meets it and it doesn't
+ *   move. The controller keeps its data; its locomotion state is `TUMBLE`. A simulated ragdoll's
+ *   character is detached.
+ *
+ * From `PHYSICS_ONLY` or `DETACHED` into `CONTROLLED` or `HELD` the character gets up first (the
+ * getting-up path, `GET_UP`), and so does a change with a place (`CharacterControlModeOptions`);
+ * between `CONTROLLED` and `HELD` nothing else changes.
  */
-export type CharacterControlMode = 'CONTROLLED' | 'PHYSICS_ONLY';
+export type CharacterControlMode = 'CONTROLLED' | 'PHYSICS_ONLY' | 'HELD' | 'DETACHED';
+
+/** Where `setControlMode`'s place puts a character's body: upright, in world space. */
+export type CharacterPlace = {
+  /** The body's position (its origin: the capsule's centre for `HUMANOID_CAPSULE`). */
+  position: { x: number; y: number; z: number };
+  /** The facing, radians about +y, 0 facing +x (the controller's `charRotation`). */
+  yaw: number;
+};
+
+/** `setControlMode`'s options, read when the controller applies the change. */
+export type CharacterControlModeOptions = {
+  /**
+   * Into `CONTROLLED` only: the body is moved there upright with its velocities and forces reset
+   * (through `setTransform`, so the render interpolation shows the jump, no streak), then the
+   * character gets up (`GET_UP`). Upright already, it turns nothing: the state lasts
+   * `gettingUpDuration`, the time a brain's moves wait. Eg. a ragdoll's get-up, the capsule put
+   * where the get-up clip ends.
+   */
+  place?: CharacterPlace;
+};
 
 /** Configuration values by key (a controller's, or a brain's suggested defaults). */
 export type CharacterConfigValues = Readonly<Record<string, number | boolean | string>>;
@@ -417,6 +448,12 @@ export type CharacterObject = {
   /** Who moves the body. Change it with `setControlMode`: the controller applies it on its next
    * tick. */
   controlMode: CharacterControlMode;
+  /**
+   * The place `setControlMode` gave with the mode (a copy), taken and cleared by the controller's
+   * tick when it applies the change.
+   * @internal
+   */
+  controlPlace?: CharacterPlace;
   /** Set by the controller's creator once the character exists (until then nothing ticks). */
   controller?: CharacterController;
   /** What writes the intent once per step, before the controller ticks (eg. a player brain on

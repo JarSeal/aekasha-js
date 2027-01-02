@@ -28,6 +28,7 @@ import type { ColliderParams } from '../../../physics/types/PhysicsColliderTypes
 import type { PhysVector } from '../../../physics/types/PhysicsCommonTypes';
 import type { EntityWorldBounds } from '../../../physics/types/PhysicsWorldBoundsTypes';
 import { createCast, isWorkerTarget } from './Casts';
+import { applyControlMode } from './ControlMode';
 import { updateCrouch } from './Crouch';
 import {
   BAKED_CONFIG_KEYS,
@@ -59,7 +60,7 @@ import {
   writeVelocityState,
 } from './Locomotion';
 import { followMovingPlatform } from './Platform';
-import { applyControlMode, applyPendingTumble, updateGettingUp, updateTumbling } from './Tumble';
+import { applyPendingTumble, updateGettingUp, updateTumbling } from './Tumble';
 import { createWallSensorHandler } from './Wall';
 
 // The dynamic character controller (`DYNAMIC_CHARACTER`): its factory and its tick, which calls
@@ -159,6 +160,10 @@ const tickDynamicCharacter = (
   pushPendingLandEvent(c, step);
 
   const isControlled = applyControlMode(c, step);
+  // HELD: the controller's at rest, its input ignored (the moves, turn and jump cleared unread, so
+  // `lastIntent` shows none; `faceYaw` and crouch left alone below)
+  const isHeld = c.appliedControlMode === 'HELD';
+  if (isHeld) clearIntentSubStep(intent);
 
   // The intent of this sub-step, read once (its per-sub-step fields are cleared right away, after
   // their copy into the state's `lastIntent`)
@@ -169,11 +174,11 @@ const tickDynamicCharacter = (
   const wantsJump = intent.jump;
   clearIntentSubStep(intent, state.lastIntent);
   state.isRunning = intent.run;
-  updateCrouch(c, intent.crouch, isControlled, stepMs);
+  updateCrouch(c, intent.crouch, isControlled && !isHeld, stepMs);
 
   // The character's own turn (not a platform's) is the yaw rate's
   const rotationBeforeTurn = state.charRotation;
-  if (isControlled && !state.isTumbling) {
+  if (isControlled && !isHeld && !state.isTumbling) {
     turnFromIntent(c, turnInput, intent.faceYaw, worldMoveX, worldMoveZ, dt);
   }
   updateYawRate(c, state.charRotation - rotationBeforeTurn, dt);

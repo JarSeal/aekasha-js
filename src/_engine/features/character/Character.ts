@@ -10,6 +10,7 @@ import { ComponentType } from '../../kernel/ecs/ECSCoreComponents';
 import type {
   CharacterBodyKindField,
   CharacterControlMode,
+  CharacterControlModeOptions,
   CharacterIntent,
   CharacterObject,
   LocomotionStateListener,
@@ -252,14 +253,44 @@ export const getCharacterById = (id: string): CharacterObject | undefined => {
 
 /**
  * Sets who moves a character's body ({@link CharacterControlMode}): `PHYSICS_ONLY` hands it to
- * physics alone (eg. a ragdoll), `CONTROLLED` gives it back to the controller, which first makes
- * the character get up. The controller applies the change on its next tick, so nothing outside
- * the tick touches the body. Returns false when no character has this id.
+ * physics alone, `HELD` keeps it still where it stands, `DETACHED` takes it out of the simulation,
+ * and `CONTROLLED` gives it back to the controller (from `PHYSICS_ONLY` or `DETACHED`, the
+ * character gets up first). With `opts.place` (into `CONTROLLED` only) the body is put there
+ * upright and gets up. The controller applies the change on its next tick (this step's, from an
+ * `APP_PHYSICS_STEP` system of order above -10), so nothing outside the tick touches the body. A
+ * later call before that tick wins, its place with it (none clears an earlier one's).
+ * @returns false when no character has this id, or for a place with another mode than
+ * `CONTROLLED` (warned; nothing changes)
+ * @example
+ * ```ts
+ * import { setControlMode } from 'aekasha/character';
+ *
+ * setControlMode('player', 'HELD'); // a cutscene holds the player still
+ * setControlMode('player', 'CONTROLLED', { place: { position: { x: 2, y: 0.9, z: 0 }, yaw: 0 } });
+ * ```
  */
-export const setControlMode = (id: string, mode: CharacterControlMode) => {
+export const setControlMode = (
+  id: string,
+  mode: CharacterControlMode,
+  opts?: CharacterControlModeOptions
+) => {
   const char = getCharacterById(id);
   if (!char) return false;
+  const place = opts?.place;
+  if (place && mode !== 'CONTROLLED') {
+    lwarn(
+      `[Character] setControlMode: a place goes with 'CONTROLLED' only, not '${mode}' (character '${id}'). Nothing changed.`
+    );
+    return false;
+  }
   char.controlMode = mode;
+  // A copy: the caller's objects are theirs (plain data, read at the tick)
+  char.controlPlace = place
+    ? {
+        position: { x: place.position.x, y: place.position.y, z: place.position.z },
+        yaw: place.yaw,
+      }
+    : undefined;
   return true;
 };
 

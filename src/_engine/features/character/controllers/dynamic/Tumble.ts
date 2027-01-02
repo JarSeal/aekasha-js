@@ -5,8 +5,8 @@ import { setRot, setVec } from './Casts';
 import type { DynamicCharacterContext } from './DynamicCharacterData';
 
 // Tumbling: knocked over by a hard hit (the sensors record it, the tick starts it), or handed to
-// physics alone (`PHYSICS_ONLY`); then getting up, an eased uprighting torque that ends upright
-// with the facing kept.
+// physics alone (`PHYSICS_ONLY`, `ControlMode.ts`); then getting up, an eased uprighting torque
+// that ends upright with the facing kept.
 
 const _tumbleStartImpulse = new THREE.Vector3();
 const _getUpQuat = new THREE.Quaternion();
@@ -68,34 +68,14 @@ const stopTumbling = (c: DynamicCharacterContext) => {
 };
 
 /** A hard hit the sensors recorded at this sub-step's start (the events' flush) starts tumbling,
- * before the tick reads the body. */
+ * before the tick reads the body; dropped when this tick leaves `CONTROLLED` or places the body
+ * (`setControlMode`: the sensors recorded it under the mode before). */
 export const applyPendingTumble = (c: DynamicCharacterContext, step: number) => {
   if (!c.internal.pendingTumble) return;
   c.internal.pendingTumble = false;
+  const { character } = c;
+  if (character.controlMode !== 'CONTROLLED' || character.controlPlace) return;
   startTumbling(c, step);
-};
-
-/** Applies a control mode change (`setControlMode`) here, so only the tick touches the body.
- * Returns whether the controller moves the body (`CONTROLLED`). */
-export const applyControlMode = (c: DynamicCharacterContext, step: number) => {
-  const { state, internal, body } = c;
-  if (c.character.controlMode !== c.appliedControlMode) {
-    c.appliedControlMode = c.character.controlMode;
-    if (c.appliedControlMode === 'PHYSICS_ONLY') {
-      // Physics alone: free rotations and the body's own (default) angular damping
-      state.isGettingUp = false;
-      internal.isGettingUpStartStep = -1;
-      body.setAngularDamping(0);
-      body.lockRotations(false, true);
-      body.setEnabledRotations(true, true, true, true);
-    } else {
-      // Back from physics: get up first (the getting-up path locks the rotations at its end)
-      state.isTumbling = true;
-      state.isGettingUp = true;
-      internal.isGettingUpStartStep = step;
-    }
-  }
-  return c.appliedControlMode === 'CONTROLLED';
 };
 
 /** Scales the angular velocity scratch (and the body's) down to `maxAngVel`. */

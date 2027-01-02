@@ -15,7 +15,7 @@ const setGrip = (collider: ColliderAPI, grip: DynamicCharacterGrip, hasGrip: boo
 
 /**
  * Gives the capsules their grip (the body plan's friction and combine rule) while the character is
- * idle and grounded on walkable ground, or physics alone moves it (tumbling, `PHYSICS_ONLY`), and
+ * idle and grounded on walkable ground, or physics alone moves it (tumbling, `PHYSICS_ONLY`, `DETACHED`), and
  * none otherwise. Switches only on a change; the next physics step uses it.
  */
 export const updateFriction = (c: DynamicCharacterContext, isControlled: boolean) => {

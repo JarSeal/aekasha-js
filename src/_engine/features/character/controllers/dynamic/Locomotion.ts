@@ -306,7 +306,8 @@ const deriveLocomotionState = (
   stepMs: number,
   isControlled: boolean
 ): LocomotionState => {
-  // Physics alone moves the body (eg. a ragdoll): it's tumbling as far as animation goes
+  // Physics alone moves the body, or none does (`PHYSICS_ONLY`, `DETACHED`): it's tumbling as far
+  // as animation goes
   if (!isControlled) return 'TUMBLE';
   if (s.isGettingUp) return 'GET_UP';
   if (s.isTumbling) return 'TUMBLE';

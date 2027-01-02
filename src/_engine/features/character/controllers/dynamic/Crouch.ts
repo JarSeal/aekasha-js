@@ -139,7 +139,7 @@ const isStandUpBlocked = (c: DynamicCharacterContext) => {
  * Moves `crouchBlend` one step toward the intent's `crouch` and poses the colliders when it
  * changed. Letting go of crouch stands up only while the standing capsule fits: blocked
  * (`isCrouchBlocked`), the character crouches back down and waits. Only while the controller moves
- * the body: in `PHYSICS_ONLY` the pose holds.
+ * the body and takes its input: in the other control modes (`HELD` too) the pose holds.
  */
 export const updateCrouch = (
   c: DynamicCharacterContext,
