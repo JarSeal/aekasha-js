@@ -7,6 +7,7 @@ import { lwarn } from '../../../utils/Logger';
 import { isPhysicsWorldEnabled } from '../../physics/PhysicsState';
 import { addPhysicsStepGate, getPhysicsSubStepIndex } from '../../physics/PhysicsStepping';
 import { PRESENTATION, type AnimationData } from '../AnimationTypes';
+import { findRagdollCharacter, getHandOffMode, setRagdollCharacterMode } from './RagdollCharacter';
 import { getRagdollRuntime, setRagdollRuntime, type RagdollRuntime } from './RagdollSeam';
 import {
   RAGDOLL_NUMBER,
@@ -165,6 +166,12 @@ const readRootState = (data: AnimationData, entityId: number, world: ECSWorld) =
  * Without a pooled ragdoll of its mode the start makes one first (`plan`, `planOptions` as
  * {@link createRagdollAsync}'s): a `VISUAL` one starts once its bodies exist, a frame or more later;
  * a `SIMULATED` one holds the physics step after the call's until they do, and starts there.
+ *
+ * On a character's instance (its root the character's entity, or its graph attached with
+ * `character`) the start hands the body off (`handOff`, default true): a `SIMULATED` ragdoll's
+ * capsule leaves the simulation (the control mode `DETACHED`), a `VISUAL` one's stands still where
+ * it is (`HELD`), from the controller's next tick (this step's for a start at a step). The stop gives
+ * it back.
  * @returns whether it started (or pushed a ragdoll already going): false (warned) for an entity
  * that isn't an animated instance of the default world, a prop with kinematic bodies, physics
  * without a world, a `SIMULATED` start outside an `APP_PHYSICS_STEP` system or from `'SHOWN'`, a
@@ -208,17 +215,46 @@ export const startRagdollAsync = async (
   const root = readRootState(data, entityId, world);
   const runtime = getRagdollRuntime();
   const ragdoll = data.ragdoll;
+  // A character's body is handed off by a start, not by a push on a ragdoll already going
+  const isGoing = ragdoll?.phase === 'ACTIVE' && ragdoll.mode === opts.mode;
+  const character =
+    opts.handOff === false || isGoing ? undefined : findRagdollCharacter(data, entityId, world);
   if (runtime && ragdoll && ragdoll.mode === opts.mode && ragdoll.phase !== 'CREATING') {
-    return runtime.start(data, entityId, world, opts, root);
+    return runtime.start(data, entityId, world, opts, root, character);
   }
-  // No pool: a SIMULATED start holds the next step until its ragdoll is made and started
+  // No pool: the character handed off at the call all the same (this step's tick applies it); a
+  // SIMULATED start holds the next step until its ragdoll is made and started
+  const handOffMode = getHandOffMode(opts.mode);
+  if (character) setRagdollCharacterMode(character, handOffMode);
   const releaseGate = opts.mode === 'SIMULATED' ? addPhysicsStepGate(step + 1) : null;
+  let isStarted = false;
   try {
     const loaded = runtime ?? (await loadRagdollRuntimeAsync());
     if (world.getComponent(entityId, ComponentType.ANIMATION) !== data) return false;
-    return await loaded.startAfterCreateAsync(data, entityId, world, opts, root, !!releaseGate);
+    isStarted = await loaded.startAfterCreateAsync(
+      data,
+      entityId,
+      world,
+      opts,
+      root,
+      !!releaseGate,
+      character
+    );
+    return isStarted;
   } finally {
     releaseGate?.();
+    // Not started (refused, stopped or deleted meanwhile): the character back where it stands,
+    // unless a later start holds it
+    const holder = data.ragdoll;
+    if (
+      character &&
+      !isStarted &&
+      character.controlMode === handOffMode &&
+      holder?.character !== character &&
+      !holder?.pendingStart
+    ) {
+      setRagdollCharacterMode(character, 'CONTROLLED');
+    }
   }
 };
 
@@ -227,6 +263,14 @@ export const startRagdollAsync = async (
  * start), the pose blending back from the ragdoll's to the animation's over `blendTime`. A start
  * still waiting for its ragdoll to be made is dropped. A `SIMULATED` ragdoll is stopped inside an
  * `APP_PHYSICS_STEP` system.
+ *
+ * A character the start handed off gets its body back (`CONTROLLED`, getting up), its capsule
+ * moved upright to where the get-up ends: the get-up clip the side it lies on plays (`getUp`: its
+ * graph's slots `getUpFront` and `getUpBack` by default) turned so its first frame lies on the
+ * ragdoll, on the floor it lies on; the meshes stay where the ragdoll lay until the capsule shows
+ * there. Without the clip, or with `getUp: false`, the capsule goes under the pelvis along the
+ * trunk and the pose blends back at once. The place is read from the bodies at the call: a
+ * `SIMULATED` stop's at the step, so deterministic on `MAIN_THREAD`.
  * @returns whether it stopped a ragdoll or a waiting start: false for an instance without one
  * going, and (warned) for a `SIMULATED` stop outside an `APP_PHYSICS_STEP` system
  * @example

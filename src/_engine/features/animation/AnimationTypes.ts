@@ -352,8 +352,9 @@ export type AnimationLodDef = {
  * drift's tilt (a rotation about the root's origin, x, y, z, w: a get-up held upright, a slide laid
  * on its slope). The meshes' place in the root is the drift's move + the tilt × the mount's
  * place, turned by the tilt × the mount's and the drift's yaws. While `RAGDOLL` is 1 (a ragdoll
- * showing) it's the ragdoll's place (`RAGDOLL_X`-`Z`: under its pelvis body) turned by the mount's
- * yaw alone, the drift and the tilt left out.
+ * showing) it's the ragdoll's place and rotation (`RAGDOLL_X`-`Z`, `RAGDOLL_QX`-`QW`: under its
+ * pelvis body, turned by the mount's yaw while the ragdoll is going; after a stop its held world
+ * pose taken into the root's space), the drift and the tilt left out, at the mount's scale.
  * @internal
  */
 export const PRESENTATION = {
@@ -373,7 +374,11 @@ export const PRESENTATION = {
   RAGDOLL_X: 13,
   RAGDOLL_Y: 14,
   RAGDOLL_Z: 15,
-  RAGDOLL: 16,
+  RAGDOLL_QX: 16,
+  RAGDOLL_QY: 17,
+  RAGDOLL_QZ: 18,
+  RAGDOLL_QW: 19,
+  RAGDOLL: 20,
 } as const;
 
 /**

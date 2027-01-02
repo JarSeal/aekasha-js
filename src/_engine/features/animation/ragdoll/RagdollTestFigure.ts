@@ -2,8 +2,9 @@
 // unrotated, each one a ring of vertices round its line to its child (weight 1), so each capsule's
 // radius and span are known. The plan's tests and the animation editor's ragdoll tests make their
 // plans from it; the ragdoll's tests (p406 Phase 3) make an instance of its rig from
-// `makeRagdollTestImport`.
-import type { TransferableAnimation } from '../AnimationGLTF';
+// `makeRagdollTestImport`, with its get-up clips (p406 Phase 4).
+import type { TransferableAnimation, TransferableClip } from '../AnimationGLTF';
+import { CLIP_INTERPOLATION, CLIP_TRACK_PATH, writeClipBuffer } from '../ClipFormat';
 import type { BoneRoleMap } from '../graph/AnimGraphTypes';
 import type { Vec3 } from './RagdollMath';
 import type { RagdollPlanInput } from './RagdollPlan';
@@ -158,12 +159,98 @@ export const makeRagdollTestFigure = (
   };
 };
 
+/** A turn about x, degrees, as a quaternion's x, y, z, w */
+const aboutX = (degrees: number) => {
+  const half = (degrees * Math.PI) / 360;
+  return [Math.sin(half), 0, 0, Math.cos(half)];
+};
+
+/** The figure's root (the top bone, whose ground path is the clips' root motion) and hips */
+const ROOT = 0;
+const HIPS = 1;
+
+/**
+ * A get-up: from lying (the hips at `height`, turned `degrees` about x: -90 on the back, the
+ * figure's front up, the head toward -z; 90 on the front, the head toward +z) to standing over 1 s,
+ * the root travelling `travel` (x, z) on the ground.
+ */
+const gettingUp = (
+  name: string,
+  height: number,
+  degrees: number,
+  travel: readonly [number, number]
+): TransferableClip => {
+  const times = Float32Array.of(0, 1);
+  return {
+    name,
+    buffer: writeClipBuffer([
+      {
+        target: ROOT,
+        path: CLIP_TRACK_PATH.TRANSLATION,
+        interpolation: CLIP_INTERPOLATION.LINEAR,
+        times,
+        values: Float32Array.of(0, 0, 0, travel[0], 0, travel[1]),
+      },
+      {
+        target: HIPS,
+        path: CLIP_TRACK_PATH.TRANSLATION,
+        interpolation: CLIP_INTERPOLATION.LINEAR,
+        times,
+        values: Float32Array.of(0, height, 0, 0, 1, 0),
+      },
+      {
+        target: HIPS,
+        path: CLIP_TRACK_PATH.ROTATION,
+        interpolation: CLIP_INTERPOLATION.LINEAR,
+        times,
+        values: Float32Array.of(...aboutX(degrees), 0, 0, 0, 1),
+      },
+    ]),
+  };
+};
+
+/**
+ * The figure's clips (with `makeRagdollTestImport`'s `withClips`): `stand` (its rest pose held for
+ * 1 s), `getUpBack` (lying on its back, the head toward -z, up in 1 s, the root 0.6 m along +z) and
+ * `getUpFront` (on its front, the head toward +z, the root 0.3 m along +x and 0.5 m along +z).
+ */
+export const RAGDOLL_TEST_CLIPS = {
+  stand: 'stand',
+  getUpBack: 'getUpBack',
+  getUpFront: 'getUpFront',
+} as const;
+
+/** The get-up clips' root travel on the ground (x, z), as `RAGDOLL_TEST_CLIPS` says. */
+export const RAGDOLL_TEST_GET_UP_TRAVEL = {
+  getUpBack: [0, 0.6],
+  getUpFront: [0.3, 0.5],
+} as const;
+
+const makeClips = (): TransferableClip[] => [
+  {
+    name: RAGDOLL_TEST_CLIPS.stand,
+    buffer: writeClipBuffer([
+      {
+        target: HIPS,
+        path: CLIP_TRACK_PATH.TRANSLATION,
+        interpolation: CLIP_INTERPOLATION.LINEAR,
+        times: Float32Array.of(0, 1),
+        values: Float32Array.of(0, 1, 0, 0, 1, 0),
+      },
+    ]),
+  },
+  gettingUp(RAGDOLL_TEST_CLIPS.getUpBack, 0.15, -90, RAGDOLL_TEST_GET_UP_TRAVEL.getUpBack),
+  gettingUp(RAGDOLL_TEST_CLIPS.getUpFront, 0.2, 90, RAGDOLL_TEST_GET_UP_TRAVEL.getUpFront),
+];
+
 /**
  * The figure's rig as an import without skins or clips (`registerGraphTestImport`'s), so a test
- * makes an instance of it (`createGraphTestInstance`) and gives its ragdoll the figure's plan.
+ * makes an instance of it (`createGraphTestInstance`) and gives its ragdoll the figure's plan; with
+ * `withClips`, `RAGDOLL_TEST_CLIPS` (the get-ups only its default bones fit).
  */
 export const makeRagdollTestImport = (
-  bones: readonly RagdollTestBone[] = RAGDOLL_TEST_BONES
+  bones: readonly RagdollTestBone[] = RAGDOLL_TEST_BONES,
+  withClips = false
 ): TransferableAnimation => {
   const { rig } = makeRagdollTestFigure(bones);
   return {
@@ -176,7 +263,7 @@ export const makeRagdollTestImport = (
       restWeights: new Float32Array(0),
     },
     skins: [],
-    clips: [],
+    clips: withClips ? makeClips() : [],
     primitiveNodes: new Int16Array(0),
     primitiveAnchors: new Int16Array(0),
     warnings: [],

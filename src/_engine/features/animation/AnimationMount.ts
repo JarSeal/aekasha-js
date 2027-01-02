@@ -28,6 +28,7 @@ export const createPresentation = () => {
   const values = new Float64Array(PRESENTATION_COUNT);
   values[PRESENTATION.SCALE] = 1;
   values[PRESENTATION.TILT_W] = 1;
+  values[PRESENTATION.RAGDOLL_QW] = 1;
   return { values, dirty: true };
 };
 

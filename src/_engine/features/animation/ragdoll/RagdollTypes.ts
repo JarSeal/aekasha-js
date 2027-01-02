@@ -2,6 +2,7 @@
 // joints made once and pooled (disabled until a start), the options of its calls, and the slots of
 // its numbers and of a start's root state. Import-free but for types.
 import type * as THREE from 'three/webgpu';
+import type { CharacterObject } from '../../character/CharacterTypes';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
 import type { PhysVector } from '../../physics/types/PhysicsCommonTypes';
 import type { AnimationClipRef } from '../AnimationTypes';
@@ -74,6 +75,14 @@ type StartRagdollCommon = {
   planOptions?: RagdollPlanOptions;
   /** The instance's world (default: the default world, the only one with physics). */
   world?: ECSWorld;
+  /**
+   * On an instance whose root is a character's (a JSON character's visual, or a graph attached
+   * with `character`), whether the start hands the character's body off (default true): a
+   * `SIMULATED` ragdoll's capsule leaves the simulation (`DETACHED`), a `VISUAL` one's stays where
+   * it stands, held still (`HELD`), until the stop gives it back. False leaves the character as it
+   * is (a ragdoll on a character still standing). Ignored on a ragdoll already going.
+   */
+  handOff?: boolean;
 };
 
 /**
@@ -94,10 +103,26 @@ export type StartRagdollOptions =
       from: Exclude<RagdollStartPose, 'SHOWN'>;
     });
 
+/** A get-up's clip slots on the instance's animation graph, by the side the ragdoll lies on. */
+export type RagdollGetUpSlots = {
+  /** The slot of the get-up from lying on the front (default `'getUpFront'`). */
+  front?: string;
+  /** The slot of the get-up from lying on the back (default `'getUpBack'`). */
+  back?: string;
+};
+
 /** How `stopRagdoll` hands the pose back, and in which world. */
 export type StopRagdollOptions = {
   /** Seconds the pose blends from where the ragdoll lay back to the animation's (default 0.2). */
   blendTime?: number;
+  /**
+   * On a character the start handed off: whether it gets up by its graph's get-up clip (default
+   * true). The side it lies on picks the clip (its slots, `getUpFront` and `getUpBack` by default,
+   * or these), and the capsule is put where that clip ends, turned so the clip's first frame lies
+   * on the ragdoll. False, or an instance without the clip: the capsule under the pelvis along the
+   * trunk. Ignored on an instance that isn't a character's.
+   */
+  getUp?: boolean | RagdollGetUpSlots;
   /** The instance's world (default: the default world). */
   world?: ECSWorld;
 };
@@ -118,10 +143,18 @@ export type RagdollState = {
 };
 
 /**
- * Where a ragdoll is in its life: its bodies being made, made and pooled (disabled), started.
+ * Where a ragdoll is in its life: its bodies being made, made and pooled (disabled), started, or
+ * stopped on a character and showing its last pose until the capsule shows at the get-up's place
+ * (its bodies pooled meanwhile).
  * @internal
  */
-export type RagdollPhase = 'CREATING' | 'POOLED' | 'ACTIVE';
+export type RagdollPhase = 'CREATING' | 'POOLED' | 'ACTIVE' | 'HANDING_BACK';
+
+/**
+ * The side a ragdoll lies on at a stop: its get-up's.
+ * @internal
+ */
+export type RagdollSide = 'FRONT' | 'BACK';
 
 /**
  * A ragdoll's numbers' slots (`RagdollInstance.numbers`): the weight applied and aimed at and its
@@ -209,6 +242,15 @@ export type RagdollInstance = {
   readonly bodyObjects: THREE.Object3D[];
   /** The pose (10 floats a bone) as a stop found it: what its blend back holds the body bones at. */
   readonly snapshot: Float32Array;
+  /** The skinned meshes' world pose at the stop (position, rotation): where the stage holds them
+   * while the root moves under them (the capsule put at the get-up's place). */
+  readonly heldFrame: Float64Array;
+  /** The character the start handed off (`HELD`, `DETACHED`), until the stop or a delete gives it
+   * back; null for none. */
+  character: CharacterObject | null;
+  /** The side the last stop on a character found it lying on, null before one (or without a
+   * get-up). */
+  side: RagdollSide | null;
   /** Scratch for a start's or a record's body poses (7 floats a body) and velocities (6). */
   readonly scratch: { readonly poses: Float64Array; readonly velocities: Float64Array };
   /** Whether it was deleted (a create in flight then undoes what it made). */

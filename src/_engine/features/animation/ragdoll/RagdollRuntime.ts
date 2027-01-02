@@ -6,7 +6,9 @@
 // Phase 0's V3: the joints made between enabled bodies, never inserted on disabled ones, i250). In
 // a scene's load the whole create is a physics settle wait, so it's in the world before the first
 // step on every visit. Then the start (the bodies enabled, moved, given their velocities and the
-// push: `RagdollStart.ts`' poses), the stop (disabled where they lie) and the shown poses' records.
+// push: `RagdollStart.ts`' poses; a character's body handed off, p406 Phase 4), the stop (disabled
+// where they lie; a character's capsule put at its get-up's place, `RagdollGetUp.ts`) and the
+// shown poses' records.
 import * as THREE from 'three/webgpu';
 import { IS_DEBUG_ENV } from '../../../kernel/config/Config';
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
@@ -26,7 +28,10 @@ import { readInstanceRagdollMeshes } from './RagdollMeshes';
 import type { RagdollPlan, RagdollPlanMesh } from './RagdollPlan';
 import { getRigRagdollPlan } from './RagdollPlanCache';
 import type { RagdollRuntime } from './RagdollSeam';
-import { applyRagdollPose, releaseRagdollPresentation } from './RagdollStage';
+import type { CharacterObject } from '../../character/CharacterTypes';
+import { getHandOffMode, setRagdollCharacterMode } from './RagdollCharacter';
+import { readRagdollBodyPoses, writeRagdollGetUpPlace } from './RagdollGetUp';
+import { applyRagdollPose, holdRagdollFrame, releaseRagdollPresentation } from './RagdollStage';
 import {
   POSE_FLOATS,
   recordShownPoses,
@@ -44,6 +49,7 @@ import {
   type RagdollPendingStart,
   type RagdollStartPose,
   type StartRagdollOptions,
+  type StopRagdollOptions,
 } from './RagdollTypes';
 
 /** How far a skin frame's three scales may differ and still count as one */
@@ -239,11 +245,25 @@ const buildRagdollAsync = async (
   return true;
 };
 
-/** Stops a ragdoll: a create in flight undoes what it made, the bodies are deleted */
+/** A character a ragdoll still holds (`HELD`, `DETACHED`) back to its controller where its capsule
+ * is (a delete's; a stop places it) */
+const releaseCharacter = (ragdoll: RagdollInstance) => {
+  const character = ragdoll.character;
+  ragdoll.character = null;
+  if (character && ragdoll.phase === 'ACTIVE') {
+    if (character.controlMode === getHandOffMode(ragdoll.mode)) {
+      setRagdollCharacterMode(character, 'CONTROLLED');
+    }
+  }
+};
+
+/** Stops a ragdoll: a create in flight undoes what it made, the bodies are deleted, a character it
+ * held given back */
 const deleteRagdoll = (data: AnimationData, world: ECSWorld) => {
   const ragdoll = data.ragdoll;
   if (!ragdoll) return;
   ragdoll.isDeleted = true;
+  releaseCharacter(ragdoll);
   data.ragdoll = null;
   // A blend stops at once: the animation's pose at the root's place from the next frame
   if (ragdoll.isPosing) releaseRagdollPresentation(data);
@@ -306,6 +326,9 @@ const createRagdoll = (
     isPosing: false,
     bodyObjects: [],
     snapshot: new Float32Array(data.rig.restTRS.length),
+    heldFrame: Float64Array.of(0, 0, 0, 0, 0, 0, 1),
+    character: null,
+    side: null,
     numbers: new Float64Array(RAGDOLL_NUMBER_COUNT),
     records: new Float64Array(2 * count * POSE_FLOATS),
     scratch: {
@@ -389,8 +412,9 @@ const clearRecords = (ragdoll: RagdollInstance) => {
   ragdoll.numbers[RAGDOLL_NUMBER.RECORD_COUNT] = 0;
 };
 
-/** Starts a pooled ragdoll (or pushes one already going): the API's checks done */
-const startRagdoll: RagdollRuntime['start'] = (data, entityId, world, opts, root) => {
+/** Starts a pooled ragdoll (or pushes one already going), handing `character` off: the API's
+ * checks done */
+const startRagdoll: RagdollRuntime['start'] = (data, entityId, world, opts, root, character) => {
   const label = `startRagdollAsync (entity ${entityId})`;
   if (!checkBodies(data, world, label)) return false;
   const ragdoll = data.ragdoll!;
@@ -427,6 +451,9 @@ const startRagdoll: RagdollRuntime['start'] = (data, entityId, world, opts, root
     rb.setAngvel({ x: velocities[v + 3], y: velocities[v + 4], z: velocities[v + 5] }, true);
   }
   if (opts.impulse) applyRagdollImpulse(ragdoll, world, opts.impulse, label);
+  // The character's body handed off (its tick applies it, this step's for a start at a step)
+  ragdoll.character = character ?? null;
+  if (character) setRagdollCharacterMode(character, getHandOffMode(ragdoll.mode));
   const { numbers } = ragdoll;
   const blendTime = opts.blendTime ?? 0.1;
   numbers[RAGDOLL_NUMBER.TARGET] = 1;
@@ -446,7 +473,8 @@ const startAfterCreateAsync: RagdollRuntime['startAfterCreateAsync'] = async (
   world,
   opts,
   root,
-  isGated
+  isGated,
+  character
 ) => {
   // Out of the caller's step: the bodies are made between steps (a step gate holds the next)
   await Promise.resolve();
@@ -455,7 +483,9 @@ const startAfterCreateAsync: RagdollRuntime['startAfterCreateAsync'] = async (
   const existing = data.ragdoll;
   let created: Promise<boolean>;
   if (existing && !existing.isDeleted && existing.mode === opts.mode) {
-    if (existing.phase !== 'CREATING') return startRagdoll(data, entityId, world, opts, root);
+    if (existing.phase !== 'CREATING') {
+      return startRagdoll(data, entityId, world, opts, root, character);
+    }
     created = existing.created;
   } else {
     const { mode, plan, planOptions } = opts;
@@ -478,21 +508,56 @@ const startAfterCreateAsync: RagdollRuntime['startAfterCreateAsync'] = async (
   if (!(await created)) return false;
   // A stop, a later start or a delete meanwhile wins
   if (data.ragdoll !== ragdoll || ragdoll.pendingStart !== pending) return false;
-  return startRagdoll(data, entityId, world, opts, root);
+  return startRagdoll(data, entityId, world, opts, root, character);
 };
 
-/** Stops a ragdoll: its bodies disabled where they lie (a waiting start dropped) */
+/** A stop on a character: its capsule put where the get-up ends (or under the pelvis), upright,
+ * through its control mode; with a get-up clip the stage shows the stop's pose until the capsule
+ * shows there (`HANDING_BACK`), else the blend back starts at once */
+const handBackCharacter = (
+  data: AnimationData,
+  ragdoll: RagdollInstance,
+  character: CharacterObject,
+  world: ECSWorld,
+  opts: StopRagdollOptions
+) => {
+  const poses = ragdoll.scratch.poses;
+  readRagdollBodyPoses(ragdoll, world, poses);
+  const { side, isClip, place } = writeRagdollGetUpPlace(
+    data,
+    ragdoll,
+    character,
+    poses,
+    opts.getUp
+  );
+  setRagdollCharacterMode(character, 'CONTROLLED', place);
+  ragdoll.side = isClip ? side : null;
+  if (!isClip) {
+    ragdoll.character = null;
+    return;
+  }
+  // Shown as the stop found it, at weight 1, until the capsule shows at its place
+  ragdoll.phase = 'HANDING_BACK';
+  ragdoll.numbers[RAGDOLL_NUMBER.WEIGHT] = 1;
+  ragdoll.numbers[RAGDOLL_NUMBER.TARGET] = 1;
+};
+
+/** Stops a ragdoll: its bodies disabled where they lie (a waiting start dropped), a character it
+ * held given back */
 const stopRagdoll: RagdollRuntime['stop'] = (data, entityId, world, opts) => {
   const ragdoll = data.ragdoll!;
   if (ragdoll.pendingStart) {
+    // Its start resolves false, and its API call gives back the character it handed off
     ragdoll.pendingStart = null;
     return true;
   }
   if (ragdoll.phase !== 'ACTIVE') return false;
   if (!checkBodies(data, world, `stopRagdoll (entity ${entityId})`)) return true;
   for (const body of ragdoll.bodies) world.getRigidBody(body.entityId)!.setEnabled(false);
-  // The pose as shown (the stage's last): what the blend back holds the body bones at
+  // The pose as shown (the stage's last): what the blend back holds the body bones at, where the
+  // meshes are now in the world (the root may move under them)
   ragdoll.snapshot.set(data.pose);
+  holdRagdollFrame(data, ragdoll);
   const { numbers } = ragdoll;
   const blendTime = opts.blendTime ?? 0.2;
   numbers[RAGDOLL_NUMBER.TARGET] = 0;
@@ -500,6 +565,9 @@ const stopRagdoll: RagdollRuntime['stop'] = (data, entityId, world, opts) => {
   clearRecords(ragdoll);
   data.player.dirty = true;
   ragdoll.phase = 'POOLED';
+  ragdoll.side = null;
+  const character = ragdoll.character;
+  if (character) handBackCharacter(data, ragdoll, character, world, opts);
   return true;
 };
 

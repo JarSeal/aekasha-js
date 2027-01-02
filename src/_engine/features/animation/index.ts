@@ -90,6 +90,7 @@ export {
 export type {
   CreateRagdollOptions,
   RagdollBody,
+  RagdollGetUpSlots,
   RagdollImpulse,
   RagdollMode,
   RagdollStartPose,

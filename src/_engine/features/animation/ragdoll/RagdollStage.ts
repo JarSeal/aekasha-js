@@ -4,13 +4,23 @@
 // culling follow the ragdoll whatever the root does; then one parents-first pass over the rig blends
 // each body's bone's local pose from the animation's (p407's motor target, as the graph and its
 // modifiers left it) to the body's (its Object3D, as physics' interpolation wrote it), or after a
-// stop to the stop's snapshot, and writes every bone's matrix. The bones a body carries, and those
+// stop to the stop's snapshot, and writes every bone's matrix. After a stop the skinned meshes stay
+// where the ragdoll lay in the world (`heldFrame`), whatever the root does (a character's capsule
+// put at its get-up's place, p406 Phase 4); stopped on a character (`HANDING_BACK`), the stage shows
+// the snapshot until the capsule shows at its place, then hands over. The bones a body carries, and those
 // above the pelvis, keep their animated locals. In the runtime's chunk; every posed frame of a
 // ragdoll runs it, so it allocates nothing and takes its doubles in typed arrays.
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
+import { readPresentationStep } from '../../../kernel/loop/PresentationClock';
+import type { CharacterObject } from '../../character/CharacterTypes';
 import { fitBoundsSphere, getBoundsPoints } from '../AnimationBounds';
 import { getAnimationBoundsState } from '../AnimationBoundsApi';
-import { writeBoneMatrices, writePresentation } from '../AnimationEvaluate';
+import {
+  presentationTransform,
+  writeBoneMatrices,
+  writePresentation,
+  writePresentationTransform,
+} from '../AnimationEvaluate';
 import { createPresentation } from '../AnimationMount';
 import { BOUNDS_NUMBER, PRESENTATION, type AnimationData } from '../AnimationTypes';
 import { composeTRSMatrix, decomposeRigidMatrix, multiplyAffineMatrices } from '../RigMatrices';
@@ -195,25 +205,111 @@ const readSkinFrame = (data: AnimationData) => {
   frame[7] = Math.sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
 };
 
-/** The skinned meshes' place under the pelvis body (kept where it was after a stop) */
+/** The root's rigid world pose (its world matrix without its scale) */
+const rootRigid = new Float64Array(POSE_FLOATS);
+
+/**
+ * Keeps the skinned meshes' world pose as the presentation places them now (the root's world
+ * matrix × the presentation's transform, its scale left out) in `heldFrame`: where a stop's stage
+ * holds them.
+ * @internal
+ */
+export const holdRagdollFrame = (data: AnimationData, ragdoll: RagdollInstance) => {
+  const held = ragdoll.heldFrame;
+  const values = (data.presentation ??= createPresentation()).values;
+  writePresentationTransform(values);
+  const t = presentationTransform;
+  data.root.updateWorldMatrix(true, false);
+  const m = data.root.matrixWorld.elements;
+  held[0] = m[0] * t[0] + m[4] * t[1] + m[8] * t[2] + m[12];
+  held[1] = m[1] * t[0] + m[5] * t[1] + m[9] * t[2] + m[13];
+  held[2] = m[2] * t[0] + m[6] * t[1] + m[10] * t[2] + m[14];
+  decomposeRigidMatrix(m, 0, rootRigid);
+  const ax = rootRigid[3];
+  const ay = rootRigid[4];
+  const az = rootRigid[5];
+  const aw = rootRigid[6];
+  held[3] = aw * t[3] + ax * t[6] + ay * t[5] - az * t[4];
+  held[4] = aw * t[4] - ax * t[5] + ay * t[6] + az * t[3];
+  held[5] = aw * t[5] + ax * t[4] - ay * t[3] + az * t[6];
+  held[6] = aw * t[6] - ax * t[3] - ay * t[4] - az * t[5];
+};
+
+/** The skinned meshes' place under the pelvis body while the ragdoll is going, turned by the
+ * mount's yaw; after a stop, its held world pose taken into the root's space (the root may move) */
 const placeSkinFrame = (data: AnimationData, ragdoll: RagdollInstance, world: ECSWorld) => {
   const presentation = (data.presentation ??= createPresentation());
   const { values } = presentation;
+  data.root.updateWorldMatrix(true, false);
+  const m = data.root.matrixWorld.elements;
   if (ragdoll.phase === 'ACTIVE') {
     const pelvis = ragdoll.bodyObjects[0].position;
-    data.root.updateWorldMatrix(true, false);
     point[0] = pelvis.x;
     point[1] = pelvis.y;
     point[2] = pelvis.z;
-    toMatrixSpace(data.root.matrixWorld.elements, 0);
+    toMatrixSpace(m, 0);
     // The origin under the pelvis along the root's up, by the rest pose's pelvis height
     const height = getRestPelvisHeight(ragdoll.plan, data) * values[PRESENTATION.SCALE];
     values[PRESENTATION.RAGDOLL_X] = point[0];
     values[PRESENTATION.RAGDOLL_Y] = point[1] - height;
     values[PRESENTATION.RAGDOLL_Z] = point[2];
+    const half = values[PRESENTATION.YAW] / 2;
+    values[PRESENTATION.RAGDOLL_QX] = 0;
+    values[PRESENTATION.RAGDOLL_QY] = Math.sin(half);
+    values[PRESENTATION.RAGDOLL_QZ] = 0;
+    values[PRESENTATION.RAGDOLL_QW] = Math.cos(half);
+  } else {
+    const held = ragdoll.heldFrame;
+    point[0] = held[0];
+    point[1] = held[1];
+    point[2] = held[2];
+    toMatrixSpace(m, 0);
+    values[PRESENTATION.RAGDOLL_X] = point[0];
+    values[PRESENTATION.RAGDOLL_Y] = point[1];
+    values[PRESENTATION.RAGDOLL_Z] = point[2];
+    // The root's rotation undone: its inverse × the held one
+    decomposeRigidMatrix(m, 0, rootRigid);
+    const ax = -rootRigid[3];
+    const ay = -rootRigid[4];
+    const az = -rootRigid[5];
+    const aw = rootRigid[6];
+    values[PRESENTATION.RAGDOLL_QX] = aw * held[3] + ax * held[6] + ay * held[5] - az * held[4];
+    values[PRESENTATION.RAGDOLL_QY] = aw * held[4] - ax * held[5] + ay * held[6] + az * held[3];
+    values[PRESENTATION.RAGDOLL_QZ] = aw * held[5] + ax * held[4] - ay * held[3] + az * held[6];
+    values[PRESENTATION.RAGDOLL_QW] = aw * held[6] - ax * held[3] - ay * held[4] - az * held[5];
   }
   values[PRESENTATION.RAGDOLL] = 1;
   writePresentation(data, world);
+};
+
+/** The shown step clock and a step's length */
+const shownStep = new Float64Array(2);
+
+/**
+ * Whether a character's capsule shows at the place a stop gave it: its controller took the place
+ * (its tick clears it) and the shown step clock reached the step after the one it was put at
+ * (`internal.isGettingUpStartStep`, read by name: the step events' rule); at once without a clock,
+ * without that field, or once the get-up is over. A character gone counts as shown.
+ * @internal
+ */
+export const isCapsuleShown = (world: ECSWorld, character: CharacterObject) => {
+  if (!world.isAlive(character.entityId)) return true;
+  if (character.controlPlace) return false;
+  const internal = character.controller?.internal as { isGettingUpStartStep?: unknown } | undefined;
+  const start = internal?.isGettingUpStartStep;
+  if (typeof start !== 'number' || start < 0) return true;
+  if (!readPresentationStep(world, shownStep)) return true;
+  return shownStep[0] >= start + 1;
+};
+
+/** A stop on a character: once the capsule shows at its place, the pose is handed back (the blend
+ * back to the animation's from the snapshot) */
+const updateHandingBack = (ragdoll: RagdollInstance, world: ECSWorld) => {
+  if (ragdoll.phase !== 'HANDING_BACK') return;
+  if (ragdoll.character && !isCapsuleShown(world, ragdoll.character)) return;
+  ragdoll.character = null;
+  ragdoll.phase = 'POOLED';
+  ragdoll.numbers[RAGDOLL_NUMBER.TARGET] = 0;
 };
 
 /** How much the capsules' sphere is grown: the mesh reaches past its capsules here and there */
@@ -310,6 +406,7 @@ export const releaseRagdollPresentation = (data: AnimationData) => {
 export const applyRagdollPose = (data: AnimationData, world: ECSWorld) => {
   const ragdoll = data.ragdoll!;
   const { numbers } = ragdoll;
+  updateHandingBack(ragdoll, world);
   easeWeight(data, numbers);
   if (numbers[RAGDOLL_NUMBER.WEIGHT] <= 0 && ragdoll.phase !== 'ACTIVE') {
     ragdoll.isPosing = false;

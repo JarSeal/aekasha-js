@@ -178,15 +178,15 @@ export const presentationTransform = new Float64Array(8);
 export const writePresentationTransform = (values: Float64Array) => {
   const out = presentationTransform;
   if (values[PRESENTATION.RAGDOLL] > 0) {
-    // A ragdoll's place (p406 K10): under its pelvis, the mount's yaw and scale, no drift or tilt
-    const half = values[PRESENTATION.YAW] / 2;
+    // A ragdoll's place (p406 K10): under its pelvis (or held in the world after a stop), the
+    // mount's scale, no drift or tilt
     out[0] = values[PRESENTATION.RAGDOLL_X];
     out[1] = values[PRESENTATION.RAGDOLL_Y];
     out[2] = values[PRESENTATION.RAGDOLL_Z];
-    out[3] = 0;
-    out[4] = Math.sin(half);
-    out[5] = 0;
-    out[6] = Math.cos(half);
+    out[3] = values[PRESENTATION.RAGDOLL_QX];
+    out[4] = values[PRESENTATION.RAGDOLL_QY];
+    out[5] = values[PRESENTATION.RAGDOLL_QZ];
+    out[6] = values[PRESENTATION.RAGDOLL_QW];
     out[7] = values[PRESENTATION.SCALE];
     return;
   }

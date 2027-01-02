@@ -1,6 +1,7 @@
 // The ragdoll runtime's seam (p406 Phase 3, K1): the API's entry file and the feature's hooks reach
 // the runtime's lazy chunk through it, as the graph runtime's seam. A leaf: types only.
 import type { ECSWorld } from '../../../kernel/ecs/ECS';
+import type { CharacterObject } from '../../character/CharacterTypes';
 import type { AnimationData } from '../AnimationTypes';
 import type { CreateRagdollOptions, StartRagdollOptions, StopRagdollOptions } from './RagdollTypes';
 
@@ -19,13 +20,14 @@ export type RagdollRuntime = {
   /** Deletes an instance's ragdoll: its bodies (their joints with them), a create stopped. */
   delete: (data: AnimationData, world: ECSWorld) => void;
   /** Starts an instance's pooled ragdoll of the start's mode, or pushes one already going, from
-   * the root state the API read at the call (`ROOT_STATE`). */
+   * the root state the API read at the call (`ROOT_STATE`); a start hands `character` off. */
   start: (
     data: AnimationData,
     entityId: number,
     world: ECSWorld,
     opts: StartRagdollOptions,
-    root: Float64Array
+    root: Float64Array,
+    character: CharacterObject | undefined
   ) => boolean;
   /** A start without a pool of its mode: the ragdoll made (or its create awaited), then started.
    * `isGated`: a step gate holds the next step until it resolves. */
@@ -35,9 +37,11 @@ export type RagdollRuntime = {
     world: ECSWorld,
     opts: StartRagdollOptions,
     root: Float64Array,
-    isGated: boolean
+    isGated: boolean,
+    character: CharacterObject | undefined
   ) => Promise<boolean>;
-  /** Stops an instance's ragdoll (or drops its waiting start): whether it had either. */
+  /** Stops an instance's ragdoll (or drops its waiting start): whether it had either. A character
+   * it handed off gets its capsule at the get-up's place. */
   stop: (
     data: AnimationData,
     entityId: number,
