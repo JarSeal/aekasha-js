@@ -71,6 +71,8 @@ const readRagdollSpikeParams = () => {
           'soakLie',
           'mannequin',
           'character',
+          'tumble',
+          'death',
         ] as const
       ).find((c) => c === spikeCase) ?? null,
     setup: search.get('ragdollSpikeSetup') === 'plan' ? ('plan' as const) : ('tuned' as const),
@@ -79,6 +81,7 @@ const readRagdollSpikeParams = () => {
     isHookOff: search.get('ragdollSpikeHook') === 'off',
     isCreateGated: search.get('ragdollSpikeCreate') === 'gate',
     isSimulatedOnly: search.get('ragdollSpikeCharacter') === 'simulated',
+    tether: search.get('ragdollSpikeTether'),
   };
 };
 

@@ -25,7 +25,7 @@ import { createJoint } from '../../physics/PhysicsJoints';
 import type { JointParams } from '../../physics/types/PhysicsJointTypes';
 import { getPhysicsState, getPhysicsWorld, isWorkerTarget } from '../../physics/PhysicsState';
 import { getAnimationClock, getAnimationInstances } from '../AnimationSystem';
-import type { AnimationData } from '../AnimationTypes';
+import { PRESENTATION, type AnimationData } from '../AnimationTypes';
 import { findSceneRigRagdoll, findSceneRigRoles } from '../graph/AnimGraphSceneData';
 import { readInstanceRagdollMeshes } from './RagdollMeshes';
 import type { RagdollPlan, RagdollPlanMesh } from './RagdollPlan';
@@ -105,11 +105,20 @@ const resolvePlan = (
   return result.plan ?? `its plan: ${result.error}`;
 };
 
-/** The skin frame's uniform world scale (else NaN) */
+// p406 Phase 5 section 4: a pool made right after a character graph's attach read 1 where the
+// mount is 0.88
+/**
+ * The skin frame's uniform world scale as it shows (else NaN): with a presentation, the root's
+ * world scale × the mount's scale, since the mount is written into the skin frame only at the
+ * instance's next evaluation; else the skin frame's own.
+ */
 const readSkinFrameScale = (data: AnimationData) => {
-  data.skinFrame.updateWorldMatrix(true, false);
-  frameMatrix.copy(data.skinFrame.matrixWorld);
+  const { presentation } = data;
+  const object = presentation ? data.root : data.skinFrame;
+  object.updateWorldMatrix(true, false);
+  frameMatrix.copy(object.matrixWorld);
   frameMatrix.decompose(framePosition, frameRotation, frameScale);
+  if (presentation) frameScale.multiplyScalar(presentation.values[PRESENTATION.SCALE]);
   const { x, y, z } = frameScale;
   const isUniform =
     Math.abs(x - y) <= UNIFORM_SCALE_TOLERANCE * x &&
@@ -496,6 +505,13 @@ const startRagdoll: RagdollRuntime['start'] = (data, entityId, world, opts, root
       rot: { x: poses[p + 3], y: poses[p + 4], z: poses[p + 5], w: poses[p + 6] },
       resetVelocity: true,
     });
+    // Its Object3D there too: the stage reads it, and physics' interpolation writes it only at the
+    // next frame's sync, so a start before this frame's posing (a tumble's, from a listener at
+    // `APP_RENDER_SYNC`) showed the bodies where they were pooled for a frame (p406 Phase 5)
+    const object = ragdoll.bodyObjects[b];
+    object.position.set(poses[p], poses[p + 1], poses[p + 2]);
+    object.quaternion.set(poses[p + 3], poses[p + 4], poses[p + 5], poses[p + 6]);
+    object.updateMatrixWorld();
     rb.setLinvel({ x: velocities[v], y: velocities[v + 1], z: velocities[v + 2] }, true);
     rb.setAngvel({ x: velocities[v + 3], y: velocities[v + 4], z: velocities[v + 5] }, true);
   }

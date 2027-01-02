@@ -6,7 +6,8 @@
  *
  *   npx tsx devTools/bench/ragdollSpikeGym.ts [--cases drop,pile] [--setups tuned,plan]
  *     [--targets mainThread,workerSab,workerMsg] [--seeds 1] [--url <server>] [--headed]
- *     [--create-gate] [--simulated-only]
+ *     [--create-gate] [--simulated-only] [--tether off|<slack>,<time>,<maxAcceleration>]
+ *     [--hold-yaw]
  *
  * `--seeds` runs each page that many times, the case turned by seed × 45° about y.
  *
@@ -23,6 +24,18 @@
  * `--simulated-only` adds `ragdollSpikeCharacter=simulated` (the SIMULATED one alone, as the scene
  * runner's `thirdPersonGymScene@spikeCharacterSimulated` runs it).
  *
+ * p406 Phase 5 section 4's `tumble` (the gym's player's tumbles as its VISUAL ragdoll: the characters
+ * on, the course's input script `devTools/verify/inputs/thirdPersonGymScene.json` played through
+ * the test bridge, `--tether off` or `--tether <slack>,<time>,<maxAcceleration>` for `ragdollSpikeTether`, `--hold-yaw` for `ragdollSpikeGetUpYaw=hold`) and `death` (two mannequins dying and
+ * revived; `--simulated-only` as the character case's): their lines and shots as the character
+ * case's, into `.cache/bench/ragdollSpike/`; `death`'s `stats` lines read the animation figures
+ * (`AnimationStats.ts` through the dev server's module: held from the first `stats reset`, read at
+ * each window's end). `deathClip` (no spike) shoots the animation editor holding `Death01` on the
+ * Ækasha mannequin and the MPFB human at the frames round its `ragdoll` notify (0.667 s).
+ *
+ * It doesn't gather: run `yarn gatherAppData` first after a scene's or an asset's JSON changed (p406
+ * Phase 5 section 4's first runs had the toolkit graph without its `death`).
+ *
  * It starts the scene runner's dev server (unless `--url`) and browser (on WSL2 the Windows
  * Chrome on the real GPU), and sets each target the way the runner does (the debug boot override
  * in localStorage). Output: `.cache/bench/progress.log` too.
@@ -33,6 +46,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROOT } from '../paths';
 import { out, setProgressLogFile } from '../progressLog';
+import type { Browser, Page } from 'playwright-core';
 import { launchVerifyChromiumAsync, withTimeout } from '../verify/browser';
 import { startVerifyServerAsync } from '../verify/devServer';
 
@@ -82,10 +96,83 @@ const parseArgs = (argv: string[]) => {
     headed: argv.includes('--headed'),
     createGate: argv.includes('--create-gate'),
     simulatedOnly: argv.includes('--simulated-only'),
+    tether: get('tether'),
+    holdYaw: argv.includes('--hold-yaw'),
   };
 };
 
 const f = (n: number, digits = 1) => n.toFixed(digits).padStart(6);
+
+/** The cases whose page logs lines until an `end` (no 10 s figures) */
+const LINE_CASES = ['pool', 'create', 'soak', 'lie', 'soakLie', 'character', 'tumble', 'death'];
+/** The Phase 4-5 look's line tags */
+const LOOK_TAG = /\[RagdollSpike\] (character|tumble|death) /;
+/** `deathClip`'s clip times and models */
+const DEATH_CLIP_TIMES = [0.5, 0.6, 0.667, 0.733, 0.8, 0.9];
+const DEATH_CLIP_MODELS = ['aekashaMannequin', 'mpfbHuman'];
+
+/** The animation figures in the page, through the dev server's module (a page expression: the
+ * functions inlined, tsx's `__name` isn't there) */
+const readAnimationStatsAsync = (page: Page, isReset: boolean) =>
+  page.evaluate(async (reset) => {
+    const stats = (await import(
+      /* @vite-ignore */ '/_engine/features/animation/AnimationStats.ts' as string
+    )) as {
+      acquireAnimationStats: () => void;
+      isAnimationStatsHeld: () => boolean;
+      readAnimationStats: () => Record<string, number> | null;
+    };
+    if (!stats.isAnimationStatsHeld()) stats.acquireAnimationStats();
+    const read = stats.readAnimationStats();
+    return reset || !read ? null : { ...read };
+  }, isReset);
+
+/** `deathClip`: the animation editor holding Death01 at each time, on each model, a shot each */
+const shootDeathClipAsync = async (browser: Browser, baseUrl: string) => {
+  // Tall: the editor's transport and drawer take the page's lower part
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1600 } });
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message.slice(0, 300)));
+  try {
+    const params = new URLSearchParams({
+      isDebug: 'true',
+      aekTest: 'true',
+      startScene: 'thirdPersonGymScene',
+      gymCharacters: 'off',
+    });
+    await page.goto(`${baseUrl}/?${params}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!window.__AEK_TEST__, null, { timeout: PAGE_TIMEOUT_MS });
+    await withTimeout(
+      page.evaluate(
+        (timeoutMs) => window.__AEK_TEST__!.whenSceneReady({ timeoutMs }),
+        PAGE_TIMEOUT_MS
+      ),
+      PAGE_TIMEOUT_MS,
+      'the scene'
+    );
+    fs.mkdirSync(SHOT_DIR, { recursive: true });
+    for (const model of DEATH_CLIP_MODELS) {
+      for (const time of DEATH_CLIP_TIMES) {
+        const opened = await page.evaluate(
+          (opts) => window.__AEK_TEST__!.openAnimationEditor(opts),
+          { model, clip: 'Death01', time }
+        );
+        if (opened.status !== 'OPEN') {
+          out(`  deathClip ${model} ${time}: the editor didn't open (${opened.reason})`);
+          continue;
+        }
+        await page.waitForTimeout(500);
+        const file = path.join(SHOT_DIR, `deathClip-${model}-${time.toFixed(3)}.png`);
+        await page.screenshot({ path: file });
+        out(`  deathClip ${model} at ${time} s: ${path.relative(ROOT, file)}`);
+        await page.evaluate(() => window.__AEK_TEST__!.closeAnimationEditor());
+      }
+    }
+  } finally {
+    for (const e of [...new Set(errors)].slice(0, 5)) out(`    ${e}`);
+    await withTimeout(page.close(), 30_000, 'closing the page').catch(() => undefined);
+  }
+};
 
 const main = async () => {
   const args = parseArgs(process.argv.slice(2));
@@ -100,8 +187,12 @@ const main = async () => {
   });
   out(`p406 Phase 0's gym ragdoll spike against ${baseUrl} (${launched.label}; ${watch})`);
   const rows: { name: string; figures: Figures | null; errors: string[] }[] = [];
+  const courseInput = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'devTools/verify/inputs/thirdPersonGymScene.json'), 'utf8')
+  ) as unknown;
   try {
-    for (const spikeCase of args.cases) {
+    if (args.cases.includes('deathClip')) await shootDeathClipAsync(launched.browser, baseUrl);
+    for (const spikeCase of args.cases.filter((c) => c !== 'deathClip')) {
       for (const setup of args.setups) {
         for (const target of args.targets) {
           for (let seed = 0; seed < args.seeds; seed++) {
@@ -110,24 +201,49 @@ const main = async () => {
             const page = await launched.browser.newPage({ viewport: { width: 1024, height: 576 } });
             const errors: string[] = [];
             let figures: Figures | null = null;
-            const isI250 = ['pool', 'create', 'soak', 'lie', 'soakLie', 'character'].includes(
-              spikeCase
-            );
+            const isI250 = LINE_CASES.includes(spikeCase);
+            const isTumble = spikeCase === 'tumble';
             const shots: Promise<unknown>[] = [];
             try {
               await page.addInitScript(
-                ({ key, boot }) => localStorage.setItem(key, JSON.stringify(boot)),
-                { key: PHYSICS_BOOT_LS_KEY, boot: TARGETS[target] }
+                ({ key, boot, input }) => {
+                  localStorage.setItem(key, JSON.stringify(boot));
+                  if (input) window.__AEK_TEST_INPUT__ = input as typeof window.__AEK_TEST_INPUT__;
+                },
+                {
+                  key: PHYSICS_BOOT_LS_KEY,
+                  boot: TARGETS[target],
+                  input: isTumble ? courseInput : null,
+                }
               );
               page.on('pageerror', (err) => errors.push((err.stack ?? err.message).slice(0, 600)));
               const done = new Promise<void>((resolve) => {
                 page.on('console', (msg) => {
                   const text = msg.text();
                   if (msg.type() === 'error') errors.push(text.slice(0, 300));
-                  // p406 Phase 4 section 4's character case: its figures, its shots, its end
-                  const c = text.indexOf('[RagdollSpike] character ');
-                  if (c >= 0) {
-                    const line = text.slice(c + 25);
+                  // The ragdoll API's warnings (a death without its clip, a refused binding)
+                  if (msg.type() === 'warning' && /ragdoll/i.test(text)) {
+                    out(`  ${name}: warning: ${text.slice(0, 300)}`);
+                  }
+                  // p406 Phase 4 section 4's character case and Phase 5 section 4's tumble and
+                  // death cases: their figures, their shots, their stats, their end
+                  const look = LOOK_TAG.exec(text);
+                  if (look) {
+                    const line = text.slice(look.index + look[0].length);
+                    if (line.startsWith('stats ')) {
+                      const window = line.slice(6);
+                      shots.push(
+                        readAnimationStatsAsync(page, window === 'reset')
+                          .then((read) => {
+                            if (!read) return;
+                            out(
+                              `  ${name}: stats ${window}: ${read.frames} frames, ${read.instances.toFixed(1)} instances, ${read.posed.toFixed(2)} posed, ${read.idle.toFixed(2)} idle, ${read.frameMs.toFixed(3)} ms a frame, ${read.stepMs.toFixed(3)} ms of steps`
+                            );
+                          })
+                          .catch((err: Error) => out(`  ${name}: stats ${window}: ${err.message}`))
+                      );
+                      return;
+                    }
                     if (line.startsWith('shot ')) {
                       fs.mkdirSync(SHOT_DIR, { recursive: true });
                       const file = path.join(SHOT_DIR, `${target}-${seed}-${line.slice(5)}.png`);
@@ -168,12 +284,15 @@ const main = async () => {
               const params = new URLSearchParams({
                 isDebug: 'true',
                 startScene: 'thirdPersonGymScene',
-                gymCharacters: 'off',
+                // The tumble is the gym's player's, and its input comes through the test bridge
+                ...(isTumble ? { aekTest: 'true' } : { gymCharacters: 'off' }),
                 ragdollSpike: spikeCase,
                 ragdollSpikeSetup: setup,
                 ragdollSpikeSeed: String(seed),
                 ...(args.createGate ? { ragdollSpikeCreate: 'gate' } : {}),
                 ...(args.simulatedOnly ? { ragdollSpikeCharacter: 'simulated' } : {}),
+                ...(args.tether ? { ragdollSpikeTether: args.tether } : {}),
+                ...(args.holdYaw ? { ragdollSpikeGetUpYaw: 'hold' } : {}),
               });
               await page.goto(`${baseUrl}/?${params}`, { waitUntil: 'domcontentloaded' });
               await withTimeout(

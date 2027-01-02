@@ -1401,6 +1401,62 @@ Code: `createRagdollPlan`'s `massUniformity` now defaults to 0.25. The tests tha
   - `humanoidLocomotionClipSets.test.ts` passes unchanged: the two sets agree, and the notify isn't a foot's.
 - **Checks:** `yarn test` 8492 passed. `tsc` on both projects is clean. Lint is clean. The docs ratchet is at 100 % (ragdoll 123 → 148 exports, graph 429 → 431), not recorded yet. `yarn assets` was run whole, pruning the old outputs.
 
+**Section 4: the look (2027-01-02).** On the Windows Chrome (159, WebGPU, AMD RDNA 3) at 144 fps, through `devTools/bench/ragdollSpikeGym.ts`. The logs: `.cache/runs/p406p5s4-look1.log` to `look3.log` (look3 is after both fixes below), the shots in `.cache/bench/ragdollSpike/`.
+- **The spike's cases** (debug env, Phase 8 deletes them):
+  - `?ragdollSpike=tumble` (`_dbg__RagdollSpikeTumble.ts`): the characters on. The gym's player gets its `VISUAL` ragdoll pooled after every other body, and `setRagdollOnTumble`. `&ragdollSpikeTether=off` or `=<slack>,<time>,<maxAcceleration>` sets the tether. `&ragdollSpikeGetUpYaw=hold` re-attaches the toolkit graph as a copy whose `ragdoll`, `getUpFront` and `getUpBack` are `HOLD`, with `maxYaw` 180°.
+  - `?ragdollSpike=death` (`_dbg__RagdollSpikeDeath.ts`): two mannequin characters on the toolkit graph, pooled `SIMULATED` and `VISUAL`. Every 12 s from 2 s both die, the first cycle `rest: 'FREEZE'`, the second `'SLEEP'`; each is revived 6 s after its call. `&ragdollSpikeCharacter=simulated` makes the `SIMULATED` one alone.
+  - Both log each hand-over through `_dbg__RagdollSpikeWatch.ts`. Its `pelvis from capsule` is the pelvis on the ground from the capsule's centre, in the trunk's frame. On a placed get-up (at the ragdoll) that's the clip's own vector; on a get-up at the capsule, its difference from that vector is what the inertialization carries (T2's "place's difference").
+  - The Phase 4 case's mannequin maker is shared (`createSpikeMannequinAsync`).
+- **The driver:**
+  - `--cases tumble` plays the course's input script through the test bridge. `--tether` and `--hold-yaw` pass the two settings.
+  - `--cases death` reads the animation figures (`AnimationStats.ts` through the dev server's module) at the case's `stats` windows.
+  - `--cases deathClip` shoots the animation editor holding `Death01` on the Ækasha mannequin and the MPFB human round 0.667 s.
+  - It doesn't gather. The first runs had the toolkit graph without `death`: the generated data was from before Section 3's commit, so every death started at once, warned "no slot". Its header says so now.
+- **The scene runner** (`scenes.config.ts`):
+  - `thirdPersonGymScene@spikeTumbleCourse`: `sameHashAs` `@course` on `mainThread`, the probe and the character paths. The course's tumbler is the animated player, `topDownChar` (TUMBLE from step 58 to 194), so no scripted knock is needed.
+  - `@spikeDeathSimulated`: the `SIMULATED` mannequin alone, probe at step 1080 (18 s: the second death's corpse asleep).
+- **Found and fixed: the start's frame showed the bodies where they were pooled.** A start writes the bodies and their `TRANSFORM` (`setTransform`), but physics' interpolation writes their Object3Ds only at the next frame's sync. So a start before that frame's posing showed the bodies where they were pooled for one frame: the tumble's listener at `APP_RENDER_SYNC`, or any `VISUAL` start from frame code before the animation system. The gym's player showed its ragdoll 8.4 m off for one frame.
+  - The runtime's start now puts each body's Object3D at its start pose too.
+  - `RagdollTumble.test.ts` checks the start's frame: the hips within 0.5 m of the frame before. Without the fix it fails at 3.46 m.
+  - The death's `VISUAL` start comes from the notify, after the posing, so it never met this.
+- **Found and fixed: a pool made right after a character graph's attach took scale 1.** The pool's scale was read from the skin frame's world matrix. The mount is set at the attach but written into the skin frame only at the next evaluation. So the gym's ragdolls (Phase 4's character case too) were 1 / 0.879 too big: 14 %.
+  - A clip or `REFERENCE` start was placed at that size. The `SIMULATED` death's start jumped the pelvis 6.7 cm up and 3 cm back. A `SHOWN` start reads the skin frame at the start, which hid it.
+  - `readSkinFrameScale` now takes the root's world scale × the presentation's `SCALE` when there's a presentation.
+  - `RagdollPool.test.ts`: "a mounted instance's scale". Without the fix it reads 2, against 1.6.
+  - Phase 4's hand-over figures didn't move at the right size (0.18 cm, ≤ 0.06°).
+- **Still open: a JSON character's pool has the same gap.** `createSceneCharacterRagdolls` pools at `objectsCreated`, before `bindRootCharacter` mounts the visual (the body comes in the physics settle). So its ragdoll has scale 1 whatever its height; the app's JSON characters so far are mounted at 1. To decide (below).
+- **The death** (the figures after the fixes; the worker targets agree):
+  - **The notify:** at 0.667 s the animation editor shows the knees deep and the trunk upright, just starting back; the root moves from 0.8 s. The same on the MPFB human. It's where T9 wants it.
+  - **`SIMULATED`:** `HELD` at the call's step n, `DETACHED` and started at n + 41 (⌈0.667 × 60⌉). It's shown 0.68 s after the call, the `death` AnimState having shown 0.673-0.678 s of the clip. The jump into the ragdoll's first frame is 0.7-1.1 cm.
+  - **The additive layers:** a death right after a landing (at 1 s, the spawn's dip on the `impact` layer still playing) jumped 6-10 cm. A clip start samples the base's clip alone, not the additive layers (`impact`, `hit`, `breath`) the shown pose has. The case dies at 2 s now. A limit to document (Section 5).
+  - **`VISUAL`:** started at the notify told, 0.58-0.67 s after the call (at 144 fps the animation clock can lead the 60 Hz steps by up to a step), jump 0. `DETACHED` at n + 41, after the start. The probe test (the notify before the step) confirmed the engine does this.
+  - **The freeze:** 1.5-2.2 s after the start.
+  - **The cost, two instances, means a frame:** standing 0.11-0.16 ms (the first window, 0.25-0.40, still has cold code); two frozen corpses 0.003 ms, nothing posed; two asleep 0.022-0.024 ms, both posed (the stage alone).
+  - **The revive at the ragdoll:** the pelvis' jump 0.17-0.27 cm, the heading ≤ 0.12°. `LayToIdle` takes 1.03 s, then idle with the feet 6.3 cm from the capsule. The get-up's pelvis from the capsule is 21.0-21.3 cm along the trunk and ±1.6 across: `getUpBack`'s own vector. The deaths fall backward, so `getUpFront`'s was measured only at the wrong scale (-26.1, 3.5 cm): about (-22.9, 3.1) at the right one.
+- **The tumble** (the course's one, 2.27 s, on `MAIN_THREAD`). `offset` is the pelvis from the capsule less the get-up's own vector, what the 0.4 s inertialization carries. `slide` is the pelvis' move over that blend.
+
+  | setup | pelvis from capsule | offset | slide | fastest | k + 1 jump |
+  |---|---|---|---|---|---|
+  | no tether | 85 cm | 68 cm | 100 cm | 4.4 m/s | 4.6 cm |
+  | default tether (0.25 m, 0.5 s, 6 m/s²) | 72 cm | 57 cm | 91 cm | 3.9 m/s | 3.8 cm |
+  | tether 0.1 m, 0.3 s, 12 m/s² | 35 cm | 18 cm | 54 cm | 2.0 m/s | 1.9 cm |
+  | default, the get-ups' yaw held | 72 cm | 57 cm | 67 cm | 3.1 m/s | 0.6 cm |
+  | tether 0.1 m, 0.3 s, 12 m/s², held | 35 cm | 18 cm | 46 cm | 1.9 m/s | 0.4 cm |
+
+  - 20 m/s² held no closer than 12 (44 cm, before the scale fix). The tether can't drag a body lying still: the cap is under a lying body's friction, 2 × 9.81 on the gym's ground. So the gap left at the get-up is the capsule still rolling after the ragdoll settled (`GET_UP` starts under 1.4 m/s).
+  - The worker targets: 60 cm with the default tether, a front get-up, a slide of 97 cm at 4.3 m/s.
+  - The get-up itself was cut by the course's move after 0.93-0.97 s.
+- **The yaw (Section 1's open question):** at these get-ups the drift at the hand-over is 159-173°. The capsule's righted yaw faces about opposite to the way the ragdoll lies.
+  - `BODY` eases that at 180°/s, about the visual's origin, the ground under the capsule's centre. With the pelvis 35-85 cm from it, the lying body swings most of a turn round that point over about 0.9 s. The heading turned 109-115° in the blend's 0.4 s, and the pelvis moved 3.8 cm at frame k + 1.
+  - `HOLD` on the three AnimStates keeps the visual as it lies: 0.4-0.6 cm at k + 1, and the slide down by the swing's part. The capsule's own turn while it rights itself goes into the drift (about -105° at the get-up's end), which the move's ease (or idle's turn clips) takes after.
+- **For review (decisions):**
+  - **The get-ups' yaw:** the toolkit graph's `ragdoll`, `getUpFront` and `getUpBack` `HOLD`, with `drift.maxYaw` 180° (no clamp left: a drift wraps at ±180°). A tumble without a ragdoll would then also stand up without following the capsule's turn while it rights itself. Or keep T2's `BODY`.
+  - **The tether's defaults:** 0.1 m, 0.3 s, 12 m/s² (from 0.25, 0.5, 6). Still under a lying body's friction on grounds of friction 1.25 and up; on a slipperier ground it would drag a corpse.
+  - **The tether's target:** the get-up's pelvis spot (the capsule's centre plus the side's own vector, the side by the pelvis' facing at the step) instead of the capsule's centre. It would take the last 18 cm's clip part (the vectors are 21-23 cm).
+  - **The JSON pool's scale:** apply the character's mount (its data's controller height over the instance's rest height, the asset's `animation.mount` over it) before the pool's create in `createSceneCharacterRagdolls`. Or pool again when `bindRootCharacter` mounts it (outside the load: not deterministic for `SIMULATED` on a worker).
+  - **The slide's rest** (46 cm at 1.9 m/s with both changes): the capsule moves while it rights itself, and the get-up follows its centre. It's left as it is unless the look says otherwise.
+- **Checks:** the animation tests (1317) pass. `tsc` on both projects is clean. Lint is clean. The scene runner (`--only thirdPersonGymScene@course,@spikeTumbleCourse,@spikeDeathSimulated,@spikeCharacterSimulated,@spikeCourseVisual`, the three targets, Windows Chrome on WebGPU): `@course` and `@spikeCourseVisual` pass (0ab89064 on `MAIN_THREAD`, e25fd69e on the workers); `@spikeTumbleCourse` is new with `@course`'s hashes in every target and its path hashes on `MAIN_THREAD` (its `sameHashAs` holds: the tumbling player's `VISUAL` ragdoll moves nothing of the simulation); `@spikeDeathSimulated` is new, 7ae82aaf in all three targets (the characters out of the probe's hash; its paths recorded on `MAIN_THREAD`); `@spikeCharacterSimulated` changed, as the pool scale fix makes it (`MAIN_THREAD` 94ee0cac against 5e3f69b5, the path of `ragdollSpikeSim` alone, snapshots 1.01 % and on the workers 0.62 %): to record again with `--update` once the fix is accepted. No baseline was updated.
+
 ### Phase 6: The `ragdoll` example
 - `src/app/examples/ragdoll/`: a character knocked down (a push), lying, getting up; a death; a `SIMULATED` body falling on crates. The scene runner's configurations.
 

@@ -81,6 +81,12 @@ import {
  * - `character` (p406 Phase 4 section 4): two mannequins as characters on the toolkit graph, a
  *   SIMULATED and a VISUAL ragdoll each, knocked down and getting up at rest
  *   (`_dbg__RagdollSpikeCharacter.ts`); `?ragdollSpikeCharacter=simulated` the SIMULATED one alone.
+ * - `tumble` (p406 Phase 5 section 4): the gym's player's tumbles shown as its VISUAL ragdoll
+ *   (`setRagdollOnTumble`; the characters on, the world's PGS kept; `_dbg__RagdollSpikeTumble.ts`),
+ *   `?ragdollSpikeTether=off` without the tether, `=<slack>,<time>,<maxAcceleration>` its numbers.
+ * - `death` (p406 Phase 5 section 4): two mannequin characters on the toolkit graph dying
+ *   (`startRagdollDeathAsync`), SIMULATED at a step and VISUAL, each revived 6 s after
+ *   (`_dbg__RagdollSpikeDeath.ts`); `?ragdollSpikeCharacter=simulated` the SIMULATED one alone.
  * - `?ragdollSpikeSetup=tuned` (the default: Section 1's pick, centred anatomical limits, angular
  *   damping 2, joint friction 0.5, the world's internal PGS iterations 4) or `plan` (p401's
  *   ranges, no damping or friction, the world's settings).
@@ -104,9 +110,11 @@ export type RagdollSpikeCase =
   | 'lie'
   | 'soakLie'
   | 'mannequin'
-  | 'character';
+  | 'character'
+  | 'tumble'
+  | 'death';
 
-const VISUAL_CASES: RagdollSpikeCase[] = ['visualCorner', 'visualProps', 'mannequin'];
+const VISUAL_CASES: RagdollSpikeCase[] = ['visualCorner', 'visualProps', 'mannequin', 'tumble'];
 /** Section 4's cases (i250) */
 const I250_CASES: RagdollSpikeCase[] = ['pool', 'create', 'soak', 'lie', 'soakLie'];
 export type RagdollSpikeSetupName = 'tuned' | 'plan';
@@ -126,6 +134,9 @@ export type RagdollSpikeParams = {
   /** `character` with the SIMULATED mannequin alone (`?ragdollSpikeCharacter=simulated`): the
    * scene runner's path hash, which the VISUAL one's frame-timed get-up would move */
   isSimulatedOnly?: boolean;
+  /** `tumble`'s tether (`?ragdollSpikeTether=`): `off`, or `<slack>,<time>,<maxAcceleration>`
+   * (empty ones the defaults); null for the defaults */
+  tether?: string | null;
 };
 
 type SpikeSetup = {
@@ -755,6 +766,17 @@ export const createRagdollSpikeAsync = async (params: RagdollSpikeParams, sceneI
   if (params.spikeCase === 'character') {
     const { createRagdollSpikeCharacterCaseAsync } = await import('./_dbg__RagdollSpikeCharacter');
     await createRagdollSpikeCharacterCaseAsync(params.seed, sceneId, params.isSimulatedOnly);
+    return;
+  }
+  // p406 Phase 5 section 4: modules of their own
+  if (params.spikeCase === 'tumble') {
+    const { createRagdollSpikeTumbleCaseAsync } = await import('./_dbg__RagdollSpikeTumble');
+    await createRagdollSpikeTumbleCaseAsync(sceneId, params.tether ?? null);
+    return;
+  }
+  if (params.spikeCase === 'death') {
+    const { createRagdollSpikeDeathCaseAsync } = await import('./_dbg__RagdollSpikeDeath');
+    await createRagdollSpikeDeathCaseAsync(sceneId, params.isSimulatedOnly);
     return;
   }
   const ragdolls = getCaseRagdolls(params.spikeCase, setup.limitSet, params.seed);

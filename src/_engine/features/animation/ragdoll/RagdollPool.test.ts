@@ -19,6 +19,7 @@ import { installPhysicsEntities, settlePendingPhysicsEntities } from '../../phys
 import { facade } from '../../physics/PhysicsState';
 import { createPhysicsWorld, initPhysics } from '../../physics/PhysicsWorld';
 import { animation } from '../AnimationFeature';
+import { setAnimationMount } from '../AnimationMount';
 import { runAnimationSceneExit } from '../AnimationSystem';
 import { createGraphTestInstance, registerGraphTestImport } from '../graph/AnimGraphTestRig';
 import { computeRigWorldMatrices } from '../RigMatrices';
@@ -146,6 +147,15 @@ describe('createRagdollAsync (the pool)', () => {
       expect(body.translation().y).toBeCloseTo(poses[i].position[1] * 2, 5);
       expect(body.massSync()).toBeCloseTo(plan.bodies[i].mass, 3);
     });
+  });
+
+  test("a mounted instance's scale: the mount's, before the evaluation writes it", async () => {
+    // A character graph's attach sets the mount; the skin frame takes it at the next evaluation,
+    // so a pool made in between reads the mount's scale from the presentation
+    const { id, instance } = makeInstance(new THREE.Vector3(), new THREE.Vector3(2, 2, 2));
+    expect(setAnimationMount(id, { scale: 0.8 }, world)).toBe(true);
+    await createRagdollAsync(id, { mode: 'SIMULATED', plan, world });
+    expect(instance.ragdoll!.scale).toBeCloseTo(1.6, 6);
   });
 
   test('the same call again is the same ragdoll; another mode makes it again', async () => {

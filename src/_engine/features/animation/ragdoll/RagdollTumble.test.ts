@@ -239,9 +239,13 @@ describe('a character whose tumbles show as its ragdoll', () => {
     rig.shown = rig.stepsRun - 1;
     frame();
     expect(ragdoll.phase).toBe('POOLED');
+    const before = readHips(entityId).position;
     rig.shown = rig.stepsRun;
     frame();
     expect(ragdoll.phase).toBe('ACTIVE');
+    // The start's frame shows the bodies where they were put, not where they were pooled (their
+    // Object3Ds moved with them: physics' copy of the poses comes at the next step)
+    expect(readHips(entityId).position.distanceTo(before)).toBeLessThan(0.5);
     expect(ragdoll.tumble?.characterEntityId).toBe(character.entityId);
     expect(ragdoll.character).toBeNull();
     expect(character.controlMode).toBe('CONTROLLED');

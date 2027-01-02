@@ -1092,6 +1092,34 @@ export const SCENE_VERIFY_CONFIG: Record<string, SceneVerifyConfig> = {
           configs: ['mainThread'],
         },
       },
+      // p406 Phase 5: the course with the player's tumbles shown as its VISUAL ragdoll
+      // (`setRagdollOnTumble`, pooled after every other body): the capsule tumbles as it would,
+      // so the bodies' and the characters' paths are the course's
+      {
+        id: 'spikeTumbleCourse',
+        params: { ragdollSpike: 'tumble' },
+        reason: "The course with the player's tumble shown as its VISUAL ragdoll",
+        debugger: false,
+        sameHashAs: {
+          run: 'thirdPersonGymScene@course',
+          reason: 'a tumble shown as a VISUAL ragdoll changes neither the bodies nor the paths',
+          // The course's hash isn't deterministic in the worker targets (its characters, p428)
+          configs: ['mainThread'],
+        },
+      },
+      // p406 Phase 5: a character's SIMULATED death (`startRagdollDeathAsync` at a step: the
+      // toolkit graph's `death` to its `ragdoll` notify, then the bodies from the clip's pose) at
+      // 2 s, frozen where it lies, revived at the ragdoll at 8 s; again at 14 s, asleep, the probe
+      // at 18 s with the corpse lying. Its character path hash (the capsule held, detached, placed
+      // for the get-up) and the probe hash (the sleeping bodies) are the check on MAIN_THREAD; the
+      // worker targets' aren't deterministic (the character's tick, p428)
+      {
+        id: 'spikeDeathSimulated',
+        params: { gymCharacters: 'off', ragdollSpike: 'death', ragdollSpikeCharacter: 'simulated' },
+        reason: 'The mannequin character’s SIMULATED death, frozen, then revived at the ragdoll',
+        probeSteps: 1080,
+        debugger: false,
+      },
       // Section 4 (i250, pooled or created): a simulated ragdoll lying from the load, and one
       // starting to fall at step 300, pooled (disabled since the load) or created then; the probe
       // at step 900, 10 s after it starts. Compared across targets and runs by hand (the plan's

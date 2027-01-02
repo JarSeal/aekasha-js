@@ -51,9 +51,9 @@ import * as THREE from 'three/webgpu';
  */
 
 /** The spot (the spike's) and the gym ground's top */
-const SPOT = { x: 8, z: -14 };
-const GROUND_Y = -1.9;
-const STEP_HZ = 60;
+export const SPOT = { x: 8, z: -14 };
+export const GROUND_Y = -1.9;
+export const STEP_HZ = 60;
 const CYCLE = 10;
 const KNOCK_AT = 1;
 const CYCLES = 3;
@@ -64,7 +64,7 @@ const PUSH = 45;
 const PUSH_UP = 0.2;
 /** The get-up's blend (the toolkit graph's rows out of `ragdoll`), s */
 const GET_UP_BLEND = 0.4;
-const HEIGHT = 1.6;
+export const HEIGHT = 1.6;
 const SYSTEM_ID = 'ragdollSpikeCharacter';
 const PGS = 4;
 
@@ -108,32 +108,29 @@ const _b = new THREE.Vector3();
 const _pelvis = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _forward = new THREE.Vector3();
-const DEG = 180 / Math.PI;
+export const DEG = 180 / Math.PI;
 
 /** A bone's world position, false without it */
-const readBone = (entityId: number, name: string, out: THREE.Vector3) => {
+export const readBone = (entityId: number, name: string, out: THREE.Vector3) => {
   if (!getBoneWorldMatrix(entityId, name, _m)) return false;
   out.setFromMatrixPosition(_m);
   return true;
 };
 
-const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+export const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 /** The trunk's heading on the ground (the pelvis to the chest), radians about +y from +z */
-const readTrunkHeading = (entityId: number) => {
+export const readTrunkHeading = (entityId: number) => {
   readBone(entityId, 'pelvis', _a);
   readBone(entityId, 'spine_03', _b);
   return Math.atan2(_b.x - _a.x, _b.z - _a.z);
 };
 
-const round = (value: number, digits = 2) => +value.toFixed(digits);
+export const round = (value: number, digits = 2) => +value.toFixed(digits);
 
-/** One mannequin character on the toolkit graph, its ragdoll pooled */
-const createTrackedAsync = async (
-  label: string,
-  mode: RagdollMode,
-  z: number
-): Promise<Tracked | null> => {
+/** One mannequin character on the toolkit graph at the spot (its visual `<label>Visual`), its
+ * ragdoll of `mode` pooled; null (logged) when any part fails. Shared with Phase 5's death case. */
+export const createSpikeMannequinAsync = async (label: string, mode: RagdollMode, z: number) => {
   const appId = `${label}Visual`;
   await spawnImportedAsset('aekashaMannequin', {
     group: true,
@@ -160,7 +157,18 @@ const createTrackedAsync = async (
   });
   const isMade = isAttached && (await createRagdollAsync(entityId, { mode }));
   llog(`[RagdollSpike] character: ${label}'s ${mode} ragdoll ${isMade ? 'pooled' : 'not made'}.`);
-  if (!isMade) return null;
+  return isMade ? { entityId, character, visual } : null;
+};
+
+/** One mannequin character on the toolkit graph, its ragdoll pooled */
+const createTrackedAsync = async (
+  label: string,
+  mode: RagdollMode,
+  z: number
+): Promise<Tracked | null> => {
+  const made = await createSpikeMannequinAsync(label, mode, z);
+  if (!made) return null;
+  const { entityId, character, visual } = made;
   return {
     label,
     mode,
@@ -320,7 +328,7 @@ const watchFrame = (t: Tracked, dt: number, done: () => void) => {
 };
 
 /** Puts the scene's camera 5 m off the spot, looking at both */
-const placeView = () => {
+export const placeView = () => {
   const world = getECSWorld();
   const cameraId = getEntityIdByAppId('thirdPersonGymCamera', world);
   if (cameraId === undefined) return;
